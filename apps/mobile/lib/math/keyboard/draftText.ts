@@ -154,6 +154,46 @@ export function splitBeforeOperator(input: string, run: TextNode): { lead: TextN
   return { lead, operator: { ...run, start: at } };
 }
 
+/**
+ * The draft's nodes with each run of text cut where the caret stands in it, so the caret is
+ * drawn there (`12|34`), and with `wraps` before each operation too: a long sum then breaks its
+ * lines at one, and its last piece leaves the caret beside it.
+ */
+export function cutText(input: string, nodes: DraftNode[], caret: number, wraps: boolean): DraftNode[] {
+  return nodes.flatMap((node) => {
+    if (node.kind !== "text") return [node];
+    const cuts = wraps ? operatorsIn(input, node) : [];
+    if (caret > node.start && caret < node.end && drawsText(input, node.start, caret) && drawsText(input, caret, node.end)) {
+      cuts.push(caret);
+    }
+    const edges = [node.start, ...new Set(cuts.sort((a, b) => a - b)), node.end];
+    return edges.slice(1).map((end, i): DraftNode => {
+      const piece = { kind: "text", start: edges[i]!, end } as const;
+      return i === 0 ? piece : { ...piece, joined: true };
+    });
+  });
+}
+
+const drawsText = (input: string, start: number, end: number): boolean =>
+  /[^$\s]/.test(input.slice(start, end));
+
+/** Where an operation follows a term in a run of text; a sign (`(-3`, `\times -2`) is none. */
+function operatorsIn(input: string, run: TextNode): number[] {
+  const at: number[] = [];
+  let depth = 0;
+  let afterTerm = false;
+  for (const found of input.slice(run.start, run.end).matchAll(DRAFT_TOKEN)) {
+    const [text] = found;
+    if (!text.trim() || text === "$") continue;
+    if (text === "{") depth += 1;
+    if (text === "}") depth -= 1;
+    const { operator } = draftToken(text);
+    if (operator && afterTerm && depth === 0) at.push(run.start + found.index);
+    afterTerm = !operator && !OPENS_TERM.has(text);
+  }
+  return at;
+}
+
 /** Operations and relations a reply spaces on both sides when they sit between two terms. */
 const SPACED_OPERATOR_NAMES = new Set([
   "times", "div", "pm", "mp", "cdot", "leq", "geq", "le", "ge", "neq", "ne", "approx", "equiv",

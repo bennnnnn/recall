@@ -2,7 +2,6 @@ import { Dimensions, StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
-import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 
 // Each mount of the answer's scroll, so a test sees it start again for each new answer.
 const mockScrollMounts: number[] = [];
@@ -102,13 +101,13 @@ describe("MathLiveAnswer", () => {
     expect(mockScrollMounts.length).toBe(mounts + 1);
   });
 
-  it("draws a value larger than the draft, and ± branches at the draft's own size", async () => {
-    expect(await sizeOf("$2+1$")).toBe(20);
-    expect(await sizeOf("$2\\pm 1$")).toBe(DRAFT_TEXT_SIZE);
-    expect(await sizeOf("$1\\div 3$")).toBe(20);
-    // A larger system text size grows a stacked fraction past the row: the draft's size.
+  it("draws a value at the draft's size, and the two branches of ± smaller", async () => {
+    expect(await sizeOf("$2+1$")).toBe(28);
+    expect(await sizeOf("$2\\pm 1$")).toBe(20);
+    expect(await sizeOf("$1\\div 3$")).toBe(28);
+    // A larger system text size grows a stacked fraction past the row: the smaller size.
     atTextSize(1.3);
-    expect(await sizeOf("$1\\div 3$")).toBe(DRAFT_TEXT_SIZE);
+    expect(await sizeOf("$1\\div 3$")).toBe(20);
   });
 
   it("writes out the branches of a ± draft that fits its row", async () => {
@@ -122,7 +121,8 @@ describe("MathLiveAnswer", () => {
   it("shows only the values when the branches would be taller than the row", async () => {
     // A fraction in a fraction, echoed in each branch, is taller than the row holds.
     expect(await shown("$\\frac{1}{1+\\frac{1}{2}}\\pm 1$")).toContain("= −13, 53");
-    // A raised power under the root lifts its bar past the row's top.
+    // At a large text size a raised power under the root lifts its bar past the row's top.
+    atTextSize(1.3);
     expect(await shown("$\\frac{-3\\pm\\sqrt{3^{2}-4\\cdot 1\\cdot 2}}{2}$")).toMatch(/^\W*= −2, −1$/);
   });
 });

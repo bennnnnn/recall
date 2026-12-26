@@ -255,6 +255,38 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(after.getByTestId("math-slot-text-caret-start")).toBeOnTheScreen();
   });
 
+  it("shows the caret between two digits, in the line and in a box, and moves no digit for it", async () => {
+    const line = await render(<MathDraftPreview input="$1234$" caret={3} />);
+    expect(line.getAllByTestId("math-slot-text")).toHaveLength(2);
+    expect(line.getByText("12")).toBeTruthy();
+    expect(line.getByText("34")).toBeTruthy();
+    expect(line.getAllByTestId(/caret/)).toHaveLength(1);
+    expect(line.getByTestId("math-slot-text-caret")).toHaveStyle({ width: 2, marginHorizontal: -1 });
+    const box = await render(<MathDraftPreview input={String.raw`$\frac{123}{4}$`} caret={8} />);
+    expect(box.getByText("1")).toBeTruthy();
+    expect(box.getByText("23")).toBeTruthy();
+    expect(box.getByTestId("math-slot-num-caret-inside")).toBeOnTheScreen();
+    expect(box.getAllByTestId(/caret/)).toHaveLength(1);
+  });
+
+  it("puts the caret at the digit tapped", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$1234$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 80 } } });
+    for (const x of [3, 22, 41, 78]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [3], [5]]);
+  });
+
+  it("breaks a long sum before an operation on the keyboard's page, never at a sign", async () => {
+    const { getAllByTestId } = await render(
+      <MathDraftPreview input={String.raw`$12+34\times -5=6$`} caret={18} size={28} lineHeight={92} />,
+    );
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : node.children.map(text).join(""));
+    const pieces = getAllByTestId("math-slot-text").map((node) => text(node as unknown as Node).replace(/\s+/g, " ").trim());
+    expect(pieces).toEqual(["12", "+ 34", "× −5", "= 6"]);
+  });
+
   it("stacks a fraction's numerator over its denominator", async () => {
     const { getByTestId } = await render(
       <MathDraftPreview input={String.raw`$\frac{a}{b}$`} showCaret={false} />,

@@ -96,7 +96,8 @@ function mathSpanAt(text: string, caret: number): { start: number; end: number }
   return null;
 }
 
-function caretStops(text: string, caret: number): number[] {
+/** Every place the caret may stand in the `$…$` span around `caret`, in order. */
+export function caretStops(text: string, caret: number): number[] {
   const span = mathSpanAt(text, caret);
   if (!span) return [];
   const tokens = tokenize(text, span.start, span.end);

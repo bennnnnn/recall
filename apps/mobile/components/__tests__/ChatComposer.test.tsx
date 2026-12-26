@@ -679,7 +679,7 @@ describe("ChatComposer math keyboard", () => {
     expect(getAllByTestId("math-group", HIDDEN_TOO)).toHaveLength(1);
   });
 
-  it("sends a convert prompt on Ask, not a computed answer", async () => {
+  it("sends a convert prompt on Send, not a computed answer", async () => {
     const onInput = jest.fn();
     const onSend = jest.fn();
     const { getByTestId, queryByTestId } = await render(
@@ -743,15 +743,47 @@ describe("ChatComposer math keyboard", () => {
     expect(white).toContain(flat(back.props.style).backgroundColor);
     expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    for (const id of ["math-converter-5", "math-converter-ask", "math-converter-AC", "math-converter-±"]) {
+    for (const id of ["math-converter-5", "math-converter-AC", "math-converter-±"]) {
       expect(white).toContain(flat(getByTestId(id).props.style).backgroundColor);
     }
+    // Send is no key of the calculation: it wears the accent, as the composer's Send does.
+    const send = getByTestId("math-converter-ask");
+    expect([lightTheme.primary, darkTheme.primary]).toContain(flat(send.props.style).backgroundColor);
+    expect(within(send).getByTestId("math-converter-ask-icon").props.name).toBe("arrow-up");
+    expect(send.props.accessibilityLabel).toBe("chat.send_a11y");
     const clear = within(getByTestId("math-converter-AC")).getByText("chat.math_converter_clear");
     expect(ink).toContain(flat(clear.props.style).color);
     const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
     expect(backIcon.props.name).toBe("backspace");
     expect(ink).toContain(backIcon.props.color);
   });
+  it("draws the first key where the caret of the empty page stood", async () => {
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} />
+      </DraftHarness>,
+    );
+    await openMathKeyboard();
+    type Node = { props: { style?: unknown }; children: (Node | string)[] };
+    /** Everything that places the first thing on the line: its row, the edge before it, its box. */
+    const place = (id: string) => {
+      const row = getByTestId(id, HIDDEN_TOO) as unknown as Node;
+      const [edge, piece] = row.children as Node[];
+      const { minHeight, ...box } = StyleSheet.flatten(piece.props.style as never) as Record<string, unknown>;
+      return [StyleSheet.flatten(row.props.style as never), StyleSheet.flatten(edge.props.style as never), box, minHeight];
+    };
+    const field = () => StyleSheet.flatten(getByTestId("chat-composer-field").props.style);
+    const empty = { place: place("math-draft-empty"), field: field() };
+    await fireEvent.press(getByTestId("math-key-digit-7"));
+    expect(queryByTestId("math-draft-empty", HIDDEN_TOO)).toBeNull();
+    const row = getByTestId("math-draft-preview", HIDDEN_TOO) as unknown as Node;
+    const text = getByTestId("math-slot-text", HIDDEN_TOO) as unknown as Node;
+    expect(empty.place[0]).toEqual(StyleSheet.flatten(row.props.style as never));
+    expect(empty.place[1]).toEqual(StyleSheet.flatten((row.children[0] as Node).props.style as never));
+    expect({ ...(empty.place[2] as object), minHeight: empty.place[3] }).toEqual(StyleSheet.flatten(text.props.style as never));
+    expect(field()).toEqual(empty.field);
+  });
+
   it("reports the open pad's own height for the attachment menu to rise over", async () => {
     const onMathChromeHeightChange = jest.fn();
     const { getByTestId } = await render(
@@ -763,10 +795,8 @@ describe("ChatComposer math keyboard", () => {
     await openMathKeyboard();
     const [empty, padHeight] = onMathChromeHeightChange.mock.calls.at(-1) ?? [];
     expect(padHeight).toBeGreaterThan(0);
-    // The composer opened three lines tall over an empty draft: the answer's line waits.
-    expect(empty).toBe(padHeight);
-    await fireEvent.press(getByTestId("math-key-digit-3"));
-    expect(onMathChromeHeightChange.mock.calls.at(-1)?.[0]).toBeGreaterThanOrEqual(padHeight + MATH_LIVE_ANSWER_HEIGHT);
+    // The answer's row has its place from the start: the first key moves nothing.
+    expect(empty).toBe(padHeight + MATH_LIVE_ANSWER_HEIGHT);
   });
 
   it("shows the draft's answer as each key lands, and keeps its room between answers", async () => {
@@ -778,8 +808,7 @@ describe("ChatComposer math keyboard", () => {
     );
     expect(queryByTestId("math-live-answer")).toBeNull();
     await openMathKeyboard();
-    // No line under an empty draft: the composer stays one line until the first key.
-    expect(queryByTestId("math-live-answer")).toBeNull();
+    expect(getByTestId("math-live-answer")).toBeTruthy();
     type Node = { children: (Node | string)[] };
     const text = (node: Node | string): string =>
       typeof node === "string" ? node : node.children.map(text).join("");
@@ -813,33 +842,9 @@ describe("ChatComposer math keyboard", () => {
     expect(answer()).toBe("= 7");
     expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("chat.math_live_answer_a11y");
     expect(onSend).not.toHaveBeenCalled();
-    await fireEvent.press(getByLabelText("chat.math_converter_ask"));
+    await fireEvent.press(getByLabelText("chat.send_a11y"));
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(queryByTestId("math-live-answer")).toBeNull();
-  });
-
-  it("continues from a statistics result in the keypad while offline", async () => {
-    const onSend = jest.fn();
-    const { getByTestId, queryByTestId } = await render(
-      <DraftHarness>
-        <ChatComposer {...baseProps} isOffline onSend={onSend} />
-      </DraftHarness>,
-    );
-    await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-keyboard-tab-stats"));
-    const press = async (...keys: string[]) => {
-      for (const key of keys) await fireEvent.press(getByTestId(`math-key-${key}`));
-    };
-    await press("stat-mean", "digit-2", "comma", "digit-4", "comma", "digit-9");
-    expect(getByTestId("chat-composer-input").props.value).toBe("$\\operatorname{mean}(2,4,9)$");
-    await fireEvent.press(getByTestId("math-use-result"));
-    expect(getByTestId("chat-composer-input").props.value).toBe("$5$");
-    expect(queryByTestId("math-use-result")).toBeNull();
-    await press("times", "digit-3");
-    await fireEvent.press(getByTestId("math-use-result"));
-    expect(getByTestId("chat-composer-input").props.value).toBe("$15$");
-    expect(getByTestId("math-keyboard-pad")).toBeTruthy();
-    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("says a value is undefined, and shows each branch of ±", async () => {

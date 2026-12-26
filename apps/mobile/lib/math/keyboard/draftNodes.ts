@@ -12,7 +12,8 @@ import {
 } from "@/lib/math/keyboard/symbols";
 
 export type DraftNode =
-  | { kind: "text"; start: number; end: number }
+  /** `joined`: cut from the text before it, which draws the caret between the two. */
+  | { kind: "text"; start: number; end: number; joined?: true }
   | { kind: "frac"; start: number; end: number; num: LatexGroup; den: LatexGroup }
   | { kind: "sqrt"; start: number; end: number; index?: LatexGroup; body: LatexGroup }
   | { kind: "script"; start: number; end: number; mark: "^" | "_"; body: LatexGroup }

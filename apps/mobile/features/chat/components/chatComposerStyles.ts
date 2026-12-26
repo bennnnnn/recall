@@ -86,14 +86,6 @@ export function makeChatComposerStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    emptyCaret: {
-      position: "absolute",
-      left: 0,
-      top: 2,
-      bottom: 2,
-      justifyContent: "center",
-      zIndex: 2,
-    },
     attachBtn: {
       width: COMPOSER_CONTROL_SIZE,
       height: COMPOSER_CONTROL_SIZE,

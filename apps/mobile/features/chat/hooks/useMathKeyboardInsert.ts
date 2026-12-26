@@ -295,14 +295,6 @@ export function useMathKeyboardInsert(options: {
     [commitMathEdit, pinSelection, selection, setPreview, textRef],
   );
 
-  const useResult = useCallback((expression: string) => {
-    if (!mathBarOpenRef.current) return;
-    const text = `$${expression}$`;
-    setPreview(true);
-    const end = text.length - 1;
-    commitMathEdit(text, { start: end, end });
-  }, [commitMathEdit, setPreview]);
-
   const backspace = useCallback(() => {
     const sel = pinRef.current ?? selection;
     const result = spliceMathBackspace(textRef.current, sel);
@@ -362,7 +354,6 @@ export function useMathKeyboardInsert(options: {
     onSelectionChange,
     onChangeText,
     insertSymbol,
-    useResult,
     backspace,
     pasteText,
     pastedDraft,

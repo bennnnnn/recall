@@ -7,32 +7,23 @@ import { reportMathDraftCrash } from "@/lib/sentry";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText, mathHeight } from "@/components/rich/MathText";
-import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/MathDraftPreview";
+import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { ACCENTS } from "@/lib/theme/accent";
-import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { liveAnswer } from "@/lib/math/live/answer";
-import { MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
-import { Button } from "@/ui/controls/Button";
 
 /**
- * The answer's height, which the row of buttons under the draft takes while the math keyboard
- * is open. Once the draft has a key in it the row keeps it, answer or not, so the composer
- * does not jump between keys (`3+1×` has none, `3+1×2` has one); it is tall enough for a
- * stacked fraction.
+ * The answer's height, which the row of buttons under the draft takes from the moment the math
+ * keyboard opens, answer or not, so nothing on the page moves between keys (`3+1×` has none,
+ * `3+1×2` has one); it is tall enough for a stacked fraction.
  */
-export const MATH_LIVE_ANSWER_HEIGHT = MATH_TALL_LINE_HEIGHT;
-/** The answer's row waits for the draft's first key: an empty draft is one line, not three. */
-export function liveAnswerShows(input: string): boolean {
-  return input.trim().length > 0;
-}
+export const MATH_LIVE_ANSWER_HEIGHT = 72;
 
-/** Larger than the draft's 16, as a calculator's result is. */
-const ANSWER_SIZE = 20;
-/** A ± draft's branches echo the draft, so they take its size: a stacked one still fits the row. */
-const BRANCH_SIZE = DRAFT_TEXT_SIZE;
+const ANSWER_SIZE = PAD_DRAFT_SIZE;
+/** A ± draft writes its branches out side by side, and a stacked one still fits the row. */
+const BRANCH_SIZE = 20;
 
 /**
  * Whether `latex` at `size`, as `MathText` lays it out and the system text size scales it, is no
@@ -49,13 +40,11 @@ function grownPastRow(latex: string, fontScale: number): boolean {
 
 /**
  * While the math keyboard is open the composer opens full height, as its expand control
- * would: the draft at the top, its answer at the bottom. Expanded, its empty caret and
- * placeholder sit on the draft's first line, not on the field's midline or its last.
+ * would: the draft at the top, its answer at the bottom.
  */
 export const mathCardStyles = StyleSheet.create({
   // The field fills the card's height, so the draft starts at its top, not by the buttons.
   field: { alignSelf: "stretch", justifyContent: "flex-start" },
-  emptyCaret: { bottom: undefined, height: MATH_DRAFT_PREVIEW_HEIGHT },
   // Where + stood beside the answer, so the answer sits in the row's middle.
   answerBalance: { width: COMPOSER_CONTROL_SIZE },
   controlsRow: { gap: Space.xxs },
@@ -96,7 +85,7 @@ export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProp
   // Send its side); Send still asks the server.
   const empty = (
     <>
-      {props.onUseResult ? <View style={mathCardStyles.answerBalance} /> : null}
+      <View style={mathCardStyles.answerBalance} />
       <View style={styles.line} testID="math-live-answer-none" />
     </>
   );
@@ -107,9 +96,9 @@ export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProp
   );
 });
 
-type LiveAnswerProps = { input: string; onUseResult?: (expression: string) => void };
+type LiveAnswerProps = { input: string };
 
-function LiveAnswerRow({ input, onUseResult }: LiveAnswerProps) {
+function LiveAnswerRow({ input }: LiveAnswerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const undefinedWord = t("chat.math_live_undefined");
@@ -126,10 +115,9 @@ function LiveAnswerRow({ input, onUseResult }: LiveAnswerProps) {
     if (!answer.short || fitsRow(answer.latex, size, fontScale)) return answer.latex;
     return mathHeight(answer.short, size) < mathHeight(answer.latex, size) ? answer.short : answer.latex;
   }, [answer, size, fontScale]);
-  const reuse = answer?.reuse;
   return (
     <>
-      {onUseResult && !reuse ? <View style={mathCardStyles.answerBalance} /> : null}
+      <View style={mathCardStyles.answerBalance} />
       <View
         style={styles.line}
         testID="math-live-answer"
@@ -144,14 +132,6 @@ function LiveAnswerRow({ input, onUseResult }: LiveAnswerProps) {
           </AccessibleElementChildren>
         ) : null}
       </View>
-      {onUseResult && reuse ? (
-        <Button
-          size="sm"
-          title={t("chat.math_use_result")}
-          testID="math-use-result"
-          onPress={() => onUseResult(reuse)}
-        />
-      ) : null}
     </>
   );
 }

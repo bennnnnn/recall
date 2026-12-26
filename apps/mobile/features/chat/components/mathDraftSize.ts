@@ -1,0 +1,13 @@
+import { createContext } from "react";
+
+import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
+
+/** The draft's text size on the math keyboard's page: a calculator's, not a message's. */
+export const PAD_DRAFT_SIZE = 28;
+/** The page's first line, tall enough for a fraction, so the line stays where it was opened. */
+export const PAD_LINE_HEIGHT = 92;
+
+/** `base`: the draft's own text size. `size`: the size here, smaller inside a script. */
+export type MathDraftSizes = { base: number; size: number };
+
+export const MathDraftSize = createContext<MathDraftSizes>({ base: DRAFT_TEXT_SIZE, size: DRAFT_TEXT_SIZE });

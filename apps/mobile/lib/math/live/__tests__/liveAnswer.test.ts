@@ -80,22 +80,6 @@ describe("liveAnswer", () => {
     expect(shown(draft)).toBeNull();
   });
 
-  it("reuses exact results, short enough to keep editing, and never a rounded one", () => {
-    expect(answer("$1\\div 3$")?.reuse).toBe("\\frac{1}{3}");
-    expect(shown("$\\frac{1}{3}\\times 3$")).toBe("= 1");
-    expect(answer("$2-5$")?.reuse).toBe("(-3)");
-    expect(shown("$(-3)^{2}$")).toBe("= 9");
-    // A rounded value carried on drifts: √2's shown digits, squared, are 1.999999999.
-    expect(answer("$\\sqrt{2}$")?.reuse).toBeUndefined();
-    expect(answer("$\\pi\\times 10^{-10}$")?.reuse).toBeUndefined();
-    // Exact, but too long to write into a draft.
-    expect(answer("$100!$")?.reuse).toBeUndefined();
-    expect(answer("$1.414213562^{2}$")?.reuse).toBeUndefined();
-    expect(answer("$\\frac{1}{3}$")?.reuse).toBeUndefined();
-    expect(answer("$2\\pm 1$")?.reuse).toBeUndefined();
-    expect(answer("$1\\div 0$")?.reuse).toBeUndefined();
-  });
-
   it("works a draft out when = is pressed at its end, as a calculator does", () => {
     expect(shown("$3+4=$")).toBe("= 7");
     expect(shown("$3\\times (2+1) = $")).toBe("= 9");
