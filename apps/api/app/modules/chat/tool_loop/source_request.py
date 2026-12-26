@@ -167,7 +167,7 @@ async def read_requested_sources(
         if isinstance(ctx.stored_user_message, str)
         else ctx.user_message_content
     )
-    if not isinstance(raw, str) or "." not in raw:
+    if not isinstance(raw, str) or "." not in raw or ctx.instant_reply is not None:
         return
     text = said_by_user(raw)
     if (

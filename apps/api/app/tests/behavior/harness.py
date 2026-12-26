@@ -98,6 +98,7 @@ from app.modules.money.block import (
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.todos.reading import EMPTY_REPLY
 from app.modules.turn_reading.lesson_flow import active_lesson_step
+from app.modules.web_search.public_sources import Reading
 from app.process_bootstrap import setup_mcp_adapters
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
 from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
@@ -541,6 +542,11 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         def stub(target: str, value: Any) -> None:
             stack.enter_context(patch(target, value))
 
+        # A link in a prompt is read from no network.
+        stub(
+            "app.modules.web_search.public_sources.read_source",
+            AsyncMock(return_value=Reading(reason="The public source timed out.")),
+        )
         stack.enter_context(_referent_pick(case, rows))
         stack.enter_context(_continuation_pick(case, rows))
         stack.enter_context(_posed_pick(case, rows))
