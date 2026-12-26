@@ -322,7 +322,7 @@ def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:
 _HEADING_CHARS = 60
 # Where a sentence ends; "4.5 m/s" ends none.
 _SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+(?=[A-Z\u0400-\u042f(])")
-_MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECASE)
+MARKS = re.compile(r"\s*[(\[]\d+ ?(?:marks?|points?|pts?)[)\]]", re.IGNORECASE)
 
 
 def answers_in_sections(
@@ -338,7 +338,7 @@ def answers_in_sections(
 
 def _asked(question: str) -> str:
     """What the question asks, short enough for a heading: all of it, or its last sentence."""
-    whole = _MARKS.sub("", " ".join(question.split()))
+    whole = MARKS.sub("", " ".join(question.split()))
     asked = whole if len(whole) <= _HEADING_CHARS else _SENTENCE_BREAK.split(whole)[-1]
     if len(asked) <= _HEADING_CHARS:
         return asked

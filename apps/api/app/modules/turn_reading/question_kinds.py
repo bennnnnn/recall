@@ -223,7 +223,11 @@ _REASONING = re.compile(
 # "Explain what momentum means.", "Why does a 2 kg ball have momentum?": an ask for words.
 _IN_WORDS = re.compile(
     r"(?:^|[:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
-    r"(?:(?P<order>explain|describe|discuss)|why|what is meant by|what does .{1,40} mean)\b",
+    r"(?:(?P<order>explain|describe|discuss|define|state (?=[^.?!]*\b(?:laws?|principle|theorem|"
+    r"definition)\b))|why|what is meant by|what does .{1,40} mean|"
+    # "What is momentum?" asks what it is; "What is the momentum?" how much.
+    r"what (?:is|are) (?:an? )?(?!(?:half|twice|this|that|their|your)\b)[a-z]{4,}(?: [a-z]{4,})?"
+    r"(?=\s*[?.]*\Z))\b",
     re.IGNORECASE,
 )
 # The orders a school question gives for a value or an expression, beside ``FIND_VERBS``.
@@ -231,13 +235,16 @@ VALUE_ORDERS = (
     r"solve|simplify|factor(?:i[sz]e)?|expand|differentiate|integrate|balance|convert|approximate|"
     r"deduce|predict|obtain|derive|express|state|give|write|list|name|identify"
 )
+_TELLS = rf"tell|{VALUE_ORDERS}"
 # "Explain how far it goes in 4 s", "Explain how to solve 2x + 1 = 7": words that hold a value.
 _WORKS_ONE_OUT = re.compile(rf"=|\b(?:{HOW_MUCH}|{FIND_VERBS}|solve|steps?)\b", re.IGNORECASE)
 # "Why does it slow down, and what is its deceleration?": a value beside the words; never
 # "Why does a gas cool and expand?".
 _AND_A_VALUE = re.compile(
     r"(?:\band|[,;])\s+(?:then |also )?(?:what(?: is| are| was|['\u2019]s) (?:its|the|their)|"
-    rf"{HOW_MUCH}|{FIND_VERBS}|(?:{VALUE_ORDERS}) (?:its|the|their|it))\b",
+    # "… and tell me the momentum", "… and tell me what its momentum is".
+    rf"{HOW_MUCH}|{FIND_VERBS}|(?:{_TELLS}) (?:me )?(?:what (?=[\w ]* is\b))?"
+    r"(?:its|the|their|it))\b",
     re.IGNORECASE,
 )
 # "which" and the orders ask only where a sentence or an order opens: never "A ball, which has
@@ -245,7 +252,7 @@ _AND_A_VALUE = re.compile(
 _ASKS_A_VALUE = re.compile(
     rf"\?|{ASK_VERBS.pattern}|"
     r"(?:^\s*|[.?!:;]\s+|,\s+(?!which\b)|\b(?:and|then|please|also|you|to|me)\s+)"
-    rf"(?:which|tell|{VALUE_ORDERS})\b",
+    rf"(?:which|{_TELLS})\b",
     re.IGNORECASE,
 )
 

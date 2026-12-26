@@ -957,6 +957,8 @@ def test_a_changed_acceleration_drops_the_facts_however_it_is_written() -> None:
         ("It comes to rest.", False),
         ("Its speed is then 8 m/s.", False),
         ("(2 marks)", True),
+        ("(2 pts)", True),
+        ("[3 pt]", True),
         ("Keep it brief.", True),
         ("Show your working.", True),
         ("Take g = 10 m/s^2.", True),
@@ -1079,6 +1081,93 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
             "2. Explain what its momentum means. Why does it have momentum?",
             {0: "9 J"},
         ),
+        (
+            "A body falls freely from rest for 2 s.\n1. How far does it fall?\n"
+            "2. What is its final velocity? [g = 10 m/s^2]",
+            {0: "20 m", 1: "20 m/s"},
+        ),
+        # Said of one question alone, it holds for no other.
+        (
+            f"On Earth, {_DROP[0].lower()}{_DROP[1:]}\n1. Take g = 1.6 m/s^2 for this part only. "
+            "Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.81 m/s"},
+        ),
+        (
+            f"1. {_DROP} In this part, take g = 1.6 m/s^2. Find the time to land.\n"
+            "2. Find its final speed.",
+            {0: "5 s", 1: "19.81 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Take g = 10 m/s^2. Find the time to land.\n2. Take g = 1.6 m/s^2 for "
+            "this part only. Find the time to land.\n3. Find the final speed.",
+            {0: "2 s", 1: "5 s", 2: "20 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Find the time to land.\n"
+            "2. What is its final speed? [g = 1.6 m/s^2 for this part only]",
+            {0: "2.02 s", 1: "8 m/s"},
+        ),
+        # Brought to rest, by itself or not, it moves no more for the questions below.
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. What is its momentum? It is brought to rest.\n3. What is its kinetic energy?",
+            {0: "12 kg", 1: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. A wall stops it. What is its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. The cart is stopped by a wall. What is its momentum?\n"
+            "3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. It is brought to rest in 2 s. What is the force on it?\n"
+            "3. What is its kinetic energy?",
+            {0: "12 kg", 1: "6 N"},
+        ),
+        # A value told beside the words is a value asked for.
+        (
+            "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+            "2. Explain momentum and tell me the momentum of this ball.",
+            {0: "9 J", 1: "6 kg"},
+        ),
+        (
+            "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+            "2. Explain momentum and tell me what its momentum is.",
+            {0: "9 J", 1: "6 kg"},
+        ),
+        # An equation of its own is no system with the facts.
+        ("x = 3 and y = 4.\n1. Find x + y.\n2. Solve 2x + 1 = 9.", {1: "x = 4"}),
+        (
+            "Let a = 5 and b = 2.\n1. Find a + b.\n2. Solve x^2 - 5x + 6 = 0.",
+            {0: "7", 1: "x = 2"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n2. Define momentum.\n3. State Newton's "
+            "second law.\n4. What is momentum?",
+            {0: "9 J"},
+        ),
+        (
+            f"Can you help me with these? {_ROLLS}\n1. Find its kinetic energy.\n"
+            "2. Explain what momentum means.",
+            {0: "9 J"},
+        ),
+        (
+            "A 200 mg sample of iodine-131 has a half-life of 8 days.\n"
+            "1. How much remains after 24 days?\n2. How much remains after 16 days?\n"
+            "3. How much is left after 3 half-lives?",
+            {0: "25 mg", 1: "50 mg", 2: "25 mg"},
+        ),
+        (
+            "A car moving at 20 m/s brakes at 4 m/s^2.\n1. How far does it go before it stops?\n"
+            "2. How far has it travelled when it comes to rest?",
+            {1: "50 m"},
+        ),
         # Another case than the facts', which a solver would answer with the facts' own value.
         (f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum when it stops?", {0: "6 kg"}),
         (
@@ -1100,6 +1189,37 @@ async def test_each_part_is_checked_with_its_own_facts_or_not_at_all(
     checked = dict(zip(block.solved_questions, block.question_parts or (block,), strict=True))
     assert checked.keys() == answers.keys()
     assert all(checked[at].canonical_answer.startswith(value) for at, value in answers.items())
+
+
+@pytest.mark.parametrize(
+    ("facts", "part", "kept"),
+    [
+        ("Let a = 5.", "Factor x^2 - a^2.", True),
+        ("Let a = 5.", "Solve ax = 10.", True),
+        ("Let a = 5.", "Solve x^2 - a^2 = 0.", True),
+        ("x = 3.", "If y = 2x + 1, find y.", True),
+        ("x = 3 and y = 4.", "Is x + y = 7?", True),
+        ("f(x) = x^2 - 4.", "Solve f(x) = 0.", True),
+        ("x + y = 10.", "Find x when y = 4.", True),
+        ("x = 3 and y = 4.", "Work out z if z = x + y.", True),
+        ("F = ma and a = 2 m/s^2.", "Find F if m = 5 kg.", True),
+        ("x + y = 10.", "Solve 2x + 1 = 9.", False),
+        ("x = 3 and y = 4.", "Find x + y if x = 10.", False),
+        (
+            "A 200 mg sample has a half-life of 8 days.",
+            "How much is left after 3 half-lives?",
+            True,
+        ),
+        (
+            "A 12 V battery is connected to a 4 ohm resistor.",
+            "How much charge flows in 1 minute?",
+            True,
+        ),
+    ],
+)
+def test_a_part_keeps_the_facts_it_is_about(facts: str, part: str, kept: bool) -> None:
+    plan = plan_turn(f"{facts}\n1. What is the first value?\n2. {part}")
+    assert plan.worksheet and plan.texts()[1] == (f"{facts} {part}" if kept else part)
 
 
 def test_a_part_at_this_speed_keeps_the_facts() -> None:

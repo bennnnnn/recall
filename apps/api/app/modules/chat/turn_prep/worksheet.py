@@ -50,6 +50,7 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.stem.question_parts import part_labels
 from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws
+from app.services.worked_parts import MARKS
 
 _DIGIT = re.compile(r"\d")
 # "9th grade" states no quantity.
@@ -73,19 +74,35 @@ _OF_IT = re.compile(r"\bof (?:it|them|that|this)\s*[.?!]?\s*\Z", re.IGNORECASE)
 _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
 # "What is its momentum at twice the speed?": the facts above are not its own.
 _SCALES = re.compile(
-    r"\b(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|times (?:the|as|its))\b", re.IGNORECASE
+    r"\b(?:twice|doubl\w*|half(?!.li)|halv\w*|tripl\w*|instead|times (?:the|as|its))\b",
+    re.IGNORECASE,
 )
 # "Its speed decreases.", "It comes to rest.": a statement that leaves the facts untrue.
+# At rest from here, by itself or by something else: "it stops", "is stopped", "comes to rest",
+# "is brought to a halt"; never the time or distance "it takes to come to rest".
+_RESTS = r"(?:stops|stopped|(?<!to )(?!come\b)\b[a-z]+ to (?:rest|a (?:stop|halt|standstill)))"
 _CHANGES = re.compile(
     rf"{_SCALES.pattern}|\b(?:chang\w*|increas\w*|decreas\w*|reduc\w*|slows|speeds up|"
-    r"rebounds|stops|"
-    r"comes to (?:rest|a stop))\b",
+    rf"rebounds|{_RESTS})\b",
     re.IGNORECASE,
+)
+# "How far has it travelled when it comes to rest?": the whole of the motion stated. Its
+# speed or momentum then is another matter.
+_TO_THE_END = re.compile(
+    r"\b(?:how (?:far|long|high)|distance|time|displacement|height)\b.*"
+    rf"\b(?:when|once|after) (?:it|(?:the|this) \w+) (?:(?:is|has|been) )*{_RESTS}\b",
+    re.IGNORECASE,
+)
+# "It is brought to rest in 2 s. What is the force on it?": asked of the stop itself, which
+# starts from the facts. Its momentum or energy then is another matter.
+_STOPPED = re.compile(rf"\b{_RESTS}\b", re.IGNORECASE)
+_OF_THE_STOP = re.compile(
+    r"\b(?:how (?:far|long)|distance|time|force|(?:de|ac)celeration|work|impulse)\b", re.IGNORECASE
 )
 # "What is its speed if it falls from 45 m?", "… when it stops?": said inside the question.
 _CLAUSE = re.compile(r"\b(if|when|once|after)\b[^.?!]*(?:\.\d[^.?!]*)*", re.IGNORECASE)
 # "… if its mass is 2 kg?" adds a value; "… if 50% of it is removed?" gives none.
-_VALUE = re.compile(r"\d(?![\d.]*\s?%)")
+_VALUE = re.compile(r"=|\d(?![\d.]*\s?%)")
 _NEGLECTS = re.compile(r"\b(?:neglect|ignor|negligib|disregard|no\b|without\b)", re.IGNORECASE)
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
 # mean of the following:"; never "the mean of each".
@@ -137,6 +154,7 @@ _ORDERS_EACH = re.compile(
 )
 _CLAUSES = re.compile(r"\s*(?:[.;!]+(?=\s|$)|\n)\s*")
 _WORDY = re.compile(r"[^\W\d_]{3,}")
+_SOLVES = re.compile(r"\bsolve\b", re.IGNORECASE)
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
 # "using your answer from 1", "the result of part (a)": it needs that answer, not its facts.
 _USES_AN_ANSWER = re.compile(
@@ -175,7 +193,7 @@ class Worksheet:
     # The questions read without the facts they stand under, by place. No solver is given one:
     # alone, "How fast is it after it falls 5 m?" is another problem, and has another answer.
     bare: frozenset[int] = frozenset()
-    # One problem's questions as they were written, without what each was given.
+    # Each question as it was written, without what it was given.
     own: tuple[str, ...] = ()
 
 
@@ -247,11 +265,15 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
 
 
 # "Neglect air resistance.", "Take g = 10 m/s².": how to work it, which leaves the facts true.
+_THIS_ONE = r"(?:for|in) this (?:part|question)(?: only| alone)?"
 _ASSUMES = re.compile(
-    r"(?:please )?(?:neglect|ignore|disregard|(?:take|use|let|assume) (?:that )?(?:g\b|the acceleration "
+    rf"(?:{_THIS_ONE},? )?"
+    r"(?:please )?[(\[]?(?:neglect|ignore|disregard|g\s*=|(?:take|use|let|assume) (?:that )?(?:g\b|the acceleration "
     r"due to gravity)|assume (?:that )?(?:there is )?no\b)[^.?!]*(?:\.\d[^.?!]*)*[.!]?\s*\Z",
     re.IGNORECASE,
 )
+# "Take g = 1.6 m/s² for this part only.": it holds for no other question.
+_ONLY_HERE = re.compile(rf"\b(?:{_THIS_ONE}|only|here)\b", re.IGNORECASE)
 # A unit with its power: "4 m/s^2" is no second speed beside "20 m/s".
 _QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?(?:\^?-?\d)?)")
 
@@ -271,6 +293,43 @@ def _restates(said: str, facts: str) -> bool:
     return any(unit in units and (n, unit) not in given for n, unit in now)
 
 
+# "x = 3", "when y = 4": a letter's value, no equation to solve ("2y - x = 3").
+_SET = re.compile(
+    r"(?:^|[,;:.(]\s*|\b[a-z]{2,}\s+)([a-z])\s*=\s*(-?\d+(?:\.\d+)?)\b", re.IGNORECASE
+)
+
+
+def _sets_again(said: str, facts: str) -> bool:
+    given = dict(_SET.findall(facts))
+    return any(given.get(letter, value) != value for letter, value in _SET.findall(said))
+
+
+# Two letters that are a word, never a product ("ax").
+_SMALL_WORDS = re.compile(r"\b(?:an|as|at|be|by|do|if|in|is|it|of|on|or|so|to|up|we)\b")
+
+
+def letters(text: str) -> set[str]:
+    """The unknowns written: "2x + 1" has x, "ax = 10" a and x; the article is none."""
+    lowered = _SMALL_WORDS.sub(" ", re.sub(r"\ba (?=[a-z])", " ", text.lower()))
+    return set("".join(re.findall(r"(?<![a-z])[a-z]{1,2}(?![a-z])", lowered)))
+
+
+def has_own_equation(question: str, facts: str) -> bool:
+    """The question is an equation to solve apart from ``facts``: "Solve 2x + 1 = 9." under
+    "x = 3 and y = 4" is no system with them. One that uses a letter they give beside one of
+    its own ("Solve ax = 10.") is about them, and so is a value ("… when y = 4") or a function
+    of theirs ("Solve f(x) = 0.")."""
+    if "=" not in _SET.sub(" ", question) or re.search(r"\b[a-z]\(", question, re.IGNORECASE):
+        return False
+    own, theirs = letters(question), letters(facts)
+    given = {letter.lower() for letter, _ in _SET.findall(facts)}
+    if not own & theirs:
+        return bool(own)
+    # "Is x + y = 7?" and "Show that …" check the facts.
+    solves = _SOLVES.search(question) or ASK_VERBS.search(question)
+    return solves is not None and own <= (theirs if len(own) == 1 else given)
+
+
 def _changes(said: Sequence[str], facts: str) -> bool:
     """A statement leaves ``facts`` untrue: it says one changes, or gives one again."""
     return any(_CHANGES.search(words) or _restates(words, facts) for words in said)
@@ -284,13 +343,19 @@ def _asks_of_a_change(item: OutlineItem, facts: str) -> bool:
     while len(sentences) > 1 and not _asks(sentences[-1]):
         sentences.pop()
     asked = " ".join(sentences)
-    if _SCALES.search(asked) or _changes(_statements(sentences), facts):
+    stated = _statements(sentences)
+    if _OF_THE_STOP.search(sentences[-1]):
+        stated = [words for words in stated if not _STOPPED.search(words)]
+    if _SCALES.search(asked) or _changes(stated, facts):
         return True
     for clause in _CLAUSE.finditer(asked):
         words = clause.group()
         supposes = clause[1].lower() == "if" and not _NEGLECTS.search(words)
-        if _CHANGES.search(words) or (
-            supposes and (_restates(words, facts) or not _VALUE.search(words))
+        ends = clause[1].lower() != "if" and _TO_THE_END.search(asked)
+        if (
+            (_CHANGES.search(words) and not ends)
+            or _sets_again(words, facts)
+            or (supposes and (_restates(words, facts) or not _VALUE.search(words)))
         ):
             return True
     return False
@@ -313,7 +378,11 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     held: list[str] = []
     bare: set[int] = set()
     changed = False
+    # "2. What is its final velocity? [g = 10 m/s^2]": said last, it holds for all of them.
+    last = _sentences(outline.items[-1])
     assumed = ""
+    if len(last) > 1 and _ASSUMES.match(last[-1]) and not _ONLY_HERE.search(last[-1]):
+        assumed = _assumed_value(outline.items[-1])
     for index, (item, question) in enumerate(zip(outline.items, questions, strict=True)):
         own = _assumed_value(item)
         if changed or _asks_of_a_change(item, setup):
@@ -321,7 +390,8 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
             held.append(question)
         else:
             held.append(" ".join(filter(None, (setup, "" if own else assumed, question))))
-        assumed = own or assumed
+        if not _ONLY_HERE.search(own):
+            assumed = own or assumed
         # From "A 10 N force then acts." on, the facts above are not all there is, and a solver
         # given them alone would be sure of an old answer.
         said = _statements(_sentences(item))
@@ -363,6 +433,7 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
     labels: list[str] = []
     facts = ""
     bare: set[int] = set()
+    own: list[str] = []
     for before, item in zip((None, *outline.items), outline.items, strict=False):
         words = item.text
         if instruction and _asks(words) and _CALCULATES.search(words):
@@ -374,6 +445,7 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
                 return None
             words = ordered_item(instruction, words)
             ordered += 1
+        own.append(words)
         if not _leans(item, before, facts):
             # A question that states nothing apart from what it asks is itself the facts of the
             # next; one that only uses an answer leaves them as they were.
@@ -391,7 +463,11 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
         after = _statements(_sentences(item)[_asked_at(item) :])
         if _changes(after, facts) or _gives_a_quantity(after):
             facts = ""
-        elif facts and (assumed := _assumed_value(item)) not in facts:
+        elif (
+            facts
+            and (assumed := _assumed_value(item)) not in facts
+            and not _ONLY_HERE.search(assumed)
+        ):
             facts = f"{facts} {assumed}"
         questions.append(f"{conditions} {words}".strip())
         labels.append(item.label)
@@ -402,7 +478,9 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
     context = "" if instruction and said else collapse_ws(outline.context)
     if _asks_for_working(outline.after):
         context = f"{context} {collapse_ws(outline.after)}".strip()
-    return Worksheet("", tuple(questions), tuple(labels), context, bare=frozenset(bare))
+    return Worksheet(
+        "", tuple(questions), tuple(labels), context, bare=frozenset(bare), own=tuple(own)
+    )
 
 
 def _asks_for_working(text: str) -> bool:
@@ -546,7 +624,7 @@ def _is_about(question: str, before: str) -> bool:
 
 def _sentences(item: OutlineItem) -> list[str]:
     # "Its speed doubles; what is its momentum?" states as "Its speed doubles." does.
-    return SENTENCES.split(re.sub(r";\s+", ". ", item.text))
+    return SENTENCES.split(re.sub(r";\s+", ". ", MARKS.sub("", item.text)))
 
 
 def _asked_at(item: OutlineItem) -> int:
@@ -557,8 +635,11 @@ def _asked_at(item: OutlineItem) -> int:
 
 
 def _facts(item: OutlineItem) -> str:
-    """The question's statements, before anything it asks."""
-    return collapse_ws(" ".join(_sentences(item)[: _asked_at(item)]))
+    """The question's statements, before anything it asks: none it says of itself alone."""
+    said = _sentences(item)[: _asked_at(item)]
+    return collapse_ws(
+        " ".join(w for w in said if not (_ASSUMES.match(w) and _ONLY_HERE.search(w)))
+    )
 
 
 def _statements(sentences: Sequence[str]) -> list[str]:

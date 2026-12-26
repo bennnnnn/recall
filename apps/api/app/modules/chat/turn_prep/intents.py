@@ -40,6 +40,8 @@ from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
 from app.modules.chat.turn_prep.worksheet import (
     Worksheet,
     assumes,
+    has_own_equation,
+    letters,
     read_worksheet,
     share_unknowns,
 )
@@ -278,6 +280,11 @@ def _asks_beside(context: str) -> bool:
     )
 
 
+def _stems(text: str) -> set[str]:
+    """What ``text`` is about, "half-lives" as "half-life"."""
+    return {word[:6] for word in topic_words(text)}
+
+
 def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | None:
     """Labelled questions, each a request of its own, one problem's with the facts they share.
     None when it holds more than questions (a setting asked beside them, two pictures): it is
@@ -287,21 +294,35 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
     questions: list[str] = []
     before = ""
     problem = _Problem.of(sheet.setup, (), chemistry_enabled=chemistry_enabled)
-    for question, bare in zip(sheet.questions, sheet.own or sheet.questions, strict=True):
+    adapter = adapter_named(problem.subject)
+    unread: set[int] = set()
+    for index, (question, bare) in enumerate(zip(sheet.questions, sheet.own, strict=True)):
         # "2. Can you switch to dark mode?", "What is the capital of Kenya?" among a problem's
         # parts: no question on its facts, whose value it was given ("2.02 s").
         alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
-        # "When does it reach its highest point?" is about the facts, read by a solver or not.
-        # Under facts no subject reads, one that names something they never do ("Who wrote
-        # Hamlet?" under a shop's prices).
-        elsewhere = not leans_on_before(bare) and (
-            names_beyond(sheet.setup, bare) and not topic_words(bare) & topic_words(sheet.setup)
-            if problem.setup is None
-            else not assumes(bare)
-            and not problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
+        shares = not _stems(sheet.setup).isdisjoint(_stems(bare)) or (
+            "=" in bare and not letters(sheet.setup).isdisjoint(letters(bare))
         )
-        if alone in _APP_KINDS or asks_about_a_place(bare) or elsewhere:
+        # "When does it reach its highest point?" is about the facts, read by a solver or not.
+        carried = (
+            problem.setup is None
+            or leans_on_before(bare)
+            or assumes(bare)
+            or problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
+            # "How much remains after 24 days?" of a half-life of 8 days.
+            or (shares and adapter is not None and adapter.reads(f"{problem.setup} {bare}"))
+        )
+        if sheet.setup and (
+            alone in _APP_KINDS
+            or asks_about_a_place(bare)
+            or has_own_equation(bare, sheet.setup)
+            or (alone == "solve" and not carried and not shares)
+            # "Who wrote Hamlet?" under a shop's prices.
+            or (not leans_on_before(bare) and names_beyond(sheet.setup, bare) and not shares)
+        ):
             question = bare
+        elif not carried:
+            unread.add(index)
         # One with an expression of its own ("the derivative of sin x") stands alone; one
         # about the unknown before it carries that equation. One problem's hold theirs already.
         leans = not sheet.setup and "=" in before and not _OWN_EXPRESSION.search(question)
@@ -312,8 +333,8 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         questions.append(question)
     kinds = [
         # "Explain what momentum means.": words, with any values its facts hold.
-        "ask" if kind == "solve" and (index in sheet.bare or asks_in_words(question)) else kind
-        for index, question in enumerate(questions)
+        "ask" if kind == "solve" and (index in unread | sheet.bare or asks_in_words(own)) else kind
+        for index, (question, own) in enumerate(zip(questions, sheet.own, strict=True))
         for kind in (part_kind(question, chemistry_enabled=chemistry_enabled),)
     ]
     if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
