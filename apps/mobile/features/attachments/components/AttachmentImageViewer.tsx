@@ -357,9 +357,15 @@ function useImageExport(remoteUri: string | null, currentName: string) {
   const open = remoteUri !== null;
   useEffect(() => (open ? () => current.current?.abort() : undefined), [open]);
 
+  // An export that ends late, after its sheet let another start, leaves that one's spinner.
+  const endedBy = (export_: AbortController) => {
+    if (current.current === export_) setBusy(null);
+  };
+
   const handleDownload = async () => {
     if (!remoteUri || busy) return;
     const controller = current.current = new AbortController();
+    const ended = () => endedBy(controller);
     setBusy("download");
     try {
       const result = await saveChatAttachmentToLibrary({
@@ -367,20 +373,21 @@ function useImageExport(remoteUri: string | null, currentName: string) {
         token,
         signal: controller.signal,
         fileName: currentName,
-        onSheet: () => setBusy(null),
+        onSheet: ended,
       });
       if (!controller.signal.aborted && result === "saved") feedback.success(t("common.saved_to_photos"));
     } catch (error) {
       // Photos refused falls back to the share sheet, which an old build may not have.
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.download_image_error")));
     } finally {
-      setBusy(null);
+      ended();
     }
   };
 
   const handleShare = async () => {
     if (!remoteUri || busy) return;
     const controller = current.current = new AbortController();
+    const ended = () => endedBy(controller);
     setBusy("share");
     try {
       await shareOneAtATime((onSheet) => shareChatAttachment({
@@ -388,11 +395,11 @@ function useImageExport(remoteUri: string | null, currentName: string) {
         token,
         signal: controller.signal,
         fileName: currentName, onSheet,
-      }), () => setBusy(null));
+      }), ended);
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
     } finally {
-      setBusy(null);
+      ended();
     }
   };
 
