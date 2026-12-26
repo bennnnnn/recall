@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
-import VoiceSettingsScreen from "@/features/account/screens/VoiceSettingsScreen";
+import { VoiceSettingsRow } from "@/features/account/components/VoiceSettingsRow";
 
 const mockUpdateUser = jest.fn();
 let mockReplyVoice: string | null = null;
@@ -44,20 +44,19 @@ beforeEach(() => {
 });
 
 // The owner, 2026-12-06: no speed (read-aloud plays at 1×). One voice for Listen and live talk.
-it("has one voice row, no speed row and no switch for the phone's own voice", async () => {
-  const view = await render(<VoiceSettingsScreen />);
-  // Each voice row is labelled by its key and the voice it holds ("settings.voice_reply, Heart").
-  expect(view.getAllByLabelText(/^settings\.voice_\w+, /).map((row) => row.props.accessibilityLabel)).toEqual([
-    "settings.voice_reply, Heart",
+it("is one row, with no speed and no switch for the phone's own voice", async () => {
+  const view = await render(<VoiceSettingsRow />);
+  expect(view.getAllByLabelText(/^settings\.voice\w*, /).map((row) => row.props.accessibilityLabel)).toEqual([
+    "settings.voice, Heart",
   ]);
   expect(view.queryByText(/speed/i)).toBeNull();
   expect(view.queryByRole("switch")).toBeNull();
 });
 
 it("lists only the reply voices of the app language's model and saves the one picked", async () => {
-  const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_reply, Heart")).toBeTruthy();
-  await fireEvent.press(view.getByText("settings.voice_reply"));
+  const view = await render(<VoiceSettingsRow />);
+  expect(view.getByLabelText("settings.voice, Heart")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.voice"));
   // English replies play in Kokoro's voices: none of Gemini's are offered.
   expect(view.queryByLabelText("Charon")).toBeNull();
   await fireEvent.press(view.getByLabelText("George"));
@@ -68,26 +67,26 @@ it("offers Gemini's voices where it reads replies", async () => {
   mockLocale = "ru";
   mockReplyVoice = "kore";
   mockReplyHeard = "kore";
-  const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_reply, Kore")).toBeTruthy();
-  await fireEvent.press(view.getByText("settings.voice_reply"));
+  const view = await render(<VoiceSettingsRow />);
+  expect(view.getByLabelText("settings.voice, Kore")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.voice"));
   await fireEvent.press(view.getByLabelText("Orus"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ reply_voice: "orus" }));
 });
 
 it("never picked: the voice heard is ticked and named", async () => {
   // Never picked: the row names the voice heard (Heart, the first) and the menu ticks it.
-  const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_reply, Heart")).toBeTruthy();
-  await fireEvent.press(view.getByText("settings.voice_reply"));
+  const view = await render(<VoiceSettingsRow />);
+  expect(view.getByLabelText("settings.voice, Heart")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.voice"));
   expect(view.queryByLabelText("settings.voice_reply_follow")).toBeNull();
   await fireEvent.press(view.getByLabelText("George"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ reply_voice: "bm_george" }));
 });
 
 it("says the voice picked, in the engine that plays it", async () => {
-  const view = await render(<VoiceSettingsScreen />);
-  await fireEvent.press(view.getByText("settings.voice_reply"));
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
   await fireEvent.press(view.getByLabelText("George"));
   await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "bm_george", "en"));
 });
@@ -101,15 +100,15 @@ describe("on a plan without the paid voices", () => {
 
   // Free hears the phone's own voice: naming Heart here said otherwise.
   it("says Pro in place of a voice it does not play", async () => {
-    const view = await render(<VoiceSettingsScreen />);
-    expect(view.getByLabelText("settings.voice_reply, plans.pro")).toBeTruthy();
-    await fireEvent.press(view.getByText("settings.voice_reply"));
+    const view = await render(<VoiceSettingsRow />);
+    expect(view.getByLabelText("settings.voice, plans.pro")).toBeTruthy();
+    await fireEvent.press(view.getByText("settings.voice"));
     expect(view.getByRole("radio", { name: "Heart" }).props.accessibilityState.checked).toBe(false);
   });
 
   it("opens the plans page for a reply voice, and saves none", async () => {
-    const view = await render(<VoiceSettingsScreen />);
-    await fireEvent.press(view.getByText("settings.voice_reply"));
+    const view = await render(<VoiceSettingsRow />);
+    await fireEvent.press(view.getByText("settings.voice"));
     await fireEvent.press(view.getByLabelText("George"));
     expect(view.getByTestId("plans-page")).toBeTruthy();
     expect(mockUpdateUser).not.toHaveBeenCalled();
@@ -123,8 +122,8 @@ it("ticks the voice heard when the pick is from another app language", async () 
   mockLocale = "ru";
   mockReplyVoice = "bm_george";
   mockReplyHeard = "puck";
-  const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_reply, Puck")).toBeTruthy();
-  await fireEvent.press(view.getByText("settings.voice_reply"));
+  const view = await render(<VoiceSettingsRow />);
+  expect(view.getByLabelText("settings.voice, Puck")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.voice"));
   expect(view.getByRole("radio", { name: "Puck" }).props.accessibilityState.checked).toBe(true);
 });

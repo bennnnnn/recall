@@ -637,7 +637,6 @@ async function launch(): Promise<App> {
     preferences: (await import("@/features/account/screens/PreferencesSettingsScreen")).default,
     profile: (await import("@/features/account/screens/ProfileSettingsScreen")).default,
     security: (await import("@/features/account/screens/SecuritySettingsScreen")).default,
-    voice: (await import("@/features/account/screens/VoiceSettingsScreen")).default,
   };
   let top: string | null = null;
   // The chat screen is the stack's root: it stays mounted under every screen pushed on it.

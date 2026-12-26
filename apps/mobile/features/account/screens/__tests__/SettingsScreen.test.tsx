@@ -11,10 +11,12 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetPreference = jest.fn();
 const mockSetAccent = jest.fn();
+const mockSetHaptics = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockSignOut = jest.fn();
 let mockIsPro = true;
 
+jest.mock("@/features/speech/model/voicePreview", () => ({ previewVoice: jest.fn() }));
 jest.mock("expo-router", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
@@ -45,6 +47,7 @@ jest.mock("@/contexts/AuthContext", () => ({
     signOut: mockSignOut,
     updateUser: mockUpdateUser,
   }),
+  useAuthUserReader: () => () => null,
 }));
 jest.mock("@/hooks/useModels", () => ({
   useModels: () => ({
@@ -56,6 +59,7 @@ jest.mock("@/hooks/useModels", () => ({
 jest.mock("@/contexts/AppearanceContext", () => ({
   useAppearance: () => ({ preference: "system", setPreference: mockSetPreference }),
   useAccent: () => ({ accent: "indigo", setAccent: mockSetAccent }),
+  useHaptics: () => ({ enabled: true, setEnabled: mockSetHaptics }),
 }));
 jest.mock("@/features/account/hooks/useUsage", () => ({
   useUsage: () => ({
@@ -120,7 +124,6 @@ describe("settings home", () => {
   it.each([
     ["settings.personalization", "/settings/preferences"],
     ["settings.model", "/settings/models"],
-    ["settings.voice", "/settings/voice"],
     ["settings.notifications", "/settings/notifications"],
     ["settings.data_controls", "/settings/data-controls"],
     ["settings.help", "/settings/help"],
@@ -175,9 +178,10 @@ describe("settings home", () => {
     expect(getByText("Michael")).toBeTruthy();
   });
 
-  it("names no voice on Free, which hears the phone's own", async () => {
+  it("says Pro on Free, which hears the phone's own voice", async () => {
     mockIsPro = false;
-    const { queryByText } = await render(<SettingsScreen />);
+    const { getByLabelText, queryByText } = await render(<SettingsScreen />);
+    expect(getByLabelText("settings.voice, plans.pro")).toBeTruthy();
     expect(queryByText("Michael")).toBeNull();
     mockIsPro = true;
   });
@@ -191,9 +195,19 @@ describe("settings home", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("keeps haptics under Personalization, not on the home page", async () => {
-    const { queryByRole } = await render(<SettingsScreen />);
-    expect(queryByRole("switch", { name: "settings.haptics" })).toBeNull();
+  // Owner, 2026-12-26: a page with one row in it was a page too many.
+  it("opens the voices in place, not on a page of their own", async () => {
+    const { getByText, queryByTestId } = await render(<SettingsScreen />);
+    await fireEvent.press(getByText("settings.voice"));
+    expect(queryByTestId("select-menu")).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  // Owner, 2026-12-26: a tap's feel is the app's, not the reply's.
+  it("turns haptics off on this device, beside the app's other preferences", async () => {
+    const { getByRole } = await render(<SettingsScreen />);
+    await fireEvent.press(getByRole("switch", { name: "settings.haptics" }));
+    expect(mockSetHaptics).toHaveBeenCalledWith(false);
   });
 
   it("asks before signing out", async () => {
