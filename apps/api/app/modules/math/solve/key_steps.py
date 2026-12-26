@@ -113,6 +113,8 @@ def equation_key_steps(
         degree = poly.degree()
     if declined:
         return []
+    if degree <= 0:
+        return _unknown_gone_key_steps(lhs, rhs, var)
     if degree == 1:
         return _linear_key_steps(lhs, rhs, var, poly)
     if degree == 2:
@@ -124,6 +126,28 @@ def equation_key_steps(
             force_formula=force_quadratic_formula,
         )
     return _higher_degree_key_steps(lhs, rhs, var)
+
+
+def _unknown_gone_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:
+    """``y + y = 2y`` or ``x + 1 = x``: the unknown leaves both sides, and what is left is true
+    for every value or for none."""
+    difference = expand(lhs - rhs)
+    if not difference.is_number or not (lhs.is_polynomial(var) and rhs.is_polynomial(var)):
+        return []
+    steps: list[KeyStep] = []
+    left, right = expand(lhs), expand(rhs)
+    if not expr_equal(left, lhs) or not expr_equal(right, rhs):
+        steps.append(KeyStep(label="Expand", formula=equation_tex(left, right)))
+    moved = _dependent(right, var)
+    if moved == 0:
+        return []
+    steps.append(_remove_term_step(left, right, moved))
+    name = label_tex(var)
+    label = (
+        f"True for every value of {name}" if difference == 0 else f"Never true, whatever {name} is"
+    )
+    rest = equation_tex(expand(left - moved), expand(right - moved))
+    return [*steps, KeyStep(label=label, formula=rest)]
 
 
 def _higher_degree_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:

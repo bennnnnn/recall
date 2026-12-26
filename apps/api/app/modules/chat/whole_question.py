@@ -67,6 +67,9 @@ _ASKS_TO_SOLVE = re.compile(
     r"\bsolve|\bsolutions?\b|\bconsistent\b|\bsatisf|\bfor\s+which\s+values?|\broots?\b",
     re.IGNORECASE,
 )
+# An equation sent alone is one to solve: "y+y=2y" was solved ("all real numbers"), dropped, and
+# left to a model that worked another equation (owner's chat, 2026-12-26).
+_WORD = re.compile(r"[^\W\d_]{2,}")
 # A size that is never negative: "the length of the radius", "how many". Not a speed or an
 # oxidation number: a card may give a velocity or a charge its sign.
 _MAGNITUDE_ASK = re.compile(
@@ -118,6 +121,12 @@ _INEQUALITY = re.compile(r"<|>|\\[lg]eq?\b|\\in\b|≤|≥")
 _NOT_RATIONAL = re.compile(r"\d\.\d{3,}|\\sqrt|(?<![a-zA-Z\\])i(?![a-zA-Z])")
 
 
+def _asks_to_solve(question: str) -> bool:
+    if _ASKS_TO_SOLVE.search(question):
+        return True
+    return "=" in question and _WORD.search(_right_side(question.replace("=", " "))) is None
+
+
 def answers_the_question(question: str, answer: str) -> bool:
     """``answer`` answers what ``question`` asks, all of it, and says something new: a
     whole question, not a restatement of it, a verdict only on an equation to solve, a size
@@ -126,7 +135,7 @@ def answers_the_question(question: str, answer: str) -> bool:
     return (
         answers_whole_question(question, answer)
         and not _restates(question, answer)
-        and not (_SOLUTION_VERDICT.search(answer) and not _ASKS_TO_SOLVE.search(question))
+        and not (_SOLUTION_VERDICT.search(answer) and not _asks_to_solve(question))
         and not (_MAGNITUDE_ASK.search(_asked(question)) and _signed_size(answer))
         and not _ASKS_A_PROOF.search(question)
         and not (

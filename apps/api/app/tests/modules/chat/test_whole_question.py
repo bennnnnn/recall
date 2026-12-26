@@ -465,3 +465,19 @@ def test_a_32k_question_is_read_in_linear_time(unit: str) -> None:
     _asked(question)
     seconds = time.perf_counter() - started
     assert seconds < 0.5, f"{seconds:.3f}s on 32k characters"
+
+
+# Owner's chat, 2026-12-26: "y+y=2y" was solved, its answer dropped for want of the word
+# "solve", and a model worked another equation.
+@pytest.mark.parametrize(
+    ("question", "answer", "kept"),
+    [
+        ("$y+y=2y$", r"\text{all real numbers}", True),
+        ("x+1=x", r"\text{no solution}", True),
+        (r"$\frac{2x}{2}=x$", r"\text{all real numbers}", True),
+        ("Find the ratio if x:y = 3:4", r"\text{no solution}", False),
+        ("The force is F = ma", r"\text{no solution}", False),
+    ],
+)
+def test_an_equation_sent_alone_is_one_to_solve(question: str, answer: str, kept: bool) -> None:
+    assert answers_the_question(question, answer) is kept
