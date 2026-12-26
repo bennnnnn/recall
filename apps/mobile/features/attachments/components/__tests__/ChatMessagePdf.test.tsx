@@ -1,5 +1,6 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
+import { resetShareGuard } from "@/lib/share/file";
 import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { serverUnreachableError } from "@/lib/api/deadline";
@@ -19,10 +20,12 @@ jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   downloadChatAttachment: jest.fn(),
 }));
 let mockShare: (() => Promise<void>) | null = null;
+let mockClose: (() => void) | null = null;
 let mockSharing: boolean | undefined;
 jest.mock("@/features/attachments/components/AttachmentPdfViewer", () => ({
-  AttachmentPdfViewer: ({ onShare, sharing }: { onShare: () => Promise<void>; sharing?: boolean }) => {
+  AttachmentPdfViewer: ({ onShare, onClose, sharing }: { onShare: () => Promise<void>; onClose: () => void; sharing?: boolean }) => {
     mockShare = onShare;
+    mockClose = onClose;
     mockSharing = sharing;
     return null;
   },
@@ -114,6 +117,26 @@ it("tries no second Share while the first is downloading, says so, and spins unt
   expect(alertDialog).not.toHaveBeenCalled();
 });
 
+it("stops spinning once the share sheet opens, and still tries no second Share while it is up", async () => {
+  let opens: (() => void) | undefined;
+  let close: () => void = () => {};
+  mockWarning.mockClear();
+  jest.mocked(downloadChatAttachment).mockReset().mockImplementationOnce(({ onSheet }) => {
+    opens = onSheet;
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+  let first: Promise<void> | undefined;
+  await act(async () => { first = mockShare?.(); });
+  expect(mockSharing).toBe(true);
+  await act(async () => opens?.());
+  expect(mockSharing).toBe(false);
+  await act(async () => { await mockShare?.(); });
+  expect(downloadChatAttachment).toHaveBeenCalledTimes(1);
+  expect(mockWarning).toHaveBeenCalledWith("common.share_in_progress");
+  await act(async () => { close(); await first; });
+});
+
 // Review of #3145: the failure is worded after the connection check, which takes seconds;
 // a later share that worked, or a card no longer on screen, got the first one's alert over it.
 it("drops a failed share's alert once a later share began, or the card left the screen", async () => {
@@ -138,10 +161,34 @@ it("drops a failed share's alert once a later share began, or the card left the 
     jest.mocked(downloadChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
     await act(async () => { first = mockShare?.(); });
     expect(downloadChatAttachment).toHaveBeenCalledTimes(3);
-    ui.unmount();
+    await ui.unmount();
     await act(async () => { found("no_internet"); await first; });
     expect(alertDialog).not.toHaveBeenCalled();
   } finally {
     unregister();
+  }
+});
+
+it("stops every share still running when the viewer closes, one the guard gave up on included", async () => {
+  jest.useFakeTimers();
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const signals: (AbortSignal | undefined)[] = [];
+    jest.mocked(downloadChatAttachment).mockReset().mockImplementation(({ signal }) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    });
+    const ui = await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    await fireEvent.press(ui.getByRole("button"));
+    await act(async () => { void mockShare?.(); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+    await act(async () => { void mockShare?.(); });
+    expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
+    await act(async () => mockClose?.());
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+  } finally {
+    resetShareGuard();
+    warn.mockRestore();
+    jest.useRealTimers();
   }
 });

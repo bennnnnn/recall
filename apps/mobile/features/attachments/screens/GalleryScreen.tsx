@@ -30,6 +30,7 @@ import { useGalleryData } from "@/features/attachments/hooks/useGalleryData";
 import { useGalleryLibrary } from "@/features/attachments/hooks/useGalleryLibrary";
 import { type AttachmentListItem } from "@/lib/api";
 import {
+  COLUMN_THUMB_SIZE,
   GALLERY_GRID_COLUMNS,
   galleryDisplayName,
   galleryEmptyKey,
@@ -273,7 +274,7 @@ export default function GalleryScreen() {
         />
       )}
 
-      <GalleryMediaModals items={items} library={library} onLoadMore={loadMore} />
+      <GalleryMediaModals items={items} library={library} thumbSize={isGrid ? thumbSize : COLUMN_THUMB_SIZE} onLoadMore={loadMore} />
     </View>
   );
 }

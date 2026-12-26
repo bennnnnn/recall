@@ -30,6 +30,7 @@ from app.modules.attachments.pasted_text import (
     is_pasted_text,
     pasted_text_too_long,
 )
+from app.modules.attachments.source_text import asks_for_location, read_document
 from app.modules.attachments.text_extract import (
     MAX_EXTRACT_CHARS,
     PDF_EXTRACT_MAX_PAGES,
@@ -95,6 +96,7 @@ async def extract_text_details_async(
     timeout_seconds: float | None = None,
     raise_on_timeout: bool = False,
     attempt: OcrAttempt | None = None,
+    question: str = "",
 ) -> ExtractedText | None:
     """Parse in a document worker process, killed at the timeout, so a large or
     adversarially crafted PDF/DOCX holds neither the event loop nor a thread
@@ -112,9 +114,14 @@ async def extract_text_details_async(
     try:
         # The outer timeout bounds the wait for a free worker too.
         async with asyncio.timeout(budget):
-            details = await run_document(
-                extract_in_worker, content_type, data, max_chars, timeout=budget
-            )
+            if question and not allow_ocr and asks_for_location(question):
+                details = await run_document(
+                    read_document, content_type, data, question, max_chars, timeout=budget
+                )
+            else:
+                details = await run_document(
+                    extract_in_worker, content_type, data, max_chars, timeout=budget
+                )
     except WorkerBusyError:
         # Every document worker was busy: the file was not read, and is not unreadable.
         logger.warning("Attachment text extraction found no free worker")
@@ -354,6 +361,7 @@ async def format_attachment_lines(
     data: bytes | None = None,
     pasted: bool = False,
     pending_scans: list[UUID] | None = None,
+    question: str = "",
 ) -> tuple[list[str], bool]:
     """Return prompt lines and whether the attachment is an image.
 
@@ -381,6 +389,7 @@ async def format_attachment_lines(
                 settings,
                 max_chars=max_chars,
                 allow_ocr=False,
+                question="" if pasted else question,
                 raise_on_timeout=True,
             )
         except (ExtractTimeoutError, WorkerBusyError):
@@ -398,12 +407,14 @@ async def format_attachment_lines(
                 from app.modules.attachments.ocr_allowance import remember_ocr_text
 
                 await remember_ocr_text(UUID(attachment_id), excerpt)
-        if excerpt and excerpt.text:
+        if excerpt and (excerpt.text or excerpt.note):
             note = file_excerpt_limit_note(
                 char_capped=excerpt.char_capped,
                 page_capped=excerpt.page_capped,
                 max_chars=max_chars,
             )
+            if excerpt.note:
+                note = f"[File note: {excerpt.note}]"
             if excerpt.unread_pages:
                 note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
             # Neither holds another attachment's line, and only a paste is the user's own

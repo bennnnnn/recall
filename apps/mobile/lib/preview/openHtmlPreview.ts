@@ -131,7 +131,7 @@ export async function openHtmlInBrowser(html: string, title: string): Promise<vo
  * Share rendered HTML as a file through the system share sheet; static view only. A
  * dismissed sheet is not a failure; anything else is thrown for the caller to report.
  */
-export async function shareHtmlPreview(html: string, title: string): Promise<void> {
+export async function shareHtmlPreview(html: string, title: string, onSheet?: () => void): Promise<void> {
   const fileUri = await writeHtmlPreviewFile(htmlExportDocument(html), title);
-  await shareLocalFile(fileUri, { title, mimeType: HTML_MIME_TYPE });
+  await shareLocalFile(fileUri, { title, mimeType: HTML_MIME_TYPE, onSheet });
 }

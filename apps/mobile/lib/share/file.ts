@@ -84,15 +84,24 @@ const SHARE_WATCHDOG_MS = 180_000;
  * iOS silently presents no second sheet, so a second tap on Share while a PDF downloaded said
  * the export failed. A share asked for while one runs throws `ShareInProgressError`, which
  * `shareFailureKey` words. Every Share button and export goes through here.
+ *
+ * `onSheet` runs when the file is ready and its sheet opens: a spinner stops there, while the
+ * guard holds until the sheet closes. `share` hands the `sheetOpens` it gets to `shareLocalFile`;
+ * from a share that no longer holds the guard it says nothing.
  */
-export async function shareOneAtATime(share: () => Promise<void>): Promise<void> {
+export async function shareOneAtATime(
+  share: (sheetOpens: () => void) => Promise<void>,
+  onSheet?: () => void,
+): Promise<void> {
   if (shareInFlight) throw new ShareInProgressError();
   shareInFlight = true;
   const generation = ++shareGeneration;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      share(),
+      share(() => {
+        if (generation === shareGeneration) onSheet?.();
+      }),
       new Promise<void>((resolve) => {
         timer = setTimeout(() => {
           console.warn("[share] a share did not finish in time; sharing is free again");
@@ -118,13 +127,14 @@ export function resetShareGuard(): void {
  */
 export async function shareLocalFile(
   localUri: string,
-  options: { title: string; mimeType?: string | null; uti?: string },
+  options: { title: string; mimeType?: string | null; uti?: string; onSheet?: () => void },
 ): Promise<void> {
   const sharing = loadSharing();
   const route = shareRoute(Platform.OS, sharing != null);
   if (route === "unavailable") {
     throw new SharingUnavailableError();
   }
+  options.onSheet?.();
   try {
     if (route === "expo-sharing" && sharing) {
       await sharing.shareAsync(localUri, { dialogTitle: options.title, ...declaredType(Platform.OS, localUri, options) });

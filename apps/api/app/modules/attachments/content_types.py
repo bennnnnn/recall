@@ -174,3 +174,15 @@ _DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessi
 # parser) apart from a supported type that just yielded no text (e.g. a
 # scanned image-only PDF) — the two deserve different user-facing messages.
 EXTRACTABLE_CONTENT_TYPES = _TEXTISH_TYPES | {"application/pdf", *_OFFICE_MARKERS.values()}
+
+
+def detect_document_type(data: bytes) -> str:
+    """When a server sends a download as octet-stream, trust its bytes, not the suffix."""
+    detected = _sniff_signature(data)
+    if detected is not None:
+        return detected
+    if not _is_clean_textish(data):
+        return ""
+    if data.lstrip()[:100].lower().startswith((b"<!doctype html", b"<html")):
+        return "text/html"
+    return "text/plain"

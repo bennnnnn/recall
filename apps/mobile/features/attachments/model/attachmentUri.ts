@@ -33,6 +33,12 @@ export function attachmentThumbWidth(width: number): number {
   return Math.min(MAX_ATTACHMENT_THUMB_WIDTH, Math.max(1, Math.round(width)));
 }
 
+/** A Library tile's image, 2x for sharp tiles, capped at what the API serves (a tablet tile asks
+ * for less than 2x). The viewer asks for the same one, so it comes from the cache. */
+export function galleryThumbnailUri(attachmentId: string, size: number): string | null {
+  return resolveAttachmentUri({ attachmentId, width: attachmentThumbWidth(size * 2) });
+}
+
 export function resolveAttachmentUri(options: {
   attachmentId?: string | null;
   localUri?: string | null;

@@ -168,6 +168,18 @@ describe("found offline (review of #3145)", () => {
     expect(mockFeedback.error).not.toHaveBeenCalled();
   });
 
+  it("drops a failed share's toast once the file's viewer closed", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(shareChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { library.setFileItem(item); });
+    await act(async () => { await library.shareFile(item); });
+    await act(async () => { library.setFileItem(null); });
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
   // Review of #3145: a second Share tapped while the first downloaded was refused at once,
   // yet counted as the latest attempt, so the first's failure then showed nothing.
   it("still words a share's failure after a second Share was refused while it downloaded", async () => {
@@ -182,4 +194,54 @@ describe("found offline (review of #3145)", () => {
     await act(async () => { fail(new Error("Could not open this attachment.")); await first; });
     expect(mockFeedback.error).toHaveBeenCalledTimes(1);
   });
+});
+
+it("stops a tile's spinner once its share sheet opens, with the sheet still up", async () => {
+  let opens: (() => void) | undefined;
+  let close: () => void = () => {};
+  jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+    opens = onSheet;
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  await render(<Probe />);
+  let shared: Promise<void> | undefined;
+  await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+  expect(library.busyItemId).toBe(item.id);
+  await act(async () => opens?.());
+  expect(library.busyItemId).toBeNull();
+  await act(async () => { close(); await shared; });
+});
+
+it("frees a tile whose file never arrives once the share guard gives up on it", async () => {
+  jest.mocked(shareChatAttachment).mockImplementationOnce(() => new Promise(() => {}));
+  await render(<Probe />);
+  jest.useFakeTimers();
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    let shared: Promise<void> | undefined;
+    await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+    expect(library.busyItemId).toBe(item.id);
+    await act(async () => { jest.advanceTimersByTime(180_000); await shared; });
+    expect(library.busyItemId).toBeNull();
+  } finally {
+    jest.useRealTimers();
+    warn.mockRestore();
+  }
+});
+
+it("keeps a tile spinning for its attach when an older share of the same item ends", async () => {
+  let close: () => void = () => {};
+  jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+    onSheet?.();
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  jest.mocked(pendingFromLibraryItem).mockImplementationOnce(() => new Promise(() => {}));
+  await render(<Probe />);
+  let shared: Promise<void> | undefined;
+  await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+  expect(library.busyItemId).toBeNull();
+  await act(async () => { void library.attachToComposer(item); });
+  expect(library.busyItemId).toBe(item.id);
+  await act(async () => { close(); await shared; });
+  expect(library.busyItemId).toBe(item.id);
 });

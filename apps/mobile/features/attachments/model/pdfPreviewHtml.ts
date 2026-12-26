@@ -47,7 +47,9 @@ const PAGE_SCRIPT = `(function () {
     post('read:0');
   }
   var ratio = Math.min(2, window.devicePixelRatio || 1);
-  function fit(page) { return (window.innerWidth - 16) / page.getViewport({ scale: 1 }).width; }
+  // The layout's width: iOS shrinks window.innerWidth to the part on screen as the reader zooms.
+  function paperWidth() { return (document.documentElement.clientWidth || window.innerWidth) - 16; }
+  function fit(page) { return paperWidth() / page.getViewport({ scale: 1 }).width; }
   function slot(page) {
     var canvas = document.createElement('canvas');
     var size = page.getViewport({ scale: fit(page) });
@@ -66,6 +68,148 @@ const PAGE_SCRIPT = `(function () {
     canvas.style.width = css.width + 'px';
     canvas.style.height = css.height + 'px';
     return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport });
+  }
+  // The largest area, on the paper, of the canvases pdf.js paints the page's black and white
+  // scans through: the box around the scan, which a slant widens. None of them: 0.
+  function widestMask(list) {
+    var ops = pdfjsLib.OPS;
+    var now = [1, 0, 0, 1];
+    var saved = [];
+    var widest = 0;
+    function turn(m) {
+      if (m) now = [
+        now[0] * m[0] + now[2] * m[1], now[1] * m[0] + now[3] * m[1],
+        now[0] * m[2] + now[2] * m[3], now[1] * m[2] + now[3] * m[3],
+      ];
+    }
+    list.fnArray.forEach(function (op, i) {
+      var args = list.argsArray[i];
+      if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(now);
+      if (op === ops.restore || op === ops.paintFormXObjectEnd) now = saved.pop() || [1, 0, 0, 1];
+      if (op === ops.transform) turn(args);
+      if (op === ops.paintFormXObjectBegin) turn(args[0]);
+      if (op === ops.beginAnnotation) {
+        // A stamp starts again from the bare page, then is fitted into its box on it.
+        saved = [];
+        now = [1, 0, 0, 1];
+        turn(args[2]);
+        turn(args[3]);
+      }
+      // A scan inside a repeated pattern is painted at the pattern's own scale, not known here:
+      // such a page keeps its first drawing.
+      if (args && args[0] === 'TilingPattern' && widestMask(args[2])) widest = Infinity;
+      if (op !== ops.paintImageMaskXObject) return;
+      var box = (Math.abs(now[0]) + Math.abs(now[2])) * (Math.abs(now[1]) + Math.abs(now[3]));
+      widest = Math.max(widest, box);
+    });
+    return widest;
+  }
+  // Zoomed in, a page's own pixels are stretched. The part on screen is drawn again over it,
+  // one pixel per screen pixel, once the pinch or pan settles: about a screenful of pixels at
+  // any zoom, where the whole page would need sixteen times its own at 4x.
+  function sharpener(live) {
+    var view = window.visualViewport;
+    var settle = 0;
+    function drop(part) {
+      if (part.task) part.task.cancel();
+      part.canvas.width = part.canvas.height = 0;
+      part.canvas.remove();
+    }
+    function unsharpen(item) {
+      if (item.sharp) drop(item.sharp);
+      if (item.next) drop(item.next);
+      item.sharp = item.next = null;
+    }
+    // pdf.js paints a black and white scan through a canvas of the whole scan at the drawing's
+    // size, however little of it shows: such a page is sharpened only as far as MASK_PIXELS.
+    // The scan may reach past a cropped page, so its own size on the paper counts.
+    var MASK_PIXELS = 16000000;
+    function measureMasks(item) {
+      if (item.asked) return;
+      item.asked = true;
+      item.page.getOperatorList().then(widestMask).catch(function () { return Infinity; }).then(function (widest) {
+        item.mask = widest;
+        // Only this page, and not while the fingers still move: the pause to come sees to it.
+        if (!settle) refresh(item);
+      });
+    }
+    function sharpen(item) {
+      var box = item.canvas.getBoundingClientRect();
+      var left = Math.max(box.left, view.offsetLeft);
+      var top = Math.max(box.top, view.offsetTop);
+      var width = Math.min(box.right, view.offsetLeft + view.width) - left;
+      var height = Math.min(box.bottom, view.offsetTop + view.height) - top;
+      if (width < 1 || height < 1) return unsharpen(item);
+      if (item.mask === undefined) return measureMasks(item);
+      var density = Math.min(
+        (window.devicePixelRatio || 1) * view.scale,
+        Math.sqrt(6000000 / (width * height))
+      );
+      var x = left - box.left;
+      var y = top - box.top;
+      var shown = (box.right - box.left) / item.page.getViewport({ scale: 1 }).width;
+      if (item.mask) density = Math.min(density, Math.sqrt(MASK_PIXELS / item.mask) / shown);
+      // Capped to no more than the page below it already has, it would only blur it.
+      if (density <= item.canvas.width / (box.right - box.left)) return unsharpen(item);
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(width * density);
+      canvas.height = Math.ceil(height * density);
+      canvas.style.position = 'absolute';
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      canvas.style.left = (item.canvas.offsetLeft + x) + 'px';
+      // The page's own top, not offsetTop: that one is rounded, and the text would jump.
+      canvas.style.top = (parseFloat(item.canvas.style.top) + y) + 'px';
+      if (item.next) drop(item.next);
+      var part = item.next = { canvas: canvas, y: y };
+      try {
+        part.task = item.page.render({
+          canvasContext: canvas.getContext('2d'),
+          viewport: item.page.getViewport({
+            scale: shown * density, offsetX: -x * density, offsetY: -y * density,
+          }),
+        });
+      } catch (_) {
+        // Out of canvas memory: the page below still shows, and the other pages are sharpened.
+        drop(part);
+        item.next = null;
+        return;
+      }
+      // The last sharp part stays until this one is drawn: nothing blanks in between.
+      part.task.promise.then(function () {
+        if (item.next !== part) return;
+        pages.appendChild(canvas);
+        if (item.sharp) drop(item.sharp);
+        item.sharp = part;
+        item.next = null;
+      }, function () {
+        // Cancelled, or it cannot be drawn: the page below still shows.
+        if (item.next === part) { drop(part); item.next = null; }
+      });
+    }
+    // A page let go of, or broken, has no canvas on the document to sharpen.
+    function refresh(item) {
+      if (!item.canvas || !item.canvas.isConnected || item.broken) return;
+      if (view.scale > 1.05) sharpen(item);
+      else unsharpen(item);
+    }
+    function sharpenAll() {
+      settle = 0;
+      live.forEach(refresh);
+    }
+    function settling() {
+      if (!view) return;
+      clearTimeout(settle);
+      settle = setTimeout(sharpenAll, 180);
+    }
+    if (view) {
+      view.addEventListener('resize', settling);
+      view.addEventListener('scroll', settling);
+    }
+    return {
+      drop: unsharpen,
+      refresh: function () { if (view && view.scale > 1.05) settling(); },
+    };
   }
   function lazyPages(pdf, first) {
     // A fixed-height strip per page would distort mixed-size documents.
@@ -90,11 +234,13 @@ const PAGE_SCRIPT = `(function () {
     var frame = 0;
     var timer = 0;
     pages.style.position = 'relative';
+    var sharp = sharpener(live);
     // The document and page 1 were read before any page is laid out: a later page that pdf.js
     // cannot get or draw keeps its place as a blank sheet, and the others still draw.
     function broken(n, item) {
       if (live.get(n) !== item || item.broken) return;
       if (item.task) item.task.cancel();
+      sharp.drop(item);
       if (item.canvas) {
         item.canvas.width = item.canvas.height = 0;
         item.canvas.remove();
@@ -102,7 +248,7 @@ const PAGE_SCRIPT = `(function () {
       item.broken = document.createElement('div');
       item.broken.className = 'broken';
       item.broken.style.position = 'absolute';
-      item.broken.style.width = (window.innerWidth - 16) + 'px';
+      item.broken.style.width = paperWidth() + 'px';
       item.broken.style.height = (heightOf(n) - 8) + 'px';
       pages.appendChild(item.broken);
       schedule();
@@ -140,6 +286,8 @@ const PAGE_SCRIPT = `(function () {
           item.canvas.style.position = 'absolute';
           item.task = draw(item.page, item.canvas);
           item.task.promise.catch(function (error) { failed(n, item, error); });
+          // A page that opens after the pan settled is still sharpened.
+          sharp.refresh();
         } catch (error) {
           failed(n, item, error);
           if (item.broken) item.broken.style.top = top + 'px';
@@ -147,6 +295,8 @@ const PAGE_SCRIPT = `(function () {
         }
       }
       item.canvas.style.top = top + 'px';
+      if (item.sharp) item.sharp.canvas.style.top = (top + item.sharp.y) + 'px';
+      if (item.next) item.next.canvas.style.top = (top + item.next.y) + 'px';
     }
     function layout() {
       frame = 0;
@@ -173,6 +323,7 @@ const PAGE_SCRIPT = `(function () {
         if (keep.has(n)) return;
         live.delete(n);
         if (item.task) item.task.cancel();
+        sharp.drop(item);
         if (item.page) item.page.cleanup();
         // Scrolled back, a broken page is tried again.
         if (item.broken) return item.broken.remove();
@@ -183,6 +334,7 @@ const PAGE_SCRIPT = `(function () {
     }
     window.addEventListener('scroll', function () {
       if (restore) return;
+      sharp.refresh();
       schedule();
       if (!timer) timer = setTimeout(function () {
         timer = 0;
