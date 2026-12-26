@@ -36,8 +36,7 @@ export function GalleryMediaModals({ items, library, thumbSize, onLoadMore }: Pr
     () =>
       images.map((item): AttachmentViewerImage => ({
         attachmentId: item.id,
-        path: item.download_url,
-        thumbnailUri: galleryThumbnailUri(item.id, thumbSize),
+        path: item.download_url, thumbnailUri: galleryThumbnailUri(item.id, thumbSize),
         fileName: galleryFileName(item.content_type, item.original_filename, item.source),
         label: galleryDisplayName(item),
         chatId: item.chat_id ?? null,

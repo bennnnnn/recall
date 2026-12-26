@@ -22,10 +22,10 @@ import { useAuthToken } from "@/contexts/AuthContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import {
   ensureLocalAttachmentFile,
-  getCachedAttachmentFile,
   invalidateCachedAttachmentFile,
 } from "@/features/attachments/model/downloadChatAttachment";
-import { resolveAttachmentUri, attachmentRequestHeaders } from "@/features/attachments/model/attachmentUri";
+import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { usePhotoSource } from "@/features/attachments/hooks/usePhotoSource";
 import type { AttachmentViewerImage } from "@/features/attachments/model/imageViewer";
 import {
   clampPan,
@@ -86,17 +86,9 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
   const fileKey = useMemo(() => ({ remoteUri, sessionGeneration }), [remoteUri, sessionGeneration]);
   const cachedUri = cachedFile?.key === fileKey ? cachedFile.uri : null;
 
-  // What this photo first loaded from. It stays: the local copy, ready a moment later, is the
-  // same picture, and swapping to it blinked on every first opening.
-  const photoKey = `${remoteUri ?? item.localUri ?? ""}|${item.previewUri ?? ""}|${sessionGeneration}:${attempt}`;
-  const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
-  const displayUri =
-    (loaded?.key === photoKey ? loaded.uri : null) ||
-    cachedUri ||
-    (remoteUri ? getCachedAttachmentFile(remoteUri) : null) ||
-    item.localUri ||
-    item.previewUri ||
-    remoteUri;
+  const { photoKey, source, thumbnail, onPhotoLoaded } = usePhotoSource({
+    item, token, remoteUri, cachedUri, sessionGeneration, attempt,
+  });
 
   const fitted =
     natural && stage.width > 0 && stage.height > 0
@@ -306,29 +298,8 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
     };
   }, [cachedUri, item.localUri]);
 
-  const source = useMemo(() => {
-    if (!displayUri) return null;
-    const headers = attachmentRequestHeaders(displayUri, token);
-    if (!Object.keys(headers).length) return { uri: displayUri };
-    return {
-      uri: displayUri,
-      headers,
-      // Authenticated attachment URLs can be identical across accounts.
-      // Scope expo-image's disk cache to the current session, and let Retry
-      // bypass a possibly corrupt cached response without leaking file keys.
-      cacheKey: `attachment:${sessionGeneration}:${attempt}:${displayUri}`,
-    };
-  }, [attempt, displayUri, sessionGeneration, token]);
-
-  const thumbnail = useMemo(
-    () => item.thumbnailUri
-      ? { uri: item.thumbnailUri, headers: attachmentRequestHeaders(item.thumbnailUri, token) }
-      : undefined,
-    [item.thumbnailUri, token],
-  );
-
   const handleLoad = (event: ImageLoadEventData) => {
-    if (displayUri) setLoaded({ key: photoKey, uri: displayUri });
+    onPhotoLoaded();
     const { width, height } = event.source;
     if (
       Number.isFinite(width) &&
