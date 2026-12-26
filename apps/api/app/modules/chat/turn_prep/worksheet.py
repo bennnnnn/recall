@@ -73,7 +73,9 @@ _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
 # "What is its momentum at twice the speed?": the facts above are not its own, and a solver
 # given them would answer the first question again.
 _CHANGES = re.compile(
-    r"\b(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|chang\w*|increas\w*|decreas\w*|reduc\w*|"
+    # "How far does it go before it stops?" asks of the motion stated, up to its end.
+    r"\b(?!(?:before|until|till) (?:it|(?:the|this|that) \w+) (?:stops?|comes? to (?:rest|a stop))\b)"
+    r"(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|chang\w*|increas\w*|decreas\w*|reduc\w*|"
     r"times (?:the|as|its)|"
     # A condition of its own ("when it stops", "if it slows down"), but for a time the facts
     # themselves reach: "after 3 s", "when it hits the ground".
@@ -157,14 +159,16 @@ _MAKES = re.compile(
 
 @dataclass(frozen=True, slots=True)
 class Worksheet:
-    # The facts one problem's parts share, which each question then holds; else "".
+    # The facts one problem's parts share, which a question opens with while they still hold
+    # for it; else "".
     setup: str
     # Each question's own words, its parts' included; none when the list cannot be answered
     # question by question ("Solve these simultaneous equations:"): the message stays whole.
     questions: tuple[str, ...]
     labels: tuple[str, ...]
     # What was said before separate questions, when it is no order to answer them; beside a
-    # list that stays whole, all that stands around it.
+    # list that stays whole, all that stands around it; beside one problem's parts, only how
+    # to answer them.
     context: str = ""
     # The labels of the questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
@@ -247,7 +251,8 @@ _ASSUMES = re.compile(
     r"due to gravity)|assume (?:that )?(?:there is )?no\b)[^.?!]*(?:\.\d[^.?!]*)*[.!]?\s*\Z",
     re.IGNORECASE,
 )
-_QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
+# A unit with its power: "4 m/s^2" is no second speed beside "20 m/s".
+_QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?(?:\^?-?\d)?)")
 
 
 def assumes(text: str) -> bool:
@@ -261,9 +266,12 @@ _AT_THIS_RATE = re.compile(r"\bat (?:this|that|the same) rate\b", re.IGNORECASE)
 
 def _restates(said: str, facts: str) -> bool:
     """``said`` gives a quantity ``facts`` already gave: "8 m/s" where it was 4 m/s."""
-    given = _QUANTITY.findall(facts)
+    given, now = (
+        _QUANTITY.findall(text.replace("²", "2").replace("³", "3").replace("^", ""))
+        for text in (facts, said)
+    )
     units = {unit for _, unit in given}
-    return any(unit in units and (n, unit) not in given for n, unit in _QUANTITY.findall(said))
+    return any(unit in units and (n, unit) not in given for n, unit in now)
 
 
 def _alters(said: str, facts: str) -> bool:
@@ -285,15 +293,16 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         return None
     if _lettered(outline) and len(questions) <= MAX_PARTS:
         return None
-    told, setup = _told_how(outline.context)
+    setup = collapse_ws(outline.context)
     labels = tuple(item.label for item in outline.items)
     if setup[-1:] not in ".?!":
         setup = f"{setup.rstrip(' :;,')}."
     held: list[str] = []
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
-        said = _facts(item)
-        said = "" if _ASSUMES.match(said) else said
+        # "Take g = 10 m/s^2.": how to work it, and no fact that changes another.
+        told_too = [said for said in SENTENCES.split(item.text) if not _ASSUMES.match(said)]
+        said = _facts(replace(item, text="\n".join(told_too)))
         old = (
             changed
             or _alters(said, setup)
@@ -301,7 +310,7 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
                 not _AT_THIS_RATE.search(question)
                 and _restates(
                     # "What is its speed after 4 s?" asks of a moment within the 8 s, and changes none.
-                    _TIME.sub("", question),
+                    _TIME.sub("", " ".join(told_too)),
                     setup,
                 )
             )
@@ -312,10 +321,11 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         # are not all there is, and a solver given them alone would be sure of an old answer.
         changed = changed or bool(said)
     working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
-    return Worksheet(setup, tuple(held), labels, f"{told} {working}".strip())
+    return Worksheet(setup, tuple(held), labels, f"{_told_how(outline.context)} {working}".strip())
 
 
-# An order on how to answer, never a fact worded like one ("A sphere rolls without slipping.").
+# "Answer in Spanish:", "Do these on Mars, with no air:": an order on how to answer. It may
+# also bear on the values, so it stays among the facts the solvers read.
 _ORDERS_HOW = re.compile(
     r"\s*(?:(?:please|kindly)\s+)?(?:answer|reply|respond|write|show|give|keep|use|explain|solve|"
     r"work|do|don['\u2019]t|in)\b",
@@ -323,13 +333,11 @@ _ORDERS_HOW = re.compile(
 )
 
 
-def _told_how(context: str) -> tuple[str, str]:
-    """ "Answer in Spanish:" above a problem says how to answer it, and is no fact of it."""
-    first, _, rest = context.strip().partition("\n")
+def _told_how(context: str) -> str:
+    """The order above one problem's facts, which the server's own reply would not follow."""
+    first, *facts = SENTENCES.split(context.strip())
     ordered = _ORDERS_HOW.match(first) is not None and SAYS_HOW.search(first) is not None
-    if rest.strip() and ordered and not _DIGIT.search(first):
-        return collapse_ws(first), collapse_ws(rest)
-    return "", collapse_ws(context)
+    return collapse_ws(first) if facts and ordered and not _DIGIT.search(first) else ""
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:

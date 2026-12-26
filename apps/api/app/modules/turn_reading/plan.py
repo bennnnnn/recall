@@ -46,7 +46,8 @@ class TurnPlan:
     setup: str = ""
     # The labels of a worksheet's questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
-    # The facts a worksheet's questions were given above them, which each part's text opens with.
+    # The facts a worksheet's questions were given above them: a part's text opens with them
+    # while they still hold for it, never after a change or for a question on something else.
     facts: str = ""
 
     @property

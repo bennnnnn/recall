@@ -54,7 +54,6 @@ from app.modules.chat.worked.worked_turn import (
     worked_layout,
 )
 from app.modules.turn_reading.plan import TurnPlan, solved_parts
-from app.modules.turn_reading.question_kinds import asks_in_words
 from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
@@ -175,8 +174,11 @@ async def gather_and_inject(
         asks_more=asks_more,
     )
     # "Answer in Spanish:", "Explain every step.": the instant answers read none of it.
-    # A fact a question already opens with is read.
-    spoken_to = plan.multi and not any(plan.context in part.text for part in plan.parts)
+    # A fact a question already opens with is read, but one problem's context is only orders.
+    spoken_to = plan.multi and (
+        bool(plan.facts and plan.context)
+        or not any(plan.context in part.text for part in plan.parts)
+    )
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
@@ -269,10 +271,7 @@ def _solve_parts(plan: TurnPlan) -> tuple[str, ...]:
     "A ball is dropped from 20 m. What is its speed after 1 s? How long does it take to
     reach the ground?" is two (``turn_prep.intents``)."""
     if plan.worksheet:
-        return tuple(
-            part.text if part.kind == "solve" and not asks_in_words(part.text) else ""
-            for part in plan.parts
-        )
+        return tuple(part.text if part.kind == "solve" else "" for part in plan.parts)
     solves = plan.of_kind("solve")
     return tuple(part.text for part in solves) if len(solves) >= 2 else ()
 

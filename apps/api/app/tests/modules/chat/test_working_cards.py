@@ -428,3 +428,16 @@ def test_a_page_with_lettered_answers_in_one_question_cards_the_others_too() -> 
     out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
 
     assert out.count("```answer") == 3
+
+
+def test_a_question_of_parts_under_headings_beside_a_whole_one_cards_each() -> None:
+    work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
+    page = (
+        f"### 1. Motion\n\n{work}**Answer**\n$v = 3\\text{{ m/s}}$\n\n### 2. Energy\n\n"
+        f"#### (a) Speed\n\n{work}**Answer (a)**\n$v = 3\\text{{ m/s}}$\n\n"
+        f"#### (b) Again\n\n{work}**Answer (b)**\n$v = 3\\text{{ m/s}}$"
+    )
+    for text in (page, page.replace("### 2. Energy\n\n", "")):
+        out = checked_working(text, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+        assert out.count("```answer") == 3

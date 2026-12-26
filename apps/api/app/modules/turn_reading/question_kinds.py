@@ -219,14 +219,23 @@ _REASONING = re.compile(
 )
 
 
-# "A 2 kg ball moves at 3 m/s. Explain what momentum means.": its last sentence asks for words.
+# "Explain what momentum means.", "Why does a 2 kg ball have momentum?": an ask for words.
 _IN_WORDS = re.compile(
-    r"(?:^|[.?!:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
-    # "Why does a 2 kg ball have momentum?", "Explain the momentum of a 2 kg ball": words, with
-    # any values in them, but for an order to work one out ("Explain how far it goes in 4 s").
-    r"(?:(?:explain|describe|discuss)\b(?!(?:[^.?!]|\.(?=\d))*(?:=|\b(?:solve|find|calculate|compute|determine|evaluate|work out|"
-    r"how (?:long|far|fast|high|deep|much|many)|steps?)\b))|why\b|"
-    r"what (?:is meant by|does .{1,40} mean)\b)(?:[^.?!]|\.(?=\d))*[.?!]*\s*$",
+    r"(?:^|[:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
+    r"(?:(?P<order>explain|describe|discuss)|why|what is meant by|what does .{1,40} mean)\b",
+    re.IGNORECASE,
+)
+# "Explain how far it goes in 4 s", "Explain how to solve 2x + 1 = 7": words that hold a value.
+_WORKS_ONE_OUT = re.compile(
+    r"=|\b(?:solve|find|calculate|compute|determine|evaluate|work out|"
+    r"how (?:long|far|fast|high|deep|much|many)|steps?)\b",
+    re.IGNORECASE,
+)
+# "Why does it slow down, and what is its deceleration?": a value beside the words.
+_AND_A_VALUE = re.compile(
+    r"(?:\band|[,;])\s+(?:then |also )?(?:what(?: is| are| was|['\u2019]s) (?:its|the|their)|"
+    r"how (?:long|far|fast|high|deep|much|many)|"
+    r"find|solve|calculate|compute|determine|evaluate|work out|give|state)\b",
     re.IGNORECASE,
 )
 
@@ -244,21 +253,28 @@ _ASKS_A_VALUE = re.compile(
 
 # "Keep the explanation brief.", "Use simple words.": how to say it, after what it asks.
 _HOW_TO_SAY = re.compile(
-    r"(?<=[.?!])\s+(?:please\s+)?(?:keep|be|use|answer|limit|make|do not|don['\u2019]t|avoid|"
+    r"(?:please\s+)?(?:keep|be|use|answer|limit|make|do not|don['\u2019]t|avoid|"
     # "Write down its momentum in SI units." asks for a value.
     r"write (?=(?:it|this|your answer|in|as|simply|clearly|briefly|no|at|about|only|\d)\b))\b"
-    r"(?:[^.?!\d=]|\d+\s+(?:words?|sentences?|lines?|points?|paragraphs?)\b)*[.?!]*\s*$",
+    r"(?:[^\d=]|\d+\s+(?:words?|sentences?|lines?|points?|paragraphs?)\b)*\Z",
     re.IGNORECASE,
 )
+_SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
 
 
 def asks_in_words(text: str) -> bool:
     """The question is answered in words alone, whatever values its facts hold: "Find its
     momentum. Explain your working." and "Is 7 prime? Why?" ask for a value first."""
-    while (said := _HOW_TO_SAY.search(text)) is not None:
-        text = text[: said.start()]
-    last = _IN_WORDS.search(text)
-    return last is not None and _ASKS_A_VALUE.search(text, 0, last.start() + 1) is None
+    *before, last = _SENTENCE_END.split(text.strip())
+    # "Use it to find the speed." asks for a value.
+    while before and _HOW_TO_SAY.match(last) and not _WORKS_ONE_OUT.search(last):
+        last = before.pop()
+    words = _IN_WORDS.search(last)
+    if words is None or _AND_A_VALUE.search(last, words.end()):
+        return False
+    if words["order"] and _WORKS_ONE_OUT.search(last, words.end()):
+        return False
+    return not any(map(_ASKS_A_VALUE.search, (*before, last[: words.start() + 1])))
 
 
 def asks_reasoning(text: str) -> bool:

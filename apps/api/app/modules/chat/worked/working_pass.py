@@ -104,18 +104,30 @@ def _checked_working(
 _NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MULTILINE)
 
 
+def _bare_answer(section: str) -> bool:
+    """An Answer heading of no letter stands in ``section``."""
+    return any(
+        line.lstrip().startswith(("#", "**")) and answer_heading(line) is not None
+        for line in section.split("\n")
+    )
+
+
 def _carded(text: str, school: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
     numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
-    sections = _NUMBERED_HEADING.split(text)
-    answered = [
-        any(
-            line.lstrip().startswith(("#", "**")) and answer_heading(line) is not None
-            for line in section.split("\n")
-        )
-        or "**Answer (" in section
-        for section in sections
-    ]
+    sections: list[str] = []
+    for section in _NUMBERED_HEADING.split(text):
+        # "#### (b) … **Answer (b)**" after (a)'s: one question's parts, carded together.
+        if (
+            sections
+            and section.lstrip("# ").startswith("(")
+            and "**Answer (" in section
+            and not _bare_answer(sections[-1])
+        ):
+            sections[-1] += section
+        else:
+            sections.append(section)
+    answered = ["**Answer (" in section or _bare_answer(section) for section in sections]
     # Every answer lettered: one question's parts, under headings or not.
     parts = all(
         "**Answer (" in section for section, holds in zip(sections, answered, strict=True) if holds

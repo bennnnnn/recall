@@ -54,6 +54,7 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
+from app.modules.turn_reading.question_kinds import asks_in_words, names_beyond
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
@@ -292,23 +293,31 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         bare = question.removeprefix(sheet.setup).strip()
         alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
         # "When does it reach its highest point?" is about the facts, read by a solver or not.
+        # Under facts no subject reads, one that names something they never do ("Who wrote
+        # Hamlet?" under a shop's prices).
         elsewhere = (
-            problem.setup is not None
-            and not leans_on_before(bare)
+            names_beyond(sheet.setup, bare) and not topic_words(bare) & topic_words(sheet.setup)
+            if problem.setup is None
+            else not leans_on_before(bare)
             and not assumes(bare)
             and not problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
         )
         if alone in _APP_KINDS or asks_about_a_place(bare) or elsewhere:
             question = bare
         # One with an expression of its own ("the derivative of sin x") stands alone; one
-        # about the unknown before it carries that equation.
-        leans = "=" in before and not _OWN_EXPRESSION.search(question)
+        # about the unknown before it carries that equation. One problem's hold theirs already.
+        leans = not sheet.setup and "=" in before and not _OWN_EXPRESSION.search(question)
         if leans and _asks_of_its_unknowns(question, before, ". "):
             question = f"{before} {question}"
         else:
             before = question
         questions.append(question)
-    kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
+    kinds = [
+        # "Explain what momentum means.": words, with any values its facts hold.
+        "ask" if kind == "solve" and asks_in_words(question) else kind
+        for question in questions
+        for kind in (part_kind(question, chemistry_enabled=chemistry_enabled),)
+    ]
     if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
         return None
     # "1. Solve 2x=8 and also switch to dark mode.": one item, two requests.

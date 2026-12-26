@@ -578,7 +578,11 @@ def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, la
     "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
 )
 def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
-    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").of_kind("solve")
+    plan = plan_turn(
+        f"{setup}\n1. What is the capital of France?\n2. Who wrote Hamlet?\n3. What is osmosis?"
+    )
+    assert plan.texts()[:2] == ("What is the capital of France?", "Who wrote Hamlet?")
+    assert not plan.of_kind("solve")
 
 
 def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
@@ -813,6 +817,12 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A gas in its solid state is cooled. Explain what freezing means.", True),
         ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
         ("Find its momentum. Keep it brief.", False),
+        ("Why does it slow down, and what is its deceleration?", False),
+        ("Why does it slow down, and what does that tell us?", True),
+        ("Why do we calculate momentum?", True),
+        ("Describe its motion and determine its momentum.", False),
+        ("Explain what momentum is. Write down its value.", False),
+        ("Explain what speed is. Use it to find the time.", False),
         ("Explain momentum and compute its value.", False),
         ("Explain what momentum means. Write down its momentum in SI units.", False),
         ("Explain what momentum means. Write it in simple words.", True),
@@ -833,6 +843,14 @@ def test_only_a_question_for_words_alone_is_left_to_the_model(
     question: str, in_words: bool
 ) -> None:
     assert asks_in_words(question) is in_words
+
+
+@pytest.mark.wall_clock
+def test_many_orders_after_a_question_are_read_quickly() -> None:
+    started = time.process_time()
+    assert not asks_in_words("Find its kinetic energy." + " Keep it brief." * 2000)
+
+    assert time.process_time() - started < 0.5
 
 
 def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
@@ -858,13 +876,96 @@ def test_no_part_after_a_change_carries_the_problems_old_facts(
     assert "4 m/s" not in "".join(plan.texts()[1:])
 
 
-def test_a_language_asked_for_above_a_problem_is_no_fact_of_it() -> None:
-    car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
-    plan = plan_turn(
-        f"Answer in Spanish:\n{car}\n1. What is its final speed?\n2. How far does it travel?"
+@pytest.mark.parametrize(
+    "order", ["Answer in Spanish:", "Answer in Dutch please:", "Answer with emojis:"]
+)
+async def test_an_order_above_a_problem_is_left_to_the_model(
+    thread_sympy_executor: None, order: str
+) -> None:
+    message = f"{order}\n{_BALL}\n1. Find the time to land.\n2. Find its speed when it lands."
+    assert plan_turn(message).context == order
+    route = await route_case(Case("order", "physics", message, Expect(), ""))
+    assert not route.instant and route.context.verified_subject.solved_questions == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("condition", "time"),
+    [
+        ("Do these on Mars, with no air:", "3.28"),
+        ("Use the gravity on the Moon for this one.", "4.97"),
+    ],
+)
+async def test_a_condition_worded_like_an_order_reaches_the_solvers(
+    thread_sympy_executor: None, condition: str, time: str
+) -> None:
+    """Both parts were checked with the Earth's gravity."""
+    message = (
+        f"{condition}\nA ball is dropped from 20 m.\n1. How long does it take to land?\n"
+        "2. What is its speed when it lands?"
     )
-    assert plan.context == "Answer in Spanish:"
-    assert plan.texts()[0] == f"{car} What is its final speed?"
+    route = await route_case(Case("mars", "physics", message, Expect(), ""))
+    parts = route.context.verified_subject.question_parts
+    assert len(parts) == 2 and time in parts[0].canonical_answer
+
+
+def test_an_assumed_acceleration_is_no_second_speed() -> None:
+    ball = "A ball is thrown straight up at 20 m/s."
+    plan = plan_turn(f"{ball}\n1. Take g = 10 m/s^2. How high does it go?\n2. How long is it up?")
+    assert plan.texts()[0] == f"{ball} Take g = 10 m/s^2. How high does it go?"
+    car = "A car speeds up at 3 m/s^2 from rest."
+    plan = plan_turn(f"{car}\n1. Take g = 10 m/s^2. What is its weight?\n2. How fast is it?")
+    assert plan.texts()[0].startswith(car)
+
+
+def test_a_new_quantity_in_a_powered_unit_adds_to_the_facts() -> None:
+    plan = plan_turn(
+        "A car moves at 20 m/s.\n1. It brakes at 4 m/s^2. How long does it take to stop?\n"
+        "2. What is its speed at the start?"
+    )
+    assert plan.texts()[0].startswith("A car moves at 20 m/s. It brakes")
+
+
+def test_a_changed_acceleration_drops_the_facts_however_it_is_written() -> None:
+    plan = plan_turn(
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n1. How far does it go?\n"
+        "2. How far does it go at 5 m/s²?"
+    )
+    assert plan.texts()[1] == "How far does it go at 5 m/s²?"
+
+
+def test_a_change_on_a_line_of_its_own_drops_the_facts() -> None:
+    plan = plan_turn(
+        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+        "2. It comes to rest\nWhat is its momentum?\n3. What is its kinetic energy?"
+    )
+    assert "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_a_part_the_facts_left_out_takes_no_part_before_it() -> None:
+    plan = plan_turn("Let x = 3.\n1. What is x squared?\n2. If x is doubled, what is x squared?")
+    assert plan.texts()[1] == "If x is doubled, what is x squared?"
+
+
+@pytest.mark.parametrize("moment", ["before it stops", "until the car comes to rest"])
+def test_the_end_of_the_stated_motion_changes_nothing(moment: str) -> None:
+    car = "A car moves at 20 m/s and brakes at 4 m/s^2."
+    plan = plan_turn(f"1. {car} How long does it take to stop?\n2. How far does it go {moment}?")
+    assert plan.texts()[1] == f"{car} How far does it go {moment}?"
+
+
+async def test_a_value_asked_for_beside_a_why_is_solved(thread_sympy_executor: None) -> None:
+    message = (
+        "A car brakes from 20 m/s to rest in 4 s.\n1. How far does it go?\n"
+        "2. Why does it slow down, and what is its deceleration?"
+    )
+    route = await route_case(Case("why-and", "physics", message, Expect(), ""))
+    assert route.context.verified_subject.solved_questions == (0, 1)
+
+
+async def test_the_facts_open_no_heading(thread_sympy_executor: None) -> None:
+    message = "A 2 kg ball moves at 3 m/s.\n1. Find its momentum.\n2. Find its kinetic energy."
+    reply = (await route_case(Case("short", "physics", message, Expect(), ""))).instant_text or ""
+    assert "### 1. Find its momentum." in reply and "### 2. Find its kinetic energy." in reply
 
 
 async def test_a_fact_worded_like_an_order_stays_a_fact(thread_sympy_executor: None) -> None:
