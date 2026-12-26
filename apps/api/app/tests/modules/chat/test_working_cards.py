@@ -419,6 +419,18 @@ def test_a_page_whose_answer_headings_are_not_bold_cards_each(heading: str) -> N
     assert out.count("```answer") == 2
 
 
+@pytest.mark.parametrize("labels", [("i.", "ii."), ("I.", "II."), ("ix)", "x)")])
+def test_a_page_under_roman_labels_cards_each_question(labels: tuple[str, str]) -> None:
+    page = "\n\n".join(
+        f"### {label} Speed\n\n**Substitution**\n$$v = \\frac{{{12 * n}}}{{4}}$$\n\n**Answer**\n"
+        f"$v = {3 * n}\\text{{ m/s}}$"
+        for n, label in enumerate(labels, 1)
+    )
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 2
+
+
 def test_a_page_with_lettered_answers_in_one_question_cards_the_others_too() -> None:
     work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
     page = (

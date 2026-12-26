@@ -30,6 +30,7 @@ from app.modules.chat.worked.working_cards import (
 from app.modules.chat.worked.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.worked.working_fix import put_right
 from app.modules.chat.worked.working_numbers import right_values
+from app.modules.turn_reading.question_outline import ROMAN_NUMERALS
 from app.services.part.answer_cards import land_part_answer_cards
 from app.services.stem.answer_fence import answer_heading, land_answer_card
 from app.services.stem.rounding_rule import asked_precision
@@ -100,8 +101,10 @@ def _checked_working(
     return text
 
 
-# A page's question: "### 2. Box pushed with a force", "## (b) Speed".
-_NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MULTILINE)
+# A page's question: "### 2. Box pushed with a force", "## (b) Speed", "### ii. Energy".
+_NUMBERED_HEADING = re.compile(
+    rf"^(?=#{{2,4}} (?:(?:\d{{1,2}}|(?i:{ROMAN_NUMERALS}))[.)]|\([a-z]+\)) )", re.MULTILINE
+)
 
 
 def _bare_answer(section: str) -> bool:
@@ -119,7 +122,7 @@ def _carded(text: str, school: bool) -> str:
         # "#### (b) … **Answer (b)**" after (a)'s: one question's parts, carded together.
         if (
             sections
-            and section.lstrip("# ").startswith("(")
+            and not section.lstrip("# ")[0].isdigit()
             and "**Answer (" in section
             and not _bare_answer(sections[-1])
         ):

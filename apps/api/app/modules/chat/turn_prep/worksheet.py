@@ -274,6 +274,10 @@ _ASSUMES = re.compile(
 )
 # "Take g = 1.6 m/s² for this part only.": it holds for no other question.
 _ONLY_HERE = re.compile(rf"\b(?:{_THIS_ONE}|only|here)\b", re.IGNORECASE)
+# The value given to g: "g = 10", "take g as 10", never the grams of "5 g = 0.005 kg".
+_G_VALUE = re.compile(
+    r"((?:(?<!\d)(?<!\d )\bg|\b[Dd]ue to gravity)\s*(?:=|\u2248|as|is|of|to be)\s*)(\d+(?:\.\d+)?)"
+)
 # A unit with its power: "4 m/s^2" is no second speed beside "20 m/s".
 _QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?(?:\^?-?\d)?)")
 
@@ -385,11 +389,13 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         assumed = _assumed_value(outline.items[-1])
     for index, (item, question) in enumerate(zip(outline.items, questions, strict=True)):
         own = _assumed_value(item)
-        if changed or _asks_of_a_change(item, setup):
+        facts = _with_g_of(_with_g_of(setup, assumed), item.text)
+        if changed or _asks_of_a_change(item, facts):
             bare.add(index)
             held.append(question)
         else:
-            held.append(" ".join(filter(None, (setup, "" if own else assumed, question))))
+            said_already = own or _G_VALUE.search(facts)
+            held.append(" ".join(filter(None, (facts, "" if said_already else assumed, question))))
         if not _ONLY_HERE.search(own):
             assumed = own or assumed
         # From "A 10 N force then acts." on, the facts above are not all there is, and a solver
@@ -451,13 +457,17 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             # next; one that only uses an answer leaves them as they were.
             if not _USES_AN_ANSWER.search(item.text):
                 facts = _facts(item) or collapse_ws(words)
-        elif not facts or _USES_AN_ANSWER.search(words) or _asks_of_a_change(item, facts):
+        elif (
+            not facts
+            or _USES_AN_ANSWER.search(words)
+            or _asks_of_a_change(item, _with_g_of(facts, item.text))
+        ):
             if before is not None:  # "1. It takes a car 5 s …" leans on nothing above
                 bare.add(len(questions))
             if _changes([_facts(item)], facts):
                 facts = ""  # "Its speed doubles.": nor are they the next question's
         else:
-            words = f"{facts} {words}"
+            words = f"{_with_g_of(facts, item.text)} {words}"
             facts = f"{facts} {_facts(item)}".strip()
         # "What is its momentum? It comes to rest.": nor after this one.
         after = _statements(_sentences(item)[_asked_at(item) :])
@@ -468,8 +478,10 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             and (assumed := _assumed_value(item)) not in facts
             and not _ONLY_HERE.search(assumed)
         ):
-            facts = f"{facts} {assumed}"
-        questions.append(f"{conditions} {words}".strip())
+            facts = _with_g_of(facts, assumed)
+            if not _G_VALUE.search(facts):
+                facts = f"{facts} {assumed}"
+        questions.append(f"{_with_g_of(conditions, item.text)} {words}".strip())
         labels.append(item.label)
     if len(questions) < 2 or not _all_ask(questions, chemistry_enabled=chemistry_enabled):
         return None
@@ -655,6 +667,13 @@ def _assumed_value(item: OutlineItem) -> str:
     """ "Take g = 1.6 m/s^2 throughout.": said in one question, it holds for those below."""
     said = (words for words in _sentences(item) if _ASSUMES.match(words) and _DIGIT.search(words))
     return collapse_ws(next(said, ""))
+
+
+def _with_g_of(facts: str, said: str) -> str:
+    """``facts`` with the value of g ``said`` gives in place of theirs: a question that takes
+    g = 1.6 under "Take g = 10." is worked with its own alone."""
+    own = _G_VALUE.search(said)
+    return _G_VALUE.sub(rf"\g<1>{own[2]}", facts) if own else facts
 
 
 def _gives_a_quantity(said: Sequence[str]) -> bool:

@@ -223,8 +223,10 @@ _REASONING = re.compile(
 # "Explain what momentum means.", "Why does a 2 kg ball have momentum?": an ask for words.
 _IN_WORDS = re.compile(
     r"(?:^|[:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
-    r"(?:(?P<order>explain|describe|discuss|define|state (?=[^.?!]*\b(?:laws?|principle|theorem|"
-    r"definition)\b))|why|what is meant by|what does .{1,40} mean|"
+    r"(?:(?P<order>explain|describe|discuss|define|"
+    # What is stated is the law itself, never a value "using Newton's second law".
+    r"state,? (?:and \w+ )?(?:in (?:your own )?words,? )?(?=(?:(?!(?:using|with|by|from|in|and|for|"
+    r"via|per|through|\w+ing)\b)[\w'\u2019]+ )*(?:laws?|principle|theorem|definition)\b))|why|what is meant by|what does .{1,40} mean|"
     # "What is momentum?" asks what it is; "What is the momentum?" how much.
     r"what (?:is|are) (?:an? )?(?!(?:half|twice|this|that|their|your)\b)[a-z]{4,}(?: [a-z]{4,})?"
     r"(?=\s*[?.]*\Z))\b",

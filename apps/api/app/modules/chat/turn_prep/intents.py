@@ -310,7 +310,7 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
             or assumes(bare)
             or problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
             # "How much remains after 24 days?" of a half-life of 8 days.
-            or (shares and adapter is not None and adapter.reads(f"{problem.setup} {bare}"))
+            or (shares and adapter is not None and adapter.reads(question))
         )
         if sheet.setup and (
             alone in _APP_KINDS

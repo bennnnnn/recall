@@ -816,6 +816,11 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A gas in its solid state is cooled. Explain what freezing means.", True),
         ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
         ("Find its momentum. Keep it brief.", False),
+        ("State its acceleration using Newton's second law.", False),
+        ("State the value given by applying the principle of moments.", False),
+        ("State and explain Newton's second law.", True),
+        ("State, in your own words, Newton's second law.", True),
+        ("State the law of conservation of energy.", True),
         ("Why does it slow down, and what is its deceleration?", False),
         ("Why does it slow down, and what does that tell us?", True),
         ("Why do we calculate momentum?", True),
@@ -1106,6 +1111,38 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
             f"{_DROP}\n1. Find the time to land.\n"
             "2. What is its final speed? [g = 1.6 m/s^2 for this part only]",
             {0: "2.02 s", 1: "8 m/s"},
+        ),
+        # A part's own g stands in place of the shared one, for that part.
+        (
+            "A ball is dropped from a height of 20 m. Take g = 10.\n1. Take g = 1.6 for this "
+            "part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "20 m/s"},
+        ),
+        (
+            f"{_DROP} Take g = 10 m/s^2.\n1. Find the time to land using g = 1.6 m/s^2.\n"
+            "2. Find its final speed.",
+            {0: "5 s", 1: "20 m/s"},
+        ),
+        (
+            f"{_DROP} Take g = 10 m/s^2.\n1. Take g = 1.6 m/s^2 throughout. Find the time to "
+            "land.\n2. Find its final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"1. {_DROP} Take g = 10 m/s^2. Find the time to land.\n2. How long does it take to "
+            "land? Take g = 1.6 m/s^2 for this part only.\n3. Find its final speed.",
+            {0: "2 s", 1: "5 s", 2: "20 m/s"},
+        ),
+        (
+            "Take g = 10 m/s^2.\n1. A ball is dropped from a height of 20 m. Take g = 1.6 m/s^2 "
+            "for this part only. Find the time to land.\n2. A ball is dropped from a height of "
+            "45 m. Find the time to land.",
+            {0: "5 s", 1: "3 s"},
+        ),
+        (
+            "A 2 kg box is pushed with 10 N.\n1. Find the work done over 2 m.\n"
+            "2. State its acceleration using Newton's second law.",
+            {0: "20 J", 1: "5 m/s"},
         ),
         # Brought to rest, by itself or not, it moves no more for the questions below.
         (
