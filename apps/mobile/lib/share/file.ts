@@ -69,6 +69,8 @@ function declaredType(
 let shareInFlight = false;
 /** Which share holds the guard; one the watchdog or sign-out let go of no longer frees it. */
 let shareGeneration = 0;
+/** Told once, as the running share's sheet opens (`shareLocalFile`). */
+let onSheetOpening: (() => void) | null = null;
 
 /**
  * A share that never settles must not leave sharing dead until the app restarts: iOS presents
@@ -84,10 +86,14 @@ const SHARE_WATCHDOG_MS = 180_000;
  * iOS silently presents no second sheet, so a second tap on Share while a PDF downloaded said
  * the export failed. A share asked for while one runs throws `ShareInProgressError`, which
  * `shareFailureKey` words. Every Share button and export goes through here.
+ *
+ * `onSheet` runs when the file is ready and its sheet opens: a spinner stops there, while the
+ * guard holds until the sheet closes.
  */
-export async function shareOneAtATime(share: () => Promise<void>): Promise<void> {
+export async function shareOneAtATime(share: () => Promise<void>, onSheet?: () => void): Promise<void> {
   if (shareInFlight) throw new ShareInProgressError();
   shareInFlight = true;
+  onSheetOpening = onSheet ?? null;
   const generation = ++shareGeneration;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -102,7 +108,10 @@ export async function shareOneAtATime(share: () => Promise<void>): Promise<void>
     ]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    if (generation === shareGeneration) shareInFlight = false;
+    if (generation === shareGeneration) {
+      shareInFlight = false;
+      onSheetOpening = null;
+    }
   }
 }
 
@@ -110,6 +119,7 @@ export async function shareOneAtATime(share: () => Promise<void>): Promise<void>
 export function resetShareGuard(): void {
   shareGeneration++;
   shareInFlight = false;
+  onSheetOpening = null;
 }
 
 /**
@@ -125,6 +135,8 @@ export async function shareLocalFile(
   if (route === "unavailable") {
     throw new SharingUnavailableError();
   }
+  onSheetOpening?.();
+  onSheetOpening = null;
   try {
     if (route === "expo-sharing" && sharing) {
       await sharing.shareAsync(localUri, { dialogTitle: options.title, ...declaredType(Platform.OS, localUri, options) });

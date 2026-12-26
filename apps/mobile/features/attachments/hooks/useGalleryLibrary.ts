@@ -112,7 +112,8 @@ export function useGalleryLibrary(
         return;
       }
       try {
-        // One share at a time, app-wide; its tile shows a spinner meanwhile.
+        // One share at a time, app-wide; its tile shows a spinner until the sheet opens.
+        const ready = () => setBusyItemId((current) => (current === item.id ? null : current));
         await shareOneAtATime(async () => {
           isLatest = beginAttempt("share");
           setBusyItemId(item.id);
@@ -121,8 +122,8 @@ export function useGalleryLibrary(
             token,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
-          }).finally(() => setBusyItemId((current) => (current === item.id ? null : current)));
-        });
+          }).finally(ready);
+        }, ready);
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
         reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());

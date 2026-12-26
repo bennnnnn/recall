@@ -367,6 +367,7 @@ function useImageExport(remoteUri: string | null, currentName: string) {
         token,
         signal: controller.signal,
         fileName: currentName,
+        onSheet: () => setBusy(null),
       });
       if (!controller.signal.aborted && result === "saved") feedback.success(t("common.saved_to_photos"));
     } catch (error) {
@@ -387,7 +388,7 @@ function useImageExport(remoteUri: string | null, currentName: string) {
         token,
         signal: controller.signal,
         fileName: currentName,
-      }));
+      }), () => setBusy(null));
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
     } finally {

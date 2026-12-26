@@ -495,6 +495,8 @@ export async function saveChatAttachmentToLibrary(options: {
   token?: string | null;
   fileName?: string;
   signal?: AbortSignal;
+  /** The share sheet opens instead of a save: a spinner stops there. */
+  onSheet?: () => void;
 }): Promise<"saved" | "shared"> {
   return duringExport(options.signal, (signal) => saveFile({ ...options, signal }));
 }
@@ -523,7 +525,10 @@ async function saveFile(options: Parameters<typeof saveChatAttachmentToLibrary>[
     }
   }
   // A share sheet, like every other: one at a time.
-  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal }));
+  await shareOneAtATime(
+    () => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal }),
+    options.onSheet,
+  );
   return "shared";
 }
 
