@@ -108,6 +108,7 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
   return (
     <ScrollView
       ref={ref}
+      testID="math-draft-page"
       style={styles.page}
       bounces={false}
       keyboardShouldPersistTaps="handled"
