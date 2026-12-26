@@ -106,6 +106,21 @@ it("says nothing once Settings is left, a slow save or not", async () => {
   expect(mockPreviewVoice).not.toHaveBeenCalled();
 });
 
+// Review of #3260: George, picked in English, spoke after the app was switched to Russian.
+it("says nothing in a voice of the language just left", async () => {
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("George"));
+  expect(mockDropPreview).not.toHaveBeenCalled();
+  mockLocale = "ru";
+  await view.rerender(<VoiceSettingsRow />);
+  expect(mockDropPreview).toHaveBeenCalledTimes(1);
+  await act(async () => { saved(); });
+  expect(mockPreviewVoice).not.toHaveBeenCalled();
+});
+
 // On Free a pick of a paid voice was saved, its preview stayed silent, and nothing said why:
 // the pick now saves nothing and opens the plans page.
 describe("on a plan without the paid voices", () => {
