@@ -12,7 +12,8 @@ from app.core.redis import get_redis_client
 from app.core.sympy_executor import WorkerBusyError, run_sympy
 from app.exceptions import RateLimitedError
 from app.models.orm import User
-from app.modules.math.calculator.answer import AnswerKind, calculate
+from app.modules.math.calculator.answer import calculate
+from app.modules.math.calculator.worked_out import AnswerKind
 
 logger = logging.getLogger(__name__)
 
