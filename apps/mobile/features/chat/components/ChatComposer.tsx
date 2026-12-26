@@ -22,7 +22,7 @@ import { type MeterLevel, VoiceComposerWaveform } from "@/features/speech/compon
 import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/mathDraftStyles";
 import {
   ComposerAttachButton,
-  ComposerClearControl,
+  ComposerMathTopRow,
   ComposerExpandControl,
   useComposerPrompt,
   ComposerScanHint,
@@ -353,7 +353,7 @@ export const ChatComposer = memo(function ChatComposer({
                 onRemove={onRemoveAttachment}
               />
             ) : null}
-            {converter.active ? null : mathBarOpen ? <ComposerClearControl s={s} onPress={input ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
+            {mathBarOpen ? <ComposerMathTopRow s={s} onBack={onToggleMathBar} onClear={input && !converter.active ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
               <ComposerExpandControl
                 s={s}
                 expanded={composerExpanded}
@@ -398,7 +398,6 @@ export const ChatComposer = memo(function ChatComposer({
           {math.mathBarOpen ? (
             <MathKeyboardBar
               open height={math.padHeight}
-              onToggle={onToggleMathBar}
               onInsert={padField.insert}
               onCaret={math.stepCaret}
               onAsk={sendAndCloseMath}

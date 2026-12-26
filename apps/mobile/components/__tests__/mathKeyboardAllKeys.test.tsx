@@ -229,7 +229,6 @@ describe("math keyboard keys", () => {
       <Bar
         open
         height={320}
-        onToggle={() => inserted.push("abc")}
         onInsert={(spec) => inserted.push(spec.id)}
         onCaret={(direction) => inserted.push(direction)}
         onAsk={() => inserted.push("ask")}
@@ -241,7 +240,6 @@ describe("math keyboard keys", () => {
       />
     );
     paint(bar("basics"));
-    pressTestId("math-keyboard-abc");
     const seen = new Set<string>();
     for (const group of MATH_KEYBOARD_GROUPS) {
       paint(bar(group));

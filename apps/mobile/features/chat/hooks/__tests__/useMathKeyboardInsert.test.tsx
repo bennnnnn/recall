@@ -155,7 +155,7 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.selection).toEqual({ start: at, end: at });
   });
 
-  it("puts the pad down on Android Back, as ABC does, and leaves later Backs to the screen", async () => {
+  it("puts the pad down on Android Back, as the back arrow does, and leaves later Backs to the screen", async () => {
     const back = fakeAndroidBack();
     const { result } = await renderHook(() => useHarness("solve $x^2+1$"));
     expect(back.press()).toBe(false);

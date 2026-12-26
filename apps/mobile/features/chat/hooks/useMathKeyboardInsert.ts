@@ -110,7 +110,7 @@ export function useMathKeyboardInsert(options: {
   const [seenRevision, setSeenRevision] = useState(draftRevision);
   const pinRef = useRef<TextSelection | null>(null);
   const mathBarOpenRef = useRef(false);
-  /** Outside tap hides the pad, but the next composer focus brings it back. ABC clears this. */
+  /** Outside tap hides the pad, but the next composer focus brings it back. The back arrow clears this. */
   const resumeMathRef = useRef(false);
   const [resumeMathOnFocus, setResumeMathOnFocus] = useState(false);
   const textRef = useLatestRef(input);

@@ -15,7 +15,7 @@ const PAD_CHROME = PAD_PADDING_V + TAB_ROW_HEIGHT + PAD_ROWS * PAD_GAP;
 
 /**
  * Gray pad height. It matches the phone's own keyboard when that height is
- * known, so ABC and the math pad swap without a jump, and it never leaves a key
+ * known, so it and the math pad swap without a jump, and it never leaves a key
  * under 44pt. Every page of symbols has six rows, so each gets the same key height.
  */
 export function mathPadHeight(systemKeyboard: number): number {

@@ -21,13 +21,11 @@ import {
 } from "@/lib/math/keyboard/symbols";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
 
 type Props = {
   open: boolean;
   height: number;
-  onToggle: () => void;
   onInsert: (spec: MathKeyboardSymbol) => void;
   onCaret: (direction: "left" | "right") => void;
   onAsk: (text: string) => void;
@@ -108,7 +106,6 @@ function usePadLayout(height: number): { keyHeight: number; frame: ViewStyle } {
 export const MathKeyboardBar = memo(function MathKeyboardBar({
   open,
   height,
-  onToggle,
   onInsert,
   onCaret,
   onAsk,
@@ -136,14 +133,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
     >
       <View style={s.tabs}>
         <GroupTabs group={group} onGroupChange={onGroupChange} style={s.tabScroll} contentStyle={s.tabRow} />
-        <Button
-          title={t("chat.math_keyboard_abc")}
-          variant="ghost"
-          size="sm"
-          onPress={onToggle}
-          accessibilityLabel={t("chat.math_keyboard_abc")}
-          testID="math-keyboard-abc"
-        />
       </View>
       <View style={s.keys}>
         {group === "converter" ? (
@@ -224,7 +213,7 @@ const makeStyles = (theme: Theme) =>
       alignItems: "center",
       gap: Space.xxs,
     },
-    // The tabs run on behind ABC: the cut edge fades, so the last ones read as more.
+    // The tabs run past the edge: it fades, so the last ones read as more.
     tabScroll: { flex: 1 },
     tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingRight: Space.xxs },
     keys: { flex: 1, gap: PAD_GAP },

@@ -124,7 +124,7 @@ describe("ChatComposer math keyboard", () => {
     expectMessaging();
     await openMathKeyboard();
     expectMathEditor();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expectMessaging();
   });
 
@@ -137,8 +137,8 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-digit-7"));
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
-    expect(queryByTestId("math-keyboard-abc")).toBeNull();
+    await fireEvent.press(getByTestId("math-keyboard-back"));
+    expect(queryByTestId("math-keyboard-back")).toBeNull();
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-plus"));
     await fireEvent.press(getByTestId("math-key-digit-5"));
@@ -165,7 +165,7 @@ describe("ChatComposer math keyboard", () => {
     expect(surface().flexGrow).toBeUndefined();
     await openMathKeyboard();
     expect(surface()).toMatchObject({ flexGrow: 1, flexShrink: 1 });
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(surface().flexGrow).toBeUndefined();
     expect(queryByTestId("composer-expand")).toBeNull();
   });
@@ -229,15 +229,15 @@ describe("ChatComposer math keyboard", () => {
       expect(queryByTestId(id, HIDDEN_TOO)).toBeNull();
     }
     expect(queryByTestId("composer-math-clear")).toBeNull();
-    // The clear row is there before the first key, so typing never moves the draft.
-    expect(getByTestId("composer-math-clear-row")).toBeTruthy();
+    // The top row is there before the first key, so typing never moves the draft.
+    expect(getByTestId("composer-math-top-row")).toBeTruthy();
     await fireEvent.press(getByTestId("math-key-digit-3"));
     await fireEvent.press(getByTestId("math-key-digit-4"));
     expect(getByTestId("chat-composer-input").props.value).toContain("34");
     await fireEvent.press(getByTestId("composer-math-clear"));
     expect(getByTestId("chat-composer-input").props.value).toBe("");
     expect(queryByTestId("composer-math-clear")).toBeNull();
-    expect(getByTestId("composer-math-clear-row")).toBeTruthy();
+    expect(getByTestId("composer-math-top-row")).toBeTruthy();
   });
 
   it("does not enable preview just by opening and closing an empty math pad", async () => {
@@ -247,7 +247,7 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     const text = "The price is $5.00";
     for (let i = 1; i <= text.length; i += 1) {
       await fireEvent.changeText(getByTestId("chat-composer-input"), text.slice(0, i));
@@ -256,7 +256,7 @@ describe("ChatComposer math keyboard", () => {
     }
   });
 
-  // With the pad down (ABC, Back), drawn maths took no tap: the field under them is parked.
+  // With the pad down (the back arrow, Android Back), drawn maths took no tap: the field under them is parked.
   it.each(["chat-composer-field", "math-slot-after"])("reopens the math keyboard on a tap on drawn maths (%s)", async (target) => {
     const { getByTestId, queryByTestId } = await render(
       <DraftHarness>
@@ -265,7 +265,7 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-frac"));
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
     expect(getByTestId("math-draft-preview", HIDDEN_TOO)).toBeTruthy();
     await fireEvent.press(getByTestId(target, HIDDEN_TOO));
@@ -676,7 +676,7 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("math-key-frac")).toBeNull();
     await openMathKeyboard();
     expect(getByTestId("math-keyboard-pad")).toBeTruthy();
-    expect(getByTestId("math-keyboard-abc")).toBeTruthy();
+    expect(getByTestId("math-keyboard-back")).toBeTruthy();
     expect(getByTestId("math-composer-caret")).toBeTruthy();
     expect(getByTestId("math-key-frac")).toBeTruthy();
 
@@ -751,6 +751,7 @@ describe("ChatComposer math keyboard", () => {
     // Nothing here acts on the draft that is out of sight: no ✕, no answer, no typing.
     expect(queryByTestId("composer-math-clear")).toBeNull();
     expect(queryByTestId("math-live-answer")).toBeNull();
+    expect(getByTestId("math-keyboard-back")).toBeTruthy();
     await fireEvent.changeText(getByTestId("chat-composer-input", HIDDEN_TOO), "$7+5$9");
     expect(onInput).not.toHaveBeenCalled();
     await fireEvent.press(getByTestId("math-converter-8"));
@@ -773,7 +774,7 @@ describe("ChatComposer math keyboard", () => {
     const keyHeight = padKeyHeight(mathPadHeight(0));
     expect(keyHeight).toBeGreaterThanOrEqual(KEY_HEIGHT_MIN);
     expect(getByTestId("math-keyboard-tab-basics")).toHaveStyle({ minHeight: 44 });
-    expect(getByTestId("math-keyboard-abc")).toHaveStyle({ minHeight: 44 });
+    expect(getByTestId("math-keyboard-back")).toHaveStyle({ width: 44, height: 44 });
     for (const id of ["math-key-frac", "math-key-digit-7", "math-key-left", "math-key-right"]) {
       expect(flat(id).height).toBe(keyHeight);
     }
@@ -951,7 +952,7 @@ describe("ChatComposer math keyboard", () => {
     // The pad keeps it full height: no expand control beside it (the owner, 2026-11-23).
     expect(queryByTestId("composer-expand")).toBeNull();
     expect(queryByTestId("math-keyboard-dismiss")).toBeNull();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
     await fireEvent(getByTestId("chat-composer-input"), "focus");
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
@@ -975,12 +976,12 @@ describe("ChatComposer math keyboard", () => {
     expect(onStop).toHaveBeenCalled();
   });
 
-  it("reopens the Converter tab after ABC", async () => {
+  it("reopens the Converter tab after the back arrow", async () => {
     const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(getByTestId("math-converter")).toBeTruthy();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-converter")).toBeNull();
     await openMathKeyboard();
     expect(getByTestId("math-converter")).toBeTruthy();
@@ -1064,7 +1065,7 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     return landed;
   }
 
-  it("on Android opens the pad with the field unfocused, and ABC focuses it for the phone's keyboard", async () => {
+  it("on Android opens the pad with the field unfocused, and the back arrow focuses it for the phone's keyboard", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     const view = await render(<ChatComposer {...baseProps} />);
     const landed = watchFocus(view);
@@ -1073,19 +1074,19 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     expect(view.getByTestId("math-keyboard-pad")).toBeTruthy();
     expect(landed).toEqual([]);
 
-    await fireEvent.press(view.getByTestId("math-keyboard-abc"));
+    await fireEvent.press(view.getByTestId("math-keyboard-back"));
     await settle();
     expect(view.queryByTestId("math-keyboard-pad")).toBeNull();
     expect(landed).toEqual([{ padUp: false, asksForKeyboard: true }]);
   });
 
-  it("on Android leaves the field to the pad when it is opened again before ABC's focus lands", async () => {
+  it("on Android leaves the field to the pad when it is opened again before the back arrow's focus lands", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     const view = await render(<ChatComposer {...baseProps} />);
     const landed = watchFocus(view);
     await openMathKeyboard();
     await settle();
-    await fireEvent.press(view.getByTestId("math-keyboard-abc"));
+    await fireEvent.press(view.getByTestId("math-keyboard-back"));
     await openMathKeyboard();
     await settle();
 

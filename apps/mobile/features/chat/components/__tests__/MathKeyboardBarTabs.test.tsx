@@ -10,7 +10,6 @@ function Pad() {
     <MathKeyboardBar
       open
       height={260}
-      onToggle={noop}
       onInsert={noop}
       onCaret={noop}
       onAsk={noop}
@@ -26,10 +25,10 @@ function Pad() {
 
 const renderPad = () => render(<Pad />);
 
-// "Greek" and "Converter" sat cut off against the pinned Paste and ABC buttons, with no
+// "Greek" and "Converter" sat cut off against buttons once pinned beside them, with no
 // sign the row went on.
 describe("math keyboard tab row", () => {
-  it("fades its cut edge while tabs run on past Paste and ABC", async () => {
+  it("fades its cut edge while tabs run on", async () => {
     const view = await renderPad();
     const tabs = view.getByTestId("math-keyboard-tabs");
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
