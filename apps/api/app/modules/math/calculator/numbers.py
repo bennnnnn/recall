@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import sympy as sp
 
@@ -59,10 +59,9 @@ class Needed(NamedTuple):
     """What a draft goes on with, kept because SymPy cancels it from ``n/n`` or ``ln n - ln n``."""
 
     value: Any
-    # It divides something; else it only has to be a number.
-    nonzero: bool
-    # A logarithm's base: SymPy takes a negative one as complex.
-    positive: bool = False
+    # "nonzero" divides something, "positive" is a logarithm's base (SymPy takes a negative one
+    # as complex), "count" is the n of n! (SymPy has a half's); "number" only has to be one.
+    must: Literal["number", "nonzero", "positive", "count"]
 
 
 # A number whatever they are given.
@@ -86,9 +85,11 @@ def _is_defined(call: Any) -> bool:
 def surely(needed: Needed) -> bool:
     """So for any value of its letters, as far as SymPy can be believed: it holds that ``ln n``
     is finite at n = 0."""
-    if needed.positive:
+    if needed.must == "positive":
         return bool(needed.value.is_positive)
-    if needed.nonzero:
+    if needed.must == "count":
+        return bool(needed.value.is_integer and needed.value.is_nonnegative)
+    if needed.must == "nonzero":
         return needed.value.is_zero is False
     return all(_is_defined(call) for call in needed.value.atoms(sp.Function, sp.Pow))
 
@@ -103,19 +104,20 @@ def refuse_undefined_terms(needs: list[Needed], index: Any, low: Any, high: Any)
 def _holds(needed: Needed, index: Any, low: Any, high: Any) -> bool:
     if not low.is_Integer:
         return False
-    poly = needed.value.as_poly(index) if needed.nonzero else None
+    poly = needed.value.as_poly(index) if needed.must == "nonzero" else None
     if poly is not None and poly.domain.is_Exact:
         zeros = [root for root in poly.ground_roots() if root.is_Integer and root >= low]
         return all(high.is_number and bool(zero > high) for zero in zeros)
     if not high.is_Integer or high - low >= MAX_TERMS:
         return False
     terms = (needed.value.subs(index, n) for n in range(low, high + 1))
-    if needed.positive:
+    if needed.must == "positive":
         return all(term.is_positive for term in terms)
-    return all(
-        term != 0 if needed.nonzero else not term.has(sp.zoo, sp.nan, sp.oo, -sp.oo)
-        for term in terms
-    )
+    if needed.must == "count":
+        return all(term.is_Integer and term >= 0 for term in terms)
+    if needed.must == "nonzero":
+        return all(term != 0 for term in terms)
+    return all(not term.has(sp.zoo, sp.nan, sp.oo, -sp.oo) for term in terms)
 
 
 def power_of(base: Any, exponent: Any) -> Any:
