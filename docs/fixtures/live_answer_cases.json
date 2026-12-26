@@ -1292,6 +1292,39 @@
       "sympy": null,
       "value": null,
       "why": "a letter: 2 to the power x"
+    },
+    {
+      "id": "mixed-number",
+      "draft": "$7\\frac{1}{3}$",
+      "sympy": "7+Rational(1,3)",
+      "value": "22/3"
+    },
+    {
+      "id": "mixed-number-in-a-product",
+      "draft": "$2\\times 7\\frac{1}{3}$",
+      "sympy": "2*(7+Rational(1,3))",
+      "value": "44/3",
+      "server_gap": "the turn multiplies 2, 7 and 1/3"
+    },
+    {
+      "id": "mixed-number-minus",
+      "draft": "$5-2\\frac{1}{2}$",
+      "sympy": "5-(2+Rational(1,2))",
+      "value": "5/2"
+    },
+    {
+      "id": "whole-beside-improper",
+      "draft": "$7\\frac{4}{3}$",
+      "sympy": null,
+      "value": null,
+      "why": "no number a book writes, nor clearly a product"
+    },
+    {
+      "id": "mixed-powered",
+      "draft": "$2\\frac{1}{2}^{2}$",
+      "sympy": null,
+      "value": null,
+      "why": "which part the power takes is unclear"
     }
   ]
 }

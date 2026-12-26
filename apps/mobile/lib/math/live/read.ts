@@ -313,6 +313,7 @@ class Reader {
     const [text, top, bottom] = found as unknown as [string, string, string];
     if (/^0|^\d{3}/.test(top) || Number(top) >= Number(bottom)) this.fail();
     this.pos += text.length;
+    if (this.src[this.pos] === "^") this.fail(); // `2\frac{1}{2}^{2}`: the power of which part?
     const fraction: LiveNode = { kind: "frac", num: { kind: "number", text: top }, den: { kind: "number", text: bottom } };
     return { kind: "add", op: "+", left: { kind: "number", text: whole }, right: fraction };
   }
