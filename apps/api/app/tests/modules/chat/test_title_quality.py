@@ -491,10 +491,19 @@ def test_fallback_preserves_captions():
 
 
 @pytest.mark.parametrize(
-    "note", ["[No response generated]", "(No subject)", "<title>", "（无标题）", "【sin título】"]
+    ("note", "words"),
+    [
+        ("[No response generated]", "Tell me one joke"),
+        ("(No subject)", "Tell me one joke"),
+        ("[Joke]", "Tell me one joke"),
+        ("<Essay>", "Suggest a title for my essay"),
+        ("【sin título】", "cuéntame un chiste"),
+        ("（笑话）", "讲个笑话"),
+    ],
 )
-def test_a_note_in_brackets_is_no_name(note: str) -> None:
-    assert titles.finalize_generated_title(note, "Tell me one joke") is None
+def test_a_note_in_brackets_is_no_name(note: str, words: str) -> None:
+    assert titles.finalize_generated_title(note, words) is None
+    assert titles.finalize_generated_title(note[1:-1], words) is not None
 
 
 @pytest.mark.parametrize(

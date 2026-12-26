@@ -31,7 +31,7 @@ _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
 # A title all in brackets is the model's note, not a name: "[No response generated]" on a
 # chat that opened with "Tell me one joke".
-_NOTE = re.compile(r"[\[(<{【\uff08]([^\[\](){}<>]+)[\])>}】\uff09]")
+_NOTE = re.compile(r"[\[(<{【\uff08][^\[\](){}<>]+[\])>}】\uff09]")
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
 
 
@@ -122,7 +122,6 @@ def poor_title(
         return True
     if _RESULT.fullmatch(title) and not _supplied_value(title, words):
         return True
-    note = _NOTE.fullmatch(title)
-    if note and note[1].strip().casefold() not in words.casefold():
+    if _NOTE.fullmatch(title) and title.casefold() not in words.casefold():
         return True
     return language_conflict(title, words if language_words is None else language_words, locale)
