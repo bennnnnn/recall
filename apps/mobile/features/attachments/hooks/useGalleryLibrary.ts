@@ -43,6 +43,19 @@ function reportLibraryFailure(error: unknown, fallbackKey: string, t: Translate,
   void libraryFailureMessage(error, fallbackKey, t).then((message) => wanted() && reportRecoverableError(feedback, message));
 }
 
+/** The item being shared or attached; its tile shows a spinner meanwhile. Each action frees only
+ * its own spinner: a share can end minutes later, over an attach of the same item. */
+function useBusyItem() {
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const owner = useRef<object | null>(null);
+  const markBusy = useCallback((id: string | null) => {
+    const action = owner.current = {};
+    setBusyItemId(id);
+    return () => { if (owner.current === action) setBusyItemId(null); };
+  }, []);
+  return { busyItemId, markBusy };
+}
+
 export function useGalleryLibrary(
   items: AttachmentListItem[],
   removeItem: (id: string) => void,
@@ -59,8 +72,7 @@ export function useGalleryLibrary(
   const [fileItem, setFileItem] = useState<AttachmentListItem | null>(null);
   const [actionItem, setActionItem] = useState<AttachmentListItem | null>(null);
   const [actionPoint, setActionPoint] = useState<{ x: number; y: number } | null>(null);
-  /** The item being shared or attached; its tile shows a spinner meanwhile. */
-  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const { busyItemId, markBusy } = useBusyItem();
   const attachingRef = useRef(false);
   const deletingRef = useRef(new Set<string>());
   const itemsRef = useLatestRef(items);
@@ -78,8 +90,8 @@ export function useGalleryLibrary(
     setActionItem(null);
     setViewerId(null);
     setFileItem(null);
-    setBusyItemId(null);
-  }, [session]);
+    markBusy(null);
+  }, [session, markBusy]);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,22 +125,22 @@ export function useGalleryLibrary(
       }
       try {
         // One share at a time; its tile spins until the sheet opens, or the guard gives up on it.
-        const ready = () => setBusyItemId((current) => (current === item.id ? null : current));
+        let ready = () => {};
         await shareOneAtATime(async (onSheet) => {
           isLatest = beginAttempt("share");
-          setBusyItemId(item.id);
+          ready = markBusy(item.id);
           await shareChatAttachment({
             uri, token, onSheet,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
           });
-        }, ready).finally(() => { if (isLatest) ready(); });
+        }, () => ready()).finally(() => ready());
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
         reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && (isLatest?.() ?? true));
       }
     },
-    [t, token, feedback, isCurrent, beginAttempt],
+    [t, token, feedback, isCurrent, beginAttempt, markBusy],
   );
 
   const openChat = useCallback(
@@ -145,7 +157,7 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version) || attachingRef.current) return;
       attachingRef.current = true;
-      setBusyItemId(item.id);
+      const ready = markBusy(item.id);
       try {
         const pending = await pendingFromLibraryItem(item, token);
         if (!isCurrent(version)) return discardLocalCopy(pending.localUri);
@@ -159,10 +171,10 @@ export function useGalleryLibrary(
         reportLibraryFailure(attachError, "chat.attach_failed", t, feedback, () => isCurrent(version));
       } finally {
         attachingRef.current = false;
-        setBusyItemId((current) => (current === item.id ? null : current));
+        ready();
       }
     },
-    [feedback, router, t, token, isCurrent, targetThread],
+    [feedback, router, t, token, isCurrent, targetThread, markBusy],
   );
 
   const deleteItem = useCallback(

@@ -216,3 +216,20 @@ it("frees a tile whose file never arrives once the share guard gives up on it", 
     warn.mockRestore();
   }
 });
+
+it("keeps a tile spinning for its attach when an older share of the same item ends", async () => {
+  let close: () => void = () => {};
+  jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+    onSheet?.();
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  jest.mocked(pendingFromLibraryItem).mockImplementationOnce(() => new Promise(() => {}));
+  await render(<Probe />);
+  let shared: Promise<void> | undefined;
+  await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+  expect(library.busyItemId).toBeNull();
+  await act(async () => { void library.attachToComposer(item); });
+  expect(library.busyItemId).toBe(item.id);
+  await act(async () => { close(); await shared; });
+  expect(library.busyItemId).toBe(item.id);
+});

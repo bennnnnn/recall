@@ -114,6 +114,26 @@ it("tries no second Share while the first is downloading, says so, and spins unt
   expect(alertDialog).not.toHaveBeenCalled();
 });
 
+it("stops spinning once the share sheet opens, and still tries no second Share while it is up", async () => {
+  let opens: (() => void) | undefined;
+  let close: () => void = () => {};
+  mockWarning.mockClear();
+  jest.mocked(downloadChatAttachment).mockReset().mockImplementationOnce(({ onSheet }) => {
+    opens = onSheet;
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+  let first: Promise<void> | undefined;
+  await act(async () => { first = mockShare?.(); });
+  expect(mockSharing).toBe(true);
+  await act(async () => opens?.());
+  expect(mockSharing).toBe(false);
+  await act(async () => { await mockShare?.(); });
+  expect(downloadChatAttachment).toHaveBeenCalledTimes(1);
+  expect(mockWarning).toHaveBeenCalledWith("common.share_in_progress");
+  await act(async () => { close(); await first; });
+});
+
 // Review of #3145: the failure is worded after the connection check, which takes seconds;
 // a later share that worked, or a card no longer on screen, got the first one's alert over it.
 it("drops a failed share's alert once a later share began, or the card left the screen", async () => {
