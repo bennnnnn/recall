@@ -45,6 +45,7 @@ import { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLa
 import { useComposerRowFit } from "@/features/chat/hooks/useComposerRowFit";
 import { useMathKeyboardInsert, useMathKeyboardRequests } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useMathPadField } from "@/features/chat/hooks/useMathPadField";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { useComposerPaste } from "@/features/chat/hooks/useComposerPaste";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import {
@@ -172,6 +173,7 @@ export const ChatComposer = memo(function ChatComposer({
     onImageOnlyPaste: onOpenMathScanner ? () => setScanHint(true) : undefined,
   });
   const { showMathPreview, mathBarOpen, toggleMathBar } = math;
+  const converter = useUnitConverter(mathBarOpen && math.mathGroup === "converter");
   const hasAttachment = Boolean(pendingAttachment) || attachPicking;
   const { tooLong, ...paste } = useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment, field: math });
   const padUnder = math.mathBarOpen ? math.padHeight : 0;
@@ -292,7 +294,7 @@ export const ChatComposer = memo(function ChatComposer({
         streaming={streaming}
         onStop={onStop}
         onSend={() => sendAndCloseMath()}
-        showSend={showSend && !(mathBarOpen && math.mathGroup === "converter")} // it has its own Send
+        showSend={showSend}
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
@@ -352,7 +354,7 @@ export const ChatComposer = memo(function ChatComposer({
                 onRemove={onRemoveAttachment}
               />
             ) : null}
-            {mathBarOpen ? <ComposerClearControl s={s} onPress={input ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
+            {converter.active ? null : mathBarOpen ? <ComposerClearControl s={s} onPress={input ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
               <ComposerExpandControl
                 s={s}
                 expanded={composerExpanded}
@@ -380,12 +382,12 @@ export const ChatComposer = memo(function ChatComposer({
                 <ComposerDraftField
                   input={input} inputRef={inputRef} prompt={prompt} s={s} stacked={stacked}
                   math={math} layout={fieldLayout} onFieldChange={paste.onFieldChange}
-                  onCloseAttachSheet={onCloseAttachSheet}
+                  onCloseAttachSheet={onCloseAttachSheet} converter={converter}
                 />
               )}
               {stacked ? null : trailingControls}
             </View>
-            {stacked ? (
+            {stacked && !converter.active ? ( // the converter shows its own answer and Send
               <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
                 {mathBarOpen ? <MathLiveAnswer input={input} token={token} isOffline={isOffline} /> : attachButton}
                 {trailingControls}
@@ -396,8 +398,7 @@ export const ChatComposer = memo(function ChatComposer({
           </View>
           {math.mathBarOpen ? (
             <MathKeyboardBar
-              open
-              height={math.padHeight}
+              open height={math.padHeight}
               onToggle={onToggleMathBar}
               onInsert={padField.insert}
               onCaret={math.stepCaret}
@@ -407,7 +408,7 @@ export const ChatComposer = memo(function ChatComposer({
               onBackspace={math.backspace}
               onPaste={() => pasteClipboardText(paste.onPadPaste)}
               group={math.mathGroup}
-              onGroupChange={math.setMathGroup}
+              onGroupChange={math.setMathGroup} converter={converter}
             />
           ) : null}
         </View>

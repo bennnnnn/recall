@@ -5,7 +5,7 @@ import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest"
 import { ChatComposer, COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT } from "@/features/chat/components/MathLiveAnswer";
-import { KEY_HEIGHT_MIN, mathPadHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
+import { KEY_HEIGHT_MIN, mathPadHeight, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import { darkTheme, lightTheme } from "@/lib/theme/colors";
 import { ACCENTS } from "@/lib/theme/accent";
 import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
@@ -736,7 +736,36 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("math-converter")).toBeNull();
   });
 
-  it("gives every page, the converter included, one key height of at least 44pt", async () => {
+  it("shows the conversion over the keys and leaves the draft under it as it was", async () => {
+    const onInput = jest.fn();
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness input="$7+5$" onInput={onInput}>
+        <ChatComposer {...baseProps} />
+      </DraftHarness>,
+    );
+    await openMathKeyboard();
+    expect(getByTestId("composer-math-clear")).toBeTruthy();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(within(getByTestId("math-converter-page")).getByTestId("math-converter-from-unit")).toBeTruthy();
+    expect(within(getByTestId("math-keyboard-pad")).queryByTestId("math-converter-from-unit")).toBeNull();
+    // Nothing here acts on the draft that is out of sight: no Paste, no ✕, no answer, no typing.
+    expect(queryByTestId("math-keyboard-paste")).toBeNull();
+    expect(queryByTestId("composer-math-clear")).toBeNull();
+    expect(queryByTestId("math-live-answer")).toBeNull();
+    await fireEvent.changeText(getByTestId("chat-composer-input", HIDDEN_TOO), "$7+5$9");
+    expect(onInput).not.toHaveBeenCalled();
+    await fireEvent.press(getByTestId("math-converter-8"));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("800");
+    expect(getByTestId("math-converter-to-value").props.children).toBe("8");
+
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    expect(queryByTestId("math-converter-page")).toBeNull();
+    expect(getByTestId("math-keyboard-paste")).toBeTruthy();
+    expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
+  });
+
+  it("gives every page one key height of at least 44pt, and the converter's four rows taller ones", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     const flat = (id: string) => {
@@ -757,10 +786,11 @@ describe("ChatComposer math keyboard", () => {
 
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     for (const id of ["math-converter-0", "math-converter-dot", "math-converter-ask"]) {
-      expect(flat(id).height).toBe(keyHeight);
+      expect(flat(id).height).toBe(converterKeyHeight(mathPadHeight(0)));
+      expect(flat(id).height).toBeGreaterThan(keyHeight);
     }
     expect(flat("math-converter-ask").flex).toBe(2);
-    expect(flat("math-converter-from-unit").height).toBe(keyHeight);
+    expect(flat("math-converter-from-unit").minHeight).toBe(44);
     expect(getByTestId("math-converter-swap")).toHaveStyle({ minWidth: 44, minHeight: 44 });
 
     await fireEvent.press(getByTestId("math-converter-from-unit"));

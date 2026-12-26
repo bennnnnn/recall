@@ -1,10 +1,15 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { MathConverterPad } from "@/features/chat/components/MathConverterPad";
+import { MathConverterPad as Pad } from "@/features/chat/components/MathConverterPad";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { createStreamCueGate } from "@/features/chat/model/streamFeedback";
 import { notifyWarning, selection, tap } from "@/lib/haptics";
 
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), selection: jest.fn(), notifyWarning: jest.fn() }));
+
+function MathConverterPad(props: Omit<React.ComponentProps<typeof Pad>, "converter">) {
+  return <Pad {...props} converter={useUnitConverter(true)} />;
+}
 
 const hapticCount = () =>
   [tap, selection, notifyWarning].reduce((sum, fn) => sum + jest.mocked(fn).mock.calls.length, 0);

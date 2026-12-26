@@ -1,11 +1,12 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 
 const noop = () => {};
 
-function renderPad() {
-  return render(
+function Pad() {
+  return (
     <MathKeyboardBar
       open
       height={260}
@@ -19,9 +20,12 @@ function renderPad() {
       onPaste={noop}
       group="basics"
       onGroupChange={noop}
-    />,
+      converter={useUnitConverter(false)}
+    />
   );
 }
+
+const renderPad = () => render(<Pad />);
 
 // "Greek" and "Converter" sat cut off against the pinned Paste and ABC buttons, with no
 // sign the row went on.

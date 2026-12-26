@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FadingHorizontalScroll } from "@/components/markdown/FadingHorizontalScroll";
 import { MathConverterPad } from "@/features/chat/components/MathConverterPad";
+import type { UnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MathKey } from "@/features/chat/components/MathKey";
 import { CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { selection as hapticSelection } from "@/lib/haptics";
-import { PAD_GAP, TAB_ROW_HEIGHT, padKeyHeight } from "@/lib/math/keyboard/pad";
+import { PAD_GAP, TAB_ROW_HEIGHT, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import {
   MATH_KEYBOARD_GROUPS,
   padRows,
@@ -38,6 +39,7 @@ type Props = {
   onPaste: () => void;
   group: MathKeyboardGroup;
   onGroupChange: (group: MathKeyboardGroup) => void;
+  converter: UnitConverter;
 };
 
 function PadKey({ cell, keyHeight, onInsert, onBackspace, onCaret }: {
@@ -119,6 +121,7 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   onPaste,
   group,
   onGroupChange,
+  converter,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -138,17 +141,19 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
     >
       <View style={s.tabs}>
         <GroupTabs group={group} onGroupChange={onGroupChange} style={s.tabScroll} contentStyle={s.tabRow} />
-        <IconButton
-          name="clipboard"
-          size={IconSize.sm}
-          color={theme.primary}
-          onPress={() => {
-            hapticSelection();
-            onPaste();
-          }}
-          accessibilityLabel={t("chat.math_keyboard_paste")}
-          testID="math-keyboard-paste"
-        />
+        {group === "converter" ? null : ( // Paste fills the draft, which this page does not show.
+          <IconButton
+            name="clipboard"
+            size={IconSize.sm}
+            color={theme.primary}
+            onPress={() => {
+              hapticSelection();
+              onPaste();
+            }}
+            accessibilityLabel={t("chat.math_keyboard_paste")}
+            testID="math-keyboard-paste"
+          />
+        )}
         <Button
           title={t("chat.math_keyboard_abc")}
           variant="ghost"
@@ -161,7 +166,8 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
       <View style={s.keys}>
         {group === "converter" ? (
           <MathConverterPad
-            keyHeight={keyHeight}
+            keyHeight={converterKeyHeight(height)}
+            converter={converter}
             onAsk={onAsk}
             onStop={onStop}
             streaming={streaming}

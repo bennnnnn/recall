@@ -613,8 +613,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
-  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter sends a
-  "convert … to …" question with **Send**. While the keypad is open the composer shows a
+  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter shows
+  the conversion in the space over its keys, each number beside its unit (tap a unit to change
+  it), and sends a "convert … to …" question with **Send**; a draft waits under it, unchanged. While the keypad is open the composer shows a
   **live answer** under a draft made only of numbers as each key lands (`3+1×2` → `= 5`,
   `+2` → `= 7`), worked on the phone with exact fractions; nothing goes to the chat until **Send**,
   which still gets the server's checked answer. Letters, equations, inequalities and

@@ -2,6 +2,7 @@ import { useCallback, useRef, type ReactNode, type Ref } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from "react-native";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
+import { ConverterPage } from "@/features/chat/components/ConverterPage";
 import { ComposerPlaceholder } from "@/features/chat/components/ComposerControls";
 import { ComposerTextMeasure } from "@/features/chat/components/ComposerTextMeasure";
 import { CaretPlaced, PAD_DRAFT_SIZE, PAD_LINE_HEIGHT } from "@/features/chat/components/mathDraftSize";
@@ -9,6 +10,7 @@ import { EmptyMathDraft, MathDraftPreview } from "@/features/chat/components/Mat
 import { mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import type { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLayout";
 import type { useComposerPaste } from "@/features/chat/hooks/useComposerPaste";
+import type { UnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import type { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { composerNativeInputTraits } from "@/features/chat/model/composerLogic";
@@ -25,12 +27,13 @@ type Props = {
   layout: ReturnType<typeof useComposerFieldLayout>;
   onFieldChange: ReturnType<typeof useComposerPaste>["onFieldChange"];
   onCloseAttachSheet: () => void;
+  converter: UnitConverter;
 };
 
 /** The controlled native field stays mounted while drawn maths takes its place. */
 function ComposerNativeInput({
   input, inputRef, prompt, s, math, layout, onFieldChange, onCloseAttachSheet,
-}: Omit<Props, "stacked">) {
+}: Omit<Props, "stacked" | "converter">) {
   const { composerExpanded, textBoxHeight, field, fieldOverflows, onInputLayout, onInputContentSizeChange } = layout;
   const { showMathPreview } = math;
   const draftApi = useComposerDraftApiOptional();
@@ -126,22 +129,35 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
   );
 }
 
-const styles = StyleSheet.create({ page: { flexGrow: 0, flexShrink: 1 } });
+const styles = StyleSheet.create({
+  page: { flexGrow: 0, flexShrink: 1 },
+  // Laid out as it was, so the draft and the field's focus are there when its page is back.
+  underConverter: { ...StyleSheet.absoluteFill, opacity: 0 },
+});
+
+const keepDraft = () => {};
 
 /** The draft's visual editor: native text, drawn maths, and the caret between the two. */
 export function ComposerDraftField(props: Props) {
-  const { input, inputRef, prompt, s, stacked, math, layout, onFieldChange, onCloseAttachSheet } = props;
+  const { input, inputRef, prompt, s, stacked, math, layout, onFieldChange, onCloseAttachSheet, converter } = props;
   const { composerExpanded, inputContentWidth, onTextMeasure, field } = layout;
   const { mathBarOpen, showMathPreview } = math;
-  const showEmptyCaret = mathBarOpen && !showMathPreview && !input.trim();
+  const showEmptyCaret = mathBarOpen && !converter.active && !showMathPreview && !input.trim();
   return (
+    <>
+    {converter.active ? <ConverterPage converter={converter} /> : null}
     <Pressable
+      key="draft"
+      pointerEvents={converter.active ? "none" : "auto"}
+      accessibilityElementsHidden={converter.active}
+      importantForAccessibility={converter.active ? "no-hide-descendants" : "auto"}
       style={[
         s.inputField,
         // Keeps one line on the field's midline. Extra lines grow above the caret.
         { paddingBottom: field.slack / 2 },
         stacked && s.inputFieldStacked,
         composerExpanded && s.inputFieldExpanded, mathBarOpen && mathCardStyles.field,
+        converter.active && styles.underConverter,
       ]}
       testID="chat-composer-field"
       accessible={false} // a tap area; screen readers reach the text field inside
@@ -181,9 +197,11 @@ export function ComposerDraftField(props: Props) {
       />
       <ComposerNativeInput
         input={input} inputRef={inputRef} prompt={prompt} s={s} math={math} layout={layout}
-        onFieldChange={onFieldChange} onCloseAttachSheet={onCloseAttachSheet}
+        // A keyboard plugged into the phone never types into the draft it cannot be seen in.
+        onFieldChange={converter.active ? keepDraft : onFieldChange} onCloseAttachSheet={onCloseAttachSheet}
       />
       {input || showMathPreview || mathBarOpen ? null : <ComposerPlaceholder bottom={field.slack / 2} />}
     </Pressable>
+    </>
   );
 }

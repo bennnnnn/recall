@@ -1,8 +1,9 @@
-import { act, type ReactElement } from "react";
+import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot, type JsonNode } from "test-renderer";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
 import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
@@ -218,10 +219,14 @@ describe("math keyboard keys", () => {
     expect(text).not.toBe("");
   });
 
+  function Bar(props: Omit<ComponentProps<typeof MathKeyboardBar>, "converter">) {
+    return <MathKeyboardBar {...props} converter={useUnitConverter(props.group === "converter")} />;
+  }
+
   it("renders every tab and fires every key", () => {
     const inserted: string[] = [];
     const bar = (group: (typeof MATH_KEYBOARD_GROUPS)[number]) => (
-      <MathKeyboardBar
+      <Bar
         open
         height={320}
         onToggle={() => inserted.push("abc")}
@@ -248,7 +253,6 @@ describe("math keyboard keys", () => {
           pressTestId(`math-converter-${id}`);
         }
         pressTestId("math-converter-ask");
-        pressTestId("math-converter-swap");
         continue;
       }
       const ids = new Set<string>();
