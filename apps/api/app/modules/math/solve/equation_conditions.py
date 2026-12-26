@@ -18,7 +18,7 @@ from app.modules.math.solve.root_latex import expr_equal
 
 def has_zero_power(lhs: str, rhs: str, variable: str) -> bool:
     """``x^0`` is written: 1 for every ``x`` but 0."""
-    power = rf"\b{re.escape(variable)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)"
+    power = rf"(?<![A-Za-z_]){re.escape(variable)}\s*(?:\^|\*\*)\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)"
     return re.search(power, f"{lhs} {rhs}", re.IGNORECASE) is not None
 
 

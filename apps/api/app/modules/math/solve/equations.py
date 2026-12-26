@@ -272,7 +272,11 @@ def _concluded(
         where = "wherever both sides are defined" if domain_conditions else "for all values"
         steps.append(f"Infinitely many solutions (equation is an identity, true {where}).")
     else:
-        steps.append("No solutions found (equation is a contradiction).")
+        steps.append(
+            "No solution: no value both sides are defined for makes them equal."
+            if domain_conditions
+            else "No solutions found (equation is a contradiction)."
+        )
     return kind
 
 

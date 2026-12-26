@@ -182,7 +182,13 @@ def test_a_lone_root_at_a_value_tried_keeps_its_answer() -> None:
 
 @pytest.mark.parametrize(
     ("equation", "answer"),
-    [("x^0 + x = 1", "no solution"), ("x^0 = 1", r"x \ne 0"), ("x^0 + x = 3", "x = 2")],
+    [
+        ("5x^0 + x = 5", "no solution"),
+        ("x**0 + x = 1", "no solution"),
+        ("x^0 + x = 1", "no solution"),
+        ("x^0 = 1", r"x \ne 0"),
+        ("x^0 + x = 3", "x = 2"),
+    ],
 )
 def test_a_zero_power_leaves_zero_out_of_the_answer(equation: str, answer: str) -> None:
     """Review of #3262: the working said x is not 0, and the card x = 0."""
@@ -236,3 +242,16 @@ def test_a_decimal_is_given_only_for_a_root_of_the_answer() -> None:
         block = _build_verified_block(intent, Settings(math_tools_enabled=True))
         assert block is not None
         assert (r"\approx" in (block.direct_reply or "")) is shown
+
+
+def test_a_left_out_root_is_no_contradiction() -> None:
+    """Third review of #3262."""
+    steps = solve_equation(EquationInput(lhs="x^0 + x", rhs="1", variables=["x"])).steps
+    assert "contradiction" not in steps[-1] and steps[-1].startswith("No solution")
+
+
+def test_a_zero_power_is_not_counted_as_a_denominator() -> None:
+    """Third review of #3262: "a denominator cannot be zero", of an equation with none."""
+    intent = extract_math_intent("How many solutions does x^0 + x^2 = 1 have?")
+    block = intent and _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert not block or "denominator" not in str(block.direct_reply)
