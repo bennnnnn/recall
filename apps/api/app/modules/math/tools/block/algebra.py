@@ -28,6 +28,7 @@ from app.modules.math.solve.key_steps import (
 )
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
+from app.modules.math.solve.root_latex import _solution_value_latex
 from app.modules.math.solve.step_rules import (
     evaluate_powers,
     substitution_check,
@@ -302,7 +303,12 @@ def _verified_block_equation(
             Symbol(intent.variable or "x"),
         )
         values = solve(Eq(lhs, rhs), variable)
-        approximations = [str(latex(value.evalf(6))) for value in values]
+        # Only the roots the answer names: one the equation leaves out is no approximation.
+        approximations = [
+            str(latex(value.evalf(6)))
+            for value in values
+            if f"{latex(variable)} = {_solution_value_latex(value)}" in result.solutions_latex
+        ]
     if declined:
         return block
     if not approximations:

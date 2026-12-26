@@ -7,7 +7,7 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import Any
 
-from sympy import Abs, N, Pow, Rational, Symbol, log, solve
+from sympy import Abs, N, Pow, Rational, Symbol, fraction, log, solve, together
 
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.real_domain import DomainRule, rejection
@@ -52,7 +52,7 @@ def leaves_a_value_out(rules: tuple[DomainRule, ...], variable: str) -> bool:
         if len(rule.inside.free_symbols) > 1:
             return True
         x = next(s for s in rule.inside.free_symbols if str(s) == variable)
-        turns = [root for root in solve(rule.inside, x) if root.is_real and root.is_number]
+        turns = _zeros_and_poles(rule.inside, x)
         for value in (*turns, *(value for pair in _between(turns) for value in pair)):
             if rejection((rule,), variable, value) is not None:
                 return True
@@ -70,11 +70,17 @@ def _turning_points(expr: Any, x: Any) -> list[Any]:
     """Where a root, an absolute value or a logarithm in ``expr`` has nothing inside."""
     insides = {node.args[0] for node in expr.atoms(Abs, log)}
     insides |= {node.base for node in expr.atoms(Pow) if not node.exp.is_integer}
+    return [turn for inside in insides if inside.has(x) for turn in _zeros_and_poles(inside, x)]
+
+
+def _zeros_and_poles(inside: Any, x: Any) -> list[Any]:
+    """Where ``inside`` can change its sign: ``1/((x - 10)^2 - 1)`` is never zero, and is below
+    zero between 9 and 11."""
     return [
         root
-        for inside in insides
-        if inside.has(x)
-        for root in solve(inside, x)
+        for part in fraction(together(inside))
+        if part.has(x)
+        for root in solve(part, x)
         if root.is_real and root.is_number
     ]
 

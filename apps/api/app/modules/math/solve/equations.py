@@ -66,6 +66,8 @@ def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["n
         if leaves_a_value_out(rules, data.variables[0]):
             raise SolveServiceError("True only where its roots and logarithms are defined")
         return "infinite"
+    if any(str(symbol) != data.variables[0] for symbol in difference.free_symbols):
+        raise SolveServiceError("True or not by the value of another letter")
     if holds_over_a_stretch(difference, data.variables[0]) is not False:
         raise SolveServiceError("True for some values, which no root was found for")
     return "none"
@@ -136,6 +138,8 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
 
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
+            if any(simplify((lhs - rhs).subs(syms[0], out)).is_zero for out in original_excluded):
+                raise SolveServiceError("Its solutions hold a value the equation leaves out")
             return trig_result
     try:
         fractional = real_odd_root_solutions(lhs, rhs, syms[0]) if len(syms) == 1 else None
@@ -254,9 +258,10 @@ def _concluded(
         for item in rejected
         if not any(step.startswith(f"Check ${item.root}$") for step in steps)
     )
+    found = bool(solutions_latex or rejected)
+    if found and bends(lhs - rhs) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
+        raise SolveServiceError("True over a stretch of values, not at these alone")
     if solutions_latex:
-        if bends(lhs - rhs) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
-            raise SolveServiceError("True over a stretch of values, not at these alone")
         steps.append(f"Solutions: {', '.join(solutions_latex)}")
         return "finite"
     if rejected:

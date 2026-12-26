@@ -204,3 +204,35 @@ def test_a_system_with_an_equation_true_over_a_stretch_has_no_verdict() -> None:
 def test_a_system_that_contradicts_itself_keeps_its_verdict() -> None:
     system = SystemOfEquationsInput(equations=[("x+y", "1"), ("x+y", "2")], variables=["x", "y"])
     assert solve_system(system).solution_kind == "none"
+
+
+@pytest.mark.parametrize(
+    ("lhs", "rhs"),
+    [
+        ("sqrt(1/((x-10)^2-1))", "sqrt(1/((x-10)^2-1))"),  # not real between 9 and 11
+        ("x^0 + sin(x)", "1"),  # every n*pi but 0
+        ("a*x", "a*x + a"),  # every x when a = 0
+        ("(x+1)*sqrt(x^2) + ln(x)", "(x+1)*x + ln(x)"),  # every x > 0
+    ],
+)
+def test_an_unproven_verdict_is_not_given(lhs: str, rhs: str) -> None:
+    """Second review of #3262."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs=lhs, rhs=rhs, variables=["x"]))
+
+
+@pytest.mark.parametrize("equation", ["sin(x)/cos(x) = 1", "sin(x) = 1/2"])
+def test_a_trig_equation_keeps_its_answer(equation: str) -> None:
+    lhs, rhs = equation.split(" = ")
+    assert solve_equation(EquationInput(lhs=lhs, rhs=rhs, variables=["x"])).solutions_latex
+
+
+def test_a_decimal_is_given_only_for_a_root_of_the_answer() -> None:
+    """Second review of #3262: "no solution", then x is about 0."""
+    for equation, shown in (("x^0 + x = 1", False), ("x^2 = 2", True)):
+        intent = extract_math_intent(f"Solve {equation}")
+        assert intent is not None
+        intent = intent.model_copy(update={"school_op": "exact_and_decimal"})
+        block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+        assert block is not None
+        assert (r"\approx" in (block.direct_reply or "")) is shown
