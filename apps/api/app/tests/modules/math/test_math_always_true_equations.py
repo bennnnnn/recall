@@ -21,6 +21,14 @@ from app.modules.math.solve.parse import parse_equation
                 ("Never true, whatever $x$ is", "-3 = 4"),
             ],
         ),
+        # The constants agree only once simplified (review of #3257): never "Never true".
+        (
+            "x + sin(1)^2 + cos(1)^2",
+            "x + 1",
+            "x",
+            [("Subtract", "- x"), ("True for every value of $x$", "= 1")],
+        ),
+        ("(x+1)^1000000", "(x+1)^1000000", "x", []),  # never multiplied out
         ("1/x", "1/x", "x", []),  # not every value: x = 0 is none
     ],
 )

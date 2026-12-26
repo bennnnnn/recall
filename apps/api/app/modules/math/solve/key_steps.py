@@ -36,9 +36,12 @@ from app.modules.math.solve.key_steps_special import (
     rational_equation_key_steps,
 )
 from app.modules.math.solve.log_key_steps import logarithm_trace
+from app.modules.math.solve.poly_size import expansion_size
 from app.modules.math.solve.root_latex import expr_equal
 
 _ROOT_LABEL = "Take the square root of both sides"
+# The longest side a step writes multiplied out.
+_WRITTEN_OUT_TERMS = 12
 
 
 _UNIT_FACTOR = re.compile(r"(?<![\d.}])1 \\cdot ")
@@ -131,7 +134,9 @@ def equation_key_steps(
 def _unknown_gone_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:
     """``y + y = 2y`` or ``x + 1 = x``: the unknown leaves both sides, and what is left is true
     for every value or for none."""
-    difference = expand(lhs - rhs)
+    if max(expansion_size(lhs), expansion_size(rhs)) > _WRITTEN_OUT_TERMS:
+        return []  # ``(x + 1)^40`` on both sides is no line to write, nor cheap to expand
+    difference = simplify(lhs - rhs)
     if not difference.is_number or not (lhs.is_polynomial(var) and rhs.is_polynomial(var)):
         return []
     steps: list[KeyStep] = []
@@ -144,7 +149,9 @@ def _unknown_gone_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:
     steps.append(_remove_term_step(left, right, moved))
     name = label_tex(var)
     label = (
-        f"True for every value of {name}" if difference == 0 else f"Never true, whatever {name} is"
+        f"True for every value of {name}"
+        if expr_equal(difference, 0)
+        else f"Never true, whatever {name} is"
     )
     rest = equation_tex(expand(left - moved), expand(right - moved))
     return [*steps, KeyStep(label=label, formula=rest)]
