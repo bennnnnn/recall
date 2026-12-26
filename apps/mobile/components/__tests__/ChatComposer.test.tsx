@@ -992,7 +992,7 @@ describe("ChatComposer math keyboard", () => {
     expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", { leaveComposer: true });
   });
 
-  it("reopens the Converter tab after the back arrow, on a new conversion", async () => {
+  it("reopens the Converter tab after the back arrow, on the last conversion", async () => {
     const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
     const typed = () => getByTestId("math-converter-from-value").props.children;
     await openMathKeyboard();
@@ -1002,11 +1002,13 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-converter")).toBeNull();
     await openMathKeyboard();
-    expect(typed()).toBe("1");
-    await fireEvent.press(getByTestId("math-converter-8"));
+    // Kept, so a conversion whose send failed can be sent again; the first digit starts anew.
+    expect(typed()).toBe("8");
+    await fireEvent.press(getByTestId("math-converter-5"));
+    expect(typed()).toBe("5");
     await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    expect(typed()).toBe("1");
+    expect(typed()).toBe("5");
   });
 
   it("opens the unit list in a sheet, not inside the pad", async () => {

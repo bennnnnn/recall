@@ -31,9 +31,10 @@ function converted({ digits, fromId, toId }: Conversion): number | null {
 /** The Converter tab's conversion: its keys type it and the page above them shows it. */
 export function useUnitConverter(active: boolean) {
   const [conversion, setConversion] = useState(START);
-  // Each opening starts from 1 m, as a new page.
+  // Opened again it shows the last conversion, so one whose send failed is still there; the
+  // first digit starts a new number.
   useEffect(() => {
-    if (!active) setConversion(START);
+    if (!active) setConversion((now) => ({ ...now, fresh: true }));
   }, [active]);
 
   const typeKey = useCallback((key: string) => {
