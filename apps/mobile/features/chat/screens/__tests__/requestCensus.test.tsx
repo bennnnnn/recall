@@ -686,7 +686,7 @@ async function send(app: App, text: string): Promise<void> {
 
 const SCREENS = [
   "memory", "todos", "gallery", "settings", "usage", "models", "about", "archived", "dataControls", "help",
-  "memorySettings", "notifications", "preferences", "profile", "security", "voice",
+  "memorySettings", "notifications", "preferences", "profile", "security",
 ];
 /** A screen's read on opening it (none: it shows what the app already holds). */
 const SCREEN_READS: Record<string, number> = {
