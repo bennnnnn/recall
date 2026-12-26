@@ -687,6 +687,12 @@
       "why": "55 on a phone calculator, 50.1 to SymPy"
     },
     {
+      "id": "fraction-after-a-bare-power",
+      "draft": "$2^3\\frac{1}{2}$",
+      "sympy": "2**3*Rational(1,2)",
+      "value": "4"
+    },
+    {
       "id": "double-factorial",
       "draft": "$3!!$",
       "sympy": null,

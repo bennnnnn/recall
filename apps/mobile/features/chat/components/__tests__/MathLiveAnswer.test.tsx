@@ -177,6 +177,23 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     expect(calculate).not.toHaveBeenCalled();
   });
 
+  it("drops the call of a draft left behind, and never shows its late answer", async () => {
+    const calls: { draft: string; signal: AbortSignal; land: (answer: CalculatorAnswer) => void }[] = [];
+    calculate.mockImplementation((_token, draft, init) =>
+      new Promise((land) => { calls.push({ draft, signal: init!.signal as AbortSignal, land }); }));
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    await rerender(<MathLiveAnswer input="$y+y$" token="t" />);
+    await wait();
+    expect(calls.map((call) => call.draft)).toEqual(["x+x", "y+y"]);
+    expect(calls.map((call) => call.signal.aborted)).toEqual([true, false]);
+    await act(async () => { calls[1]!.land(value("= 2 y")); });
+    await act(async () => { calls[0]!.land(value("= 2 x")); });
+    expect(line(getByTestId("math-live-answer"))).toContain("2y");
+    await rerender(<MathLiveAnswer input="" token="t" />);
+    expect(line(getByTestId("math-live-answer"))).toBe("");
+  });
+
   it("words an equation with no real solution in the app's language", async () => {
     calculate.mockResolvedValueOnce({ kind: "no_real_solution", latex: "" });
     const { getByTestId } = await render(<MathLiveAnswer input="$\\sin(x)=2$" token="t" />);

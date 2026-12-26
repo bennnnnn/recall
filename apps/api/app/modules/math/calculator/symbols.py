@@ -1,0 +1,54 @@
+"""A draft as its symbols: a command, a number, a letter, a sign."""
+
+from __future__ import annotations
+
+import re
+
+from app.modules.math.solve.typed_fractions import group_divided_fractions
+from app.services.solving import SolveServiceError
+
+FUNCTION_NAMES = (
+    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh",
+    "tanh", "coth", "sech", "csch", "ln", "log", "exp",
+)  # fmt: skip
+
+
+class Unreadable(SolveServiceError):
+    """No one reading of the draft."""
+
+
+_SYMBOL = re.compile(
+    r"\s+|\\(?:left|right|displaystyle|limits)(?![A-Za-z])|\\[,;:! ]|\$"
+    r"|(\\mathrm)(\{)([A-Za-z]+)(?=\})"
+    r"|(\\[A-Za-z]+|\\[{}%]|\d+(?:\.\d*)?|\.\d+|[A-Za-z]+|.)",
+    re.DOTALL,
+)
+# A word typed without its backslash: "ln(2)" is the logarithm, never l times n of 2.
+_TYPED_NAMES = frozenset({*FUNCTION_NAMES, "pi"})
+_HOLDS_A_NAME = re.compile(
+    "|".join((*FUNCTION_NAMES, "pi", "sqrt", "cbrt", "abs", "mod", "rad", "deg", "lim", "int",
+              "sum", "max", "min", "gcd", "lcm", "sgn", "floor", "ceil"))
+)  # fmt: skip
+
+
+def symbols_of(latex: str) -> list[str]:
+    """Letters side by side are factors, unless they spell a name: alone it is that function,
+    and among others (``xsin``, ``asin``, ``sqrt``) no one reading of it is sure."""
+    symbols: list[str] = []
+    # ``2 \\div 1/4`` divides by a quarter, as the chat and the phone read it.
+    for found in _SYMBOL.finditer(group_divided_fractions(latex)):
+        if found[1]:
+            symbols += [found[1], found[2], *found[3]]
+            continue
+        symbol = found[4]
+        if symbol is None:
+            continue
+        if len(symbol) == 1 or not symbol.isalpha():
+            symbols.append(symbol)
+        elif symbol in _TYPED_NAMES:
+            symbols.append(f"\\{symbol}")
+        elif _HOLDS_A_NAME.search(symbol):
+            raise Unreadable(symbol)
+        else:
+            symbols += symbol
+    return symbols

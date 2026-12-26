@@ -56,6 +56,19 @@ from app.modules.math.calculator.answer import calculate
         (r"\tan^{2}(\tan^{-1}(2))", "= 4"),
         (r"\sin^{2}(2\mathrm{rad})", r"= \sin^{2}(2) \approx 0.8268218104"),
         (r"2\frac{1}{2}^{\circ }", r"= \frac{\pi}{72} \approx 0.0436332313"),
+        # Typed bare, a power groups to the right and takes no fraction beside it.
+        ("x^2^3", "= x^{8}"),
+        ("(x^2)^3", "= x^{6}"),
+        ("x^-2", r"= \frac{1}{x^{2}}"),
+        (r"x\cdot 2^3\frac{1}{2}", "= 4 x"),
+        # A fraction typed beside a division sign is one number.
+        (r"x+2\div1/4", "= x + 8"),
+        (r"\frac{3!}{1}", "= 6"),
+        # Names typed without their backslash.
+        ("ln(2)+ln(2)", r"= \ln 4 \approx 1.386294361"),
+        ("x+xy+x", r"= x \left(y + 2\right)"),
+        ("sin^{2}(30)", r"= \frac{1}{4} = 0.25"),
+        ("pi+pi", r"= 2 \pi \approx 6.283185307"),
         # Past a float's range.
         (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
         (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
@@ -84,6 +97,11 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         r"\frac{d}{dx}x^{2}+3",
         r"7\frac{4}{3}",
         r"2\frac{1}{2}^{2}",
+        r"\frac{3!!}{1}",
+        r"\frac{2^{3}!}{1}",
+        "x^{2}^{3}",
+        "asin(x)+asin(x)",
+        "sqrt(x)+sqrt(x)",
         # An angle in no unit, or in two.
         r"\sin^{2}(1+1)",
         r"\sin^{2}(30^{\circ }+15)",

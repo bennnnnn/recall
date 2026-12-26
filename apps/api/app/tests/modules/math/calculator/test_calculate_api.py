@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.core.deps import get_current_user
+from app.core.sympy_slots import WorkerBusyError
 from app.main import create_app
 from app.modules.math.calculator.worked_out import CalculatorAnswer
 
@@ -32,6 +33,11 @@ def test_a_draft_with_nothing_to_show_or_too_slow_is_empty():
     empty = {"kind": None, "latex": ""}
     assert _post("$x$").json() == empty
     assert _post("$x$", solve=AsyncMock(side_effect=TimeoutError)).json() == empty
+
+
+def test_a_draft_no_worker_was_free_for_is_no_empty_answer():
+    # The phone keeps an empty answer for the draft, and never asks for it again.
+    assert _post("$x+x$", solve=AsyncMock(side_effect=WorkerBusyError)).status_code == 429
 
 
 def test_a_draft_is_bounded_and_rate_limited():

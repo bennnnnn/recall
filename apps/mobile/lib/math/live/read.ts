@@ -100,6 +100,7 @@ const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:ti
 // `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
 // needs a bracket after it).
 const POWER_BEFORE = /(?:\^|\*\*)[ \t]*$/;
+const SIGNED_POWER_BEFORE = /(?:\^|\*\*)[ \t]*[-−]?[ \t]*$/;
 
 class Reader {
   private pos = 0;
@@ -307,9 +308,10 @@ class Reader {
    * A whole number beside any other fraction of whole numbers (`7\frac{4}{3}`) is no number a
    * book writes, nor clearly a product: refused.
    */
-  private mixedFraction(whole: string): LiveNode | null {
+  private mixedFraction(whole: string, start: number): LiveNode | null {
     const found = /^\\[dt]?frac\{(\d+)\}\{(\d+)\}/.exec(this.src.slice(this.pos));
     if (!found || whole.includes(".")) return null;
+    if (SIGNED_POWER_BEFORE.test(this.src.slice(0, start))) return null; // `2^3\frac{1}{2}` is 2³ × ½
     const [text, top, bottom] = found as unknown as [string, string, string];
     if (/^0|^\d{3}/.test(top) || Number(top) >= Number(bottom)) this.fail();
     this.pos += text.length;
@@ -339,7 +341,7 @@ class Reader {
       if (this.src[this.pos] === ".") this.fail(); // `3.` or `1.2.3`: still being typed
       // `05` or the `000` of `P(10,000)`: no number is written so; a comma is no separator.
       if (/^0\d/.test(number[0])) this.fail();
-      const mixed = this.mixedFraction(number[0]);
+      const mixed = this.mixedFraction(number[0], this.pos - number[0].length);
       if (mixed) return mixed;
       return this.typedFraction({ kind: "number", text: number[0] }, this.pos - number[0].length);
     }

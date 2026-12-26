@@ -23,7 +23,7 @@ from app.modules.math.calculator.operators import (
     limit_of,
     total,
 )
-from app.services.solving import SolveServiceError
+from app.modules.math.calculator.symbols import Unreadable, symbols_of
 
 MAX_DEPTH = 24
 # Past these a power, a factorial or a sum holds a worker for its whole time limit.
@@ -31,15 +31,6 @@ _MAX_EXPONENT = 400
 _MAX_FACTORIAL = 500
 
 
-class Unreadable(SolveServiceError):
-    """No one reading of the draft."""
-
-
-_TOKEN = re.compile(
-    r"\s+|\\(?:left|right|displaystyle|limits)(?![A-Za-z])|\\[,;:! ]|\$"
-    r"|(\\[A-Za-z]+|\\[{}%]|\d+(?:\.\d*)?|\.\d+|.)",
-    re.DOTALL,
-)
 _NUMBER = re.compile(r"\d|\.\d")
 _GREEK = frozenset(
     "alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi rho "
@@ -108,7 +99,7 @@ def read_expression(latex: str) -> Reading:
 
 class _Reader:
     def __init__(self, latex: str) -> None:
-        self.symbols = [found.group(1) for found in _TOKEN.finditer(latex) if found.group(1)]
+        self.symbols = symbols_of(latex)
         self.at = 0
         self.depth = 0
         # Open integrals: inside one a `d` before a letter closes it.
@@ -218,8 +209,14 @@ class _Reader:
             self.peek() == r"\frac"
             and _NUMBER.match(before) is not None
             and self.at >= 2
-            and (self.symbols[self.at - 2] != "^")
+            and not self.in_bare_exponent(self.at - 1)
         )
+
+    def in_bare_exponent(self, at: int) -> bool:
+        """The symbol at ``at`` is a power's own, typed without braces: ``2^3``, ``2^-3``."""
+        while at > 0 and self.symbols[at - 1] in ("+", "-"):
+            at -= 1
+        return at > 0 and self.symbols[at - 1] == "^"
 
     def opens_factor(self) -> bool:
         symbol = self.peek()
@@ -253,6 +250,8 @@ class _Reader:
             symbol = self.peek()
             if symbol == "!":
                 self.take()
+                if self.peek() == "!":
+                    raise Unreadable("a double factorial, or (3!)!")
                 base = _factorial(base)
             elif symbol == r"\%":
                 self.take()
@@ -263,9 +262,14 @@ class _Reader:
                     base = base * sp.pi / 180
                     continue
                 self.take()
-                base = _power(base, self.script())
+                # What follows ``2^{3}`` (``!``, another ``^``) could be of either: left over.
+                return _power(base, self.exponent())
             else:
                 return base
+
+    def exponent(self) -> Any:
+        """``{…}``, or typed bare one signed factor, grouping to the right: ``x^2^3`` is x⁸."""
+        return self.group() if self.peek() == "{" else self.signs() * self.power()
 
     def at_degrees(self) -> bool:
         return self.symbols[self.at : self.at + 4] == ["^", "{", r"\circ", "}"]
@@ -318,6 +322,7 @@ class _Reader:
             and ahead[1] == ahead[4] == "{"
             and ahead[2].isdigit()
             and ahead[5].isdigit()
+            and not self.in_bare_exponent(self.at - 1)
         ):
             top, bottom = ahead[2], ahead[5]
             if top.startswith("0") or len(top) >= 3 or int(top) >= int(bottom):

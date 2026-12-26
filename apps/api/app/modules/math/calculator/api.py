@@ -54,7 +54,12 @@ async def calculate_draft(
         )
     try:
         answer = await run_sympy(calculate, body.draft, timeout=settings.stem_solve_timeout_seconds)
-    except (TimeoutError, WorkerBusyError):
+    except WorkerBusyError as busy:
+        # Never worked, so no answer to keep: the phone asks again when it comes back to it.
+        raise RateLimitedError(
+            "The calculator is busy. Try again shortly.", retry_after_seconds=1
+        ) from busy
+    except TimeoutError:
         # A draft is only being typed: Send still asks the chat.
         logger.info("calculator draft ran out of time chars=%d", len(body.draft))
         return CalculateResponse()
