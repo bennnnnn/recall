@@ -4,8 +4,8 @@
 const MAX_DRAFT = 400;
 /** A box still empty (`\frac{1}{}`, `\sin()`), or an operation with nothing after it yet. */
 const UNFINISHED = /\{\s*\}|\(\s*\)|\[\s*\]|(?:[+\-*/^_,(<>]|\\(?:times|div|cdot|pm|leq|geq|bmod|to))\s*$/;
-/** A letter, a relation or a command: what the phone's own reader leaves to the server. */
-const ASKS = /[A-Za-z=<>]/;
+/** A letter, a relation, a command or a power (`(-4)^{0.5}` is 2i): what the phone's own reader may leave to the server. */
+const ASKS = /[A-Za-z=<>^]/;
 
 /** What stands before a bar and is no value yet, so the bar opens. */
 const NO_VALUE = /(?:^|[+\-*/^_,(<>=[{|]|\\(?:times|div|cdot|pm|mp|bmod|leq?|geq?))$/;

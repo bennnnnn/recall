@@ -10,11 +10,13 @@ describe("draftToAsk", () => {
     "3|x|+|y|",
     "2x<=6",
     "x+x=\\quad",
+    "(-4)^{0.5}",
+    "(-4)^{1/2}",
   ])("asks about %s", (math) => {
     expect(draftToAsk(`$${math}$`)).toBe(math);
   });
 
-  it.each(["x+||", "||x", "|x|+|", "|x||", "\\frac{x}{}", "\\sin()", "x+", "12", "7"])(
+  it.each(["x+||", "||x", "|x|+|", "|x||", "\\frac{x}{}", "\\sin()", "x+", "(-4)^{}", "12", "7"])(
     "waits for the rest of %s",
     (math) => {
       expect(draftToAsk(`$${math}$`)).toBeNull();

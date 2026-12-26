@@ -371,6 +371,7 @@ class _Reader:
             base = self.script()
             if base.is_positive is False or base == 1:
                 raise Unreadable("no such log")
+            self.needs.append(Needed(base, nonzero=False, positive=True))
             self.divisor(self.finite(sp.log(base)))  # no base 0 or 1, also where it cancels
             apply = partial(log_to, base)
         raised = None
