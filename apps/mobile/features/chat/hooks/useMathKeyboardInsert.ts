@@ -100,16 +100,16 @@ function splicePaste(draft: string, sel: TextSelection, text: string): PastedDra
   if (pasted.includes("$") && insideInlineMath(draft, start) && !draft.slice(start, end).includes("$")) {
     const formula = /^\s*(\$\$?)([^$]+)\1\s*$/.exec(pasted)?.[2];
     const close = draft.indexOf("$", end);
-    if (formula != null) {
-      // `\pi` then `x+1` is no `\pix`.
-      const lead = joinsCommandName(draft.slice(0, start), formula.trim()) ? " " : "";
-      const tail = joinsCommandName(formula.trim(), draft.slice(end)) ? " " : "";
-      pasted = `${lead}${formula.trim()}${tail}`;
-    }
+    if (formula != null) pasted = formula.trim();
     else if (close !== -1) {
       start = end = close + 1;
       pasted = ` ${pasted}`;
     }
+  }
+  if (insideInlineMath(draft, start)) {
+    // `\pi` then a pasted `x` is no `\pix`.
+    if (joinsCommandName(draft.slice(0, start), pasted)) pasted = ` ${pasted}`;
+    if (joinsCommandName(pasted, draft.slice(end))) pasted = `${pasted} `;
   }
   const before = draft.slice(0, start) + pasted;
   const made = before + draft.slice(end);

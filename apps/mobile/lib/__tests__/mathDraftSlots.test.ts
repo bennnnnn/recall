@@ -304,6 +304,14 @@ describe("a template inside a box", () => {
 });
 
 describe("a symbol the caret steps over whole is deleted whole", () => {
+  it("deletes an accent in a root's box, and leaves the caret there", () => {
+    const text = String.raw`$\sqrt{\bar{x^{2}}b}$`;
+    const caret = text.indexOf("b}$");
+    const deleted = spliceMathBackspace(text, { start: caret, end: caret });
+    expect(deleted.text).toBe(String.raw`$\sqrt{b}$`);
+    expect(deleted.selection.start).toBe(deleted.text.indexOf("b"));
+  });
+
   it.each([
     [String.raw`$a\not\in B$`, "$aB$"],
     ["$a\\not=b$", "$ab$"],
@@ -315,7 +323,6 @@ describe("a symbol the caret steps over whole is deleted whole", () => {
     [String.raw`$a\frac123$`, "$a3$"],
     [String.raw`$a\bar{x^{2}}b$`, "$ab$"],
     [String.raw`$\frac{1}{2}+\hat{\frac{x}{2}}b$`, String.raw`$\frac{1}{2}+b$`],
-    [String.raw`$\sqrt{\bar{x^{2}}b}$`, String.raw`$\sqrt{\bar{x^{2}}}$`],
   ])("%s", (text, left) => {
     const caret = text.length - 2;
     expect(spliceMathBackspace(text, { start: caret, end: caret }).text).toBe(left);
