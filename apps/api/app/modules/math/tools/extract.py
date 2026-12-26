@@ -202,6 +202,18 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
     return next(filter(operator_has_company, _WRITTEN_MATHS.findall(text)), None)
 
 
+def _whole_reading(formula: str, text: str) -> MathIntent:
+    """No reader's answer to ``formula``, with all of it worked out where the message is that
+    one formula (``block.whole``)."""
+    from app.modules.math.calculator.answer import exact_value
+
+    intent = declined_reading("operator_with_company")
+    alone = len(_WRITTEN_MATHS.findall(text)) == 1
+    if alone and (value := exact_value(formula)):
+        intent._whole = (formula, value)
+    return intent
+
+
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
     intent = _extract_math_intent_any(text)
@@ -218,12 +230,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if whole := _more_than_the_operator(text, intent):
-        from app.modules.math.calculator.answer import calculate
-
-        found = calculate(whole)
-        value = f"{whole} {found.latex}" if found is not None else ""
-        return declined_reading("operator_with_company", whole_value=value)
+    if formula := _more_than_the_operator(text, intent):
+        return _whole_reading(formula, text)
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":

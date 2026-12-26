@@ -56,6 +56,15 @@ def calculate(draft: str) -> CalculatorAnswer | None:
     return found
 
 
+def exact_value(draft: str) -> str | None:
+    """The draft's answer alone, exactly: ``\\frac{7}{2}`` of ``= \\frac{7}{2} = 3.5``. None for
+    one the page shows only rounded."""
+    found = calculate(draft)
+    if found is None or not found.latex.startswith("= "):
+        return None
+    return re.split(r" = | \\approx ", found.latex.removeprefix("= "))[0]
+
+
 def _without_limits(latex: str) -> str:
     """The draft without the ``n = 1`` under a ∑ or ∏, which is no equation."""
     return re.sub(r"\\(?:sum|prod)_\{[^{}]*\}", " ", latex)

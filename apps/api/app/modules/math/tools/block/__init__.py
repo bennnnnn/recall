@@ -59,6 +59,7 @@ from app.modules.math.tools.block.work import _verified_block_work_check
 from app.modules.math.tools.canonical import (
     _answer_canonical as _answer_canonical,
 )
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import (
     VerifiedMathBlock as VerifiedMathBlock,
 )
@@ -137,10 +138,23 @@ def _asked(intent: MathIntent) -> tuple[str, ...]:
     return () if request is None else QUANTITY_NAMES.get(request.quantity, ())
 
 
+def _whole_block(intent: MathIntent) -> VerifiedMathBlock | None:
+    """``3+\\int_{0}^{1}x\\,dx``: all of it, worked out by the calculator's reader. The working is
+    the model's to write, so it is never the reply by itself."""
+    if intent._whole is None:
+        return None
+    formula, value = intent._whole
+    block = finish_with_answer(
+        [f"The whole expression: {formula} = {value}"], value, allow_direct=False
+    )
+    text = wrap_verified_math(block.text)
+    return replace(block, text=text, antiderivative=value.endswith("+ C"))
+
+
 def _build_verified_block(intent: MathIntent, settings: Settings) -> VerifiedMathBlock | None:
     if is_declined(intent):
         # A reader's declined_reading: there is nothing to solve.
-        return None
+        return _whole_block(intent)
     lines: list[str] = []
 
     try:

@@ -26,18 +26,16 @@ def _verified(text: str) -> str | None:
 @pytest.mark.parametrize(
     "text, whole",
     [
-        (r"$3+\int_{0}^{1}x\,dx$", r"= \frac{7}{2} = 3.5"),
-        (r"Work out $2\sum_{n=1}^{5}n$", "= 30"),
-        (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "= 2"),
-        (r"$\frac{d}{dx}(x^{2})+3$", "= 2 x + 3"),
+        (r"$3+\int_{0}^{1}x\,dx$", r"\frac{7}{2}"),
+        (r"Work out $2\sum_{n=1}^{5}n$", "30"),
+        (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "2"),
+        (r"$\frac{d}{dx}(x^{2})+3$", "2 x + 3"),
     ],
 )
-def test_the_operator_alone_is_not_the_answer(text: str, whole: str) -> None:
-    assert _verified(text) is None
-    # The one reader every route to an answer asks, the tool's and a follow-up's included.
-    reading = extract_math_intent(text)
-    assert reading is not None and is_declined(reading)
-    assert reading._whole_value.endswith(whole)
+def test_all_of_it_is_answered_not_the_operator_alone(text: str, whole: str) -> None:
+    assert _verified(text) == whole
+    # Declined by the one reader every route to an answer asks, a tool's call included.
+    assert is_declined(extract_math_intent(text))
 
 
 @pytest.mark.parametrize(
@@ -59,7 +57,13 @@ def test_what_stands_alone_is_still_answered(text: str, answer: str) -> None:
     assert _verified(text) == answer
 
 
-async def test_the_model_is_given_the_whole_value() -> None:
+async def test_the_model_works_to_the_whole_value() -> None:
     note, block = await build_math_augmentation(r"$\frac{d}{dx}(x^{2})+3$", get_settings())
-    assert block is None and note is not None
-    assert r"$\frac{d}{dx}(x^{2})+3 = 2 x + 3$" in note
+    assert block is not None and block.canonical_answer == "2 x + 3"
+    assert not block.allow_direct, "the working is the model's to write"
+    assert note is not None and r"\frac{d}{dx}(x^{2})+3 = 2 x + 3" in note
+
+
+def test_a_second_formula_leaves_the_question_to_the_model() -> None:
+    reading = extract_math_intent(r"Is $3+\int_{0}^{1}x\,dx$ the same as $\frac{7}{2}$?")
+    assert reading is None or reading._whole is None
