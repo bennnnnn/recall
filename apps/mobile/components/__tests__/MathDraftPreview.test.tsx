@@ -5,6 +5,7 @@ import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
 import * as draftNodes from "@/lib/math/keyboard/draftNodes";
 import * as liveAnswer from "@/lib/math/live/answer";
+import { MATH_NOT_GLYPH } from "@/lib/math/glyphs";
 import * as sentry from "@/lib/sentry";
 import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
@@ -305,6 +306,18 @@ describe("MathDraftPreview: one piece per draft node", () => {
     await fireEvent(getByTestId("math-slot-den"), "layout", { nativeEvent: { layout: { width: 60 } } });
     await fireEvent.press(getByTestId("math-slot-den"), press(21));
     expect(onMoveCaret.mock.calls).toEqual([[8], [12]]);
+  });
+
+  it.each([
+    [String.raw`$a\not\in B$`, "a ∉ B"],
+    [String.raw`$a\not= b$`, "a ≠ b"],
+    [String.raw`$a\not\leq b$`, "a ≰ b"],
+  ])("keeps %s negated where the line may wrap, in a sent bubble too", async (input, drawn) => {
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
+    const { getByTestId } = await render(<MathDraftPreview input={input} showCaret={false} sent />);
+    const seen = text(getByTestId("math-draft-preview", { includeHiddenElements: true }) as unknown as Node);
+    expect(seen.replaceAll(`${MATH_NOT_GLYPH}=`, "≠").replaceAll(`${MATH_NOT_GLYPH}∈`, "∉").replace(/\s+/g, " ").trim()).toBe(drawn);
   });
 
   it("draws a big sign inside a script at the script's size", async () => {
