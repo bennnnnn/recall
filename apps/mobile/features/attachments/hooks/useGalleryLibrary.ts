@@ -137,7 +137,7 @@ export function useGalleryLibrary(
         }, () => ready()).finally(() => ready());
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        if (!signal?.aborted) reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && (isLatest?.() ?? true));
+        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && !signal?.aborted && (isLatest?.() ?? true));
       }
     },
     [t, token, feedback, isCurrent, beginAttempt, markBusy, fileItem, viewerSignal],

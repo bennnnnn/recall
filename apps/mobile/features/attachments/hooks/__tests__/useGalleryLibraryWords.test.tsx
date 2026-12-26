@@ -168,6 +168,18 @@ describe("found offline (review of #3145)", () => {
     expect(mockFeedback.error).not.toHaveBeenCalled();
   });
 
+  it("drops a failed share's toast once the file's viewer closed", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(shareChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { library.setFileItem(item); });
+    await act(async () => { await library.shareFile(item); });
+    await act(async () => { library.setFileItem(null); });
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
   // Review of #3145: a second Share tapped while the first downloaded was refused at once,
   // yet counted as the latest attempt, so the first's failure then showed nothing.
   it("still words a share's failure after a second Share was refused while it downloaded", async () => {
