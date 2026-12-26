@@ -3,8 +3,8 @@
 import pytest
 
 from app.core.config import Settings
-from app.modules.math.schemas import EquationInput
-from app.modules.math.solve import SolveServiceError, solve_equation
+from app.modules.math.schemas import EquationInput, SystemOfEquationsInput
+from app.modules.math.solve import SolveServiceError, solve_equation, solve_system
 from app.modules.math.solve.key_steps import equation_key_steps
 from app.modules.math.solve.parse import parse_equation
 from app.modules.math.sympy_tool import SympyAdapter
@@ -92,6 +92,7 @@ def test_a_value_the_equation_leaves_out_is_not_called_true() -> None:
         "sqrt((x-10)^2) = x-10",
         "sqrt((x-1000)^2) = x-1000",
         "|x-3| + |x-5| = 2",
+        "sqrt((x-3)^2) + sqrt((x-5)^2) = 2",
         "||x|-3| = 3-|x|",
         "sqrt(x^2) + x = 0",
         "(x-1)*ln(e^x) = (x-1)*x",
@@ -189,3 +190,17 @@ def test_a_zero_power_leaves_zero_out_of_the_answer(equation: str, answer: str) 
     assert intent is not None
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and answer in (block.canonical_answer or "")
+
+
+def test_a_system_with_an_equation_true_over_a_stretch_has_no_verdict() -> None:
+    """Review of #3262: "no solution", though x = 1, y = 2 is one."""
+    system = SystemOfEquationsInput(
+        equations=[("sqrt(x^2)", "x"), ("y", "2")], variables=["x", "y"]
+    )
+    with pytest.raises(SolveServiceError):
+        solve_system(system)
+
+
+def test_a_system_that_contradicts_itself_keeps_its_verdict() -> None:
+    system = SystemOfEquationsInput(equations=[("x+y", "1"), ("x+y", "2")], variables=["x", "y"])
+    assert solve_system(system).solution_kind == "none"
