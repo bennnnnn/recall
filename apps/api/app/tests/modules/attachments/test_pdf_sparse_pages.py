@@ -182,7 +182,8 @@ def test_a_page_number_margin_over_drawn_pages_marks_them_unread(kind: str) -> N
     # The reader a question naming a chapter or a page uses.
     read = source_text.read_document("application/pdf", data, "chapter 1", 4000)
     assert read is not None and read.unread_pages == (1, 2, 3)
-    assert read.pages_read == 4  # Their margins were read, so it is the margin rule that says so.
+    # Their margins were read, so it is the margin rule that says so.
+    assert "- Page 1 -" in read.text and read.pages_read == 1
 
 
 def test_only_some_drawn_pages_are_opened_and_the_rest_judged_by_them(
@@ -204,6 +205,19 @@ def test_only_some_drawn_pages_are_opened_and_the_rest_judged_by_them(
     opened.clear()
     read = source_text.read_document("application/pdf", scans, "explain part 2", 12_000)
     assert read is not None and read.unread_pages == tuple(range(1, 61)) and len(opened) == 25
+
+
+@pytest.mark.parametrize("words", ["explain page 2", "explain pages 2 and 3"])
+def test_a_link_to_scans_with_captions_is_no_source(words: str) -> None:
+    """Review of #3246: the captions were taken for the pages, and the turn did not search."""
+    scan = ("Figure 2: the cell", "/Image")
+    data = _pdf((_BODY, None), scan, scan, (_BODY, None))
+    url = "https://example.org/a.pdf"
+    linked = public_sources.parse_source(url, "application/pdf", data, words, 4000)
+    assert linked.hit is None and "No readable text" in linked.reason
+    # Beside a page that was read, the caption is only a note's matter.
+    both = public_sources.parse_source(url, "application/pdf", data, "compare page 1 with 2", 4000)
+    assert both.hit and "mitochondria" in both.hit.snippet
 
 
 def test_one_scanned_page_asked_for_does_not_make_the_file_a_scan() -> None:

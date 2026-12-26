@@ -3,6 +3,7 @@
 import asyncio
 import io
 import os
+from datetime import date
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -21,6 +22,7 @@ from app.modules.chat.tool_loop import source_request
 from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.web_search import WebSearchAdapter, public_sources
+from app.tests.fakes import make_user
 from app.tests.modules.chat.chat_test_support import offline_deps
 
 _BOOK = "https://chilot.wordpress.com/wp-content/uploads/2023/02/83fa6-grade-7-physics-textbook.pdf"
@@ -175,6 +177,8 @@ async def test_the_users_own_search_switch_leaves_links_unread(fake_redis, monke
         "Summarize this without reading the comments https://x.org/a",
         "Don't read the comments, just summarize https://x.org/a",
         "Don't search, just read https://x.org/a",
+        "Explain `F=ma` using https://x.org/a",
+        "```\nfetch('https://api.x.org/b')\n```\nwhat does https://x.org/a say about this?",
         # A site only named beside a link is still only a name.
         "Summarize https://x.org/a and compare it with what Amazon.com does",
     ],
@@ -342,13 +346,24 @@ async def test_missing_file_fallback_rejects_lookalikes(monkeypatch, reply, fake
         WebSearchHit("Wrong file", "https://example.org/new/maths.txt", ""),
         WebSearchHit("Lesson", "https://example.org/new/lesson.txt", ""),
     ]
-    search = AsyncMock(return_value=(hits, []))
+
+    async def spend(settings, queries, *, budget, **_):
+        # As the real search does: it takes a search of the budget it is handed.
+        assert budget.begin_search()
+        budget.note_provider_call()
+        return hits, []
+
+    search = AsyncMock(side_effect=spend)
     monkeypatch.setattr(source_request, "run_cached_search", search)
     ctx = _turn("Read https://example.org/old/lesson.txt")
+    ctx.user = make_user(plan="free")
+    ctx.message_day = date(2026, 12, 25)
     await _run(ctx, fake_redis)
     assert [h.url for h in ctx.search_sources] == [hits[-1].url]
     assert "alternative" in ctx.prompt_messages[-2]["content"]
-    assert ctx.search_budget.begin_search()  # The reply may still search.
+    assert ctx.message_day is None  # The look reached a provider: the message is spent.
+    assert ctx.search_budget.begin_search()  # The reply may still search,
+    assert not ctx.search_budget.begin_search()  # once, on Free.
     assert search.await_args.args[1] == ['site:example.org "lesson.txt"']
 
 
@@ -376,6 +391,37 @@ async def test_a_replacement_is_read_at_the_page_the_dead_link_named(
 def test_an_error_sent_as_data_is_no_source(mime, body, content):
     read = public_sources.parse_source(_URL, mime, body.encode(), "", 2000)
     assert bool(read.hit) is content
+
+
+@pytest.mark.parametrize(
+    ("mime", "line"),
+    [
+        ("text/plain", "Force is mass times acceleration.\n"),
+        ("text/csv", "name,42\n"),
+        ("text/markdown", "[Lesson](https://example.org/b) on forces\n"),
+        ("application/json", '{"speed": 12, "unit": "m/s"},\n'),
+        ("text/html", "<p>[1] Newton wrote on forces.</p>\n"),
+    ],
+)
+@pytest.mark.parametrize("count", [3, 500, 2000])
+def test_a_text_longer_than_the_excerpt_is_no_error(mime, line, count):
+    body = line * count
+    if mime == "application/json":
+        body = "[" + body.rstrip(",\n") + "]"
+    read = public_sources.parse_source(_URL, mime, body.encode(), "", 4000)
+    assert read.hit and len(read.hit.snippet) <= 4000
+    assert read.hit.snippet.startswith("[File note") is (len(body) > 4000 and mime != "text/html")
+
+
+@pytest.mark.parametrize(
+    ("mime", "body"),
+    [
+        ("text/html", "<title>404 Not Found</title><p>" + "Try our other pages. " * 400 + "</p>"),
+        ("application/json", '{"error": "' + "too many calls " * 400 + '"}'),
+    ],
+)
+def test_a_long_error_is_still_an_error(mime, body):
+    assert public_sources.parse_source(_URL, mime, body.encode(), "", 4000).hit is None
 
 
 async def test_multi_source_timeout_and_size(reply, fake_redis):

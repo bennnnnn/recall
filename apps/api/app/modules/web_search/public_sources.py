@@ -15,13 +15,16 @@ from app.core.document_executor import run_document
 from app.gateways import safe_fetch
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.attachments import content_types, source_text
-from app.modules.web_search.source_quality import is_error_page
+from app.modules.web_search.source_quality import is_error_document
 
 logger = logging.getLogger(__name__)
 
 _MAX_HTML = 2_000_000
 _MAX_URL = 2048
 _WEB = {"text/html", "application/xhtml+xml"}
+# An error comes as a web page, as JSON or as a line of text; a document is none of these.
+_PLAIN = {"text/plain", "application/json"}
+_ERROR = "The website returned an access or error page."
 # Types that say only "a download", and a PDF's old name: the bytes tell what the file is.
 _GENERIC = {
     "",
@@ -147,12 +150,13 @@ def _as_utf8(data: bytes, mime: str) -> bytes:
         return data
 
 
-def _html(text: str, question: str, limit: int) -> tuple[str, str]:
+def _html(text: str) -> tuple[str, str]:
+    """The page's title and all its text."""
     parser = _Page()
     parser.feed(text)
     parser.close()
     body = "\n".join(line.strip() for line in "".join(parser.words).splitlines() if line.strip())
-    return "".join(parser.title).strip()[:160], source_text.focus_text(body, question, limit)
+    return "".join(parser.title).strip()[:160], body
 
 
 def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) -> Reading:
@@ -167,16 +171,22 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
         mime.startswith("text/") and mime not in _WEB
     ):
         mime = "text/plain"
-    if mime in {"text/plain", "application/json"}:
+    if mime in _PLAIN:
         data = _as_utf8(data, declared)
     if mime in _WEB:
         if b"\x00" in data or data.startswith((b"%PDF", b"PK\x03\x04")):
             return Reading(reason="The response is not a readable web page.")
-        name, body = _html(_decoded(data[:_MAX_HTML], declared), question, limit)
+        name, whole = _html(_decoded(data[:_MAX_HTML], declared))
+        if is_error_document(name, whole):
+            return Reading(reason=_ERROR)
         title = name or title
+        body = source_text.focus_text(whole, question, limit)
     elif mime in content_types.EXTRACTABLE_CONTENT_TYPES and content_types.bytes_match_claimed(
         mime, data
     ):
+        # The file itself is judged, before an excerpt cuts it and a note is put above it.
+        if mime in _PLAIN and is_error_document("", data.decode("utf-8", errors="replace")):
+            return Reading(reason=_ERROR)
         parsed = source_text.read_document(mime, data, question, limit)
         body = parsed.text if parsed else ""
         if parsed and parsed.unread_pages and not parsed.pages_read:
@@ -191,11 +201,7 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
         return Reading(
             reason="No readable text. Ask for a file upload for scans or a copy of the page."
         )
-    hit = WebSearchHit(title=title, url=url, snippet=body, provider="direct")
-    # An error comes as a page, as JSON or as a line of text; a document is none of these.
-    if (mime in _WEB or mime in {"text/plain", "application/json"}) and is_error_page(hit):
-        return Reading(reason="The website returned an access or error page.")
-    return Reading(hit)
+    return Reading(WebSearchHit(title=title, url=url, snippet=body, provider="direct"))
 
 
 async def read_source(url: str, question: str, limit: int) -> Reading:

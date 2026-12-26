@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
+from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.web_search import (
@@ -21,6 +22,7 @@ from app.modules.web_search import (
     turn_search_budget,
 )
 from app.services.prompt_safety import said_by_user, wrap_untrusted
+from app.services.text.md_fence_scan import without_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
@@ -86,6 +88,25 @@ _NOTE = (
     "numbers, distinguishing printed numbers. Never invent missing content or claim to have "
     "read omitted pages. If a source failed, explain briefly and suggest an upload."
 )
+
+
+def _outside_code(text: str) -> str:
+    """The message without its code: an address in code is an example, one beside it is not."""
+    text = without_fences(text, " ")
+    kept: list[str] = []
+    at = 0
+    while (tick := text.find("\x60", at)) >= 0:
+        kept.append(text[at:tick])
+        end = read_inline_code_span(text, tick)
+        if end is None:
+            # Backticks that close nothing are only characters.
+            at = tick + 1
+            while text.startswith("\x60", at):
+                at += 1
+            continue
+        kept.append(" ")
+        at = end
+    return "".join([*kept, text[at:]])
 
 
 def _blanked(text: str) -> str:
@@ -204,11 +225,11 @@ async def read_requested_sources(
     )
     if not isinstance(raw, str) or "." not in raw or ctx.instant_reply is not None:
         return
-    text = said_by_user(raw)
+    said = said_by_user(raw)
+    text = _outside_code(said)
     if (
         not text
         or _SKIP.search(_blanked(text))
-        or "\x60" in text
         or (ctx.user is not None and ctx.user.web_search_enabled is False)
     ):
         return
@@ -219,7 +240,7 @@ async def read_requested_sources(
     notes: list[str] = []
     if on_status:
         await on_status("reading_files", None)
-    focus = _LINK.sub("", text)
+    focus = _LINK.sub("", said)
     try:
         async with asyncio.timeout(min(_DEADLINE, settings.mcp_tool_loop_total_timeout_seconds)):
             await _read(links, focus, hits, notes, first=False)

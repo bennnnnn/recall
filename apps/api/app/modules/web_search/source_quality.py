@@ -14,7 +14,7 @@ import re
 from urllib.parse import urlsplit
 
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.web_search.data_rows import holds_data
+from app.modules.web_search.data_rows import holds_data, payload
 
 _OFFICIAL, _ORDINARY, _WEAK = 0, 1, 2
 
@@ -148,6 +148,26 @@ def is_error_page(hit: WebSearchHit) -> bool:
     snippet = (hit.snippet or "").strip()
     if snippet.startswith(("{", "[")) and not holds_data(snippet):
         return True
-    if _is_status_text(hit.title or "") or (snippet and _is_status_text(snippet)):
+    return _says_error(hit.title or "", snippet)
+
+
+def _says_error(title: str, text: str) -> bool:
+    if _is_status_text(title) or (text and _is_status_text(text)):
         return True
-    return _INTERSTITIAL.match(snippet) is not None
+    return _INTERSTITIAL.match(text) is not None
+
+
+# An error answer is short; a longer one is a document, and is not parsed to find out.
+_MAX_ERROR_CHARS = 20_000
+
+
+def is_error_document(title: str, text: str) -> bool:
+    """``is_error_page`` for a page or file read whole. A search snippet that opens like JSON
+    and does not parse was cut off; a whole text that does not parse is only text ("[Verse 1]",
+    a Markdown link, JSON by the line)."""
+    text = text.strip()
+    if len(text) > _MAX_ERROR_CHARS:
+        return _says_error(title, text[:_MAX_ERROR_CHARS])
+    if payload(text) is not None and not holds_data(text):
+        return True
+    return _says_error(title, text)

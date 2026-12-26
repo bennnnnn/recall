@@ -230,12 +230,14 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
     looked = "" if len(looked_at) == total else f" Only pages {_spans(looked_at)} were read."
     if no_room := [n for n in named if n in pages and n not in picked]:
         looked += f" There was no room for pages {_spans(no_room)}: say so."
+    unseen = {*unread, *scans}
     lead = f"{missing}Selected excerpts from a {total}-page PDF (physical pages).{looked}\n"
     return ExtractedText(
         text=lead + selected if selected else "",
         total_pages=total,
-        pages_read=len(pages),
-        unread_pages=tuple(sorted({*unread, *scans})),
+        # A caption over a scan is text on a page that was not read.
+        pages_read=len(pages.keys() - unseen),
+        unread_pages=tuple(sorted(unseen)),
         format_capped=True,
     )
 
