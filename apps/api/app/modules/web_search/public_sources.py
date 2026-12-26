@@ -38,6 +38,10 @@ _VOID = {
     "source",
     "wbr",
 }
+_BLOCKS = frozenset(
+    "address article aside blockquote br dd div dl dt figcaption h1 h2 h3 h4 h5 h6 header hr li "
+    "main ol option p pre section table tr ul".split()
+)
 _MAX_DEPTH = 400
 _CHARSET = re.compile(rb"""<meta[^>]{0,200}?charset\s*=\s*["']?([\w-]{2,40})""", re.I)
 _HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", re.I)
@@ -85,10 +89,17 @@ class _Page(HTMLParser):
             self.skipping += tag in _SKIP
         if tag == "title":
             self.in_title = True
-        elif tag in {"p", "br", "li", "tr", "h1", "h2", "h3", "div", "section"}:
+        else:
+            self._space(tag)
+
+    def _space(self, tag: str) -> None:
+        if tag in _BLOCKS:
             self.words.append("\n")
+        elif tag in {"td", "th", "img"}:
+            self.words.append(" ")
 
     def handle_endtag(self, tag: str) -> None:
+        self._space(tag)
         if tag in self.open:
             while (closed := self.open.pop()) != tag:
                 self.skipping -= closed in _SKIP
@@ -97,8 +108,9 @@ class _Page(HTMLParser):
             self.in_title = False
 
     def handle_data(self, data: str) -> None:
-        if not self.skipping and data.strip():
-            (self.title if self.in_title else self.words).append(" ".join(data.split()))
+        if not self.skipping:
+            # As written: "0<span>.05</span>" is one number.
+            (self.title if self.in_title else self.words).append(re.sub(r"\s+", " ", data))
 
 
 def _decoded(data: bytes, mime: str) -> str:
@@ -118,8 +130,8 @@ def _html(text: str, question: str, limit: int) -> tuple[str, str]:
     parser = _Page()
     parser.feed(text)
     parser.close()
-    body = "\n".join(line.strip() for line in " ".join(parser.words).splitlines() if line.strip())
-    return " ".join(parser.title)[:160], source_text.focus_text(body, question, limit)
+    body = "\n".join(line.strip() for line in "".join(parser.words).splitlines() if line.strip())
+    return "".join(parser.title).strip()[:160], source_text.focus_text(body, question, limit)
 
 
 def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) -> Reading:

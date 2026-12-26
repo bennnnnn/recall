@@ -73,7 +73,10 @@ def reply(monkeypatch):
     return serve
 
 
-async def test_direct_html_beats_a_general_search_and_is_fenced(reply, fake_redis):
+async def test_direct_html_beats_a_general_search_and_is_fenced(monkeypatch, reply, fake_redis):
+    adapter = WebSearchAdapter(Settings())
+    monkeypatch.setitem(registry._REGISTRY, adapter.name, adapter)
+
     def serve(req):
         assert req.headers["host"] == "example.org"
         return httpx.Response(
@@ -369,6 +372,12 @@ def test_a_page_is_read_in_its_own_encoding_past_an_unclosed_menu(mime, page):
     assert public_sources.parse_source(_URL, mime, page, "", 800).hit.snippet == "Инерция"
 
 
+def test_a_number_split_by_a_tag_stays_one_number():
+    page = b"<div>Dose<p>It is 0<span>.05</span> mg of 1<b>,000</b>.</p>Then <b>rest</b> <i>well</i></div>"
+    text = public_sources.parse_source(_URL, "text/html", page, "", 800).hit.snippet
+    assert text == "Dose\nIt is 0.05 mg of 1,000.\nThen rest well"
+
+
 def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
     pdf = _sample_pdf()
     assert not source_text.asks_for_location("find P2 if P1=100 kPa")
@@ -381,5 +390,7 @@ def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
     assert "Newton" in one.text and "Unrelated" not in one.text
     past = source_text.read_document("application/pdf", pdf, "explain page 99", 4000)
     assert "no page 99" in past.text and "[PDF page" in past.text
+    zero = source_text.read_document("application/pdf", pdf, "explain page 0", 4000)
+    assert "no page 0" in zero.text
     # A short divider page is no scan: the turn waits for no OCR.
     assert not one.unread_pages

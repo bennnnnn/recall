@@ -127,7 +127,7 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
                 pages[number] = body
             if len(body) <= SHORT_PAGE_CHARS:
                 short[number] = body
-    missing = f"It has no page {start}. " if requested and start > total else ""
+    missing = f"It has no page {start}. " if requested and not 1 <= start <= total else ""
     selected = select_text(pages, question, limit - 80, pdf=True)
     return ExtractedText(
         text=f"{missing}Selected excerpts from a {total}-page PDF (physical pages).\n{selected}"
