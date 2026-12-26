@@ -70,6 +70,17 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.input).toBe("y+y=2y");
   });
 
+  it("deletes a pasted italic 𝑥 whole, on the pad and on the phone's keyboard", async () => {
+    for (const phone of [false, true]) {
+      const { result } = await renderHook(() => useHarness("$y𝑥$"));
+      await act(() => result.current.math.moveCaret(5));
+      await act(() => result.current.math.openMathBar());
+      if (phone) await act(() => result.current.math.toggleMathBar());
+      await act(() => (phone ? result.current.math.onChangeText("$y𝑥") : result.current.math.backspace()));
+      expect(result.current.input).toBe("$y$");
+    }
+  });
+
   it("trusts native replacements even when the last selection event is stale", async () => {
     const { result } = await renderHook(() => useHarness("Let x=-5. Evaluate x^2"));
     await act(() => result.current.math.moveCaret(21));

@@ -50,7 +50,8 @@ function lastTokenLength(prefix: string): number {
   if (symbol) return symbol[0].length;
   const cmd = prefix.match(/\\[A-Za-z]+[ ]?$/);
   if (cmd) return cmd[0].length;
-  return prefix.length > 0 ? 1 : 0;
+  // A pasted 𝑥 is two code units: half of one is no letter.
+  return /[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(prefix) ? 2 : Math.min(prefix.length, 1);
 }
 
 function firstTokenLength(s: string): number {
@@ -64,7 +65,7 @@ function firstTokenLength(s: string): number {
   if (symbol) return symbol[0].length;
   const cmd = s.match(/^\\[A-Za-z]+[ ]?/);
   if (cmd) return cmd[0].length;
-  return s.length > 0 ? 1 : 0;
+  return /^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(s) ? 2 : Math.min(s.length, 1);
 }
 
 /** The opener whose group ends at `closeIdx`, at `min` or after; an escaped mark is no group's. */
