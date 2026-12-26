@@ -326,6 +326,7 @@ async def _fetch_subject_with_priors(
         worksheet=LabelledQuestions(
             tuple(part.shown_label for part in plan.parts),
             partial(answers_with, locale=identity.user.locale),
+            plan.facts,
         )
         if plan.worksheet
         else None,

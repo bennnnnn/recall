@@ -77,7 +77,7 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = land_part_answer_cards(text) or _carded(text, school)
+    text = _carded(text, school)
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -116,8 +116,12 @@ def _carded(text: str, school: bool) -> str:
         or "**Answer (" in section
         for section in sections
     ]
-    if sum(answered) < 2:
-        return land_answer_card(text, None, school=school)
+    # Every answer lettered: one question's parts, under headings or not.
+    parts = all(
+        "**Answer (" in section for section, holds in zip(sections, answered, strict=True) if holds
+    )
+    if sum(answered) < 2 or parts:
+        return land_part_answer_cards(text) or land_answer_card(text, None, school=school)
     return "".join(
         land_part_answer_cards(section) or land_answer_card(section, None, school=school)
         if holds

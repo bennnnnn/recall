@@ -490,10 +490,19 @@ async def test_a_heading_that_ends_on_a_value_is_kept(thread_sympy_executor: Non
 def test_a_heading_leaves_out_the_facts_its_questions_share() -> None:
     box = "A box is 3 m by 4 m."
     text = answers_in_sections(
-        ["1.", "2."], [f"{box} Find its area.", f"{box} Find its edge."], "xy"
+        ["1.", "2.", "3."],
+        [f"{box} Find its area.", f"{box} Find its edge.", "A cube has side 2 m. Find its area."],
+        "xyz",
+        facts=box,
     )
     assert "### 1. Find its area." in text and "### 2. Find its edge." in text
+    assert "### 3. A cube has side 2 m. Find its area." in text
+
+
+def test_questions_that_open_on_the_same_words_keep_them_in_their_headings() -> None:
     text = answers_in_sections(
-        ["1.", "2."], ["Mr. Lee is 5. Is he old?", "Mr. Ito is 9. Is he?"], "xy"
+        ["1.", "2."],
+        ["Find its speed. It goes 100 m in 5 s.", "Find its speed. It goes 300 m in 10 s."],
+        "xy",
     )
-    assert "### 1. Mr. Lee is 5." in text
+    assert "### 1. Find its speed. It goes 100 m in 5 s." in text

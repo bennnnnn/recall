@@ -231,9 +231,21 @@ _IN_WORDS = re.compile(
 )
 
 
+# "which" and the orders ask only where a sentence or an order opens: never "A ball, which has
+# a mass of 2 kg," or "in its solid state".
 _ASKS_A_VALUE = re.compile(
-    r"\?|\b(?:what|which|how (?:long|far|fast|high|deep|much|many|tall|big)|find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
+    r"\?|\b(?:what|how (?:long|far|fast|high|deep|much|many|tall|big))\b|"
+    r"(?:^\s*|[.?!:;]\s+|,\s+(?!which\b)|\b(?:and|then|please|also|you|to|me)\s+)"
+    r"(?:which|find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
     r"differentiate|integrate|balance|convert|estimate|approximate|state|give|tell|write|list|name)\b",
+    re.IGNORECASE,
+)
+
+
+# "Keep the explanation brief.", "Use simple words.": how to say it, after what it asks.
+_HOW_TO_SAY = re.compile(
+    r"(?<=[.?!])\s+(?:please\s+)?(?:keep|be|use|write|answer|limit|make|do not|don['\u2019]t|avoid)\b"
+    r"(?:[^.?!\d=]|\d+\s+(?:words?|sentences?|lines?|points?|paragraphs?)\b)*[.?!]*\s*$",
     re.IGNORECASE,
 )
 
@@ -241,6 +253,8 @@ _ASKS_A_VALUE = re.compile(
 def asks_in_words(text: str) -> bool:
     """The question is answered in words alone, whatever values its facts hold: "Find its
     momentum. Explain your working." and "Is 7 prime? Why?" ask for a value first."""
+    while (said := _HOW_TO_SAY.search(text)) is not None:
+        text = text[: said.start()]
     last = _IN_WORDS.search(text)
     return last is not None and _ASKS_A_VALUE.search(text, 0, last.start() + 1) is None
 

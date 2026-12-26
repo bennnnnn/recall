@@ -807,6 +807,13 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
         ("Why does a 2.5 kg ball moving at 3 m/s have momentum?", True),
         ("Explain the momentum of a 2 kg ball moving at 3 m/s.", True),
+        ("A 2 kg ball. Explain what momentum means. Keep the explanation brief.", True),
+        ("Explain what momentum means. Use 2 sentences. Avoid jargon.", True),
+        ("A ball, which has a mass of 2 kg, moves at 3 m/s. Explain what momentum means.", True),
+        ("A gas in its solid state is cooled. Explain what freezing means.", True),
+        ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
+        ("Find its momentum. Keep it brief.", False),
+        ("Explain what weight is. Use g = 9.8 and a mass of 2 kg.", False),
         ("Explain how far a ball falls in 4 s.", False),
         ("Explain how to solve 2x + 1 = 7.", False),
         ("Give its momentum. Explain your working.", False),
@@ -855,6 +862,18 @@ def test_a_language_asked_for_above_a_problem_is_no_fact_of_it() -> None:
     )
     assert plan.context == "Answer in Spanish:"
     assert plan.texts()[0] == f"{car} What is its final speed?"
+
+
+async def test_a_fact_worded_like_an_order_stays_a_fact(thread_sympy_executor: None) -> None:
+    """Without its rolling line a sphere's energy came out as a sliding body's 9 J."""
+    message = (
+        "A solid sphere rolls without slipping.\nIts mass is 2 kg and its speed is 3 m/s.\n"
+        "1. What is its kinetic energy?\n2. What is its momentum?"
+    )
+    plan = plan_turn(message)
+    assert all("rolls without slipping" in text for text in plan.texts())
+    route = await route_case(Case("rolling", "physics", message, Expect(), ""))
+    assert "9\\" not in route.verified_answer and "= 9 " not in route.verified_answer
 
 
 def test_facts_with_no_full_stop_end_before_the_question() -> None:
@@ -941,3 +960,48 @@ def test_working_asked_for_below_one_problems_parts_is_kept() -> None:
         f"{_BALL}\n1. Find the time to land.\n2. Find the final speed.\n\nExplain every step."
     )
     assert plan.worksheet and plan.context == "Explain every step."
+
+
+@pytest.mark.parametrize(
+    "facts, second",
+    [
+        ("A ball is thrown straight up at 20 m/s.", "When does it reach its highest point?"),
+        ("A car travels 300 km in 4 h.", "At this rate, how long will 600 km take?"),
+        ("A car accelerates from rest at 3 m/s^2 for 8 s.", "After 4 s, what is its speed?"),
+        ("A car at 20 m/s brakes at 4 m/s^2.", "How far does it travel while stopping?"),
+    ],
+)
+def test_a_question_about_a_moment_of_the_facts_keeps_them(facts: str, second: str) -> None:
+    plan = plan_turn(f"{facts}\n1. What is its mean speed?\n2. {second}")
+    assert plan.texts()[1] == f"{facts} {second}"
+
+
+@pytest.mark.parametrize(
+    "assumed", ["Neglect air resistance.", "Take g = 10 m/s^2.", "Assume there is no friction."]
+)
+def test_an_assumption_leaves_the_facts_true(assumed: str) -> None:
+    ball = "A 2 kg ball is dropped from a height of 20 m."
+    plan = plan_turn(f"{ball}\n1. {assumed} Find the time to land.\n2. Find the final speed.")
+    assert plan.texts() == (
+        f"{ball} {assumed} Find the time to land.",
+        f"{ball} Find the final speed.",
+    )
+
+
+def test_a_reminder_above_a_problem_is_no_fact_of_it() -> None:
+    plan = plan_turn(
+        "Remind me tomorrow to revise for my exam\nA 2 kg ball is dropped from a height of 20 m.\n"
+        "1. Find the time to land.\n2. Find the final speed."
+    )
+    assert "reminder" in [part.kind for part in plan.parts]
+
+
+async def test_a_car_speeding_up_is_never_solved_as_steady(thread_sympy_executor: None) -> None:
+    """Its first line went as an order on how to answer, and 20 m/s for 5 s gave 100 m."""
+    message = (
+        "A car accelerates uniformly from rest.\nIt reaches 20 m/s in 5 s.\n"
+        "1. What is its acceleration?\n2. How far does it travel?"
+    )
+    assert all("from rest" in text for text in plan_turn(message).texts())
+    route = await route_case(Case("from-rest", "physics", message, Expect(), ""))
+    assert "100" not in route.verified_answer

@@ -28,6 +28,7 @@ from app.modules.chat.turn_prep.clauses import (
     Cut,
     RequestSplit,
     asks_of_own_plan,
+    leans_on_before,
     leans_on_definite,
     points_back,
     request_body,
@@ -36,7 +37,12 @@ from app.modules.chat.turn_prep.clauses import (
     without_connector,
 )
 from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
-from app.modules.chat.turn_prep.worksheet import Worksheet, read_worksheet, share_unknowns
+from app.modules.chat.turn_prep.worksheet import (
+    Worksheet,
+    assumes,
+    read_worksheet,
+    share_unknowns,
+)
 from app.modules.images.gen_intent import extract_image_gen_prompt, stem_subject_claims
 from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.todos import asks_in_english
@@ -275,7 +281,7 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
     """Labelled questions, each a request of its own, one problem's with the facts they share.
     None when it holds more than questions (a setting asked beside them, two pictures): it is
     then cut as any message is."""
-    if _asks_beside(sheet.setup or sheet.context):
+    if _asks_beside(sheet.setup) or _asks_beside(sheet.context):
         return None
     questions: list[str] = []
     before = ""
@@ -285,8 +291,12 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         # parts: no question on its facts, whose value it was given ("2.02 s").
         bare = question.removeprefix(sheet.setup).strip()
         alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
-        elsewhere = problem.setup is not None and not problem.carries(
-            Clause(bare, Cut.SENTENCE, topic_words(bare))
+        # "When does it reach its highest point?" is about the facts, read by a solver or not.
+        elsewhere = (
+            problem.setup is not None
+            and not leans_on_before(bare)
+            and not assumes(bare)
+            and not problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
         )
         if alone in _APP_KINDS or asks_about_a_place(bare) or elsewhere:
             question = bare
@@ -311,6 +321,7 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         tuple(map(TurnPart, questions, kinds, sheet.labels)),
         context=sheet.context,
         left_over=sheet.left_over,
+        facts=sheet.setup,
     )
 
 

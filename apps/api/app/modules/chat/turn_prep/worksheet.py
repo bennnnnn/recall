@@ -2,7 +2,8 @@
 
 ``question_outline`` reads the labels; this reads what stands under them. Facts stated once,
 before the first label, that the questions work on ("A 2 kg ball is dropped from 20 m. 1. Find
-the time to land. 2. Find its speed.") make one problem in parts. Questions that each state
+the time to land. 2. Find its speed.") are carried by each, answered under its own label; up to
+eight lettered ones stay one problem in parts. Questions that each state
 their own facts, or that need none, are separate requests; lettered ones only when each stands
 on its own, since letters mostly name parts. One about the facts of the question before it
 ("2. What is its momentum?") carries them.
@@ -76,10 +77,12 @@ _CHANGES = re.compile(
     r"times (?:the|as|its)|"
     # A condition of its own ("when it stops", "if it slows down"), but for a time the facts
     # themselves reach: "after 3 s", "when it hits the ground".
-    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:t\b|\d[\d.,]*\s*(?:s|secs?|seconds?|min\w*|h|hrs?|hours?|days?|weeks?|months?|years?)\b|(?:it|(?:the|this|that) \w+) "
+    # A question's own "When does it land?" and "while stopping" set no condition.
+    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:(?:do|does|did|will|is|was|would|can)\b|\w+ing\b|t\b|\d[\d.,]*\s*(?:s|secs?|seconds?|min\w*|h|hrs?|hours?|days?|weeks?|months?|years?)\b|(?:it|(?:the|this|that) \w+) "
     r"(?:lands?|hits?|reach\w*|strikes?|falls?|touch\w*)\b))|"
     # The state a change left: "What is its kinetic energy now?", "at that speed".
-    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b)",
+    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b(?! rate\b)|"
+    r"then(?=\s*[.?!]*\s*\Z))",
     re.IGNORECASE,
 )
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
@@ -235,9 +238,25 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
 
 
 _TIME = re.compile(
-    r"\b(?:after|at|in|for)(?: the first)? \d[\d.]*\s?(?:s|sec\w*|min\w*|h|hours?)\b"
+    r"\b(?:after|at|in|for)(?: the first)? \d[\d.]*\s?(?:s|sec\w*|min\w*|h|hours?)\b",
+    re.IGNORECASE,
+)
+# "Neglect air resistance.", "Take g = 10 m/s².": how to work it, which leaves the facts true.
+_ASSUMES = re.compile(
+    r"(?:please )?(?:neglect|ignore|disregard|(?:take|use|let|assume) (?:that )?(?:g\b|the acceleration "
+    r"due to gravity)|assume (?:that )?(?:there is )?no\b)[^.?!]*(?:\.\d[^.?!]*)*[.!]?\s*\Z",
+    re.IGNORECASE,
 )
 _QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
+
+
+def assumes(text: str) -> bool:
+    """``text`` opens by saying how to work the facts above it."""
+    return any(_ASSUMES.match(said) for said in SENTENCES.split(text)[:1])
+
+
+# "At this rate, how long will 600 km take?" holds the facts to a new amount.
+_AT_THIS_RATE = re.compile(r"\bat (?:this|that|the same) rate\b", re.IGNORECASE)
 
 
 def _restates(said: str, facts: str) -> bool:
@@ -274,13 +293,17 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
         said = _facts(item)
+        said = "" if _ASSUMES.match(said) else said
         old = (
             changed
             or _alters(said, setup)
-            or _restates(
-                # "What is its speed after 4 s?" asks of a moment within the 8 s, and changes none.
-                _TIME.sub("", question),
-                setup,
+            or (
+                not _AT_THIS_RATE.search(question)
+                and _restates(
+                    # "What is its speed after 4 s?" asks of a moment within the 8 s, and changes none.
+                    _TIME.sub("", question),
+                    setup,
+                )
             )
         )
         old = old or _CHANGES.search(question) is not None
@@ -292,10 +315,19 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     return Worksheet(setup, tuple(held), labels, f"{told} {working}".strip())
 
 
+# An order on how to answer, never a fact worded like one ("A sphere rolls without slipping.").
+_ORDERS_HOW = re.compile(
+    r"\s*(?:(?:please|kindly)\s+)?(?:answer|reply|respond|write|show|give|keep|use|explain|solve|"
+    r"work|do|don['\u2019]t|in)\b",
+    re.IGNORECASE,
+)
+
+
 def _told_how(context: str) -> tuple[str, str]:
     """ "Answer in Spanish:" above a problem says how to answer it, and is no fact of it."""
     first, _, rest = context.strip().partition("\n")
-    if rest.strip() and SAYS_HOW.search(first) and not _DIGIT.search(first):
+    ordered = _ORDERS_HOW.match(first) is not None and SAYS_HOW.search(first) is not None
+    if rest.strip() and ordered and not _DIGIT.search(first):
         return collapse_ws(first), collapse_ws(rest)
     return "", collapse_ws(context)
 

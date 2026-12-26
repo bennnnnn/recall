@@ -46,6 +46,8 @@ class TurnPlan:
     setup: str = ""
     # The labels of a worksheet's questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
+    # The facts a worksheet's questions were given above them, which each part's text opens with.
+    facts: str = ""
 
     @property
     def multi(self) -> bool:
