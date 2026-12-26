@@ -389,7 +389,8 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
           get isConnected() { return shown.includes(node); },
           remove: () => { if (shown.includes(node)) shown.splice(shown.indexOf(node), 1); },
           getBoundingClientRect: () => ({
-            left: 8, right: 408, top: parseFloat(node.style.top), bottom: parseFloat(node.style.top) + 600,
+            left: 8, right: 408, top: parseFloat(node.style.top) - page.scrollY,
+            bottom: parseFloat(node.style.top) + 600 - page.scrollY,
           }),
         };
         return node;
@@ -583,6 +584,13 @@ it("lets go of a sharp part, drawn or still drawing, with the page it lies on", 
   expect(pending.cancel).toHaveBeenCalled();
   expect(pdf.shown).not.toContain(sharp);
   expect(sharp).toMatchObject({ width: 0, height: 0 });
+
+  // The page scrolled to is sharpened in turn: from 100 across and 4260 down the document.
+  const before = pdf.drawn.length;
+  await pdf.settle();
+  const part = pdf.drawn.slice(before).find((drawing) => drawing.scale === 12)!;
+  expect(part.offsetX).toBe(-92 * 12);
+  expect(parseFloat(part.canvas.style.top!)).toBeCloseTo(4260, 6);
 });
 
 it("leaves a page whose repeated pattern holds a scan at its first drawing", async () => {
