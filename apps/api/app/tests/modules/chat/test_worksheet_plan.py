@@ -11,12 +11,9 @@ from collections.abc import Callable
 
 import pytest
 
-from app.core import readings
-from app.core.config import Settings
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.turn_prep.worksheet import read_worksheet
-from app.modules.chat.worked.worked_turn import worked_layout
+from app.modules.turn_reading.question_kinds import asks_in_words
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -148,13 +145,16 @@ def test_a_mistyped_label_is_shown_as_the_one_it_stands_for() -> None:
 
 
 @pytest.mark.parametrize("style", ["1.", "i.", "Q1."])
-def test_numbered_parts_of_one_problem_are_its_parts(style: str) -> None:
+def test_numbered_parts_of_one_problem_keep_their_labels(style: str) -> None:
+    """They came back as (a), (b), (c) (owner, 2026-12-25)."""
     asks = ("Find the time to land.", "Find the final speed.", "Find its momentum then.")
-    message = f"{_BALL}\n{_labelled(asks, style)}"
+    plan = plan_turn(f"{_BALL}\n{_labelled(asks, style)}")
 
-    plan = plan_turn(message)
-    assert not plan.several_requests
-    assert plan.questions() == asks
+    assert plan.worksheet
+    assert plan.texts() == tuple(f"{_BALL} {ask}" for ask in asks)
+    assert [part.label for part in plan.parts] == (
+        ["i", "ii", "iii"] if style == "i." else ["1", "2", "3"]
+    )
 
 
 def test_numbered_parts_each_solved_carry_the_setup() -> None:
@@ -162,8 +162,8 @@ def test_numbered_parts_each_solved_carry_the_setup() -> None:
         "A rectangle has sides 3 cm and 4 cm.\n1. What is the area?\n2. What is the perimeter?"
     )
 
-    assert plan.one_problem
-    assert plan.questions() == ("What is the area?", "What is the perimeter?")
+    assert plan.worksheet and not plan.one_problem
+    assert all("3 cm and 4 cm" in text for text in plan.texts())
 
 
 def test_what_was_said_before_separate_questions_is_their_context() -> None:
@@ -322,24 +322,6 @@ def test_everyday_questions_without_labels_keep_their_own_limit() -> None:
         "cash should I bring?"
     )
     assert not plan_turn(asks).several_requests
-
-
-@pytest.mark.asyncio
-async def test_numbered_parts_are_the_worked_layouts_parts() -> None:
-    message = f"{_BALL}\n1. Find the time to land.\n2. Find its speed on landing."
-    readings.begin_turn()
-    await read_turn_message(message, [], Settings.model_validate({}))
-    layout = worked_layout(
-        message,
-        "physics",
-        Settings.model_validate({}),
-        answered=False,
-        lightweight=False,
-        several_requests=False,
-    )
-
-    assert layout is not None
-    assert layout.question_parts == ("Find the time to land.", "Find its speed on landing.")
 
 
 def test_a_polite_order_works_out_bare_sums() -> None:
@@ -595,7 +577,11 @@ def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, la
     "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
 )
 def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
-    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
+    plan = plan_turn(
+        f"{setup}\n1. What is the capital of France?\n2. Who wrote Hamlet?\n3. What is osmosis?"
+    )
+    assert plan.texts()[:2] == ("What is the capital of France?", "Who wrote Hamlet?")
+    assert not plan.of_kind("solve")
 
 
 def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
@@ -719,7 +705,8 @@ def test_question_labels_on_one_line_are_read() -> None:
 def test_a_function_given_above_the_list_belongs_to_its_questions() -> None:
     plan = plan_turn("f(x) = x^2 + 1\n1. Find f(3)\n2. Find f(5)")
 
-    assert not plan.several_requests
+    assert plan.worksheet
+    assert plan.texts() == ("f(x) = x^2 + 1. Find f(3)", "f(x) = x^2 + 1. Find f(5)")
 
 
 @pytest.mark.parametrize("opening", ["Answer in Spanish:", "Answers only please"])
@@ -788,3 +775,694 @@ def test_a_question_about_a_change_leaves_the_facts_for_the_next() -> None:
         "3. What is the speed of the ball just before it lands?"
     )
     assert "20 m" in plan.texts()[2]
+
+
+async def test_numbered_parts_are_answered_under_their_numbers(
+    thread_sympy_executor: None,
+) -> None:
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n"
+        "1. What is its final speed?\n2. How far does it travel?"
+    )
+    reply = (await route_case(Case("numbers", "physics", message, Expect(), ""))).instant_text or ""
+
+    assert "### 1. What is its final speed?" in reply and "### 2. How far does it travel?" in reply
+    assert "(a)" not in reply and "(b)" not in reply
+
+
+async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
+    thread_sympy_executor: None,
+) -> None:
+    message = "A 2 kg ball moves at 3 m/s.\n1. Find its momentum.\n2. Explain what momentum means."
+    route = await route_case(Case("words", "physics", message, Expect(), ""))
+
+    assert not route.instant
+    assert route.context.verified_subject is not None
+    assert route.context.verified_subject.solved_questions == (0,)
+
+
+@pytest.mark.parametrize(
+    "question, in_words",
+    [
+        ("A 2 kg ball moves at 3 m/s. Explain what momentum means.", True),
+        ("A 2 kg ball moves at 3 m/s: Explain what momentum means.", True),
+        ("Why is the sky blue?", True),
+        ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
+        ("Why does a 2.5 kg ball moving at 3 m/s have momentum?", True),
+        ("Explain the momentum of a 2 kg ball moving at 3 m/s.", True),
+        ("A 2 kg ball. Explain what momentum means. Keep the explanation brief.", True),
+        ("Explain what momentum means. Use 2 sentences. Avoid jargon.", True),
+        ("A ball, which has a mass of 2 kg, moves at 3 m/s. Explain what momentum means.", True),
+        ("A gas in its solid state is cooled. Explain what freezing means.", True),
+        ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
+        ("Find its momentum. Keep it brief.", False),
+        ("State its acceleration using Newton's second law.", False),
+        ("How does its momentum depend on speed?", True),
+        ("How do mass and speed affect its kinetic energy?", True),
+        ("How do you find its momentum?", False),
+        ("How does its speed change in 4 s?", False),
+        ("State the value given by applying the principle of moments.", False),
+        ("State and explain Newton's second law.", True),
+        ("State, in your own words, Newton's second law.", True),
+        ("State the law of conservation of energy.", True),
+        ("Why does it slow down, and what is its deceleration?", False),
+        ("Why does it slow down, and what does that tell us?", True),
+        ("Why do we calculate momentum?", True),
+        ("Explain what makes a gas expand and the factors behind it.", True),
+        ("Explain how we find its speed.", False),
+        ("Explain what its momentum means. Why does it have momentum?", True),
+        ("Explain momentum and find its value. Why does it have momentum?", False),
+        ("Explain what momentum means. Be sure to state its value.", False),
+        ("Deduce its momentum. Explain your answer.", False),
+        ("Obtain its speed after 8 s. Explain your answer.", False),
+        ("Why does a gas cool and expand?", True),
+        ("Describe its motion and determine its momentum.", False),
+        ("Explain what momentum is. Write down its value.", False),
+        ("Explain what speed is. Use it to find the time.", False),
+        ("Explain momentum and compute its value.", False),
+        ("Explain what momentum means. Write down its momentum in SI units.", False),
+        ("Explain what momentum means. Write it in simple words.", True),
+        ("Explain what weight is. Use g = 9.8 and a mass of 2 kg.", False),
+        ("Explain how far a ball falls in 4 s.", False),
+        ("Explain how to solve 2x + 1 = 7.", False),
+        ("Give its momentum. Explain your working.", False),
+        ("What is its momentum. Explain your working.", False),
+        ("Tell me its momentum. Explain your working.", False),
+        ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
+        ("Solve 2x + 1 = 7. Explain each step.", False),
+        ("Please calculate its momentum. Explain your working.", False),
+        ("Estimate its momentum. Explain your working.", False),
+        ("Is 7 prime? Why?", False),
+    ],
+)
+def test_only_a_question_for_words_alone_is_left_to_the_model(
+    question: str, in_words: bool
+) -> None:
+    assert asks_in_words(question) is in_words
+
+
+@pytest.mark.wall_clock
+def test_many_orders_after_a_question_are_read_quickly() -> None:
+    started = time.process_time()
+    assert not asks_in_words("Find its kinetic energy." + " Keep it brief." * 2000)
+
+    assert time.process_time() - started < 0.5
+
+
+def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
+    message = f"Turn on dark mode. {_BALL}\n1. Find the time to land.\n2. Find its speed."
+    assert not plan_turn(message).worksheet
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["Its speed doubles.", "Its speed doubles;", "Its speed is now 8 m/s.", "It comes to rest."],
+)
+@pytest.mark.parametrize("above", [True, False])
+@pytest.mark.parametrize("last", ["What is its kinetic energy?", "What is its kinetic energy now?"])
+def test_no_part_after_a_change_carries_the_problems_old_facts(
+    change: str, above: bool, last: str
+) -> None:
+    cart = "A 3 kg cart moves at 4 m/s."
+    plan = plan_turn(
+        f"{f'{cart}{chr(10)}1.' if above else f'1. {cart}'} What is its momentum?\n"
+        f"2. {change} What is its momentum?\n3. {last}"
+    )
+    assert plan.worksheet and "4 m/s" in plan.texts()[0]
+    assert "4 m/s" not in "".join(plan.texts()[1:])
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        f"{_BALL} Answer in Spanish.",
+        "Answer in Spanish:",
+        "Answer in Dutch please:",
+        "Answer with emojis:",
+        "Answer in Spanish in 2 sentences:",
+        f"Answer in Spanish: {_BALL}",
+    ],
+)
+async def test_an_order_above_a_problem_is_left_to_the_model(
+    thread_sympy_executor: None, order: str
+) -> None:
+    facts = order if _BALL in order else f"{order}\n{_BALL}"
+    message = f"{facts}\n1. Find the time to land.\n2. Find its speed when it lands."
+    assert plan_turn(message).context == order.replace(_BALL, "").strip()
+    route = await route_case(Case("order", "physics", message, Expect(), ""))
+    assert not route.instant and route.context.verified_subject.solved_questions == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("condition", "answers"),
+    [
+        ("Do these on Mars, with no air:", ["3.28 s", "12.18 m/s"]),
+        ("Use the gravity on the Moon for this one.", ["4.97 s", "8.05 m/s"]),
+    ],
+)
+async def test_a_condition_worded_like_an_order_reaches_the_solvers(
+    thread_sympy_executor: None, condition: str, answers: list[str]
+) -> None:
+    """Both parts were checked with the Earth's gravity."""
+    message = (
+        f"{condition}\nA ball is dropped from 20 m.\n1. How long does it take to land?\n"
+        "2. What is its speed when it lands?"
+    )
+    route = await route_case(Case("mars", "physics", message, Expect(), ""))
+    block = route.context.verified_subject
+    assert block.solved_questions == (0, 1)
+    assert [part.canonical_answer for part in block.question_parts] == answers
+
+
+def test_an_assumed_acceleration_is_no_second_speed() -> None:
+    ball = "A ball is thrown straight up at 20 m/s."
+    plan = plan_turn(f"{ball}\n1. Take g = 10 m/s^2. How high does it go?\n2. How long is it up?")
+    assert plan.texts()[0] == f"{ball} Take g = 10 m/s^2. How high does it go?"
+    car = "A car speeds up at 3 m/s^2 from rest."
+    plan = plan_turn(f"{car}\n1. Take g = 10 m/s^2. What is its weight?\n2. How fast is it?")
+    assert plan.texts()[0].startswith(car)
+
+
+def test_a_new_quantity_in_a_powered_unit_adds_to_the_facts() -> None:
+    plan = plan_turn(
+        "A car moves at 20 m/s.\n1. It brakes at 4 m/s^2. How long does it take to stop?\n"
+        "2. What is its speed at the start?"
+    )
+    assert plan.texts()[0].startswith("A car moves at 20 m/s. It brakes")
+
+
+def test_a_changed_acceleration_drops_the_facts_however_it_is_written() -> None:
+    plan = plan_turn(
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n1. How far does it go?\n"
+        "2. Its acceleration is 5 m/s². How far does it go?"
+    )
+    assert plan.texts()[1] == "Its acceleration is 5 m/s². How far does it go?"
+
+
+@pytest.mark.parametrize("above", [True, False])
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("It comes to rest.", False),
+        ("Its speed is then 8 m/s.", False),
+        ("(2 marks)", True),
+        ("(2 pts)", True),
+        ("[3 pt]", True),
+        ("Keep it brief.", True),
+        ("Show your working.", True),
+        ("Take g = 10 m/s^2.", True),
+    ],
+)
+def test_a_statement_after_a_question_changes_the_facts_below_it(
+    said: str, kept: bool, above: bool
+) -> None:
+    cart = "A 3 kg cart moves at 4 m/s."
+    plan = plan_turn(
+        f"{f'{cart}{chr(10)}1.' if above else f'1. {cart}'} What is its momentum? {said}\n"
+        "2. What is its kinetic energy?"
+    )
+    assert cart in plan.texts()[0]
+    assert (cart in plan.texts()[1]) is kept
+
+
+def test_a_change_on_a_line_of_its_own_drops_the_facts() -> None:
+    plan = plan_turn(
+        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+        "2. It comes to rest\nWhat is its momentum?\n3. What is its kinetic energy?"
+    )
+    assert "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_a_part_the_facts_left_out_takes_no_part_before_it() -> None:
+    plan = plan_turn("Let x = 3.\n1. What is x squared?\n2. If x is doubled, what is x squared?")
+    assert plan.texts()[1] == "If x is doubled, what is x squared?"
+
+
+@pytest.mark.parametrize("moment", ["before it stops", "until the car comes to rest"])
+def test_the_end_of_the_stated_motion_changes_nothing(moment: str) -> None:
+    car = "A car moves at 20 m/s and brakes at 4 m/s^2."
+    plan = plan_turn(f"1. {car} How long does it take to stop?\n2. How far does it go {moment}?")
+    assert plan.texts()[1] == f"{car} How far does it go {moment}?"
+
+
+@pytest.mark.parametrize("order", ["estimate", "compute", "approximate", "work out"])
+async def test_a_value_ordered_beside_an_explanation_is_solved(
+    thread_sympy_executor: None, order: str
+) -> None:
+    message = (
+        "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+        f"2. Explain momentum and {order} its value."
+    )
+    route = await route_case(Case("explain-and", "physics", message, Expect(), ""))
+    assert route.context.verified_subject.solved_questions == (0, 1)
+
+
+_TOWER = "A ball is thrown down at 10 m/s from a 20 m tower."
+_DROP = "A ball is dropped from a height of 20 m."
+_ROLLS = "A 2 kg ball moves at 3 m/s."
+
+
+@pytest.mark.parametrize(
+    ("message", "answers"),
+    [
+        # Alone, part 2 was checked from rest as 9.90 m/s; the answer is 14.07 m/s.
+        (
+            f"{_TOWER}\n1. How long does it take to land?\n2. How fast is it moving after it falls 5 m?",
+            {0: "1.24 s"},
+        ),
+        (
+            f"1. {_TOWER} How long does it take to land?\n2. Its speed is 8 m/s. How fast is it moving after it falls 5 m?",
+            {0: "1.24 s"},
+        ),
+        (
+            f"{_ROLLS}\n1. Deduce its momentum. Explain your answer.\n2. Find its kinetic energy.",
+            {0: "6 kg", 1: "9 J"},
+        ),
+        (
+            f"{_DROP}\n1. Air resistance is negligible. Find the time to land.\n2. Find its speed when it lands.\n3. What is its speed if air resistance is neglected?",
+            {0: "2.02 s", 1: "19.81 m/s", 2: "19.81 m/s"},
+        ),
+        (
+            "A ball moves at 3 m/s.\n1. Find its momentum if its mass is 2 kg.\n2. Find its kinetic energy if its mass is 2 kg.",
+            {0: "6 kg", 1: "9 J"},
+        ),
+        (
+            "A ball is thrown horizontally at 5 m/s from a height of 20 m.\n1. How long does it take to land?\n2. How far does it travel horizontally while in the air?",
+            {0: "2.02 s", 1: "10.10 m"},
+        ),
+        (
+            "1. A car accelerates from rest at 2 m/s^2. How far does it go in 5 s?\n2. What is its speed when it has gone 100 m?",
+            {0: "25 m", 1: "20 m/s"},
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. What is its kinetic energy then?",
+            {0: "12 kg", 1: "24 J"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its momentum.\n2. Explain what momentum means. Be sure to state its value.",
+            {0: "6 kg", 1: "6 kg"},
+        ),
+        (
+            "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n1. How far does it go?\n2. Predict its speed after 8 s. Explain your answer.",
+            {0: "96 m", 1: "24 m/s"},
+        ),
+        (
+            "1. It takes a car 5 s to go 100 m. What is its speed?\n2. Solve 2x = 8.",
+            {0: "20 m/s", 1: "x = 4"},
+        ),
+        # A value of g said in one question holds for the next: with the Earth's, 19.81 m/s.
+        (
+            f"{_DROP}\n1. Take g = 1.6 m/s^2 throughout. Find the time to land.\n"
+            "2. Find the final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"1. {_DROP} Find the time to land. Take g = 1.6 m/s^2.\n2. Find its final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Take g = 10 m/s^2. Find the time to land.\n"
+            "2. Take g = 1.6 m/s^2. Find the final speed.",
+            {0: "2 s", 1: "8 m/s"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n"
+            "2. Explain what its momentum means. Why does it have momentum?",
+            {0: "9 J"},
+        ),
+        (
+            "A body falls freely from rest for 2 s.\n1. How far does it fall?\n"
+            "2. What is its final velocity? [g = 10 m/s^2]",
+            {0: "20 m", 1: "20 m/s"},
+        ),
+        # Said of one question alone, it holds for no other.
+        (
+            f"On Earth, {_DROP[0].lower()}{_DROP[1:]}\n1. Take g = 1.6 m/s^2 for this part only. "
+            "Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.81 m/s"},
+        ),
+        (
+            f"1. {_DROP} In this part, take g = 1.6 m/s^2. Find the time to land.\n"
+            "2. Find its final speed.",
+            {0: "5 s", 1: "19.81 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Take g = 10 m/s^2. Find the time to land.\n2. Take g = 1.6 m/s^2 for "
+            "this part only. Find the time to land.\n3. Find the final speed.",
+            {0: "2 s", 1: "5 s", 2: "20 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Find the time to land.\n"
+            "2. What is its final speed? [g = 1.6 m/s^2 for this part only]",
+            {0: "2.02 s", 1: "8 m/s"},
+        ),
+        # A part's own g stands in place of the shared one, for that part.
+        (
+            "A ball is dropped from a height of 20 m. Take g = 10.\n1. Take g = 1.6 for this "
+            "part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "20 m/s"},
+        ),
+        (
+            f"{_DROP} Take g = 10 m/s^2.\n1. Find the time to land using g = 1.6 m/s^2.\n"
+            "2. Find its final speed.",
+            {0: "5 s", 1: "20 m/s"},
+        ),
+        (
+            f"{_DROP} Take g = 10 m/s^2.\n1. Take g = 1.6 m/s^2 throughout. Find the time to "
+            "land.\n2. Find its final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"1. {_DROP} Take g = 10 m/s^2. Find the time to land.\n2. How long does it take to "
+            "land? Take g = 1.6 m/s^2 for this part only.\n3. Find its final speed.",
+            {0: "2 s", 1: "5 s", 2: "20 m/s"},
+        ),
+        (
+            "Take g = 10 m/s^2.\n1. A ball is dropped from a height of 20 m. Take g = 1.6 m/s^2 "
+            "for this part only. Find the time to land.\n2. A ball is dropped from a height of "
+            "45 m. Find the time to land.",
+            {0: "5 s", 1: "3 s"},
+        ),
+        # With its own unit, too.
+        (
+            "A ball is dropped from a height of 20 m. Take g = 32 ft/s^2.\n1. Take g = 1.6 m/s^2 "
+            "for this part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.75"},
+        ),
+        (
+            "A ball is dropped from a height of 20 m. Take g = 32 ft/s^2.\n1. Take g = 1.6 N kg^-1 "
+            "for this part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.75"},
+        ),
+        (
+            f"{_ROLLS}\n1. Solve 2x + 1 = 9.\n2. Using your answer above as its speed in m/s, "
+            "find its momentum.",
+            {0: "x = 4"},
+        ),
+        # What a part says of it without a number is true of the parts below, too.
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n2. It is stationary. What is "
+            "its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. It is stationary. What is "
+            "its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        # A part that uses an answer nothing checked is not checked with the facts before it.
+        (
+            f"{_ROLLS}\n1. What is its momentum at twice the speed?\n2. Using your answer from "
+            "question 1, find its kinetic energy.\n3. What is its momentum?",
+            {2: "6 kg"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n2. How does its momentum depend on speed?",
+            {0: "9 J"},
+        ),
+        (
+            "A 2 kg box is pushed with 10 N.\n1. Find the work done over 2 m.\n"
+            "2. State its acceleration using Newton's second law.",
+            {0: "20 J", 1: "5 m/s"},
+        ),
+        # Brought to rest, by itself or not, it moves no more for the questions below.
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. What is its momentum? It is brought to rest.\n3. What is its kinetic energy?",
+            {0: "12 kg", 1: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. A wall stops it. What is its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. The cart is stopped by a wall. What is its momentum?\n"
+            "3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+            "2. It is brought to rest in 2 s. What is the force on it?\n"
+            "3. What is its kinetic energy?",
+            {0: "12 kg", 1: "6 N"},
+        ),
+        # A value told beside the words is a value asked for.
+        (
+            "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+            "2. Explain momentum and tell me the momentum of this ball.",
+            {0: "9 J", 1: "6 kg"},
+        ),
+        (
+            "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+            "2. Explain momentum and tell me what its momentum is.",
+            {0: "9 J", 1: "6 kg"},
+        ),
+        # An equation of its own is no system with the facts.
+        ("x = 3 and y = 4.\n1. Find x + y.\n2. Solve 2x + 1 = 9.", {1: "x = 4"}),
+        (
+            "Let a = 5 and b = 2.\n1. Find a + b.\n2. Solve x^2 - 5x + 6 = 0.",
+            {0: "7", 1: "x = 2"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n2. Define momentum.\n3. State Newton's "
+            "second law.\n4. What is momentum?",
+            {0: "9 J"},
+        ),
+        (
+            f"Can you help me with these? {_ROLLS}\n1. Find its kinetic energy.\n"
+            "2. Explain what momentum means.",
+            {0: "9 J"},
+        ),
+        (
+            "A 200 mg sample of iodine-131 has a half-life of 8 days.\n"
+            "1. How much remains after 24 days?\n2. How much remains after 16 days?\n"
+            "3. How much is left after 3 half-lives?",
+            {0: "25 mg", 1: "50 mg", 2: "25 mg"},
+        ),
+        (
+            "A car moving at 20 m/s brakes at 4 m/s^2.\n1. How far does it go before it stops?\n"
+            "2. How far has it travelled when it comes to rest?",
+            {1: "50 m"},
+        ),
+        # Another case than the facts', which a solver would answer with the facts' own value.
+        (f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum when it stops?", {0: "6 kg"}),
+        (
+            f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum once it slows down?",
+            {0: "6 kg"},
+        ),
+        (
+            f"{_DROP}\n1. Find the time to land.\n2. What is its speed if it is thrown upwards?",
+            {0: "2.02 s"},
+        ),
+    ],
+)
+async def test_each_part_is_checked_with_its_own_facts_or_not_at_all(
+    thread_sympy_executor: None, message: str, answers: dict[int, str]
+) -> None:
+    block = (
+        await route_case(Case("facts", "physics", message, Expect(), ""))
+    ).context.verified_subject
+    checked = dict(zip(block.solved_questions, block.question_parts or (block,), strict=True))
+    assert checked.keys() == answers.keys()
+    assert all(checked[at].canonical_answer.startswith(value) for at, value in answers.items())
+
+
+@pytest.mark.parametrize(
+    ("facts", "part", "kept"),
+    [
+        ("Let a = 5.", "Factor x^2 - a^2.", True),
+        ("Let a = 5.", "Solve ax = 10.", True),
+        ("Let a = 5.", "Solve x^2 - a^2 = 0.", True),
+        ("x = 3.", "If y = 2x + 1, find y.", True),
+        ("x = 3 and y = 4.", "Is x + y = 7?", True),
+        ("f(x) = x^2 - 4.", "Solve f(x) = 0.", True),
+        ("x + y = 10.", "Find x when y = 4.", True),
+        ("x = 3 and y = 4.", "Work out z if z = x + y.", True),
+        ("F = ma and a = 2 m/s^2.", "Find F if m = 5 kg.", True),
+        ("x + y = 10.", "Solve 2x + 1 = 9.", False),
+        ("x = 3 and y = 4.", "Find x + y if x = 10.", False),
+        (
+            "A 200 mg sample has a half-life of 8 days.",
+            "How much is left after 3 half-lives?",
+            True,
+        ),
+        (
+            "A 12 V battery is connected to a 4 ohm resistor.",
+            "How much charge flows in 1 minute?",
+            True,
+        ),
+    ],
+)
+def test_a_part_keeps_the_facts_it_is_about(facts: str, part: str, kept: bool) -> None:
+    plan = plan_turn(f"{facts}\n1. What is the first value?\n2. {part}")
+    assert plan.worksheet and plan.texts()[1] == (f"{facts} {part}" if kept else part)
+
+
+def test_a_part_at_this_speed_keeps_the_facts() -> None:
+    car = "A car travels 300 km in 4 h."
+    plan = plan_turn(
+        f"{car}\n1. What is its speed?\n2. How far does it go in 5 hours at this speed?"
+    )
+    assert plan.texts()[1].startswith(car)
+
+
+async def test_a_value_asked_for_beside_a_why_is_solved(thread_sympy_executor: None) -> None:
+    message = (
+        "A car brakes from 20 m/s to rest in 4 s.\n1. How far does it go?\n"
+        "2. Why does it slow down, and what is its deceleration?"
+    )
+    route = await route_case(Case("why-and", "physics", message, Expect(), ""))
+    assert route.context.verified_subject.solved_questions == (0, 1)
+
+
+async def test_the_facts_open_no_heading(thread_sympy_executor: None) -> None:
+    message = "A 2 kg ball moves at 3 m/s.\n1. Find its momentum.\n2. Find its kinetic energy."
+    reply = (await route_case(Case("short", "physics", message, Expect(), ""))).instant_text or ""
+    assert "### 1. Find its momentum." in reply and "### 2. Find its kinetic energy." in reply
+
+
+async def test_a_fact_worded_like_an_order_stays_a_fact(thread_sympy_executor: None) -> None:
+    """Without its rolling line a sphere's energy came out as a sliding body's 9 J."""
+    message = (
+        "A solid sphere rolls without slipping.\nIts mass is 2 kg and its speed is 3 m/s.\n"
+        "1. What is its kinetic energy?\n2. What is its momentum?"
+    )
+    plan = plan_turn(message)
+    assert all("rolls without slipping" in text for text in plan.texts())
+    route = await route_case(Case("rolling", "physics", message, Expect(), ""))
+    assert "9\\" not in route.verified_answer and "= 9 " not in route.verified_answer
+
+
+def test_facts_with_no_full_stop_end_before_the_question() -> None:
+    plan = plan_turn(
+        "A 2 kg ball moves at 3 m/s\n1. Find its momentum.\n2. Explain what momentum means."
+    )
+    assert asks_in_words(plan.texts()[1]) and not asks_in_words(plan.texts()[0])
+
+
+async def test_facts_ending_in_a_colon_are_no_heading(thread_sympy_executor: None) -> None:
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s:\n"
+        "1. What is its final speed?\n2. How far does it travel?"
+    )
+    reply = (await route_case(Case("colon", "physics", message, Expect(), ""))).instant_text or ""
+
+    assert "### 1. What is its final speed?" in reply and "### 2. How far does it travel?" in reply
+
+
+def test_a_setting_among_a_problems_parts_is_still_a_setting() -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. Can you switch to dark mode?")
+    assert plan.parts[1].kind == "settings" and _BALL not in plan.parts[1].text
+
+
+def test_the_weather_among_a_problems_parts_is_searched_for() -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. What is the weather in Paris today?")
+    assert [part.kind for part in plan.parts] == ["solve", "ask"]
+    assert plan.parts[1].text == "What is the weather in Paris today?"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the capital of Kenya?",
+        "Who wrote Hamlet?",
+        "After it stops, how fast is it?",
+        "What is its speed when it stops?",
+        "What is its speed if it is thrown upwards?",
+        "What is its speed if 50% of its mass is removed?",
+        "What is its speed if it falls from 45 m?",
+    ],
+)
+def test_a_question_the_facts_do_not_answer_goes_without_them(question: str) -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. {question}")
+    assert plan.worksheet and plan.texts()[1] == question
+
+
+@pytest.mark.parametrize("when", ["after 1 s", "when it hits the ground", "when the ball lands"])
+def test_a_moment_the_facts_reach_keeps_them(when: str) -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. What is its speed {when}?")
+    assert plan.texts()[1] == f"{_BALL} What is its speed {when}?"
+
+
+def test_a_change_holds_for_every_later_part() -> None:
+    plan = plan_turn(
+        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+        "2. It comes to rest. What is its momentum?\n3. What is its kinetic energy?"
+    )
+    assert plan.texts()[2] == "What is its kinetic energy?"
+
+
+@pytest.mark.parametrize("time", [8, 4])
+def test_a_part_that_asks_of_a_moment_keeps_the_facts(time: int) -> None:
+    car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
+    plan = plan_turn(f"{car}\n1. How far does it travel?\n2. What is its speed after {time} s?")
+    assert plan.texts()[1] == f"{car} What is its speed after {time} s?"
+
+
+async def test_a_moment_within_the_problem_is_never_checked_with_its_whole_time(
+    thread_sympy_executor: None,
+) -> None:
+    """The 8 s would have given 24 m/s: the solver leaves the 4 s question to the reply."""
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n"
+        "1. How far does it travel?\n2. What is its speed after 4 s?"
+    )
+    route = await route_case(Case("moment", "physics", message, Expect(), ""))
+    assert route.context.verified_subject is not None
+    assert route.context.verified_subject.solved_questions == (0,)
+
+
+def test_working_asked_for_below_one_problems_parts_is_kept() -> None:
+    plan = plan_turn(
+        f"{_BALL}\n1. Find the time to land.\n2. Find the final speed.\n\nExplain every step."
+    )
+    assert plan.worksheet and plan.context == "Explain every step."
+
+
+@pytest.mark.parametrize(
+    "facts, second",
+    [
+        ("A ball is thrown straight up at 20 m/s.", "When does it reach its highest point?"),
+        ("A car travels 300 km in 4 h.", "At this rate, how long will 600 km take?"),
+        ("A car accelerates from rest at 3 m/s^2 for 8 s.", "After 4 s, what is its speed?"),
+        ("A car at 20 m/s brakes at 4 m/s^2.", "How far does it travel while stopping?"),
+    ],
+)
+def test_a_question_about_a_moment_of_the_facts_keeps_them(facts: str, second: str) -> None:
+    plan = plan_turn(f"{facts}\n1. What is its mean speed?\n2. {second}")
+    assert plan.texts()[1] == f"{facts} {second}"
+
+
+@pytest.mark.parametrize(
+    "assumed", ["Neglect air resistance.", "Take g = 10 m/s^2.", "Assume there is no friction."]
+)
+def test_an_assumption_leaves_the_facts_true(assumed: str) -> None:
+    ball = "A 2 kg ball is dropped from a height of 20 m."
+    plan = plan_turn(f"{ball}\n1. {assumed} Find the time to land.\n2. Find the final speed.")
+    assert plan.texts() == (
+        f"{ball} {assumed} Find the time to land.",
+        f"{ball} {assumed + ' ' if 'g =' in assumed else ''}Find the final speed.",
+    )
+
+
+def test_a_reminder_above_a_problem_is_no_fact_of_it() -> None:
+    plan = plan_turn(
+        "Remind me tomorrow to revise for my exam\nA 2 kg ball is dropped from a height of 20 m.\n"
+        "1. Find the time to land.\n2. Find the final speed."
+    )
+    assert "reminder" in [part.kind for part in plan.parts]
+
+
+async def test_a_car_speeding_up_is_never_solved_as_steady(thread_sympy_executor: None) -> None:
+    """Its first line went as an order on how to answer, and 20 m/s for 5 s gave 100 m."""
+    message = (
+        "A car accelerates uniformly from rest.\nIt reaches 20 m/s in 5 s.\n"
+        "1. What is its acceleration?\n2. How far does it travel?"
+    )
+    assert all("from rest" in text for text in plan_turn(message).texts())
+    route = await route_case(Case("from-rest", "physics", message, Expect(), ""))
+    block = route.context.verified_subject
+    answers = [part.canonical_answer or "" for part in (block.question_parts or (block,))]
+    assert not any("100" in answer for answer in answers), answers

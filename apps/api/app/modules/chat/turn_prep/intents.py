@@ -28,6 +28,7 @@ from app.modules.chat.turn_prep.clauses import (
     Cut,
     RequestSplit,
     asks_of_own_plan,
+    leans_on_before,
     leans_on_definite,
     points_back,
     request_body,
@@ -36,7 +37,14 @@ from app.modules.chat.turn_prep.clauses import (
     without_connector,
 )
 from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
-from app.modules.chat.turn_prep.worksheet import Worksheet, read_worksheet, share_unknowns
+from app.modules.chat.turn_prep.worksheet import (
+    Worksheet,
+    assumes,
+    has_own_equation,
+    letters,
+    read_worksheet,
+    share_unknowns,
+)
 from app.modules.images.gen_intent import extract_image_gen_prompt, stem_subject_claims
 from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.todos import asks_in_english
@@ -48,6 +56,7 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
+from app.modules.turn_reading.question_kinds import asks_in_words, names_beyond
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
@@ -232,7 +241,7 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     if equations:
         return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
     if sheet is not None and not whole:
-        listed = _plan_worksheet(sheet, text, chemistry_enabled=chemistry_enabled)
+        listed = _plan_worksheet(sheet, chemistry_enabled=chemistry_enabled)
         if listed is not None:
             return listed
     problems = problem_clauses(text)
@@ -259,9 +268,6 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
 _PICTURE_KINDS: frozenset[PartKind] = frozenset({"image", "photo"})
 _APP_KINDS = HANDLED_KINDS | {"reminder"}
 _OWN_EXPRESSION = re.compile(r"[\d^=\n]|\b(?:sin|cos|tan|log|ln|sqrt|exp)\b", re.IGNORECASE)
-# "Who wrote Hamlet?", "What is osmosis?": of no quantity the facts above could give.
-_NAMES_ITS_TOPIC = re.compile(r"who(?:se)?\b|what (?:is|are) \w{4,}\s*\?*\Z", re.IGNORECASE)
-_ABOUT_ME = re.compile(r"\b(?:I|I'm|I\u2019m|my)\b", re.IGNORECASE)
 
 
 def _asks_beside(context: str) -> bool:
@@ -274,57 +280,77 @@ def _asks_beside(context: str) -> bool:
     )
 
 
-def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan | None:
-    """Labelled questions, each a request of its own; one problem's are its parts when its
-    subject solves each with the setup, else the message stays whole. None when it holds more
-    than questions (a setting asked beside them, two pictures, facts about the user): it is
+def _stems(text: str) -> set[str]:
+    """What ``text`` is about, "half-lives" as "half-life"."""
+    return {word[:6] for word in topic_words(text)}
+
+
+def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | None:
+    """Labelled questions, each a request of its own, one problem's with the facts they share.
+    None when it holds more than questions (a setting asked beside them, two pictures): it is
     then cut as any message is."""
-    if not sheet.setup:
-        if _asks_beside(sheet.context):
-            return None
-        questions: list[str] = []
-        before = ""
-        for question in sheet.questions:
-            # One with an expression of its own ("the derivative of sin x") stands alone; one
-            # about the unknown before it carries that equation.
-            leans = "=" in before and not _OWN_EXPRESSION.search(question)
-            if leans and _asks_of_its_unknowns(question, before, ". "):
-                question = f"{before} {question}"
-            else:
-                before = question
-            questions.append(question)
-        kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
-        if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
-            return None
-        # "1. Solve 2x=8 and also switch to dark mode.": one item, two requests.
-        if any(
-            kind in _APP_KINDS and len(request_clauses(question).clauses) > 1
-            for question, kind in zip(questions, kinds, strict=True)
-        ):
-            return None
-        return TurnPlan(
-            tuple(map(TurnPart, questions, kinds, sheet.labels)),
-            context=sheet.context,
-            left_over=sheet.left_over,
+    if _asks_beside(sheet.setup) or _asks_beside(sheet.context):
+        return None
+    questions: list[str] = []
+    before = ""
+    problem = _Problem.of(sheet.setup, (), chemistry_enabled=chemistry_enabled)
+    adapter = adapter_named(problem.subject)
+    unread: set[int] = set()
+    for index, (question, bare) in enumerate(zip(sheet.questions, sheet.own, strict=True)):
+        # "2. Can you switch to dark mode?", "What is the capital of Kenya?" among a problem's
+        # parts: no question on its facts, whose value it was given ("2.02 s").
+        alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
+        shares = not _stems(sheet.setup).isdisjoint(_stems(bare)) or (
+            "=" in bare and not letters(sheet.setup).isdisjoint(letters(bare))
         )
-    if _asks_beside(sheet.setup):
-        return None  # "Remind me at 6 pm. A ball is dropped …" holds a request of its own
-    clauses = [
-        Clause(question, Cut.SENTENCE if index else Cut.START, topic_words(question))
-        for index, question in enumerate(sheet.questions)
+        # "When does it reach its highest point?" is about the facts, read by a solver or not.
+        carried = (
+            problem.setup is None
+            or leans_on_before(bare)
+            or assumes(bare)
+            or problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
+            # "How much remains after 24 days?" of a half-life of 8 days.
+            or (shares and adapter is not None and adapter.reads(question))
+        )
+        if sheet.setup and (
+            alone in _APP_KINDS
+            or asks_about_a_place(bare)
+            or has_own_equation(bare, sheet.setup)
+            or (alone == "solve" and not carried and not shares)
+            # "Who wrote Hamlet?" under a shop's prices.
+            or (not leans_on_before(bare) and names_beyond(sheet.setup, bare) and not shares)
+        ):
+            question = bare
+        elif not carried:
+            unread.add(index)
+        # One with an expression of its own ("the derivative of sin x") stands alone; one
+        # about the unknown before it carries that equation. One problem's hold theirs already.
+        leans = not sheet.setup and "=" in before and not _OWN_EXPRESSION.search(question)
+        if leans and _asks_of_its_unknowns(question, before, ". "):
+            question = f"{before} {question}"
+        else:
+            before = question
+        questions.append(question)
+    kinds = [
+        # "Explain what momentum means.": words, with any values its facts hold.
+        "ask" if kind == "solve" and (index in unread | sheet.bare or asks_in_words(own)) else kind
+        for index, (question, own) in enumerate(zip(questions, sheet.own, strict=True))
+        for kind in (part_kind(question, chemistry_enabled=chemistry_enabled),)
     ]
-    problem = _Problem.of(sheet.setup, clauses, chemistry_enabled=chemistry_enabled)
-    asked = [(clause, problem.kind(clause)) for clause in clauses]
-    parts = tuple(problem.part(clause, kind) for clause, kind in asked)
-    setup = _shared_setup(problem, asked, parts)
-    if setup:
-        return TurnPlan(parts, setup=setup)
-    if any(kind in _APP_KINDS for _, kind in asked) or _ABOUT_ME.search(sheet.setup):
+    if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
         return None
-    # "Who wrote Hamlet?" under a shop's prices is no part of its problem.
-    if any(_NAMES_ITS_TOPIC.match(question) for question in sheet.questions):
+    # "1. Solve 2x=8 and also switch to dark mode.": one item, two requests.
+    if any(
+        kind in _APP_KINDS and len(request_clauses(question).clauses) > 1
+        for question, kind in zip(questions, kinds, strict=True)
+    ):
         return None
-    return replace(single_plan(text), listed=sheet.questions)
+    return TurnPlan(
+        tuple(map(TurnPart, questions, kinds, sheet.labels)),
+        context=sheet.context,
+        left_over=sheet.left_over,
+        facts=sheet.setup,
+    )
 
 
 def _merged(

@@ -59,7 +59,8 @@ _LABELS = (
     "a fact answered in a line, write no headings: one numbered line per question instead."
 )
 PHOTO_QUESTIONS_NOTE = (
-    "If the photo holds several separate questions and the user asks for no one of them, answer "
+    "If the photo holds several separate questions and the user wants them answered (not "
+    "translated, copied out or talked about, nor only one of them), answer "
     "them all in the page's order, each under a heading with its own number or letter and a "
     "short title: `### 1. Speed of the car`. Each section stands on its own: its own **Given**, "
     "working and answer, never one shared **Given** for the page. A question's own parts "
