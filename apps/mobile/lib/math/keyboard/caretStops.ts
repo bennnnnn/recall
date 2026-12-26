@@ -20,7 +20,8 @@ const WHOLE_GROUP_COMMANDS = new Set([
   "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
 ]);
 /** One symbol too: `\frac12`, a pasted fraction with no braces, and `\not\in`, a relation negated. */
-const UNBRACED_SYMBOL = /\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])/y;
+export const UNBRACED_SYMBOL_SOURCE = String.raw`\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`;
+const UNBRACED_SYMBOL = new RegExp(UNBRACED_SYMBOL_SOURCE, "y");
 type Token = { start: number; end: number; kind: TokenKind; text: string };
 
 /** Just after the `}` that closes the `{` at `open`, or -1. */

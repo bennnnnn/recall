@@ -7,6 +7,7 @@ import {
   type DraftNode,
   type DraftTemplate,
 } from "@/lib/math/keyboard/draftNodes";
+import { UNBRACED_SYMBOL_SOURCE } from "@/lib/math/keyboard/caretStops";
 import { caretInGroup, type LatexGroup, type TextSelection } from "@/lib/math/keyboard/symbols";
 import { readGroup } from "@/lib/math/latexGroups";
 
@@ -27,7 +28,12 @@ const COMMAND_GROUPS_START = /^\\[A-Za-z]+(?:\{[^{}]*\})+/;
 const SYMBOL_COMMAND = /\\[^A-Za-z\s]$/;
 const SYMBOL_COMMAND_START = /^\\[^A-Za-z\s]/;
 
+const UNBRACED_SYMBOL_END = new RegExp(`(?:${UNBRACED_SYMBOL_SOURCE})$`);
+const UNBRACED_SYMBOL_START = new RegExp(`^(?:${UNBRACED_SYMBOL_SOURCE})`);
+
 function lastTokenLength(prefix: string): number {
+  const unbraced = prefix.match(UNBRACED_SYMBOL_END);
+  if (unbraced) return unbraced[0].length;
   const wrapped = prefix.match(COMMAND_GROUPS);
   if (wrapped) return wrapped[0].length;
   const symbol = prefix.match(SYMBOL_COMMAND);
@@ -38,6 +44,8 @@ function lastTokenLength(prefix: string): number {
 }
 
 function firstTokenLength(s: string): number {
+  const unbraced = s.match(UNBRACED_SYMBOL_START);
+  if (unbraced) return unbraced[0].length;
   const wrapped = s.match(COMMAND_GROUPS_START);
   if (wrapped) return wrapped[0].length;
   const symbol = s.match(SYMBOL_COMMAND_START);
