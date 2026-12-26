@@ -5,6 +5,7 @@ import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { insideInlineMath } from "@/lib/math/keyboard/draftText";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
@@ -79,6 +80,20 @@ describe("useMathKeyboardInsert", () => {
       await act(() => (phone ? result.current.math.onChangeText("$y𝑥") : result.current.math.backspace()));
       expect(result.current.input).toBe("$y$");
     }
+  });
+
+  it("steps over a pasted italic 𝑥, and empties a box of it whole", async () => {
+    const line = await renderHook(() => useHarness("$y𝑥$"));
+    await act(() => line.result.current.math.moveCaret(4));
+    await act(() => line.result.current.math.openMathBar());
+    await act(() => line.result.current.math.stepCaret("left"));
+    await act(() => line.result.current.math.backspace());
+    expect(line.result.current.input).toBe("$𝑥$");
+
+    expect(spliceMathBackspace("$\\frac{𝑥}{y}$", { start: 7, end: 7 })).toEqual({
+      text: "$\\frac{}{y}$",
+      selection: { start: 7, end: 7 },
+    });
   });
 
   it("trusts native replacements even when the last selection event is stale", async () => {
