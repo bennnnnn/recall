@@ -181,6 +181,7 @@
   "chat.math_live_answer_a11y": "Sonuç: {{value}}",
   "chat.math_live_undefined": "tanımsız",
   "chat.math_live_no_solution": "çözüm yok",
+  "chat.math_live_no_real_solution": "gerçek çözüm yok",
   "chat.math_live_all_real": "tüm gerçek sayılar",
   "chat.math_keyboard_show": "Hesap makinesi",
   "chat.math_paste_scan_cta": "Matematik tara",

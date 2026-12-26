@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Literal
 
 import sympy as sp
 
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
+from app.services.solving import SolveServiceError
 
-AnswerKind = Literal["value", "no_solution", "all_real"]
+AnswerKind = Literal["value", "no_solution", "no_real_solution", "all_real"]
 
 # A longer answer does not fit the page's one line.
 MAX_ANSWER_CHARS = 160
 _MAX_EXACT_CHARS = 48
+# A power of two past which a value is too large or too small to write.
+_MAX_BINARY_EXPONENT = 100_000
 _CALL = re.compile(r"\{\\left\(((?:(?!\\left\(|\\right\)).)*) \\right\)\}")
 _ELEMENTARY = frozenset(
     {
@@ -34,8 +38,9 @@ class CalculatorAnswer:
 
 
 def worked_out(latex: str) -> CalculatorAnswer | None:
-    value, antiderivative = read_expression(latex)
-    if antiderivative:
+    reading = read_expression(latex)
+    value = reading.value
+    if reading.antiderivative:
         shown = _shortest(value)
         return CalculatorAnswer("value", f"= {_tex(shown)} + C") if _readable(shown) else None
     if value in (sp.oo, -sp.oo):
@@ -106,13 +111,17 @@ def _plain(text: str) -> bool:
 
 
 def _decimal(value: Any) -> str:
-    """Ten significant figures, as the phone's own values have."""
-    number = float(sp.N(value, 20))
-    text = f"{number:.10g}"
-    if "e" not in text:
-        return text
-    mantissa, exponent = text.split("e")
-    return rf"{mantissa} \times 10^{{{int(exponent)}}}"
+    """Ten significant figures, as the phone's own values have, past a float's range too."""
+    number = sp.N(value, 20)
+    if not number:
+        return "0"
+    _, _, exponent, bits = number._mpf_
+    if abs(exponent + bits) > _MAX_BINARY_EXPONENT:
+        raise SolveServiceError("too large or too small to write")
+    mantissa, power = f"{Decimal(str(number)):.9e}".split("e")
+    if -4 <= int(power) < 10:
+        return f"{float(number):.10g}"
+    return rf"{mantissa.rstrip('0').rstrip('.')} \times 10^{{{int(power)}}}"
 
 
 def _tex(value: Any) -> str:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 import sympy as sp
 
@@ -83,14 +83,26 @@ def _log_to(base: Any, value: Any) -> Any:
     return sp.log(value, base)
 
 
+# Functions of an angle, and those whose value is one, in radians.
+_OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
+_GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
 _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
 _BIG = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
-def read_expression(latex: str) -> tuple[Any, bool]:
-    """The draft's value and whether it is an antiderivative, to be shown with + C."""
+class Reading(NamedTuple):
+    value: Any
+    # Shown with + C.
+    antiderivative: bool
+    # A letter stands for an unknown, whether or not it is left in the value (``x - x``).
+    has_unknown: bool
+    # ``sin(30)`` was read as 30°.
+    bare_degrees: bool
+
+
+def read_expression(latex: str) -> Reading:
     return _Reader(latex).read()
 
 
@@ -104,15 +116,17 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
+        self.has_unknown = False
+        self.bare_degrees = False
 
-    def read(self) -> tuple[Any, bool]:
+    def read(self) -> Reading:
         whole = self.peek() == r"\int"
         value = self.sum()
         if self.peek() is not None or value is None:
             raise Unreadable("left over")
         if self.antiderivatives and not (whole and self.antiderivatives == 1 and self.alone):
             raise Unreadable("an antiderivative inside a sum")  # its + C belongs to no one place
-        return value, bool(self.antiderivatives)
+        return Reading(value, bool(self.antiderivatives), self.has_unknown, self.bare_degrees)
 
     # Tokens.
 
@@ -244,7 +258,7 @@ class _Reader:
                 self.take()
                 base = base / 100
             elif symbol == "^":
-                if self.symbols[self.at : self.at + 4] == ["^", "{", r"\circ", "}"]:
+                if self.at_degrees():
                     self.at += 4
                     base = base * sp.pi / 180
                     continue
@@ -252,6 +266,9 @@ class _Reader:
                 base = _power(base, self.script())
             else:
                 return base
+
+    def at_degrees(self) -> bool:
+        return self.symbols[self.at : self.at + 4] == ["^", "{", r"\circ", "}"]
 
     def script(self) -> Any:
         """What ``^`` or ``_`` holds: a group, or one symbol."""
@@ -306,6 +323,8 @@ class _Reader:
             if top.startswith("0") or len(top) >= 3 or int(top) >= int(bottom):
                 raise Unreadable("neither a mixed number nor a product")
             self.at += 7
+            if self.peek() == "^" and not self.at_degrees():
+                raise Unreadable("the power of which part")
             return value + sp.Rational(int(top), int(bottom))
         return value
 
@@ -360,8 +379,40 @@ class _Reader:
                 if name not in _INVERSES:
                     raise Unreadable("an inverse")
                 apply, raised = _INVERSES[name], None
-        value = apply(self.argument())
+        start = self.at
+        argument = self.argument()
+        if name in _OF_ANGLE and apply is _FUNCTIONS[name]:
+            argument = self.angle(argument, self.symbols[start : self.at])
+        value = apply(argument)
         return value if raised is None else _power(value, raised)
+
+    def angle(self, value: Any, written: list[str]) -> Any:
+        """A numeric angle as the phone and the chat read it: a bare number is degrees
+        (``sin(30)`` is ½), one with ° , π, rad or an inverse function says its unit. A sum or a
+        root of plain numbers (``sin(1+1)``), or degrees beside a plain number, says none."""
+        if not value.is_number or value == 0:
+            return value
+        bare = [symbol for symbol in written if symbol not in {*"()[]{}+-"}]
+        if len(bare) == 1 and _NUMBER.match(bare[0]):
+            self.bare_degrees = True
+            return value * sp.pi / 180
+        in_radians = r"\mathrm{rad}" in "".join(written)
+        if r"\circ" in bare and not in_radians and not (value / sp.pi).is_rational:
+            raise Unreadable("degrees and a plain number")
+        if in_radians or not {r"\circ", r"\pi"}.isdisjoint(bare) or self.gives_angle(written):
+            return value
+        raise Unreadable("an angle in no unit")
+
+    @staticmethod
+    def gives_angle(written: list[str]) -> bool:
+        """``arctan(1)`` or ``tan^{-1}(1)`` stands in it."""
+        if any(symbol.removeprefix("\\") in _GIVES_ANGLE for symbol in written):
+            return True
+        return any(
+            symbol.removeprefix("\\") in _OF_ANGLE
+            and written[at + 1 : at + 6] == ["^", "{", "-", "1", "}"]
+            for at, symbol in enumerate(written)
+        )
 
     def argument(self) -> Any:
         """``(x)``, or without brackets the factors that follow: ``sin 2x``."""
@@ -409,7 +460,10 @@ class _Reader:
             return self.bound[name]
         if name == "e":
             return sp.E
-        return sp.I if name == "i" else sp.Symbol(name, real=True)
+        if name == "i":
+            return sp.I
+        self.has_unknown = True
+        return sp.Symbol(name, real=True)
 
     # ∫ ∑ ∏ lim and d/dx.
 
@@ -529,6 +583,25 @@ class _Reader:
                 high = self.bound_value()
         if (low is None) != (high is None):
             raise Unreadable("half a bound")
+        start, inside = self.at, self.antiderivatives
+        body, name = self.integrand()
+        var = sp.Symbol(name, real=True)
+        outer = self.bound.get(name)
+        if outer is not None and outer != var:
+            # ``∑ₙ ∫ n dn``: this n is the integral's own, known only once its dn is reached.
+            self.at, self.antiderivatives = start, inside
+            self.bound[name] = var
+            try:
+                body, name = self.integrand()
+            finally:
+                self.bound[name] = outer
+        if low is None:
+            self.antiderivatives += 1
+            return indefinite(body, var)
+        return definite(body, var, low, high)
+
+    def integrand(self) -> tuple[Any, str]:
+        """What stands between ``∫`` and its ``dx``, and the variable that names."""
         self.integrals += 1
         # ``∫ dx`` integrates 1.
         body = sp.Integer(1) if self.differential() else self.sum()
@@ -537,11 +610,7 @@ class _Reader:
         if name is None:
             raise Unreadable("no dx")
         self.at += 2
-        var = sp.Symbol(name, real=True)
-        if low is None:
-            self.antiderivatives += 1
-            return indefinite(body, var)
-        return definite(body, var, low, high)
+        return body, name
 
     def differentiated(self, top: list[str]) -> Any:
         """``\\frac{d}{dx}``, ``\\frac{d^{2}}{dx^{2}}``, ``\\frac{\\partial}{\\partial x}``."""

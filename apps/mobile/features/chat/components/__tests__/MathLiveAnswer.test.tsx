@@ -177,6 +177,13 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     expect(calculate).not.toHaveBeenCalled();
   });
 
+  it("words an equation with no real solution in the app's language", async () => {
+    calculate.mockResolvedValueOnce({ kind: "no_real_solution", latex: "" });
+    const { getByTestId } = await render(<MathLiveAnswer input="$\\sin(x)=2$" token="t" />);
+    await wait();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("Answer: chat.math_live_no_real_solution");
+  });
+
   it("words an equation with no solution in the app's language, and shows nothing for a failed call", async () => {
     calculate.mockResolvedValueOnce({ kind: "no_solution", latex: "" });
     const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x=x+1$" token="t" />);

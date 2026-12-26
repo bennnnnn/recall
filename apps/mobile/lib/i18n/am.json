@@ -181,6 +181,7 @@
   "chat.math_live_answer_a11y": "መልስ፦ {{value}}",
   "chat.math_live_undefined": "ትርጉም የለውም",
   "chat.math_live_no_solution": "መፍትሔ የለውም",
+  "chat.math_live_no_real_solution": "እውነተኛ ቁጥር መፍትሔ የለውም",
   "chat.math_live_all_real": "ሁሉም እውነተኛ ቁጥሮች",
   "chat.math_keyboard_show": "ካልኩሌተር",
   "chat.math_paste_scan_cta": "ሒሳብ ቃኝ",

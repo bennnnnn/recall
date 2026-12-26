@@ -43,6 +43,22 @@ from app.modules.math.calculator.answer import calculate
         ("(x+2)(x-3)=0", r"x = -2,\quad x = 3"),
         ("x^{2}<9", "-3 < x < 3"),
         ("x+x=", "= 2 x"),
+        # An integral's variable is its own, whatever a sum around it calls its index.
+        (r"\sum_{n=1}^{3}\int_{0}^{1}n\,dn", r"= \frac{3}{2} = 1.5"),
+        (r"\sum_{n=1}^{2}\int_{0}^{n}n\,dn", r"= \frac{5}{2} = 2.5"),
+        (r"\sum_{n=1}^{3}\int_{0}^{1}nx\,dx", "= 3"),
+        # A bare number is an angle in degrees, however the call is written.
+        (r"(\sin(30))^{2}", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(30)", r"= \frac{1}{4} = 0.25"),
+        (r"\cos^{2}(-60)", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(\frac{\pi }{6})", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(\arcsin(\frac{1}{2}))", r"= \frac{1}{4} = 0.25"),
+        (r"\tan^{2}(\tan^{-1}(2))", "= 4"),
+        (r"\sin^{2}(2\mathrm{rad})", r"= \sin^{2}(2) \approx 0.8268218104"),
+        (r"2\frac{1}{2}^{\circ }", r"= \frac{\pi}{72} \approx 0.0436332313"),
+        # Past a float's range.
+        (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
+        (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
     ],
 )
 def test_a_draft_comes_to(draft: str, shown: str) -> None:
@@ -67,6 +83,12 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         r"\sum_{n=1}^{5}n+2",
         r"\frac{d}{dx}x^{2}+3",
         r"7\frac{4}{3}",
+        r"2\frac{1}{2}^{2}",
+        # An angle in no unit, or in two.
+        r"\sin^{2}(1+1)",
+        r"\sin^{2}(30^{\circ }+15)",
+        r"2x=\sin(30)",
+        r"\exp(\exp(20))",
         "f(x)+f(x)",
         # No value, or none a page can show.
         r"\lim_{x\to 0}\frac{1}{x}",
@@ -88,7 +110,15 @@ def test_a_draft_shows_nothing(draft: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "draft, kind", [(r"\sqrt{x}=-1", "no_solution"), ("2x+1=2x+1", "all_real")]
+    "draft, kind",
+    [
+        (r"\sqrt{x}=-1", "no_solution"),
+        ("2x+1=2x+1", "all_real"),
+        # The unknown cancels on its own side.
+        ("x-x=0", "all_real"),
+        ("x-x=1", "no_solution"),
+        (r"\sin(x)=2", "no_real_solution"),
+    ],
 )
 def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) -> None:
     answer = calculate(draft)

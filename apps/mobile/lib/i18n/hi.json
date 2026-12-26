@@ -181,6 +181,7 @@
   "chat.math_live_answer_a11y": "उत्तर: {{value}}",
   "chat.math_live_undefined": "अपरिभाषित",
   "chat.math_live_no_solution": "कोई हल नहीं",
+  "chat.math_live_no_real_solution": "कोई वास्तविक हल नहीं",
   "chat.math_live_all_real": "सभी वास्तविक संख्याएँ",
   "chat.math_keyboard_show": "कैलकुलेटर",
   "chat.math_paste_scan_cta": "गणित स्कैन करें",

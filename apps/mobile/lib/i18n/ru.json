@@ -181,6 +181,7 @@
   "chat.math_live_answer_a11y": "Ответ: {{value}}",
   "chat.math_live_undefined": "не определено",
   "chat.math_live_no_solution": "нет решений",
+  "chat.math_live_no_real_solution": "нет действительных решений",
   "chat.math_live_all_real": "все действительные числа",
   "chat.math_keyboard_show": "Калькулятор",
   "chat.math_paste_scan_cta": "Сканировать задачу",

@@ -181,6 +181,7 @@
   "chat.math_live_answer_a11y": "Answer: {{value}}",
   "chat.math_live_undefined": "undefined",
   "chat.math_live_no_solution": "no solution",
+  "chat.math_live_no_real_solution": "no real solution",
   "chat.math_live_all_real": "all real numbers",
   "chat.math_keyboard_show": "Calculator",
   "chat.math_paste_scan_cta": "Scan math",

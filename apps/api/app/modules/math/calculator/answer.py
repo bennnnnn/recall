@@ -46,9 +46,11 @@ def _solved(latex: str) -> CalculatorAnswer | None:
     """The solutions the chat's solver finds, for a draft whose every symbol was read."""
     if _NO_EQUATION.search(latex):
         return None
-    sides = [read_expression(side)[0] for side in _RELATION.split(latex)]
-    if not any(side.free_symbols for side in sides):
+    sides = [read_expression(side) for side in _RELATION.split(latex)]
+    if not any(side.has_unknown for side in sides):
         return None  # 2 + 2 = 5: nothing to solve
+    if any(side.bare_degrees for side in sides):
+        return None  # the solver would take the 30 of sin(30) for radians
     # Imported here: the chat's whole reader, needed for no other draft.
     from app.modules.math.tools.block import verified_block
     from app.modules.math.tools.prompt import read_math_request
@@ -68,9 +70,13 @@ def _solved(latex: str) -> CalculatorAnswer | None:
         raise SolveServiceError("no solution found")
     if r"\text{no solution}" in answer:
         return CalculatorAnswer("no_solution") if answer.startswith(r"\text") else None
+    if r"\text{no real solution}" in answer:
+        return CalculatorAnswer("no_real_solution") if answer.startswith(r"\text") else None
     if r"\text{all real numbers}" in answer:
         return CalculatorAnswer("all_real")
     line = _one_line(answer)
+    if r"\text" in line:
+        return None  # an English sentence, on a page in eight languages
     return None if same(line, latex) else CalculatorAnswer("value", line)
 
 

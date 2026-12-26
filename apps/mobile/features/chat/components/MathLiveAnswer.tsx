@@ -114,6 +114,13 @@ type LiveAnswerProps = {
 /** A longer line than this from the server takes the smaller size, so more of it is in view. */
 const LONG_LATEX = 28;
 
+/** The answers that are words, in the app's language. */
+const WORDED = {
+  all_real: "chat.math_live_all_real",
+  no_solution: "chat.math_live_no_solution",
+  no_real_solution: "chat.math_live_no_real_solution",
+} as const;
+
 /** The draft's answer: the phone's own for a calculation of numbers, else the server's. */
 function useDraftAnswer({ input, token = null, isOffline = false }: LiveAnswerProps) {
   const { t } = useTranslation();
@@ -122,11 +129,11 @@ function useDraftAnswer({ input, token = null, isOffline = false }: LiveAnswerPr
   const served = useServerMathAnswer(input, token, own === null && !isOffline);
   return useMemo(() => {
     if (own) return own;
-    if (!served) return null;
+    if (!served?.kind) return null;
     if (served.kind === "value") {
       return { latex: served.latex, signed: served.latex.length > LONG_LATEX, spoken: spokenFormula(served.latex), short: undefined };
     }
-    const words = t(served.kind === "all_real" ? "chat.math_live_all_real" : "chat.math_live_no_solution");
+    const words = t(WORDED[served.kind]);
     return { latex: `\\text{${words}}`, signed: true, spoken: words, short: undefined };
   }, [own, served, t]);
 }
