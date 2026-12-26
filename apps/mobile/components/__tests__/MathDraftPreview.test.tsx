@@ -3,6 +3,7 @@ import { configure, fireEvent, render, within } from "@testing-library/react-nat
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import { caretStepLeft } from "@/lib/math/keyboard/caretStops";
 import * as draftNodes from "@/lib/math/keyboard/draftNodes";
 import * as liveAnswer from "@/lib/math/live/answer";
 import { MATH_NOT_GLYPH } from "@/lib/math/glyphs";
@@ -324,6 +325,25 @@ describe("MathDraftPreview: one piece per draft node", () => {
       return StyleSheet.flatten(view.getByTestId("math-big-sign", { includeHiddenElements: true }).props.style).fontSize as number;
     };
     expect(await size(String.raw`$x^{\sum_{n=1}^{5}n}$`)).toBeLessThan(0.8 * (await size(String.raw`$\sum_{n=1}^{5}n$`)));
+  });
+
+  it("draws a vector's arrow inside a script at the script's size", async () => {
+    const arrow = async (input: string) => {
+      const view = await render(<MathDraftPreview input={input} size={28} />);
+      const { fontSize, lineHeight } = StyleSheet.flatten(view.getByText("→", { includeHiddenElements: true }).props.style);
+      return [fontSize as number, lineHeight as number];
+    };
+    const [top, nested] = [await arrow(String.raw`$\vec{z}$`), await arrow(String.raw`$x^{y^{\vec{z}}}$`)];
+    expect(nested[0]).toBeLessThan(0.8 * top[0]);
+    expect(nested[1]).toBeLessThan(0.8 * top[1]);
+  });
+
+  it.each([["$x^2$", "2"], ["$x_1$", "1"]])("keeps the script of %s small wherever the caret stops", async (input, script) => {
+    expect([caretStepLeft(input, 4), caretStepLeft(input, 2)]).toEqual([2, 1]);
+    for (const at of [4, 2, 1]) {
+      const { getByText } = await render(<MathDraftPreview input={input} caret={at} size={28} />);
+      expect(StyleSheet.flatten(getByText(script, { includeHiddenElements: true }).props.style).fontSize).toBeLessThan(28);
+    }
   });
 
   it("puts no caret between two formulas, where a key would open a third", async () => {

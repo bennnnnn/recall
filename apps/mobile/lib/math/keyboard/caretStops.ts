@@ -19,8 +19,11 @@ const WHOLE_GROUP_COMMANDS = new Set([
   "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
   "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
 ]);
-/** One symbol too: `\frac12`, a pasted fraction with no braces, and `\not\in`, a relation negated. */
-export const UNBRACED_SYMBOL_SOURCE = String.raw`\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`;
+/**
+ * One symbol too: `\frac12`, a pasted fraction with no braces, `\not\in`, a relation negated, and
+ * `^2` or `_\alpha`, a script with none: cut inside it, its `2` drew on the line.
+ */
+export const UNBRACED_SYMBOL_SOURCE = String.raw`[\^_](?:\\[A-Za-z]+(?![A-Za-z{]) ?|[^\s\\{}$^_])|\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`;
 const UNBRACED_SYMBOL = new RegExp(UNBRACED_SYMBOL_SOURCE, "y");
 type Token = { start: number; end: number; kind: TokenKind; text: string };
 
@@ -45,6 +48,11 @@ function tokenize(text: string, from: number, to: number): Token[] {
   while (i < to) {
     const ch = text[i]!;
     const next = text[i + 1];
+    UNBRACED_SYMBOL.lastIndex = i;
+    if (UNBRACED_SYMBOL.test(text) && UNBRACED_SYMBOL.lastIndex <= to) {
+      push(UNBRACED_SYMBOL.lastIndex, "atom");
+      continue;
+    }
     if (ch === "\\") {
       // Set braces are visible delimiters around a box.
       if (next === "{") {
@@ -64,11 +72,6 @@ function tokenize(text: string, from: number, to: number): Token[] {
           push(end, "atom");
           continue;
         }
-      }
-      UNBRACED_SYMBOL.lastIndex = i;
-      if (UNBRACED_SYMBOL.test(text) && UNBRACED_SYMBOL.lastIndex <= to) {
-        push(UNBRACED_SYMBOL.lastIndex, "atom");
-        continue;
       }
       // `\,` and other one-character commands.
       if (j === i + 1) j = Math.min(i + 2, to);
