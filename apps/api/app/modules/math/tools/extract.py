@@ -192,14 +192,14 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
 
 
-def _answers_one_operator(text: str, intent: MathIntent) -> bool:
-    """Whether ``intent`` is the integral, sum, limit or derivative alone of maths that has
-    more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
+    """The formula in ``text`` whose integral, sum, limit or derivative alone ``intent`` is,
+    with more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
     if intent.kind not in ("calculus", "series", "limit"):
-        return False
+        return None
     from app.modules.math.calculator.reader import operator_has_company
 
-    return any(operator_has_company(span) for span in _WRITTEN_MATHS.findall(text))
+    return next(filter(operator_has_company, _WRITTEN_MATHS.findall(text)), None)
 
 
 @reading(declined=None)
@@ -218,8 +218,12 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _answers_one_operator(text, intent):
-        return declined_reading("operator_with_company")
+    if whole := _more_than_the_operator(text, intent):
+        from app.modules.math.calculator.answer import calculate
+
+        found = calculate(whole)
+        value = f"{whole} {found.latex}" if found is not None else ""
+        return declined_reading("operator_with_company", whole_value=value)
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":

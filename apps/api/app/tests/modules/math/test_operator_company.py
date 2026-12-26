@@ -7,7 +7,7 @@ from app.core.config import get_settings
 from app.modules.math.schemas import is_declined
 from app.modules.math.tools.block import verified_block
 from app.modules.math.tools.extract import extract_math_intent
-from app.modules.math.tools.prompt import read_math_request
+from app.modules.math.tools.prompt import build_math_augmentation, read_math_request
 
 
 def _verified(text: str) -> str | None:
@@ -24,18 +24,20 @@ def _verified(text: str) -> str | None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    "text, whole",
     [
-        r"$3+\int_{0}^{1}x\,dx$",
-        r"Work out $2\sum_{n=1}^{5}n$",
-        r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$",
-        r"$\frac{d}{dx}(x^{2})+3$",
+        (r"$3+\int_{0}^{1}x\,dx$", r"= \frac{7}{2} = 3.5"),
+        (r"Work out $2\sum_{n=1}^{5}n$", "= 30"),
+        (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "= 2"),
+        (r"$\frac{d}{dx}(x^{2})+3$", "= 2 x + 3"),
     ],
 )
-def test_the_operator_alone_is_not_the_answer(text: str) -> None:
+def test_the_operator_alone_is_not_the_answer(text: str, whole: str) -> None:
     assert _verified(text) is None
     # The one reader every route to an answer asks, the tool's and a follow-up's included.
-    assert is_declined(extract_math_intent(text))
+    reading = extract_math_intent(text)
+    assert reading is not None and is_declined(reading)
+    assert reading._whole_value.endswith(whole)
 
 
 @pytest.mark.parametrize(
@@ -55,3 +57,9 @@ def test_the_operator_alone_is_not_the_answer(text: str) -> None:
 )
 def test_what_stands_alone_is_still_answered(text: str, answer: str) -> None:
     assert _verified(text) == answer
+
+
+async def test_the_model_is_given_the_whole_value() -> None:
+    note, block = await build_math_augmentation(r"$\frac{d}{dx}(x^{2})+3$", get_settings())
+    assert block is None and note is not None
+    assert r"$\frac{d}{dx}(x^{2})+3 = 2 x + 3$" in note

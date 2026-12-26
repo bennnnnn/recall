@@ -32,6 +32,8 @@ class MathIntent(BaseModel):
     # A reader recognised what is asked and could not read it ("how many solutions ...
     # for x^4 - 5x^2 + 4 <= 0"): no other path may answer the turn (``declined_reading``).
     _declined: bool = PrivateAttr(default=False)
+    # A declined reading's own value, in LaTeX, for the note the model answers from.
+    _whole_value: str = PrivateAttr(default="")
     kind: Literal[
         "equation",
         "rectangle",
@@ -297,7 +299,7 @@ class MathIntent(BaseModel):
     word_problem: WordProblemSetup | None = None
 
 
-def declined_reading(school_op: str) -> MathIntent:
+def declined_reading(school_op: str, *, whole_value: str = "") -> MathIntent:
     """The marker a reader returns when it recognised its question and declined it.
 
     Returning None says "not mine", and the next reader, the model's reading or a tool
@@ -309,6 +311,7 @@ def declined_reading(school_op: str) -> MathIntent:
         {"kind": "arithmetic", "school_op": school_op, "operation": "solve"}
     )
     intent._declined = True
+    intent._whole_value = whole_value
     return intent
 
 

@@ -402,7 +402,10 @@ async def build_math_augmentation(
     if not verified:
         # Intent matched but SymPy timed out / rejected / had no builder result.
         # Inject honesty so the model does not reuse the same "verified" UX.
-        return _unverified_math_note(intent.kind), None
+        note = _unverified_math_note(intent.kind)
+        if intent._whole_value:
+            note = f"Worked out whole: ${intent._whole_value}$. Work to exactly that.\n\n{note}"
+        return note, None
     # A terse follow-up is solved from the prior mathematical problem, but its
     # own wording still controls presentation.  Otherwise the final fence pass
     # sees the original answer-only request and removes the freshly requested
