@@ -180,8 +180,8 @@ function rewriteUnicodeSqrts(s: string, nesting = 0): string {
   return out;
 }
 
-/** A script of several characters with no braces (`2^34`, `x^-1`). */
-const BARE_SCRIPT = /([\^_])(-\d+(?:\.\d+)?|\d+\.\d+|\d{2,})/g;
+/** A script of several characters with no braces (`2^34`, `x^-1`); `\_12` is an underscore. */
+const BARE_SCRIPT = /(?<!\\)([\^_])(-\d+(?:\.\d+)?|\d+\.\d+|\d{2,})/g;
 
 /** Pasted maths, each such script a box the caret can stand in (`2^{34}`): cut at the caret, its `4` left the power. */
 function formatPastedExpr(expr: string): string {

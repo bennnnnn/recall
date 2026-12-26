@@ -192,7 +192,8 @@ const TEXT_GROUP_COMMANDS = new Set([
 ]);
 /** After one of these a `-` or `+` is a sign (`(-3`, `x^-1`, `a, -b`), not an operation. */
 const OPENS_TERM = new Set(["(", "[", "{", "\\{", ",", "^", "_"]);
-const DRAFT_TOKEN = /\\[A-Za-z]+|\\.|\s+|./gsu;
+/** `\not\in`: one relation with what it negates, never cut between the two. */
+const DRAFT_TOKEN = /\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+|[^\s\\{}$])|\\[A-Za-z]+|\\.|\s+|./gsu;
 /** A space the renderer keeps at either end of a run, where it trims a plain one (`\,`). */
 const EDGE_SPACE = "\\,";
 
@@ -206,7 +207,7 @@ type DraftToken = {
 
 function draftToken(text: string): DraftToken {
   const name = /^\\([A-Za-z]+)$/.exec(text)?.[1];
-  const operator = SPACED_OPERATOR_CHARS.has(text) || (name != null && SPACED_OPERATOR_NAMES.has(name));
+  const operator = /^\\not(?![A-Za-z])/.test(text) || SPACED_OPERATOR_CHARS.has(text) || (name != null && SPACED_OPERATOR_NAMES.has(name));
   const symbol = name != null && (SPACED_OPERATOR_NAMES.has(name) || latexNameKind(name) === "symbol");
   return { text, operator, symbol };
 }

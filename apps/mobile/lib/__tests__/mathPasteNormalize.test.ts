@@ -137,3 +137,7 @@ describe("shouldProbeClipboardForImagePaste", () => {
     expect(shouldProbeClipboardForImagePaste("a".repeat(40))).toBe(true);
   });
 });
+
+it("leaves an escaped underscore as the character it is", () => {
+  expect(normalizePastedMath(String.raw`$\text{run\_12}+x_12$`)).toBe(String.raw`$\text{run\_12} + x_{12}$`);
+});

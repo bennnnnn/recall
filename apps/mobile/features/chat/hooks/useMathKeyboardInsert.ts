@@ -9,6 +9,7 @@ import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest"
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 import {
   autoAdvanceNextEmptySlot,
+  caretOnStop,
   caretStepLeft,
   caretStepRight,
   MATH_KEYBOARD_SYMBOLS,
@@ -73,14 +74,15 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
 /**
  * Where the pad opens on a draft whose caret stands after its closing `$`, in the message's
  * words, as closing the pad or restoring a draft leaves it: back inside the maths. A key typed
- * after the `$` was no part of the sum it looked like. Null: the caret stays.
+ * after the `$` was no part of the sum it looked like. One the phone's keyboard left inside a
+ * symbol's code (`\p|i`) goes before the symbol. Null: the caret stays.
  */
-function caretIntoMath(text: string, caret: TextSelection): TextSelection | null {
+function caretOnPad(text: string, caret: TextSelection): TextSelection | null {
   // The last `$` closes a formula: "costs 5$" holds none, and `$$…$$` closes with two.
   const closes = /[^\\$]\$$/.test(text) && (text.match(/(?<!\\)\$/g)?.length ?? 0) % 2 === 0;
-  if (caret.start !== text.length || !closes || !hasEditableMath(text)) return null;
-  const inside = caretAfterExpression(text);
-  return { start: inside, end: inside };
+  if (!hasEditableMath(text) || caret.start !== caret.end) return null;
+  const at = caret.start === text.length && closes ? caretAfterExpression(text) : caretOnStop(text, caret.start);
+  return at === caret.start ? null : { start: at, end: at };
 }
 
 /** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
@@ -254,7 +256,7 @@ export function useMathKeyboardInsert(options: {
     if (mathBarOpenRef.current) return;
     rememberSystemKeyboard(Keyboard.metrics()?.height);
     if (hasEditableMath(textRef.current)) setPreview(true);
-    const inside = caretIntoMath(textRef.current, pinRef.current ?? selectionRef.current);
+    const inside = caretOnPad(textRef.current, pinRef.current ?? selectionRef.current);
     if (inside) pinSelection(inside);
     setPadHeight(mathPadHeight(lastSystemKeyboardHeight));
     Keyboard.dismiss();
