@@ -1,10 +1,12 @@
 import { deleteAsync, writeAsStringAsync } from "expo-file-system/legacy";
 
 import {
+  playVoicePreview,
   readReplyAloud,
   speakPlainText,
   stopReadingAloud,
   stopSpeaking,
+  stopVoicePreview,
 } from "@/features/speech/model/pronunciation";
 import {
   pauseReadAloud,
@@ -97,6 +99,29 @@ function ok(audio: string, extra: Record<string, unknown> = {}) {
 function bodies(requestRaw: jest.Mock): Record<string, unknown>[] {
   return requestRaw.mock.calls.map((call) => JSON.parse((call[2] as RequestInit).body as string) as Record<string, unknown>);
 }
+
+// Review of #3260: leaving Settings while its clip was made ready did not stop the greeting.
+describe("a voice preview", () => {
+  beforeEach(() => { mockPlayers.length = 0; });
+  afterEach(() => stopSpeaking());
+
+  it("never starts once stopped while it is made ready", async () => {
+    const preview = playVoicePreview("QUJD", "audio/mpeg");
+    stopVoicePreview();
+    await preview;
+    expect(mockPlayers).toHaveLength(0);
+  });
+
+  it("stops without cutting off a reply read since", async () => {
+    void playVoicePreview("QUJD", "audio/mpeg");
+    await flush();
+    void speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    stopVoicePreview();
+    expect(mockPlayers).toHaveLength(2);
+    expect(mockPlayers[1].pause).not.toHaveBeenCalled();
+  });
+});
 
 describe("the read-aloud latency log", () => {
   const build = globalThis as { __DEV__?: boolean };

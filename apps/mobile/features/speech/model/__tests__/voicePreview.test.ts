@@ -8,6 +8,7 @@ jest.mock("@/features/speech/api", () => ({
 }));
 jest.mock("@/features/speech/model/pronunciation", () => ({
   playVoicePreview: (...args: unknown[]) => mockPlay(...args),
+  stopVoicePreview: () => {},
 }));
 
 beforeEach(() => {

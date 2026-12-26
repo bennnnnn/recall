@@ -19,7 +19,12 @@ function mockUser() {
   };
 }
 
-jest.mock("expo-router", () => ({ Redirect: () => null, useFocusEffect: () => {}, router: { push: jest.fn() } }));
+let mockBlur: (() => void) | void;
+jest.mock("expo-router", () => ({
+  Redirect: () => null,
+  useFocusEffect: (effect: () => (() => void) | void) => { mockBlur = effect(); },
+  router: { push: jest.fn() },
+}));
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "tok", user: mockUser(), updateUser: mockUpdateUser }),
   useAuthUserReader: () => () => mockUser(),
@@ -188,4 +193,16 @@ it("silences the last pick as soon as another voice is picked", async () => {
   await fireEvent.press(view.getByLabelText("Bella"));
   expect(mockDropPreview).toHaveBeenCalledTimes(1);
   expect(mockPreviewVoice).toHaveBeenCalledTimes(1);
+});
+
+// Review of #3260: Preferences opened over Settings leaves it mounted, and the greeting still came.
+it("says nothing once another page is opened over Settings", async () => {
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("George"));
+  await act(async () => { mockBlur?.(); });
+  await act(async () => { saved(); });
+  expect(mockPreviewVoice).not.toHaveBeenCalled();
 });

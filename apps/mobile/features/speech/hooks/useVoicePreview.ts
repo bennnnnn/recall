@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { useFocusEffect } from "expo-router";
 
 import { useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { dropPendingPreview, previewVoice } from "@/features/speech/model/voicePreview";
@@ -17,10 +18,13 @@ export function useVoicePreview(): (voice: string) => () => void {
   const locale = shown?.locale;
   /** Moves on when the page is left or the language changes: an earlier pick is dropped. */
   const visit = useRef(0);
-  useEffect(() => () => {
+  const leave = useCallback(() => {
     visit.current += 1;
     dropPendingPreview();
-  }, [locale]);
+  }, []);
+  // A page opened from Settings leaves this one mounted under it: losing focus is leaving.
+  useFocusEffect(useCallback(() => leave, [leave]));
+  useEffect(() => leave, [leave, locale]);
   return useCallback(
     (voice) => {
       const own = visit.current;
