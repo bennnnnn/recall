@@ -234,6 +234,9 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
+_TIME = re.compile(
+    r"\b(?:after|at|in|for)(?: the first)? \d[\d.]*\s?(?:s|sec\w*|min\w*|h|hours?)\b"
+)
 _QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
 
 
@@ -271,7 +274,15 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
         said = _facts(item)
-        old = changed or _alters(said, setup) or _restates(question, setup)
+        old = (
+            changed
+            or _alters(said, setup)
+            or _restates(
+                # "What is its speed after 4 s?" asks of a moment within the 8 s, and changes none.
+                _TIME.sub("", question),
+                setup,
+            )
+        )
         old = old or _CHANGES.search(question) is not None
         held.append(question if old else f"{setup} {question}")
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above

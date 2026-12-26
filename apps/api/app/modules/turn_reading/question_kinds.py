@@ -228,7 +228,7 @@ _IN_WORDS = re.compile(
 
 
 _ASKS_A_VALUE = re.compile(
-    r"\?|\b(?:find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
+    r"\?|\b(?:what|which|how (?:long|far|fast|high|deep|much|many|tall|big)|find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
     r"differentiate|integrate|balance|convert|estimate|approximate|state|give|tell|write|list|name)\b",
     re.IGNORECASE,
 )

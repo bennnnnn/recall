@@ -806,6 +806,7 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why is the sky blue?", True),
         ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
         ("Give its momentum. Explain your working.", False),
+        ("What is its momentum. Explain your working.", False),
         ("Tell me its momentum. Explain your working.", False),
         ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
         ("Solve 2x + 1 = 7. Explain each step.", False),
@@ -898,10 +899,11 @@ def test_a_change_holds_for_every_later_part() -> None:
     assert plan.texts()[2] == "What is its kinetic energy?"
 
 
-def test_a_part_that_repeats_a_given_keeps_the_facts() -> None:
+@pytest.mark.parametrize("time", [8, 4])
+def test_a_part_that_asks_of_a_moment_keeps_the_facts(time: int) -> None:
     car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
-    plan = plan_turn(f"{car}\n1. How far does it travel?\n2. What is its speed after 8 s?")
-    assert plan.texts()[1] == f"{car} What is its speed after 8 s?"
+    plan = plan_turn(f"{car}\n1. How far does it travel?\n2. What is its speed after {time} s?")
+    assert plan.texts()[1] == f"{car} What is its speed after {time} s?"
 
 
 def test_working_asked_for_below_one_problems_parts_is_kept() -> None:
