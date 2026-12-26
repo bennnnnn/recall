@@ -36,7 +36,6 @@ const BARE_EQUATION_RE = /^[0-9a-zA-Z+\-*/^=±√\\_.{}[\]()!\s]+$/i;
  * Display-path cleanup only: unicode ± → `\pm`, collapse runs of spaces.
  * Does **not** invent exponents. Adjacent digits (`12+3`) and letter+digit
  * identifiers (`x2`) stay as written — `x^2` is already typesettable.
- * Composer keypad OCR (`x2` → `x^2`) lives in `applyImplicitPowerNotation`.
  */
 export function fixImplicitExponents(expr: string): string {
   let s = expr.trim();
@@ -58,20 +57,6 @@ function tightenCoefficients(s: string): string {
     .split(TEXT_GROUP_RE)
     .map((part) => (TEXT_GROUP_RE.test(part) ? part : part.replace(COEFFICIENT_SPACE_RE, "$1")))
     .join("");
-}
-
-/**
- * Keypad-only OCR shorthand: a bare variable + digits → exponent (`x2` → `x^2`).
- * Not used on model replies or MathText — `x2` is an identifier there.
- * Consume command names before looking for shorthand (`\pm2` stays `\pm2`). A
- * variable-length lookbehind rescanned the preceding letters at every character.
- */
-export function applyImplicitPowerNotation(expr: string): string {
-  const s = expr.trim();
-  if (!s) return s;
-  return s.replace(/\\[a-zA-Z]+|([a-zA-Z])([0-9]+)(?=[+\-=)\]|,\s]|$)/g,
-    (match: string, letter: string | undefined, power: string | undefined) =>
-      letter && power ? `${letter}^${power}` : match);
 }
 
 /** True when a parenthetical looks like English prose, not `(2x-1)` / `(x+3)`. */

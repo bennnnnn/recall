@@ -89,7 +89,7 @@ type Props = {
   onNotice?: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   onCloseAttachSheet: () => void;
   onPickAttachment: () => void;
-  onSend: (text?: string) => void;
+  onSend: (text?: string, options?: { leaveComposer?: boolean }) => void;
   onStop: () => void;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count or its spent tokens): Send is off (the banner above says why). */
@@ -245,13 +245,18 @@ export const ChatComposer = memo(function ChatComposer({
   useMathKeyboardRequests(mathBarOpen ? noopOpen : onToggleMathBar);
 
   const sendAndCloseMath = useCallback(
-    (text?: string) => {
+    () => {
       if (tooLong) return;
       if (math.mathBarOpen && !isOffline) toggleMathBar(); // Offline the send stops: the keyboard stays.
-      onSend(text);
+      onSend();
     },
     [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
   );
+  // The Converter's own question: the draft and file waiting under it are the next message.
+  const askConversion = useCallback((question: string) => {
+    if (!isOffline) toggleMathBar();
+    onSend(question, { leaveComposer: true });
+  }, [onSend, toggleMathBar, isOffline]);
 
   const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
@@ -292,7 +297,7 @@ export const ChatComposer = memo(function ChatComposer({
         s={s}
         streaming={streaming}
         onStop={onStop}
-        onSend={() => sendAndCloseMath()}
+        onSend={sendAndCloseMath}
         showSend={showSend}
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
@@ -400,7 +405,7 @@ export const ChatComposer = memo(function ChatComposer({
               open height={math.padHeight}
               onInsert={padField.insert}
               onCaret={math.stepCaret}
-              onAsk={sendAndCloseMath}
+              onAsk={askConversion}
               onStop={onStop}
               streaming={streaming}
               onBackspace={math.backspace}

@@ -731,8 +731,9 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-from-value").props.children).toBe("5");
     expect(getByTestId("math-converter-to-value").props.children).toBe("500");
     await fireEvent.press(getByTestId("math-converter-ask"));
-    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm");
-    expect(onInput).not.toHaveBeenCalledWith("convert 5 m to cm");
+    // The draft under it is the next message: neither sent, cleared nor replaced.
+    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm", { leaveComposer: true });
+    expect(onInput).not.toHaveBeenCalled();
     expect(queryByTestId("math-converter")).toBeNull();
   });
 
@@ -976,15 +977,30 @@ describe("ChatComposer math keyboard", () => {
     expect(onStop).toHaveBeenCalled();
   });
 
-  it("reopens the Converter tab after the back arrow", async () => {
-    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
+  it("asks a conversion over a draft too long to send", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} input={"a".repeat(40_000)} onSend={onSend} />);
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    expect(getByTestId("math-converter")).toBeTruthy();
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", { leaveComposer: true });
+  });
+
+  it("reopens the Converter tab after the back arrow, on a new conversion", async () => {
+    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
+    const typed = () => getByTestId("math-converter-from-value").props.children;
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-8"));
+    expect(typed()).toBe("8");
     await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-converter")).toBeNull();
     await openMathKeyboard();
-    expect(getByTestId("math-converter")).toBeTruthy();
+    expect(typed()).toBe("1");
+    await fireEvent.press(getByTestId("math-converter-8"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(typed()).toBe("1");
   });
 
   it("opens the unit list in a sheet, not inside the pad", async () => {

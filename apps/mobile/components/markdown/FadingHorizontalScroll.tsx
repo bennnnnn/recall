@@ -42,7 +42,7 @@ type Props = {
   fadeColor?: string;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
-  /** Where the row opens, known once what stands there is laid out; the user scrolls from there. */
+  /** Where the row opens, known once what stands there is laid out. Used once: the user scrolls from there. */
   startAt?: number;
   /** What a screen reader calls the row, such as a tab list. */
   accessibilityRole?: AccessibilityRole;
@@ -63,6 +63,7 @@ export function FadingHorizontalScroll({
   const theme = useTheme();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const flashed = useRef(false);
+  const started = useRef(false);
   const [measured, setMeasured] = useState({ content: 0, viewport: 0 });
   const contentWidth = givenContent ?? measured.content;
   const viewportWidth = givenViewport ?? measured.viewport;
@@ -75,7 +76,9 @@ export function FadingHorizontalScroll({
     setMeasured((prev) => (prev[key] === width ? prev : { ...prev, [key]: width }));
 
   useEffect(() => {
-    if (startAt && scrollable) scrollRef.current?.scrollTo({ x: startAt, animated: false });
+    if (!startAt || !scrollable || started.current) return;
+    started.current = true;
+    scrollRef.current?.scrollTo({ x: startAt, animated: false });
   }, [startAt, scrollable]);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {

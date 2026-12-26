@@ -65,6 +65,10 @@ describe("math keyboard tab row", () => {
     });
     expect(scrollTo.mock.calls).toEqual([[{ x: 256, animated: false }]]);
     await view.rerender(<Pad group="stats" />);
+    // The tab picked turns semibold and shifts the rest: the row stays where the user left it.
+    await fireEvent(view.getByTestId("math-keyboard-tab-place-greek"), "layout", {
+      nativeEvent: { layout: { x: 304, y: 0, width: 68, height: 44 } },
+    });
     expect(scrollTo).toHaveBeenCalledTimes(1);
     scrollTo.mockRestore();
   });

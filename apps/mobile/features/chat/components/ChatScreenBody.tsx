@@ -96,7 +96,7 @@ export interface ChatScreenComposerProps {
   onOpenMathScanner?: () => void;
   onMathChromeHeightChange?: (height: number, padHeight: number) => void;
   onInputFrameExtraChange?: (extra: number) => void;
-  onSend: (text?: string) => void;
+  onSend: (text?: string, options?: { leaveComposer?: boolean }) => void;
   onStop: () => void;
   isOffline: boolean;
   quotaBlocked?: boolean;

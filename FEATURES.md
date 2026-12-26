@@ -569,8 +569,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `MathText` fallback if conversion fails. Native builds use **Skia** for inline function
   graphs, the expanded pinch/pan graph explorer, number-line solutions, and shaded
   two-dimensional inequalities, with SVG as the Expo Go / stale-client fallback. Bare arithmetic (`12+3=15`) and identifiers (`x2`) are typeset as
-  supplied — the renderer does not invent exponents. Composer keypad OCR still maps
-  `x2` → `x^2`. Server-side **SymPy** solves equations and samples graphs. Closed
+  supplied — the renderer does not invent exponents. Server-side **SymPy** solves equations and samples graphs. Closed
   verified answers (`1+1=x`, factor a quadratic) return directly without an LLM
   turn. **Lessons** are server-rendered from verified `key_steps` for every
   supported equation/system/inequality unless the user explicitly asks for

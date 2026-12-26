@@ -65,7 +65,7 @@ type Params = {
   menuOverlayOpen: boolean;
   /** The header ⋮ button; the chat menu drops from it. */
   menuAnchorRef: RefObject<HostInstance | null>;
-  handleSend: (prompt?: string) => unknown;
+  handleSend: (prompt?: string, options?: { leaveComposer?: boolean }) => unknown;
   wiring: { attachments: Wiring["attachments"]; voice: Wiring["voice"] };
   quotaNudge: Pick<ReturnType<typeof useQuotaNudge>, "show" | "label" | "outLabel" | "dismiss"> & { outOfMessages?: boolean };
   errors: Pick<ReturnType<typeof useChatErrorHandlers>, "chatError" | "dismissChatError">;
