@@ -226,11 +226,10 @@ const makeStyles = (theme: Theme) =>
       height: TAB_ROW_HEIGHT,
       flexDirection: "row",
       alignItems: "center",
-      gap: Space.xxs,
     },
     // The tabs run past the edge: it fades, so the last ones read as more.
     tabScroll: { flex: 1 },
-    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingRight: Space.xxs },
+    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs },
     keys: { flex: 1, gap: PAD_GAP },
     row: { flexDirection: "row", gap: PAD_GAP },
   });

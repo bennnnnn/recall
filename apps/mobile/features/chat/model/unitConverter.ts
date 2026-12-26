@@ -319,8 +319,18 @@ export function appendConverterDigit(
   return current + key;
 }
 
+/** `1e+10` in full: the server reads no exponent in a conversion. */
+function plainDecimal(digits: string): string {
+  const [, sign, whole, part = "", power] = /^(-?)(\d+)(?:\.(\d+))?e([+-]?\d+)$/.exec(digits) ?? [];
+  if (whole === undefined) return digits;
+  const point = whole.length + Number(power);
+  const all = (whole + part).padEnd(point, "0");
+  const text = point > 0 ? `${all.slice(0, point)}.${all.slice(point)}` : `0.${"0".repeat(-point)}${all}`;
+  return sign + text.replace(/\.?0*$/, "");
+}
+
 /** Prompt sent when the converter pad's Send is tapped. */
 export function converterAskText(digits: string, fromPrompt: string, toPrompt: string): string {
-  const left = digits.endsWith(".") ? digits.slice(0, -1) : digits;
+  const left = plainDecimal(digits.endsWith(".") ? digits.slice(0, -1) : digits);
   return `convert ${left} ${fromPrompt} to ${toPrompt}`;
 }

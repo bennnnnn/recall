@@ -746,6 +746,9 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     expect(getByTestId("composer-math-clear")).toBeTruthy();
+    // The owner, 2026-12-26: the back arrow in place of ABC, and no Paste.
+    expect(queryByTestId("math-keyboard-paste")).toBeNull();
+    expect(queryByTestId("math-keyboard-abc")).toBeNull();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(within(getByTestId("math-converter-page")).getByTestId("math-converter-from-unit")).toBeTruthy();
     expect(within(getByTestId("math-keyboard-pad")).queryByTestId("math-converter-from-unit")).toBeNull();
@@ -1036,6 +1039,11 @@ describe("ChatComposer math keyboard", () => {
     // Kept, so a conversion whose send failed can be sent again; the first digit starts anew.
     expect(typed()).toBe("8");
     await fireEvent.press(getByTestId("math-converter-5"));
+    expect(typed()).toBe("5");
+    // 12 cut to 1 is still the number being typed; cut away whole, the next one is new.
+    for (const key of ["AC", "1", "2", "back", "3"]) await fireEvent.press(getByTestId(`math-converter-${key}`));
+    expect(typed()).toBe("13");
+    for (const key of ["back", "back", "5"]) await fireEvent.press(getByTestId(`math-converter-${key}`));
     expect(typed()).toBe("5");
     await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));

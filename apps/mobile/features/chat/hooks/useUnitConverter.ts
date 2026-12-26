@@ -40,8 +40,9 @@ export function useUnitConverter(active: boolean) {
   const typeKey = useCallback((key: string) => {
     hapticSelection();
     setConversion((now) => {
+      // Emptied it is 1 again, a new number; 12 cut to 1 is still being typed.
       const digits = appendConverterDigit(now.digits, key, now.fresh);
-      return { ...now, digits, fresh: key === "AC" || (key === "back" && digits === CONVERTER_DEFAULT_DIGITS) };
+      return { ...now, digits, fresh: key === "AC" || (key === "back" && digits !== now.digits.slice(0, -1)) };
     });
   }, []);
 

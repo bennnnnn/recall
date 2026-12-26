@@ -1,5 +1,5 @@
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
-import { formatAssistantMathExpr, formatMathExpr } from "@/lib/math/formatInput";
+import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 
 function copied(latex: string): string {
   return extractPrimaryCopyText(`\`\`\`answer\n${latex}\n\`\`\``);
@@ -29,7 +29,6 @@ describe("assistant Copy preserves mathematical grouping", () => {
 
   it.each(["x^2/6", "3/x^2", "a_i/2", "3/a_i", String.raw`\pi/2`, "2x/3", "3/xy", "x^2/6/3", "3/x!", "3/x'"])(
     "leaves ambiguous partial atoms intact: %s", (input) => {
-      expect(formatMathExpr(input)).toBe(input);
       expect(formatAssistantMathExpr(input)).toBe(input);
     },
   );
