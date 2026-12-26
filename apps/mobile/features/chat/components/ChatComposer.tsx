@@ -182,7 +182,7 @@ export const ChatComposer = memo(function ChatComposer({
     (math.mathBarOpen ? MATH_LIVE_ANSWER_HEIGHT : 0) +
     (showMathPreview && !mathBarOpen ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
     (scanHint ? COMPOSER_SCAN_HINT_HEIGHT : 0) +
-    (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong ? COMPOSER_STATUS_LINE_HEIGHT : 0);
+    (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong && !converter.active ? COMPOSER_STATUS_LINE_HEIGHT : 0);
 
   // Kept while the drawer hides the composer, so opening it does not re-lay out the chat.
   useEffect(() => {
@@ -386,7 +386,7 @@ export const ChatComposer = memo(function ChatComposer({
                 {trailingControls}
               </View>
             ) : null}
-            <ComposerStatusLines s={s} input={input} tooLong={tooLong} sendStatus={sendStatus} />
+            <ComposerStatusLines s={s} input={input} tooLong={tooLong && !converter.active} sendStatus={sendStatus} />
           </View>
           </View>
           {math.mathBarOpen ? (

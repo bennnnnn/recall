@@ -98,3 +98,9 @@ describe("converterAskText", () => {
     expect(formatConvertNumber(100)).toBe("100");
   });
 });
+
+it.each([["back", "1"], ["5", "5"], [".", "0."], ["±", "-1e+10"], ["AC", "1"]])(
+  "starts a new number from a swapped 1e+10 on %s", (key, digits) => {
+    expect(appendConverterDigit("1e+10", key)).toBe(digits);
+  },
+);

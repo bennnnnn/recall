@@ -294,8 +294,10 @@ export function appendConverterDigit(
   fresh = false,
 ): string {
   if (key === "AC") return CONVERTER_DEFAULT_DIGITS;
+  // A swapped result written `1e+10` takes no more digits: a key starts a new number.
+  const exponent = current.includes("e");
   if (key === "back") {
-    if (current.length <= 1 || current === "-0" || (current.startsWith("-") && current.length === 2)) {
+    if (exponent || current.length <= 1 || current === "-0" || (current.startsWith("-") && current.length === 2)) {
       return CONVERTER_DEFAULT_DIGITS;
     }
     return current.slice(0, -1);
@@ -304,8 +306,8 @@ export function appendConverterDigit(
     if (current === "0" || current === "0.") return current;
     return current.startsWith("-") ? current.slice(1) : `-${current}`;
   }
-  if (fresh && /^\d$/.test(key)) return key;
-  if (fresh && key === ".") return "0.";
+  if ((fresh || exponent) && /^\d$/.test(key)) return key;
+  if ((fresh || exponent) && key === ".") return "0.";
   if (key === ".") {
     if (current.includes(".")) return current;
     return `${current}.`;

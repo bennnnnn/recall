@@ -979,13 +979,15 @@ describe("ChatComposer math keyboard", () => {
 
   it("asks a conversion over a draft too long to send", async () => {
     const onSend = jest.fn();
-    const { getByTestId } = await render(
+    const { getByTestId, queryByTestId } = await render(
       <DraftHarness input={"a".repeat(40_000)} onInput={jest.fn()}>
         <ChatComposer {...baseProps} onSend={onSend} />
       </DraftHarness>,
     );
     await openMathKeyboard();
+    expect(getByTestId("composer-too-long")).toBeTruthy();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(queryByTestId("composer-too-long")).toBeNull();
     await fireEvent.press(getByTestId("math-converter-ask"));
     expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", { leaveComposer: true });
   });
