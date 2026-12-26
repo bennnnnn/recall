@@ -23,6 +23,7 @@ from app.modules.math.calculator.numbers import (
     power_of,
     real_odd_roots,
     refuse_odd_roots,
+    refuse_zero_divisors,
 )
 from app.modules.math.calculator.operators import (
     definite,
@@ -112,6 +113,8 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
+        # What the draft divides by: SymPy cancels ``n/n`` before a sum reaches its n = 0.
+        self.divisors: list[Any] = []
         self.has_unknown = False
         self.bare_degrees = False
 
@@ -191,7 +194,7 @@ class _Reader:
                 divided = False
             elif symbol in _DIVIDES:
                 self.take()
-                value = value / (self.signs() * self.power())
+                value = value / self.divisor(self.signs() * self.power())
                 divided = True
             elif symbol == r"\bmod":
                 self.take()
@@ -269,7 +272,10 @@ class _Reader:
                     continue
                 self.take()
                 # What follows ``2^{3}`` (``!``, another ``^``) could be of either: left over.
-                return power_of(base, self.exponent())
+                exponent = self.exponent()
+                if exponent.could_extract_minus_sign():
+                    self.divisor(base)
+                return power_of(base, exponent)
             else:
                 return base
 
@@ -363,7 +369,11 @@ class _Reader:
         top_value, bottom = self.group(), self.group()
         if bottom == 0:
             raise Unreadable("over zero")
-        return top_value / bottom
+        return top_value / self.divisor(bottom)
+
+    def divisor(self, value: Any) -> Any:
+        self.divisors.append(value)
+        return value
 
     def root(self) -> Any:
         index = sp.Integer(2)
@@ -515,8 +525,10 @@ class _Reader:
         self.take("^")
         high = self.bound_value()
         index = sp.Symbol(name, integer=True)
+        before = len(self.divisors)
         body = self.body(name, index, decline_rest=True)
         refuse_odd_roots(body, index, low)
+        refuse_zero_divisors(self.divisors[before:], index, low, high)
         return total(body, index, low, high, product=symbol == r"\prod")
 
     def variable(self) -> str:
@@ -580,7 +592,7 @@ class _Reader:
         outer = self.bound.get(name)
         self.bound[name] = var
         try:
-            bracketed = self.peek() == "("
+            bracketed = self.peek() in ("(", "[", "{")
             value = self.signs() * self.product()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
@@ -655,7 +667,11 @@ class _Reader:
         if not (name in _GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
-        return derivative(self.body(name, var, decline_rest=True), var, order)
+        bracketed = self.peek() in ("(", "[", "{")
+        body = self.body(name, var, decline_rest=True)
+        if bracketed and self.factors > 1:
+            raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
+        return derivative(body, var, order)
 
 
 def _names_a_letter(symbols: list[str]) -> bool:

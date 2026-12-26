@@ -309,7 +309,15 @@ class Reader {
    * book writes, nor clearly a product: refused.
    */
   private mixedFraction(whole: string, start: number): LiveNode | null {
+    const after = this.pos;
+    this.space(); // `7 \frac{1}{3}` and `7\,\frac{1}{3}` are one number too
     const found = /^\\[dt]?frac\{(\d+)\}\{(\d+)\}/.exec(this.src.slice(this.pos));
+    const mixed = this.readMixed(found, whole, start);
+    if (!mixed) this.pos = after;
+    return mixed;
+  }
+
+  private readMixed(found: RegExpExecArray | null, whole: string, start: number): LiveNode | null {
     if (!found || whole.includes(".")) return null;
     if (SIGNED_POWER_BEFORE.test(this.src.slice(0, start))) return null; // `2^3\frac{1}{2}` is 2³ × ½
     const [text, top, bottom] = found as unknown as [string, string, string];

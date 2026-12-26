@@ -99,7 +99,7 @@ def _number(value: Any) -> str | None:
     if exact.is_real is False or exact.has(sp.I):
         real, imaginary = exact.as_real_imag()
         if imaginary != 0:
-            pair = a_plus_bi(exact)
+            pair = _plain_calls(a_plus_bi(_in_radians(exact)) or "")
             return f"= {pair or _tex(exact)}" if max(len(pair or ""), 0) <= 80 else None
         exact = real
     if exact.is_Integer:
@@ -143,7 +143,10 @@ def _in_radians(value: Any) -> Any:
 
 def _tex(value: Any) -> str:
     value = _in_radians(value)
-    text = str(sp.latex(value, ln_notation=True, inv_trig_style="power"))
+    return _plain_calls(str(sp.latex(value, ln_notation=True, inv_trig_style="power")))
+
+
+def _plain_calls(text: str) -> str:
     # ``\sin{\left(x \right)}`` as the page writes it, ``\sin(x)``, from the innermost call out.
     while (plain := _CALL.sub(r"(\1)", text)) != text:
         text = plain

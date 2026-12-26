@@ -12,6 +12,8 @@ from app.modules.math.calculator.symbols import Unreadable
 _MAX_EXPONENT = 400
 _MAX_FACTORIAL = 500
 _MAX_BITS = 8_000
+# Terms looked at for a zero below, where the divisor is no polynomial.
+_TERMS_TRIED = 30
 
 
 def defined(value: Any) -> Any:
@@ -45,6 +47,22 @@ def refuse_odd_roots(body: Any, var: Any, low: Any) -> None:
     """From zero up ``∛x`` is one root either way; below it SymPy's is not the real one."""
     if any(p.base != var or not low.is_nonnegative for p in _odd_roots(body) if p.has(var)):
         raise Unreadable("a root of a negative")
+
+
+def refuse_zero_divisors(divisors: list[Any], index: Any, low: Any, high: Any) -> None:
+    """No term of a sum or product from ``low`` to ``high`` divides by zero."""
+    if not low.is_Integer:
+        return
+    for divisor in divisors:
+        if not divisor.has(index):
+            continue
+        poly = divisor.as_poly(index)
+        if poly is not None and poly.domain.is_Exact:
+            zeros = [root for root in poly.ground_roots() if root.is_Integer and root >= low]
+        else:
+            zeros = [n for n in range(low, low + _TERMS_TRIED) if divisor.subs(index, n) == 0]
+        if any(not (high.is_number and zero > high) for zero in zeros):
+            raise Unreadable("a term over zero")
 
 
 def power_of(base: Any, exponent: Any) -> Any:

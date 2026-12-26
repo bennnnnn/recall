@@ -6,6 +6,7 @@ import re
 
 from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
+from app.modules.math.calculator.symbols import symbols_of
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
@@ -19,17 +20,23 @@ _RELATION = re.compile(r"=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
 # Relations of sets, congruences and the like, and a list of answers: no equation to solve.
 _NO_EQUATION = re.compile(
     r"\\(?:neq?|approx|equiv|pm|mp|int|iint|iiint|oint|sum|prod|lim|partial|to|in|notin|subset|"
-    r"subseteq|cup|cap|sim|cong|Rightarrow|Leftrightarrow|bmod|forall|exists)(?![A-Za-z])|,|:|\\frac\{d"
+    r"subseteq|cup|cap|sim|cong|Rightarrow|Leftrightarrow|bmod|forall|exists)(?![A-Za-z])|,|:"
+    # A derivative; the d of ``\\frac{d}{2}`` is a letter.
+    r"|\\frac\{d[^{}]*(?:\^\{\d\})?\}\{d ?[A-Za-z\\]"
 )
 
 
 # ``7\\frac{1}{3}``, each read by the calculator's own grammar first; never a power's digit.
-_MIXED = re.compile(r"(?<![\d.^])(?<!\^-)(\d+)\\frac\{(\d+)\}\{(\d+)\}")
+_MIXED = re.compile(r"(?<![\d.^])(?<!\^-)(\d+) ?\\frac\{(\d+)\}\{(\d+)\}")
 
 
-def _improper(latex: str) -> str:
-    """The chat's reader takes ``7\\frac{1}{3}x`` for 7 times a third of x: written 22/3 to it."""
-    return _MIXED.sub(lambda n: rf"\frac{{{int(n[1]) * int(n[3]) + int(n[2])}}}{{{n[3]}}}", latex)
+def _for_the_chat(latex: str) -> str:
+    """The draft as the calculator read it, symbol by symbol, for the chat's reader. That one
+    takes ``7\\frac{1}{3}x`` for 7 times a third of x: it is given 22/3."""
+    written = " ".join(symbols_of(latex))
+    written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", written)
+    written = re.sub(r"(?<=\\mathrm\{)[A-Za-z ]+", lambda n: n[0].replace(" ", ""), written)
+    return _MIXED.sub(lambda n: rf"\frac{{{int(n[1]) * int(n[3]) + int(n[2])}}}{{{n[3]}}}", written)
 
 
 def calculate(draft: str) -> CalculatorAnswer | None:
@@ -53,7 +60,8 @@ def _without_limits(latex: str) -> str:
 
 def _solved(latex: str) -> CalculatorAnswer | None:
     """The solutions the chat's solver finds, for a draft whose every symbol was read."""
-    if _NO_EQUATION.search(latex):
+    written = _for_the_chat(latex)
+    if _NO_EQUATION.search(written):
         return None
     sides = [read_expression(side) for side in _RELATION.split(latex)]
     if not any(side.has_unknown for side in sides):
@@ -65,7 +73,7 @@ def _solved(latex: str) -> CalculatorAnswer | None:
     from app.modules.math.tools.prompt import read_math_request
 
     request = read_math_request(
-        f"${_improper(latex)}$",
+        f"${written}$",
         has_image_attachment=False,
         image_math_extract=None,
         needs_math=None,
