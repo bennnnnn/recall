@@ -182,7 +182,7 @@ def _typed_check(intent: MathIntent, lhs: Any, rhs: Any) -> str | None:
     return equation_check_latex(lhs, rhs, variable)
 
 
-def _equation_answer(result: Any, variable: str) -> str:
+def equation_answer(result: Any, variable: str) -> str:
     """The card: the roots, or "no real solution" when every root was rejected, with the
     conditions and parameter cases that qualify them."""
     answer = _format_equation_answer(
@@ -249,7 +249,7 @@ def _verified_block_equation(
     )
     result = math_solve.solve_equation(eq)
     lines.extend(result.steps)
-    answer = _equation_answer(result, intent.variable)
+    answer = equation_answer(result, intent.variable)
     if aggregates is not None:
         if not result.root_aggregates_latex:
             return None

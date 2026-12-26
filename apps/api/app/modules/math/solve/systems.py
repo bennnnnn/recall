@@ -16,8 +16,8 @@ from app.modules.math.solve.solved_functions import reject_unsolved_functions
 def _classify_system_no_solution(pairs: list[tuple[Any, Any]]) -> Literal["none", "infinite"]:
     """Mirrors _classify_no_solution for the system case: solve() returning
     [] for every equation independently being a tautology (e.g. "x = x" AND
-    "y = y") means infinitely many solutions; anything else defaults to
-    "none", the same conservative default solve_equation uses. A genuinely
+    "y = y") means infinitely many solutions; anything else is "none"
+    (``solve_equation`` gives no verdict where neither is proven). A genuinely
     underdetermined-but-non-trivial system (e.g. "x + y = 5" and
     "2x + 2y = 10") is NOT handled here — solve() already returns a
     parametrized solution for that case instead of an empty list, so it's

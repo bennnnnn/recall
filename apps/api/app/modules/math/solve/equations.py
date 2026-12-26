@@ -21,7 +21,7 @@ from app.modules.math.solve.equation_conditions import (
     original_domain_conditions,
     where_defined,
 )
-from app.modules.math.solve.holds import holds_over_a_stretch
+from app.modules.math.solve.holds import holds_over_a_stretch, leaves_a_value_out
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import (
     SolveServiceError,
@@ -62,7 +62,8 @@ def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["n
     "all real numbers" (review of #3257, 2026-12-26)."""
     difference = simplify(lhs - rhs)
     if difference.is_zero:
-        if written_domain_rules(data.lhs, data.rhs, data.variables):
+        rules = written_domain_rules(data.lhs, data.rhs, data.variables)
+        if leaves_a_value_out(rules, data.variables[0]):
             raise SolveServiceError("True only where its roots and logarithms are defined")
         return "infinite"
     if holds_over_a_stretch(difference, data.variables[0]) is not False:

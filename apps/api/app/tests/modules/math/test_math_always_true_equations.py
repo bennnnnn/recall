@@ -4,10 +4,13 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.math.schemas import EquationInput
+from app.modules.math.solve import SolveServiceError, solve_equation
 from app.modules.math.solve.key_steps import equation_key_steps
 from app.modules.math.solve.parse import parse_equation
+from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.extract import extract_math_intent
+from app.tests.tool_context import tool_context
 
 
 @pytest.mark.parametrize(
@@ -133,3 +136,26 @@ def test_only_a_whole_zero_power_brings_its_law(equation: str, law: bool) -> Non
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None
     assert any("zero-exponent" in step.label for step in block.key_steps) is law
+
+
+@pytest.mark.parametrize("equation", ["sqrt(x^2) = |x|", "sqrt(x^2+1) = sqrt(x^2+1)"])
+def test_a_root_that_leaves_no_value_out_keeps_its_verdict(equation: str) -> None:
+    """Review of #3262: true for every real value, and left with no answer."""
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and "all real numbers" in (block.canonical_answer or "")
+
+
+def test_a_root_that_leaves_one_value_out_has_no_verdict() -> None:
+    """``log(x^2)`` is undefined at 0 alone."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="log(x^2)", rhs="log(x^2)", variables=["x"]))
+
+
+async def test_the_tool_leaves_out_the_value_the_card_does() -> None:
+    """Review of #3262: "true wherever both sides are defined", then "all real numbers"."""
+    result = await SympyAdapter(Settings(math_tools_enabled=True)).invoke(
+        {"action": "solve", "lhs": "x/x + x", "rhs": "x + 1", "variables": ["x"]}, tool_context()
+    )
+    assert r"x \ne 0" in result.content and "all real numbers" not in result.content

@@ -26,6 +26,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.solve.graph import GraphCall, sample_graph_call
 from app.modules.math.solve.restated import REWRITES, card_restates
+from app.modules.math.tools.block.algebra import equation_answer
 from app.modules.math.tools.block.graph_area import integral_plot
 from app.modules.math.tools.calculus_outcome import infinite_integral_note, undefined_integral_note
 
@@ -146,10 +147,7 @@ class SympyAdapter:
         )
         result = await self._required(math_solve.solve_equation, data)
         # Parity with heuristic solve: attach ```answer for post-stream rewrite.
-        answer = math_tools._format_equation_answer(
-            result.canonical_solutions_latex or result.solutions_latex,
-            result.solution_kind,
-        )
+        answer = equation_answer(result, data.variables[0])
         return ToolResult(
             name=self.name,
             content=_verified_content("\n".join(result.steps) + f"\nVerified result: {answer}"),
