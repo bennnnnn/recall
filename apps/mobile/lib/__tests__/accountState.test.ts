@@ -251,7 +251,6 @@ const NO_ACCOUNT_DATA = [
   "features/speech/model/readAloudSession.ts#lastId",
   // Whether this phone was told what a shared link shows: the phone's, asked once.
   "features/sharing/model/shareChatLink.ts#linkSharingExplained",
-  "features/speech/model/ttsPreference.ts#ttsModelPref",
   "features/todos/hooks/useLingeringTicks.ts#NONE",
   "features/todos/model/optimisticTodo.ts#optimisticTodoSeq",
   "features/todos/model/reminderAlerts.ts#toldAlertsOff",

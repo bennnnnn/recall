@@ -1345,8 +1345,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   which also clears a saved tts-1 voice). Two swaps remain, each to the voice of the same
   gender: a reply in another language than the app's plays in that language's voice, and a
   clip Kokoro fails twice is played by Gemini (the rest of that reading stays on Gemini). There
-  is no speed setting. **Your phone's built-in voice** ("Plays replies offline with your
-  phone's built-in voice."). A voice picked says "Hi, I'm {Name}." in the app's language,
+  is no speed setting, and no switch for the phone's own voice (owner, 2026-12-26): it reads
+  by itself with no connection and once the day's natural voice is used up. Free hears only the
+  phone's own, so its row says Pro, not a voice's name. A voice picked says "Hi, I'm {Name}." in the app's language,
   through the engine that will speak it (`POST /speech/voice-preview`,
   `modules/speech/voice_preview.py`), never a fallback in another voice. Each clip is made once
   per voice and language and kept in Redis for 30 days. A preview takes no Listen tokens, only

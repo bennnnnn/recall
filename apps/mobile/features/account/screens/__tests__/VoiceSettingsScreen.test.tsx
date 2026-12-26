@@ -1,10 +1,8 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import VoiceSettingsScreen from "@/features/account/screens/VoiceSettingsScreen";
-import { getTtsModel } from "@/features/speech/model/ttsPreference";
 
 const mockUpdateUser = jest.fn();
-const mockSetTtsModel = jest.fn();
 let mockReplyVoice: string | null = null;
 let mockReplyHeard = "af_heart";
 let mockLocale = "en";
@@ -36,13 +34,6 @@ jest.mock("@/features/billing/components/UpgradeSheet", () => {
       visible ? <Text testID="plans-page">{source}</Text> : null,
   };
 });
-jest.mock("@/features/speech/model/ttsPreference", () => ({
-  TTS_DEVICE_MODEL: "device",
-  TTS_CLOUD_MODEL: "cloud",
-  getTtsModel: jest.fn(async () => "cloud"),
-  setTtsModel: (...args: unknown[]) => mockSetTtsModel(...args),
-}));
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockReplyVoice = null;
@@ -53,24 +44,14 @@ beforeEach(() => {
 });
 
 // The owner, 2026-12-06: no speed (read-aloud plays at 1×). One voice for Listen and live talk.
-it("has one voice row and no speed row", async () => {
+it("has one voice row, no speed row and no switch for the phone's own voice", async () => {
   const view = await render(<VoiceSettingsScreen />);
   // Each voice row is labelled by its key and the voice it holds ("settings.voice_reply, Heart").
   expect(view.getAllByLabelText(/^settings\.voice_\w+, /).map((row) => row.props.accessibilityLabel)).toEqual([
     "settings.voice_reply, Heart",
   ]);
   expect(view.queryByText(/speed/i)).toBeNull();
-});
-
-it("keeps the on-device voice on this phone", async () => {
-  const view = await render(<VoiceSettingsScreen />);
-  await waitFor(() => expect(getTtsModel).toHaveBeenCalled());
-
-  await act(async () => {
-    fireEvent.press(view.getByRole("switch", { name: "settings.voice_on_device" }));
-  });
-  expect(mockSetTtsModel).toHaveBeenCalledWith("device");
-  expect(mockUpdateUser).not.toHaveBeenCalled();
+  expect(view.queryByRole("switch")).toBeNull();
 });
 
 it("lists only the reply voices of the app language's model and saves the one picked", async () => {
@@ -118,6 +99,14 @@ describe("on a plan without the paid voices", () => {
     mockFeatures = ["image_generation"];
   });
 
+  // Free hears the phone's own voice: naming Heart here said otherwise.
+  it("says Pro in place of a voice it does not play", async () => {
+    const view = await render(<VoiceSettingsScreen />);
+    expect(view.getByLabelText("settings.voice_reply, plans.pro")).toBeTruthy();
+    await fireEvent.press(view.getByText("settings.voice_reply"));
+    expect(view.getByRole("radio", { name: "Heart" }).props.accessibilityState.checked).toBe(false);
+  });
+
   it("opens the plans page for a reply voice, and saves none", async () => {
     const view = await render(<VoiceSettingsScreen />);
     await fireEvent.press(view.getByText("settings.voice_reply"));
@@ -127,25 +116,6 @@ describe("on a plan without the paid voices", () => {
     expect(mockPreviewVoice).not.toHaveBeenCalled();
   });
 
-  it("lets the phone's own voice on, and opens the plans page to turn it off again", async () => {
-    const view = await render(<VoiceSettingsScreen />);
-    await waitFor(() => expect(getTtsModel).toHaveBeenCalled());
-    const phoneVoice = () => view.getByRole("switch", { name: "settings.voice_on_device" });
-    // On: the phone's own voice is every plan's.
-    await act(async () => {
-      fireEvent.press(phoneVoice());
-    });
-    expect(view.queryByTestId("plans-page")).toBeNull();
-    expect(mockSetTtsModel).toHaveBeenCalledTimes(1);
-    expect(phoneVoice().props.accessibilityState.checked).toBe(true);
-    // Off asks for the natural voice, a paid plan's: the switch stays on.
-    await act(async () => {
-      fireEvent.press(phoneVoice());
-    });
-    expect(view.getByTestId("plans-page")).toBeTruthy();
-    expect(mockSetTtsModel).toHaveBeenCalledTimes(1);
-    expect(phoneVoice().props.accessibilityState.checked).toBe(true);
-  });
 });
 
 it("ticks the voice heard when the pick is from another app language", async () => {

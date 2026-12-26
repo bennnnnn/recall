@@ -1,36 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   SettingsGroup,
   SettingsMenuRow,
   SettingsPage,
-  SettingsSwitchRow,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
-import { getTtsModel, setTtsModel, TTS_CLOUD_MODEL, TTS_DEVICE_MODEL } from "@/features/speech/model/ttsPreference";
 import { replyVoiceLabel, replyVoicesFor } from "@/features/speech/model/voices";
 import { useVoicePreview } from "@/features/speech/hooks/useVoicePreview";
 import { UpgradeSheet } from "@/features/billing/components/UpgradeSheet";
-import { hasPlanFeature, type PlanFeature } from "@/lib/plan";
+import { hasPlanFeature, planNameKey, type PlanFeature } from "@/lib/plan";
 
 /**
  * Settings → Voice. One voice is saved on the account: the one a reply plays in when the user
  * taps Listen, and the one live talk speaks in (only the voices of the engine that reads the
  * app's language, so the voice picked is the voice heard). A pick says "Hi, I'm …" in the voice
- * picked (`useVoicePreview`). The phone's voice is this phone's, for Listen only. Read-aloud
- * plays at normal speed: there is no speed setting (owner, 2026-12-06).
+ * picked (`useVoicePreview`). Read-aloud plays at normal speed: there is no speed setting
+ * (owner, 2026-12-06), nor a switch for the phone's own voice (owner, 2026-12-26), which reads by
+ * itself offline and once the day's natural voice is used (`speakPlainText`).
  *
- * The natural voices (turning the phone's own voice off asks for them) are a paid plan's
- * (`speech_tts`): on a plan without them a pick saves nothing and opens the plans page.
+ * The natural voices are a paid plan's (`speech_tts`): a plan without them hears the phone's own,
+ * so the row says Pro, never a voice, and a pick saves nothing and opens the plans page.
  */
 export default function VoiceSettingsScreen() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const action = useSettingsAction();
   const preview = useVoicePreview();
-  const [onDevice, setOnDevice] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
   /** True when the plan has `feature`; otherwise the plans page opens instead. */
   const planAllows = (feature: PlanFeature): boolean => {
@@ -39,33 +37,11 @@ export default function VoiceSettingsScreen() {
     return false;
   };
 
-  useEffect(() => {
-    let active = true;
-    void getTtsModel().then((model) => {
-      if (!active) return;
-      setOnDevice(model === TTS_DEVICE_MODEL);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   return (
     <>
       <SettingsPage>
         <SettingsGroup>
           <ReplyVoiceRow action={action} preview={preview} planAllows={planAllows} />
-          <SettingsSwitchRow
-            title={t("settings.voice_on_device")}
-            subtitle={t("settings.voice_on_device_summary")}
-            value={onDevice}
-            onValueChange={(next) => {
-              // The phone's own voice is every plan's; turning it off asks for the natural one.
-              if (!next && !planAllows("speech_tts")) return;
-              setOnDevice(next);
-              void setTtsModel(next ? TTS_DEVICE_MODEL : TTS_CLOUD_MODEL);
-            }}
-          />
         </SettingsGroup>
       </SettingsPage>
       <UpgradeSheet visible={plansOpen} source="voice" onClose={() => setPlansOpen(false)} />
@@ -99,12 +75,13 @@ function ReplyVoiceRow({
   // picked plays the first voice: the voice heard in its place is ticked.
   const ticked =
     picked && replyVoices.some((voice) => voice.id === picked) ? picked : (heard ?? replyVoices[0]?.id);
+  const hears = hasPlanFeature(user, "speech_tts");
   return (
     <SettingsMenuRow
       title={t("settings.voice_reply")}
-      value={ticked ? replyVoiceLabel(ticked) : undefined}
+      value={!hears ? t(planNameKey("pro")) : ticked ? replyVoiceLabel(ticked) : undefined}
       options={options}
-      selectedKey={ticked}
+      selectedKey={hears && ticked ? ticked : ""}
       busy={action.busy === "reply_voice"}
       onSelect={(key) => {
         if (!planAllows("speech_tts")) return;

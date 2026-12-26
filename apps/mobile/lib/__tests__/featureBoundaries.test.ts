@@ -102,7 +102,6 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/pronunciation.ts",
     "model/readAloudSession.ts",
     "model/ttsClipFetch.ts",
-    "model/ttsPreference.ts",
     "model/voices.ts",
   ],
   suggestions: ["components/RelatedPromptLines.tsx"],
