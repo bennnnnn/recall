@@ -112,8 +112,10 @@ def _bare_answer(section: str) -> bool:
 def _carded(text: str, school: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
     numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
+    # What stands above the first heading answers no question of its own.
+    lead, *headed = _NUMBERED_HEADING.split(text)
     sections: list[str] = []
-    for section in _NUMBERED_HEADING.split(text):
+    for section in headed:
         # "#### (b) … **Answer (b)**" after (a)'s: one question's parts, carded together.
         if (
             sections
@@ -131,7 +133,7 @@ def _carded(text: str, school: bool) -> str:
     )
     if sum(answered) < 2 or parts:
         return land_part_answer_cards(text) or land_answer_card(text, None, school=school)
-    return "".join(
+    return lead + "".join(
         land_part_answer_cards(section) or land_answer_card(section, None, school=school)
         if holds
         else section

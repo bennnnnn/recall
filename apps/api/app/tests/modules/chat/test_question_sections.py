@@ -502,7 +502,8 @@ def test_a_heading_leaves_out_the_facts_its_questions_share() -> None:
 def test_questions_that_open_on_the_same_words_keep_them_in_their_headings() -> None:
     text = answers_in_sections(
         ["1.", "2."],
-        ["Find its speed. It goes 100 m in 5 s.", "Find its speed. It goes 300 m in 10 s."],
-        "xy",
+        ["x = 2. Find y.", "x = 2.5. Find y."],
+        ["$y = 4$", "$y = 5$"],
+        facts="x = 2.",
     )
-    assert "### 1. Find its speed. It goes 100 m in 5 s." in text
+    assert "### 1. Find y." in text and "### 2. x = 2.5. Find y." in text

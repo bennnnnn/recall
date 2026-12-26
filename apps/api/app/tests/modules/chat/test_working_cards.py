@@ -442,3 +442,17 @@ def test_a_question_of_parts_under_headings_beside_a_whole_one_cards_each() -> N
         out = checked_working(text, "Solve this", school=True, laid_out=False, decimal_comma=False)
 
         assert out.count("```answer") == 3
+
+
+def test_a_lead_above_a_questions_parts_gets_no_card() -> None:
+    work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
+    lead = "**Answer:** $v = 3$ m/s"
+    parts = "\n\n".join(
+        f"#### ({letter}) Speed\n\n{work}**Answer ({letter})**\n$v = 3\\text{{ m/s}}$"
+        for letter in "ab"
+    )
+    out = checked_working(
+        f"{lead}\n\n{parts}", "Solve this", school=True, laid_out=False, decimal_comma=False
+    )
+
+    assert out.count("```answer") == 2 and "```" not in out.split("####")[0]

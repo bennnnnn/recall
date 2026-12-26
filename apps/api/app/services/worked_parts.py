@@ -331,7 +331,7 @@ def answers_in_sections(
     """A worksheet's answers, each question under its own label with its own givens. Each is
     headed by what it asks, never by the ``facts`` above them all."""
     return "\n\n---\n\n".join(
-        f"### {label} {_asked(question.removeprefix(facts).strip() or question)}\n\n{reply.strip()}"
+        f"### {label} {_asked(question.removeprefix(f'{facts} ') or question)}\n\n{reply.strip()}"
         for label, question, reply in zip(labels, questions, replies, strict=True)
     )
 

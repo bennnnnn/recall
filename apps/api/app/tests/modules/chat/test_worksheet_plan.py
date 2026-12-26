@@ -151,8 +151,7 @@ def test_numbered_parts_of_one_problem_keep_their_labels(style: str) -> None:
     plan = plan_turn(f"{_BALL}\n{_labelled(asks, style)}")
 
     assert plan.worksheet
-    # "then" is after the fall, which the facts above do not state.
-    assert plan.texts() == (f"{_BALL} {asks[0]}", f"{_BALL} {asks[1]}", asks[2])
+    assert plan.texts() == tuple(f"{_BALL} {ask}" for ask in asks)
     assert [part.label for part in plan.parts] == (
         ["i", "ii", "iii"] if style == "i." else ["1", "2", "3"]
     )
@@ -822,6 +821,10 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why do we calculate momentum?", True),
         ("Explain what makes a gas expand and the factors behind it.", True),
         ("Explain how we find its speed.", False),
+        ("Explain what momentum means. Be sure to state its value.", False),
+        ("Deduce its momentum. Explain your answer.", False),
+        ("Obtain its speed after 8 s. Explain your answer.", False),
+        ("Why does a gas cool and expand?", True),
         ("Describe its motion and determine its momentum.", False),
         ("Explain what momentum is. Write down its value.", False),
         ("Explain what speed is. Use it to find the time.", False),
@@ -881,6 +884,7 @@ def test_no_part_after_a_change_carries_the_problems_old_facts(
 @pytest.mark.parametrize(
     "order",
     [
+        f"{_BALL} Answer in Spanish.",
         "Answer in Spanish:",
         "Answer in Dutch please:",
         "Answer with emojis:",
@@ -890,8 +894,9 @@ def test_no_part_after_a_change_carries_the_problems_old_facts(
 async def test_an_order_above_a_problem_is_left_to_the_model(
     thread_sympy_executor: None, order: str
 ) -> None:
-    message = f"{order}\n{_BALL}\n1. Find the time to land.\n2. Find its speed when it lands."
-    assert plan_turn(message).context == order
+    facts = order if _BALL in order else f"{order}\n{_BALL}"
+    message = f"{facts}\n1. Find the time to land.\n2. Find its speed when it lands."
+    assert plan_turn(message).context == order.removeprefix(f"{_BALL} ")
     route = await route_case(Case("order", "physics", message, Expect(), ""))
     assert not route.instant and route.context.verified_subject.solved_questions == (0, 1)
 
@@ -936,9 +941,9 @@ def test_a_new_quantity_in_a_powered_unit_adds_to_the_facts() -> None:
 def test_a_changed_acceleration_drops_the_facts_however_it_is_written() -> None:
     plan = plan_turn(
         "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n1. How far does it go?\n"
-        "2. How far does it go at 5 m/s²?"
+        "2. Its acceleration is 5 m/s². How far does it go?"
     )
-    assert plan.texts()[1] == "How far does it go at 5 m/s²?"
+    assert plan.texts()[1] == "Its acceleration is 5 m/s². How far does it go?"
 
 
 @pytest.mark.parametrize("above", [True, False])
@@ -995,6 +1000,90 @@ async def test_a_value_ordered_beside_an_explanation_is_solved(
     )
     route = await route_case(Case("explain-and", "physics", message, Expect(), ""))
     assert route.context.verified_subject.solved_questions == (0, 1)
+
+
+_TOWER = "A ball is thrown down at 10 m/s from a 20 m tower."
+_DROP = "A ball is dropped from a height of 20 m."
+_ROLLS = "A 2 kg ball moves at 3 m/s."
+
+
+@pytest.mark.parametrize(
+    ("message", "answers"),
+    [
+        # Alone, part 2 was checked from rest as 9.90 m/s; the answer is 14.07 m/s.
+        (
+            f"{_TOWER}\n1. How long does it take to land?\n2. How fast is it moving after it falls 5 m?",
+            {0: "1.24 s"},
+        ),
+        (
+            f"1. {_TOWER} How long does it take to land?\n2. Its speed is 8 m/s. How fast is it moving after it falls 5 m?",
+            {0: "1.24 s"},
+        ),
+        (
+            f"{_ROLLS}\n1. Deduce its momentum. Explain your answer.\n2. Find its kinetic energy.",
+            {0: "6 kg", 1: "9 J"},
+        ),
+        (
+            f"{_DROP}\n1. Air resistance is negligible. Find the time to land.\n2. Find its speed when it lands.\n3. What is its speed if air resistance is neglected?",
+            {0: "2.02 s", 1: "19.81 m/s", 2: "19.81 m/s"},
+        ),
+        (
+            "A ball moves at 3 m/s.\n1. Find its momentum if its mass is 2 kg.\n2. Find its kinetic energy if its mass is 2 kg.",
+            {0: "6 kg", 1: "9 J"},
+        ),
+        (
+            "A ball is thrown horizontally at 5 m/s from a height of 20 m.\n1. How long does it take to land?\n2. How far does it travel horizontally while in the air?",
+            {0: "2.02 s", 1: "10.10 m"},
+        ),
+        (
+            "1. A car accelerates from rest at 2 m/s^2. How far does it go in 5 s?\n2. What is its speed when it has gone 100 m?",
+            {0: "25 m", 1: "20 m/s"},
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. What is its kinetic energy then?",
+            {0: "12 kg", 1: "24 J"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its momentum.\n2. Explain what momentum means. Be sure to state its value.",
+            {0: "6 kg", 1: "6 kg"},
+        ),
+        (
+            "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n1. How far does it go?\n2. Predict its speed after 8 s. Explain your answer.",
+            {0: "96 m", 1: "24 m/s"},
+        ),
+        (
+            "1. It takes a car 5 s to go 100 m. What is its speed?\n2. Solve 2x = 8.",
+            {0: "20 m/s", 1: "x = 4"},
+        ),
+        # Another case than the facts', which a solver would answer with the facts' own value.
+        (f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum when it stops?", {0: "6 kg"}),
+        (
+            f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum once it slows down?",
+            {0: "6 kg"},
+        ),
+        (
+            f"{_DROP}\n1. Find the time to land.\n2. What is its speed if it is thrown upwards?",
+            {0: "2.02 s"},
+        ),
+    ],
+)
+async def test_each_part_is_checked_with_its_own_facts_or_not_at_all(
+    thread_sympy_executor: None, message: str, answers: dict[int, str]
+) -> None:
+    block = (
+        await route_case(Case("facts", "physics", message, Expect(), ""))
+    ).context.verified_subject
+    checked = dict(zip(block.solved_questions, block.question_parts or (block,), strict=True))
+    assert checked.keys() == answers.keys()
+    assert all(checked[at].canonical_answer.startswith(value) for at, value in answers.items())
+
+
+def test_a_part_at_this_speed_keeps_the_facts() -> None:
+    car = "A car travels 300 km in 4 h."
+    plan = plan_turn(
+        f"{car}\n1. What is its speed?\n2. How far does it go in 5 hours at this speed?"
+    )
+    assert plan.texts()[1].startswith(car)
 
 
 async def test_a_value_asked_for_beside_a_why_is_solved(thread_sympy_executor: None) -> None:

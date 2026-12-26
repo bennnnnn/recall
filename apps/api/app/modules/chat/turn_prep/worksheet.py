@@ -39,6 +39,7 @@ from app.modules.chat.turn_prep.worksheet_order import (
 )
 from app.modules.chat.worked.worked_solution import MAX_PARTS
 from app.modules.turn_reading.coding import has_code_syntax
+from app.modules.turn_reading.question_kinds import VALUE_ORDERS
 from app.modules.turn_reading.question_outline import (
     MAX_QUESTIONS,
     OutlineItem,
@@ -70,23 +71,22 @@ _QUESTION_LINE = re.compile(r"^(?:which|what|who|whose|where|when|why)\b[^\n]*\Z
 _CALCULATES = re.compile(r"[=<>^+*/\u221a\u2192]|\d")
 _OF_IT = re.compile(r"\bof (?:it|them|that|this)\s*[.?!]?\s*\Z", re.IGNORECASE)
 _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
-# "What is its momentum at twice the speed?": the facts above are not its own, and a solver
-# given them would answer the first question again.
+# "What is its momentum at twice the speed?": the facts above are not its own.
+_SCALES = re.compile(
+    r"\b(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|times (?:the|as|its))\b", re.IGNORECASE
+)
+# "Its speed decreases.", "It comes to rest.": a statement that leaves the facts untrue.
 _CHANGES = re.compile(
-    # "How far does it go before it stops?" asks of the motion stated, up to its end.
-    r"\b(?!(?:before|until|till) (?:it|(?:the|this|that) \w+) (?:stops?|comes? to (?:rest|a stop))\b)"
-    r"(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|chang\w*|increas\w*|decreas\w*|reduc\w*|"
-    r"times (?:the|as|its)|"
-    # A condition of its own ("when it stops", "if it slows down"), but for a time the facts
-    # themselves reach: "after 3 s", "when it hits the ground".
-    # A question's own "When does it land?" and "while stopping" set no condition.
-    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:(?:do|does|did|will|is|was|would|can)\b|\w+ing\b|t\b|\d[\d.,]*\s*(?:s|secs?|seconds?|min\w*|h|hrs?|hours?|days?|weeks?|months?|years?)\b|(?:it|(?:the|this|that) \w+) "
-    r"(?:lands?|hits?|reach\w*|strikes?|falls?|touch\w*)\b))|"
-    # The state a change left: "What is its kinetic energy now?", "at that speed".
-    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b(?! rate\b)|"
-    r"then(?=\s*[.?!]*\s*\Z))",
+    rf"{_SCALES.pattern}|\b(?:chang\w*|increas\w*|decreas\w*|reduc\w*|slows|speeds up|"
+    r"rebounds|stops|"
+    r"comes to (?:rest|a stop))\b",
     re.IGNORECASE,
 )
+# "What is its speed if it falls from 45 m?", "… when it stops?": said inside the question.
+_CLAUSE = re.compile(r"\b(if|when|once|after)\b[^.?!]*(?:\.\d[^.?!]*)*", re.IGNORECASE)
+# "… if its mass is 2 kg?" adds a value; "… if 50% of it is removed?" gives none.
+_VALUE = re.compile(r"\d(?![\d.]*\s?%)")
+_NEGLECTS = re.compile(r"\b(?:neglect|ignor|negligib|disregard|no\b|without\b)", re.IGNORECASE)
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
 # mean of the following:"; never "the mean of each".
 _TOGETHER = re.compile(
@@ -172,6 +172,9 @@ class Worksheet:
     context: str = ""
     # The labels of the questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
+    # The questions read without the facts they stand under, by place. No solver is given one:
+    # alone, "How fast is it after it falls 5 m?" is another problem, and has another answer.
+    bare: frozenset[int] = frozenset()
 
 
 _WHOLE = Worksheet("", (), ())
@@ -241,10 +244,6 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
-_TIME = re.compile(
-    r"\b(?:after|at|in|for)(?: the first)? \d[\d.]*\s?(?:s|sec\w*|min\w*|h|hours?)\b",
-    re.IGNORECASE,
-)
 # "Neglect air resistance.", "Take g = 10 m/s².": how to work it, which leaves the facts true.
 _ASSUMES = re.compile(
     r"(?:please )?(?:neglect|ignore|disregard|(?:take|use|let|assume) (?:that )?(?:g\b|the acceleration "
@@ -260,10 +259,6 @@ def assumes(text: str) -> bool:
     return any(_ASSUMES.match(said) for said in SENTENCES.split(text)[:1])
 
 
-# "At this rate, how long will 600 km take?" holds the facts to a new amount.
-_AT_THIS_RATE = re.compile(r"\bat (?:this|that|the same) rate\b", re.IGNORECASE)
-
-
 def _restates(said: str, facts: str) -> bool:
     """``said`` gives a quantity ``facts`` already gave: "8 m/s" where it was 4 m/s."""
     given, now = (
@@ -274,13 +269,29 @@ def _restates(said: str, facts: str) -> bool:
     return any(unit in units and (n, unit) not in given for n, unit in now)
 
 
-def _alters(said: str, facts: str) -> bool:
-    """A question's own statement leaves ``facts`` out of date: it changes one, gives one
-    again, or says in words what happens then ("It comes to rest."), which no solver can
-    weigh. A new quantity ("Its mass is 3 kg") only adds to them."""
-    return bool(said) and (
-        not _DIGIT.search(said) or _CHANGES.search(said) is not None or _restates(said, facts)
-    )
+def _changes(said: Sequence[str], facts: str) -> bool:
+    """A statement leaves ``facts`` untrue: it says one changes, or gives one again."""
+    return any(_CHANGES.search(words) or _restates(words, facts) for words in said)
+
+
+def _asks_of_a_change(item: OutlineItem, facts: str) -> bool:
+    """What the question states before it last asks changes ``facts``, or it asks of another
+    case: at a multiple of a value, once the motion changed, or if something else were so. A
+    value it only asks about ("after it falls 5 m") changes none."""
+    sentences = _sentences(item)
+    while len(sentences) > 1 and not _asks(sentences[-1]):
+        sentences.pop()
+    asked = " ".join(sentences)
+    if _SCALES.search(asked) or _changes(_statements(sentences), facts):
+        return True
+    for clause in _CLAUSE.finditer(asked):
+        words = clause.group()
+        supposes = clause[1].lower() == "if" and not _NEGLECTS.search(words)
+        if _CHANGES.search(words) or (
+            supposes and (_restates(words, facts) or not _VALUE.search(words))
+        ):
+            return True
+    return False
 
 
 def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
@@ -298,34 +309,19 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     if setup[-1:] not in ".?!":
         setup = f"{setup.rstrip(' :;,')}."
     held: list[str] = []
+    bare: set[int] = set()
     changed = False
-    for item, question in zip(outline.items, questions, strict=True):
-        # "Take g = 10 m/s^2.": how to work it, and no fact that changes another.
-        # What is said after the last thing it asks changes only the questions below.
-        sentences = SENTENCES.split(item.text)
-        while len(sentences) > 1 and not _asks(sentences[-1]):
-            sentences.pop()
-        told_too = [said for said in sentences if not _ASSUMES.match(said)]
-        said = _facts(replace(item, text="\n".join(told_too)))
-        old = (
-            changed
-            or _alters(said, setup)
-            or (
-                not _AT_THIS_RATE.search(question)
-                and _restates(
-                    # "What is its speed after 4 s?" asks of a moment within the 8 s, and changes none.
-                    _TIME.sub("", " ".join(told_too)),
-                    setup,
-                )
-            )
-        )
-        old = old or _CHANGES.search(" ".join(told_too)) is not None
-        held.append(question if old else f"{setup} {question}")
-        # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
-        # are not all there is, and a solver given them alone would be sure of an old answer.
-        changed = changed or bool(said) or _goes_on_to_state(item)
+    for index, (item, question) in enumerate(zip(outline.items, questions, strict=True)):
+        if changed or _asks_of_a_change(item, setup):
+            bare.add(index)
+        held.append(question if index in bare else f"{setup} {question}")
+        # From "A 10 N force then acts." on, the facts above are not all there is, and a solver
+        # given them alone would be sure of an old answer.
+        said = _statements(_sentences(item))
+        changed = changed or _changes(said, setup) or _gives_a_quantity(said)
     working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
-    return Worksheet(setup, tuple(held), labels, f"{_told_how(outline.context)} {working}".strip())
+    context = f"{_told_how(outline.context)} {working}".strip()
+    return Worksheet(setup, tuple(held), labels, context, bare=frozenset(bare))
 
 
 # "Answer in Spanish:", "Do these on Mars, with no air:": an order on how to answer. It may
@@ -339,10 +335,14 @@ _ORDERS_HOW = re.compile(
 
 def _told_how(context: str) -> str:
     """The order above one problem's facts, which the server's own reply would not follow."""
-    first, *facts = SENTENCES.split(context.strip())
-    ordered = _ORDERS_HOW.match(first) is not None and SAYS_HOW.search(first) is not None
+    said = SENTENCES.split(context.strip())
     # "In 5 s it goes 20 m." states a quantity; "in 2 sentences" does not.
-    return collapse_ws(first) if facts and ordered and not _MEASURED.search(first) else ""
+    orders = (
+        collapse_ws(words)
+        for words in said
+        if _ORDERS_HOW.match(words) and SAYS_HOW.search(words) and not _MEASURED.search(words)
+    )
+    return " ".join(orders) if len(said) > 1 else ""
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
@@ -354,6 +354,7 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
     questions: list[str] = []
     labels: list[str] = []
     facts = ""
+    bare: set[int] = set()
     for before, item in zip((None, *outline.items), outline.items, strict=False):
         words = item.text
         if instruction and _asks(words) and _CALCULATES.search(words):
@@ -370,13 +371,17 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             # next; one that only uses an answer leaves them as they were.
             if not _USES_AN_ANSWER.search(item.text):
                 facts = _facts(item) or collapse_ws(words)
-        elif _CHANGES.search(words) or _alters(_facts(item), facts):
-            if _alters(_facts(item), facts):
+        elif not facts or _USES_AN_ANSWER.search(words) or _asks_of_a_change(item, facts):
+            if before is not None:  # "1. It takes a car 5 s …" leans on nothing above
+                bare.add(len(questions))
+            if _changes([_facts(item)], facts):
                 facts = ""  # "Its speed doubles.": nor are they the next question's
-        elif facts and not _USES_AN_ANSWER.search(words):
+        else:
             words = f"{facts} {words}"
             facts = f"{facts} {_facts(item)}".strip()
-        if _goes_on_to_state(item):
+        # "What is its momentum? It comes to rest.": nor after this one.
+        after = _statements(_sentences(item)[_asked_at(item) :])
+        if _changes(after, facts) or _gives_a_quantity(after):
             facts = ""
         questions.append(f"{conditions} {words}".strip())
         labels.append(item.label)
@@ -387,7 +392,7 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
     context = "" if instruction and said else collapse_ws(outline.context)
     if _asks_for_working(outline.after):
         context = f"{context} {collapse_ws(outline.after)}".strip()
-    return Worksheet("", tuple(questions), tuple(labels), context)
+    return Worksheet("", tuple(questions), tuple(labels), context, bare=frozenset(bare))
 
 
 def _asks_for_working(text: str) -> bool:
@@ -451,10 +456,9 @@ def _asks(text: str) -> bool:
 
 # The words school exercises open on, beside those the readers of requests know.
 _SCHOOL_ORDER = re.compile(
-    r"(?:state|name|list|define|describe|explain|differentiate|integrate|expand|factor|factori[sz]e|"
-    r"simplify|balance|convert|prove|show|sketch|draw|plot|graph|label|compare|contrast|discuss|"
-    r"outline|identify|classify|complete|translate|give|write|evaluate|compute|estimate|round|"
-    r"derive|verify|express|arrange|distinguish|suggest|justify|summari[sz]e)\b",
+    rf"(?:{VALUE_ORDERS}|define|describe|explain|prove|show|sketch|draw|plot|graph|label|compare|"
+    r"contrast|discuss|outline|classify|complete|translate|round|verify|arrange|distinguish|"
+    r"suggest|justify|summari[sz]e)\b",
     re.IGNORECASE,
 )
 
@@ -530,34 +534,34 @@ def _is_about(question: str, before: str) -> bool:
     )
 
 
+def _sentences(item: OutlineItem) -> list[str]:
+    # "Its speed doubles; what is its momentum?" states as "Its speed doubles." does.
+    return SENTENCES.split(re.sub(r";\s+", ". ", item.text))
+
+
+def _asked_at(item: OutlineItem) -> int:
+    """Where the question first asks, among its sentences."""
+    sentences = _sentences(item)
+    asked = (at for at, words in enumerate(sentences) if _asks(words) or _SCHOOL_ORDER.match(words))
+    return next(asked, len(sentences))
+
+
 def _facts(item: OutlineItem) -> str:
     """The question's statements, before anything it asks."""
-    stated: list[str] = []
-    # "Its speed doubles; what is its momentum?" states as "Its speed doubles." does.
-    for sentence in SENTENCES.split(re.sub(r";\s+", ". ", item.text)):
-        if _asks(sentence):
-            break
-        stated.append(sentence)
-    return collapse_ws(" ".join(stated))
+    return collapse_ws(" ".join(_sentences(item)[: _asked_at(item)]))
 
 
-def _goes_on_to_state(item: OutlineItem) -> bool:
-    """ "What is its momentum? It comes to rest.": said after what the question asks, it
-    changes the facts for the questions below, never for its own."""
-    asked = False
-    for sentence in SENTENCES.split(item.text):
-        if _asks(sentence):
-            asked = True
-        elif (
-            asked
-            # "(2 marks)", "Thanks!", "Keep it brief.", "Take g = 10 m/s^2."
-            and _WORDY.search(_LIST_NUMBER.sub("", sentence))
-            and not any(
-                said.match(sentence) for said in (_ASIDE, _CONDITION, _ORDERS_HOW, _ASSUMES)
-            )
-        ):
-            return True
-    return False
+def _statements(sentences: Sequence[str]) -> list[str]:
+    """The sentences that state something of the problem: none that asks, orders or assumes."""
+    return [
+        words
+        for words in sentences
+        if not (_asks(words) or _SCHOOL_ORDER.match(words) or _ASSUMES.match(words))
+    ]
+
+
+def _gives_a_quantity(said: Sequence[str]) -> bool:
+    return any(_QUANTITY.search(_LIST_NUMBER.sub(" ", words)) for words in said)
 
 
 def _answer_choices(text: str, outline: QuestionOutline) -> bool:

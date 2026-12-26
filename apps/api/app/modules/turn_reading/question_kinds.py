@@ -15,6 +15,7 @@ import re
 
 from app.modules.turn_reading.coding import has_code_syntax
 from app.modules.turn_reading.conversation import is_social_opener
+from app.services.law_binding.ask import ASK_VERBS, FIND_VERBS, HOW_MUCH
 
 # The asker: "I", "my", "me". Not "(i)", a part's label, a book's "we observe", or the
 # "I" of World War I, Charles I or a grammar exercise's example sentence.
@@ -225,33 +226,26 @@ _IN_WORDS = re.compile(
     r"(?:(?P<order>explain|describe|discuss)|why|what is meant by|what does .{1,40} mean)\b",
     re.IGNORECASE,
 )
-# The orders that ask for a value, and the words that ask for one by name. "Expand" and
-# "balance" are what a gas and a force do as well, and count only where an order opens.
-_WORK_OUT = (
-    r"find|solve|calculate|work out|compute|determine|evaluate|estimate|approximate|simplify|"
-    r"factor(?:i[sz]e)?|differentiate|integrate"
+# The orders a school question gives for a value or an expression, beside ``FIND_VERBS``.
+VALUE_ORDERS = (
+    r"solve|simplify|factor(?:i[sz]e)?|expand|differentiate|integrate|balance|convert|approximate|"
+    r"deduce|predict|obtain|derive|express|state|give|write|list|name|identify"
 )
-_HOW_MUCH = r"how (?:long|far|fast|high|deep|much|many|tall|big)"
 # "Explain how far it goes in 4 s", "Explain how to solve 2x + 1 = 7": words that hold a value.
-_WORKS_ONE_OUT = re.compile(
-    rf"=|\b(?:{_HOW_MUCH}|steps?|(?:and|then|also|you|we|to)\s+(?:{_WORK_OUT}))\b|"
-    rf"[,;:]\s+(?:{_WORK_OUT})\b",
-    re.IGNORECASE,
-)
-# "Why does it slow down, and what is its deceleration?": a value beside the words.
+_WORKS_ONE_OUT = re.compile(rf"=|\b(?:{HOW_MUCH}|{FIND_VERBS}|solve|steps?)\b", re.IGNORECASE)
+# "Why does it slow down, and what is its deceleration?": a value beside the words; never
+# "Why does a gas cool and expand?".
 _AND_A_VALUE = re.compile(
     r"(?:\band|[,;])\s+(?:then |also )?(?:what(?: is| are| was|['\u2019]s) (?:its|the|their)|"
-    rf"{_HOW_MUCH}|{_WORK_OUT}|give|state)\b",
+    rf"{HOW_MUCH}|{FIND_VERBS}|(?:{VALUE_ORDERS}) (?:its|the|their|it))\b",
     re.IGNORECASE,
 )
-
-
 # "which" and the orders ask only where a sentence or an order opens: never "A ball, which has
 # a mass of 2 kg," or "in its solid state".
 _ASKS_A_VALUE = re.compile(
-    rf"\?|\b(?:what|{_HOW_MUCH})\b|"
+    rf"\?|{ASK_VERBS.pattern}|"
     r"(?:^\s*|[.?!:;]\s+|,\s+(?!which\b)|\b(?:and|then|please|also|you|to|me)\s+)"
-    rf"(?:which|{_WORK_OUT}|expand|balance|convert|state|give|tell|write|list|name)\b",
+    rf"(?:which|tell|{VALUE_ORDERS})\b",
     re.IGNORECASE,
 )
 
@@ -271,8 +265,8 @@ def asks_in_words(text: str) -> bool:
     """The question is answered in words alone, whatever values its facts hold: "Find its
     momentum. Explain your working." and "Is 7 prime? Why?" ask for a value first."""
     *before, last = _SENTENCE_END.split(text.strip())
-    # "Use it to find the speed." asks for a value.
-    while before and _HOW_TO_SAY.match(last) and not _WORKS_ONE_OUT.search(last):
+    # "Use it to find the speed.", "Be sure to state its value." ask for a value.
+    while before and _HOW_TO_SAY.match(last) and not _ASKS_A_VALUE.search(last, 1):
         last = before.pop()
     words = _IN_WORDS.search(last)
     if words is None or _AND_A_VALUE.search(last, words.end()):

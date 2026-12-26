@@ -295,11 +295,10 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         # "When does it reach its highest point?" is about the facts, read by a solver or not.
         # Under facts no subject reads, one that names something they never do ("Who wrote
         # Hamlet?" under a shop's prices).
-        elsewhere = (
+        elsewhere = not leans_on_before(bare) and (
             names_beyond(sheet.setup, bare) and not topic_words(bare) & topic_words(sheet.setup)
             if problem.setup is None
-            else not leans_on_before(bare)
-            and not assumes(bare)
+            else not assumes(bare)
             and not problem.carries(Clause(bare, Cut.SENTENCE, topic_words(bare)))
         )
         if alone in _APP_KINDS or asks_about_a_place(bare) or elsewhere:
@@ -314,8 +313,8 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         questions.append(question)
     kinds = [
         # "Explain what momentum means.": words, with any values its facts hold.
-        "ask" if kind == "solve" and asks_in_words(question) else kind
-        for question in questions
+        "ask" if kind == "solve" and (index in sheet.bare or asks_in_words(question)) else kind
+        for index, question in enumerate(questions)
         for kind in (part_kind(question, chemistry_enabled=chemistry_enabled),)
     ]
     if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
