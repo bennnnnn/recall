@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import Symbol, latex, oo, simplify, solve
+from sympy import Float, N, Rational, Symbol, latex, oo, simplify, solve
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
@@ -19,6 +19,7 @@ from app.modules.math.solve.declines import declines
 from app.modules.math.solve.equation_conditions import (
     _parameter_solution_conditions,
     original_domain_conditions,
+    where_defined,
 )
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import (
@@ -40,24 +41,46 @@ from app.modules.math.solve.root_latex import (
 )
 
 
-def _worked_isolation_steps(lhs: Any, rhs: Any, variable: str) -> list[str]:
+def _worked_isolation_steps(
+    lhs: Any, rhs: Any, variable: str, domain_conditions: list[str]
+) -> list[str]:
     """String form of the structured equation trace for the verified-math hint."""
-    from app.modules.math.solve.key_steps import equation_key_steps, stringify_key_steps
+    from app.modules.math.solve.key_steps import (
+        equation_key_steps,
+        stringify_key_steps,
+    )
 
-    return stringify_key_steps(equation_key_steps(lhs, rhs, variable))
+    key_steps = equation_key_steps(lhs, rhs, variable)
+    return stringify_key_steps(where_defined(key_steps) if domain_conditions else key_steps)
 
 
-def _classify_no_solution(lhs: Any, rhs: Any) -> Literal["none", "infinite"]:
-    """solve() returning [] is ambiguous: it means either a genuine
-    contradiction (e.g. "0 = 1") or a tautology true for every value (e.g.
-    "x = x", "2x + 4 = 2(x + 2)") — infinitely many solutions. Distinguish
-    by checking whether lhs - rhs simplifies to the identically-zero
-    expression. Anything not provably zero (including indeterminate cases
-    with free symbols outside the solved-for variables) defaults to "none",
-    matching the historical (ambiguous) behavior rather than over-claiming
-    infinite solutions."""
-    diff_expr = simplify(lhs - rhs)
-    return "infinite" if diff_expr.is_zero else "none"
+# Values no homework equation has as a lone root: one that holds here holds over a stretch.
+_SAMPLES = tuple(Rational(n, 97) for n in (-431, -137, -53, 29, 71, 163, 389))
+
+
+def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["none", "infinite"]:
+    """What ``solve()`` returning no root means: a contradiction ("0 = 1") or an identity
+    ("2x + 4 = 2(x + 2)"). Raises when neither is proven, so nothing is claimed: ``sqrt(x^2) = x``
+    holds for every x >= 0 and got "no solution", ``log(x) = log(x)`` for x > 0 alone and got
+    "all real numbers" (review of #3257, 2026-12-26)."""
+    difference = simplify(lhs - rhs)
+    if difference.is_zero:
+        if written_domain_rules(data.lhs, data.rhs, data.variables):
+            raise SolveServiceError("True only where its roots and logarithms are defined")
+        return "infinite"
+    if any(_holds_at(difference, value) for value in _SAMPLES):
+        raise SolveServiceError("True for some values, which no root was found for")
+    return "none"
+
+
+@declines(False)
+def _holds_at(difference: Any, value: Any) -> bool:
+    """``difference`` is zero with every letter in it at ``value``, each a little apart."""
+    letters = sorted(difference.free_symbols, key=str)
+    if not letters:
+        return False
+    at = {letter: value + Rational(k, 89) for k, letter in enumerate(letters)}
+    return bool(abs(N(difference.subs(at), 30)) < Float("1e-20"))
 
 
 def _reject_high_degree(lhs: Any, rhs: Any, variables: list[str]) -> None:
@@ -181,9 +204,9 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     # Include verified intermediate isolation steps for the common single-
     # variable forms so the model copies them instead of inventing wrong ones.
     if len(data.variables) == 1:
-        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0]))
+        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0], domain_conditions))
 
-    solution_kind = _concluded(steps, solutions_latex, rejected, lhs, rhs)
+    solution_kind = _concluded(steps, solutions_latex, rejected, lhs, rhs, data, domain_conditions)
     return MathSolveResult(
         solutions_latex=solutions_latex,
         canonical_solutions_latex=canonical_solutions_latex,
@@ -228,7 +251,13 @@ def _root_aggregates(data: EquationInput, lhs: Any, rhs: Any, values: list[Any])
 
 
 def _concluded(
-    steps: list[str], solutions_latex: list[str], rejected: list[RejectedRoot], lhs: Any, rhs: Any
+    steps: list[str],
+    solutions_latex: list[str],
+    rejected: list[RejectedRoot],
+    lhs: Any,
+    rhs: Any,
+    data: EquationInput,
+    domain_conditions: list[str],
 ) -> Literal["finite", "none", "infinite"]:
     """The roots rejected (each one the trace did not check itself), then what the solve
     concludes, written into ``steps``."""
@@ -243,9 +272,10 @@ def _concluded(
     if rejected:
         steps.append("No real solution: every root SymPy found is rejected above.")
         return "none"
-    kind = _classify_no_solution(lhs, rhs)
+    kind = _classify_no_solution(data, lhs, rhs)
     if kind == "infinite":
-        steps.append("Infinitely many solutions (equation is an identity, true for all values).")
+        where = "wherever both sides are defined" if domain_conditions else "for all values"
+        steps.append(f"Infinitely many solutions (equation is an identity, true {where}).")
     else:
         steps.append("No solutions found (equation is a contradiction).")
     return kind

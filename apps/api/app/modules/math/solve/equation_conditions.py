@@ -4,6 +4,7 @@ linear solve divides by a parameter."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from sympy import Eq, latex, simplify, solve, together
@@ -91,3 +92,14 @@ def _parameter_solution_conditions(
         elif not collapsed.free_symbols:
             cases.append(rf"{latex(parameter)} = {latex(zero_value)}:\; \text{{no solution}}")
     return conditions, cases
+
+
+def where_defined(key_steps: list[Any]) -> list[Any]:
+    """The working of an equation that leaves values out: ``x/x + x = x + 1`` is true for every
+    value but 0, which its card leaves out."""
+    return [
+        replace(step, label="True wherever both sides are defined")
+        if step.label.startswith("True for every value")
+        else step
+        for step in key_steps
+    ]

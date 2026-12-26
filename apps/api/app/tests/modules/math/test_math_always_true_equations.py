@@ -30,7 +30,7 @@ from app.modules.math.tools.extract import extract_math_intent
             "x",
             [
                 ("Expand", "x^{2} + 2 x + 1 = x^{2} + 2 x + 1"),
-                ("Subtract", ""),
+                ("Subtract", "= x^{2} + 2 x + 1 - \\left(x^{2} + 2 x\\right)"),
                 ("True for every value of $x$", "1 = 1"),
             ],
         ),
@@ -69,3 +69,39 @@ def test_a_value_the_equation_leaves_out_is_not_called_true() -> None:
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and r"x \ne 0" in (block.canonical_answer or "")
     assert block.key_steps[-1].label == "True wherever both sides are defined"
+    # What the model reads says the same.
+    assert "True wherever both sides are defined" in block.text
+    assert "every value" not in block.text and "all values" not in block.text
+
+
+@pytest.mark.parametrize(
+    "equation",
+    [
+        # True for some values only: neither "no solution" nor "all real numbers".
+        "sqrt(x^2) = x",
+        "ln(e^x) = x",
+        "log(x^2) = 2log(x)",
+        "log(x) = log(x)",
+        "sqrt(x+1) = sqrt(x+1)",
+        "(sqrt(x))^2 = x",
+        "e^(ln(x)) = x",
+    ],
+)
+@pytest.mark.parametrize("ask", ["", "Solve "])
+def test_a_verdict_nothing_proves_is_not_given(ask: str, equation: str) -> None:
+    """Late review of #3257, 2026-12-26."""
+    intent = extract_math_intent(ask + equation)
+    block = intent and _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert not block or "no solution" not in (block.canonical_answer or "")
+    assert not block or "all real numbers" not in (block.canonical_answer or "")
+
+
+@pytest.mark.parametrize(
+    "equation",
+    ["sqrt(x) = -1", "2^x = 0", "1/x = 0", "x^2/x = 0", "|x| = -2", "x + 1 = x", "sin(x) = 2"],
+)
+def test_a_contradiction_keeps_its_verdict(equation: str) -> None:
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and "no" in (block.canonical_answer or "")
