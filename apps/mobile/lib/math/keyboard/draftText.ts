@@ -278,6 +278,7 @@ export function spacedDraftMath(latex: string, { termBefore = false, tight = fal
 
 /** Whether a term (a fraction, a root, a script) ends just before `at` in the draft. */
 export function draftTermBefore(input: string, at: number): boolean {
-  const last = [...input.slice(0, at).trimEnd().matchAll(DRAFT_TOKEN)].at(-1)?.[0];
+  // The end alone: a long sum asks this at every operation, and no command is that long.
+  const last = [...input.slice(Math.max(0, at - 64), at).trimEnd().matchAll(DRAFT_TOKEN)].at(-1)?.[0];
   return last !== undefined && last !== "$" && !draftToken(last).operator && !OPENS_TERM.has(last);
 }

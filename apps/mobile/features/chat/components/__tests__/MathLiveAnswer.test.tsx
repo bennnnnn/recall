@@ -1,7 +1,8 @@
 import { Dimensions, StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
-import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import { mathHeight } from "@/components/rich/MathText";
+import { MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
 
 // Each mount of the answer's scroll, so a test sees it start again for each new answer.
 const mockScrollMounts: number[] = [];
@@ -108,6 +109,11 @@ describe("MathLiveAnswer", () => {
     // A larger system text size grows a stacked fraction past the row: the smaller size.
     atTextSize(1.3);
     expect(await sizeOf("$1\\div 3$")).toBe(20);
+    // At twice the size even that is cut: the fraction is drawn as large as the row holds.
+    atTextSize(2);
+    const doubled = await sizeOf("$1\\div 3$");
+    expect(mathHeight("= \\frac{1}{3}", doubled) * 2).toBeLessThanOrEqual(MATH_LIVE_ANSWER_HEIGHT + 2);
+    expect(doubled).toBeGreaterThan(10);
   });
 
   it("writes out the branches of a ± draft that fits its row", async () => {
