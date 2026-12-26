@@ -34,6 +34,12 @@ const BRANCH_SIZE = 20;
 const fitsRow = (latex: string, size: number, fontScale: number): boolean =>
   mathHeight(latex, size) * fontScale <= MATH_LIVE_ANSWER_HEIGHT;
 
+/** `size`, or the smaller one at which the system text size leaves `latex` inside the row. */
+function sizeInRow(latex: string, size: number, fontScale: number): number {
+  if (size > BRANCH_SIZE || fitsRow(latex, size, fontScale)) return size;
+  return (size * MATH_LIVE_ANSWER_HEIGHT) / (mathHeight(latex, size) * fontScale);
+}
+
 /** A value at the answer's size that the system text size grows past the row it fits at 1×. */
 function grownPastRow(latex: string, fontScale: number): boolean {
   const height = mathHeight(latex, ANSWER_SIZE);
@@ -153,7 +159,7 @@ function LiveAnswerRow(props: LiveAnswerProps) {
         {latex ? (
           <AccessibleElementChildren>
             <AnswerScroll key={latex}>
-              <MathText latex={latex} textColor={color} fontSize={size} />
+              <MathText latex={latex} textColor={color} fontSize={sizeInRow(latex, size, fontScale)} />
             </AnswerScroll>
           </AccessibleElementChildren>
         ) : null}
