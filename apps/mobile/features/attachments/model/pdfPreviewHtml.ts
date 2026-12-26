@@ -90,11 +90,81 @@ const PAGE_SCRIPT = `(function () {
     var frame = 0;
     var timer = 0;
     pages.style.position = 'relative';
+    // Zoomed in, a page's own pixels are stretched. The part on screen is drawn again over it,
+    // one pixel per screen pixel, once the pinch or pan settles: about a screenful of pixels at
+    // any zoom, where the whole page would need sixteen times its own at 4x.
+    var view = window.visualViewport;
+    var settle = 0;
+    function drop(part) {
+      if (part.task) part.task.cancel();
+      part.canvas.width = part.canvas.height = 0;
+      part.canvas.remove();
+    }
+    function unsharpen(item) {
+      if (item.sharp) drop(item.sharp);
+      if (item.next) drop(item.next);
+      item.sharp = item.next = null;
+    }
+    function sharpen(item) {
+      var box = item.canvas.getBoundingClientRect();
+      var left = Math.max(box.left, view.offsetLeft);
+      var top = Math.max(box.top, view.offsetTop);
+      var width = Math.min(box.right, view.offsetLeft + view.width) - left;
+      var height = Math.min(box.bottom, view.offsetTop + view.height) - top;
+      if (width < 1 || height < 1) return unsharpen(item);
+      var density = Math.min((window.devicePixelRatio || 1) * view.scale, Math.sqrt(6000000 / (width * height)));
+      var x = left - box.left;
+      var y = top - box.top;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(width * density);
+      canvas.height = Math.ceil(height * density);
+      canvas.style.position = 'absolute';
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      canvas.style.left = (item.canvas.offsetLeft + x) + 'px';
+      canvas.style.top = (item.canvas.offsetTop + y) + 'px';
+      if (item.next) drop(item.next);
+      var part = item.next = { canvas: canvas, y: y };
+      part.task = item.page.render({
+        canvasContext: canvas.getContext('2d'),
+        viewport: item.page.getViewport({
+          scale: fit(item.page) * density, offsetX: -x * density, offsetY: -y * density,
+        }),
+      });
+      // The last sharp part stays until this one is drawn: nothing blanks in between.
+      part.task.promise.then(function () {
+        if (item.next !== part) return;
+        pages.appendChild(canvas);
+        if (item.sharp) drop(item.sharp);
+        item.sharp = part;
+        item.next = null;
+      }, function () {
+        // Cancelled, or it cannot be drawn: the page below still shows.
+        if (item.next === part) { drop(part); item.next = null; }
+      });
+    }
+    function sharpenAll() {
+      settle = 0;
+      live.forEach(function (item) {
+        if (!item.canvas || item.broken) return;
+        if (view.scale > 1.05) sharpen(item);
+        else unsharpen(item);
+      });
+    }
+    function settling() {
+      clearTimeout(settle);
+      settle = setTimeout(sharpenAll, 180);
+    }
+    if (view) {
+      view.addEventListener('resize', settling);
+      view.addEventListener('scroll', settling);
+    }
     // The document and page 1 were read before any page is laid out: a later page that pdf.js
     // cannot get or draw keeps its place as a blank sheet, and the others still draw.
     function broken(n, item) {
       if (live.get(n) !== item || item.broken) return;
       if (item.task) item.task.cancel();
+      unsharpen(item);
       if (item.canvas) {
         item.canvas.width = item.canvas.height = 0;
         item.canvas.remove();
@@ -147,6 +217,8 @@ const PAGE_SCRIPT = `(function () {
         }
       }
       item.canvas.style.top = top + 'px';
+      if (item.sharp) item.sharp.canvas.style.top = (top + item.sharp.y) + 'px';
+      if (item.next) item.next.canvas.style.top = (top + item.next.y) + 'px';
     }
     function layout() {
       frame = 0;
@@ -173,6 +245,7 @@ const PAGE_SCRIPT = `(function () {
         if (keep.has(n)) return;
         live.delete(n);
         if (item.task) item.task.cancel();
+        unsharpen(item);
         if (item.page) item.page.cleanup();
         // Scrolled back, a broken page is tried again.
         if (item.broken) return item.broken.remove();
@@ -183,6 +256,7 @@ const PAGE_SCRIPT = `(function () {
     }
     window.addEventListener('scroll', function () {
       if (restore) return;
+      if (view && view.scale > 1.05) settling();
       schedule();
       if (!timer) timer = setTimeout(function () {
         timer = 0;

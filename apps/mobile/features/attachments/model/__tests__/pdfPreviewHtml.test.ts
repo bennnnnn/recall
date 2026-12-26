@@ -333,3 +333,110 @@ it("keeps a 500-page PDF's canvases around the reader and reports the page scrol
   timers.splice(0).forEach((timer) => timer());
   expect(posted).toHaveBeenLastCalledWith("page:451:0");
 });
+
+// Zoomed in, the page's own pixels were stretched and the text blurred.
+it("draws the part on screen again at the zoomed size, and drops it when zoomed out", async () => {
+  const html = buildPdfPreviewHtml(3, theme, SOURCES);
+  const start = html.lastIndexOf("<script>") + "<script>".length;
+  const body = html.slice(start, html.indexOf("</script>", start));
+  type Canvas = {
+    width: number; height: number; offsetLeft: number; offsetTop: number;
+    style: Record<string, string>; remove: () => void;
+  };
+  const shown: Canvas[] = [];
+  const pages = { style: { height: "" }, appendChild: (node: Canvas) => shown.push(node) };
+  const frames: (() => void)[] = [];
+  const timers = new Map<number, () => void>();
+  let timerId = 0;
+  const view = {
+    scale: 1, offsetLeft: 0, offsetTop: 0, width: 416, height: 800,
+    listeners: {} as Record<string, () => void>,
+    addEventListener: (type: string, listener: () => void) => { view.listeners[type] = listener; },
+  };
+  const viewport = {
+    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollX: 0, scrollY: 0, devicePixelRatio: 3,
+    visualViewport: view, addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
+    scrollTo: jest.fn(), receivePdf: jest.fn(),
+  };
+  const drawn: { done: () => void; cancel: jest.Mock }[] = [];
+  const render = jest.fn(() => {
+    let done = () => {};
+    const promise = new Promise<void>((resolve) => { done = resolve; });
+    const task = { promise, cancel: jest.fn(), done };
+    drawn.push(task);
+    return task;
+  });
+  const sandbox = {
+    window: viewport,
+    document: {
+      documentElement: { style: {} }, getElementById: () => pages,
+      createElement: () => {
+        const node: Canvas & Record<string, unknown> = {
+          width: 0, height: 0, offsetLeft: 8, offsetTop: 0, style: {}, getContext: jest.fn(),
+          remove: () => { if (shown.includes(node)) shown.splice(shown.indexOf(node), 1); },
+          getBoundingClientRect: () => ({ left: 8, top: 0, right: 408, bottom: 600 }),
+        };
+        return node;
+      },
+    },
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+        render, cleanup: jest.fn(),
+      }),
+    }) }) },
+    requestAnimationFrame: (f: () => void) => frames.push(f),
+    setTimeout: (f: () => void) => { timers.set(++timerId, f); return timerId; },
+    clearTimeout: (id: number) => timers.delete(id),
+  };
+  new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
+  const flush = async () => {
+    for (let round = 0; round < 4; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      frames.splice(0).forEach((frame) => frame());
+    }
+  };
+  const settle = async () => {
+    const due = [...timers.values()];
+    timers.clear();
+    due.forEach((timer) => timer());
+    await flush();
+  };
+  viewport.receivePdf(0, "QUJD", null);
+  await flush();
+  expect(shown).toHaveLength(1);
+
+  // A pinch reports many sizes: one drawing, once it settles.
+  Object.assign(view, { scale: 4, offsetLeft: 100, offsetTop: 200, width: 104, height: 200 });
+  for (let i = 0; i < 5; i += 1) view.listeners.resize();
+  expect(render).toHaveBeenCalledTimes(1);
+  await settle();
+  expect(render).toHaveBeenCalledTimes(2);
+  expect(shown).toHaveLength(1); // The page still shows; nothing blanks while this draws.
+  drawn[1].done();
+  await flush();
+  expect(shown).toHaveLength(2);
+  // Twelve pixels per page pixel: a phone's three, four times over.
+  expect(shown[1]).toMatchObject({ width: 104 * 12, height: 200 * 12 });
+  expect(shown[1].style).toMatchObject({ left: "100px", top: "200px", width: "104px" });
+
+  // Panned twice in a row: the first drawing is cancelled, and the old part stays until the new.
+  view.offsetTop = 260;
+  view.listeners.scroll();
+  await settle();
+  view.offsetTop = 300;
+  view.listeners.scroll();
+  await settle();
+  expect(drawn[2].cancel).toHaveBeenCalled();
+  expect(shown).toHaveLength(2);
+  drawn[3].done();
+  await flush();
+  expect(shown).toHaveLength(2);
+  expect(shown[1].style.top).toBe("300px");
+
+  Object.assign(view, { scale: 1, offsetLeft: 0, offsetTop: 0, width: 416, height: 800 });
+  view.listeners.resize();
+  await settle();
+  expect(shown).toHaveLength(1);
+});
