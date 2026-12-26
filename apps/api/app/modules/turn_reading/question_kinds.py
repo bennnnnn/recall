@@ -268,12 +268,19 @@ def asks_in_words(text: str) -> bool:
     # "Use it to find the speed.", "Be sure to state its value." ask for a value.
     while before and _HOW_TO_SAY.match(last) and not _ASKS_A_VALUE.search(last, 1):
         last = before.pop()
-    words = _IN_WORDS.search(last)
-    if words is None or _AND_A_VALUE.search(last, words.end()):
+    return _explains(last) and all(
+        _explains(said) or _ASKS_A_VALUE.search(said) is None for said in before
+    )
+
+
+def _explains(sentence: str) -> bool:
+    """The sentence asks for words and for no value: "Explain what its momentum means."."""
+    words = _IN_WORDS.search(sentence)
+    if words is None or _AND_A_VALUE.search(sentence, words.end()):
         return False
-    if words["order"] and _WORKS_ONE_OUT.search(last, words.end()):
+    if words["order"] and _WORKS_ONE_OUT.search(sentence, words.end()):
         return False
-    return not any(map(_ASKS_A_VALUE.search, (*before, last[: words.start() + 1])))
+    return _ASKS_A_VALUE.search(sentence[: words.start() + 1]) is None
 
 
 def asks_reasoning(text: str) -> bool:

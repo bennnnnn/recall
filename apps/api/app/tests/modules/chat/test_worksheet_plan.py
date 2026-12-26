@@ -821,6 +821,8 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why do we calculate momentum?", True),
         ("Explain what makes a gas expand and the factors behind it.", True),
         ("Explain how we find its speed.", False),
+        ("Explain what its momentum means. Why does it have momentum?", True),
+        ("Explain momentum and find its value. Why does it have momentum?", False),
         ("Explain what momentum means. Be sure to state its value.", False),
         ("Deduce its momentum. Explain your answer.", False),
         ("Obtain its speed after 8 s. Explain your answer.", False),
@@ -889,6 +891,7 @@ def test_no_part_after_a_change_carries_the_problems_old_facts(
         "Answer in Dutch please:",
         "Answer with emojis:",
         "Answer in Spanish in 2 sentences:",
+        f"Answer in Spanish: {_BALL}",
     ],
 )
 async def test_an_order_above_a_problem_is_left_to_the_model(
@@ -896,20 +899,20 @@ async def test_an_order_above_a_problem_is_left_to_the_model(
 ) -> None:
     facts = order if _BALL in order else f"{order}\n{_BALL}"
     message = f"{facts}\n1. Find the time to land.\n2. Find its speed when it lands."
-    assert plan_turn(message).context == order.removeprefix(f"{_BALL} ")
+    assert plan_turn(message).context == order.replace(_BALL, "").strip()
     route = await route_case(Case("order", "physics", message, Expect(), ""))
     assert not route.instant and route.context.verified_subject.solved_questions == (0, 1)
 
 
 @pytest.mark.parametrize(
-    ("condition", "time"),
+    ("condition", "answers"),
     [
-        ("Do these on Mars, with no air:", "3.28"),
-        ("Use the gravity on the Moon for this one.", "4.97"),
+        ("Do these on Mars, with no air:", ["3.28 s", "12.18 m/s"]),
+        ("Use the gravity on the Moon for this one.", ["4.97 s", "8.05 m/s"]),
     ],
 )
 async def test_a_condition_worded_like_an_order_reaches_the_solvers(
-    thread_sympy_executor: None, condition: str, time: str
+    thread_sympy_executor: None, condition: str, answers: list[str]
 ) -> None:
     """Both parts were checked with the Earth's gravity."""
     message = (
@@ -917,8 +920,9 @@ async def test_a_condition_worded_like_an_order_reaches_the_solvers(
         "2. What is its speed when it lands?"
     )
     route = await route_case(Case("mars", "physics", message, Expect(), ""))
-    parts = route.context.verified_subject.question_parts
-    assert len(parts) == 2 and time in parts[0].canonical_answer
+    block = route.context.verified_subject
+    assert block.solved_questions == (0, 1)
+    assert [part.canonical_answer for part in block.question_parts] == answers
 
 
 def test_an_assumed_acceleration_is_no_second_speed() -> None:
@@ -1054,6 +1058,26 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
         (
             "1. It takes a car 5 s to go 100 m. What is its speed?\n2. Solve 2x = 8.",
             {0: "20 m/s", 1: "x = 4"},
+        ),
+        # A value of g said in one question holds for the next: with the Earth's, 19.81 m/s.
+        (
+            f"{_DROP}\n1. Take g = 1.6 m/s^2 throughout. Find the time to land.\n"
+            "2. Find the final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"1. {_DROP} Find the time to land. Take g = 1.6 m/s^2.\n2. Find its final speed.",
+            {0: "5 s", 1: "8 m/s"},
+        ),
+        (
+            f"{_DROP}\n1. Take g = 10 m/s^2. Find the time to land.\n"
+            "2. Take g = 1.6 m/s^2. Find the final speed.",
+            {0: "2 s", 1: "8 m/s"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n"
+            "2. Explain what its momentum means. Why does it have momentum?",
+            {0: "9 J"},
         ),
         # Another case than the facts', which a solver would answer with the facts' own value.
         (f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum when it stops?", {0: "6 kg"}),
@@ -1221,7 +1245,7 @@ def test_an_assumption_leaves_the_facts_true(assumed: str) -> None:
     plan = plan_turn(f"{ball}\n1. {assumed} Find the time to land.\n2. Find the final speed.")
     assert plan.texts() == (
         f"{ball} {assumed} Find the time to land.",
-        f"{ball} Find the final speed.",
+        f"{ball} {assumed + ' ' if 'g =' in assumed else ''}Find the final speed.",
     )
 
 

@@ -175,6 +175,8 @@ class Worksheet:
     # The questions read without the facts they stand under, by place. No solver is given one:
     # alone, "How fast is it after it falls 5 m?" is another problem, and has another answer.
     bare: frozenset[int] = frozenset()
+    # One problem's questions as they were written, without what each was given.
+    own: tuple[str, ...] = ()
 
 
 _WHOLE = Worksheet("", (), ())
@@ -311,17 +313,22 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     held: list[str] = []
     bare: set[int] = set()
     changed = False
+    assumed = ""
     for index, (item, question) in enumerate(zip(outline.items, questions, strict=True)):
+        own = _assumed_value(item)
         if changed or _asks_of_a_change(item, setup):
             bare.add(index)
-        held.append(question if index in bare else f"{setup} {question}")
+            held.append(question)
+        else:
+            held.append(" ".join(filter(None, (setup, "" if own else assumed, question))))
+        assumed = own or assumed
         # From "A 10 N force then acts." on, the facts above are not all there is, and a solver
         # given them alone would be sure of an old answer.
         said = _statements(_sentences(item))
         changed = changed or _changes(said, setup) or _gives_a_quantity(said)
     working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
     context = f"{_told_how(outline.context)} {working}".strip()
-    return Worksheet(setup, tuple(held), labels, context, bare=frozenset(bare))
+    return Worksheet(setup, tuple(held), labels, context, bare=frozenset(bare), own=questions)
 
 
 # "Answer in Spanish:", "Do these on Mars, with no air:": an order on how to answer. It may
@@ -335,7 +342,8 @@ _ORDERS_HOW = re.compile(
 
 def _told_how(context: str) -> str:
     """The order above one problem's facts, which the server's own reply would not follow."""
-    said = SENTENCES.split(context.strip())
+    # "Answer in Spanish: A 2 kg ball …": the order ends at its colon.
+    said = re.split(r"(?<=[.?!:])\s+|\n+", context.strip())
     # "In 5 s it goes 20 m." states a quantity; "in 2 sentences" does not.
     orders = (
         collapse_ws(words)
@@ -383,6 +391,8 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
         after = _statements(_sentences(item)[_asked_at(item) :])
         if _changes(after, facts) or _gives_a_quantity(after):
             facts = ""
+        elif facts and (assumed := _assumed_value(item)) not in facts:
+            facts = f"{facts} {assumed}"
         questions.append(f"{conditions} {words}".strip())
         labels.append(item.label)
     if len(questions) < 2 or not _all_ask(questions, chemistry_enabled=chemistry_enabled):
@@ -558,6 +568,12 @@ def _statements(sentences: Sequence[str]) -> list[str]:
         for words in sentences
         if not (_asks(words) or _SCHOOL_ORDER.match(words) or _ASSUMES.match(words))
     ]
+
+
+def _assumed_value(item: OutlineItem) -> str:
+    """ "Take g = 1.6 m/s^2 throughout.": said in one question, it holds for those below."""
+    said = (words for words in _sentences(item) if _ASSUMES.match(words) and _DIGIT.search(words))
+    return collapse_ws(next(said, ""))
 
 
 def _gives_a_quantity(said: Sequence[str]) -> bool:

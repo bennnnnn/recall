@@ -287,10 +287,9 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
     questions: list[str] = []
     before = ""
     problem = _Problem.of(sheet.setup, (), chemistry_enabled=chemistry_enabled)
-    for question in sheet.questions:
+    for question, bare in zip(sheet.questions, sheet.own or sheet.questions, strict=True):
         # "2. Can you switch to dark mode?", "What is the capital of Kenya?" among a problem's
         # parts: no question on its facts, whose value it was given ("2.02 s").
-        bare = question.removeprefix(sheet.setup).strip()
         alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
         # "When does it reach its highest point?" is about the facts, read by a solver or not.
         # Under facts no subject reads, one that names something they never do ("Who wrote
