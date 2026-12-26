@@ -277,6 +277,8 @@ _ONLY_HERE = re.compile(rf"\b(?:{_THIS_ONE}|only|here)\b", re.IGNORECASE)
 # The value given to g: "g = 10", "take g as 10", never the grams of "5 g = 0.005 kg".
 _G_VALUE = re.compile(
     r"((?:(?<!\d)(?<!\d )\bg|\b[Dd]ue to gravity)\s*(?:=|\u2248|as|is|of|to be)\s*)(\d+(?:\.\d+)?)"
+    r"(\s*(?:(?:m|cm|ft|km)\s*/\s*s(?:ec)?\s*(?:\^?\s*\{?2\}?|\u00b2)|m\s*s\s*(?:\^?\s*\{?-2\}?|\u207b\u00b2)|N\s*/\s*kg|"
+    r"(?:met(?:er|re)s?|feet) per second (?:squared|per second)))?"
 )
 # A unit with its power: "4 m/s^2" is no second speed beside "20 m/s".
 _QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?(?:\^?-?\d)?)")
@@ -390,7 +392,9 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     for index, (item, question) in enumerate(zip(outline.items, questions, strict=True)):
         own = _assumed_value(item)
         facts = _with_g_of(_with_g_of(setup, assumed), item.text)
-        if changed or _asks_of_a_change(item, facts):
+        # An answer no solver was sure of is no given of the part that uses it.
+        unsure = bool(bare) and _USES_AN_ANSWER.search(item.text) is not None
+        if changed or unsure or _asks_of_a_change(item, facts):
             bare.add(index)
             held.append(question)
         else:
@@ -673,7 +677,10 @@ def _with_g_of(facts: str, said: str) -> str:
     """``facts`` with the value of g ``said`` gives in place of theirs: a question that takes
     g = 1.6 under "Take g = 10." is worked with its own alone."""
     own = _G_VALUE.search(said)
-    return _G_VALUE.sub(rf"\g<1>{own[2]}", facts) if own else facts
+    if own is None:
+        return facts
+    # With its unit: 1.6 m/s² under "Take g = 32 ft/s²." is no 1.6 ft/s².
+    return _G_VALUE.sub(lambda shared: f"{shared[1]}{own[2]}{own[3] or shared[3] or ''}", facts)
 
 
 def _gives_a_quantity(said: Sequence[str]) -> bool:

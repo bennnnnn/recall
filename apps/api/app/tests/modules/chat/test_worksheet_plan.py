@@ -817,6 +817,10 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
         ("Find its momentum. Keep it brief.", False),
         ("State its acceleration using Newton's second law.", False),
+        ("How does its momentum depend on speed?", True),
+        ("How do mass and speed affect its kinetic energy?", True),
+        ("How do you find its momentum?", False),
+        ("How does its speed change in 4 s?", False),
         ("State the value given by applying the principle of moments.", False),
         ("State and explain Newton's second law.", True),
         ("State, in your own words, Newton's second law.", True),
@@ -1138,6 +1142,22 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
             "for this part only. Find the time to land.\n2. A ball is dropped from a height of "
             "45 m. Find the time to land.",
             {0: "5 s", 1: "3 s"},
+        ),
+        # With its own unit, too.
+        (
+            "A ball is dropped from a height of 20 m. Take g = 32 ft/s^2.\n1. Take g = 1.6 m/s^2 "
+            "for this part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.75"},
+        ),
+        # A part that uses an answer nothing checked is not checked with the facts before it.
+        (
+            f"{_ROLLS}\n1. What is its momentum at twice the speed?\n2. Using your answer from "
+            "question 1, find its kinetic energy.\n3. What is its momentum?",
+            {2: "6 kg"},
+        ),
+        (
+            f"{_ROLLS}\n1. Find its kinetic energy.\n2. How does its momentum depend on speed?",
+            {0: "9 J"},
         ),
         (
             "A 2 kg box is pushed with 10 N.\n1. Find the work done over 2 m.\n"

@@ -227,6 +227,8 @@ _IN_WORDS = re.compile(
     # What is stated is the law itself, never a value "using Newton's second law".
     r"state,? (?:and \w+ )?(?:in (?:your own )?words,? )?(?=(?:(?!(?:using|with|by|from|in|and|for|"
     r"via|per|through|\w+ing)\b)[\w'\u2019]+ )*(?:laws?|principle|theorem|definition)\b))|why|what is meant by|what does .{1,40} mean|"
+    # "How does its momentum depend on speed?"; "How do you find …" and "… in 4 s" want values.
+    r"how do(?:es)? (?!(?:you|i|we|one)\b)(?=[^.?!\d]*[.?]*\Z)|"
     # "What is momentum?" asks what it is; "What is the momentum?" how much.
     r"what (?:is|are) (?:an? )?(?!(?:half|twice|this|that|their|your)\b)[a-z]{4,}(?: [a-z]{4,})?"
     r"(?=\s*[?.]*\Z))\b",
