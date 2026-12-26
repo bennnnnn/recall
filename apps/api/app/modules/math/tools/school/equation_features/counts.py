@@ -31,8 +31,8 @@ def solution_count(intent: MathIntent) -> _Counted | None:
 
     from app.modules.math import solve as math_solve
     from app.modules.math.solve.equation_conditions import (
-        has_zero_power,
         original_domain_conditions,
+        zero_power_bases,
     )
 
     unknowns = math_solve.guess_variables(f"{intent.lhs} = {intent.rhs}")
@@ -48,7 +48,7 @@ def solution_count(intent: MathIntent) -> _Counted | None:
     if poly.degree() > _MAX_DEGREE:
         return None
     written = EquationInput(lhs=intent.lhs or "", rhs=intent.rhs or "", variables=[name])
-    if has_zero_power(written.lhs, written.rhs, str(x)):
+    if zero_power_bases(written.lhs, written.rhs, str(x)):
         return None  # What it leaves out is no denominator, which is all this working explains.
     excluded, exclusions = original_domain_conditions(written, x)
     counted = set((intent.trial_outcome or "").split())

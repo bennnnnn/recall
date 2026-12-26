@@ -4,11 +4,10 @@ linear solve divides by a parameter."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 from typing import Any
 
-from sympy import Eq, Integer, latex, simplify, solve, together
+from sympy import Eq, Pow, latex, simplify, solve, together
 
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.declines import sympy_decline
@@ -16,37 +15,48 @@ from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.root_latex import expr_equal
 
 
-def has_zero_power(lhs: str, rhs: str, variable: str) -> bool:
-    """``x^0`` is written: 1 for every ``x`` but 0."""
-    power = rf"(?<![A-Za-z_]){re.escape(variable)}\s*(?:\^|\*\*)\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)"
-    return re.search(power, f"{lhs} {rhs}", re.IGNORECASE) is not None
+def _written_sides(lhs: str, rhs: str, variables: list[str]) -> tuple[Any, ...]:
+    """Both sides as they were written, or nothing where one can't be read."""
+    try:
+        return tuple(
+            parse_expression(side, variables, real=True, evaluate=False) for side in (lhs, rhs)
+        )
+    except SolveServiceError:
+        return ()
+
+
+def _zero_power_bases(sides: tuple[Any, ...], variable: str) -> list[Any]:
+    """What is raised to the power 0 (``x^0``, ``(x - 1)^0``): 1 for every value but its zeros."""
+    return [
+        node.base
+        for side in sides
+        for node in side.atoms(Pow)
+        if node.exp.is_zero and variable in map(str, node.base.free_symbols)
+    ]
+
+
+def zero_power_bases(lhs: str, rhs: str, variable: str) -> list[Any]:
+    """Those of an equation as it was written."""
+    return _zero_power_bases(_written_sides(lhs, rhs, [variable]), variable)
 
 
 def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any], list[str]]:
     """Restrictions from the original syntax, before SymPy cancellation."""
     excluded: list[Any] = []
     conditions: list[str] = []
-    if has_zero_power(data.lhs, data.rhs, str(sym)):
-        excluded.append(Integer(0))
-        conditions.append(rf"{latex(sym)} \ne 0")
-    try:
-        original_sides = (
-            parse_expression(data.lhs, data.variables, real=True, evaluate=False),
-            parse_expression(data.rhs, data.variables, real=True, evaluate=False),
-        )
-    except SolveServiceError:
-        return excluded, conditions
-    for side in original_sides:
-        denominator = side.as_numer_denom()[1]
+    sides = _written_sides(data.lhs, data.rhs, data.variables)
+    never_zero = _zero_power_bases(sides, str(sym))
+    never_zero += [side.as_numer_denom()[1] for side in sides]
+    for part in never_zero:
         parsed_sym = next(
-            (item for item in getattr(denominator, "free_symbols", set()) if str(item) == str(sym)),
+            (item for item in getattr(part, "free_symbols", set()) if str(item) == str(sym)),
             None,
         )
         if parsed_sym is None:
             continue
         roots: list[Any] = []
         with sympy_decline():
-            roots = solve(Eq(denominator, 0), parsed_sym)
+            roots = solve(Eq(part, 0), parsed_sym)
         for value in roots:
             if any(expr_equal(value, seen) for seen in excluded):
                 continue

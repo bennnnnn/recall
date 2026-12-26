@@ -16,7 +16,7 @@ from app.modules.math.schemas import (
     SystemOfEquationsInput,
 )
 from app.modules.math.solve.declines import declines, sympy_decline
-from app.modules.math.solve.equation_conditions import has_zero_power, where_defined
+from app.modules.math.solve.equation_conditions import where_defined, zero_power_bases
 from app.modules.math.solve.key_steps import (
     KeyStep,
     equation_check_latex,
@@ -218,13 +218,18 @@ def equation_answer(result: Any, variable: str) -> str:
 def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     """The law an equation holding ``x^0`` needs before it is worked."""
     symbol = intent.variable or "x"
-    if not has_zero_power(intent.lhs or "", intent.rhs or "", symbol):
+    from sympy import latex
+
+    bases = zero_power_bases(intent.lhs or "", intent.rhs or "", symbol)
+    if not bases:
         return None
+    base = latex(bases[0])
+    written = base if bases[0].is_Symbol else rf"\left({base}\right)"
     return KeyStep(
         label="Use the zero-exponent law",
-        formula=rf"{symbol}^0 = 1",
+        formula=rf"{written}^0 = 1",
         reason="any nonzero base raised to the zero power equals 1",
-        conditions=rf"{symbol} \ne 0",
+        conditions=rf"{base} \ne 0",
     )
 
 

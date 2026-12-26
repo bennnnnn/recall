@@ -183,6 +183,9 @@ def test_a_lone_root_at_a_value_tried_keeps_its_answer() -> None:
 @pytest.mark.parametrize(
     ("equation", "answer"),
     [
+        ("(x-1)^0 + x = 2", "no solution"),
+        ("(x-1)^0 + x = 5", "x = 4"),
+        ("(x-1)^0 = 1", r"x \ne 1"),
         ("5x^0 + x = 5", "no solution"),
         ("x**0 + x = 1", "no solution"),
         ("x^0 + x = 1", "no solution"),
