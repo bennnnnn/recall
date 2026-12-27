@@ -148,6 +148,7 @@ def test_a_series_about_a_centre_is_shown_in_powers_from_it() -> None:
     assert shown == r"\left(x - 1\right) - \frac{\left(x - 1\right)^{2}}{2}"
 
 
+@pytest.mark.wall_clock
 def test_a_long_run_of_spaces_is_read_at_once() -> None:
     """Review of #3268: 16,000 of them took 22 seconds."""
     started = time.perf_counter()
