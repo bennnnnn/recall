@@ -21,6 +21,9 @@ type Props = {
 export function MathKeyChoices({ frame, choices, picked, onChoose, onClose }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  // Each line is its own row: left to wrap, a card exactly two choices wide put the second
+  // under the first on a 428 pt phone, whose widths round a hair past the card's.
+  const lines = choices.map((_, at) => at).filter((at) => at % frame.perLine === 0);
   return (
     <>
       <Pressable
@@ -34,19 +37,28 @@ export function MathKeyChoices({ frame, choices, picked, onChoose, onClose }: Pr
         style={[s.card, { left: frame.left, top: frame.top, width: frame.width, height: frame.height }]}
         testID="math-key-choices"
       >
-        {choices.map((spec, at) => (
-          <Pressable
-            key={spec.id}
-            onPress={() => onChoose(spec)}
-            style={({ pressed }) => [s.choice, { width: frame.choiceWidth }, (at === picked || pressed) && s.picked]}
-            accessibilityRole="button"
-            accessibilityLabel={symbolA11yLabel(spec)}
-            testID={`math-choice-${spec.id}`}
-          >
-            {({ pressed }) => (
-              <KeyLabel label={spec.label} color={at === picked || pressed ? theme.onPrimary : theme.text} />
-            )}
-          </Pressable>
+        {lines.map((line) => (
+          <View key={line} style={s.line}>
+            {choices.slice(line, line + frame.perLine).map((spec, place) => (
+              <Pressable
+                key={spec.id}
+                onPress={() => onChoose(spec)}
+                style={({ pressed }) => [
+                  s.choice, { width: frame.choiceWidth }, (line + place === picked || pressed) && s.picked,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={symbolA11yLabel(spec)}
+                testID={`math-choice-${spec.id}`}
+              >
+                {({ pressed }) => (
+                  <KeyLabel
+                    label={spec.label}
+                    color={line + place === picked || pressed ? theme.onPrimary : theme.text}
+                  />
+                )}
+              </Pressable>
+            ))}
+          </View>
         ))}
       </View>
     </>
@@ -57,13 +69,12 @@ const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     card: {
       position: "absolute",
-      flexDirection: "row",
-      flexWrap: "wrap",
       padding: CHOICES_PADDING,
       borderRadius: Radius.sm,
       backgroundColor: theme.isDark ? theme.control : theme.surface,
       ...shadowOverlay(theme),
     },
+    line: { flexDirection: "row" },
     choice: { height: CHOICE_HEIGHT, borderRadius: Radius.xs, alignItems: "center", justifyContent: "center" },
     picked: { backgroundColor: theme.primary },
   });

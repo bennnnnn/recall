@@ -4,10 +4,28 @@ import { trailingNumberStart } from "@/lib/textRuns";
 const AWAITS_VALUE =
   /\\(?:times|div|cdot|pm|mp|leq?|geq?|neq?|approx|equiv|cong|sim|bmod|to|in|notin|subset|subseteq|cup|cap|perp|parallel|angle|triangle|therefore|forall|exists|Rightarrow|Leftrightarrow|i*int|oint|partial|nabla)$/;
 
+/** An operator with its boxes filled (`\int_{0}^{1}`, `\lim_{x\to 0}`): it works on what comes next. */
+const OPERATOR = /\\(?:i*int|oint|sum|prod|lim)$/;
+/** `\frac{d}{dx}`, `\frac{d^{2}}{dx^{2}}`, `\frac{\partial}{\partial y}`: the same. */
+const DERIVATIVE = /\\frac\{(?:d|\\partial ?)(?:\^\{\d+\})?\}\{(?:d|\\partial )(?:[A-Za-z]|\{[A-Za-z]\})(?:\^\{\d+\})?\}$/;
+
+/** Whether `before` ends on an operator that is still to be given what it works on. */
+function awaitsValue(before: string): boolean {
+  if (AWAITS_VALUE.test(before) || DERIVATIVE.test(before)) return true;
+  let end = before.length;
+  // Its limits, one or two boxes.
+  for (let boxes = 0; boxes < 2 && before[end - 1] === "}"; boxes += 1) {
+    const open = openerOf(before, end);
+    if (open === null || !/[_^]/.test(before[open - 1] ?? "")) return false;
+    end = open - 1;
+  }
+  return end < before.length && OPERATOR.test(before.slice(0, end));
+}
+
 /** Whether what stands before the caret can take a power, an index or a `!`. */
 export function endsOnValue(text: string, start: number): boolean {
   const before = text.slice(0, start).trimEnd();
-  return /[0-9a-zA-Z.)\]}|]$/.test(before) && !AWAITS_VALUE.test(before);
+  return /[0-9a-zA-Z.)\]}|]$/.test(before) && !awaitsValue(before);
 }
 
 /** A name whose power is part of it (`\cot^{-1}`, `\sum^{n}`), never a value raised. */
@@ -61,8 +79,9 @@ function roundedOpener(before: string, name: string): number | null {
 }
 
 /** Where the value ending at `end` starts: a number, a letter, a symbol, brackets, a command's boxes. */
-function valueStart(text: string, end: number): number | null {
-  const before = text.slice(0, end);
+function valueStart(text: string, caret: number): number | null {
+  const before = text.slice(0, caret).trimEnd(); // `\pi ` keeps its key's space
+  const end = before.length;
   const number = trailingNumberStart(before, end);
   if (number !== null) return text[number - 1] === "." ? number - 1 : number;
   if (NAMED.test(before)) return null;
