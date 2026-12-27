@@ -48,7 +48,7 @@ type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
 /**
  * A camera shot's cut, recorded in `framed`: the live `frame` with room around it (`shotCrop`).
  * Other, its frame untouched, gives no frame: any page (a textbook page, notes, a map) keeps the
- * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on Other decides.
+ * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on General decides.
  */
 function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
   if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });

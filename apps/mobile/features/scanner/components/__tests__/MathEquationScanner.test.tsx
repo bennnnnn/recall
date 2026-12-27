@@ -263,7 +263,7 @@ describe("MathEquationScanner", () => {
     }
   });
 
-  it("leaves the Other tab to the shutter", async () => {
+  it("leaves the General tab to the shutter", async () => {
     const view = await render(
       <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
     );
@@ -628,7 +628,7 @@ describe("MathEquationScanner", () => {
     expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "math");
   });
 
-  it("brings a chosen image to the crop screen on Other, with Ask", async () => {
+  it("brings a chosen image to the crop screen on General, with Ask", async () => {
     jest.mocked(pickFromPhotoLibrary).mockResolvedValueOnce({
       localUri: "file:///landscape.png", contentType: "image/png", fileName: "page.png", kind: "image",
     });

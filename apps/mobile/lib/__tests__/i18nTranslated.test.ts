@@ -46,6 +46,7 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
   am: [
   ],
   es: [
+    "chat.math_scan_subject_general", // General
     "chat.math_converter_cat_amount", // Moles
     "rich.callout_info",
     "rich.chemistry_ideal_angle",

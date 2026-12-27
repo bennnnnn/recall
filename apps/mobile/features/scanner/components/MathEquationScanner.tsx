@@ -113,7 +113,7 @@ function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t:
  * as a still with its own adjustable crop, opening on the live frame, as an imported
  * photo is; once the phone has read the still's text the frame moves onto it
  * (`useScanContentFit`). Nothing is sent until Send. Send sends the crop to the chat
- * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
+ * with the subject, and the turn reads and solves it; on the General tab the button is Ask,
  * and the crop goes into the composer for the student to write what to ask.
  *
  * On a solving tab a problem the live reader holds steady is taken by itself, the shutter's

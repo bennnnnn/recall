@@ -63,7 +63,7 @@ type Props = {
   onOpenFiles: () => void;
   onCapture: () => void;
   onRetake: () => void;
-  /** The preview's primary button: Send sends the crop, or for Other, Ask attaches it. */
+  /** The preview's primary button: Send sends the crop, or for General, Ask attaches it. */
   onSend: () => void;
 };
 
@@ -220,7 +220,7 @@ type PreviewActionsProps = {
   onSend: () => void;
 };
 
-/** The crop screen's Retake, and Send: on Other it reads Ask, and puts the crop in the composer. */
+/** The crop screen's Retake, and Send: on General it reads Ask, and puts the crop in the composer. */
 function PreviewActions({ subject, busy, bottomPad, onRetake, onSend }: PreviewActionsProps) {
   const { t } = useTranslation();
   const theme = useTheme();

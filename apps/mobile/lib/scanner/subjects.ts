@@ -23,7 +23,7 @@ export const SCANNER_CAMERA_PROMPTS: Record<SolveSubject, string> = {
   chemistry: CHEMISTRY_CAMERA_PROMPT,
 };
 
-/** True for a tab that solves its scan; false for Other, which only attaches the photo. */
+/** True for a tab that solves its scan; false for General, which only attaches the photo. */
 export function isSolveSubject(subject: ScannerSubject): subject is SolveSubject {
   return subject !== "other";
 }
