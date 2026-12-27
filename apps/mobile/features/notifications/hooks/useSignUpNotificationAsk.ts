@@ -1,19 +1,18 @@
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
-import { needsAiDataConsent } from "@/features/auth/model/aiConsent";
-import type { User } from "@/lib/api/types";
+import { reportFailure } from "@/lib/sentry";
 import { createFilePref } from "@/lib/storage/filePrefs";
 
 /** Whether this install has had its one ask at sign-up, answered either way. */
-export const askedAtSignUp = createFilePref<boolean>(
+const askedAtSignUp = createFilePref<boolean>(
   "recall.notifications-asked.txt",
   (raw) => raw === "1",
   (asked) => (asked ? "1" : "0"),
 );
 
 /** The first screen settles before the phone's prompt covers it. */
-export const ASK_AFTER_MS = 800;
+const ASK_AFTER_MS = 800;
 
 /**
  * After the first sign-in on an install, the phone's own Allow notifications prompt, once, over
@@ -22,13 +21,14 @@ export const ASK_AFTER_MS = 800;
  * for only when the user does something that needs them.
  */
 export function useSignUpNotificationAsk(
-  user: Pick<User, "ai_data_consent_at"> | null | undefined,
+  /** Signed in, and agreed to the AI disclosure: no screen of ours is still to come. */
+  ready: boolean,
   pathname: string | null,
 ): void {
-  const due = Platform.OS !== "web" && user != null && !needsAiDataConsent(user) && pathname === "/";
+  const due = Platform.OS !== "web" && ready && pathname === "/";
   useEffect(() => {
     if (!due) return;
-    const timer = setTimeout(() => void ask().catch(() => {}), ASK_AFTER_MS);
+    const timer = setTimeout(() => void ask().catch((error: unknown) => reportFailure("notification_ask", error)), ASK_AFTER_MS);
     return () => clearTimeout(timer);
   }, [due]);
 }
@@ -40,3 +40,6 @@ async function ask(): Promise<void> {
   // Kept once answered: an app closed under the prompt asks at the next open.
   await askedAtSignUp.set(true);
 }
+
+/** For tests: a fresh install. */
+export const resetSignUpAskForTest = () => askedAtSignUp.set(false);

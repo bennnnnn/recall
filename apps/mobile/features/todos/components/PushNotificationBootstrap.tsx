@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { usePathname, useRouter } from "expo-router";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { needsAiDataConsent } from "@/features/auth/model/aiConsent";
 import { useSignUpNotificationAsk } from "@/features/notifications/hooks/useSignUpNotificationAsk";
 import {
   configurePushNotificationHandler,
@@ -27,7 +28,7 @@ export function PushNotificationBootstrap() {
   // Read the current route without re-attaching listeners on every nav.
   const pathnameRef = useLatestRef(pathname);
 
-  useSignUpNotificationAsk(auth?.user, pathname);
+  useSignUpNotificationAsk(auth?.user != null && !needsAiDataConsent(auth.user), pathname);
 
   useEffect(() => {
     configurePushNotificationHandler();

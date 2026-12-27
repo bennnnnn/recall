@@ -55,7 +55,7 @@ describe("PushNotificationBootstrap", () => {
 
   it("hands the sign-up ask the account and the screen", async () => {
     await render(<PushNotificationBootstrap />);
-    expect(mockAsk).toHaveBeenCalledWith(undefined, "/");
+    expect(mockAsk).toHaveBeenCalledWith(false, "/");
   });
 
   it("handles a failed native startup read without an unhandled rejection", async () => {
