@@ -236,7 +236,7 @@ describe("useChatSend", () => {
   it("says a reply was asked for, even when the send goes nowhere", async () => {
     const asked = jest.fn();
     const unfollow = onAppEvent("replyAsked", asked);
-    await render(<Probe onError={jest.fn()} offline />);
+    await render(<Probe offline />);
     await act(async () => { await current!.handleSend(); });
     unfollow();
     expect(asked).toHaveBeenCalledTimes(1);
