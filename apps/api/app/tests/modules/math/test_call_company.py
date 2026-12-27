@@ -1,0 +1,100 @@
+"""A counting or list key inside a larger sum is never answered alone (2026-12-27: Send
+answered the calculator's ``mean(1,3)+5`` with a checked 3, and ``2\\binom{4}{2}`` with 6)."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.math.calculator.call_company import call_has_company
+from app.modules.math.tools.block import _build_verified_block
+from app.modules.math.tools.extract import extract_math_intent
+from app.tests.behavior.test_live_answer_fixture import _turn_value
+
+_SETTINGS = Settings(math_tools_enabled=True)
+_CALLS: dict[str, float] = {
+    r"\binom{4}{2}": 6, "P(4,2)": 12, "C(4,2)": 6, "4C2": 6, "{}^{4}C_{2}": 6,
+    "mean(1,3)": 2, "median(1,3,8)": 3, "sum(1,3)": 4, "min(2,3)": 2, "max(2,3)": 3,
+    "count(1,3)": 2, "stdev(1,3)": 1, "variance(1,3)": 1, "gcd(4,6)": 2, "lcm(4,6)": 12,
+    "mode(2,2,3)": 2, "range(1,5)": 4,
+    # Not calls of their own reader, and held to the same.
+    r"\sqrt[3]{27}": 3, r"\sqrt{9}": 3, "|-3|": 3, r"\log_{2}(8)": 3, r"\sin(90^{\circ})": 1,
+    r"\lfloor 2.5\rfloor": 2, "(2^{3})": 8,
+}  # fmt: skip
+_COMPANY: dict[str, Callable[[float], float]] = {
+    "%s": lambda v: v,
+    "%s+5": lambda v: v + 5,
+    "5+%s": lambda v: v + 5,
+    "%s-1": lambda v: v - 1,
+    "-%s": lambda v: -v,
+    r"2\times %s": lambda v: 2 * v,
+    r"%s\div 2": lambda v: v / 2,
+    "%s^{2}": lambda v: v * v,
+    r"\frac{%s}{2}": lambda v: v / 2,
+    r"\sqrt{%s}": math.sqrt,
+    "%s!": lambda v: math.factorial(int(v)),
+    "(%s)!": lambda v: math.factorial(int(v)),
+    "%s+%s": lambda v: 2 * v,
+}
+
+
+def _checked(message: str) -> str | None:
+    intent = extract_math_intent(message)
+    block = _build_verified_block(intent, _SETTINGS) if intent is not None else None
+    return block.canonical_answer if block is not None else None
+
+
+@pytest.mark.parametrize("message", ["$%s$", "What is %s?"])
+@pytest.mark.parametrize("call", _CALLS)
+def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> None:
+    wrong = {}
+    for company, value in _COMPANY.items():
+        if message != "$%s$" and company == "%s!" and call == "4C2":
+            continue  # "What is 4C2!" is said with feeling
+        written = message % company.replace("%s", call)
+        answer = _checked(written)
+        if answer is not None:
+            got, want = _turn_value(answer), value(_CALLS[call])
+            if got is None or abs(got - want) > 1e-3 * max(1, abs(want)):
+                wrong[written] = answer
+    assert wrong == {}
+
+
+@pytest.mark.parametrize(
+    "message, value",
+    [
+        ("$mean(1,3)$", 2),
+        ("Find the gcd(4,6).", 2),
+        ("What is 4C2!", 6),
+        ("$P(4,2)=$", 12),
+        ("Question 2 gcd(4,6)", 2),
+        ("- lcm(4,6)", 12),
+        ("How many ways can 3 people be chosen from 5 (order does not matter)?", 10),
+        ("Find the mean of 2, 4 and 9.", 5),
+    ],
+)
+def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
+    answer = _checked(message)
+    assert answer is not None
+    assert _turn_value(answer) == value
+
+
+@pytest.mark.parametrize(
+    "message, company",
+    [
+        ("3 + $mean(1,3)$", True),
+        ("twice $\\binom{4}{2}$", True),
+        ("$gcd(4,6)$ times 3", True),
+        ("5C2 x 3C1", True),
+        ("What is 2 gcd(4,6)?", True),
+        ("gcd(4,6) - show the working", False),
+        ("(a) $gcd(4,6)$ (b) $lcm(4,6)$", False),
+        ("If $n=5$, find $\\binom{5}{2}$.", False),
+        ("P(A) = 0.3 + 0.1", False),
+    ],
+)
+def test_what_counts_as_company(message: str, company: bool) -> None:
+    assert call_has_company(message) is company

@@ -225,9 +225,25 @@ def _bare_formula(text: str) -> list[str]:
     return [] if prose else [formula]
 
 
+# ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
+_VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
+
+
+def _factorial_dropped(text: str, intent: MathIntent) -> bool:
+    """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
+    if "!" in f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}":
+        return False
+    return any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text)))
+
+
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
-    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value. The same of a
+    counting or list call: ``$mean(1,3)+5$`` was answered 3."""
+    if intent.kind in ("combinatorics", "number_theory", "statistics"):
+        from app.modules.math.calculator.call_company import call_has_company
+
+        return call_has_company(text)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company
@@ -259,7 +275,7 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _more_than_the_operator(text, intent):
+    if _factorial_dropped(text, intent) or _more_than_the_operator(text, intent):
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
