@@ -22,12 +22,22 @@ def operator_has_company(latex: str) -> bool:
         return True
     if _lone_integral(symbols):
         return False
+    if _beside(symbols):  # told before anything is worked out, which can take seconds
+        return True
     try:
         operators = read_expression(latex).operators
     except (Unreadable, SolveServiceError) as error:
         # ``\\sum_{n=1}^{5}n+2`` can be read two ways: the calculator shows nothing, nor does this.
-        return "inside or outside" in str(error) or _beside(symbols)
-    return bool(operators) and (0, len(symbols)) not in operators
+        return "inside or outside" in str(error)
+    ends = [end for start, end in operators if start == 0]
+    if symbols[0] == r"\lim" and ends and _is_a_constant(symbols[max(ends) :]):
+        return False
+    return bool(operators) and len(symbols) not in ends
+
+
+def _is_a_constant(symbols: list[str]) -> bool:
+    """The ``+1`` a limit's body stops at: inside or outside, the limit comes to the same."""
+    return symbols[:1] in (["+"], ["-"]) and all(s in "+-" or s[0].isdigit() for s in symbols)
 
 
 def _beside_as_typed(latex: str) -> bool:

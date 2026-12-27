@@ -190,10 +190,16 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 
 
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+_HAS_OPERATOR = re.compile(r"\\(?:int|sum|prod|lim)(?![a-z])|\\frac\{d\}")
+# ``Work out 3 + $…$ please``: a sign between a number and the formula, outside its marks.
+_JOINED = r"(?:[-+*/\u00d7\u00f7]|times|plus|minus)"
+_TYPED_BESIDE = re.compile(
+    rf"[\d)$]\s?{_JOINED}\s?\$|\$\s?{_JOINED}\s?[\d($]|\b(?:times|plus|minus)\s?\$", re.IGNORECASE
+)
 _MATHS_MARKS = re.compile(r"\$|\\[()\[\]]")
 # "Find", "What is the value of": the plain request a message opens with, after a "(a)" or "2.".
 _PLAIN_ASK = re.compile(
-    r"\s*+(?:\(?(?:\d{1,2}|[a-z])[.)]\s*+)?(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
+    r"\s*+(?:\(?(?:\d{1,2}|[a-z])[.)]\s*+|q(?:uestion)?\s*+\d{1,2}[a-z]?[.):]?\s*+)?(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
     r"|what\s++is|what's)\b\s*+)?(?:the\s++(?:exact\s++)?(?:value|limit|integral|sum|derivative)\b"
     r"\s*+(?:of\b\s*+)?)?(?::\s*+)?",
     re.IGNORECASE,
@@ -227,6 +233,8 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     whole = _bare_formula(_MATHS_MARKS.sub(" ", text))
     if not whole or re.search(r"(?<!\\)[,;]|\n", whole[0]):
         whole = _WRITTEN_MATHS.findall(text)
+        if any(map(_HAS_OPERATOR.search, whole)) and _TYPED_BESIDE.search(text):
+            return True
     return any(map(operator_has_company, whole))
 
 
