@@ -1,4 +1,4 @@
-import { poweredValueStart } from "@/lib/math/keyboard/poweredBase";
+import { endsOnValue, markedValueStart } from "@/lib/math/keyboard/poweredBase";
 import { joinsCommandName } from "@/lib/math/commandName";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
@@ -427,16 +427,6 @@ export function symbolA11yLabel(spec: MathKeyboardSymbol): string {
   return SYMBOL_A11Y[spec.id] ?? spec.label;
 }
 
-/** A command that takes a value after it: its last letter is nothing a power could stand on. */
-const AWAITS_VALUE =
-  /\\(?:times|div|cdot|pm|mp|leq?|geq?|neq?|approx|equiv|cong|sim|bmod|to|in|notin|subset|subseteq|cup|cap|perp|parallel|angle|triangle|therefore|forall|exists|Rightarrow|Leftrightarrow|i*int|oint|partial|nabla)$/;
-
-/** Whether what stands before the caret can take a power, an index or a `!`. */
-function endsOnValue(text: string, start: number): boolean {
-  const before = text.slice(0, start).trimEnd();
-  return /[0-9a-zA-Z.)\]}|]$/.test(before) && !AWAITS_VALUE.test(before);
-}
-
 /**
  * n!: attach `!` to an existing base. Alone, insert the label `n!` and select
  * the n so the next digit replaces it (`5!`). A `{…}` slot is painted as `{}`.
@@ -568,10 +558,10 @@ export function spliceMathInsert(
     const caret = from + cursorOffset;
     return { text: next, selection: { start: caret, end: caret } };
   }
-  const powered = spec.id === "sup" || POWER_KEYS[spec.id] ? poweredValueStart(text, start) : null;
-  if (powered !== null) {
-    const value = text.slice(powered, start).trimEnd();
-    const grouped = `${text.slice(0, powered)}(${value})`;
+  const marked = spec.id === "sup" || POWER_KEYS[spec.id] ? markedValueStart(text, start) : null;
+  if (marked !== null) {
+    const value = text.slice(marked, start).trimEnd();
+    const grouped = `${text.slice(0, marked)}(${value})`;
     return spliceMathInsert(grouped + text.slice(end), { start: grouped.length, end: grouped.length }, spec);
   }
   const resolved = resolveInsert(text, start, spec);

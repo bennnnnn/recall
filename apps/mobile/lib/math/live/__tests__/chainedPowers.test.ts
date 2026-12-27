@@ -1,0 +1,25 @@
+import { MATH_KEYBOARD_SYMBOLS, spliceMathInsert } from "@/lib/math/keyboard/catalog";
+import { liveAnswer } from "@/lib/math/live/answer";
+
+/** What the calculator shows after a value, a key and a second power key (2026-12-27: `2^{2}^{-1}` had no answer). */
+const VALUES: [string, number][] = [["2", 2], [".5", 0.5], ["1.5", 1.5], ["(1+1)", 2], ["\\frac{1}{2}", 0.5], ["\\sqrt{4}", 2], ["|2|", 2], ["3+|1-3|", 2], ["\\lfloor 2.5\\rfloor", 2], ["\\lceil 1.5\\rceil", 2]];
+const MARKS: [string, (v: number) => number][] = [["sq", (v) => v ** 2], ["cube", (v) => v ** 3], ["inverse", (v) => 1 / v], ["percent", (v) => v / 100]];
+
+function press(text: string, id: string): string {
+  const at = text.length - 1;
+  return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!).text;
+}
+function shown(draft: string): number {
+  const spoken = liveAnswer(draft, "undefined")?.spoken ?? "";
+  const plain = spoken.split(/[≈=]/).at(-1)!.replace(/[,\s]/g, "");
+  const [top, bottom = "1"] = plain.split("/");
+  return Number(top || NaN) / Number(bottom);
+}
+
+const CASES = VALUES.flatMap(([typed, value]) =>
+  MARKS.flatMap(([first, one]) => MARKS.slice(0, 3).map(([second, two]) => [typed, first, second, (typed.startsWith("3+") ? 3 : 0) + two(one(value))] as const)));
+
+it.each(CASES)("%s, %s, %s", (typed, first, second, expected) => {
+  const draft = press(press(`$${typed}$`, first), second);
+  expect({ draft, near: Math.abs(shown(draft) / expected - 1) < 0.01 }).toEqual({ draft, near: true });
+});

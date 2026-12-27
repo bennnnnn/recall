@@ -549,7 +549,7 @@ describe("← and →", () => {
   });
 });
 
-describe("a power on a value that has one", () => {
+describe("a power on a value that ends on a mark", () => {
   const press = (text: string, id: string) => {
     const at = text.length - 1;
     return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!);
@@ -565,6 +565,20 @@ describe("a power on a value that has one", () => {
     ["$x_{1}^{2}$", "sq", "$(x_{1}^{2})^{2}$"],
     ["$\\pi^{2}$", "inverse", "$(\\pi^{2})^{-1}$"],
     ["$(2^{2})^{-1}$", "sq", "$((2^{2})^{-1})^{2}$"],
+    ["$.5^{2}$", "inverse", "$(.5^{2})^{-1}$"],
+    ["$2+.5^{2}$", "sq", "$2+(.5^{2})^{2}$"],
+    ["$50\\%$", "inverse", "$(50\\%)^{-1}$"],
+    ["$.5\\%$", "sq", "$(.5\\%)^{2}$"],
+    ["$5!$", "inverse", "$(5!)^{-1}$"],
+    ["$|x|^{2}$", "sq", "$(|x|^{2})^{2}$"],
+    ["$|5!|^{2}$", "sq", "$(|5!|^{2})^{2}$"],
+    ["$|x|+|y|^{2}$", "sq", "$|x|+(|y|^{2})^{2}$"],
+    ["$||x|-3|^{2}$", "sq", "$(||x|-3|^{2})^{2}$"],
+    ["$2|x|^{2}$", "sq", "$2(|x|^{2})^{2}$"],
+    ["$\\lfloor x\\rfloor^{2}$", "sq", "$(\\lfloor x\\rfloor^{2})^{2}$"],
+    ["$2^{3}!$", "sq", "$(2^{3}!)^{2}$"],
+    ["$(x+1)!$", "cube", "$((x+1)!)^{3}$"],
+    ["$30^{\\circ}$", "sq", "$(30^{\\circ})^{2}$"],
   ])("%s then %s types %s", (text, id, typed) => {
     const out = press(text, id);
     expect(out.text).toBe(typed);
