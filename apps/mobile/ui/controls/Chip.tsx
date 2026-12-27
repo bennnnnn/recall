@@ -43,12 +43,14 @@ type Props = {
    * a card's, so two lines make a rounded box, not an oval.
    */
   wrap?: boolean;
+  /** Off, the page's own colour: a row of tabs over white keys, which then stand out as the keys. */
+  onPage?: boolean;
   testID?: string;
 };
 
 /** One filter chip for the whole app: one choice among several, as Library's and the math keyboard's. */
 export function Chip({
-  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, compact = false, wrap = false,
+  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, compact = false, wrap = false, onPage = false,
   testID,
 }: Props) {
   const theme = useTheme();
@@ -65,7 +67,7 @@ export function Chip({
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, onPage && s.onPage, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
@@ -101,6 +103,7 @@ function makeStyles(t: Theme) {
     // Two lines in a pill read as an oval: a wrapping chip is a rounded box (as ActionBanner).
     wrap: { borderRadius: Radius.card },
     withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
+    onPage: { backgroundColor: t.bg },
     muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },
     pressed: { opacity: 0.72 },

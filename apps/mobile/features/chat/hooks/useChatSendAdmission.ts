@@ -22,6 +22,8 @@ type SendLineOptions = {
   offlineId?: string;
   /** Called, and nothing else done, when the refusal passes by itself (`refusalPasses`). */
   onBusy?: () => void;
+  /** False once what was asked has changed on screen: a retry that waited is dropped. */
+  stillAsked?: () => boolean;
 };
 
 type Options = {
@@ -173,7 +175,7 @@ export function useChatSendAdmission({
         warn: notifyWarning,
         onBlocked: () => onOfflineBlocked?.(() => {
           if (!mounted() || !isCurrentSession() || viewRef.current.version !== version ||
-              getThreadKey() !== thread || sendAttemptRef.current !== attempt) return;
+              getThreadKey() !== thread || sendAttemptRef.current !== attempt || options?.stillAsked?.() === false) return;
           if (!leavesComposer && (inputRef.current !== composerText || edit !== editRevision?.current ||
               pendingAttachmentRef.current !== attachment || selection !== attachmentRevision?.current ||
               attachPickInFlightRef.current)) return;

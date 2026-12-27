@@ -5,7 +5,7 @@ import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest"
 import { ChatComposer, COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT } from "@/features/chat/components/MathLiveAnswer";
-import { KEY_HEIGHT_MIN, mathPadHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
+import { KEY_HEIGHT_MIN, mathPadHeight, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import { darkTheme, lightTheme } from "@/lib/theme/colors";
 import { ACCENTS } from "@/lib/theme/accent";
 import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
@@ -51,7 +51,10 @@ jest.mock("@/features/speech/components/VoiceMicButton", () => {
 });
 
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
-  ComposerAttachmentPreview: () => null,
+  ComposerAttachmentPreview: () => {
+    const { View: RNView } = jest.requireActual("react-native");
+    return <RNView testID="attachment-preview" />;
+  },
 }));
 
 // The RN jest preset reports a 2x text size. Sizes here are at the default
@@ -65,6 +68,8 @@ beforeEach(() => {
   windowFontScale = 1;
 });
 
+/** What the converter's Send passes: the draft stays, and a retry checks the conversion is unchanged. */
+const asConversion = { leaveComposer: true, stillAsked: expect.any(Function) };
 const baseProps = {
   visible: true,
   streaming: false,
@@ -124,7 +129,7 @@ describe("ChatComposer math keyboard", () => {
     expectMessaging();
     await openMathKeyboard();
     expectMathEditor();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expectMessaging();
   });
 
@@ -137,8 +142,8 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-digit-7"));
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
-    expect(queryByTestId("math-keyboard-abc")).toBeNull();
+    await fireEvent.press(getByTestId("math-keyboard-back"));
+    expect(queryByTestId("math-keyboard-back")).toBeNull();
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-plus"));
     await fireEvent.press(getByTestId("math-key-digit-5"));
@@ -165,7 +170,7 @@ describe("ChatComposer math keyboard", () => {
     expect(surface().flexGrow).toBeUndefined();
     await openMathKeyboard();
     expect(surface()).toMatchObject({ flexGrow: 1, flexShrink: 1 });
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(surface().flexGrow).toBeUndefined();
     expect(queryByTestId("composer-expand")).toBeNull();
   });
@@ -229,15 +234,15 @@ describe("ChatComposer math keyboard", () => {
       expect(queryByTestId(id, HIDDEN_TOO)).toBeNull();
     }
     expect(queryByTestId("composer-math-clear")).toBeNull();
-    // The clear row is there before the first key, so typing never moves the draft.
-    expect(getByTestId("composer-math-clear-row")).toBeTruthy();
+    // The top row is there before the first key, so typing never moves the draft.
+    expect(getByTestId("composer-math-top-row")).toBeTruthy();
     await fireEvent.press(getByTestId("math-key-digit-3"));
     await fireEvent.press(getByTestId("math-key-digit-4"));
     expect(getByTestId("chat-composer-input").props.value).toContain("34");
     await fireEvent.press(getByTestId("composer-math-clear"));
     expect(getByTestId("chat-composer-input").props.value).toBe("");
     expect(queryByTestId("composer-math-clear")).toBeNull();
-    expect(getByTestId("composer-math-clear-row")).toBeTruthy();
+    expect(getByTestId("composer-math-top-row")).toBeTruthy();
   });
 
   it("does not enable preview just by opening and closing an empty math pad", async () => {
@@ -247,7 +252,7 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     const text = "The price is $5.00";
     for (let i = 1; i <= text.length; i += 1) {
       await fireEvent.changeText(getByTestId("chat-composer-input"), text.slice(0, i));
@@ -256,7 +261,7 @@ describe("ChatComposer math keyboard", () => {
     }
   });
 
-  // With the pad down (ABC, Back), drawn maths took no tap: the field under them is parked.
+  // With the pad down (the back arrow, Android Back), drawn maths took no tap: the field under them is parked.
   it.each(["chat-composer-field", "math-slot-after"])("reopens the math keyboard on a tap on drawn maths (%s)", async (target) => {
     const { getByTestId, queryByTestId } = await render(
       <DraftHarness>
@@ -265,7 +270,7 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-frac"));
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
     expect(getByTestId("math-draft-preview", HIDDEN_TOO)).toBeTruthy();
     await fireEvent.press(getByTestId(target, HIDDEN_TOO));
@@ -676,7 +681,7 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("math-key-frac")).toBeNull();
     await openMathKeyboard();
     expect(getByTestId("math-keyboard-pad")).toBeTruthy();
-    expect(getByTestId("math-keyboard-abc")).toBeTruthy();
+    expect(getByTestId("math-keyboard-back")).toBeTruthy();
     expect(getByTestId("math-composer-caret")).toBeTruthy();
     expect(getByTestId("math-key-frac")).toBeTruthy();
 
@@ -731,12 +736,49 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-from-value").props.children).toBe("5");
     expect(getByTestId("math-converter-to-value").props.children).toBe("500");
     await fireEvent.press(getByTestId("math-converter-ask"));
-    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm");
-    expect(onInput).not.toHaveBeenCalledWith("convert 5 m to cm");
+    // The draft under it is the next message: neither sent, cleared nor replaced.
+    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm", asConversion);
+    expect(onInput).not.toHaveBeenCalled();
     expect(queryByTestId("math-converter")).toBeNull();
   });
 
-  it("gives every page, the converter included, one key height of at least 44pt", async () => {
+  it("shows the conversion over the keys and leaves the draft under it as it was", async () => {
+    const onInput = jest.fn();
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness input="$7+5$" onInput={onInput}>
+        <ChatComposer {...baseProps} />
+      </DraftHarness>,
+    );
+    await openMathKeyboard();
+    expect(getByTestId("composer-math-clear")).toBeTruthy();
+    // The owner, 2026-12-26: the back arrow in place of ABC, and no Paste.
+    expect(queryByTestId("math-keyboard-paste")).toBeNull();
+    expect(queryByTestId("math-keyboard-abc")).toBeNull();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(within(getByTestId("math-converter-page")).getByTestId("math-converter-from-unit")).toBeTruthy();
+    expect(within(getByTestId("math-keyboard-pad")).queryByTestId("math-converter-from-unit")).toBeNull();
+    // Nothing here acts on the draft that is out of sight: no ✕, no answer, no typing.
+    expect(queryByTestId("composer-math-clear")).toBeNull();
+    expect(queryByTestId("math-live-answer")).toBeNull();
+    expect(getByTestId("math-keyboard-back")).toBeTruthy();
+    const draft = getByTestId("chat-composer-field", HIDDEN_TOO);
+    expect(draft).toHaveStyle({ position: "absolute", opacity: 0 });
+    expect(draft.props).toMatchObject({
+      pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants",
+    });
+    await fireEvent.changeText(getByTestId("chat-composer-input", HIDDEN_TOO), "$7+5$9");
+    expect(onInput).not.toHaveBeenCalled();
+    await fireEvent.press(getByTestId("math-converter-8"));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("800");
+    expect(getByTestId("math-converter-to-value").props.children).toBe("8");
+
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    expect(queryByTestId("math-converter-page")).toBeNull();
+    expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
+  });
+
+  it("gives every page one key height of at least 44pt, and the converter's four rows taller ones", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     const flat = (id: string) => {
@@ -746,7 +788,7 @@ describe("ChatComposer math keyboard", () => {
     const keyHeight = padKeyHeight(mathPadHeight(0));
     expect(keyHeight).toBeGreaterThanOrEqual(KEY_HEIGHT_MIN);
     expect(getByTestId("math-keyboard-tab-basics")).toHaveStyle({ minHeight: 44 });
-    expect(getByTestId("math-keyboard-abc")).toHaveStyle({ minHeight: 44 });
+    expect(getByTestId("math-keyboard-back")).toHaveStyle({ width: 44, height: 44 });
     for (const id of ["math-key-frac", "math-key-digit-7", "math-key-left", "math-key-right"]) {
       expect(flat(id).height).toBe(keyHeight);
     }
@@ -757,10 +799,11 @@ describe("ChatComposer math keyboard", () => {
 
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     for (const id of ["math-converter-0", "math-converter-dot", "math-converter-ask"]) {
-      expect(flat(id).height).toBe(keyHeight);
+      expect(flat(id).height).toBe(converterKeyHeight(mathPadHeight(0)));
+      expect(flat(id).height).toBeGreaterThan(keyHeight);
     }
     expect(flat("math-converter-ask").flex).toBe(2);
-    expect(flat("math-converter-from-unit").height).toBe(keyHeight);
+    expect(flat("math-converter-from-unit").minHeight).toBe(44);
     expect(getByTestId("math-converter-swap")).toHaveStyle({ minWidth: 44, minHeight: 44 });
 
     await fireEvent.press(getByTestId("math-converter-from-unit"));
@@ -773,7 +816,7 @@ describe("ChatComposer math keyboard", () => {
     const flat = (style: unknown) =>
       StyleSheet.flatten(typeof style === "function" ? style({ pressed: false }) : style);
     const ink = [lightTheme.text, darkTheme.text];
-    const white = [lightTheme.bg, darkTheme.bg];
+    const white = [lightTheme.surface, darkTheme.surface];
     const back = getByTestId("math-key-backspace");
     expect(white).toContain(flat(back.props.style).backgroundColor);
     expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
@@ -923,7 +966,7 @@ describe("ChatComposer math keyboard", () => {
     // The pad keeps it full height: no expand control beside it (the owner, 2026-11-23).
     expect(queryByTestId("composer-expand")).toBeNull();
     expect(queryByTestId("math-keyboard-dismiss")).toBeNull();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
     await fireEvent(getByTestId("chat-composer-input"), "focus");
     expect(queryByTestId("math-keyboard-pad")).toBeNull();
@@ -947,15 +990,151 @@ describe("ChatComposer math keyboard", () => {
     expect(onStop).toHaveBeenCalled();
   });
 
-  it("reopens the Converter tab after ABC", async () => {
-    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
+  it("asks a conversion over a draft too long to send", async () => {
+    const onSend = jest.fn();
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness input={"a".repeat(40_000)} onInput={jest.fn()}>
+        <ChatComposer {...baseProps} onSend={onSend} />
+      </DraftHarness>,
+    );
+    await openMathKeyboard();
+    expect(getByTestId("composer-too-long")).toBeTruthy();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(queryByTestId("composer-too-long")).toBeNull();
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", asConversion);
+  });
+
+  // Review of #3259: the draft's answer was asked for again after a look at the converter.
+  it("keeps the draft's answer over a visit to the converter", async () => {
+    const calculate = jest.mocked(api.calculate);
+    calculate.mockClear();
+    const { getByTestId } = await render(
+      <DraftHarness input="$x^{2}=4$"><ChatComposer {...baseProps} /></DraftHarness>,
+    );
+    await openMathKeyboard();
+    await waitFor(() => expect(calculate).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await act(async () => { await new Promise((done) => setTimeout(done, 450)); });
+    expect(calculate).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an offline conversion's retry once the conversion is changed, put back or not", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    expect(getByTestId("math-converter")).toBeTruthy();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-converter-5"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    const { stillAsked } = onSend.mock.calls[0][1];
+    expect(stillAsked()).toBe(true);
+    await fireEvent.press(getByTestId("math-converter-6"));
+    await fireEvent.press(getByTestId("math-converter-back"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("5");
+    expect(stillAsked()).toBe(false);
+  });
+
+  it("keeps an offline conversion's retry over a look at another tab", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(onSend.mock.calls[0][1].stillAsked()).toBe(true);
+  });
+
+  it("hides a waiting photo over a conversion, which does not send it", async () => {
+    const photo = { localUri: "file://a.jpg", contentType: "image/jpeg", fileName: "a.jpg", kind: "image" as const };
+    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} pendingAttachment={photo} />);
+    await openMathKeyboard();
+    expect(queryByTestId("attachment-preview")).toBeTruthy();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(queryByTestId("attachment-preview")).toBeNull();
+  });
+
+  it("asks the number the result is worked from, a unit picked between swaps or not", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    for (const digit of "123456789") await fireEvent.press(getByTestId(`math-converter-${digit}`));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-to-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-km"));
+    const before = getByTestId("math-converter-to-value").props.children;
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-to-value").props.children).toBe(before);
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 12345678900 cm to km", asConversion);
+  });
+
+  it("keeps a long number as typed over two swaps, and asks a swapped one in full", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    for (const digit of "123456789") await fireEvent.press(getByTestId(`math-converter-${digit}`));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 12345678900 cm to m", asConversion);
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("123456789");
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 123456789 m to cm", asConversion);
+  });
+
+  it.each([
+    ["the day's limit", { quotaBlocked: true }], ["a send under way", { sendBusy: true }],
+    ["a file being picked", { attachPicking: true }],
+  ])("holds the conversion's Send, and the keyboard open, during %s", async (_why, held) => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} {...held} onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(getByTestId("math-converter-page")).toBeTruthy();
+  });
+
+  it("asks with the units picked, each on its own side", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-to-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-km"));
+    await fireEvent.press(getByTestId("math-converter-from-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-mm"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenCalledWith("convert 1 mm to km", asConversion);
+  });
+
+  it("reopens the Converter tab after the back arrow, on the last conversion", async () => {
+    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
+    const typed = () => getByTestId("math-converter-from-value").props.children;
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-8"));
+    expect(typed()).toBe("8");
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-converter")).toBeNull();
     await openMathKeyboard();
-    expect(getByTestId("math-converter")).toBeTruthy();
+    // Kept, so a conversion whose send failed can be sent again; the first digit starts anew.
+    expect(typed()).toBe("8");
+    await fireEvent.press(getByTestId("math-converter-5"));
+    expect(typed()).toBe("5");
+    // 12 cut to 1 is still the number being typed; cut away whole, the next one is new.
+    for (const key of ["AC", "1", "2", "back", "3"]) await fireEvent.press(getByTestId(`math-converter-${key}`));
+    expect(typed()).toBe("13");
+    for (const key of ["back", "back", "5"]) await fireEvent.press(getByTestId(`math-converter-${key}`));
+    expect(typed()).toBe("5");
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(typed()).toBe("5");
   });
 
   it("opens the unit list in a sheet, not inside the pad", async () => {
@@ -1036,7 +1215,7 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     return landed;
   }
 
-  it("on Android opens the pad with the field unfocused, and ABC focuses it for the phone's keyboard", async () => {
+  it("on Android opens the pad with the field unfocused, and the back arrow focuses it for the phone's keyboard", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     const view = await render(<ChatComposer {...baseProps} />);
     const landed = watchFocus(view);
@@ -1045,19 +1224,19 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     expect(view.getByTestId("math-keyboard-pad")).toBeTruthy();
     expect(landed).toEqual([]);
 
-    await fireEvent.press(view.getByTestId("math-keyboard-abc"));
+    await fireEvent.press(view.getByTestId("math-keyboard-back"));
     await settle();
     expect(view.queryByTestId("math-keyboard-pad")).toBeNull();
     expect(landed).toEqual([{ padUp: false, asksForKeyboard: true }]);
   });
 
-  it("on Android leaves the field to the pad when it is opened again before ABC's focus lands", async () => {
+  it("on Android leaves the field to the pad when it is opened again before the back arrow's focus lands", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     const view = await render(<ChatComposer {...baseProps} />);
     const landed = watchFocus(view);
     await openMathKeyboard();
     await settle();
-    await fireEvent.press(view.getByTestId("math-keyboard-abc"));
+    await fireEvent.press(view.getByTestId("math-keyboard-back"));
     await openMathKeyboard();
     await settle();
 

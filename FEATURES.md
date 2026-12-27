@@ -569,8 +569,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `MathText` fallback if conversion fails. Native builds use **Skia** for inline function
   graphs, the expanded pinch/pan graph explorer, number-line solutions, and shaded
   two-dimensional inequalities, with SVG as the Expo Go / stale-client fallback. Bare arithmetic (`12+3=15`) and identifiers (`x2`) are typeset as
-  supplied — the renderer does not invent exponents. Composer keypad OCR still maps
-  `x2` → `x^2`. Server-side **SymPy** solves equations and samples graphs. Closed
+  supplied — the renderer does not invent exponents. Server-side **SymPy** solves equations and samples graphs. Closed
   verified answers (`1+1=x`, factor a quadratic) return directly without an LLM
   turn. **Lessons** are server-rendered from verified `key_steps` for every
   supported equation/system/inequality unless the user explicitly asks for
@@ -613,8 +612,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
-  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter sends a
-  "convert … to …" question with **Send**. While the keypad is open the composer shows a
+  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter shows
+  the conversion in the space over its keys, each number beside its unit (tap a unit to change
+  it), and sends a "convert … to …" question with **Send**; a draft waits under it, unchanged. While the keypad is open the composer shows a
   **live answer** under a draft made only of numbers as each key lands (`3+1×2` → `= 5`,
   `+2` → `= 7`), worked on the phone with exact fractions; nothing goes to the chat until **Send**,
   which still gets the server's checked answer. Letters, equations, inequalities and

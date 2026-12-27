@@ -32,7 +32,6 @@ const KEPT_EVERYWHERE = new Set([
   "share.attachment_pdf",
   "common.ok",
   "chat.math_converter_clear", // the calculator's AC key
-  "chat.math_keyboard_abc", // the key back to letters
   "chat.math_keyboard_group_trig", // trig function keys
   "rich.chemistry_ph_value", // the pH symbol
   "rich.graph_expr_placeholder", // a formula

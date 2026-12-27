@@ -98,3 +98,15 @@ describe("converterAskText", () => {
     expect(formatConvertNumber(100)).toBe("100");
   });
 });
+
+it.each([["back", "1"], ["5", "5"], [".", "0."], ["±", "-1e+10"], ["AC", "1"]])(
+  "starts a new number from a swapped 1e+10 on %s", (key, digits) => {
+    expect(appendConverterDigit("1e+10", key)).toBe(digits);
+  },
+);
+
+it.each([
+  ["1e+10", "10000000000"], ["1.25e+7", "12500000"], ["-1e-7", "-0.0000001"], ["1.5e-7", "0.00000015"], ["100", "100"], ["0.50", "0.50"], ["12.", "12"],
+])("asks with %s written in full", (digits, written) => {
+  expect(converterAskText(digits, "angstrom", "m")).toBe(`convert ${written} angstrom to m`);
+});

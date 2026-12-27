@@ -22,7 +22,7 @@ import { type MeterLevel, VoiceComposerWaveform } from "@/features/speech/compon
 import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/mathDraftStyles";
 import {
   ComposerAttachButton,
-  ComposerClearControl,
+  ComposerMathTopRow,
   ComposerExpandControl,
   useComposerPrompt,
   ComposerScanHint,
@@ -45,6 +45,8 @@ import { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLa
 import { useComposerRowFit } from "@/features/chat/hooks/useComposerRowFit";
 import { useMathKeyboardInsert, useMathKeyboardRequests } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useMathPadField } from "@/features/chat/hooks/useMathPadField";
+import { useMathSends, type ComposerSend } from "@/features/chat/hooks/useMathSends";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { useComposerPaste } from "@/features/chat/hooks/useComposerPaste";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import {
@@ -54,7 +56,6 @@ import {
   composerShowsMic,
   composerShowsSend,
 } from "@/features/chat/model/composerLogic";
-import { pasteClipboardText } from "@/lib/clipboard";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -89,7 +90,7 @@ type Props = {
   onNotice?: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   onCloseAttachSheet: () => void;
   onPickAttachment: () => void;
-  onSend: (text?: string) => void;
+  onSend: ComposerSend;
   onStop: () => void;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count or its spent tokens): Send is off (the banner above says why). */
@@ -172,6 +173,7 @@ export const ChatComposer = memo(function ChatComposer({
     onImageOnlyPaste: onOpenMathScanner ? () => setScanHint(true) : undefined,
   });
   const { showMathPreview, mathBarOpen, toggleMathBar } = math;
+  const converter = useUnitConverter(mathBarOpen && math.mathGroup === "converter");
   const hasAttachment = Boolean(pendingAttachment) || attachPicking;
   const { tooLong, ...paste } = useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment, field: math });
   const padUnder = math.mathBarOpen ? math.padHeight : 0;
@@ -180,7 +182,7 @@ export const ChatComposer = memo(function ChatComposer({
     (math.mathBarOpen ? MATH_LIVE_ANSWER_HEIGHT : 0) +
     (showMathPreview && !mathBarOpen ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
     (scanHint ? COMPOSER_SCAN_HINT_HEIGHT : 0) +
-    (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong ? COMPOSER_STATUS_LINE_HEIGHT : 0);
+    (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong && !converter.active ? COMPOSER_STATUS_LINE_HEIGHT : 0);
 
   // Kept while the drawer hides the composer, so opening it does not re-lay out the chat.
   useEffect(() => {
@@ -243,14 +245,7 @@ export const ChatComposer = memo(function ChatComposer({
 
   useMathKeyboardRequests(mathBarOpen ? noopOpen : onToggleMathBar);
 
-  const sendAndCloseMath = useCallback(
-    (text?: string) => {
-      if (tooLong) return;
-      if (math.mathBarOpen && !isOffline) toggleMathBar(); // Offline the send stops: the keyboard stays.
-      onSend(text);
-    },
-    [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
-  );
+  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, edits: converter.edits });
 
   const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
@@ -291,8 +286,8 @@ export const ChatComposer = memo(function ChatComposer({
         s={s}
         streaming={streaming}
         onStop={onStop}
-        onSend={() => sendAndCloseMath()}
-        showSend={showSend && !(mathBarOpen && math.mathGroup === "converter")} // it has its own Send
+        onSend={sendAndCloseMath}
+        showSend={showSend}
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
@@ -345,14 +340,14 @@ export const ChatComposer = memo(function ChatComposer({
               composerExpanded && s.expandedFill, mathBarOpen && s.inputWrapMath,
             ]}
           >
-            {pendingAttachment ? (
+            {pendingAttachment && !converter.active ? ( // a conversion leaves it for the next message
               <ComposerAttachmentPreview
                 attachment={pendingAttachment}
                 uploading={attachPicking}
                 onRemove={onRemoveAttachment}
               />
             ) : null}
-            {mathBarOpen ? <ComposerClearControl s={s} onPress={input ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
+            {mathBarOpen ? <ComposerMathTopRow s={s} onBack={onToggleMathBar} onClear={input && !converter.active ? () => { onChangeInput(""); math.moveCaret(0); } : undefined} /> : showExpandControl ? (
               <ComposerExpandControl
                 s={s}
                 expanded={composerExpanded}
@@ -380,34 +375,31 @@ export const ChatComposer = memo(function ChatComposer({
                 <ComposerDraftField
                   input={input} inputRef={inputRef} prompt={prompt} s={s} stacked={stacked}
                   math={math} layout={fieldLayout} onFieldChange={paste.onFieldChange}
-                  onCloseAttachSheet={onCloseAttachSheet}
+                  onCloseAttachSheet={onCloseAttachSheet} converter={converter}
                 />
               )}
               {stacked ? null : trailingControls}
             </View>
-            {stacked ? (
-              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
+            {stacked ? ( // the converter shows its own answer and Send; the draft's stays, unseen, for the way back
+              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow, converter.active && mathCardStyles.unseen]} testID="composer-controls-row">
                 {mathBarOpen ? <MathLiveAnswer input={input} token={token} isOffline={isOffline} /> : attachButton}
-                {trailingControls}
+                {converter.active ? null : trailingControls}
               </View>
             ) : null}
-            <ComposerStatusLines s={s} input={input} tooLong={tooLong} sendStatus={sendStatus} />
+            <ComposerStatusLines s={s} input={input} tooLong={tooLong && !converter.active} sendStatus={sendStatus} />
           </View>
           </View>
           {math.mathBarOpen ? (
             <MathKeyboardBar
-              open
-              height={math.padHeight}
-              onToggle={onToggleMathBar}
+              open height={math.padHeight}
               onInsert={padField.insert}
               onCaret={math.stepCaret}
-              onAsk={sendAndCloseMath}
+              onAsk={askConversion}
               onStop={onStop}
-              streaming={streaming}
+              streaming={streaming} askHeld={sendBusy || attachPicking || quotaBlocked}
               onBackspace={math.backspace}
-              onPaste={() => pasteClipboardText(paste.onPadPaste)}
               group={math.mathGroup}
-              onGroupChange={math.setMathGroup}
+              onGroupChange={math.setMathGroup} converter={converter}
             />
           ) : null}
         </View>

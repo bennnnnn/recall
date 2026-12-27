@@ -25,6 +25,8 @@ export type Theme = {
 
   /** Every link in a reply: one blue, whatever accent the user picks (the owner, 2026-12-13). */
   link: string;
+  /** The same blue a step stronger, for a link in a sent bubble: `link` read under 4.5:1 on six accents' tints. */
+  bubbleLink: string;
 
   // Same indigo as primary — reserved name for AI-in-progress moments
   accent: string;
@@ -163,6 +165,7 @@ export const lightTheme: Theme = {
 
   primary: "#4F56E5",
   link: "#1565D8",
+  bubbleLink: "#1561CC",
   primaryLight: "#EAEBFF",
   primaryDark: "#3E45C9",
 
@@ -231,6 +234,7 @@ export const darkTheme: Theme = {
 
   primary: "#B4B8FF",
   link: "#6AA8FF",
+  bubbleLink: "#7AB8FF",
   primaryLight: "#2A2D6A",
   primaryDark: "#9AA0F5",
 

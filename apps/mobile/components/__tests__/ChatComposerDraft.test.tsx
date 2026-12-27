@@ -369,7 +369,7 @@ describe("ChatComposer math keyboard", () => {
     expect(latest).toBe("$|5|997$");
   });
 
-  it("ABC keeps the visual fraction and parks the caret after it", async () => {
+  it("the back arrow keeps the visual fraction and parks the caret after it", async () => {
     let latest = "";
     const { getByTestId, queryByTestId } = await render(
       <DraftHarness onInput={(text) => { latest = text; }}>
@@ -380,7 +380,7 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-key-frac"));
     await fireEvent.press(getByTestId("math-key-digit-9"));
     expect(getByTestId("math-slot-num-caret-end")).toBeTruthy();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(getByTestId("math-draft-preview")).toBeTruthy();
     expect(getByTestId("math-frac")).toBeTruthy();
     expect(queryByTestId("math-key-frac")).toBeNull();
@@ -400,23 +400,8 @@ describe("ChatComposer math keyboard", () => {
     const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     expect(getByTestId("math-key-frac")).toBeTruthy();
-    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    await fireEvent.press(getByTestId("math-keyboard-back"));
     expect(queryByTestId("math-key-frac")).toBeNull();
-  });
-
-  it("rewrites × through the math-bar Paste control", async () => {
-    (Clipboard.getStringAsync as jest.Mock).mockResolvedValue("2 × 3");
-    const onInput = jest.fn();
-    const { getByTestId } = await render(
-      <DraftHarness onInput={onInput}>
-        <ChatComposer {...baseProps} />
-      </DraftHarness>,
-    );
-    await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-keyboard-paste"));
-    await waitFor(() => {
-      expect(onInput).toHaveBeenCalledWith("$2 \\times 3$");
-    });
   });
 
   it("does not offer the math scanner just because the composer focused", async () => {
