@@ -31,6 +31,7 @@ def _verified(text: str) -> str | None:
         (r"Work out $2\sum_{n=1}^{5}n$", "30"),
         (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "2"),
         (r"$\frac{d}{dx}(x^{2})+3$", "2 x + 3"),
+        (r"pi \lim_{x\to 1}x", r"\pi"),
         (r"2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
     ],
 )

@@ -190,12 +190,12 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 
 
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
-# "Find", "What is the value of": the words an instruction opens with before bare LaTeX.
-_OPENING_WORDS = re.compile(r"(?:\s*+[A-Za-z]{2,}+(?=[\s:])[\s:]*+)+")
-# All that may stand around a formula answered whole: "What is $…$ squared?" asks for more.
+# "Find", "What is the value of": the plain request a message opens with. All of what stands
+# around a formula answered whole is one: "What is $…$ squared?" asks for more.
 _PLAIN_ASK = re.compile(
-    r"\s*(?:(?:please\s+)?(?:find|evaluate|compute|calculate|simplify|solve|work\s+out|what\s+is"
-    r"|what's)\s*(?:the\s+(?:exact\s+)?(?:value|limit|integral|sum|derivative)(?:\s+of)?)?\s*:?\s*)?[.?!\s]*",
+    r"\s*+(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
+    r"|what\s++is|what's)\b\s*+)?(?:the\s++(?:exact\s++)?(?:value|limit|integral|sum|derivative)\b"
+    r"\s*+(?:of\b\s*+)?)?(?::\s*+)?",
     re.IGNORECASE,
 )
 _WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
@@ -206,10 +206,12 @@ def _bare_formula(text: str) -> list[str]:
     letters of ``Find \\lim_{x\\to 1}x`` were multiplied into ``F i n d``."""
     if "\\" not in text:
         return []
-    opening = _OPENING_WORDS.match(text)
+    opening = _PLAIN_ASK.match(text)
     formula = text[opening.end() if opening else 0 :].strip().rstrip(".?!")
     words = {word.lower() for word in _WORD.findall(formula)}
-    prose = {word for word in words - MATH_FUNCTION_NAMES if not re.fullmatch("d[a-z]", word)}
+    prose = {
+        word for word in words - MATH_FUNCTION_NAMES - {"pi"} if not re.fullmatch("d[a-z]", word)
+    }
     return [] if prose else [formula]
 
 
@@ -232,7 +234,10 @@ def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
 
     intent = declined_reading("operator_with_company")
     around = _WRITTEN_MATHS.sub("", text, count=1) if "$" in text else text.replace(formula, "", 1)
-    alone = part.evaluation_point is None and _PLAIN_ASK.fullmatch(around) is not None
+    alone = (
+        part.evaluation_point is None
+        and _PLAIN_ASK.fullmatch(around.rstrip(" \n\t.?!")) is not None
+    )
     if alone and (value := exact_value(formula)):
         intent._whole = (formula, value)
     return intent
