@@ -204,7 +204,7 @@
   "chat.math_scan_files_a11y": "Choose an image from Files",
   "chat.math_scan_files_hint": "Touch and hold to choose from Files instead.",
   "chat.math_scan_retake": "Retake",
-  "chat.math_scan_solve": "Solve",
+  "chat.math_scan_send": "Send",
   "chat.math_scan_ask": "Ask",
   "chat.math_scan_ask_hint": "Adds the photo to your message, so you can ask about it.",
   "chat.math_scan_subject_a11y": "Scanner subject",

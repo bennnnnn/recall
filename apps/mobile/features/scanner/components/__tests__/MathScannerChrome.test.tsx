@@ -38,7 +38,7 @@ function chrome(
       onOpenFiles={jest.fn()}
       onCapture={jest.fn()}
       onRetake={jest.fn()}
-      onSolve={jest.fn()}
+      onSend={jest.fn()}
     />
   );
 }
@@ -57,18 +57,18 @@ describe("MathScannerChrome", () => {
     expect(view.getByTestId("scanner-subject-mark-math")).toBeTruthy();
   });
 
-  it.each(["math", "physics", "chemistry"] as const)("offers Solve on a %s shot", async (subject) => {
+  it.each(["math", "physics", "chemistry"] as const)("offers Send on a %s shot", async (subject) => {
     const view = await render(chrome(null, false, { subject, preview: true }));
-    expect(view.getByText("chat.math_scan_solve")).toBeTruthy();
+    expect(view.getByText("chat.math_scan_send")).toBeTruthy();
     expect(view.queryByText("chat.math_scan_ask")).toBeNull();
-    expect(view.getByTestId("math-scanner-preview-solve").props.accessibilityHint).toBeUndefined();
+    expect(view.getByTestId("math-scanner-preview-send").props.accessibilityHint).toBeUndefined();
   });
 
   it("offers Ask on an Other shot, which says it adds the photo to the message", async () => {
     const view = await render(chrome(null, false, { subject: "other", preview: true }));
     expect(view.getByText("chat.math_scan_ask")).toBeTruthy();
-    expect(view.queryByText("chat.math_scan_solve")).toBeNull();
-    const ask = view.getByTestId("math-scanner-preview-solve");
+    expect(view.queryByText("chat.math_scan_send")).toBeNull();
+    const ask = view.getByTestId("math-scanner-preview-send");
     expect(ask.props.accessibilityLabel).toBe("chat.math_scan_ask");
     expect(ask.props.accessibilityHint).toBe("chat.math_scan_ask_hint");
   });

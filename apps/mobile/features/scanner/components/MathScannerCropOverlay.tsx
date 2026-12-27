@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { type AccessibilityActionEvent, StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, type GestureType, type LegacyComposedGesture } from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
@@ -109,21 +108,7 @@ export function MathScannerCropOverlay({
               <Animated.View
                 testID="math-scanner-shimmer"
                 style={[s.shimmerBand, reduceMotion ? s.shimmerStatic : shimmerStyle]}
-              >
-                <LinearGradient
-                  colors={[
-                    "transparent",
-                    withAlpha(theme.primary, 0.22),
-                    withAlpha(theme.primary, 0.82),
-                    withAlpha(theme.primary, 0.22),
-                    "transparent",
-                  ]}
-                  locations={[0, 0.28, 0.5, 0.72, 1]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              </Animated.View>
+              />
             </View>
           ) : null}
           <View style={corners.tl} />
@@ -218,6 +203,8 @@ function makeStyles(theme: Theme) {
       right: 0,
       top: 0,
       height: 18,
+      // One colour from edge to edge (owner, 2026-12-27), clear enough to read through.
+      backgroundColor: withAlpha(theme.primary, 0.45),
     },
     shimmerStatic: {
       top: "50%",

@@ -29,7 +29,7 @@ export function scanResize(
 
 /**
  * Where a camera shot's cut came from: the photo as the camera saved it, and the cut's
- * rectangle in it. Solve cuts the student's crop from this photo, so the photo sent is
+ * rectangle in it. Send cuts the student's crop from this photo, so the photo sent is
  * encoded once from the camera's, not again from the crop screen's copy (SCAN-05,
  * 2026-11-13 STEM audit).
  */
@@ -140,7 +140,7 @@ async function savedScan(
 }
 
 /**
- * What Solve cuts: the frame drawn on the crop screen's still (`region` over the still's frame
+ * What Send cuts: the frame drawn on the crop screen's still (`region` over the still's frame
  * on screen), from the camera's photo when the still is a camera shot's cut, so the photo is
  * encoded once, at the long edge cutting the still would have given (`maxEdge`); else from the
  * still, as before.

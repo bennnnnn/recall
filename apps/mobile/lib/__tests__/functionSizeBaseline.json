@@ -71,7 +71,6 @@
   "features/scanner/components/MathEquationScanner.tsx::MathEquationScanner": 270,
   "features/scanner/components/MathScannerChrome.tsx::MathScannerChrome": 144,
   "features/scanner/components/MathScannerChrome.tsx::makeStyles": 142,
-  "features/scanner/components/MathScannerCropOverlay.tsx::MathScannerCropOverlay": 101,
   "features/scanner/hooks/useMathScannerCrop.ts::useMathScannerCrop": 275,
   "features/speech/hooks/useLiveTalk.ts::useLiveTalk": 178,
   "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 196,

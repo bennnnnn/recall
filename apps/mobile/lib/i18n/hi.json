@@ -204,7 +204,7 @@
   "chat.math_scan_files_a11y": "Files से इमेज चुनें",
   "chat.math_scan_files_hint": "इसकी जगह Files से चुनने के लिए छूकर दबाए रखें।",
   "chat.math_scan_retake": "फिर से लें",
-  "chat.math_scan_solve": "हल करें",
+  "chat.math_scan_send": "भेजें",
   "chat.math_scan_ask": "पूछें",
   "chat.math_scan_ask_hint": "फ़ोटो को आपके मैसेज में जोड़ता है, ताकि आप उसके बारे में पूछ सकें।",
   "chat.math_scan_subject_a11y": "स्कैनर का विषय",
