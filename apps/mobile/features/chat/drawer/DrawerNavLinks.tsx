@@ -52,7 +52,11 @@ export function DrawerNavLinks({
       />
       <ListRow
         appearance="plain"
-        icon="image"
+        leading={
+          <View style={s.navIconWrap}>
+            <Icon name="image" size={IconSize.sm} />
+          </View>
+        }
         title={t("gallery.title")}
         strong
         onPress={() => {

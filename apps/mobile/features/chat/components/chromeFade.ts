@@ -1,4 +1,3 @@
-import { clamp } from "@/lib/number";
 import { withAlpha, type Theme } from "@/lib/theme/colors";
 
 /** Extra height below chrome so list content fades out gradually (matches drawer). */
@@ -36,24 +35,24 @@ export function composerGapFadeColors(bg: string): [string, string] {
   return [withAlpha(bg, 0.92), bg];
 }
 
+/** The veil's last stretch, where it goes from half to clear. */
+const DRAWER_FADE_TAIL = 12;
+
 /**
- * Drawer header veil. Solid through the status bar, then dissolves across the
- * Recall / search row so chat titles blur as they slide underneath.
+ * Drawer header veil. Solid through the status bar, then dissolves across the Raylem row so
+ * titles blur as they slide underneath. It is clear by the row's bottom: any lower and To-do,
+ * resting right under it, reads fainter than Library (the owner, 2026-12-27).
  */
 export function drawerHeaderFade(
   theme: Theme,
   solidUntil: number,
   headerBottom: number,
-  fadeHeight: number,
 ): {
   colors: readonly [string, string, string, string];
   locations: readonly [number, number, number, number];
 } {
-  const span = Math.max(1, fadeHeight);
-  const start = clamp(solidUntil / span, 0, 0.75);
-  const mid = clamp(headerBottom / span, start + 0.08, 0.92);
   return {
-    locations: [0, start, mid, 1],
+    locations: [0, solidUntil / headerBottom, 1 - DRAWER_FADE_TAIL / headerBottom, 1],
     colors: [
       theme.bg,
       theme.bg,
