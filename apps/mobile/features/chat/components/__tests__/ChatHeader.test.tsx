@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { ChatHeader } from "@/features/chat/components/ChatHeader";
+import { onAppEvent } from "@/lib/appEvents";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
 const mockBack = jest.fn();
@@ -60,6 +61,16 @@ describe("ChatHeader", () => {
     await fireEvent.press(getByLabelText("chat.open_drawer_a11y"));
     expect(onOpenDrawer).toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it("starts a new chat and says so", async () => {
+    const tapped = jest.fn();
+    const stop = onAppEvent("newChatTapped", tapped);
+    const { getByLabelText } = await render(<ChatHeader {...props} />);
+    await fireEvent.press(getByLabelText("chat.new_chat"));
+    stop();
+    expect(props.onNewChat).toHaveBeenCalledTimes(1);
+    expect(tapped).toHaveBeenCalledTimes(1);
   });
 
   // The owner, 2026-12-14: on the chat's tinted page the drawer button is a white well, as
