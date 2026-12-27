@@ -22,6 +22,12 @@ type AppEvents = {
   chatPageStale: { chatId: string };
   /** A new chat's title came on its first reply's stream; null when the server's wait ran out. */
   chatTitleArrived: { chatId: string; title: string | null };
+  /** A chat reply ended by itself: whole, or cut off or failed. One the user stopped says nothing. */
+  replyEnded: { whole: boolean };
+  /** A thumb on a reply. */
+  replyRated: { up: boolean };
+  /** The user tapped New chat: done with the one before. */
+  newChatTapped: Record<string, never>;
   /** Memory changed outside the memory screens (a settings card in a chat). */
   memoryChanged: Record<string, never>;
   /** The server saved a change this device made to these profile fields. */
@@ -37,6 +43,9 @@ const listeners: { [K in AppEventName]: Set<Listener<K>> } = {
   attachmentAdded: new Set(),
   chatPageStale: new Set(),
   chatTitleArrived: new Set(),
+  replyEnded: new Set(),
+  replyRated: new Set(),
+  newChatTapped: new Set(),
   memoryChanged: new Set(),
   userUpdated: new Set(),
 };

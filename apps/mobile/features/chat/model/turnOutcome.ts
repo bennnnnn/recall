@@ -1,6 +1,7 @@
 // Types only: the reporter loads lazily once the turn has ended.
 import type { ChatSendReadyBucket, ChatTurnOutcomeProperties } from "@/features/chat/model/latencyReporter";
 import { sampleChatEvent } from "@/features/chat/model/chatEventSample";
+import { emitAppEvent } from "@/lib/appEvents";
 
 /**
  * How each chat turn ended, as the metadata-only `chat_turn_outcome` event:
@@ -109,6 +110,7 @@ export function turnOutcomeProperties(
 export function reportTurnOutcome(completion: Completion, errorCode?: string): void {
   if (!open) return;
   open = false;
+  if (completion !== "stopped") emitAppEvent("replyEnded", { whole: completion === "complete" });
   const properties = turnOutcomeProperties(completion, errorCode);
   if (!sampled) return;
   void import("@/features/chat/model/latencyReporter")

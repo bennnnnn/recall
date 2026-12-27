@@ -9,6 +9,7 @@ import {
   TOP_CHROME_FADE_LOCATIONS,
   topChromeFadeColors,
 } from "@/features/chat/components/chromeFade";
+import { emitAppEvent } from "@/lib/appEvents";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Italic, Type, Weight } from "@/lib/theme/type";
 import { Space } from "@/lib/theme/space";
@@ -110,7 +111,7 @@ export const ChatHeader = memo(function ChatHeader({
               <HeaderButton
                 variant="plain"
                 icon="edit"
-                onPress={onNewChat}
+                onPress={() => { onNewChat(); emitAppEvent("newChatTapped", {}); }}
                 accessibilityLabel={t("chat.new_chat")}
               />
               <HeaderButton
