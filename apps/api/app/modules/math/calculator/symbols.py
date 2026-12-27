@@ -17,6 +17,8 @@ GREEK = frozenset(
     "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
     "Omega".split()
 )
+# Each takes what follows it as its own.
+BIG_OPERATORS = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
 class Unreadable(SolveServiceError):

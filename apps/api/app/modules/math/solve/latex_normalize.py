@@ -398,7 +398,8 @@ def mixed_numbers_in_brackets(latex: str) -> str:
 
     def bracket(match: re.Match[str]) -> str:
         whole, top, bottom = match.groups()
-        proper = int(top) < int(bottom) and not _in_signed_power(match)
+        powered = match.string[match.end() :].lstrip().startswith("^")  # of which part?
+        proper = int(top) < int(bottom) and not powered and not _in_signed_power(match)
         return rf"({whole}+\frac{{{top}}}{{{bottom}}})" if proper else match.group(0)
 
     return _MIXED_LATEX_RE.sub(bracket, _FILLED_OPERATOR.sub(r"\g<0> ", latex))

@@ -37,6 +37,7 @@ from app.modules.math.calculator.operators import (
     total,
 )
 from app.modules.math.calculator.symbols import (
+    BIG_OPERATORS,
     GREEK,
     Unreadable,
     in_bare_exponent,
@@ -56,7 +57,6 @@ _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": 
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
 _OPENS = frozenset({"(", "[", "{"})
-_BIG = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
 class Reading(NamedTuple):
@@ -284,7 +284,7 @@ class _Reader:
             self.bars -= 1
             self.take("|")
             return sp.Abs(value)
-        if symbol in _BIG:
+        if symbol in BIG_OPERATORS:
             start = self.at - 1
             value = self.big(symbol)
             self.operators.append((start, self.at))
@@ -445,7 +445,7 @@ class _Reader:
         if self.peek() in ("(", "["):
             return self.bracket(self.take())
         value = self.signs() * self.power()
-        while self.opens_factor() and self.peek() not in _BIG and self.peek() != "(":
+        while self.opens_factor() and self.peek() not in BIG_OPERATORS and self.peek() != "(":
             name = (self.peek() or "").removeprefix("\\")
             if name in FUNCTIONS:
                 break

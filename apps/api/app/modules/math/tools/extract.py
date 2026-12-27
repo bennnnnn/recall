@@ -190,6 +190,7 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 
 
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+_MATHS_MARKS = re.compile(r"\$|\\[()\[\]]")
 # "Find", "What is the value of": the plain request a message opens with, after a "(a)" or "2.".
 _PLAIN_ASK = re.compile(
     r"\s*+(?:\(?(?:\d{1,2}|[a-z])[.)]\s*+)?(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
@@ -206,7 +207,7 @@ def _bare_formula(text: str) -> list[str]:
     if "\\" not in text:
         return []
     opening = _PLAIN_ASK.match(text)
-    formula = text[opening.end() if opening else 0 :].strip().rstrip(".?!")
+    formula = text[opening.end() if opening else 0 :].rstrip(" \n.?!=")
     words = {word.lower() for word in _WORD.findall(formula)}
     prose = {
         word for word in words - MATH_FUNCTION_NAMES - {"pi"} if not re.fullmatch("d[a-z]", word)
@@ -221,8 +222,12 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
         return False
     from app.modules.math.calculator.company import operator_has_company
 
-    # Typed or pasted bare (``2\\lim_{x\\to 0}…``), the message is the formula.
-    return any(map(operator_has_company, _WRITTEN_MATHS.findall(text) or _bare_formula(text)))
+    # The message is one formula (``2\\lim_{x\\to 0}…``, ``3 + $\\int…$`` with the 3 typed outside
+    # the marks), or has its formulas among words.
+    whole = _bare_formula(_MATHS_MARKS.sub(" ", text))
+    if not whole or re.search(r"(?<!\\)[,;]|\n", whole[0]):
+        whole = _WRITTEN_MATHS.findall(text)
+    return any(map(operator_has_company, whole))
 
 
 @reading(declined=None)

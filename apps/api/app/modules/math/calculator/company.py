@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
+
 from app.modules.math.calculator.reader import read_expression
-from app.modules.math.calculator.symbols import Unreadable, symbols_of
+from app.modules.math.calculator.symbols import BIG_OPERATORS, Unreadable, symbols_of
 from app.services.solving import SolveServiceError
 
-_OPERATORS = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 _JOINS = frozenset({"+", "-", r"\times", r"\cdot", "*", r"\div", "/"})
 
 
@@ -15,7 +16,10 @@ def operator_has_company(latex: str) -> bool:
     try:
         symbols = symbols_of(latex)
     except Unreadable:
-        return False
+        return _beside_as_typed(latex)
+    if len(BIG_OPERATORS.intersection(symbols)) > 1:
+        # Of a limit of a sum, the readers take the sum alone.
+        return True
     if _lone_integral(symbols):
         return False
     try:
@@ -24,6 +28,16 @@ def operator_has_company(latex: str) -> bool:
         # ``\\sum_{n=1}^{5}n+2`` can be read two ways: the calculator shows nothing, nor does this.
         return "inside or outside" in str(error) or _beside(symbols)
     return bool(operators) and (0, len(symbols)) not in operators
+
+
+def _beside_as_typed(latex: str) -> bool:
+    """The same where a word is not the calculator's: ``2\\lim_{x\\to 4}sqrt(x)``."""
+    first = re.search(r"\\(?:int|sum|prod|lim)(?![a-z])", latex)
+    if first is None:
+        return False
+    before = latex[: first.start()].strip()
+    after_dx = re.search(r"d[a-z]\s*[-+*/]", latex[first.end() :])
+    return (bool(before) and "=" not in before) or (first[0] == r"\int" and after_dx is not None)
 
 
 def _lone_integral(symbols: list[str]) -> bool:
@@ -39,7 +53,7 @@ def _beside(symbols: list[str]) -> bool:
     """The same of a formula not read whole, as ``2\\int x^{2}\\,dx`` is not (its + C belongs to
     no one place): a factor or a term before the first operator, or a sign after an integral's
     ``dx``. ``y = \\int x\\,dx`` only names it."""
-    first = next((at for at, symbol in enumerate(symbols) if symbol in _OPERATORS), None)
+    first = next((at for at, symbol in enumerate(symbols) if symbol in BIG_OPERATORS), None)
     if first is None:
         return False
     if first and "=" not in symbols[:first]:
