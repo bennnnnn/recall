@@ -13,6 +13,8 @@ from sympy import (
     Abs,
     Add,
     Eq,
+    I,
+    Pow,
     Rational,
     S,
     Symbol,
@@ -397,9 +399,11 @@ def taylor_series(
     out = series(shifted, var, 0, order + 1).removeO()
     if not out.is_polynomial(var):
         raise SolveServiceError("No Taylor series there")  # 1/x and ln x about 0
-    if parsed.has(Abs):
+    if out.has(I) and not parsed.has(I):
+        raise SolveServiceError("No Taylor series there")  # ln x at -1
+    if parsed.has(Abs) or any(not power.exp.is_integer for power in parsed.atoms(Pow)):
         other_side = series(shifted, var, 0, order + 1, "-").removeO()
-        if nonzero_terms is not None or simplify(out - other_side) != 0:
+        if (parsed.has(Abs) and nonzero_terms is not None) or simplify(out - other_side) != 0:
             raise SolveServiceError("No Taylor series there")  # |x| turns at 0
     if nonzero_terms is not None:
         # Counted from the centre: ln x about 1 starts x - 1, one term and not two.

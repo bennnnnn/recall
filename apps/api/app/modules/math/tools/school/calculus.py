@@ -238,7 +238,7 @@ def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     if taylor_ok:
         series = _taylor_intent(cleaned, lower)
         of_an_equation = _SERIES_OF.search(cleaned) or "approximate" in lower
-        if series is None and of_an_equation and ("dy/dx" in lower or "y'" in lower):
+        if series is None and of_an_equation and re.search(r"dy\s*/\s*dx|\by'", lower):
             # "a Taylor polynomial for the solution of dy/dx = x^2 + y": no other reader's either.
             return declined_reading("taylor")
         return series

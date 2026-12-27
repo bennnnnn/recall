@@ -113,6 +113,9 @@ def test_the_terms_asked_for_are_counted_from_the_centre(text: str, worked: str)
         ("sqrt(x)", None),
         ("cos(x^2)", 12),
         ("abs(x)", None),
+        ("abs(x)^7*exp(x)", 2),
+        ("sqrt(x^2)", None),
+        ("log(x-1)", None),
         ("x^7*log(x)", 2),
     ],
 )
@@ -122,11 +125,12 @@ def test_no_series_or_too_long_a_one_is_not_certified(function: str, terms: int 
         taylor_series(function, "x", "0", 3, nonzero_terms=terms)
 
 
-def test_an_equation_solved_by_a_series_is_left_to_the_model() -> None:
+@pytest.mark.parametrize("slope", ["dy/dx", "dy / dx"])
+def test_an_equation_solved_by_a_series_is_left_to_the_model(slope: str) -> None:
     """Review of #3268: its dy/dx and y(0) were read as a system, with "no solution"."""
     intent = extract_math_intent(
         "Use a third-degree Taylor polynomial to approximate the solution of "
-        "dy/dx = x^2 + y, y(0) = 1"
+        f"{slope} = x^2 + y, y(0) = 1"
     )
     assert intent is not None and is_declined(intent)
 
