@@ -12,10 +12,16 @@ from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     EquationInput,
     MathIntent,
+    MathSolveResult,
     NewtonMethodInput,
     SystemOfEquationsInput,
 )
 from app.modules.math.solve.declines import declines, sympy_decline
+from app.modules.math.solve.equation_conditions import (
+    original_domain_conditions,
+    where_defined,
+    zero_power_bases,
+)
 from app.modules.math.solve.key_steps import (
     KeyStep,
     equation_check_latex,
@@ -25,6 +31,7 @@ from app.modules.math.solve.key_steps import (
     used_factor_trace,
     written_side,
 )
+from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
 from app.modules.math.solve.step_rules import (
@@ -181,9 +188,12 @@ def _typed_check(intent: MathIntent, lhs: Any, rhs: Any) -> str | None:
     return equation_check_latex(lhs, rhs, variable)
 
 
-def _equation_answer(result: Any, variable: str) -> str:
+def equation_answer(result: Any, variable: str) -> str:
     """The card: the roots, or "no real solution" when every root was rejected, with the
     conditions and parameter cases that qualify them."""
+    from sympy import Symbol, latex
+
+    variable = latex(Symbol(variable))  # theta is drawn as its letter
     answer = _format_equation_answer(
         result.canonical_solutions_latex or result.solutions_latex,
         result.solution_kind,
@@ -213,16 +223,78 @@ def _equation_answer(result: Any, variable: str) -> str:
     return answer
 
 
-def _where_defined(key_steps: list[KeyStep], result: Any) -> list[KeyStep]:
-    """``x/x + x = x + 1`` is true for every value but 0, which its card leaves out."""
-    if result.solution_kind != "infinite" or not result.domain_conditions_latex:
-        return key_steps
+def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
+    """The law an equation holding ``x^0`` needs before it is worked."""
+    from sympy import latex
+
+    bases = zero_power_bases(intent.lhs or "", intent.rhs or "", intent.variable or "x")
+    if not bases:
+        return None
+    base = latex(bases[0])
+    written = base if bases[0].is_Symbol else rf"\left({base}\right)"
+    return KeyStep(
+        label="Use the zero-exponent law",
+        formula=rf"{written}^0 = 1",
+        reason="any nonzero base raised to the zero power equals 1",
+        conditions=rf"{base} \ne 0",
+    )
+
+
+def _roots_left_out(eq: EquationInput, lhs: Any, rhs: Any) -> list[str]:
+    """``x \\ne 0`` for each root of the simplified sides the written equation leaves out."""
+    from sympy import Symbol, latex, simplify
+
+    symbol = Symbol(eq.variables[0])
+    unknown = next((s for s in (lhs - rhs).free_symbols if str(s) == str(symbol)), symbol)
     return [
-        replace(step, label="True wherever both sides are defined")
-        if step.label.startswith("True for every value")
-        else step
-        for step in key_steps
+        rf"{latex(symbol)} \ne {latex(value)}"
+        for value in original_domain_conditions(eq, symbol)[0]
+        if simplify((lhs - rhs).subs(unknown, value)).is_zero
     ]
+
+
+def _left_out_step(result: MathSolveResult, left_out: list[str]) -> list[KeyStep]:
+    """``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out. ``x^0 = 1``
+    holds for every other x, so its working rejects nothing."""
+    if not left_out or result.solution_kind == "infinite":
+        return []
+    kept = " \\text{ or } ".join(result.solutions_latex) or r"\text{no solution}"
+    conditions = r",\; ".join(left_out)
+    return [KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)]
+
+
+def _decimals(
+    intent: MathIntent, eq: EquationInput, lhs: Any, rhs: Any, result: MathSolveResult
+) -> list[str]:
+    """Each root of the answer to six figures, or none where they can't be worked out."""
+    approximations: list[str] = []
+    with sympy_decline():
+        from sympy import Eq, Symbol, latex, simplify, solve
+
+        variable = next(
+            (
+                symbol
+                for symbol in getattr(lhs, "free_symbols", set())
+                | getattr(rhs, "free_symbols", set())
+                if str(symbol) == (intent.variable or "x")
+            ),
+            Symbol(intent.variable or "x"),
+        )
+        # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
+        values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
+        if not eq.complex_roots and any(value.is_real for value in values):
+            # The answer to ``x^4 = 16`` is 2 and -2: 2i and -2i are not in it.
+            values = [value for value in values if value.is_real is not False]
+        # One rejected, or that the written equation leaves out, is no approximation.
+        rejected = {root.root for root in result.rejected_roots}
+        excluded = original_domain_conditions(eq, variable)[0]
+        approximations = [
+            str(latex(value.evalf(6)))
+            for value in values
+            if f"{latex(variable)} = {latex(value)}" not in rejected
+            and not any(simplify(value - out).is_zero for out in excluded)
+        ]
+    return approximations
 
 
 def _verified_block_equation(
@@ -243,7 +315,7 @@ def _verified_block_equation(
     )
     result = math_solve.solve_equation(eq)
     lines.extend(result.steps)
-    answer = _equation_answer(result, intent.variable)
+    answer = equation_answer(result, intent.variable)
     if aggregates is not None:
         if not result.root_aggregates_latex:
             return None
@@ -258,26 +330,19 @@ def _verified_block_equation(
         intent.variable or "x",
         force_quadratic_formula=intent.school_op == "quadratic_formula",
     )
-    zero_power = re.search(
-        rf"\b{re.escape(intent.variable or 'x')}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w)",
-        f"{intent.lhs} {intent.rhs}",
-        re.IGNORECASE,
-    )
-    if zero_power is not None:
-        symbol = intent.variable or "x"
-        zero_step = KeyStep(
-            label="Use the zero-exponent law",
-            formula=rf"{symbol}^0 = 1",
-            reason="any nonzero base raised to the zero power equals 1",
-            conditions=rf"{symbol} \ne 0",
-        )
+    zero_step = _zero_exponent_step(intent)
+    left_out = _roots_left_out(eq, lhs, rhs)
+    if zero_step is not None:
         key_steps = [zero_step, *key_steps]
-        lines.insert(
-            0,
-            rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.",
-        )
-    key_steps = with_rejected_roots(_where_defined(key_steps, result), result)
+        lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
+    if key_steps and not any(step.label.startswith("Reject") for step in key_steps):
+        key_steps = [*key_steps, *_left_out_step(result, left_out)]
+    key_steps = with_rejected_roots(
+        where_defined(key_steps, result.domain_conditions_latex), result
+    )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
+    # The check puts in every root of the simplified sides, one the equation leaves out too.
+    checkable = not result.rejected_roots and not left_out
     alt = None
     if used_factor_trace(key_steps):
         alt = "You can also use the quadratic formula and check the roots in the original equation."
@@ -286,7 +351,7 @@ def _verified_block_equation(
         answer,
         key_steps=key_steps,
         given_latex=given_latex,
-        check_latex=_typed_check(intent, lhs, rhs) if not result.rejected_roots else None,
+        check_latex=_typed_check(intent, lhs, rhs) if checkable else None,
         alternate_method_note=alt,
     )
     block = replace(
@@ -298,22 +363,7 @@ def _verified_block_equation(
     )
     if intent.school_op != "exact_and_decimal":
         return block
-    with sympy_decline() as declined:
-        from sympy import Eq, Symbol, latex, solve
-
-        variable = next(
-            (
-                symbol
-                for symbol in getattr(lhs, "free_symbols", set())
-                | getattr(rhs, "free_symbols", set())
-                if str(symbol) == (intent.variable or "x")
-            ),
-            Symbol(intent.variable or "x"),
-        )
-        values = solve(Eq(lhs, rhs), variable)
-        approximations = [str(latex(value.evalf(6))) for value in values]
-    if declined:
-        return block
+    approximations = _decimals(intent, eq, lhs, rhs, result)
     if not approximations:
         return block
     approx_answer = r" \text{ or } ".join(

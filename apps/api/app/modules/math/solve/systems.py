@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from sympy import Eq, Symbol, latex, simplify, solve
+from sympy import Eq, S, Symbol, latex, simplify, solve, solveset
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
 from app.modules.math.solve.equations import _reject_high_degree
+from app.modules.math.solve.holds import bends, holds_over_a_stretch
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.solved_functions import reject_unsolved_functions
 
@@ -16,8 +17,8 @@ from app.modules.math.solve.solved_functions import reject_unsolved_functions
 def _classify_system_no_solution(pairs: list[tuple[Any, Any]]) -> Literal["none", "infinite"]:
     """Mirrors _classify_no_solution for the system case: solve() returning
     [] for every equation independently being a tautology (e.g. "x = x" AND
-    "y = y") means infinitely many solutions; anything else defaults to
-    "none", the same conservative default solve_equation uses. A genuinely
+    "y = y") means infinitely many solutions; anything else is "none"
+    ``_refuse_unproven`` has first refused a system ``solve()`` only failed on. A genuinely
     underdetermined-but-non-trivial system (e.g. "x + y = 5" and
     "2x + 2y = 10") is NOT handled here — solve() already returns a
     parametrized solution for that case instead of an empty list, so it's
@@ -25,6 +26,29 @@ def _classify_system_no_solution(pairs: list[tuple[Any, Any]]) -> Literal["none"
     if all(simplify(lhs - rhs).is_zero for lhs, rhs in pairs):
         return "infinite"
     return "none"
+
+
+def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None:
+    """Raise where ``solve()`` found nothing though one of the equations holds over a stretch:
+    ``sqrt(x^2) = x`` with ``y = 2`` is true for every x >= 0, and got "no solution"."""
+    for lhs, rhs in pairs:
+        difference = simplify(lhs - rhs)
+        letters = {str(symbol) for symbol in difference.free_symbols}
+        if letters and letters.isdisjoint(variables):
+            # ``a x = a x + a`` holds for every x where a = 0.
+            raise SolveServiceError("Whether it holds depends on another letter")
+        if difference.is_zero or not bends(difference):
+            continue
+        if any(
+            holds_over_a_stretch(difference, name) is not False
+            for name in variables
+            if Symbol(name) in difference.free_symbols
+        ):
+            raise SolveServiceError("True for some values, which no solution was found for")
+        unknowns = [s for s in difference.free_symbols if str(s) in variables]
+        # ``sqrt(x^2) = x + y`` holds over a stretch at y = 0 alone.
+        if len(unknowns) > 1 or solveset(difference, unknowns[0], S.Reals) is not S.EmptySet:
+            raise SolveServiceError("No solution was found, nor proven not to be there")
 
 
 def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
@@ -72,6 +96,7 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
             parts = ", ".join(f"{k} = {v}" for k, v in sol.items())
             step_lines.append(f"Solution: {parts}")
     else:
+        _refuse_unproven(parsed_pairs, data.variables)
         solution_kind = _classify_system_no_solution(parsed_pairs)
         if solution_kind == "infinite":
             step_lines.append("Infinitely many solutions (every equation is an identity).")

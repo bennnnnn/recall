@@ -21,7 +21,7 @@ def _is_real_value(val: Any) -> bool:
     return bool(simplify(im(val)) == 0)
 
 
-def _solution_value_latex(val: Any) -> str:
+def solution_value_latex(val: Any) -> str:
     """``a + b i`` with ``i`` outside the fraction, not ``\\frac{\\sqrt{3} i}{2}``."""
     val = simplify(val)
     if not val.is_number:
@@ -71,7 +71,7 @@ def compact_root_answer_lines(variable: str, values: list[Any]) -> list[str]:
             elif v.is_number and v < 0:
                 pos = -v
             pos = simplify(Abs(pos)) if _is_real_value(pos) else simplify(pos)
-            lines.append(f"{var_l} = \\pm {_solution_value_latex(pos)}")
+            lines.append(f"{var_l} = \\pm {solution_value_latex(pos)}")
             used[i] = used[j] = True
             break
 
@@ -88,16 +88,16 @@ def compact_root_answer_lines(variable: str, values: list[Any]) -> list[str]:
                 continue
             real, imag = v.as_real_imag()
             real, imag_abs = simplify(real), simplify(Abs(simplify(imag)))
-            imag_l = "i" if imag_abs == 1 else f"{_solution_value_latex(imag_abs)} i"
+            imag_l = "i" if imag_abs == 1 else f"{solution_value_latex(imag_abs)} i"
             if real == 0:
                 lines.append(f"{var_l} = \\pm {imag_l}")
             else:
-                real_l = _solution_value_latex(real)
+                real_l = solution_value_latex(real)
                 lines.append(f"{var_l} = {real_l} \\pm {imag_l}")
             used[i] = used[j] = True
             break
 
     for i, v in enumerate(pool):
         if not used[i]:
-            lines.append(f"{var_l} = {_solution_value_latex(v)}")
+            lines.append(f"{var_l} = {solution_value_latex(v)}")
     return lines

@@ -11,15 +11,19 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import Symbol, latex, oo, simplify, solve
+from sympy import S, Symbol, latex, oo, simplify, solve, solveset
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.equation_conditions import (
     _parameter_solution_conditions,
+    holds_where_undefined,
+    leaves_out_endless_values,
     original_domain_conditions,
+    where_defined,
 )
+from app.modules.math.solve.holds import bends, holds_over_a_stretch, leaves_a_value_out
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import (
     SolveServiceError,
@@ -34,30 +38,45 @@ from app.modules.math.solve.real_domain import (
     written_domain_rules,
 )
 from app.modules.math.solve.root_latex import (
-    _solution_value_latex,
     compact_root_answer_lines,
     expr_equal,
+    solution_value_latex,
 )
 
 
-def _worked_isolation_steps(lhs: Any, rhs: Any, variable: str) -> list[str]:
+def _worked_isolation_steps(
+    lhs: Any, rhs: Any, variable: str, domain_conditions: list[str]
+) -> list[str]:
     """String form of the structured equation trace for the verified-math hint."""
-    from app.modules.math.solve.key_steps import equation_key_steps, stringify_key_steps
+    from app.modules.math.solve.key_steps import (
+        equation_key_steps,
+        stringify_key_steps,
+    )
 
-    return stringify_key_steps(equation_key_steps(lhs, rhs, variable))
+    key_steps = equation_key_steps(lhs, rhs, variable)
+    return stringify_key_steps(where_defined(key_steps, domain_conditions))
 
 
-def _classify_no_solution(lhs: Any, rhs: Any) -> Literal["none", "infinite"]:
-    """solve() returning [] is ambiguous: it means either a genuine
-    contradiction (e.g. "0 = 1") or a tautology true for every value (e.g.
-    "x = x", "2x + 4 = 2(x + 2)") — infinitely many solutions. Distinguish
-    by checking whether lhs - rhs simplifies to the identically-zero
-    expression. Anything not provably zero (including indeterminate cases
-    with free symbols outside the solved-for variables) defaults to "none",
-    matching the historical (ambiguous) behavior rather than over-claiming
-    infinite solutions."""
-    diff_expr = simplify(lhs - rhs)
-    return "infinite" if diff_expr.is_zero else "none"
+def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["none", "infinite"]:
+    """What ``solve()`` returning no root means: a contradiction ("0 = 1") or an identity
+    ("2x + 4 = 2(x + 2)"). Raises when neither is proven, so nothing is claimed: ``sqrt(x^2) = x``
+    holds for every x >= 0 and got "no solution", ``log(x) = log(x)`` for x > 0 alone and got
+    "all real numbers" (review of #3257, 2026-12-26)."""
+    difference = simplify(lhs - rhs)
+    if difference.is_zero:
+        rules = written_domain_rules(data.lhs, data.rhs, data.variables)
+        if leaves_a_value_out(rules, data.variables[0]):
+            raise SolveServiceError("True only where its roots and logarithms are defined")
+        return "infinite"
+    if any(str(symbol) != data.variables[0] for symbol in difference.free_symbols):
+        raise SolveServiceError("True or not by the value of another letter")
+    unknown = next(iter(difference.free_symbols), Symbol(data.variables[0]))
+    if holds_over_a_stretch(difference, data.variables[0]) is not False:
+        raise SolveServiceError("True for some values, which no root was found for")
+    if bends(difference) and solveset(difference, unknown, S.Reals) is not S.EmptySet:
+        # ``sqrt(x^5 - 3x + 1) = 1`` is true at 0, which ``solve()`` misses.
+        raise SolveServiceError("No root was found, nor proven not to be there")
+    return "none"
 
 
 def _reject_high_degree(lhs: Any, rhs: Any, variables: list[str]) -> None:
@@ -110,6 +129,21 @@ def _require_unknown(data: EquationInput, lhs: Any, rhs: Any) -> None:
     raise SolveServiceError(f"{', '.join(data.variables)} does not appear in the equation")
 
 
+def _refuse_undefined(
+    data: EquationInput, difference: Any, x: Any, excluded: list[Any], found: MathSolveResult
+) -> None:
+    """Raise where a trig answer holds a value the written equation is not defined for."""
+    left_out = [out for out in excluded if out.is_real]
+    if any(simplify(difference.subs(x, out)).is_zero for out in left_out) or holds_where_undefined(
+        data, difference, x
+    ):
+        raise SolveServiceError("Its solutions hold a value the equation leaves out")
+    everything = any(r"\mathbb{R}" in values for values in found.solutions_latex)
+    rules = written_domain_rules(data.lhs, data.rhs, data.variables) if everything else ()
+    if leaves_a_value_out(rules, data.variables[0]):
+        raise SolveServiceError("True only where its roots and logarithms are defined")
+
+
 def solve_equation(data: EquationInput) -> MathSolveResult:
     equation, lhs, rhs = parse_equation(data)
     _require_unknown(data, lhs, rhs)
@@ -121,10 +155,13 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     if len(syms) == 1:
         original_excluded, domain_conditions = original_domain_conditions(data, syms[0])
     if len(syms) == 1:
+        if leaves_out_endless_values(data) and simplify(lhs - rhs).is_zero:
+            raise SolveServiceError("True only where its functions are defined")
         from app.modules.math.solve.trig_equations import solve_real_trig_equation
 
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
+            _refuse_undefined(data, lhs - rhs, syms[0], original_excluded, trig_result)
             return trig_result
     try:
         fractional = real_odd_root_solutions(lhs, rhs, syms[0]) if len(syms) == 1 else None
@@ -162,7 +199,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     values_by_var: dict[str, list[Any]] = {}
     for sol in raw_solutions:
         for sym, val in sol.items():
-            solutions_latex.append(f"{latex(sym)} = {_solution_value_latex(val)}")
+            solutions_latex.append(f"{latex(sym)} = {solution_value_latex(val)}")
             values_by_var.setdefault(str(sym), []).append(val)
 
     if not solutions_latex and raw_solutions:
@@ -181,9 +218,9 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     # Include verified intermediate isolation steps for the common single-
     # variable forms so the model copies them instead of inventing wrong ones.
     if len(data.variables) == 1:
-        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0]))
+        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0], domain_conditions))
 
-    solution_kind = _concluded(steps, solutions_latex, rejected, lhs, rhs)
+    solution_kind = _concluded(steps, solutions_latex, rejected, lhs, rhs, data, domain_conditions)
     return MathSolveResult(
         solutions_latex=solutions_latex,
         canonical_solutions_latex=canonical_solutions_latex,
@@ -223,12 +260,18 @@ def _root_aggregates(data: EquationInput, lhs: Any, rhs: Any, values: list[Any])
     lines = []
     for operation in data.root_aggregates:
         value = simplify(sum(values) if operation == "sum" else prod(values))
-        lines.append(rf"\text{{{operation.title()} of roots}} = {_solution_value_latex(value)}")
+        lines.append(rf"\text{{{operation.title()} of roots}} = {solution_value_latex(value)}")
     return lines
 
 
 def _concluded(
-    steps: list[str], solutions_latex: list[str], rejected: list[RejectedRoot], lhs: Any, rhs: Any
+    steps: list[str],
+    solutions_latex: list[str],
+    rejected: list[RejectedRoot],
+    lhs: Any,
+    rhs: Any,
+    data: EquationInput,
+    domain_conditions: list[str],
 ) -> Literal["finite", "none", "infinite"]:
     """The roots rejected (each one the trace did not check itself), then what the solve
     concludes, written into ``steps``."""
@@ -237,17 +280,25 @@ def _concluded(
         for item in rejected
         if not any(step.startswith(f"Check ${item.root}$") for step in steps)
     )
+    found = bool(solutions_latex or rejected)
+    if found and bends(lhs - rhs) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
+        raise SolveServiceError("True over a stretch of values, not at these alone")
     if solutions_latex:
         steps.append(f"Solutions: {', '.join(solutions_latex)}")
         return "finite"
     if rejected:
         steps.append("No real solution: every root SymPy found is rejected above.")
         return "none"
-    kind = _classify_no_solution(lhs, rhs)
+    kind = _classify_no_solution(data, lhs, rhs)
     if kind == "infinite":
-        steps.append("Infinitely many solutions (equation is an identity, true for all values).")
+        where = "wherever both sides are defined" if domain_conditions else "for all values"
+        steps.append(f"Infinitely many solutions (equation is an identity, true {where}).")
     else:
-        steps.append("No solutions found (equation is a contradiction).")
+        steps.append(
+            "No solution: no value both sides are defined for makes them equal."
+            if domain_conditions
+            else "No solutions found (equation is a contradiction)."
+        )
     return kind
 
 
