@@ -44,9 +44,7 @@ def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
     if is_system(draft):
-        with sympy_decline() as declined:
-            found = system(draft.replace("$", ""))
-        return None if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS else found
+        return _system(draft)
     latex = _CLOSING_SPACE.sub("", as_keyed(draft).replace("$", "").strip())
     latex = _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
     if not latex:
@@ -60,6 +58,12 @@ def calculate(draft: str) -> CalculatorAnswer | None:
     if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS:
         return None
     return found
+
+
+def _system(draft: str) -> CalculatorAnswer | None:
+    with sympy_decline() as declined:
+        found = system(draft.replace("$", ""))
+    return None if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS else found
 
 
 def _without_limits(latex: str) -> str:

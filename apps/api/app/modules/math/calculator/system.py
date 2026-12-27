@@ -76,6 +76,10 @@ def _curves(
 ) -> CalculatorAnswer | None:
     if sp.groebner(differences, *unknowns).exprs == [1]:
         return CalculatorAnswer("no_solution")
+    # The reader's letters are real, and SymPy would drop a complex solution without a word.
+    plain = {unknown: sp.Symbol(str(unknown)) for unknown in unknowns}
+    differences = [difference.subs(plain) for difference in differences]
+    unknowns = list(plain.values())
     found = sp.solve(differences, unknowns, dict=True)
     points = [tuple(solution.get(unknown) for unknown in unknowns) for solution in found]
     if not points or any(value is None or value.free_symbols for p in points for value in p):
