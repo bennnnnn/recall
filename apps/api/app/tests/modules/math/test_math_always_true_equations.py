@@ -330,7 +330,9 @@ def test_a_root_left_out_is_never_checked_as_true(equation: str) -> None:
     intent = extract_math_intent(f"Solve {equation}")
     assert intent is not None
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
-    assert block is not None and "no solution" in block.canonical_answer and not block.check_latex
+    assert (
+        block is not None and "no solution" in str(block.canonical_answer) and not block.check_latex
+    )
 
 
 def test_a_half_written_as_a_decimal_is_a_root() -> None:
