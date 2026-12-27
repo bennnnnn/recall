@@ -78,7 +78,14 @@ def holds_where_undefined(data: EquationInput, difference: Any, x: Any) -> bool:
         return False
     sides = _written_sides(data.lhs, data.rhs, data.variables)
     symbol = next((s for side in sides for s in side.free_symbols if str(s) == str(x)), x)
-    turns = [pi * n / 2 for n in range(4)]
+    insides = {call.args[0] for side in sides for call in side.atoms(TrigonometricFunction)}
+    # Where an inside is a quarter turn: ``tan(2x)`` has no value at pi/4.
+    turns = [
+        (pi * n / 2 - line.coeff_monomial(1)) / line.coeff_monomial(symbol)
+        for inside in insides
+        if (line := inside.as_poly(symbol)) is not None and line.degree() == 1
+        for n in range(4)
+    ]
     out = [at for at in turns if any(s.subs(symbol, at).has(zoo, nan) for s in sides)]
     plain = simplify(difference) if out else difference
     return any(plain.subs(x, at).is_zero for at in out)

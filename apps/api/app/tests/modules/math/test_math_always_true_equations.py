@@ -366,6 +366,7 @@ def test_a_root_that_can_never_be_negative_has_no_solution() -> None:
     ("lhs", "rhs"),
     [
         ("tan(x)*cos(x)", "1"),
+        ("tan(2*x)*cos(2*x)", "1"),
         ("sqrt(x^5 - x)", "0"),
         ("ln(x^5 - x + 1)", "0"),
         ("sqrt(x^3 + 30x^2 + 297x + 971)", "sqrt(x^3 + 30x^2 + 297x + 971)"),
