@@ -26,4 +26,7 @@ it("draws To-do and Library as the chat titles are drawn", async () => {
   const icons = JSON.stringify(view.toJSON()).match(/"name":"(calendar|image)"[^}]*?"color":"([^"]+)"/g) ?? [];
   expect(icons).toHaveLength(2);
   for (const icon of icons) expect(icon).toContain(`"color":"${lightTheme.text}"`);
+  // One box each, so the two labels start at the same place.
+  const { navIconWrap } = makeConversationListStyles(lightTheme);
+  expect(JSON.stringify(view.toJSON()).split(JSON.stringify(navIconWrap))).toHaveLength(3);
 });
