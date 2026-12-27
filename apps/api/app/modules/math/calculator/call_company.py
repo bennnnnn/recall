@@ -55,9 +55,18 @@ _ARITHMETIC = re.compile(
     r"|(?:more|less|greater|fewer)\s+than)\b",
     re.IGNORECASE,
 )
-# "as a product of primes" is how a factorization is written, not a step after it.
-_AS_FACTORS = re.compile(
-    r"\bproduct\s+of\s+(?:(?:its|the|their)\s+)?(?:prime|power|factor)", re.IGNORECASE
+# Inside a call only what changes its data counts: "the mean of the squares of 2, 4", not
+# "the mean of the lap times 61, 63" or "of the half marathon results".
+_CHANGED_DATA = re.compile(
+    r"\b(?:plus|minus|twice|thrice|double[ds]?|triple[ds]?|halve[ds]|half\s+of|square[ds]?|cube[ds]?"
+    r"|(?:square|cube)\s+roots?|reciprocals?)\b",
+    re.IGNORECASE,
+)
+# With no call to take out ("How many ways can …"): the count itself is worked on.
+_COUNT_CHANGED = re.compile(
+    r"\b(?:plus|minus|times|twice|thrice|double|triple|half(?:\s+of)?|root\s+of|square|cube|than|divide"
+    r"|to|from)\s+the\s+(?:total\s+)?number\s+of\b",
+    re.IGNORECASE,
 )
 # "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
 _OF_ANOTHER = re.compile(
@@ -86,17 +95,23 @@ _VALUE_OR_SIGN = re.compile(
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
-    message = _AS_FACTORS.sub("", message)
-    if _ARITHMETIC.search(message) or _OF_ANOTHER.search(message):
+    if _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", message))
     left, at = "", 0
-    for start, end in _calls(text):
+    calls = _calls(text)
+    if not calls:
+        return _COUNT_CHANGED.search(text) is not None
+    for start, end in calls:
+        if _CHANGED_DATA.search(text[start:end]):
+            return True
         if text[end - 1] in ")}" and text[end : end + 1] == "!":
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         left += text[at:start] + _HOLE
         at = end
     left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _GROUPED.sub(r"\1", left + text[at:])))
+    if _ARITHMETIC.search(left):
+        return True
     if any(
         _HOLE in formula and _ONLY_CALLS.fullmatch(formula) is None
         for formula in _SPAN.findall(left)

@@ -81,6 +81,10 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("mean of 1/2,3/2", 1),
         ("What is the mean of +2, +4?", 3),
         ("What is the sample variance of 2, 4?", 2),
+        ("Find the mean of the lap times 61, 63, 59 and 62", 61.25),
+        ("Find the median of these times: 12, 15, 18, 20", 16.5),
+        ("Find the median of the half marathon results 90, 95, 100", 95),
+        ("In how many ways can 5 students be chosen from 20 to add to the club?", 15504),
         ("What is the mean of 1, 2, 3e2?", 101),
         ("What is 5 factorial?", 120),
         ("$(gcd(4,6))$", 2),
@@ -162,6 +166,19 @@ def test_company_in_words_is_company(call: str) -> None:
             if got is None or abs(got - want) > 1e-3 * max(1, abs(want)):
                 wrong[written] = answer
     assert wrong == {}
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "What is the mean of the squares of 2, 4?",
+        "Find the mean of twice 2, 4 and 6",
+        "What is twice the number of ways to choose 2 people from 5?",
+        "What is 3 plus the number of ways 2 people can be chosen from 5?",
+    ],
+)
+def test_changed_data_or_a_changed_count_is_declined(message: str) -> None:
+    assert _checked(message) is None
 
 
 @pytest.mark.parametrize("message", ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$"])
