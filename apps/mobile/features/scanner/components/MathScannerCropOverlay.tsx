@@ -1,20 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { type AccessibilityActionEvent, StyleSheet, View } from "react-native";
 import { GestureDetector, type GestureType, type LegacyComposedGesture } from "react-native-gesture-handler";
-import Animated, {
-  cancelAnimation,
-  type AnimatedStyle,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 
 import type { ScanHandle } from "@/features/scanner/model/scannerRegion";
 import { Radius } from "@/lib/theme/radius";
-import { Motion, useReduceMotion } from "@/lib/theme/motion";
-import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 type AnimStyle = AnimatedStyle<Record<string, unknown>>;
 type DetectorGesture = GestureType | LegacyComposedGesture;
@@ -32,7 +24,6 @@ type Props = {
   maskBottomStyle: AnimStyle;
   maskLeftStyle: AnimStyle;
   maskRightStyle: AnimStyle;
-  scanning: boolean;
   liveStatus?: LiveScanFrameStatus;
   onGrow: () => void;
   onShrink: () => void;
@@ -46,34 +37,14 @@ export function MathScannerCropOverlay({
   maskBottomStyle,
   maskLeftStyle,
   maskRightStyle,
-  scanning,
   liveStatus = "idle",
   onGrow,
   onShrink,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const reduceMotion = useReduceMotion();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const corners = s.corners[liveStatus];
-  const [regionHeight, setRegionHeight] = useState(0);
-  const shimmerProgress = useSharedValue(0);
-
-  useEffect(() => {
-    cancelAnimation(shimmerProgress);
-    shimmerProgress.value = 0;
-    if (!scanning || reduceMotion || regionHeight <= 0) return;
-    shimmerProgress.value = withRepeat(
-      withTiming(1, { duration: 1850, easing: Motion.easing.linear }),
-      -1,
-      false,
-    );
-    return () => cancelAnimation(shimmerProgress);
-  }, [reduceMotion, regionHeight, scanning, shimmerProgress]);
-
-  const shimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -18 + shimmerProgress.value * (regionHeight + 36) }],
-  }));
 
   const onA11yAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === "increment") onGrow();
@@ -101,16 +72,7 @@ export function MathScannerCropOverlay({
             { name: "decrement", label: t("chat.math_scan_frame_shrink") },
           ]}
           onAccessibilityAction={onA11yAction}
-          onLayout={(event) => setRegionHeight(event.nativeEvent.layout.height)}
         >
-          {scanning ? (
-            <View style={s.shimmerClip} pointerEvents="none">
-              <Animated.View
-                testID="math-scanner-shimmer"
-                style={[s.shimmerBand, reduceMotion ? s.shimmerStatic : shimmerStyle]}
-              />
-            </View>
-          ) : null}
           <View style={corners.tl} />
           <View style={corners.tr} />
           <View style={corners.bl} />
@@ -191,25 +153,6 @@ function makeStyles(theme: Theme) {
       borderRadius: Radius.sm,
       backgroundColor: "transparent",
       zIndex: 4,
-    },
-    shimmerClip: {
-      ...StyleSheet.absoluteFill,
-      overflow: "hidden",
-      borderRadius: Radius.sm,
-    },
-    shimmerBand: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      top: 0,
-      height: 18,
-      // One colour from edge to edge (owner, 2026-12-27), clear enough to read through.
-      backgroundColor: withAlpha(theme.primary, 0.45),
-    },
-    shimmerStatic: {
-      top: "50%",
-      opacity: 0.42,
-      transform: [{ translateY: -9 }],
     },
     // Above the frame for touches. No elevation: Android drew a shadow through these
     // see-through areas, a dark band inside the frame's edges.

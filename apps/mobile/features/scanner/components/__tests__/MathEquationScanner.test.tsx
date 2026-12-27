@@ -201,7 +201,6 @@ describe("MathEquationScanner", () => {
     expect(queryByLabelText("chat.math_scan_reset_frame")).toBeNull();
     expect(getByTestId("scanner-subject-switcher")).toBeTruthy();
     expect(getByLabelText("chat.math_scan_frame_a11y")).toBeTruthy();
-    expect(queryByTestId("math-scanner-shimmer")).toBeNull();
     expect(getByTestId("math-scanner-torch").parent?.parent).toBe(
       getByTestId("math-scanner-shutter").parent,
     );

@@ -360,7 +360,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
                 maskBottomStyle={crop.maskBottomStyle}
                 maskLeftStyle={crop.maskLeftStyle}
                 maskRightStyle={crop.maskRightStyle}
-                scanning={Boolean(preview) && !busy}
                 liveStatus={preview ? "idle" : liveStatus}
                 onGrow={crop.growRegion}
                 onShrink={crop.shrinkRegion}
