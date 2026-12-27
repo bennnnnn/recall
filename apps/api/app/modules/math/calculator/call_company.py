@@ -42,6 +42,13 @@ _MARKS = re.compile(r"\\[()\[\]]|\$\$")
 _NO_VALUE = re.compile(r"\*\*|\\(?:left|right|quad|qquad|displaystyle)(?![A-Za-z])|\\[,;:! ]")
 # "the GCD (greatest common divisor) of": a name explained, no list of its own.
 _GLOSS = re.compile(rf"\b({_LONG_NAMES})\s*\([A-Za-z][A-Za-z \-]*\)", re.IGNORECASE)
+# "Find 5C2 using $\frac{n!}{r!(n-r)!}$": the formula the question quotes, in letters.
+_QUOTED_FORMULA = re.compile(
+    r"\b(?:using|use|with|by|from|formula|rule|where|if|since)\s*:?\s*(?:that\s+|the\s+)?(?:formula|rule)?\s*"
+    r"(?:\$[^$\n]*\$|[^\s,]*(?:\s*[=/]\s*[^\s,]+)*)",
+    re.IGNORECASE,
+)
+_LETTER_FACTORIAL = re.compile(r"(?<![A-Za-z])[a-z]!")
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -116,8 +123,16 @@ _VALUE_OR_SIGN = re.compile(
 )
 
 
+def without_quoted_formula(message: str) -> str:
+    """``message`` without a counting formula it only quotes, which holds no value of its own."""
+    return _QUOTED_FORMULA.sub(
+        lambda quoted: " " if _LETTER_FACTORIAL.search(quoted[0]) else quoted[0], message
+    )
+
+
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    message = without_quoted_formula(message)
     if any(_CHANGED_DATA.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
         return True  # "the mean (of the squared values) of"
     message = _GLOSS.sub(r"\1", message)

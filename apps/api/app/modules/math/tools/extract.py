@@ -238,6 +238,10 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         return False
     if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
         return True  # "50% of 5 factorial" was 2.5
+    if intent.kind == "combinatorics":
+        from app.modules.math.calculator.call_company import without_quoted_formula
+
+        text = without_quoted_formula(text)
     return any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text)))
 
 
