@@ -16,7 +16,11 @@ from app.modules.math.schemas import (
     SystemOfEquationsInput,
 )
 from app.modules.math.solve.declines import declines, sympy_decline
-from app.modules.math.solve.equation_conditions import where_defined, zero_power_bases
+from app.modules.math.solve.equation_conditions import (
+    original_domain_conditions,
+    where_defined,
+    zero_power_bases,
+)
 from app.modules.math.solve.key_steps import (
     KeyStep,
     equation_check_latex,
@@ -233,6 +237,24 @@ def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     )
 
 
+def _left_out_step(eq: EquationInput, lhs: Any, rhs: Any, answer: str) -> list[KeyStep]:
+    """``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out."""
+    from sympy import Symbol, latex, simplify
+
+    symbol = Symbol(eq.variables[0])
+    unknown = next((s for s in (lhs - rhs).free_symbols if str(s) == str(symbol)), symbol)
+    left_out = [
+        rf"{latex(symbol)} \ne {latex(value)}"
+        for value in original_domain_conditions(eq, symbol)[0]
+        if simplify((lhs - rhs).subs(unknown, value)).is_zero
+    ]
+    if not left_out:
+        return []
+    return [
+        KeyStep(label="Reject excluded values", formula=answer, conditions=r",\; ".join(left_out))
+    ]
+
+
 def _verified_block_equation(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -268,7 +290,8 @@ def _verified_block_equation(
     )
     zero_step = _zero_exponent_step(intent)
     if zero_step is not None:
-        key_steps = [zero_step, *key_steps]
+        kept = " \\text{ or } ".join(result.solutions_latex) or r"\text{no solution}"
+        key_steps = [zero_step, *key_steps, *_left_out_step(eq, lhs, rhs, kept)]
         lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
     key_steps = with_rejected_roots(
         where_defined(key_steps, result.domain_conditions_latex), result

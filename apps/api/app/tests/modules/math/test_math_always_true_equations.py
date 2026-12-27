@@ -296,8 +296,28 @@ def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root(
         assert block is not None and law in block.text and not block.check_latex
 
 
+@pytest.mark.parametrize(
+    ("equation", "ending"),
+    [
+        ("x^0 + x^2 = 1", r"\text{no solution}"),
+        ("x^0 + x^2 = x + 1", "x = 1"),
+        ("x^0 + x = 3", None),
+        ("x^0 = 2", None),
+    ],
+)
+def test_the_working_ends_without_the_root_left_out(equation: str, ending: str | None) -> None:
+    """Review of #3262: it ended on ``x = 0`` under an answer of no solution."""
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.key_steps
+    last = block.key_steps[-1]
+    rejected = last.formula if last.label == "Reject excluded values" else None
+    assert rejected == ending
+
+
 def test_a_zero_power_is_not_counted_as_a_denominator() -> None:
     """Third review of #3262: "a denominator cannot be zero", of an equation with none."""
     intent = extract_math_intent("How many solutions does x^0 + x^2 = 1 have?")
     block = intent and _build_verified_block(intent, Settings(math_tools_enabled=True))
-    assert not block or "denominator" not in str(block.direct_reply)
+    assert not block or "denominator" not in f"{block.direct_reply} {block.worked_reply}"
