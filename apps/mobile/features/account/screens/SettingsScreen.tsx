@@ -10,17 +10,17 @@ import {
   SettingsLinkRow,
   SettingsMenuRow,
   SettingsPage,
+  SettingsSwitchRow,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
-import { useAccent, useAppearance } from "@/contexts/AppearanceContext";
+import { VoiceSettingsRow } from "@/features/account/components/VoiceSettingsRow";
+import { useAccent, useAppearance, useHaptics } from "@/contexts/AppearanceContext";
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModels } from "@/hooks/useModels";
-import { heardVoiceLabel } from "@/features/speech/model/voices";
 import { ACCENT_OPTIONS, accentSwatch } from "@/lib/theme/accent";
 import { APPEARANCE_OPTIONS } from "@/lib/theme/appearance";
 import { LANGUAGES } from "@/lib/i18n/languages";
-import { hasPlanFeature } from "@/lib/plan";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 
@@ -33,6 +33,7 @@ export default function SettingsScreen() {
   const navigation = useNavigationActions();
   const { preference, setPreference } = useAppearance();
   const { accent, setAccent } = useAccent();
+  const haptics = useHaptics();
   const action = useSettingsAction();
 
   const appearanceOptions = useMemo(
@@ -57,8 +58,6 @@ export default function SettingsScreen() {
   const modelsValue = autoEnabled
     ? t("settings.model_auto")
     : t("settings.models_enabled", { count: modelEnabledSet.size });
-  // Without the natural voices (Free) no voice of these is heard: none is named.
-  const voiceValue = hasPlanFeature(user, "speech_tts") ? (heardVoiceLabel(user) ?? undefined) : undefined;
 
   return (
     <SettingsPage ownBarTitle={t("settings.title")}>
@@ -99,6 +98,12 @@ export default function SettingsScreen() {
           busy={action.busy === "language"}
           onSelect={(code) => void action.run("language", () => updateUser({ locale: code }))}
         />
+        <SettingsSwitchRow
+          icon="vibrate"
+          title={t("settings.haptics")}
+          value={haptics.enabled}
+          onValueChange={(next) => void haptics.setEnabled(next)}
+        />
       </SettingsGroup>
 
       <SettingsGroup label={t("settings.assistant")}>
@@ -122,13 +127,7 @@ export default function SettingsScreen() {
           value={modelsValue}
           href="/settings/models"
         />
-        <SettingsLinkRow
-          icon="volume"
-          title={t("settings.voice")}
-          accessibilityHint={t("settings.voice_summary")}
-          value={voiceValue}
-          href="/settings/voice"
-        />
+        <VoiceSettingsRow />
       </SettingsGroup>
 
       <SettingsGroup>

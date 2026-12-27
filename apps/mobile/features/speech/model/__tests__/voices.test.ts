@@ -5,7 +5,6 @@
  */
 import fixture from "../../../../../../docs/fixtures/reply_voices.json";
 import {
-  heardVoiceLabel,
   listenVoiceKey,
   replyVoiceLabel,
   replyVoicesFor,
@@ -46,10 +45,4 @@ it("names a voice without its language and gender prefix", () => {
 it("keys a reply's clips on the voice picked, so a change asks anew", () => {
   expect(listenVoiceKey({ reply_voice: "af_heart" })).toBe("af_heart");
   expect(listenVoiceKey({ reply_voice: null })).toBeNull();
-});
-
-it("names the voice heard, else nothing", () => {
-  expect(heardVoiceLabel({ reply_voice_heard: "am_michael" })).toBe("Michael");
-  expect(heardVoiceLabel({})).toBeNull();
-  expect(heardVoiceLabel(null)).toBeNull();
 });
