@@ -74,12 +74,60 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("- lcm(4,6)", 12),
         ("How many ways can 3 people be chosen from 5?", 10),
         ("Find the mean of 2, 4 and 9.", 5),
+        ("What is the mean of 2, 4 and 6?", 4),
+        ("Find the highest common factor of 12 and 18", 6),
+        ("Question 3: the lcm of 4 and 6", 12),
+        ("5 choose 2", 10),
     ],
 )
 def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
     answer = _checked(message)
     assert answer is not None
     assert _turn_value(answer) == value
+
+
+_WORDED: dict[str, float] = {
+    "mean of 2, 4 and 6": 4, "median of 1, 3, 8": 3, "gcd of 12 and 18": 6, "lcm of 4 and 6": 12,
+    "average of 2 and 4": 3, "range of 1, 5 and 9": 8, "highest common factor of 12 and 18": 6,
+    "mean(1,3)": 2, "4C2": 6, r"$\binom{4}{2}$": 6, r"$\gcd(4,6)$": 2, "$mean(1,3)$": 2,
+}  # fmt: skip
+_SAID: dict[str, Callable[[float], float]] = {
+    "What is the %s?": lambda v: v,
+    "What is twice the %s?": lambda v: 2 * v,
+    "Double the %s": lambda v: 2 * v,
+    "What is half the %s?": lambda v: v / 2,
+    "What is half of the %s?": lambda v: v / 2,
+    "What is the square root of the %s?": math.sqrt,
+    "What is the square root of %s?": math.sqrt,
+    "What is 3 more than the %s?": lambda v: v + 3,
+    "What is 1 less than %s?": lambda v: v - 1,
+    "What is 5 plus the %s?": lambda v: v + 5,
+    "What is 5 + the %s?": lambda v: v + 5,
+    "What is 3 times the %s?": lambda v: 3 * v,
+    "What is the %s plus 5?": lambda v: v + 5,
+    "What is the %s, plus 5?": lambda v: v + 5,
+    "What is the %s times 2?": lambda v: 2 * v,
+    "What is the %s squared?": lambda v: v * v,
+    "What is the %s divided by 2?": lambda v: v / 2,
+    "Add 5 to the %s": lambda v: v + 5,
+    "Subtract 1 from the %s": lambda v: v - 1,
+    "Square the %s": lambda v: v * v,
+    "Divide the %s by 2": lambda v: v / 2,
+    "What is 50%% of the %s?": lambda v: v / 2,
+}
+
+
+@pytest.mark.parametrize("call", _WORDED)
+def test_company_in_words_is_company(call: str) -> None:
+    wrong = {}
+    for said, value in _SAID.items():
+        written = said.replace("%%", "%").replace("%s", call)
+        answer = _checked(written)
+        if answer is not None:
+            got, want = _turn_value(answer), value(_WORDED[call])
+            if got is None or abs(got - want) > 1e-3 * max(1, abs(want)):
+                wrong[written] = answer
+    assert wrong == {}
 
 
 @pytest.mark.parametrize("message", ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$"])

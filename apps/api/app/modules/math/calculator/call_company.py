@@ -11,13 +11,26 @@ _NAMES = (
     r"mean|average|avg|median|mode|sum|min|max|count|range|stdev|stddev|std|sd|variance|var"
     r"|gcd|gcf|hcf|lcm"
 )
+_LONG_NAMES = (
+    rf"(?:{_NAMES}|(?:greatest|highest|lowest|least)\s+common\s+(?:divisor|factor|multiple|denominator)"
+    r"|standard\s+deviation|interquartile\s+range|iqr)"
+)
+_NUMBER = r"-?\d+(?:\.\d+)?"
+# ``mean of 2, 4 and 6``, ``mean and median of 1, 3, 8``, ``5 choose 2``.
+_WORDED = (
+    rf"(?<![A-Za-z]){_LONG_NAMES}(?:\s*(?:,|and)\s*(?:the\s+)?{_LONG_NAMES})*\s+of\s+"
+    rf"(?:the\s+)?(?:(?:numbers?|values?|data|set|list)\s*:?\s*)?"
+    rf"{_NUMBER}(?:\s*(?:,\s*and|,|and|&)\s*{_NUMBER})*"
+    r"|(?<![\w.])\d+\s+(?:choose|permute)\s+\d+"
+)
 # ``mean(``, ``\operatorname{gcd}(``, ``\gcd(``, ``P(5,2``, ``\binom{``, ``5C2``, ``{}^{5}C_{2}``.
 _CALL = re.compile(
     rf"(?<![A-Za-z])(?:\\operatorname\{{(?:{_NAMES})\}}|\\?(?:{_NAMES}))\s*(?:\\left\s*)?(?P<open>\()"
     r"|(?<![A-Za-z\\])[CP]\s*(?:\\left\s*)?(?P<pair>\()(?=\s*\d+\s*,\s*\d+\s*(?:\\right\s*)?\))"
     r"|\\[dt]?binom\s*(?P<box>\{)"
     r"|(?:(?<![\w.])|(?<=\\times)|(?<=\\cdot)|(?<=\\div))\d+\s?[CP]\s?\d+(?!\w)"
-    r"|(?:\{\})?[\^_]\{?\d+\}?\s*[CP]\s*_\{?\d+\}?",
+    r"|(?:\{\})?[\^_]\{?\d+\}?\s*[CP]\s*_\{?\d+\}?"
+    rf"|{_WORDED}",
     re.IGNORECASE,
 )
 # A list longer than this is read no further: thousands of open brackets stay cheap.
@@ -31,25 +44,29 @@ _BEFORE = re.compile(rf"(?:{_SIGN}|[\d.)}}\](\[{{|\u221a]|\\r(?:floor|ceil))$")
 _AFTER = re.compile(rf"{_SIGN}|[\d(\[{{!%)\]}}|]|\\(?:frac|dfrac|tfrac|sqrt|binom|left|bmod|%)")
 # In words, where a dash, a number or a bracket is often the sentence's: a sign joined to a value.
 _GAP = r"[^\S\n]*"
+# Said before the call ("twice the", "3 more than", "divide the") or after it ("plus", "squared").
+_WORDS_BEFORE = (
+    r"\b(?:times|plus|minus|over|twice|double|triple|treble|halve|half(?:\s+of)?|divided\s+by"
+    r"|(?:root|square|cube|reciprocal|negative|\d+\s?%|percent)\s+of|(?:more|less|greater|fewer)\s+than"
+    r"|(?:square|cube|multiply|divide|add|subtract|increase|decrease|raise)"
+    r"|(?:add|subtract|take)\s+[\d.]+\s+(?:to|from)"
+    r"|(?:sum|difference|product|ratio|quotient)\s+(?:of|between))(?:\s+the)?"
+)
+_WORDS_AFTER = (
+    r"(?:times|plus|minus|squared|cubed|doubled|halved|multiplied\s+by|divided\s+by|over)\b"
+)
 _SAID_BEFORE = re.compile(
-    rf"(?:[\d)]{_GAP}{_SIGN}|[^\s]\s-|\d|\\(?:sqrt|frac|dfrac|tfrac)\{{"
-    r"|\b(?:sqrt\(|times|plus|minus|twice|double|triple|half(?:\s+of)?|divided\s+by|root\s+of))\s*$",
+    rf"(?:[\d)]{_GAP}{_SIGN}(?:\s*the)?|[^\s]\s-|\d|\\(?:sqrt|frac|dfrac|tfrac)\{{|\bsqrt\(|{_WORDS_BEFORE})\s*$",
     re.IGNORECASE,
 )
 _SAID_AFTER = re.compile(
-    rf"{_GAP}(?:{_SIGN}{_GAP}(?:[\d(\\]|{_NAMES}|[CP]\()|[x]\s*\d|\^|\}}"
-    r"|\)?\s*!|(?:times|plus|minus|squared|cubed|divided\s+by|over)\b)",
+    rf"{_GAP}(?:{_SIGN}{_GAP}(?:[\d(\\]|{_NAMES}|[CP]\()|x\s*\d|\^|\}}|\)?\s*!|,?\s*{_WORDS_AFTER})",
     re.IGNORECASE,
 )
 _NUMBERED = re.compile(
     r"(?:^|\b(?:question|problem|exercise|part|number|no|ex|q)\.?|#)\s*\d+\s+$", re.IGNORECASE
 )
-_BESIDE_SPAN = re.compile(
-    rf"(?:[\d)]{_GAP}{_SIGN}|\b(?:times|plus|minus|twice|double|triple|half(?:\s+of)?))\s*$",
-    re.IGNORECASE,
-)
-
-
+_BESIDE_SPAN = re.compile(rf"(?:[\d)]{_GAP}{_SIGN}(?:\s*the)?|{_WORDS_BEFORE})\s*$", re.IGNORECASE)
 _MARKS = re.compile(r"\\[()\[\]]|\$\$")
 # ``$5$ + $mean(1,3)$``, ``$5+$ $mean(1,3)$``, ``$mean(1,3)$ $+5$``: one formula in pieces.
 _IN_PIECES = re.compile(
