@@ -23,6 +23,9 @@ from app.services.solving import SolveServiceError
         ("Find the Taylor series of E^x at 0 order 3", "E^x", 3, "0"),
         ("What is the Maclaurin series for sin x up to x^5?", "sin x", 5, "0"),
         ("maclaurin series of cos x up to x^4", "cos x", 4, "0"),
+        ("Find the Taylor series of e^x at 1 to order 3 please", "e^x", 3, "1"),
+        ("taylor series of e^x up to order 3 with steps", "e^x", 3, "0"),
+        ("Find the taylor series of sin(x)!", "sin(x)", 5, "0"),
         ("What's the Maclaurin series of e^x up to x^3?", "e^x", 3, "0"),
         ("Could you find the Taylor series of e^x at 0 order 3?", "e^x", 3, "0"),
         ("taylor series of ln(x) around 1 to order 3", "ln(x)", 3, "1"),
@@ -60,6 +63,8 @@ def test_a_series_is_read_whole(text: str, function: str, order: int, centre: st
         "Find the coefficient of x^3 in the Maclaurin series of e^x",
         "maclaurin series of e^x at x = 2",
         "taylor series of e^x to impress my teacher",
+        "Find the Maclaurin series of e^x and x^3",
+        "taylor series of x^3!",
         "Find the first three terms of the third-order Taylor polynomial of sin x",
     ],
 )
@@ -124,3 +129,13 @@ def test_an_equation_solved_by_a_series_is_left_to_the_model() -> None:
         "dy/dx = x^2 + y, y(0) = 1"
     )
     assert intent is not None and is_declined(intent)
+
+
+def test_taylor_may_be_a_name() -> None:
+    intent = extract_math_intent("Taylor differentiates the polynomial y = x^3 - 2x. Find dy/dx.")
+    assert intent is not None and not is_declined(intent)
+
+
+def test_a_series_about_a_centre_is_shown_in_powers_from_it() -> None:
+    shown = taylor_series("ln(x)", "x", "1", 2).latex
+    assert shown == r"\left(x - 1\right) - \frac{\left(x - 1\right)^{2}}{2}"

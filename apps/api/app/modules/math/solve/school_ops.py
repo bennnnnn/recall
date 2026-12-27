@@ -393,14 +393,16 @@ def taylor_series(
     parsed = parse_expression(expr, [variable])
     var = Symbol(variable)
     pt = parse_expression(point, [variable])
-    out = series(parsed, var, pt, order + 1).removeO()
+    shifted = parsed.subs(var, var + pt)  # in powers of (x - centre)
+    out = series(shifted, var, 0, order + 1).removeO()
     if not out.is_polynomial(var):
         raise SolveServiceError("No Taylor series there")  # 1/x and ln x about 0
-    if parsed.has(Abs) and simplify(out - series(parsed, var, pt, order + 1, "-").removeO()) != 0:
-        raise SolveServiceError("No Taylor series there")  # |x| turns at 0
+    if parsed.has(Abs):
+        other_side = series(shifted, var, 0, order + 1, "-").removeO()
+        if nonzero_terms is not None or simplify(out - other_side) != 0:
+            raise SolveServiceError("No Taylor series there")  # |x| turns at 0
     if nonzero_terms is not None:
-        # Counted in powers of (x - centre): ln x about 1 starts x - 1, one term and not two.
-        shifted = parsed.subs(var, var + pt)
+        # Counted from the centre: ln x about 1 starts x - 1, one term and not two.
         whole = shifted.is_polynomial(var)
         for longer in range(nonzero_terms, 31):
             if whole:
@@ -414,8 +416,9 @@ def taylor_series(
         else:
             raise SolveServiceError("More terms than are worked out")
         ascending = sorted(out.as_poly(var).terms())[:nonzero_terms]
-        out = Add(*(number * (var - pt) ** power for (power,), number in ascending))
-    tex = str(latex(out, order="rev-lex")) if pt == 0 else str(latex(out))
+        out = Add(*(number * var**power for (power,), number in ascending))
+    power_of = {} if pt == 0 else {var: rf"\left({latex(var - pt)}\right)"}
+    tex = str(latex(out, order="rev-lex", symbol_names=power_of))
     return MathExprResult(result=tex, latex=tex, solved=True)
 
 

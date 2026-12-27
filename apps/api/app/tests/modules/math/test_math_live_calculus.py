@@ -58,7 +58,7 @@ def test_requested_algebra_form_reaches_the_canonical_answer(prompt: str, expect
         ("Sum 1/n^2 from n=1 to infinity", r"\frac{\pi^{2}}{6}"),
         (
             "Find the Taylor series of exp(x) at 1 order 2",
-            r"\frac{e \left(x - 1\right)^{2}}{2} + e \left(x - 1\right) + e",
+            r"e + e \left(x - 1\right) + \frac{e \left(x - 1\right)^{2}}{2}",
         ),
         ("Find the Maclaurin series of sin(x) order 3", r"x - \frac{x^{3}}{6}"),
         ("Find the critical points of x^3-3x", "-1, 1"),

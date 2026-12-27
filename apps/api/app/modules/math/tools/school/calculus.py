@@ -70,9 +70,15 @@ _SERIES_CLAUSE = re.compile(
     r"(?:(?:order|degree)\s+(?:n\s*=\s*)?(?P<order>\d{1,2})"
     rf"|{_ORDINAL}"
     rf"|(?:first\s+)?(?P<terms>{_COUNT})\s+(?:non-?\s?zero\s+)?terms"
-    r"|(?:the\s+)?x\s*\^\s*\{?(?P<power>\d{1,2})\}?(?:\s+term)?)"
+    r")|(?:up\s+to|to|through|of)\s+(?:and\s+including\s+)?(?:the\s+)?"
+    r"x\s*\^\s*\{?(?P<power>\d{1,2})\}?(?:\s+term)?"
     r"|as\s+far\s+as\s+(?:the\s+)?x\s*\^\s*\{?(?P<far>\d{1,2})\}?(?:\s+term)?"
     r")",
+    re.IGNORECASE,
+)
+_COURTESY = re.compile(
+    r"[\s,]+(?:please|for me|thanks|thank you|step by step|with steps"
+    r"|and show (?:the |your )?(?:steps|work(?:ing)?))\Z",
     re.IGNORECASE,
 )
 _CLAUSE_STARTS = re.compile(
@@ -133,7 +139,10 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     if order is not None and terms is not None:
         return None  # "the first three terms of the third-order Taylor polynomial"
     point: str | None = None
-    rest = re.sub(r"(?<![\d)])[ .?!]++\Z|[ .?]++\Z", "", cleaned[named.end() :])  # 3! stays
+    rest = _COURTESY.sub("", cleaned[named.end() :].rstrip(" .?"))
+    if re.search(r"\^\s*\{?\d+\}?!+\Z", rest):
+        return None  # "x^3!": excited, or a factorial?
+    rest = re.sub(r"(?<!\d)[ .?!]++\Z|[ .?]++\Z", "", rest)  # 3! stays
     cut = _CLAUSE_STARTS.search(rest)
     expr, tail = (rest[: cut.start()], rest[cut.start() :]) if cut else (rest, "")
     while tail.strip():
@@ -228,7 +237,8 @@ def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     taylor_ok = asks_for_a_series(lower)
     if taylor_ok:
         series = _taylor_intent(cleaned, lower)
-        if series is None and ("dy/dx" in lower or "y'" in lower):
+        of_an_equation = _SERIES_OF.search(cleaned) or "approximate" in lower
+        if series is None and of_an_equation and ("dy/dx" in lower or "y'" in lower):
             # "a Taylor polynomial for the solution of dy/dx = x^2 + y": no other reader's either.
             return declined_reading("taylor")
         return series
