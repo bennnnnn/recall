@@ -237,21 +237,16 @@ def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     )
 
 
-def _left_out_step(eq: EquationInput, lhs: Any, rhs: Any, answer: str) -> list[KeyStep]:
-    """``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out."""
+def _roots_left_out(eq: EquationInput, lhs: Any, rhs: Any) -> list[str]:
+    """``x \\ne 0`` for each root of the simplified sides the written equation leaves out."""
     from sympy import Symbol, latex, simplify
 
     symbol = Symbol(eq.variables[0])
     unknown = next((s for s in (lhs - rhs).free_symbols if str(s) == str(symbol)), symbol)
-    left_out = [
+    return [
         rf"{latex(symbol)} \ne {latex(value)}"
         for value in original_domain_conditions(eq, symbol)[0]
         if simplify((lhs - rhs).subs(unknown, value)).is_zero
-    ]
-    if not left_out:
-        return []
-    return [
-        KeyStep(label="Reject excluded values", formula=answer, conditions=r",\; ".join(left_out))
     ]
 
 
@@ -289,16 +284,23 @@ def _verified_block_equation(
         force_quadratic_formula=intent.school_op == "quadratic_formula",
     )
     zero_step = _zero_exponent_step(intent)
+    left_out = _roots_left_out(eq, lhs, rhs)
     if zero_step is not None:
         kept = " \\text{ or } ".join(result.solutions_latex) or r"\text{no solution}"
-        key_steps = [zero_step, *key_steps, *_left_out_step(eq, lhs, rhs, kept)]
+        key_steps = [zero_step, *key_steps]
+        if left_out:
+            # ``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out.
+            conditions = r",\; ".join(left_out)
+            key_steps.append(
+                KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)
+            )
         lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
     key_steps = with_rejected_roots(
         where_defined(key_steps, result.domain_conditions_latex), result
     )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     # The check puts in every root of the simplified sides, one the equation leaves out too.
-    checkable = zero_step is None and not result.rejected_roots
+    checkable = zero_step is None and not result.rejected_roots and not left_out
     alt = None
     if used_factor_trace(key_steps):
         alt = "You can also use the quadratic formula and check the roots in the original equation."

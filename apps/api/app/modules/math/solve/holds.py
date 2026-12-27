@@ -7,7 +7,7 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import Any
 
-from sympy import Abs, N, Pow, Rational, Symbol, fraction, log, solve, together
+from sympy import Abs, N, Pow, Rational, Symbol, fraction, log, nsimplify, solve, together
 
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.real_domain import DomainRule, rejection
@@ -25,6 +25,8 @@ def holds_over_a_stretch(difference: Any, variable: str) -> bool | None:
     only at lone points, so two odd values in each stretch settle it. None when that cannot be
     worked out.
     """
+    # ``x^0.5`` is exactly a root: a decimal's rounding is no zero.
+    difference = nsimplify(difference, rational=True)
     x = next((s for s in difference.free_symbols if str(s) == variable), Symbol(variable))
     others = sorted(difference.free_symbols - {x}, key=str)
     for first in _LETTERS if others else (Rational(0),):
@@ -62,7 +64,7 @@ def leaves_a_value_out(rules: tuple[DomainRule, ...], variable: str) -> bool:
 def bends(expr: Any) -> bool:
     """It holds a root, an absolute value or a logarithm of a letter, so it can be zero along one
     stretch and not another."""
-    roots = {node for node in expr.atoms(Pow) if node.exp.is_Rational and not node.exp.is_integer}
+    roots = {node for node in expr.atoms(Pow) if node.exp.is_number and not node.exp.is_integer}
     return any(node.free_symbols for node in expr.atoms(Abs, log) | roots)
 
 

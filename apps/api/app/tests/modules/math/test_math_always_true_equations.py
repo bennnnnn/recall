@@ -321,3 +321,26 @@ def test_a_zero_power_is_not_counted_as_a_denominator() -> None:
     intent = extract_math_intent("How many solutions does x^0 + x^2 = 1 have?")
     block = intent and _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert not block or "denominator" not in f"{block.direct_reply} {block.worked_reply}"
+
+
+@pytest.mark.parametrize("equation", ["(x-2)/(x-2) + x = 3", "x^2/x = 0"])
+def test_a_root_left_out_is_never_checked_as_true(equation: str) -> None:
+    """Review of #3262: "3 = 3 (true)" stood under "no solution, x is not 2"."""
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and "no solution" in block.canonical_answer and not block.check_latex
+
+
+def test_a_half_written_as_a_decimal_is_a_root() -> None:
+    """Review of #3262: every x >= 0 holds too, and x = -1 alone was certified."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="(x+1)*(x^2)^0.5", rhs="(x+1)*x", variables=["x"]))
+
+
+def test_a_system_that_turns_on_another_letter_gets_no_verdict() -> None:
+    """Review of #3262: a = 0 makes it true for every x."""
+    with pytest.raises(SolveServiceError):
+        solve_system(
+            SystemOfEquationsInput(equations=[("a*x", "a*x + a"), ("y", "2")], variables=["x", "y"])
+        )

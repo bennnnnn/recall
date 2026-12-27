@@ -33,6 +33,10 @@ def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None
     ``sqrt(x^2) = x`` with ``y = 2`` is true for every x >= 0, and got "no solution"."""
     for lhs, rhs in pairs:
         difference = simplify(lhs - rhs)
+        letters = {str(symbol) for symbol in difference.free_symbols}
+        if letters and letters.isdisjoint(variables):
+            # ``a x = a x + a`` holds for every x where a = 0.
+            raise SolveServiceError("Whether it holds depends on another letter")
         if difference.is_zero or not bends(difference):
             continue
         if any(
