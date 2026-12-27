@@ -85,3 +85,19 @@ def test_what_the_reader_cannot_work_out_whole_gets_no_answer(text: str) -> None
     """Review of #3266: the integral's own value, or the derivative without its point."""
     reading = extract_math_intent(text)
     assert reading is None or verified_block(reading, get_settings()) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        (r"Find \lim_{x\to 1}x", "1"),
+        (r"What is \lim_{x\to 1}x?", "1"),
+        (r"Find 2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
+        (r"Evaluate the limit \lim_{x\to 2}x^{2}", "4"),
+    ],
+)
+def test_the_words_before_a_bare_formula_are_no_letters(text: str, answer: str) -> None:
+    """Review of #3266: "Find" before bare LaTeX was multiplied into the answer."""
+    reading = extract_math_intent(text)
+    block = reading and verified_block(reading, get_settings())
+    assert block and block.canonical_answer == answer

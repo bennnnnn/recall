@@ -190,6 +190,21 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 
 
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+# "Find", "What is the value of": the words an instruction opens with before bare LaTeX.
+_OPENING_WORDS = re.compile(r"(?:\s*+[A-Za-z]{2,}+(?=[\s:])[\s:]*+)+")
+_WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
+
+
+def _bare_formula(text: str) -> list[str]:
+    """The LaTeX of a message with no dollar signs, or none where words stay in it: the
+    letters of ``Find \\lim_{x\\to 1}x`` were multiplied into ``F i n d``."""
+    if "\\" not in text:
+        return []
+    opening = _OPENING_WORDS.match(text)
+    formula = text[opening.end() if opening else 0 :].strip().rstrip(".?!")
+    words = {word.lower() for word in _WORD.findall(formula)}
+    prose = {word for word in words - MATH_FUNCTION_NAMES if not re.fullmatch("d[a-z]", word)}
+    return [] if prose else [formula]
 
 
 def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
@@ -200,7 +215,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
     from app.modules.math.calculator.company import operator_has_company
 
     # Typed or pasted bare (``2\\lim_{x\\to 0}…``), the message is the formula.
-    formulas = _WRITTEN_MATHS.findall(text) or [text]
+    formulas = _WRITTEN_MATHS.findall(text) or _bare_formula(text)
     return next(filter(operator_has_company, formulas), None)
 
 
