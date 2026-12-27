@@ -120,6 +120,8 @@ const WORDED = {
   all_real: "chat.math_live_all_real",
   no_solution: "chat.math_live_no_solution",
   no_real_solution: "chat.math_live_no_real_solution",
+  true: "chat.math_live_true",
+  false: "chat.math_live_false",
 } as const;
 
 /** The draft's answer: the phone's own for a calculation of numbers, else the server's. */

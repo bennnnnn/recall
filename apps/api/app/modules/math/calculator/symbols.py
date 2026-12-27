@@ -37,6 +37,7 @@ _GLYPHS = str.maketrans(
         "\u221e": r"\infty ",
         "\u2264": r"\leq ",
         "\u2265": r"\geq ",
+        "\u2260": r"\ne ",
     }
 )
 

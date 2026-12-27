@@ -173,7 +173,6 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         "2x",
         "x=5",
         "y=x^{2}",
-        "2+2=5",
         "x+",
         r"\frac{}{}",
         r"\frac{0}{0}",
@@ -286,6 +285,66 @@ def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) 
     assert answer is not None and (answer.kind, answer.latex) == (kind, "")
 
 
+@pytest.mark.parametrize(
+    "draft, kind",
+    [
+        ("2<3", "true"),
+        ("3<2", "false"),
+        ("3>2", "true"),
+        (r"4\ne 4", "false"),
+        (r"4\neq 5", "true"),
+        ("4≠4", "false"),
+        (r"2\leq 2", "true"),
+        ("2<=1", "false"),
+        ("3≥4", "false"),
+        ("2+2=4", "true"),
+        ("2+2=5", "false"),
+        ("-5<-3", "true"),
+        ("1<2<3", "true"),
+        ("1<3<2", "false"),
+        (r"\frac{1}{2}=0.5", "true"),
+        (r"\frac{1}{3}=0.333", "false"),
+        ("0.1+0.2=0.3", "true"),
+        (r"\sqrt{2}<1.5", "true"),
+        (r"\pi =3.14", "false"),
+        (r"\sqrt{2}\sqrt{3}=\sqrt{6}", "true"),
+        (r"\sqrt{3+2\sqrt{2}}=1+\sqrt{2}", "true"),
+        ("3!=6", "true"),
+        (r"\sin(30)=0.5", "true"),
+        (r"\left|-3\right|>2", "true"),
+        ("2^{100}>10^{30}", "true"),
+        (r"\sum_{n=1}^{3}n=6", "true"),
+        ("P(5,2)=20", "true"),
+        (r"\mathrm{i}^{2}=-1", "true"),
+        (r"\mathrm{i}\ne 1", "true"),
+    ],
+)
+def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None:
+    answer = calculate(f"${draft}$")
+    assert answer is not None and (answer.kind, answer.latex) == (kind, "")
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "2<",
+        "<3",
+        "2==3",
+        r"4\ne",
+        r"\frac{1}{0}<2",
+        r"\mathrm{i}<2",
+        r"\infty >3",
+        "2<3,4<5",
+        r"2\approx 3",
+        r"x\ne 3",
+        # The integral's own x is read as a letter to solve for.
+        r"\int_{0}^{1}x\,dx=\frac{1}{2}",
+    ],
+)
+def test_a_comparison_nobody_can_judge_shows_nothing(draft: str) -> None:
+    assert calculate(f"${draft}$") is None
+
+
 def test_a_call_inside_a_call_keeps_its_brackets() -> None:
     answer = calculate(r"\sin(\cos(x))+\sin(\cos(x))")
     assert answer is not None and answer.latex == r"= 2 \sin(\cos(x))"
@@ -297,7 +356,7 @@ _FIXTURE = Path(__file__).resolve().parents[7] / "docs" / "fixtures" / "live_ans
 _THE_SERVERS = frozenset(
     "percent-after-plus sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
     "tan-nearer-pole difference-near-zero difference-typed-pi equation equals-outside-maths "
-    "inequality number-alone integral sum limit".split()
+    "equals-with-answer inequality number-alone integral sum limit".split()
 )
 
 

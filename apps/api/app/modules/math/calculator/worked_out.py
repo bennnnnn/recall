@@ -14,7 +14,7 @@ from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
 from app.services.solving import SolveServiceError
 
-AnswerKind = Literal["value", "no_solution", "no_real_solution", "all_real"]
+AnswerKind = Literal["value", "no_solution", "no_real_solution", "all_real", "true", "false"]
 
 # A longer answer does not fit the page's one line.
 MAX_ANSWER_CHARS = 160
