@@ -393,6 +393,8 @@ def taylor_series(
     var = Symbol(variable)
     pt = parse_expression(point, [variable])
     out = series(parsed, var, pt, order + 1).removeO()
+    if not out.is_polynomial(var):
+        raise SolveServiceError("No Taylor series there")  # 1/x and ln x about 0
     if nonzero_terms is not None:
         # Counted in powers of (x - centre): ln x about 1 starts x - 1, one term and not two.
         shifted = parsed.subs(var, var + pt)
@@ -400,6 +402,9 @@ def taylor_series(
             out = series(shifted, var, 0, longer + 1).removeO()
             if len(out.as_poly(var).terms()) >= nonzero_terms:
                 break
+        else:
+            if not parsed.is_polynomial(var):
+                raise SolveServiceError("More terms than are worked out")
         ascending = sorted(out.as_poly(var).terms())[:nonzero_terms]
         out = Add(*(number * (var - pt) ** power for (power,), number in ascending))
     tex = str(latex(out, order="rev-lex")) if pt == 0 else str(latex(out))

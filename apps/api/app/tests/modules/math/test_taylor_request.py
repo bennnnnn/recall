@@ -3,11 +3,12 @@ order 3" was certified "o t + o t x + ...", and "ln(x) around 1" was expanded ab
 (2026-12-26)."""
 
 import pytest
-from sympy import Symbol, series, simplify
+from sympy import simplify
 
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.solve.school_ops import taylor_series
 from app.modules.math.tools.extract import extract_math_intent
+from app.services.solving import SolveServiceError
 
 
 @pytest.mark.parametrize(
@@ -18,6 +19,8 @@ from app.modules.math.tools.extract import extract_math_intent
         ("taylor series of e^x of degree 3", "e^x", 3, "0"),
         ("taylor series of e^x to the 3rd order", "e^x", 3, "0"),
         ("third order taylor series of e^x", "e^x", 3, "0"),
+        ("Find the Taylor series of E^x at 0 order 3", "E^x", 3, "0"),
+        ("What is the Maclaurin series for sin x up to x^5?", "sin x", 5, "0"),
         ("maclaurin series of cos x up to x^4", "cos x", 4, "0"),
         ("taylor series of ln(x) around 1 to order 3", "ln(x)", 3, "1"),
         ("taylor series of ln(x) centered at 1 to order 3", "ln(x)", 3, "1"),
@@ -42,6 +45,13 @@ def test_a_series_is_read_whole(text: str, function: str, order: int, centre: st
         "three-term taylor series of e^x",
         "Find the Taylor series of e^s to order 3",
         "taylor series of sin(t) to order 3",
+        "Find the third-order Taylor polynomial of sin(θ)",
+        "Find the third-order Taylor polynomial of sin(theta)",
+        "What is the radius of convergence of the Maclaurin series of 1/(1-x)?",
+        "Find the error bound of the third-order Taylor polynomial of e^x",
+        "Find the integral of the maclaurin series of sin x",
+        "taylor series of e^x at 0 and at 1",
+        "taylor series of e^x to order 3 and to order 5",
         "Find the first 100 terms of the Maclaurin series of e^x",
         "Find the coefficient of x^3 in the Maclaurin series of e^x",
         "maclaurin series of e^x at x = 2",
@@ -53,14 +63,6 @@ def test_a_word_it_does_not_know_leaves_it_to_the_model(text: str) -> None:
     assert intent is None or intent.operation != "taylor"
 
 
-def test_a_series_about_pi_is_the_polynomial_there() -> None:
-    x = Symbol("x")
-    shown = parse_expression(taylor_series("sin(x)", "x", "pi", 3).latex, ["x"])
-    centre = parse_expression("pi", ["x"])
-    worked = series(parse_expression("sin(x)", ["x"]), x, centre, 4).removeO()
-    assert simplify(shown - worked) == 0
-
-
 @pytest.mark.parametrize(
     ("text", "worked"),
     [
@@ -69,6 +71,7 @@ def test_a_series_about_pi_is_the_polynomial_there() -> None:
         ("Find 4 terms of the Maclaurin series of e^x", "1 + x + x^2/2 + x^3/6"),
         ("Find the first four terms of the Maclaurin series of e^x", "1 + x + x^2/2 + x^3/6"),
         ("first three non-zero terms of the maclaurin series of cos x", "1 - x^2/2 + x^4/24"),
+        ("taylor series of sin x at pi to 2 terms", "-(x-pi) + (x-pi)^3/6"),
         ("maclaurin series of sin x to 3 terms", "x - x^3/6 + x^5/120"),
         ("taylor series of x^2 to 4 terms", "x^2"),
     ],
@@ -85,3 +88,12 @@ def test_the_terms_asked_for_are_counted_from_the_centre(text: str, worked: str)
         nonzero_terms=intent.combo_n,
     )
     assert simplify(parse_expression(shown.latex, ["x"]) - parse_expression(worked, ["x"])) == 0
+
+
+@pytest.mark.parametrize(
+    ("function", "terms"), [("1/x", None), ("log(x)", None), ("sqrt(x)", None), ("cos(x^2)", 12)]
+)
+def test_no_series_or_too_long_a_one_is_not_certified(function: str, terms: int | None) -> None:
+    """Review of #3268: 1/x about 0 was its own Taylor polynomial, 12 terms were 8."""
+    with pytest.raises(SolveServiceError):
+        taylor_series(function, "x", "0", 3, nonzero_terms=terms)

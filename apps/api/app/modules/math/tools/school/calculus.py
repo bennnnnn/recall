@@ -12,6 +12,7 @@ from app.modules.math.ode import solve_ode
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
+from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
@@ -86,6 +87,23 @@ def _nth(written: str) -> int:
     return int(digits[0]) if digits else _ORDINALS.index(written.lower()) + 1
 
 
+# What may stand before the name, once its order and its number of terms are taken out.
+_ASKS_FOR_IT = re.compile(
+    r"(?:[\s,:.]|(?:find|what|is|are|the|an?|write|out|down|give|me|state|determine|obtain|compute"
+    r"|calculate|show|derive|work|expand|first|up|to|of|for|please|can|you|i|need|taylor|maclaurin"
+    r"|power|series|polynomial|expansion)\b)*+",
+    re.IGNORECASE,
+)
+
+
+def _is_in_x(expr: str) -> bool:
+    """x is the function's one letter: "e^s" and "sin(θ)" were certified as constants."""
+    letters: set[str] = set()
+    with sympy_decline():
+        letters = {str(letter) for letter in parse_expression(expr, ["x"]).free_symbols}
+    return letters == {"x"}
+
+
 def _count(written: str) -> int:
     return int(written) if written.isdigit() else _COUNTS.index(written.lower()) + 1
 
@@ -107,12 +125,12 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     stated = re.search(r"\b(?:order|degree)\s+(\d{1,2})\b", before, re.IGNORECASE)
     for read in (ordinal, first, stated):
         before = before.replace(read[0], " ") if read else before
-    # "the coefficient of x^3 in the", "the first 100 terms of the": more than was read.
-    if re.search(r"\d|\b(?:terms?|order|degree|coefficients?)\b", before, re.IGNORECASE):
+    # "the radius of convergence of the", "the first 100 terms of the": more than was read.
+    if _ASKS_FOR_IT.fullmatch(before) is None:
         return None
     order = _nth(ordinal["nth"]) if ordinal else int(stated[1]) if stated else None
     terms = _count(first[1]) if first else None
-    point = "0"
+    point: str | None = None
     rest = cleaned[named.end() :].rstrip(" .?!")
     cut = _CLAUSE_STARTS.search(rest)
     expr, tail = (rest[: cut.start()], rest[cut.start() :]) if cut else (rest, "")
@@ -120,6 +138,8 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         clause = _SERIES_CLAUSE.match(tail)
         if clause is None:
             return None
+        if point if clause["centre"] else (order is not None or terms is not None):
+            return None  # "at 0 and at 1" asks for two series
         if clause["centre"]:
             point = point_value(clause["centre"])
         elif clause["terms"]:
@@ -131,13 +151,10 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         tail = tail[clause.end() :]
     if not (1 <= (terms or 1) <= 12 and (order is None or 1 <= order <= 20)):
         return None
+    point = point or "0"
     if "maclaurin" in lower and point != "0":
         return None
-    function = math_expr_or_none(expr.strip())
-    if function is None or set(re.findall(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])", function)) - {
-        *"xe"
-    }:
-        # A series in another letter ("e^s"): its x would be nowhere in the function.
+    if math_expr_or_none(expr.strip()) is None or not _is_in_x(expr.strip()):
         return None
     return MathIntent(
         kind="calculus",
