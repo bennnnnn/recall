@@ -56,7 +56,9 @@ def leaves_a_value_out(rules: tuple[DomainRule, ...], variable: str) -> bool:
             return True
         x = next(s for s in rule.inside.free_symbols if str(s) == variable)
         turns = _zeros_and_poles(rule.inside, x)
-        for value in (*turns, *(value for pair in _between(turns) for value in pair)):
+        # The stretches first, between rounded ends: a quartic's exact roots take seconds.
+        rounded = [Rational(str(N(turn, 20))) for turn in turns]
+        for value in (*(value for pair in _between(rounded) for value in pair), *turns):
             if rejection((rule,), variable, value) is not None:
                 return True
     return False
