@@ -259,17 +259,30 @@ function pairsForTap(specId: string): ((text: string) => SlotPair[]) | null {
   return TAP_PAIRS[specId] ?? null;
 }
 
+/** The innermost pair whose first box holds the caret: in `\frac{\frac{1}{}}{}`, the inner one. */
+function pairAtCaret(text: string, caret: number, findPairs: (text: string) => SlotPair[]): SlotPair | null {
+  for (const pair of findPairs(text)) {
+    const box = [pair.first, pair.second].find((group) => caretInGroup(caret, group));
+    if (!box) continue;
+    const from = box.open + 1;
+    const inner = pairAtCaret(text.slice(from, box.close), caret - from, findPairs);
+    if (inner) return { first: shifted(inner.first, from), second: shifted(inner.second, from) };
+    return box === pair.first ? pair : null;
+  }
+  return null;
+}
+
+function shifted(group: LatexGroup, by: number): LatexGroup {
+  return { ...group, open: group.open + by, close: group.close + by };
+}
+
 function tapAdvancesPair(
   text: string,
   caret: number,
   findPairs: (text: string) => SlotPair[],
 ): number | null {
-  for (const pair of findPairs(text)) {
-    if (slotFilled(pair.first) && slotEmpty(pair.second) && caretInGroup(caret, pair.first)) {
-      return pair.second.close;
-    }
-  }
-  return null;
+  const pair = pairAtCaret(text, caret, findPairs);
+  return pair && slotFilled(pair.first) && slotEmpty(pair.second) ? pair.second.close : null;
 }
 
 /** Second tap on a two-box key (□/□, ⁿ√, logₙ, ∫□, ∑, ∏, nCr): first box → empty second box. */
@@ -286,9 +299,9 @@ function autoAdvancePair(
   afterCaret: number,
   findPairs: (text: string) => SlotPair[],
 ): number | null {
-  const beforePair = findPairs(before).find((p) => caretInGroup(beforeCaret, p.first));
+  const beforePair = pairAtCaret(before, beforeCaret, findPairs);
   if (!beforePair || !slotEmpty(beforePair.first)) return null;
-  const afterPair = findPairs(after).find((p) => caretInGroup(afterCaret, p.first));
+  const afterPair = pairAtCaret(after, afterCaret, findPairs);
   // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
   if (afterPair && afterCaret < afterPair.first.close) return null;
   if (!afterPair || !slotFilled(afterPair.first) || !slotEmpty(afterPair.second)) return null;

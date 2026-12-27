@@ -474,7 +474,7 @@ _SIDE_IN_WORDS = re.compile(
     r"\bfrom\s+(?:the\s+)?(?P<came>left|right|below|above)\b"
     r"|\b(?P<hand>left|right)(?:[-\s]?(?:hand(?:ed)?|sided?))?\s+limits?\b"
     r"|\b(?P<alone>left|right)[-\s]?(?:hand(?:ed)?|sided?)\b"
-    r"|\b(?P<paired>left|right)\s+(?:and|or|&)\s+(?:the\s+)?(?:left|right)\b"
+    r"|\b(?P<paired>left|right)(?:-?\s+(?:and|or|&)\s+(?:the\s+)?|\s?/\s?)(?:left|right)\b"
     r"|\bone[-\s]sided\b",
     re.IGNORECASE,
 )
