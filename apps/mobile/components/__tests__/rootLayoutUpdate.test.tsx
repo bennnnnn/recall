@@ -20,6 +20,7 @@ jest.mock("@/features/attachments/model/galleryListCache", () => ({}));
 jest.mock("@/features/memory/model/memoryListCache", () => ({}));
 jest.mock("@/features/memory/model/memoryDocumentsCache", () => ({}));
 jest.mock("@/features/chat/model/firstRunStarters", () => ({}));
+jest.mock("@/features/rating/model/storeRating", () => ({}));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("expo-router", () => ({ usePathname: () => "/" }));
 jest.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: pass }));

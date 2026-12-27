@@ -11,6 +11,8 @@ import "@/features/memory/model/memoryListCache";
 import "@/features/memory/model/memoryDocumentsCache";
 // Ends the home's first-run starters on a new chat's first reply, wherever it comes.
 import "@/features/chat/model/firstRunStarters";
+// Counts finished replies and asks for a store rating when one is due.
+import "@/features/rating/model/storeRating";
 
 import { StatusBar } from "expo-status-bar";
 import { usePathname } from "expo-router";

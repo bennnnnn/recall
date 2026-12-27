@@ -124,6 +124,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 7.3b | Trial reminder | ☐ | ☐ | Start the trial: a notification is set for 48 h before the store's expiry (sandbox trials are minutes long, so check with a production-length trial on a review build or read `getAllScheduledNotificationsAsync`). Cancel in the store and reopen the app: the reminder is gone. Sign out: gone. Reinstall and sign in: set again. |
 | 7.3c | Manage subscription | ☐ | ☐ | Settings → Manage subscription opens RevenueCat's Customer Center in a store build. Only where it cannot open (Expo Go, no store key, the store not set up yet, or it fails) does the store that billed the plan open instead (bought on Android, opened on an iPhone: Google Play's page). |
 | 7.4 | Pro quota (500k) reflected in Settings | ☐ | ☐ | |
+| 7.5 | The phone's rating prompt | ☐ | ☐ | A store build (TestFlight never shows it). After 10 replies over 3 days, New chat after a good reply shows Apple's or Google's own star prompt about a second later; never with the keyboard up, after a failed reply or a thumbs-down, or again within 122 days |
 
 ---
 
