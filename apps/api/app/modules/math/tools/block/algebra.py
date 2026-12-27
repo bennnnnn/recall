@@ -263,6 +263,37 @@ def _left_out_step(result: MathSolveResult, left_out: list[str]) -> list[KeyStep
     return [KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)]
 
 
+def _decimals(
+    intent: MathIntent, eq: EquationInput, lhs: Any, rhs: Any, result: MathSolveResult
+) -> list[str]:
+    """Each root of the answer to six figures, or none where they can't be worked out."""
+    approximations: list[str] = []
+    with sympy_decline():
+        from sympy import Eq, Symbol, latex, simplify, solve
+
+        variable = next(
+            (
+                symbol
+                for symbol in getattr(lhs, "free_symbols", set())
+                | getattr(rhs, "free_symbols", set())
+                if str(symbol) == (intent.variable or "x")
+            ),
+            Symbol(intent.variable or "x"),
+        )
+        # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
+        values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
+        # One rejected, or that the written equation leaves out, is no approximation.
+        rejected = {root.root for root in result.rejected_roots}
+        excluded = original_domain_conditions(eq, variable)[0]
+        approximations = [
+            str(latex(value.evalf(6)))
+            for value in values
+            if f"{latex(variable)} = {latex(value)}" not in rejected
+            and not any(simplify(value - out).is_zero for out in excluded)
+        ]
+    return approximations
+
+
 def _verified_block_equation(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -329,31 +360,7 @@ def _verified_block_equation(
     )
     if intent.school_op != "exact_and_decimal":
         return block
-    with sympy_decline() as declined:
-        from sympy import Eq, Symbol, latex, simplify, solve
-
-        variable = next(
-            (
-                symbol
-                for symbol in getattr(lhs, "free_symbols", set())
-                | getattr(rhs, "free_symbols", set())
-                if str(symbol) == (intent.variable or "x")
-            ),
-            Symbol(intent.variable or "x"),
-        )
-        # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
-        values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
-        # One rejected, or that the written equation leaves out, is no approximation.
-        rejected = {root.root for root in result.rejected_roots}
-        excluded = original_domain_conditions(eq, variable)[0]
-        approximations = [
-            str(latex(value.evalf(6)))
-            for value in values
-            if f"{latex(variable)} = {latex(value)}" not in rejected
-            and not any(simplify(value - out).is_zero for out in excluded)
-        ]
-    if declined:
-        return block
+    approximations = _decimals(intent, eq, lhs, rhs, result)
     if not approximations:
         return block
     approx_answer = r" \text{ or } ".join(
