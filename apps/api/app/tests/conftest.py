@@ -11,7 +11,9 @@ import fakeredis.aioredis
 import pytest
 from hypothesis import settings as hypothesis_settings
 from sqlalchemy import event
+from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
 from sqlalchemy.engine import Engine
+from sqlalchemy.ext.compiler import compiles
 
 
 def _regexp_replace(
@@ -29,6 +31,13 @@ def _sqlite_functions(dbapi_connection: object, _record: object) -> None:
     # generated column calls; deterministic, as SQLite requires of a generated column.
     if isinstance(dbapi_connection, sqlite3.Connection):
         dbapi_connection.create_function("regexp_replace", -1, _regexp_replace, deterministic=True)
+
+
+@compiles(PostgresUUID, "sqlite")
+def _id_column(_type: object, _compiler: object, **_kw: object) -> str:
+    """SQLite reads a column typed ``UUID`` as numbers: an id such as ``1e99…`` came back as
+    infinity, and whichever test drew it failed."""
+    return "CHAR(32)"
 
 
 # Match local `.env.example` — Settings.environment defaults to production
