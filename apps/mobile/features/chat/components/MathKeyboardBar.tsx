@@ -51,6 +51,7 @@ function keyHold(spec: MathKeyboardSymbol, { page, row, col }: Place, handlers: 
     onHold: () => handlers.onHold(choices, row, col),
     onSlide: handlers.onSlide,
     onRelease: handlers.onRelease,
+    onCancel: handlers.onCancel,
     choices: choices.map((choice) => ({ name: choice.id, label: symbolA11yLabel(choice) })),
     onChoice: (name) => {
       const choice = choices.find((one) => one.id === name);

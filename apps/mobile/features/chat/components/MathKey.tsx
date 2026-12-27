@@ -184,6 +184,7 @@ export type KeyHold = {
   onHold: () => void;
   onSlide: (event: GestureResponderEvent) => void;
   onRelease: () => void;
+  onCancel: () => void;
   choices: readonly { name: string; label: string }[];
   onChoice: (name: string) => void;
 };
@@ -228,6 +229,7 @@ export const MathKey = memo(function MathKey({
         delayLongPress: HOLD_MS,
         onTouchMove: hold.onSlide,
         onTouchEnd: hold.onRelease,
+        onTouchCancel: hold.onCancel,
         accessibilityActions: [...hold.choices],
         onAccessibilityAction: (event: AccessibilityActionEvent) => hold.onChoice(event.nativeEvent.actionName),
       })}

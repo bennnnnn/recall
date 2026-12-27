@@ -70,6 +70,23 @@ it("keeps a claimed edge swipe active when the next move sees the drawer it just
   expect(manager.fail).not.toHaveBeenCalled();
 });
 
+// Review of #3276: holding a left-edge maths key and sliding to a choice opened the drawer.
+it("leaves the slide of a held touch to the key under it", async () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(1_000);
+  try {
+    await render(<DrawerShell>{null}</DrawerShell>);
+    const handlers = captured.gesture!.handlers;
+    const manager = { activate: jest.fn(), fail: jest.fn() };
+    handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+    now.mockReturnValue(1_300);
+    handlers.onTouchesMove(move(40), manager);
+    expect(manager.activate).not.toHaveBeenCalled();
+    expect(manager.fail).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 it("still lets a tap or a vertical scroll go to what is under it", async () => {
   await render(<DrawerShell>{null}</DrawerShell>);
   const handlers = captured.gesture!.handlers;

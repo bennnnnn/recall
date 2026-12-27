@@ -48,6 +48,19 @@ describe("a held key", () => {
     expect(inserted).toEqual(["approx"]);
   });
 
+  it("types nothing when the system takes the touch, and a tap still chooses", async () => {
+    await render(<Pad />);
+    await hold("eq");
+    const key = screen.getByTestId("math-key-eq");
+    const { left, top, width } = Object.assign({}, ...(screen.getByTestId("math-key-choices").props.style as object[])) as { left: number; top: number; width: number };
+    await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
+    await fireEvent(key, "touchCancel");
+    await fireEvent(key, "touchEnd");
+    expect(inserted).toEqual([]);
+    await fireEvent.press(screen.getByTestId("math-choice-approx"));
+    expect(inserted).toEqual(["approx"]);
+  });
+
   it("keeps the choices up when let go elsewhere, until a tap away", async () => {
     await render(<Pad />);
     await hold("parens");

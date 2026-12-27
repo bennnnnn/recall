@@ -46,7 +46,7 @@
   "features/chat/components/mathDraftStyles.ts::makeStyles": 126,
   "features/chat/drawer/ConversationList.tsx::ConversationList": 248,
   "features/chat/drawer/DrawerChatFlashList.tsx::DrawerChatFlashList": 129,
-  "features/chat/drawer/DrawerShell.tsx::DrawerShell": 245,
+  "features/chat/drawer/DrawerShell.tsx::DrawerShell": 241,
   "features/chat/drawer/conversationListStyles.ts::makeConversationListStyles": 151,
   "features/chat/drawer/useDrawerChatList.ts::useDrawerChatList": 134,
   "features/chat/hooks/useChat.ts::useChat": 113,

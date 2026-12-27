@@ -9,7 +9,7 @@
  * the panel itself moves it (vertical list scroll still wins).
  */
 /* eslint-disable react-hooks/immutability -- Reanimated shared values are mutated on the UI thread by design */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   AccessibilityInfo,
   findNodeHandle,
@@ -43,6 +43,9 @@ import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 /** Left-edge hit slop for swipe-to-open (pt). Must stay a local const — Reanimated worklets cannot read imported names here. */
 const EDGE_WIDTH = 28;
+/** A touch that rested this long before moving holds what is under it (a maths key opens its
+ * choices at 300 ms), and its slide is no edge swipe. */
+const REST_MS = 250;
 /** Horizontal travel on the open panel before a touch becomes a drawer drag, not a press. */
 const PANEL_DRAG = 24;
 /** Fraction of drawer width that counts as "open enough" to finish open. */
@@ -57,6 +60,32 @@ const SPRING = {
   // left, then the drawer springs back — looks like the screen flashing through.
   overshootClamping: true,
 } as const;
+
+/** When the touch landed, and whether it has rested since: both read on the UI thread. */
+function useTouchRest() {
+  const downAt = useSharedValue(0);
+  const touchDown = useCallback(() => {
+    "worklet";
+    downAt.value = Date.now();
+  }, [downAt]);
+  const hasRested = useCallback(() => {
+    "worklet";
+    return Date.now() - downAt.value > REST_MS;
+  }, [downAt]);
+  return { touchDown, hasRested };
+}
+
+/** A screen reader moves into the panel when it opens, as it does into a Sheet. */
+function usePanelFocus(open: boolean, panelRef: RefObject<HostInstance | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const tag = findNodeHandle(panelRef.current);
+      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, panelRef]);
+}
 
 export function DrawerShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -73,6 +102,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   const isOpenSV = useSharedValue(0);
   const touchStartX = useSharedValue(0);
   const touchStartY = useSharedValue(0);
+  const { touchDown, hasRested } = useTouchRest();
   const didActivate = useSharedValue(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenRef = useLatestRef(drawerOpen);
@@ -116,15 +146,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   // the full-height editor it covers.
   useAndroidBack(drawerOpen, close);
 
-  // A screen reader moves into the panel when it opens, as it does into a Sheet.
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const frame = requestAnimationFrame(() => {
-      const tag = findNodeHandle(panelRef.current);
-      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [drawerOpen]);
+  usePanelFocus(drawerOpen, panelRef);
 
   // The builder runs in render, but its callbacks run on touch events; React's compiler
   // cannot tell them apart, so it reads their ref use as a render read.
@@ -139,6 +161,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           // the panel on screen with React still "closed" (taps fall through).
           touchStartX.value = e.absoluteX;
           touchStartY.value = e.absoluteY;
+          touchDown();
           didActivate.value = 0;
         })
         .onTouchesMove((e, manager) => {
@@ -162,7 +185,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           const onPanel = openNow && touchStartX.value < w && dx < 0;
           if (onPanel && -dx < PANEL_DRAG) return;
           const onScrimClose = openNow && touchStartX.value >= w && dx < 0;
-          const onEdgeOpen = !openNow && touchStartX.value <= EDGE_WIDTH && dx > 0;
+          const onEdgeOpen = !openNow && !hasRested() && touchStartX.value <= EDGE_WIDTH && dx > 0;
           if (onPanel || onScrimClose || onEdgeOpen) {
             didActivate.value = 1;
             manager.activate();
@@ -217,6 +240,8 @@ export function DrawerShell({ children }: { children: ReactNode }) {
       animateTo,
       overlayOpacity,
       syncDrawer,
+      hasRested,
+      touchDown,
       touchStartX,
       touchStartY,
       translateX,

@@ -12,6 +12,7 @@ export type HoldHandlers = {
   onHold: (choices: readonly MathKeyboardSymbol[], row: number, col: number) => void;
   onSlide: (event: GestureResponderEvent) => void;
   onRelease: () => void;
+  onCancel: () => void;
 };
 
 /**
@@ -48,6 +49,8 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
       const spec = held && held.picked !== null ? held.choices[held.picked] : undefined;
       if (spec) choose(spec);
     },
+    // The system took the touch: nothing is typed, and the choices stay for a tap.
+    onCancel: () => setHeld((now) => now && { ...now, picked: null }),
   };
   return { padRef, onPadWidth: (width: number) => { padWidth.current = width; }, held, handlers, choose, close };
 }
