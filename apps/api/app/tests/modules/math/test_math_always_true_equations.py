@@ -427,3 +427,13 @@ def test_a_rejected_root_gets_no_decimal() -> None:
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and block.direct_reply is not None
     assert r"\approx 3" in block.direct_reply and r"\approx -2" not in block.direct_reply
+
+
+def test_a_real_answer_gets_no_imaginary_decimal() -> None:
+    intent = extract_math_intent("Solve x^4 = 16. Give an exact answer and decimal approximation.")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.direct_reply is not None
+    assert (
+        r"\approx 2.0" in block.direct_reply and "i" not in block.direct_reply.split("Decimal")[1]
+    )
