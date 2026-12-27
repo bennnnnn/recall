@@ -300,6 +300,7 @@ describe("math keyboard keys", () => {
     ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
+    ["1/x from the right of 0", ["lim-right", "digit-0", "→", "frac", "digit-1", "frac", "var-x"], "$\\lim_{x\\to {0}^{+}}\\frac{1}{x}$"],
     ["1/2 + 1", ["frac", "digit-1", "frac", "digit-2", "→", "plus", "digit-1"], "$\\frac{1}{2}+1$"],
     // A letter after a closer gets a space (`\rfloory` would be a command); a digit needs none.
     ["⌊x⌋y", ["floor", "var-x", "→", "var-y"], "$\\lfloor x\\rfloor y$"],
