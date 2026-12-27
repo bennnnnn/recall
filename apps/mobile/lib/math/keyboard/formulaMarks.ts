@@ -18,6 +18,11 @@ function isWords(body: string): boolean {
   return !MATHS.test(body) && /^\s|\s$/.test(body);
 }
 
+/** The `$` of "costs 5$ and", which opens nothing; one before maths does (`5$\frac{1}{2}$`). */
+function endsPrice(text: string, at: number): boolean {
+  return text[at] === "$" && /\d\s?$/.test(text.slice(Math.max(at - 2, 0), at)) && /^(?:[\s.,;:!?)]|$)/.test(text.slice(at + 1, at + 2));
+}
+
 /** The composer draws a formula from the `$` at `at`. */
 function opensFormula(text: string, at: number): boolean {
   return readInlineMathSpan(text, at) !== null && !isWords(bodyAt(text, at + 1));
@@ -31,6 +36,7 @@ function opensFormula(text: string, at: number): boolean {
  * ("$5 for $x$", "$5$\pi$"); one that ends a formula stands the other way round ("$5 kg$ and").
  */
 function formulaEnd(text: string, at: number, width: number): number | null {
+  if (width === 1 && endsPrice(text, at)) return null;
   const body = bodyAt(text, at + width);
   const next = at + width + body.length;
   const amount = width === 1 && /^\.?\d/.test(body) && !MATHS.test(body);
@@ -70,7 +76,9 @@ export function isCursorInsideInlineMath(text: string, pos: number): boolean {
   const before = text.slice(0, Math.max(pos, 0));
   const last = mathDelimiters(text).findLast((mark) => mark.end <= before.length);
   if (last?.opens) return true;
-  const rest = before.slice(last?.end ?? 0);
-  const open = rest.match(/(?<!\\)\$/g)?.length ?? 0;
-  return open % 2 === 1 && !/^\s?\.?\d/.test(rest.slice(rest.lastIndexOf("$") + 1));
+  const from = last?.end ?? 0;
+  const open = [...before.slice(from).matchAll(/(?<!\\)\$/g)].map((mark) => from + mark.index).filter((at) => !endsPrice(text, at));
+  const typed = before.slice((open.at(-1) ?? 0) + 1);
+  const price = /^\s?\.?\d/.test(typed) && !/[-+*/=^×÷]\s*$/.test(typed);
+  return open.length % 2 === 1 && !price;
 }

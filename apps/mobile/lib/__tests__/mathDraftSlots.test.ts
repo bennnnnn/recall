@@ -336,6 +336,9 @@ describe("a pad key after a price", () => {
   it.each([
     ["I paid $5 for ", "I paid $5 for $\\frac{}{}$"],
     ["I paid $5 and $10 for ", "I paid $5 and $10 for $\\frac{}{}$"],
+    ["costs 5$ and ", "costs 5$ and $\\frac{}{}$"],
+    ["costs 5 $, or ", "costs 5 $, or $\\frac{}{}$"],
+    ["$2+", "$2+\\frac{}{}"],
     ["$x+", "$x+\\frac{}{}"],
   ])("draws its fraction after %s", (text, expected) => {
     expect(spliceMathInsert(text, at(text), frac).text).toBe(expected);
