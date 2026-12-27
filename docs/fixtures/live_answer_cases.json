@@ -206,6 +206,12 @@
       "value": "1023"
     },
     {
+      "id": "scientific-notation",
+      "draft": "$6.02\\times 10^{23}$",
+      "sympy": "Rational(602,100)*10**23",
+      "value": "602000000000000000000000"
+    },
+    {
       "id": "ten-power",
       "draft": "$10^{3}$",
       "sympy": "10**3",

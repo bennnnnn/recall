@@ -502,7 +502,14 @@ function resolveInsert(
   if (spec.id === "fact") return factAttachInsert(text, start);
   if (spec.id === "deg") return degAttachInsert(text, start);
   if (spec.id === "prime") return primeAttachInsert(text, start);
-  return spec;
+  return timesAfterDigit(text, start, spec);
+}
+
+/** 10ⁿ after `6.02` is `6.02\times 10^{}`, and 2π after `3` is `3\times 2\pi`: never `6.0210^{}`. */
+function timesAfterDigit(text: string, start: number, spec: MathKeyboardSymbol): { insert: string; cursorOffset: number } {
+  if (spec.group === "pad" || !/^\d/.test(spec.insert) || !/[\d.]$/.test(text.slice(0, start))) return spec;
+  const times = "\\times ";
+  return { insert: times + spec.insert, cursorOffset: times.length + spec.cursorOffset };
 }
 
 /** f′: attach `'` to an existing base. Alone, leave the caret in front of the prime. */

@@ -661,3 +661,18 @@ it.each([
   const key = MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!;
   expect(spliceMathInsert(text, { start: at, end: at }, key).text).toBe(expected);
 });
+
+describe("a key that starts with a number, after a number", () => {
+  const press = (text: string, id: string) =>
+    spliceMathInsert(text, { start: text.length - 1, end: text.length - 1 }, MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!);
+  it("multiplies, with the caret where the key leaves it", () => {
+    const { text, selection } = press("$6.02$", "tenpow");
+    expect(text).toBe("$6.02\\times 10^{}$");
+    expect(text.slice(0, selection.start)).toBe("$6.02\\times 10^{");
+    expect(press("$3$", "two-pi").text).toBe("$3\\times 2\\pi $");
+    expect(press("$3+$", "two-pi").text).toBe("$3+2\\pi $");
+  });
+  it.each(MATH_KEYBOARD_SYMBOLS.filter((one) => one.group !== "pad").map((one) => one.id))("%s never runs into the digits", (id) => {
+    expect(press("$3$", id).text).not.toMatch(/3\d/);
+  });
+});
