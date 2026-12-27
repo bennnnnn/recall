@@ -18,6 +18,7 @@ from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRoo
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.equation_conditions import (
     _parameter_solution_conditions,
+    holds_where_undefined,
     leaves_out_endless_values,
     original_domain_conditions,
     where_defined,
@@ -145,11 +146,10 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
 
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
+            left_out = [out for out in original_excluded if out.is_real]
             if any(
-                simplify((lhs - rhs).subs(syms[0], out)).is_zero
-                for out in original_excluded
-                if out.is_real
-            ):
+                simplify((lhs - rhs).subs(syms[0], out)).is_zero for out in left_out
+            ) or holds_where_undefined(data, lhs - rhs, syms[0]):
                 raise SolveServiceError("Its solutions hold a value the equation leaves out")
             return trig_result
     try:

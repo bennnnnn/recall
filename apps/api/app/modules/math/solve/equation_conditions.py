@@ -7,7 +7,22 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from sympy import Eq, Pow, cot, csc, latex, sec, simplify, solve, tan, together
+from sympy import (
+    Eq,
+    Pow,
+    cot,
+    csc,
+    latex,
+    nan,
+    pi,
+    preorder_traversal,
+    sec,
+    simplify,
+    solve,
+    tan,
+    together,
+    zoo,
+)
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.schemas import EquationInput
@@ -28,12 +43,15 @@ def _written_sides(lhs: str, rhs: str, variables: list[str]) -> tuple[Any, ...]:
 
 def _zero_power_bases(sides: tuple[Any, ...], variable: str) -> list[Any]:
     """What is raised to the power 0 (``x^0``, ``(x - 1)^0``): 1 for every value but its zeros."""
-    return [
+    powers = [
         node.base
         for side in sides
-        for node in side.atoms(Pow)
-        if node.exp.is_zero and variable in map(str, node.base.free_symbols)
+        for node in preorder_traversal(side)  # in the order written, the same on every run
+        if isinstance(node, Pow)
+        and node.exp.is_zero
+        and variable in map(str, node.base.free_symbols)
     ]
+    return list(dict.fromkeys(powers))
 
 
 def zero_power_bases(lhs: str, rhs: str, variable: str) -> list[Any]:
@@ -51,6 +69,19 @@ def leaves_out_endless_values(data: EquationInput) -> bool:
         if any(str(s) in data.variables for call in turning for s in call.free_symbols):
             return True
     return False
+
+
+def holds_where_undefined(data: EquationInput, difference: Any, x: Any) -> bool:
+    """``tan(x)cos(x) = 1`` comes down to ``sin(x) = 1``, true only where ``tan(x)`` is not
+    defined."""
+    if not leaves_out_endless_values(data):
+        return False
+    sides = _written_sides(data.lhs, data.rhs, data.variables)
+    symbol = next((s for side in sides for s in side.free_symbols if str(s) == str(x)), x)
+    turns = [pi * n / 2 for n in range(4)]
+    out = [at for at in turns if any(s.subs(symbol, at).has(zoo, nan) for s in sides)]
+    plain = simplify(difference) if out else difference
+    return any(plain.subs(x, at).is_zero for at in out)
 
 
 def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any], list[str]]:

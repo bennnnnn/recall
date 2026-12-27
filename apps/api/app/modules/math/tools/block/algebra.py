@@ -192,6 +192,9 @@ def _typed_check(intent: MathIntent, lhs: Any, rhs: Any) -> str | None:
 def equation_answer(result: Any, variable: str) -> str:
     """The card: the roots, or "no real solution" when every root was rejected, with the
     conditions and parameter cases that qualify them."""
+    from sympy import Symbol, latex
+
+    variable = latex(Symbol(variable))  # theta is drawn as its letter
     answer = _format_equation_answer(
         result.canonical_solutions_latex or result.solutions_latex,
         result.solution_kind,

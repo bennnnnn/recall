@@ -9,6 +9,7 @@ from app.modules.math.solve.key_steps import equation_key_steps
 from app.modules.math.solve.parse import parse_equation
 from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.math.tools.block import _build_verified_block
+from app.modules.math.tools.block.algebra import equation_answer
 from app.modules.math.tools.extract import extract_math_intent
 from app.tests.tool_context import tool_context
 
@@ -359,3 +360,27 @@ def test_a_root_solve_misses_is_not_no_solution() -> None:
 def test_a_root_that_can_never_be_negative_has_no_solution() -> None:
     result = solve_equation(EquationInput(lhs="sqrt(x)", rhs="-2", variables=["x"]))
     assert result.solution_kind == "none"
+
+
+@pytest.mark.parametrize(
+    ("lhs", "rhs"),
+    [
+        ("tan(x)*cos(x)", "1"),
+        ("sqrt(x^5 - x)", "0"),
+        ("ln(x^5 - x + 1)", "0"),
+        ("sqrt(x^3 + 30x^2 + 297x + 971)", "sqrt(x^3 + 30x^2 + 297x + 971)"),
+    ],
+)
+def test_an_equation_it_cannot_prove_gets_no_verdict(lhs: str, rhs: str) -> None:
+    """Review of #3262: ``tan(x)cos(x) = 1`` holds only where tan(x) is undefined."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs=lhs, rhs=rhs, variables=["x"]))
+
+
+def test_tan_alone_is_still_solved() -> None:
+    assert solve_equation(EquationInput(lhs="tan(x)", rhs="1", variables=["x"])).solutions_latex
+
+
+def test_theta_is_drawn_as_its_letter() -> None:
+    data = EquationInput(lhs="1/theta", rhs="2", variables=["theta"])
+    assert equation_answer(solve_equation(data), "theta") == r"\theta = \frac{1}{2}"

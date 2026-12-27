@@ -11,6 +11,7 @@ from sympy import Abs, N, Pow, Rational, Symbol, fraction, log, nsimplify, solve
 
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.real_domain import DomainRule, rejection
+from app.services.solving import SolveServiceError
 
 # Odd fractions: a stretch where both hold is one that holds all along, not two lone roots.
 _STEPS = (Rational(53, 97), Rational(71, 173))
@@ -78,13 +79,18 @@ def _turning_points(expr: Any, x: Any) -> list[Any]:
 def _zeros_and_poles(inside: Any, x: Any) -> list[Any]:
     """Where ``inside`` can change its sign: ``1/((x - 10)^2 - 1)`` is never zero, and is below
     zero between 9 and 11."""
-    return [
+    roots = [
         root
         for part in fraction(together(inside))
         if part.has(x)
         for root in solve(part, x)
-        if root.is_real and root.is_number
+        if root.is_number
     ]
+    for root in roots:
+        if root.is_real is None and abs(N(root).as_real_imag()[1]) < 1e-9:
+            # A cubic's three real roots, written with i: left out, two stretches read as one.
+            raise SolveServiceError("A turning point can't be told real or not")
+    return [root for root in roots if root.is_real]
 
 
 def _is_zero(value: Any) -> bool:
