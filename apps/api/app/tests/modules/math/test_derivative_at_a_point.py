@@ -29,12 +29,43 @@ def test_a_derivative_at_a_point_is_its_value_there(text: str, answer: str | Non
 
 
 @pytest.mark.parametrize(
-    "written", ["d/dx x^2", r"\frac{d}{dx}x^2", r"\frac{dy}{dx}", r"\frac{d^{2}y}{dx^{2}}"]
+    "written",
+    [
+        "d/dx x^2",
+        r"\frac{d}{dx}x^2",
+        r"\frac{dy}{dx}",
+        r"\frac{d^{2}y}{dx^{2}}",
+        "((d)/(dx))x^2",
+        "((d^(2))/(dx^(2)))x^3",
+        "3((d)/(dx))x^2",
+        "d÷dx x^2",
+        "d∕dx x^2",
+        "d⁄dx x^2",
+    ],
 )
 def test_a_derivative_is_never_read_as_letters(written: str) -> None:
     with pytest.raises(SolveServiceError):
         parse_expression(written, ["x", "y"])
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"$\frac{d}{dx}x^{2}=12$",
+        r"Solve $\frac{d}{dx}(x^{3})=12$",
+        "d÷dx x² at x = 2",
+        "d∕dx x² at x = 2",
+        "d⁄dx x² at x = 2",
+    ],
+)
+def test_a_keyboard_derivative_gets_no_wrong_answer(text: str) -> None:
+    """Review of #3267: the keyboard's form was still solved as letters, x = 12 and 8."""
+    intent = extract_math_intent(text)
+    block = intent and verified_block(intent, get_settings())
+    assert (block.canonical_answer if block else None) in (None, "4", "x = 6")
+
+
 def test_a_letter_d_is_still_a_letter() -> None:
     assert str(parse_expression(r"\frac{d}{2}+d", ["d"])) == "3*d/2"
+    assert str(parse_expression("(a-d)/(d+x)", ["a", "d", "x"])) == "(a - d)/(d + x)"
+    assert str(parse_expression("d/(2x)", ["d", "x"])) == "d/(2*x)"

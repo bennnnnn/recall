@@ -191,6 +191,15 @@ _DERIVATIVE_FRACTION = re.compile(
 )
 
 
+def _writes_a_derivative(expr: str, normalized: str) -> bool:
+    """d/dx in any form a message writes it: typed, ``\\frac``, or the math keyboard's
+    ``((d)/(dx))`` and its ÷."""
+    plain = re.sub(r"[(){}]", " ", normalized.replace("**", "^"))
+    return any(LEIBNIZ.search(form) for form in (expr, plain)) or bool(
+        _DERIVATIVE_FRACTION.search(expr)
+    )
+
+
 def parse_expression(
     expr: str,
     variable_names: list[str] | None = None,
@@ -202,7 +211,7 @@ def parse_expression(
     if len(normalized) > get_settings().math_max_expr_length:
         raise SolveServiceError("Expression too long")
     _reject_unsafe_expr(normalized)
-    if LEIBNIZ.search(expr) or _DERIVATIVE_FRACTION.search(expr):
+    if _writes_a_derivative(expr, normalized):
         # Read as letters its d cancels: ``d/dx x^2`` at 2 was certified 8.
         raise SolveServiceError("A derivative is no expression")
     if _LISTED_NUMBERS.search(normalized):
