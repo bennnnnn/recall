@@ -30,6 +30,7 @@ def _verified(text: str) -> str | None:
         (r"Work out $2\sum_{n=1}^{5}n$", "30"),
         (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "2"),
         (r"$\frac{d}{dx}(x^{2})+3$", "2 x + 3"),
+        (r"2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
     ],
 )
 def test_all_of_it_is_answered_not_the_operator_alone(text: str, whole: str) -> None:
@@ -67,13 +68,14 @@ async def test_the_model_works_to_the_whole_value() -> None:
 
 def test_a_second_formula_leaves_the_question_to_the_model() -> None:
     reading = extract_math_intent(r"Is $3+\int_{0}^{1}x\,dx$ the same as $\frac{7}{2}$?")
-    assert reading is None or reading._whole is None
+    assert reading is None or verified_block(reading, get_settings()) is None
 
 
 @pytest.mark.parametrize(
     "text",
     [
         r"$2\times\int x^{2}\,dx$",
+        r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$ + 3",
         r"$2\int x^{2}\,dx$",
         r"$\int x^{2}\,dx+3$",
         r"$\frac{d^{2}}{dx^{2}}(x^{3})+3$ at x = 2",

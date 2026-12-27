@@ -199,7 +199,9 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
         return None
     from app.modules.math.calculator.company import operator_has_company
 
-    return next(filter(operator_has_company, _WRITTEN_MATHS.findall(text)), None)
+    # Typed or pasted bare (``2\\lim_{x\\to 0}…``), the message is the formula.
+    formulas = _WRITTEN_MATHS.findall(text) or [text]
+    return next(filter(operator_has_company, formulas), None)
 
 
 def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
@@ -208,7 +210,8 @@ def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
     from app.modules.math.calculator.worked_out import exact_value
 
     intent = declined_reading("operator_with_company")
-    alone = len(_WRITTEN_MATHS.findall(text)) == 1 and part.evaluation_point is None
+    around = _WRITTEN_MATHS.sub("", text, count=1) if "$" in text else ""
+    alone = part.evaluation_point is None and re.search(r"[\d$+*/=^\u00d7\u00f7-]", around) is None
     if alone and (value := exact_value(formula)):
         intent._whole = (formula, value)
     return intent
