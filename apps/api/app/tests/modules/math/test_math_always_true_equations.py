@@ -259,6 +259,16 @@ def test_a_zero_power_of_a_sine_has_no_verdict() -> None:
         solve_equation(EquationInput(lhs="sin(x)^0", rhs="1", variables=["x"]))
 
 
+@pytest.mark.parametrize(
+    ("lhs", "rhs"),
+    [("sin(x)/cos(x)", "tan(x)"), ("tan(x)*cos(x)", "sin(x)"), ("sin(x)/sin(x)", "1")],
+)
+def test_a_trig_identity_with_gaps_is_not_true_for_every_value(lhs: str, rhs: str) -> None:
+    """Review of #3262: each was "all real numbers", or all but two of the endless gaps."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs=lhs, rhs=rhs, variables=["x"]))
+
+
 def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root() -> None:
     """Review of #3262: the hint said x is not 0 of ``(x-1)^0``, and 0 was put into ``x^0``."""
     for equation, law in (

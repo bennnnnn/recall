@@ -7,7 +7,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from sympy import Eq, Pow, latex, simplify, solve, together
+from sympy import Eq, Pow, cot, csc, latex, sec, simplify, solve, tan, together
+from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.declines import sympy_decline
@@ -38,6 +39,15 @@ def _zero_power_bases(sides: tuple[Any, ...], variable: str) -> list[Any]:
 def zero_power_bases(lhs: str, rhs: str, variable: str) -> list[Any]:
     """Those of an equation as it was written."""
     return _zero_power_bases(_written_sides(lhs, rhs, [variable]), variable)
+
+
+def leaves_out_endless_values(data: EquationInput) -> bool:
+    """``tan(x)`` or a sine or cosine it divides by: undefined again every turn, so the values
+    an identity such as ``sin(x)/cos(x) = tan(x)`` leaves out can't all be named."""
+    return any(
+        side.has(tan, cot, sec, csc) or side.as_numer_denom()[1].has(TrigonometricFunction)
+        for side in _written_sides(data.lhs, data.rhs, data.variables)
+    )
 
 
 def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any], list[str]]:
