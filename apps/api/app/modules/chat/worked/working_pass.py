@@ -30,8 +30,9 @@ from app.modules.chat.worked.working_cards import (
 from app.modules.chat.worked.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.worked.working_fix import put_right
 from app.modules.chat.worked.working_numbers import right_values
+from app.modules.turn_reading.question_outline import ROMAN_NUMERALS
 from app.services.part.answer_cards import land_part_answer_cards
-from app.services.stem.answer_fence import land_answer_card
+from app.services.stem.answer_fence import answer_heading, land_answer_card
 from app.services.stem.rounding_rule import asked_precision
 from app.services.text.md_fence_scan import close_unclosed_fences
 
@@ -77,7 +78,7 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = land_part_answer_cards(text) or _carded(text, school)
+    text = _carded(text, school)
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -100,21 +101,46 @@ def _checked_working(
     return text
 
 
-# A page's question: "### 2. Box pushed with a force", "## (b) Speed".
-_NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MULTILINE)
+# A page's question: "### 2. Box pushed with a force", "## (b) Speed", "### ii. Energy".
+_NUMBERED_HEADING = re.compile(
+    rf"^(?=#{{2,4}} (?:(?:\d{{1,2}}|(?i:{ROMAN_NUMERALS}))[.)]|\([a-z]+\)) )", re.MULTILINE
+)
+
+
+def _bare_answer(section: str) -> bool:
+    """An Answer heading of no letter stands in ``section``."""
+    return any(answer_heading(line) is not None for line in section.split("\n"))
 
 
 def _carded(text: str, school: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
     numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
-    sections = _NUMBERED_HEADING.split(text)
-    if sum("**Answer" in section for section in sections) < 2:
-        return land_answer_card(text, None, school=school)
-    return "".join(
+    # What stands above the first heading answers no question of its own.
+    lead, *headed = _NUMBERED_HEADING.split(text)
+    sections: list[str] = []
+    for section in headed:
+        # "#### (b) … **Answer (b)**" after (a)'s: one question's parts, carded together.
+        if (
+            sections
+            and not section.lstrip("# ")[0].isdigit()
+            and "**Answer (" in section
+            and not _bare_answer(sections[-1])
+        ):
+            sections[-1] += section
+        else:
+            sections.append(section)
+    answered = ["**Answer (" in section or _bare_answer(section) for section in sections]
+    # Every answer lettered: one question's parts, under headings or not.
+    parts = all(
+        "**Answer (" in section for section, holds in zip(sections, answered, strict=True) if holds
+    )
+    if sum(answered) < 2 or parts:
+        return land_part_answer_cards(text) or land_answer_card(text, None, school=school)
+    return lead + "".join(
         land_part_answer_cards(section) or land_answer_card(section, None, school=school)
-        if "**Answer" in section
+        if holds
         else section
-        for section in sections
+        for section, holds in zip(sections, answered, strict=True)
     )
 
 

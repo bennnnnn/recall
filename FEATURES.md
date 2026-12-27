@@ -569,8 +569,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `MathText` fallback if conversion fails. Native builds use **Skia** for inline function
   graphs, the expanded pinch/pan graph explorer, number-line solutions, and shaded
   two-dimensional inequalities, with SVG as the Expo Go / stale-client fallback. Bare arithmetic (`12+3=15`) and identifiers (`x2`) are typeset as
-  supplied — the renderer does not invent exponents. Composer keypad OCR still maps
-  `x2` → `x^2`. Server-side **SymPy** solves equations and samples graphs. Closed
+  supplied — the renderer does not invent exponents. Server-side **SymPy** solves equations and samples graphs. Closed
   verified answers (`1+1=x`, factor a quadratic) return directly without an LLM
   turn. **Lessons** are server-rendered from verified `key_steps` for every
   supported equation/system/inequality unless the user explicitly asks for
@@ -613,10 +612,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
-  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter sends a
-  "convert … to …" question with **Send**. While the keypad is open the composer shows a
+  ← → ⌫. A key types into the box the caret is in; → leaves it. Converter shows
+  the conversion in the space over its keys, each number beside its unit (tap a unit to change
+  it), and sends a "convert … to …" question with **Send**; a draft waits under it, unchanged. While the keypad is open the composer shows a
   **live answer** under a draft made only of numbers as each key lands (`3+1×2` → `= 5`,
-  `+2` → `= 7`), worked on the phone with exact fractions; nothing is sent until **Send**,
+  `+2` → `= 7`), worked on the phone with exact fractions; nothing goes to the chat until **Send**,
   which still gets the server's checked answer. Letters, equations, inequalities and
   calculus get theirs from the server a moment after the last key (`x²=4` → `x = ±2`,
   `∫₀¹x dx` → `= 1/2 = 0.5`); a draft it cannot read whole, or offline, shows none. See [docs/math.md](./docs/math.md).
@@ -1301,9 +1301,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **App preferences** (was Experience) — Appearance (System / Light / Dark), Accent color and Language, all on
-  the Settings page itself. Appearance and accent are saved on the device.
-- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Custom instructions (was Instructions for Raylem). Stored tone ids stay
+- ✅ **App preferences** (was Experience) — Appearance (System / Light / Dark), Accent color, Language and
+  Haptic feedback (off silences every `lib/haptics` call), all on the Settings page itself. Appearance,
+  accent and haptics are saved on the device. The Voice row opens its list of voices there too.
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions and Custom instructions (was Instructions for Raylem). Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
@@ -1345,8 +1346,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   which also clears a saved tts-1 voice). Two swaps remain, each to the voice of the same
   gender: a reply in another language than the app's plays in that language's voice, and a
   clip Kokoro fails twice is played by Gemini (the rest of that reading stays on Gemini). There
-  is no speed setting. **Your phone's built-in voice** ("Plays replies offline with your
-  phone's built-in voice."). A voice picked says "Hi, I'm {Name}." in the app's language,
+  is no speed setting, and no switch for the phone's own voice (owner, 2026-12-26): it reads
+  by itself with no connection and once the day's natural voice is used up. Free hears only the
+  phone's own, so its row says Pro, not a voice's name. A voice picked says "Hi, I'm {Name}." in the app's language,
   through the engine that will speak it (`POST /speech/voice-preview`,
   `modules/speech/voice_preview.py`), never a fallback in another voice. Each clip is made once
   per voice and language and kept in Redis for 30 days. A preview takes no Listen tokens, only

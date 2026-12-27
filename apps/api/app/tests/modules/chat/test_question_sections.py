@@ -485,3 +485,25 @@ async def test_a_heading_that_ends_on_a_value_is_kept(thread_sympy_executor: Non
     _route, text = await finalize_reply(message, reply)
 
     assert "### 1. Momentum at 4 m/s" in text and "### 2. Momentum at 8 m/s" in text
+
+
+def test_a_heading_leaves_out_the_facts_its_questions_share() -> None:
+    box = "A box is 3 m by 4 m."
+    text = answers_in_sections(
+        ["1.", "2.", "3."],
+        [f"{box} Find its area.", f"{box} Find its edge.", "A cube has side 2 m. Find its area."],
+        "xyz",
+        facts=box,
+    )
+    assert "### 1. Find its area." in text and "### 2. Find its edge." in text
+    assert "### 3. A cube has side 2 m. Find its area." in text
+
+
+def test_questions_that_open_on_the_same_words_keep_them_in_their_headings() -> None:
+    text = answers_in_sections(
+        ["1.", "2."],
+        ["x = 2. Find y.", "x = 2.5. Find y."],
+        ["$y = 4$", "$y = 5$"],
+        facts="x = 2.",
+    )
+    assert "### 1. Find y." in text and "### 2. x = 2.5. Find y." in text

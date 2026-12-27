@@ -6,6 +6,7 @@ import re
 
 from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
+from app.modules.math.calculator.symbols import as_keyed, symbols_of
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
@@ -15,18 +16,32 @@ from app.modules.math.calculator.worked_out import (
 from app.modules.math.solve.declines import sympy_decline
 from app.services.solving import SolveServiceError
 
-_RELATION = re.compile(r"=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
+_RELATION = re.compile(r"[<>]\s*=|=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
 # Relations of sets, congruences and the like, and a list of answers: no equation to solve.
 _NO_EQUATION = re.compile(
     r"\\(?:neq?|approx|equiv|pm|mp|int|iint|iiint|oint|sum|prod|lim|partial|to|in|notin|subset|"
-    r"subseteq|cup|cap|sim|cong|Rightarrow|Leftrightarrow|bmod|forall|exists)(?![A-Za-z])|,|:|\\frac\{d"
+    r"subseteq|cup|cap|sim|cong|Rightarrow|Leftrightarrow|bmod|forall|exists)(?![A-Za-z])|,|:"
+    # A derivative; the d of ``\\frac{d}{2}`` is a letter.
+    r"|\\frac\{d[^{}]*(?:\^\{\d\})?\}\{d ?[A-Za-z\\]"
 )
+
+
+_UNDER_A_SUM = re.compile(r"\\(?:sum|prod)\s*_\s*\{")
+_CLOSING_SPACE = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![A-Za-z]))+\Z")
+
+
+def _for_the_chat(latex: str) -> str:
+    """The draft as the calculator read it, symbol by symbol, for the chat's reader."""
+    written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", " ".join(symbols_of(latex)))
+    written = re.sub(r"(?<=\\mathrm\{)[A-Za-z ]+", lambda n: n[0].replace(" ", ""), written)
+    return re.sub(r"([<>]) =", r"\1=", written)
 
 
 def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
-    latex = draft.replace("$", "").strip().removesuffix("=").strip()
+    latex = _CLOSING_SPACE.sub("", as_keyed(draft).replace("$", "").strip())
+    latex = _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
     if not latex:
         return None
     found: CalculatorAnswer | None = None
@@ -39,22 +54,34 @@ def calculate(draft: str) -> CalculatorAnswer | None:
 
 def _without_limits(latex: str) -> str:
     """The draft without the ``n = 1`` under a ∑ or ∏, which is no equation."""
-    return re.sub(r"\\(?:sum|prod)_\{[^{}]*\}", " ", latex)
+    kept, at = "", 0
+    for found in _UNDER_A_SUM.finditer(latex):
+        if found.start() < at:
+            continue
+        kept += latex[at : found.start()] + " "
+        at, depth = found.end(), 1
+        while depth and at < len(latex):
+            depth += (latex[at] == "{") - (latex[at] == "}")
+            at += 1
+    return kept + latex[at:]
 
 
 def _solved(latex: str) -> CalculatorAnswer | None:
     """The solutions the chat's solver finds, for a draft whose every symbol was read."""
-    if _NO_EQUATION.search(latex):
+    written = _for_the_chat(latex)
+    if _NO_EQUATION.search(written):
         return None
-    sides = [read_expression(side)[0] for side in _RELATION.split(latex)]
-    if not any(side.free_symbols for side in sides):
+    sides = [read_expression(side) for side in _RELATION.split(latex)]
+    if not any(side.has_unknown for side in sides):
         return None  # 2 + 2 = 5: nothing to solve
+    if any(side.bare_degrees for side in sides):
+        return None  # the solver would take the 30 of sin(30) for radians
     # Imported here: the chat's whole reader, needed for no other draft.
     from app.modules.math.tools.block import verified_block
     from app.modules.math.tools.prompt import read_math_request
 
     request = read_math_request(
-        f"${latex}$",
+        f"${written}$",
         has_image_attachment=False,
         image_math_extract=None,
         needs_math=None,
@@ -68,9 +95,13 @@ def _solved(latex: str) -> CalculatorAnswer | None:
         raise SolveServiceError("no solution found")
     if r"\text{no solution}" in answer:
         return CalculatorAnswer("no_solution") if answer.startswith(r"\text") else None
+    if r"\text{no real solution}" in answer:
+        return CalculatorAnswer("no_real_solution") if answer.startswith(r"\text") else None
     if r"\text{all real numbers}" in answer:
         return CalculatorAnswer("all_real")
     line = _one_line(answer)
+    if r"\text" in line:
+        return None  # an English sentence, on a page in eight languages
     return None if same(line, latex) else CalculatorAnswer("value", line)
 
 

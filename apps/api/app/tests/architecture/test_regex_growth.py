@@ -51,6 +51,7 @@ _MODULES = (
     "app.modules.chat.verification_claims",
     "app.modules.todos.read_asks",
     "app.modules.todos.reply_offers",
+    "app.modules.turn_reading.question_kinds",
     "app.modules.turn_reading.school_question",
     "app.modules.turn_reading.writing_kind",
     "app.modules.web_search.source_credits",

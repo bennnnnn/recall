@@ -4,20 +4,10 @@ import {
 } from "@/lib/math/formatInput";
 
 describe("formatMathExpr", () => {
-  describe("power", () => {
-    it("converts a bare variable+digit to an exponent", () => {
-      expect(formatMathExpr("x2+2=6")).toBe("x^2 + 2 = 6");
-    });
-    it("leaves an explicit caret exponent as-is", () => {
-      expect(formatMathExpr("x^2 = 4")).toBe("x^2 = 4");
-    });
-    it("does not turn a command tail into a false exponent", () => {
-      // \pm2 must stay \pm2, not \pm^2 (regression guard from applyImplicitPowerNotation).
-      expect(formatMathExpr("x = \\pm2")).toBe("x = \\pm2");
-    });
-    it("can be disabled", () => {
-      expect(formatMathExpr("x2=4", { power: false })).toBe("x2 = 4");
-    });
+  it("leaves digits as they are written", () => {
+    expect(formatMathExpr("x2=4")).toBe("x2 = 4");
+    expect(formatMathExpr("x^2 = 4")).toBe("x^2 = 4");
+    expect(formatMathExpr("x = \\pm2")).toBe("x = \\pm2");
   });
 
   describe("spacing", () => {
@@ -41,9 +31,6 @@ describe("formatMathExpr", () => {
     it("does not break a LaTeX command name", () => {
       expect(formatMathExpr("\\sqrt{4}=2")).toBe("\\sqrt{4} = 2");
     });
-    it("can be disabled", () => {
-      expect(formatMathExpr("x=3", { spacing: false })).toBe("x=3");
-    });
   });
 
   describe("relations", () => {
@@ -56,14 +43,6 @@ describe("formatMathExpr", () => {
       expect(formatMathExpr("x>=3")).not.toContain("=");
       expect(formatMathExpr("x>=3")).not.toContain(">= ");
     });
-    it("can be disabled", () => {
-      // Relations off → `>=` is not converted to \geq. Spacing still applies to
-      // the standalone `=`, so `>=` splits into `>` + ` = ` → "x> = 3"
-      // (ugly but accurate; relations are ON by default, so this only
-      // happens when a caller explicitly opts out).
-      expect(formatMathExpr("x>=3", { relations: false })).toBe("x> = 3");
-      expect(formatMathExpr("x>=3", { relations: false })).not.toContain("\\geq");
-    });
   });
 
   describe("pm", () => {
@@ -74,20 +53,14 @@ describe("formatMathExpr", () => {
       expect(formatMathExpr("x + -5")).toBe("x + -5");
       expect(formatMathExpr("\\frac{1}{4}x + -5")).toBe("\\frac{1}{4}x + -5");
     });
-    it("can be disabled", () => {
-      // pm off → `+-` stays as `+-` (both unary after `=`), no \pm.
-      const out = formatMathExpr("x = +-3", { pm: false });
-      expect(out).toBe("x = +-3");
-      expect(out).not.toContain("\\pm");
-    });
   });
 
   describe("combined / real input", () => {
     it("formats a full unspaced equation", () => {
-      expect(formatMathExpr("x2+2=6")).toBe("x^2 + 2 = 6");
+      expect(formatMathExpr("x^2+2=6")).toBe("x^2 + 2 = 6");
     });
     it("formats a quadratic with a minus", () => {
-      expect(formatMathExpr("x2-5x+6=0")).toBe("x^2 - 5x + 6 = 0");
+      expect(formatMathExpr("x^2-5x+6=0")).toBe("x^2 - 5x + 6 = 0");
     });
     it("preserves an already-spaced equation", () => {
       expect(formatMathExpr("x^2 + 2 = 6")).toBe("x^2 + 2 = 6");
@@ -114,27 +87,20 @@ describe("formatMathExpr", () => {
       expect(formatMathExpr("2*x=6")).toBe("2 \\times x = 6");
     });
   });
-
-  describe("slashFrac", () => {
-    it("converts a simple a/b to \\frac", () => {
-      expect(formatMathExpr("1/2")).toBe("\\frac{1}{2}");
-      expect(formatMathExpr("a/b=1")).toBe("\\frac{a}{b} = 1");
-    });
-    it("does not turn SI unit slashes into fractions", () => {
-      expect(formatMathExpr("1.2 m/s^2")).toBe("1.2 m/s^2");
-      expect(formatMathExpr("1.2 m/s^2")).not.toContain("\\frac");
-      expect(formatMathExpr("80 km/h")).toBe("80 km/h");
-    });
-  });
 });
 
 describe("formatAssistantMathExpr", () => {
-  it("converts a simple a/b to \\frac like the composer", () => {
+  it("does not turn SI unit slashes into fractions", () => {
+    expect(formatAssistantMathExpr("1.2 m/s^2")).not.toContain("\\frac");
+    expect(formatAssistantMathExpr("80 km/h")).not.toContain("\\frac");
+  });
+
+  it("converts a simple a/b to \\frac", () => {
     expect(formatAssistantMathExpr("18/6")).toBe("\\frac{18}{6}");
     expect(formatAssistantMathExpr("4/6 = 2/3")).toBe("\\frac{4}{6} = \\frac{2}{3}");
   });
 
-  it("converts a parenthesized numerator/denominator the composer's slashToFrac skips", () => {
+  it("converts a parenthesized numerator or denominator", () => {
     expect(formatAssistantMathExpr("(11 + 7)/6")).toBe("\\frac{11 + 7}{6}");
     expect(formatAssistantMathExpr("(11 - 7)/6")).toBe("\\frac{11 - 7}{6}");
   });
@@ -144,7 +110,7 @@ describe("formatAssistantMathExpr", () => {
     expect(formatAssistantMathExpr("√49")).toBe("\\sqrt{49}");
   });
 
-  it("does not apply composer-only x2 -> x^2 OCR to model text", () => {
+  it("does not invent an exponent: x2 stays x2", () => {
     expect(formatAssistantMathExpr("x2 = 4")).toBe("x2 = 4");
   });
 

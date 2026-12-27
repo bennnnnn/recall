@@ -380,12 +380,16 @@ def test_a_sense_written_in_two_words_goes_whole(sense: str) -> None:
     assert without_unbacked_senses(text) == kept
 
 
-def test_each_numbered_question_of_a_page_gets_its_card() -> None:
+@pytest.mark.parametrize(
+    "answer", ["**Answer**", "**Respuesta**", "  **Answer**", "#### **Answer**"]
+)
+def test_each_numbered_question_of_a_page_gets_its_card(answer: str) -> None:
     """A photographed worksheet had a card under its last question alone (2026-12-25)."""
     page = "\n\n---\n\n".join(
         f"{marks} {label} Speed\n\n**Substitution**\n$$v = \\frac{{{12 * n}}}{{4}}$$\n\n**Answer**\n$v = {3 * n}\\text{{ m/s}}$"
         for n, (marks, label) in enumerate((("###", "1."), ("####", "(a)"), ("####", "(b)")), 1)
     )
+    page = page.replace("**Answer**", answer)
     page = page.replace("---\n\n####", "---\n\n### 2. Osmosis\n\nWater moves.\n\n####", 1)
     out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
 
@@ -401,3 +405,66 @@ def test_a_questions_lettered_answers_under_headings_keep_their_cards() -> None:
     out = checked_working(reply, "Solve this", school=True, laid_out=False, decimal_comma=False)
 
     assert out.count("```answer") == 2
+
+
+@pytest.mark.parametrize("heading", ["#### Answer\n", "Answer:\n", "Answer\n", "Answer: "])
+def test_a_page_whose_answer_headings_are_not_bold_cards_each(heading: str) -> None:
+    page = "\n\n".join(
+        f"### {n}. Speed\n\n**Substitution**\n$$v = \\frac{{12}}{{4}}$$\n\n{heading}"
+        "$v = 3\\text{ m/s}$"
+        for n in (1, 2)
+    )
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 2
+
+
+@pytest.mark.parametrize("labels", [("i.", "ii."), ("I.", "II."), ("ix)", "x)")])
+def test_a_page_under_roman_labels_cards_each_question(labels: tuple[str, str]) -> None:
+    page = "\n\n".join(
+        f"### {label} Speed\n\n**Substitution**\n$$v = \\frac{{{12 * n}}}{{4}}$$\n\n**Answer**\n"
+        f"$v = {3 * n}\\text{{ m/s}}$"
+        for n, label in enumerate(labels, 1)
+    )
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 2
+
+
+def test_a_page_with_lettered_answers_in_one_question_cards_the_others_too() -> None:
+    work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
+    page = (
+        f"### 1. Motion\n\n{work}**Answer (a)**\n$v = 3\\text{{ m/s}}$\n\n{work}"
+        f"**Answer (b)**\n$v = 3\\text{{ m/s}}$\n\n### 2. Energy\n\n{work}"
+        "**Answer**\n$v = 3\\text{ m/s}$"
+    )
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 3
+
+
+def test_a_question_of_parts_under_headings_beside_a_whole_one_cards_each() -> None:
+    work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
+    page = (
+        f"### 1. Motion\n\n{work}**Answer**\n$v = 3\\text{{ m/s}}$\n\n### 2. Energy\n\n"
+        f"#### (a) Speed\n\n{work}**Answer (a)**\n$v = 3\\text{{ m/s}}$\n\n"
+        f"#### (b) Again\n\n{work}**Answer (b)**\n$v = 3\\text{{ m/s}}$"
+    )
+    for text in (page, page.replace("### 2. Energy\n\n", "")):
+        out = checked_working(text, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+        assert out.count("```answer") == 3
+
+
+def test_a_lead_above_a_questions_parts_gets_no_card() -> None:
+    work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
+    lead = "**Answer:** $v = 3$ m/s"
+    parts = "\n\n".join(
+        f"#### ({letter}) Speed\n\n{work}**Answer ({letter})**\n$v = 3\\text{{ m/s}}$"
+        for letter in "ab"
+    )
+    out = checked_working(
+        f"{lead}\n\n{parts}", "Solve this", school=True, laid_out=False, decimal_comma=False
+    )
+
+    assert out.count("```answer") == 2 and "```" not in out.split("####")[0]

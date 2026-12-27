@@ -215,6 +215,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
         <SettingsGroup>
           <SettingsSwitchRow
             title={t("settings.quiet_hours")}
+            subtitle={t("settings.quiet_hours_desc")}
             value={quietEnabled}
             onValueChange={(v) => saveIfCurrent({ quiet_hours_enabled: v })}
           />
@@ -241,11 +242,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
 
       <TimePickerDialog
         visible={pickingQuiet !== null && quietEnabled}
-        title={t(
-          quietShown === "end"
-            ? "settings.quiet_hours_end"
-            : "settings.quiet_hours_start",
-        )}
+        title={t(quietShown === "end" ? "settings.quiet_hours_end" : "settings.quiet_hours_start")}
         value={timeFromMinutes(quietShown === "end" ? quietEnd : quietStart)}
         onCancel={() => setPickingQuiet(null)}
         onConfirm={(time) => {

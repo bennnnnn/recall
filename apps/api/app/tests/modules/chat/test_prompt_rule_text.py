@@ -308,9 +308,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
 # then which substance "it" is in a chemistry sum (POINTS_BACK_NOTE; live chat, 2026-12-25).
 # then a photographed page of questions, each under its number (PHOTO_QUESTIONS_NOTE; 2026-12-25).
-_RULES = 306
-_RULE_GRAMS = 23_788
-_RULE_GRAMS_SHA = "4cc830bda305fd4b"
+# then the shared words for asking a value, kept as text by the reader of questions (ask.py; 2026-12-25),
+# and the orders that ask for one beside an explanation (question_kinds.py; 2026-12-26),
+# and the roman numerals a heading may be labelled with (question_outline.py; 2026-12-26).
+_RULES = 311
+_RULE_GRAMS = 23_848
+_RULE_GRAMS_SHA = "3b4d0d62caa77231"
 
 
 def _rules() -> list[str]:

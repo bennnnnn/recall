@@ -1,8 +1,9 @@
-import { act, type ReactElement } from "react";
+import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot, type JsonNode } from "test-renderer";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
 import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
@@ -218,27 +219,27 @@ describe("math keyboard keys", () => {
     expect(text).not.toBe("");
   });
 
+  function Bar(props: Omit<ComponentProps<typeof MathKeyboardBar>, "converter">) {
+    return <MathKeyboardBar {...props} converter={useUnitConverter(props.group === "converter")} />;
+  }
+
   it("renders every tab and fires every key", () => {
     const inserted: string[] = [];
     const bar = (group: (typeof MATH_KEYBOARD_GROUPS)[number]) => (
-      <MathKeyboardBar
+      <Bar
         open
         height={320}
-        onToggle={() => inserted.push("abc")}
         onInsert={(spec) => inserted.push(spec.id)}
         onCaret={(direction) => inserted.push(direction)}
         onAsk={() => inserted.push("ask")}
         onStop={() => inserted.push("stop")}
-        streaming={false}
+        streaming={false} askHeld={false}
         onBackspace={() => inserted.push("backspace")}
-        onPaste={() => inserted.push("paste")}
         group={group}
         onGroupChange={() => undefined}
       />
     );
     paint(bar("basics"));
-    pressTestId("math-keyboard-paste");
-    pressTestId("math-keyboard-abc");
     const seen = new Set<string>();
     for (const group of MATH_KEYBOARD_GROUPS) {
       paint(bar(group));
@@ -248,7 +249,6 @@ describe("math keyboard keys", () => {
           pressTestId(`math-converter-${id}`);
         }
         pressTestId("math-converter-ask");
-        pressTestId("math-converter-swap");
         continue;
       }
       const ids = new Set<string>();
@@ -264,7 +264,6 @@ describe("math keyboard keys", () => {
       pressTestId("math-key-right");
       expect(ids.size).toBe(33);
     }
-    expect(inserted).toContain("paste");
     expect(inserted).toContain("backspace");
     expect(inserted).toContain("left");
     expect(inserted).toContain("right");

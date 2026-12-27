@@ -66,16 +66,6 @@ export function replyVoiceLabel(id: string): string {
 }
 
 /**
- * The voice the Settings page's Voice row names: the voice heard, the one a tap on Listen plays
- * and live talk speaks in; else null.
- */
-export function heardVoiceLabel(
-  user: Pick<User, "reply_voice_heard"> | null | undefined,
-): string | null {
-  return user?.reply_voice_heard ? replyVoiceLabel(user.reply_voice_heard) : null;
-}
-
-/**
  * The key of the voice a reply's Listen clips depend on: the voice picked. A change asks for the
  * clips anew. Null when none is picked.
  */

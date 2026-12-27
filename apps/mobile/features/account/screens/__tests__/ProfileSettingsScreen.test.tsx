@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
+import { Type } from "@/lib/theme/type";
 import ProfileSettingsScreen from "@/features/account/screens/ProfileSettingsScreen";
 
 const hidden = { includeHiddenElements: true };
@@ -78,6 +79,13 @@ it("shows the name and the facts about you; location lives under Privacy", async
   expect(getByText("Ethiopia")).toBeTruthy();
   expect(getByText("settings.not_set")).toBeTruthy();
   expect(queryByText("settings.use_current_location")).toBeNull();
+});
+
+it("writes the profile editor's name and Save at the app's body size", async () => {
+  const { getByDisplayValue, getByLabelText, getByText } = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(getByLabelText("settings.edit_profile"));
+  expect(getByDisplayValue("bini")).toHaveStyle({ fontSize: Type.body.fontSize });
+  expect(getByText("settings.save_profile")).toHaveStyle({ fontSize: Type.body.fontSize });
 });
 
 it("opens the profile editor from the avatar and saves the name", async () => {

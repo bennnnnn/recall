@@ -174,8 +174,11 @@ async def gather_and_inject(
         asks_more=asks_more,
     )
     # "Answer in Spanish:", "Explain every step.": the instant answers read none of it.
-    # A fact a question already opens with is read.
-    spoken_to = plan.multi and not any(plan.context in part.text for part in plan.parts)
+    # A fact a question already opens with is read, but one problem's context is only orders.
+    spoken_to = plan.multi and (
+        bool(plan.facts and plan.context)
+        or not any(plan.context in part.text for part in plan.parts)
+    )
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
@@ -322,6 +325,7 @@ async def _fetch_subject_with_priors(
         worksheet=LabelledQuestions(
             tuple(part.shown_label for part in plan.parts),
             partial(answers_with, locale=identity.user.locale),
+            plan.facts,
         )
         if plan.worksheet
         else None,

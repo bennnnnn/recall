@@ -455,6 +455,21 @@ describe("useChatSend", () => {
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
   });
 
+  it("drops a stopped line's retry once what it asked has changed", async () => {
+    const sendMessage = sent();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => { view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />); });
+    let same = true;
+    await act(async () => {
+      await current.handleSend("convert 5 m to cm", { leaveComposer: true, stillAsked: () => same });
+    });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    same = false;
+    await act(async () => { await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />); });
+    await act(async () => { retry(); await Promise.resolve(); });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it("requires a new tap after editing and reverting an offline attachment caption", async () => {
     const sendMessage = sent();
     const view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);

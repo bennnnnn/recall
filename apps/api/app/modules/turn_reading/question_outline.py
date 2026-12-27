@@ -60,6 +60,8 @@ _ROMAN = {
         "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(), start=1
     )
 }
+# "i" to "xx", the longest first: a pattern's alternatives.
+ROMAN_NUMERALS = "|".join(sorted(_ROMAN, key=len, reverse=True))
 
 
 @dataclass(frozen=True, slots=True)

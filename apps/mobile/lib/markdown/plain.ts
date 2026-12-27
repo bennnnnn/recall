@@ -195,7 +195,7 @@ function stripMarkdownChrome(text: string): string {
 /**
  * Copy needs explicit grouping; visual fraction bars and radical overbars vanish. With
  * ``glyphs`` a digit script reads as pasted text writes it (m₁, v²): prose only, since a card's
- * copy is pasted back into the math keypad, which reads ``x^2`` and ``x_{12}``.
+ * copy may go back into a question, which reads ``x^2`` and ``x_{12}``.
  */
 function copyMathSegments(segments: MathSegment[], depth = 0, glyphs = false): string {
   const fractionSide = (side: MathSegment[]): string => {

@@ -10,6 +10,7 @@ import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 import { IconButton } from "@/ui/controls/IconButton";
+import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 
@@ -161,20 +162,33 @@ export function ComposerScanHint({
   );
 }
 
-/** Opens a long draft in the full-height editor, and closes it again. */
-/** Top right of the composer while the maths pad is open: clears the whole draft at once. */
-/** The maths pad's clear-all: its row stays while the draft is empty (no button), so the
- *  first key or a clear never moves the draft up or down. */
-export function ComposerClearControl({ s, onPress }: { s: ComposerStyles; onPress?: () => void }) {
+const topRowStyles = StyleSheet.create({ apart: { justifyContent: "space-between" } });
+
+/**
+ * The top of the math keyboard's page: back to the phone's keyboard on the left, clear-all on the
+ * right. The row stays while the draft is empty (no clear button), so the first key or a clear
+ * never moves the draft up or down.
+ */
+export function ComposerMathTopRow({ s, onBack, onClear }: { s: ComposerStyles; onBack: () => void; onClear?: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
-    <View style={s.expandControlRow} testID="composer-math-clear-row">
-      {onPress ? <Pressable
+    <View style={[s.expandControlRow, topRowStyles.apart]} testID="composer-math-top-row">
+      <HeaderButton
+        icon="chevron-left"
+        variant="plain"
+        onPress={() => {
+          hapticSelection();
+          onBack();
+        }}
+        accessibilityLabel={t("chat.math_keyboard_back")}
+        testID="math-keyboard-back"
+      />
+      {onClear ? <Pressable
         style={s.expandControl}
         onPress={() => {
           hapticSelection();
-          onPress();
+          onClear();
         }}
         accessibilityRole="button"
         accessibilityLabel={t("chat.math_clear_all")}
@@ -186,6 +200,7 @@ export function ComposerClearControl({ s, onPress }: { s: ComposerStyles; onPres
   );
 }
 
+/** Opens a long draft in the full-height editor, and closes it again. */
 export function ComposerExpandControl({
   s,
   expanded,

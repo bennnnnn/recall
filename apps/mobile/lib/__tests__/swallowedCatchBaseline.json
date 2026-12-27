@@ -12,7 +12,6 @@
   "features/account/screens/HelpScreen.tsx": 1,
   "features/account/screens/ModelsSettingsScreen.tsx": 1,
   "features/account/screens/NotificationsSettingsScreen.tsx": 2,
-  "features/account/screens/SettingsScreen.tsx": 1,
   "features/attachments/components/AttachmentTextViewer.tsx": 1,
   "features/attachments/hooks/usePdfPreview.ts": 1,
   "features/attachments/model/attachmentFileStore.ts": 2,

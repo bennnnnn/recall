@@ -11,7 +11,7 @@ from app.modules.math.solve.calculus import absolute_logs, definite_integral, li
 from app.services.solving import SolveServiceError
 
 # Terms added one by one; a longer sum needs a closed form.
-_MAX_TERMS = 2000
+MAX_TERMS = 2000
 _UNWORKED = (
     sp.Integral,
     sp.Sum,
@@ -52,7 +52,7 @@ def limit_of(body: Any, var: Any, point: Any, side: str) -> Any:
 def total(body: Any, index: Any, low: Any, high: Any, *, product: bool) -> Any:
     """∑ or ∏ over whole steps from ``low`` to ``high``."""
     if low.is_number and high.is_number and high != sp.oo:
-        if not (low.is_Integer and high.is_Integer and 0 <= high - low < _MAX_TERMS):
+        if not (low.is_Integer and high.is_Integer and 0 <= high - low < MAX_TERMS):
             raise SolveServiceError("no whole steps")
     elif low.is_infinite or low.is_integer is False or (high != sp.oo and high.is_integer is False):
         raise SolveServiceError("no whole steps")

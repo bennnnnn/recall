@@ -237,12 +237,13 @@ export function makeMdStyles(t: Theme) {
 /**
  * A sent bubble's blocks: spaced by the container's gap instead of each
  * block's bottom margin, so the last paragraph or list adds nothing under the
- * text and the bubble's top and bottom padding match.
+ * text and the bubble's top and bottom padding match. Its links are the bubble's blue.
  */
-export function compactMdStyles<T extends ReturnType<typeof makeMdStyles>>(styles: T): T {
+export function compactMdStyles<T extends ReturnType<typeof makeMdStyles>>(styles: T, t: Theme): T {
   const blockGap = styles.paragraphRun.marginBottom;
   return {
     ...styles,
+    link: { ...styles.link, color: t.bubbleLink },
     body: { ...styles.body, gap: blockGap },
     paragraphRun: { ...styles.paragraphRun, marginBottom: 0 },
     // A sent message is the user's own words, never a worked solution.

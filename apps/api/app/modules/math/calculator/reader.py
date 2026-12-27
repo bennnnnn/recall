@@ -10,13 +10,26 @@ so no text a user typed reaches ``eval``.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from contextlib import suppress
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 import sympy as sp
 
+from app.modules.math.calculator.functions import FUNCTIONS, INVERSES
+from app.modules.math.calculator.numbers import (
+    Needed,
+    binomial_of,
+    counted,
+    defined,
+    factorial_of,
+    log_to,
+    power_of,
+    real_odd_roots,
+    refuse_odd_roots,
+    refuse_undefined_terms,
+    surely,
+)
 from app.modules.math.calculator.operators import (
     definite,
     derivative,
@@ -24,74 +37,39 @@ from app.modules.math.calculator.operators import (
     limit_of,
     total,
 )
+from app.modules.math.calculator.symbols import Unreadable, in_bare_exponent, symbols_of
 from app.services.solving import SolveServiceError
 
 MAX_DEPTH = 24
-# Past these a power, a factorial or a sum holds a worker for its whole time limit.
-_MAX_EXPONENT = 400
-_MAX_FACTORIAL = 500
 
 
-class Unreadable(SolveServiceError):
-    """No one reading of the draft."""
-
-
-_TOKEN = re.compile(
-    r"\s+|\\(?:left|right|displaystyle|limits)(?![A-Za-z])|\\[,;:! ]|\$"
-    r"|(\\[A-Za-z]+|\\[{}%]|\d+(?:\.\d*)?|\.\d+|.)",
-    re.DOTALL,
-)
 _NUMBER = re.compile(r"\d|\.\d")
 _GREEK = frozenset(
     "alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi rho "
     "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
     "Omega".split()
 )
-_FUNCTIONS: dict[str, Callable[[Any], Any]] = {
-    "sin": sp.sin,
-    "cos": sp.cos,
-    "tan": sp.tan,
-    "cot": sp.cot,
-    "sec": sp.sec,
-    "csc": sp.csc,
-    "arcsin": sp.asin,
-    "arccos": sp.acos,
-    "arctan": sp.atan,
-    "sinh": sp.sinh,
-    "cosh": sp.cosh,
-    "tanh": sp.tanh,
-    "coth": sp.coth,
-    "sech": sp.sech,
-    "csch": sp.csch,
-    "ln": sp.log,
-    "log": lambda x: sp.log(x, 10),
-    "exp": sp.exp,
-}
-_INVERSES: dict[str, Callable[[Any], Any]] = {
-    "sin": sp.asin,
-    "cos": sp.acos,
-    "tan": sp.atan,
-    "cot": sp.acot,
-    "sec": sp.asec,
-    "csc": sp.acsc,
-    "sinh": sp.asinh,
-    "cosh": sp.acosh,
-    "tanh": sp.atanh,
-}
-
-
-def _log_to(base: Any, value: Any) -> Any:
-    return sp.log(value, base)
-
-
+# Functions of an angle, and those whose value is one, in radians.
+_OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
+_GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
 _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
+_OPENS = frozenset({"(", "[", "{"})
 _BIG = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
-def read_expression(latex: str) -> tuple[Any, bool]:
-    """The draft's value and whether it is an antiderivative, to be shown with + C."""
+class Reading(NamedTuple):
+    value: Any
+    # Shown with + C.
+    antiderivative: bool
+    # A letter stands for an unknown, whether or not it is left in the value (``x - x``).
+    has_unknown: bool
+    # ``sin(30)`` was read as 30°.
+    bare_degrees: bool
+
+
+def read_expression(latex: str) -> Reading:
     return _Reader(latex).read()
 
 
@@ -107,7 +85,7 @@ def operator_has_company(latex: str) -> bool:
 
 class _Reader:
     def __init__(self, latex: str) -> None:
-        self.symbols = [found.group(1) for found in _TOKEN.finditer(latex) if found.group(1)]
+        self.symbols = symbols_of(latex)
         self.at = 0
         self.depth = 0
         # Open integrals: inside one a `d` before a letter closes it.
@@ -117,15 +95,18 @@ class _Reader:
         self.antiderivatives = 0
         # Where each ∫, ∑, ∏, lim and d/dx starts and ends, its body included.
         self.operators: list[tuple[int, int]] = []
+        self.needs: list[Needed] = []
+        self.has_unknown = False
+        self.bare_degrees = False
 
-    def read(self) -> tuple[Any, bool]:
+    def read(self) -> Reading:
         whole = self.peek() == r"\int"
         value = self.sum()
         if self.peek() is not None or value is None:
             raise Unreadable("left over")
         if self.antiderivatives and not (whole and self.antiderivatives == 1 and self.alone):
             raise Unreadable("an antiderivative inside a sum")  # its + C belongs to no one place
-        return value, bool(self.antiderivatives)
+        return Reading(value, bool(self.antiderivatives), self.has_unknown, self.bare_degrees)
 
     # Tokens.
 
@@ -163,12 +144,10 @@ class _Reader:
         if self.depth > MAX_DEPTH:
             raise Unreadable("too deep")
         start = self.at
-        sign = self.signs()
-        value = sign * self.product()
+        value = self.term()
         terms = 1
         while self.peek() in ("+", "-"):
-            sign = self.signs()
-            value = value + sign * self.product()
+            value = value + self.added_term()
             terms += 1
         # An antiderivative that is the draft's one term: nothing before, beside or after it.
         self.alone = terms == 1 and start == 0 and self.symbols[0] == r"\int" and self.factors == 1
@@ -181,8 +160,18 @@ class _Reader:
             sign = -sign if self.take() == "-" else sign
         return sign
 
-    def product(self) -> Any:
-        value = self.power()
+    def term(self) -> Any:
+        """Its sign is its first factor's: ``-7 mod 3`` is 2, as the phone has it."""
+        return self.product(self.signs())
+
+    def added_term(self) -> Any:
+        """After a + or -, which takes the whole term: ``5 - 7 mod 3`` is 4."""
+        sign = -1 if self.take() == "-" else 1
+        return sign * self.term()
+
+    def product(self, sign: int = 1) -> Any:
+        value = sign * self.power()
+        # After a ÷ or a mod: ``1 ÷ 2x`` and ``7 mod 3x`` have two readings.
         divided = False
         factors = 1
         while True:
@@ -193,12 +182,12 @@ class _Reader:
                 divided = False
             elif symbol in _DIVIDES:
                 self.take()
-                value = value / (self.signs() * self.power())
+                value = value / self.divisor(self.signs() * self.power())
                 divided = True
             elif symbol == r"\bmod":
                 self.take()
-                value = sp.Mod(value, self.power())
-                divided = False
+                value = sp.Mod(value, self.divisor(self.signs() * self.power()))
+                divided = True
             elif self.opens_factor():
                 if divided:
                     raise Unreadable("1 ÷ 2x")  # half of x, or one over 2x
@@ -207,7 +196,7 @@ class _Reader:
                 value = value * self.power()
             else:
                 self.factors = factors
-                return value
+                return defined(value)
             factors += 1
 
     def follows_number_fraction(self) -> bool:
@@ -217,7 +206,7 @@ class _Reader:
             self.peek() == r"\frac"
             and _NUMBER.match(before) is not None
             and self.at >= 2
-            and (self.symbols[self.at - 2] != "^")
+            and not in_bare_exponent(self.symbols, self.at - 1)
         )
 
     def opens_factor(self) -> bool:
@@ -247,24 +236,34 @@ class _Reader:
     # Powers and what stands after an atom.
 
     def power(self) -> Any:
-        base = self.atom()
+        base = defined(self.atom())
         while True:
             symbol = self.peek()
             if symbol == "!":
                 self.take()
-                base = _factorial(base)
+                if self.peek() == "!":
+                    raise Unreadable("a double factorial, or (3!)!")
+                base = self.ways(base)
             elif symbol == r"\%":
                 self.take()
                 base = base / 100
             elif symbol == "^":
-                if self.symbols[self.at : self.at + 4] == ["^", "{", r"\circ", "}"]:
+                if self.at_degrees():
                     self.at += 4
                     base = base * sp.pi / 180
                     continue
                 self.take()
-                base = _power(base, self.script())
+                # What follows ``2^{3}`` (``!``, another ``^``) could be of either: left over.
+                return self.raised(base, self.exponent())
             else:
                 return base
+
+    def exponent(self) -> Any:
+        """``{…}``, or typed bare one signed factor, grouping to the right: ``x^2^3`` is x⁸."""
+        return self.group() if self.peek() == "{" else self.signs() * self.power()
+
+    def at_degrees(self) -> bool:
+        return self.symbols[self.at : self.at + 4] == ["^", "{", r"\circ", "}"]
 
     def script(self) -> Any:
         """What ``^`` or ``_`` holds: a group, or one symbol."""
@@ -298,16 +297,18 @@ class _Reader:
         if symbol == r"\sqrt":
             return self.root()
         if symbol == r"\binom":
-            return _binomial(self.group(), self.group())
+            return self.chosen(self.group(), self.group())
         if symbol in ("P", "C") and self.peek() == "(":
             return self.choice(symbol)
         name = symbol.removeprefix("\\")
-        if symbol.startswith("\\") and name in _FUNCTIONS:
+        if symbol.startswith("\\") and name in FUNCTIONS:
             return self.function(name)
         return self.letter(symbol)
 
     def number(self, digits: str) -> Any:
-        value = sp.Rational(digits.rstrip(".") if digits.endswith(".") else digits)
+        if digits.endswith(".") or re.match(r"0\d", digits):
+            raise Unreadable("still being typed, or no number")  # ``3.``, the 000 of ``10,000``
+        value = sp.Rational(digits)
         ahead = self.symbols[self.at : self.at + 7]
         if (
             value.is_Integer
@@ -317,11 +318,14 @@ class _Reader:
             and ahead[1] == ahead[4] == "{"
             and ahead[2].isdigit()
             and ahead[5].isdigit()
+            and not in_bare_exponent(self.symbols, self.at - 1)
         ):
             top, bottom = ahead[2], ahead[5]
             if top.startswith("0") or len(top) >= 3 or int(top) >= int(bottom):
                 raise Unreadable("neither a mixed number nor a product")
             self.at += 7
+            if self.peek() == "^" and not self.at_degrees():
+                raise Unreadable("the power of which part")
             return value + sp.Rational(int(top), int(bottom))
         return value
 
@@ -338,16 +342,40 @@ class _Reader:
 
     def fraction(self) -> Any:
         start = self.at
-        top = self.raw_group()
-        if top and top[0] in ("d", r"\partial"):
+        top, bottom = self.raw_group(), self.raw_group()
+        # ``\frac{d}{dx}``, ``\frac{dy}{dx}``; the d of ``\frac{d}{2}`` is a letter.
+        if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and _names_a_letter(bottom[1:2]):
+            self.at = start + len(top) + 2
             value = self.differentiated(top)
             self.operators.append((start - 1, self.at))
             return value
         self.at = start
         top_value, bottom = self.group(), self.group()
-        if bottom == 0:
+        return top_value / self.divisor(bottom)
+
+    # What SymPy may cancel is kept as it is read: whatever divides, has a power or a
+    # factorial, or is a function's value goes through one of these.
+
+    def divisor(self, value: Any) -> Any:
+        if value == 0:
             raise Unreadable("over zero")
-        return top_value / bottom
+        self.needs.append(Needed(value, "nonzero"))
+        return value
+
+    def finite(self, value: Any) -> Any:
+        self.needs.append(Needed(value, "number"))
+        return value
+
+    def ways(self, count: Any) -> Any:
+        """``n!``"""
+        self.needs.append(Needed(count, "count"))
+        return factorial_of(count)
+
+    def raised(self, base: Any, exponent: Any) -> Any:
+        if exponent.could_extract_minus_sign():
+            self.divisor(base)
+        value = power_of(base, exponent)
+        return value if exponent.is_nonnegative else self.finite(value)
 
     def root(self) -> Any:
         index = sp.Integer(2)
@@ -356,30 +384,64 @@ class _Reader:
             index = self.sum()
             self.take("]")
         inside = self.group()
-        if index == 0:
-            raise Unreadable("a zeroth root")
         if index.is_Integer and index % 2 and inside.is_real is not False and inside.is_negative:
             return -((-inside) ** (1 / index))
-        return inside ** (1 / index)
+        return self.raised(inside, 1 / self.divisor(index))
 
     def function(self, name: str) -> Any:
-        apply = _FUNCTIONS[name]
+        apply = FUNCTIONS[name]
         if name == "log" and self.peek() == "_":
             self.take()
             base = self.script()
             if base.is_positive is False or base == 1:
                 raise Unreadable("no such log")
-            apply = partial(_log_to, base)
+            self.needs.append(Needed(base, "positive"))
+            self.divisor(self.finite(sp.log(base)))  # no base 0 or 1, also where it cancels
+            apply = partial(log_to, base)
         raised = None
         if self.peek() == "^":
             self.take()
             raised = self.script()
             if raised == -1:
-                if name not in _INVERSES:
+                if name not in INVERSES:
                     raise Unreadable("an inverse")
-                apply, raised = _INVERSES[name], None
-        value = apply(self.argument())
-        return value if raised is None else _power(value, raised)
+                apply, raised = INVERSES[name], None
+        start = self.at
+        argument = self.argument()
+        if name in _OF_ANGLE and apply is FUNCTIONS[name]:
+            argument = self.angle(argument, self.symbols[start : self.at])
+        value = self.finite(apply(argument))
+        if value.is_infinite:
+            raise Unreadable("undefined")  # ln 0, tanh⁻¹ 1
+        return value if raised is None else self.raised(value, raised)
+
+    def angle(self, value: Any, written: list[str]) -> Any:
+        """A numeric angle as the phone and the chat read it: a bare number is degrees
+        (``sin(30)`` is ½), one with ° , π, rad or an inverse function says its unit. A sum or a
+        root of plain numbers (``sin(1+1)``), or degrees beside a plain number, says none."""
+        if not value.is_number or value == 0:
+            return value
+        bare = [symbol for symbol in written if symbol not in {*"()[]{}+-"}]
+        if len(bare) == 1 and _NUMBER.match(bare[0]):
+            self.bare_degrees = True
+            return value * sp.pi / 180
+        in_radians = r"\mathrm{rad}" in "".join(written)
+        if r"\circ" in bare and not in_radians and not (value / sp.pi).is_rational:
+            raise Unreadable("degrees and a plain number")
+        if in_radians or not {r"\circ", r"\pi"}.isdisjoint(bare) or self.gives_angle(written):
+            return value
+        raise Unreadable("an angle in no unit")
+
+    @staticmethod
+    def gives_angle(written: list[str]) -> bool:
+        """``arctan(1)`` or ``tan^{-1}(1)`` stands in it."""
+        if any(symbol.removeprefix("\\") in _GIVES_ANGLE for symbol in written):
+            return True
+        return any(
+            symbol.removeprefix("\\") in _OF_ANGLE
+            and written[at + 1 : at + 6] == ["^", "{", "-", "1", "}"]
+            for at, symbol in enumerate(written)
+        )
 
     def argument(self) -> Any:
         """``(x)``, or without brackets the factors that follow: ``sin 2x``."""
@@ -388,9 +450,16 @@ class _Reader:
         value = self.signs() * self.power()
         while self.opens_factor() and self.peek() not in _BIG and self.peek() != "(":
             name = (self.peek() or "").removeprefix("\\")
-            if name in _FUNCTIONS:
+            if name in FUNCTIONS:
                 break
             value = value * self.power()
+        return value
+
+    def chosen(self, n: Any, r: Any) -> Any:
+        value = self.finite(binomial_of(n, r))
+        # SymPy has C(3, -1) = 0 and C(-1, 0) = 1.
+        self.ways(r)
+        self.ways(n)
         return value
 
     def choice(self, kind: str) -> Any:
@@ -399,7 +468,7 @@ class _Reader:
         self.take(",")
         r = self.sum()
         self.take(")")
-        return _binomial(n, r) * (_factorial(r) if kind == "P" else 1)
+        return self.chosen(n, r) * (factorial_of(r) if kind == "P" else 1)
 
     def letter(self, symbol: str) -> Any:
         name = symbol.removeprefix("\\")
@@ -409,6 +478,8 @@ class _Reader:
                 return sp.Integer(1)
             if word not in ("i", "e"):
                 raise Unreadable(word)
+            if word == "i":
+                return sp.I  # a bare i is a letter, as the chat reads it
             name = word
         elif symbol == r"\pi":
             return sp.pi
@@ -427,7 +498,8 @@ class _Reader:
             return self.bound[name]
         if name == "e":
             return sp.E
-        return sp.I if name == "i" else sp.Symbol(name, real=True)
+        self.has_unknown = True
+        return sp.Symbol(name, real=True)
 
     # ∫ ∑ ∏ lim and d/dx.
 
@@ -441,6 +513,14 @@ class _Reader:
         return name if known else None
 
     def big(self, symbol: str) -> Any:
+        """An infinite one is an answer by itself, and no number to go on with."""
+        start = self.at - 1
+        value = self.operated(symbol)
+        if value.is_infinite and (start > 0 or self.peek() is not None):
+            raise Unreadable("∞ inside a calculation")
+        return value
+
+    def operated(self, symbol: str) -> Any:
         if symbol == r"\int":
             return self.integral()
         self.take("_")
@@ -453,9 +533,25 @@ class _Reader:
         self.take("}")
         self.take("^")
         high = self.bound_value()
-        index = sp.Symbol(name, integer=True)
+        index = counted(name, low)
+        before = len(self.needs)
+        bracketed = self.peek() in _OPENS
         body = self.body(name, index, decline_rest=True)
+        if symbol == r"\prod" and bracketed and self.factors > 1:
+            raise Unreadable("inside or outside")  # ``∏ (n) · 2``
+        refuse_odd_roots(body, index, low)
+        self.settle(before, index, low, high)
         return total(body, index, low, high, product=symbol == r"\prod")
+
+    def settle(self, before: int, index: Any, low: Any, high: Any) -> None:
+        """A sum answers for what its own terms need; the rest is left to one around it."""
+        since = self.needs[before:]
+        own = [needed for needed in since if needed.value.has(index)]
+        self.needs[before:] = [needed for needed in since if not needed.value.has(index)]
+        around = [bound for bound in self.bound.values() if bound != index]
+        if any(around and needed.value.has(*around) and not surely(needed) for needed in own):
+            raise Unreadable("a term that may be no number")  # ``∑ ∑ (n-m)/(n-m)``
+        refuse_undefined_terms(own, index, low, high)
 
     def variable(self) -> str:
         symbol = self.take()
@@ -485,14 +581,12 @@ class _Reader:
 
     def limit(self, name: str) -> Any:
         self.take(r"\to")
-        start = self.at
         sign = self.signs()
         if self.peek() == r"\infty":
             self.take()
             point = sign * sp.oo
         else:
-            self.at = start
-            point = sign * self.atom() if sign == 1 else self.negative_point()
+            point = sign * self.atom()
         side = "+-"
         if self.peek() == "^":
             self.take()
@@ -506,10 +600,7 @@ class _Reader:
                 self.take("}")
         self.take("}")
         var = sp.Symbol(name, real=True)
-        return limit_of(self.body(name, var, decline_rest=False), var, point, side)
-
-    def negative_point(self) -> Any:
-        return self.signs() * self.atom()
+        return limit_of(real_odd_roots(self.body(name, var, decline_rest=False)), var, point, side)
 
     def body(self, name: str, var: Any, *, decline_rest: bool) -> Any:
         """What ∑, ∏, lim and d/dx act on: the term that follows, and the terms after it when
@@ -518,18 +609,22 @@ class _Reader:
         outer = self.bound.get(name)
         self.bound[name] = var
         try:
-            bracketed = self.peek() == "("
-            value = self.signs() * self.product()
+            bracketed = self.peek() in _OPENS
+            value = self.term()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
                 return value
-            rest = self.sum()
-            if rest.has(var):
-                return value + rest
-            if decline_rest:
-                raise Unreadable("inside or outside")
+            inside = value
+            while self.peek() in ("+", "-"):
+                term = self.added_term()
+                if term.has(var):
+                    inside, after = inside + term, self.at
+                elif decline_rest:
+                    raise Unreadable("inside or outside")
+                else:
+                    break
             self.at = after
-            return value
+            return inside
         finally:
             if outer is None:
                 del self.bound[name]
@@ -547,6 +642,27 @@ class _Reader:
                 high = self.bound_value()
         if (low is None) != (high is None):
             raise Unreadable("half a bound")
+        start, inside, needed = self.at, self.antiderivatives, len(self.needs)
+        body, name = self.integrand()
+        var = sp.Symbol(name, real=True)
+        outer = self.bound.get(name)
+        if outer is not None and outer != var:
+            # ``∑ₙ ∫ n dn``: this n is the integral's own, known only once its dn is reached.
+            self.at, self.antiderivatives = start, inside
+            del self.needs[needed:]
+            self.bound[name] = var
+            try:
+                body, name = self.integrand()
+            finally:
+                self.bound[name] = outer
+        if low is None:
+            self.antiderivatives += 1
+            return indefinite(body, var)
+        refuse_odd_roots(body, var, low)
+        return definite(body, var, low, high)
+
+    def integrand(self) -> tuple[Any, str]:
+        """What stands between ``∫`` and its ``dx``, and the variable that names."""
         self.integrals += 1
         # ``∫ dx`` integrates 1.
         body = sp.Integer(1) if self.differential() else self.sum()
@@ -555,11 +671,9 @@ class _Reader:
         if name is None:
             raise Unreadable("no dx")
         self.at += 2
-        var = sp.Symbol(name, real=True)
-        if low is None:
-            self.antiderivatives += 1
-            return indefinite(body, var)
-        return definite(body, var, low, high)
+        if self.peek() in ("^", "!", r"\%"):
+            raise Unreadable("a power of dx, or of the integral")
+        return body, name
 
     def differentiated(self, top: list[str]) -> Any:
         """``\\frac{d}{dx}``, ``\\frac{d^{2}}{dx^{2}}``, ``\\frac{\\partial}{\\partial x}``."""
@@ -571,7 +685,15 @@ class _Reader:
         if not (name in _GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
-        return derivative(self.body(name, var, decline_rest=True), var, order)
+        bracketed = self.peek() in _OPENS
+        body = self.body(name, var, decline_rest=True)
+        if bracketed and self.factors > 1:
+            raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
+        return derivative(body, var, order)
+
+
+def _names_a_letter(symbols: list[str]) -> bool:
+    return bool(symbols) and (symbols[0].isalpha() or symbols[0].removeprefix("\\") in _GREEK)
 
 
 def _order(tokens: list[str]) -> int:
@@ -582,33 +704,3 @@ def _order(tokens: list[str]) -> int:
     if len(bare) == 2 and bare[0] == "^" and bare[1] in ("2", "3", "4"):
         return int(bare[1])
     raise Unreadable("an order")
-
-
-def _power(base: Any, exponent: Any) -> Any:
-    if base.is_number and exponent.is_number:
-        if abs(sp.N(exponent)) > _MAX_EXPONENT or (base == 0 and exponent <= 0):
-            raise Unreadable("a power")
-    elif exponent.is_Integer and abs(exponent) > 60:
-        raise Unreadable("a power")
-    # The cube root of -8 is -2, the root a student means, not SymPy's complex one.
-    if exponent.is_Rational and exponent.q % 2 and exponent.q > 1 and base.is_negative:
-        return (-1) ** exponent.p * (-base) ** exponent
-    return base**exponent
-
-
-def _factorial(value: Any) -> Any:
-    if value.is_number and not (value.is_Integer and 0 <= value <= _MAX_FACTORIAL):
-        raise Unreadable("a factorial")
-    return sp.factorial(value)
-
-
-def _binomial(n: Any, r: Any) -> Any:
-    if (
-        n.is_number
-        and r.is_number
-        and not (n.is_Integer and r.is_Integer and 0 <= r <= n <= _MAX_FACTORIAL)
-    ):
-        raise Unreadable("a choice")
-    if r.is_Integer and not n.is_number:
-        return sp.expand_func(sp.ff(n, r) / sp.factorial(r))
-    return sp.binomial(n, r)

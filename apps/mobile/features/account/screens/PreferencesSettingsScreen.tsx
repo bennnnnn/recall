@@ -11,7 +11,6 @@ import {
   useSettingSave,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
-import { useHaptics } from "@/contexts/AppearanceContext";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   DEFAULT_RESPONSE_TONE,
@@ -28,7 +27,6 @@ export default function PreferencesSettingsScreen() {
   const { t } = useTranslation();
   const action = useSettingsAction();
   const save = useSettingSave();
-  const haptics = useHaptics();
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [instructionsText, setInstructionsText] = useState("");
 
@@ -74,14 +72,6 @@ export default function PreferencesSettingsScreen() {
             title={t("settings.follow_up_suggestions")}
             value={user?.follow_up_suggestions_enabled !== false}
             onValueChange={(next) => save({ follow_up_suggestions_enabled: next })}
-          />
-        </SettingsGroup>
-        <SettingsGroup>
-          <SettingsSwitchRow
-            icon="vibrate"
-            title={t("settings.haptics")}
-            value={haptics.enabled}
-            onValueChange={(next) => void haptics.setEnabled(next)}
           />
         </SettingsGroup>
         <SettingsGroup>

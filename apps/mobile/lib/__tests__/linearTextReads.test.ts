@@ -25,7 +25,6 @@ import { bracketRuns } from "@/lib/math/gluedBrackets";
 import { latexLeanEm } from "@/lib/math/glyphs";
 import { repairLeakedMath } from "@/lib/math/healMathSource";
 import { spliceMathInsert } from "@/lib/math/keyboard/catalog";
-import { restoreCopiedFractions } from "@/lib/math/keyboard/pasteNormalize";
 import { preprocessLatex } from "@/lib/math/latexPreprocess";
 import { rewriteLatexStructure } from "@/lib/math/latexStructure";
 import { typedScriptsAsMath } from "@/lib/math/typedScripts";
@@ -72,7 +71,6 @@ describe("a long run is read once", () => {
         plain: true,
       }),
     );
-    expectFast(() => restoreCopiedFractions(`${"1".repeat(16_000)}a`));
   });
 
   it("LaTeX structure: a dimension's digits, a matrix's spaces (old 350 and 520 ms)", () => {

@@ -31,7 +31,6 @@ import {
   resumePoint,
   type ReadAloudResume,
 } from "@/features/speech/model/ttsClipFetch";
-import { getTtsModel, TTS_DEVICE_MODEL } from "@/features/speech/model/ttsPreference";
 import { loadExpoAudio, preparePlaybackAudioMode } from "@/lib/speech/voiceAudio";
 
 export { readAloudIsCut } from "@/features/speech/model/readAloudLength";
@@ -45,6 +44,8 @@ let cloudPlayerCleanup: (() => void) | null = null;
 let ttsAbort: AbortController | null = null;
 /** Bumped on every stop / new speak so in-flight work cannot start device TTS. */
 let speakGeneration = 0;
+/** The voice preview's own: it is the last thing said while this is `speakGeneration`. */
+let previewGeneration = -1;
 let ttsTapAt = 0;
 let ttsStartLoggedFor = -1;
 
@@ -455,15 +456,11 @@ export async function speakPlainText(
   const plain = readAloudPart(markdownToSpeechText(text));
   if (!plain) return { ok: false, reason: "error" };
 
-  const ttsModel = await getTtsModel();
-  if (!isCurrentSpeak(generation)) return { ok: true };
-
   const token = options?.token ?? null;
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
-  // "Use on-device voice" wins for every plan; `preferCloud` only falls back to the phone.
-  const useCloud = Boolean(token) && ttsModel !== TTS_DEVICE_MODEL;
-  if (!useCloud || !token) {
+  // No token: a plan without the natural voice. The phone's own reads.
+  if (!token) {
     return beginDeviceSpeech(plain, language, generation);
   }
 
@@ -524,9 +521,15 @@ export async function playVoicePreview(audioBase64: string, contentType: string)
   stopSpeaking();
   stopReadingInBackground();
   const generation = speakGeneration;
+  previewGeneration = generation;
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
   return playCloudBase64(audioBase64, contentType, generation);
+}
+
+/** Stop a voice preview, one still being made ready too; a reply read since is left alone. */
+export function stopVoicePreview(): void {
+  if (previewGeneration === speakGeneration) stopSpeaking();
 }
 
 /** Stop the reading and close its player: its Stop, the app going to the background, sign-out. */

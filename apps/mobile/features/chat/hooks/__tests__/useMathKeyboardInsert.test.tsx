@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { insideInlineMath } from "@/lib/math/keyboard/draftText";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
@@ -23,14 +23,6 @@ describe("useMathKeyboardInsert", () => {
     jest.clearAllMocks();
   });
 
-  it("normalizes an explicit math-bar paste", async () => {
-    const { result } = await renderHook(() => useHarness());
-    await act(async () => {
-      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
-    });
-    expect(result.current.input).toBe("$2 \\times 3$");
-  });
-
   it.each([
     "What is sqrt{81}?",
     "Let x=-5. Evaluate x^2",
@@ -45,6 +37,54 @@ describe("useMathKeyboardInsert", () => {
       expect(result.current.input).toBe(next);
       expect(result.current.math.forcedSelection).toBeUndefined();
     }
+  });
+
+  // Owner's chat, 2026-12-26: this sent `$\\frac y+y=2y`.
+  it("leaves nothing of a fraction deleted on the phone's keyboard", async () => {
+    const { result } = await renderHook(() => useHarness());
+    const type = async (change: (text: string, at: number) => string) => {
+      const { input, math } = result.current;
+      await act(() => math.onChangeText(change(input, math.selection.start)));
+    };
+    const back = () => type((text, at) => text.slice(0, at - 1) + text.slice(at));
+    await act(() => result.current.math.openMathBar());
+    await act(() => result.current.math.insertSymbol(MATH_KEYBOARD_SYMBOLS.find((key) => key.id === "frac")!));
+    await type((text, at) => `${text.slice(0, at)}y${text.slice(at)}`);
+    await act(() => result.current.math.toggleMathBar());
+    expect(result.current.input).toBe("$\\frac{y}{}$");
+
+    await back();
+    expect(result.current.input).toBe("$\\frac{}{}$");
+    expect(result.current.math.forcedSelection).toEqual({ start: 7, end: 7 });
+    await back();
+    expect(result.current.input).toBe("");
+    for (const letter of "y+y=2y") await type((text, at) => text.slice(0, at) + letter + text.slice(at));
+    expect(result.current.input).toBe("y+y=2y");
+  });
+
+  it("deletes a pasted italic 𝑥 whole, on the pad and on the phone's keyboard", async () => {
+    for (const phone of [false, true]) {
+      const { result } = await renderHook(() => useHarness("$y𝑥$"));
+      await act(() => result.current.math.moveCaret(5));
+      await act(() => result.current.math.openMathBar());
+      if (phone) await act(() => result.current.math.toggleMathBar());
+      await act(() => (phone ? result.current.math.onChangeText("$y𝑥") : result.current.math.backspace()));
+      expect(result.current.input).toBe("$y$");
+    }
+  });
+
+  it("steps over a pasted italic 𝑥, and empties a box of it whole", async () => {
+    const line = await renderHook(() => useHarness("$y𝑥$"));
+    await act(() => line.result.current.math.moveCaret(4));
+    await act(() => line.result.current.math.openMathBar());
+    await act(() => line.result.current.math.stepCaret("left"));
+    await act(() => line.result.current.math.backspace());
+    expect(line.result.current.input).toBe("$𝑥$");
+
+    expect(spliceMathBackspace("$\\frac{𝑥}{y}$", { start: 7, end: 7 })).toEqual({
+      text: "$\\frac{}{y}$",
+      selection: { start: 7, end: 7 },
+    });
   });
 
   it("trusts native replacements even when the last selection event is stale", async () => {
@@ -90,38 +130,6 @@ describe("useMathKeyboardInsert", () => {
     expect(renders).toBe(afterTyping + 1);
     expect(result.current.math.selection).toEqual({ start: 0, end: 2 });
     expect(result.current.math.forcedSelection).toBeUndefined();
-  });
-
-  it.each([
-    ["$7$", 2, "$x^2+\\sqrt2$", "$7x^{2} + \\sqrt{2}$"],
-    ["$7+$", 3, "2 × 3", "$7+2 \\times 3$"],
-    ["$\\frac{}{2}$", 7, "$$x^2$$", "$\\frac{x^{2}}{2}$"],
-    ["$7$", 2, "$x$ and $y$", "$7$ $x$ and $y$"],
-    ["$\\pi$", 4, "$x+1$", "$\\pi x + 1$"],
-    ["$x$", 1, "$2\\pi$", "$2\\pi x$"],
-    ["$\\pi$", 4, "x", "$\\pi x$"],
-    ["$x$", 1, "\\pi", "$\\pi x$"],
-    ["", 0, "$x_\\alpha^2$", "$x_{\\alpha}^{2}$"],
-  ])("joins what is pasted into %s to the formula the caret is in", async (draft, at, text, joined) => {
-    const { result } = await renderHook(() => useHarness(draft));
-    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: at, end: at } } } as never); });
-    const made = result.current.math.pastedDraft(text);
-    expect(made.draft).toBe(joined);
-    // The next key types into the formula, never after its `$`.
-    expect(insideInlineMath(made.draft, made.caret)).toBe(true);
-  });
-
-  it("normalizes math-bar paste even when replacing a longer selection", async () => {
-    const { result } = await renderHook(() => useHarness("abcdefgh"));
-    await act(() => {
-      result.current.math.onSelectionChange({
-        nativeEvent: { selection: { start: 0, end: 8 } },
-      } as Parameters<typeof result.current.math.onSelectionChange>[0]);
-    });
-    await act(async () => {
-      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
-    });
-    expect(result.current.input).toBe("$2 \\times 3$");
   });
 
   // A draft saved as the app closed came back as `$\frac{5}{3}$` in the field.
@@ -196,7 +204,7 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.selection).toEqual({ start: at, end: at });
   });
 
-  it("puts the pad down on Android Back, as ABC does, and leaves later Backs to the screen", async () => {
+  it("puts the pad down on Android Back, as the back arrow does, and leaves later Backs to the screen", async () => {
     const back = fakeAndroidBack();
     const { result } = await renderHook(() => useHarness("solve $x^2+1$"));
     expect(back.press()).toBe(false);

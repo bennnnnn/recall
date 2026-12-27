@@ -29,6 +29,9 @@ _RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s*|\s+[^\W\d_]{{1,3}}\s+){_VALUE})
 # never maths' spaced signs ("Solving 2x + 3y = 7 and x - y = 1" has two).
 _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
+# A title all in brackets is the model's note, not a name: "[No response generated]" on a
+# chat that opened with "Tell me one joke".
+_NOTE = re.compile(r"[\[(<{【\uff08][^\[\](){}<>]+[\])>}】\uff09]")
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
 
 
@@ -118,5 +121,7 @@ def poor_title(
     ):
         return True
     if _RESULT.fullmatch(title) and not _supplied_value(title, words):
+        return True
+    if _NOTE.fullmatch(title) and title.casefold() not in words.casefold():
         return True
     return language_conflict(title, words if language_words is None else language_words, locale)

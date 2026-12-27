@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { AccountSettingsSection } from "@/features/account/components/AccountSettingsSection";
@@ -10,48 +10,22 @@ import {
   SettingsLinkRow,
   SettingsMenuRow,
   SettingsPage,
+  SettingsSwitchRow,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
-import { useAccent, useAppearance } from "@/contexts/AppearanceContext";
+import { VoiceSettingsRow } from "@/features/account/components/VoiceSettingsRow";
+import { useAccent, useAppearance, useHaptics } from "@/contexts/AppearanceContext";
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModels } from "@/hooks/useModels";
-import { heardVoiceLabel } from "@/features/speech/model/voices";
-import type { User } from "@/lib/api";
 import { ACCENT_OPTIONS, accentSwatch } from "@/lib/theme/accent";
 import { APPEARANCE_OPTIONS } from "@/lib/theme/appearance";
 import { LANGUAGES } from "@/lib/i18n/languages";
-import { getNotificationPermissionGranted } from "@/features/notifications/model/pushNotifications";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 
-function usePushPermission(token: string | null) {
-  const [osPushGranted, setOsPushGranted] = useState<boolean | null>(null);
-
-  // Focus runs on the first visit too, so the OS permission is read once per visit.
-  useFocusEffect(
-    useCallback(() => {
-      if (!token) return;
-      let active = true;
-      void getNotificationPermissionGranted()
-        .catch(() => false)
-        .then((granted) => { if (active) setOsPushGranted(granted); });
-      return () => { active = false; };
-    }, [token]),
-  );
-
-  return osPushGranted;
-}
-
-/** The account takes pushes of at least one kind (the switches in Settings → Notifications). */
-function takesAnyPush(user: User | null): boolean {
-  return Boolean(user?.push_notifications_enabled) &&
-    [user?.push_reminders_enabled, user?.push_answers_enabled, user?.push_suggestions_enabled]
-      .some((on) => on !== false);
-}
-
 export default function SettingsScreen() {
-  const { token, user, signOut, updateUser, profileValidated } = useAuth();
+  const { user, signOut, updateUser } = useAuth();
   const { t } = useTranslation();
   const { autoEnabled, modelEnabledSet } = useModels();
   const theme = useTheme();
@@ -59,9 +33,8 @@ export default function SettingsScreen() {
   const navigation = useNavigationActions();
   const { preference, setPreference } = useAppearance();
   const { accent, setAccent } = useAccent();
+  const haptics = useHaptics();
   const action = useSettingsAction();
-
-  const osPushGranted = usePushPermission(token);
 
   const appearanceOptions = useMemo(
     () => APPEARANCE_OPTIONS.map((key) => ({ key, label: t(`settings.appearance_${key}`) })),
@@ -85,13 +58,6 @@ export default function SettingsScreen() {
   const modelsValue = autoEnabled
     ? t("settings.model_auto")
     : t("settings.models_enabled", { count: modelEnabledSet.size });
-  const notificationsValue =
-    osPushGranted == null || !profileValidated
-      ? undefined
-      : takesAnyPush(user) && osPushGranted
-        ? t("settings.on")
-        : t("settings.off");
-  const voiceValue = heardVoiceLabel(user) ?? undefined;
 
   return (
     <SettingsPage ownBarTitle={t("settings.title")}>
@@ -132,6 +98,12 @@ export default function SettingsScreen() {
           busy={action.busy === "language"}
           onSelect={(code) => void action.run("language", () => updateUser({ locale: code }))}
         />
+        <SettingsSwitchRow
+          icon="vibrate"
+          title={t("settings.haptics")}
+          value={haptics.enabled}
+          onValueChange={(next) => void haptics.setEnabled(next)}
+        />
       </SettingsGroup>
 
       <SettingsGroup label={t("settings.assistant")}>
@@ -155,21 +127,15 @@ export default function SettingsScreen() {
           value={modelsValue}
           href="/settings/models"
         />
-        <SettingsLinkRow
-          icon="volume"
-          title={t("settings.voice")}
-          accessibilityHint={t("settings.voice_summary")}
-          value={voiceValue}
-          href="/settings/voice"
-        />
+        <VoiceSettingsRow />
       </SettingsGroup>
 
       <SettingsGroup>
         <SettingsLinkRow
           icon="bell"
+          // No "On" or "Off": each kind has its own switch inside (owner, 2026-12-26).
           title={t("settings.notifications")}
           accessibilityHint={t("settings.notifications_summary")}
-          value={notificationsValue}
           href="/settings/notifications"
         />
       </SettingsGroup>
@@ -179,7 +145,6 @@ export default function SettingsScreen() {
           icon="shield"
           title={t("settings.data_controls")}
           accessibilityHint={t("settings.data_controls_summary")}
-          value={user?.web_search_enabled === false ? t("settings.web_search_off") : undefined}
           href="/settings/data-controls"
         />
         <SettingsLinkRow

@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from app.modules.turn_reading.coding import has_code_syntax
+from app.modules.turn_reading.question_kinds import VALUE_ORDERS
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.text.text_normalize import collapse_ws
 
@@ -181,6 +182,7 @@ _STOP = frozenset(
 STOP_WORDS = _STOP
 _TASK_WORD_SET = frozenset(_TASK_VERBS)
 _MAX_LEADS = 4
+_OPENS_ON_AN_ORDER = re.compile(rf"\A(?:{VALUE_ORDERS})\b", re.IGNORECASE)
 
 
 def topic_words(text: str) -> frozenset[str]:
@@ -208,11 +210,12 @@ def points_back(text: str) -> bool:
 def leans_on_before(text: str) -> bool:
     """The clause opens on something it does not name: "What is its momentum?", "Find its
     speed."; never "What is photosynthesis and why is it important?", whose "it" is its own."""
-    body = _EMPTY_IT.sub(" ", request_body(text))
+    body = _EMPTY_IT.sub(" ", request_body(text)).lstrip()
     found = _POINTS_BACK.search(body)
     if found is None:
         return False
-    before = ASK_VERBS.sub(" ", body[: found.start()])
+    # "State its acceleration" asks as "Find its acceleration" does.
+    before = ASK_VERBS.sub(" ", _OPENS_ON_AN_ORDER.sub(" ", body[: found.start()]))
     return not topic_words(before)
 
 

@@ -6,6 +6,7 @@ import { type SharedValue } from "react-native-reanimated";
 import { ActionBanner, type ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
 import { LazyMathEquationScanner } from "@/features/scanner/components/LazyMathEquationScanner";
+import type { ComposerSend } from "@/features/chat/hooks/useMathSends";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
 import { ChatInlineError } from "@/features/chat/components/ChatInlineError";
 import { ChatMessageList } from "@/features/chat/components/ChatMessageList";
@@ -96,7 +97,7 @@ export interface ChatScreenComposerProps {
   onOpenMathScanner?: () => void;
   onMathChromeHeightChange?: (height: number, padHeight: number) => void;
   onInputFrameExtraChange?: (extra: number) => void;
-  onSend: (text?: string) => void;
+  onSend: ComposerSend;
   onStop: () => void;
   isOffline: boolean;
   quotaBlocked?: boolean;

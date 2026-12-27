@@ -13,11 +13,13 @@ import re
 # Asks that name their quantity themselves: the clause starts at them, not after.
 SELF_NAMING = ("how long", "how far", "how fast", "how high", "how deep", "how many", "how tall")
 
+FIND_VERBS = r"find|calculate|compute|determine|work\s+out|estimate|evaluate"
+HOW_MUCH = r"how\s+(?:long|far|fast|high|deep|much|many|tall)"
 ASK_VERBS = re.compile(
-    r"\b(?:find|calculate|compute|determine|work\s+out|estimate|evaluate|"
+    rf"\b(?:{FIND_VERBS}|"
     # "whats the deceleration": the apostrophe is often left out.
     r"what(?:s(?=\s))?|"
-    r"how\s+(?:long|far|fast|high|deep|much|many|tall))\b",
+    rf"{HOW_MUCH})\b",
     re.IGNORECASE,
 )
 _SENTENCE_END = re.compile(r"[?!]|\.(?:\s|$)")
