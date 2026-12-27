@@ -343,12 +343,14 @@ def _verified_block_equation(
         )
         # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
         values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
-        # One the written equation leaves out is no approximation.
+        # One rejected, or that the written equation leaves out, is no approximation.
+        rejected = {root.root for root in result.rejected_roots}
         excluded = original_domain_conditions(eq, variable)[0]
         approximations = [
             str(latex(value.evalf(6)))
             for value in values
-            if not any(simplify(value - out).is_zero for out in excluded)
+            if f"{latex(variable)} = {latex(value)}" not in rejected
+            and not any(simplify(value - out).is_zero for out in excluded)
         ]
     if declined:
         return block

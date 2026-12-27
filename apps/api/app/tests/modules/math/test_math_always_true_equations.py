@@ -417,3 +417,13 @@ def test_a_zero_power_still_checks_its_root() -> None:
     assert intent is not None
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and block.check_latex
+
+
+def test_a_rejected_root_gets_no_decimal() -> None:
+    """Review of #3262: ln(x - 1) has no value at -2, which stood beside the right x = 3."""
+    text = "Solve ln(x-1) = ln(x^2-7). Give an exact answer and decimal approximation."
+    intent = extract_math_intent(text)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.direct_reply is not None
+    assert r"\approx 3" in block.direct_reply and r"\approx -2" not in block.direct_reply
