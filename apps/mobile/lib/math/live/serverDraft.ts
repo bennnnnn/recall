@@ -29,8 +29,10 @@ const formula = (input: string): string | undefined => /^\s*\$([^$]+)\$\s*$/.exe
 /** What needs a value before it, so none may open a draft or follow another sign (`\times 3`, `4+\div 2`). */
 const JOINS = String.raw`(?:[*/=<>^]|\\(?:times|div|cdot|bmod|leq?|geq?|neq?)(?![A-Za-z]))`;
 const NOTHING_BEFORE = new RegExp(String.raw`(?:^|[(\[{+\-*/]|\\(?:times|div|cdot|pm|mp|bmod)(?![A-Za-z]))\s*${JOINS}`);
-/** `(4+)`, `\frac{4-}{2}`; the `0^{+}` of a one-sided limit is whole. */
-const NOTHING_AFTER = /(?:[*/]|\\(?:times|div|cdot|pm|mp|bmod))\s*[)\]}]|[+\-]\s*[)\]]|(?<!\^\{)[+\-]\s*\}/;
+/** `(4+)`, `\frac{4-}{2}`, `2^{-}`. */
+const NOTHING_AFTER = /(?:[*/]|\\(?:times|div|cdot|pm|mp|bmod))\s*[)\]}]|[+\-]\s*[)\]}]/;
+/** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
+const LIMIT_SIDE = /(\\to(?:[^{}^]|\{(?:[^{}]|\{[^{}]*\})*\})*)\^\{\s*[+\-]\s*\}/g;
 
 /** As many brackets close as open, and none before it opens (`[0,1)` counts as one pair). */
 function bracketsClose(math: string): boolean {
@@ -53,7 +55,8 @@ export function isUnfinished(input: string): boolean {
   // `3+4=` asks for its value.
   const math = written.replace(/([^=<>\s])\s*=$/, "$1");
   return (
-    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) || NOTHING_AFTER.test(math) ||
+    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) ||
+    NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) ||
     !bracketsClose(math) || !barsClose(math)
   );
 }
