@@ -6,6 +6,7 @@ import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
 import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
+import { heldKeys } from "@/lib/math/keyboard/holds";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { appendConverterDigit, CONVERTER_DEFAULT_DIGITS } from "@/features/chat/model/unitConverter";
 
@@ -57,12 +58,12 @@ function paint(element: ReactElement) {
   return root.container.toJSON();
 }
 
-function pressTestId(testID: string) {
+function pressTestId(testID: string, handler: "onPress" | "onLongPress" = "onPress") {
   const matches = root.container.queryAll((node) => node.props.testID === testID);
   if (matches.length === 0) throw new Error(`missing ${testID}`);
   let fiber = matches[0]!.unstable_fiber;
   while (fiber) {
-    const onPress = fiber.memoizedProps?.onPress as ((event?: object) => void) | undefined;
+    const onPress = fiber.memoizedProps?.[handler] as ((event?: object) => void) | undefined;
     if (typeof onPress === "function") {
       act(() => {
         onPress({ nativeEvent: {} });
@@ -258,6 +259,12 @@ describe("math keyboard keys", () => {
         pressTestId(`math-key-${spec.id}`);
         ids.add(spec.id);
         seen.add(spec.id);
+        for (const choice of heldKeys(group, spec.id)) {
+          pressTestId(`math-key-${spec.id}`, "onLongPress");
+          pressTestId(`math-choice-${choice.id}`);
+          expect(inserted.at(-1)).toBe(choice.id);
+          seen.add(choice.id);
+        }
       }
       pressTestId("math-key-backspace");
       pressTestId("math-key-left");
@@ -287,8 +294,13 @@ describe("math keyboard keys", () => {
     ["∫ from 0 to 1", ["dint", "digit-0", "dint", "digit-1"], "$\\int_{0}^{1}$"],
     ["∫ bounds by →", ["dint", "digit-0", "→", "digit-1", "→", "var-x"], "$\\int_{0}^{1}x$"],
     ["∑ n=1 to 5", ["sum", "var-y", "eq", "digit-1", "sum", "digit-5"], "$\\sum_{y=1}^{5}$"],
+    // A key with its own box, in a fraction's top one, keeps the caret in its box.
+    ["√3/2", ["frac", "sqrt", "digit-3", "→", "→", "digit-2"], "$\\frac{\\sqrt{3}}{2}$"],
+    ["sin(x)/x", ["frac", "sin", "var-x", "→", "→", "var-x"], "$\\frac{\\sin(x)}{x}$"],
+    ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
+    ["1/x from the right of 0", ["lim-right", "digit-0", "→", "frac", "digit-1", "frac", "var-x"], "$\\lim_{x\\to {0}^{+}}\\frac{1}{x}$"],
     ["1/2 + 1", ["frac", "digit-1", "frac", "digit-2", "→", "plus", "digit-1"], "$\\frac{1}{2}+1$"],
     // A letter after a closer gets a space (`\rfloory` would be a command); a digit needs none.
     ["⌊x⌋y", ["floor", "var-x", "→", "var-y"], "$\\lfloor x\\rfloor y$"],

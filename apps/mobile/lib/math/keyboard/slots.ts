@@ -288,6 +288,8 @@ function autoAdvancePair(
   const beforePair = findPairs(before).find((p) => caretInGroup(beforeCaret, p.first));
   if (!beforePair || !slotEmpty(beforePair.first)) return null;
   const afterPair = findPairs(after).find((p) => caretInGroup(afterCaret, p.first));
+  // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
+  if (afterPair && afterCaret < afterPair.first.close) return null;
   if (!afterPair || !slotFilled(afterPair.first) || !slotEmpty(afterPair.second)) return null;
   return afterPair.second.close;
 }

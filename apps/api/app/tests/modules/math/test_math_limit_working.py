@@ -10,6 +10,7 @@ import pytest
 from sympy import Symbol, cos, exp, sin
 
 from app.core.config import Settings
+from app.modules.math.match.calculus import parse_limit
 from app.modules.math.tools.block.limits import _lhopital_rows
 from app.services.subjects.dispatch import build_subject_augmentation, maybe_direct_subject_reply
 
@@ -110,3 +111,17 @@ def test_a_failing_limit_loses_the_working_not_the_turn() -> None:
 
     with patch("sympy.limit", side_effect=NotImplementedError("no limit")):
         assert _lhopital_rows(sin(x), x, x, 0, 1) is None
+
+
+@pytest.mark.parametrize(
+    ("typed", "point", "direction"),
+    [
+        (r"$\lim_{x\to {0}^{+}}\frac{1}{x}$", "0", "+"),
+        (r"$\lim_{x\to {-2}^{-}}\frac{1}{x}$", "-2", "-"),
+        (r"$\lim_{x\to 0^{+}}\frac{1}{x}$", "0", "+"),
+    ],
+)
+def test_a_one_sided_limit_reads_as_the_keypad_writes_it(typed, point, direction):
+    hit = parse_limit(typed)
+    assert hit is not None
+    assert (hit.point, hit.direction, hit.expr.rstrip("$")) == (point, direction, r"\frac{1}{x}")

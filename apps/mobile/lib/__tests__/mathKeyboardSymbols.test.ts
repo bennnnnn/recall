@@ -3,11 +3,15 @@ import { autoAdvanceNextEmptySlot, caretInGroup, caretStepLeft, caretStepRight, 
 import { findFracSlots, findLognSlots, findNrootSlots } from "@/lib/math/keyboard/slots";
 import { MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboard/catalog";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
-import { PAD_ROWS } from "@/lib/math/keyboard/pages";
+import { heldKeys } from "@/lib/math/keyboard/holds";
+import { mathKeySpec, PAD_ROWS } from "@/lib/math/keyboard/pages";
 
 const SYMBOL_PAGES = MATH_KEYBOARD_GROUPS.filter((group): group is SymbolPage => group !== "converter");
 const pageKeyIds = (page: SymbolPage) =>
   padRows(page).flatMap((row) => row.flatMap((cell) => (cell.kind === "insert" ? [cell.spec.id] : [])));
+
+const reachable = (page: SymbolPage) =>
+  pageKeyIds(page).flatMap((id) => [id, ...heldKeys(page, id).map((spec) => spec.id)]);
 
 describe("spliceMathInsert", () => {
   it("wraps a snippet in $...$ when the caret is outside math", () => {
@@ -455,28 +459,37 @@ describe("keyboard pages", () => {
     }
   });
 
-  it("puts every key on a page and repeats the calculator keys on Stats", () => {
-    const placed = SYMBOL_PAGES.flatMap((page) => pageKeyIds(page));
+  it("reaches every key, on a page or held under one", () => {
+    const placed = SYMBOL_PAGES.flatMap(reachable);
     const all = [...MATH_KEYBOARD_SYMBOLS, ...MATH_PAD_KEYS].map((spec) => spec.id);
     expect(all.filter((id) => !placed.includes(id))).toEqual([]);
-    const stats = pageKeyIds("stats");
-    const basics = pageKeyIds("basics");
-    for (const [position, id] of basics.entries()) {
-      if (id.startsWith("digit-")) expect(stats[position]).toBe(id);
-    }
-    const originalPages = SYMBOL_PAGES.filter((page) => page !== "stats").flatMap(pageKeyIds);
-    const repeated = [...new Set(originalPages.filter((id, i) => originalPages.indexOf(id) !== i))].sort();
-    expect(repeated).toEqual(["pi", "theta"]);
   });
 
-  it("adds the keys the review found missing", () => {
-    const placed = SYMBOL_PAGES.flatMap((page) => pageKeyIds(page));
-    for (const id of [
-      "perm", "e-const", "ratio", "in", "notin", "cup", "cap", "subset", "emptyset", "perp",
-      "parallel", "cong", "sim", "triangle", "floor", "mod", "Pi", "Lambda", "Psi", "Xi",
-    ]) {
-      expect(placed).toContain(id);
+  it("keeps the digits, the operations and = in one place on every calculator page", () => {
+    const basics = pageKeyIds("basics");
+    for (const page of ["trig", "calc", "stats"] as const) {
+      const keys = pageKeyIds(page);
+      for (const [position, id] of basics.entries()) {
+        if (/^digit-|^(?:div|times|minus|plus|eq)$/.test(id)) expect([page, keys[position]]).toEqual([page, id]);
+      }
     }
+  });
+
+  it("shows no key twice on a page, and holds none that the page shows", () => {
+    for (const page of SYMBOL_PAGES) {
+      const shown = pageKeyIds(page);
+      expect(new Set(shown).size).toBe(shown.length);
+      const held = shown.flatMap((id) => heldKeys(page, id).map((spec) => spec.id));
+      expect([page, held.filter((id) => shown.includes(id))]).toEqual([page, []]);
+    }
+  });
+
+  it("puts a power and a limit's side where they belong", () => {
+    const type = (text: string, id: string) => spliceMathInsert(text, { start: text.length - (text ? 1 : 0), end: text.length - (text ? 1 : 0) }, mathKeySpec(id));
+    expect(type("$2$", "cube").text).toBe("$2^{3}$");
+    expect(type("", "inverse").text).toBe("$x^{-1}$");
+    const limit = type("", "lim-right");
+    expect(limit.text.slice(0, limit.selection.start)).toBe("$\\lim_{x\\to {");
   });
 });
 

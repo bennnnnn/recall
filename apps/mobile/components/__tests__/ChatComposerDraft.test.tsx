@@ -1,6 +1,6 @@
 import { Dimensions, Pressable } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { act, configure, fireEvent, render, within, waitFor } from "@testing-library/react-native";
+import { act, configure, fireEvent, render, screen, within, waitFor } from "@testing-library/react-native";
 
 import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
@@ -63,6 +63,12 @@ const baseProps = {
   onStop: jest.fn(),
   isOffline: false,
 };
+
+/** Holds a key on the math pad, then taps one of the choices it opens. */
+async function holdFor(key: string, choice: string) {
+  await fireEvent(screen.getByTestId(`math-key-${key}`), "longPress");
+  await fireEvent.press(screen.getByTestId(`math-choice-${choice}`));
+}
 
 describe("ChatComposer math keyboard", () => {
   beforeEach(() => {
@@ -182,7 +188,7 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-key-nroot"));
+    await holdFor("sqrt", "nroot");
     expect(getByTestId("math-slot-nroot-index")).toBeTruthy();
   });
 
@@ -193,7 +199,7 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-key-nroot"));
+    await holdFor("sqrt", "nroot");
     expect(getByTestId("math-slot-nroot-index-caret")).toBeTruthy();
     await fireEvent.press(getByTestId("math-key-pi"));
     expect(queryByTestId("math-slot-nroot-index-caret")).toBeNull();
@@ -207,10 +213,10 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-key-nroot"));
+    await holdFor("sqrt", "nroot");
     await fireEvent.press(getByTestId("math-key-digit-3"));
     expect(getByTestId("math-slot-nroot-index-caret-end")).toBeTruthy();
-    await fireEvent.press(getByTestId("math-key-nroot"));
+    await holdFor("sqrt", "nroot");
     expect(getByTestId("math-slot-sqrt-caret")).toBeTruthy();
   });
 
@@ -239,7 +245,7 @@ describe("ChatComposer math keyboard", () => {
     );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-keyboard-tab-calc"));
-    await fireEvent.press(getByTestId("math-key-logn"));
+    await holdFor("ln", "logn");
     await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
     await fireEvent.press(getByTestId("math-key-pi"));
     expect(latest).toBe("$\\log_{\\pi }()$");
@@ -292,7 +298,7 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-key-sub"));
+    await holdFor("sup", "sub");
     expect(getByTestId("math-slot-sub-caret")).toBeTruthy();
   });
 
