@@ -26,7 +26,6 @@ from app.modules.account import quota_carryover
 from app.modules.account import tokens as tokens_service
 from app.modules.account.deletion_ledger import record_deleted
 from app.modules.attachments import service as attachments_service
-from app.modules.billing import plan as plan_service
 from app.modules.chat import service as chats_service
 from app.modules.memory import crud as memory_crud
 from app.modules.sharing import service as sharing_service
@@ -40,22 +39,11 @@ logger = logging.getLogger(__name__)
 async def update_account(
     session: AsyncSession,
     user: User,
-    settings: Settings,
     fields: dict[str, Any],
 ) -> User:
     # The suggestions switch is stored in the nudges' indexed column.
     if "push_suggestions_enabled" in fields:
         fields[PUSH_SUGGESTIONS_COLUMN] = fields.pop("push_suggestions_enabled")
-    # An older app still sends default_model: it chooses through the same rule.
-    chosen = fields.pop("default_model", None)
-    if chosen is not None and "enabled_models" not in fields:
-        fields["enabled_models"] = plan_service.models_choosing(user, settings, chosen)
-    if "enabled_models" in fields:
-        fields["enabled_models"] = plan_service.validate_enabled_models_for_update(
-            user,
-            fields["enabled_models"],
-            settings,
-        )
     # A rename changes which saved name facts the memory block keeps (memory.user_name),
     # and Include sensitive topics which private facts it may use (memory.retrieval).
     memory_changed = any(

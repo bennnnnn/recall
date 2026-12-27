@@ -9,11 +9,9 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from app.models.model_catalog import selectable_models
-from app.models.schemas.auth import UserUpdate
 from app.models.schemas.chats import ChatCreate, ChatMessageRequest
 
 _BODIES: list[tuple[type[BaseModel], str]] = [
-    (UserUpdate, "default_model"),
     (ChatCreate, "model"),
     (ChatMessageRequest, "model"),
 ]
@@ -50,7 +48,6 @@ def test_an_unknown_alias_is_refused(body: type[BaseModel], field: str, name: st
 @pytest.mark.parametrize(
     ("body", "field", "default"),
     [
-        (UserUpdate, "default_model", None),
         (ChatCreate, "model", "auto"),
         (ChatMessageRequest, "model", None),
     ],

@@ -17,8 +17,8 @@ type CachedDisplay = Pick<User, "id" | "name" | "avatar_url" | "ai_data_consent_
 /**
  * The settings the phone acts on before `/auth/me` answers: the model a message names (Auto
  * or the chosen model), the plan (a Pro reply read aloud in the cloud voice, not the phone's),
- * memory, voices, emoji and tone. With placeholders in their place a send named Auto instead
- * of the user's model and a Pro user heard the phone's voice. None is personal: no email,
+ * memory, voices, emoji and tone. With placeholders in their place a Pro user
+ * heard the phone's voice. None is personal: no email,
  * age, country, job, place or custom instructions, and no push or reminder switches
  * (the bootstrap sync acts on those only once the server has said, `profileValidated`). The
  * cache directory can be read by a backup tool, so anything personal stays out.
@@ -26,8 +26,6 @@ type CachedDisplay = Pick<User, "id" | "name" | "avatar_url" | "ai_data_consent_
 const SETTING_FIELDS = [
   "plan",
   "features",
-  "default_model",
-  "enabled_models",
   "memory_enabled",
   "memory_include_sensitive",
   "emoji_use",
@@ -97,8 +95,6 @@ function readSettings(parsed: Record<string, unknown>): CachedSettings {
   return {
     plan: planOf({ plan: isString(parsed.plan) ? parsed.plan : null }),
     features: optional(parsed.features, isStringList) as CachedSettings["features"],
-    default_model: isString(parsed.default_model) ? parsed.default_model : "",
-    enabled_models: nullable(parsed.enabled_models, isStringList),
     memory_enabled: isBool(parsed.memory_enabled) ? parsed.memory_enabled : true,
     memory_include_sensitive: optional(parsed.memory_include_sensitive, isBool),
     emoji_use: optional(parsed.emoji_use, isString),

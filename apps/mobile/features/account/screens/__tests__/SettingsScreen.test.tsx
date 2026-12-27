@@ -49,13 +49,6 @@ jest.mock("@/contexts/AuthContext", () => ({
   }),
   useAuthUserReader: () => () => null,
 }));
-jest.mock("@/hooks/useModels", () => ({
-  useModels: () => ({
-    isPaid: mockIsPro,
-    autoEnabled: false,
-    modelEnabledSet: new Set(["free-chat"]),
-  }),
-}));
 jest.mock("@/contexts/AppearanceContext", () => ({
   useAppearance: () => ({ preference: "system", setPreference: mockSetPreference }),
   useAccent: () => ({ accent: "indigo", setAccent: mockSetAccent }),
@@ -123,7 +116,6 @@ describe("settings home", () => {
 
   it.each([
     ["settings.personalization", "/settings/preferences"],
-    ["settings.model", "/settings/models"],
     ["settings.notifications", "/settings/notifications"],
     ["settings.data_controls", "/settings/data-controls"],
     ["settings.help", "/settings/help"],

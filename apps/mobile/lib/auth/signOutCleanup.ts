@@ -2,7 +2,6 @@ import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import { cancelAccountTransfers } from "@/lib/auth/accountTransfer";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
 import { deleteAccountFiles } from "@/lib/accountFiles";
-import { clearCachedModels } from "@/lib/models/cache";
 import { signOutGoogle } from "@/lib/auth/google";
 import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
@@ -85,7 +84,6 @@ export async function clearSignedOutAccount(
     // Each of the account's formulas, by whether it is wider than its line.
     import("@/components/rich/mathColumn").then(({ clearFormulaWidthCache }) => clearFormulaWidthCache()),
     import("@/features/notifications/model/pushNotifications").then(({ clearPushSyncRecord }) => clearPushSyncRecord()),
-    clearCachedModels(),
     // The lists read with an ETag, kept on disk with it for the next launch's first read.
     import("@/lib/api/validatorFiles").then(({ clearHeldValidators }) => clearHeldValidators()),
     // The account's photos and avatar, kept by expo-image in memory and on disk.

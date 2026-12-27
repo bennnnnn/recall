@@ -82,7 +82,6 @@
   "lib/math/graphSpec.ts": 1,
   "lib/math/svgMath.ts": 2,
   "lib/messageAttachments.ts": 1,
-  "lib/models/cache.ts": 1,
   "lib/money/calculator.ts": 1,
   "lib/money/format.ts": 2,
   "lib/network/probe.ts": 2,

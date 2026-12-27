@@ -150,15 +150,13 @@ describe("i18n runtime", () => {
   });
 
   // French showed "1 sélectionnés": a count with no plural forms took the plural for one.
-  it("counts selections, saved memories and enabled models with one's own form", async () => {
+  it("counts selections and saved memories with one's own form", async () => {
     await ensureLocale("fr");
     expect(i18n.t("drawer.selected_count", { count: 1 })).toBe("1 sélectionné");
     expect(i18n.t("drawer.selected_count", { count: 3 })).toBe("3 sélectionnés");
     expect(i18n.t("todos.selection_count", { count: 1 })).toBe("1 sélectionnée");
     expect(i18n.t("settings.memory_count", { count: 1 })).toBe("1 enregistré");
-    expect(i18n.t("settings.models_enabled", { count: 2 })).toBe("2 activés");
     await ensureLocale("en");
-    expect(i18n.t("settings.models_enabled", { count: 1 })).toBe("1 enabled");
   });
 
   it("does not announce a change to the language already in use", async () => {

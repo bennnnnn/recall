@@ -298,9 +298,10 @@ describe("errors", () => {
     [{ code: "unavailable", message: "Restarting" }, false, "send_rejected"],
     [{ message: "Failed to save the response. Please retry." }, true, null],
     [{ code: "quota_exceeded", message: "Out of quota" }, false, null],
-    [{ code: "model_unavailable", message: "Down" }, false, null],
-    // A model the plan does not offer: choosing another is the way out, not Retry.
-    [{ code: "unknown_model", message: "That model isn't available." }, false, null],
+    // Nobody chooses a model, so the way out is to send again: the server picks afresh.
+    [{ code: "model_unavailable", message: "Down" }, false, "send_rejected"],
+    [{ code: "model_unavailable", message: "Down" }, true, null],
+    [{ code: "unknown_model", message: "That model isn't available." }, false, "send_rejected"],
   ])("error %o with user_message_saved=%s queues a resend: %s", (payload, saved, reason) => {
     const run = play(streaming({ pending: pending() }), [frame({ type: "error", user_message_saved: saved, ...payload })], [bubble]);
     expect(headRejectedSend(run.state)?.reason ?? null).toBe(reason);
@@ -314,7 +315,7 @@ describe("errors", () => {
 
   // Review 2026-12-04: a send refused for the day stayed as a bubble with no reply and its text
   // was gone; a spend cap or a picture's cap was offered as "wait, then retry" forever.
-  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked", "model_unavailable", "unknown_model"])(
+  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked"])(
     "an unsaved send refused with %s leaves the thread and its text returns to the composer",
     (code) => {
       const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };

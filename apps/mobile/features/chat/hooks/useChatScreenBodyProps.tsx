@@ -185,10 +185,6 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
     openUpgrade("quota");
   }, [quotaDismiss, openUpgrade]);
   const onUpgrade = useCallback(() => openUpgrade("other"), [openUpgrade]);
-  const onChangeModel = useCallback(() => {
-    dismissChatError();
-    router.push("/settings/models");
-  }, [dismissChatError, router]);
   return useMemo(
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
@@ -198,11 +194,11 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
       onQuotaDismiss: quotaDismiss,
       // A send refused for the day's messages is said in the chat too, never as the banner.
       chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
-      isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
+      isPaid, onUpgrade, onRetryChatError: retryChatError, onDismissChatError: dismissChatError,
       offlineFoot: p.offlineFoot,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
-      quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
+      quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError,
       dismissChatError, p.offlineFoot],
   );
 }

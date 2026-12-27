@@ -17,7 +17,6 @@ import { VoiceSettingsRow } from "@/features/account/components/VoiceSettingsRow
 import { useAccent, useAppearance, useHaptics } from "@/contexts/AppearanceContext";
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
-import { useModels } from "@/hooks/useModels";
 import { ACCENT_OPTIONS, accentSwatch } from "@/lib/theme/accent";
 import { APPEARANCE_OPTIONS } from "@/lib/theme/appearance";
 import { LANGUAGES } from "@/lib/i18n/languages";
@@ -27,7 +26,6 @@ import { useTheme } from "@/lib/theme/colors";
 export default function SettingsScreen() {
   const { user, signOut, updateUser } = useAuth();
   const { t } = useTranslation();
-  const { autoEnabled, modelEnabledSet } = useModels();
   const theme = useTheme();
   const router = useRouter();
   const navigation = useNavigationActions();
@@ -54,10 +52,6 @@ export default function SettingsScreen() {
     [],
   );
   const language = LANGUAGES.find((lang) => lang.code === user?.locale) ?? LANGUAGES[0];
-
-  const modelsValue = autoEnabled
-    ? t("settings.model_auto")
-    : t("settings.models_enabled", { count: modelEnabledSet.size });
 
   return (
     <SettingsPage ownBarTitle={t("settings.title")}>
@@ -119,13 +113,6 @@ export default function SettingsScreen() {
           accessibilityHint={t("settings.memory_desc")}
           value={user?.memory_enabled ? t("settings.on") : t("settings.off")}
           href="/settings/memory-settings"
-        />
-        <SettingsLinkRow
-          icon="sparkles"
-          title={t("settings.model")}
-          accessibilityHint={t("settings.model_summary")}
-          value={modelsValue}
-          href="/settings/models"
         />
         <VoiceSettingsRow />
       </SettingsGroup>

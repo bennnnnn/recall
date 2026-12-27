@@ -483,7 +483,7 @@ async def update_me(
         location_on=bool(sent.get("location_enabled", user.location_enabled)),
     )
     try:
-        updated = await account_lifecycle.update_account(session, user, settings, fields)
+        updated = await account_lifecycle.update_account(session, user, fields)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return UserOut.model_validate(updated)

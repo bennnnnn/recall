@@ -57,8 +57,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     name: Mapped[str | None] = mapped_column(String)
     avatar_url: Mapped[str | None] = mapped_column(String)
-    # A stored copy of the chosen model: enabled_models is the source, and
-    # repositories/users.update rewrites this from it (schemas/auth.chosen_model_id).
+    # This and ``enabled_models`` are read by nothing since the Models page went (owner,
+    # 2026-12-27); a later release drops both (docs/ROLLBACK.md, expand then contract).
     default_model: Mapped[str] = mapped_column(String, default="auto")
     plan: Mapped[str] = mapped_column(String, default="free", server_default="free")
     # The paid period RevenueCat says the plan is in (``billing/subscription``): when it
