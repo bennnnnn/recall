@@ -2,9 +2,9 @@
  * Whether a saved reminder can alert, asked at the moment the user saves one.
  *
  * Local reminders run only with notification permission, and a background refresh never
- * asks for it (todoReminders.permitted); neither does the launch (pushNotifications.ts).
- * Saving a reminder with a time is an explicit action, so that is when the phone's own Allow
- * prompt shows (`requestNotificationPermission`), with nothing of Recall's before it. A no on
+ * asks for it (todoReminders.permitted). It is asked once at sign-up (useSignUpNotificationAsk.ts).
+ * Saving a reminder with a time is an explicit action, so where that ask is still open the
+ * phone's own Allow prompt shows (`requestNotificationPermission`), nothing before it. A no on
  * that prompt is an answer and is left alone: no ask the user did not make (a reminder's save,
  * a trial reminder) shows the prompt again until the next launch (`requestNotificationPermission`
  * keeps it); a switch the user turns on in Settings → Notifications still may. A phone that refused

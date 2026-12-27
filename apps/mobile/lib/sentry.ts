@@ -432,6 +432,7 @@ export function reportUnknownLatexCommandName(name: string): void {
  * page on screen kept, the launch going on).
  */
 export type FailureArea =
+  | "notification_ask"
   | "chat_create"
   | "chat_load"
   | "chat_refresh"

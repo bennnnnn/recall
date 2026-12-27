@@ -61,9 +61,10 @@ let nativeRequest: Promise<NotificationAsk> | null = null;
 let declinedThisLaunch = false;
 
 /**
- * Asks with the phone's own Allow prompt, at the moment the user does something that needs it
- * (saving a reminder with a time, a trial reminder, a switch in Settings → Notifications): no dialog of
- * Recall's comes first (owner, 2026-12-19). Concurrent callers share one prompt.
+ * Asks with the phone's own Allow prompt: once after the first sign-in on an install
+ * (`useSignUpNotificationAsk`), or as the user does something that needs it (saving a reminder
+ * with a time, a trial reminder, a switch in Settings → Notifications): no dialog of Raylem's
+ * comes first (owner, 2026-12-19). Concurrent callers share one prompt.
  */
 export async function requestNotificationPermission(
   { userAsked = false }: { userAsked?: boolean } = {},
@@ -190,9 +191,9 @@ type PushRegisterResult = "registered" | "skipped" | "no_permission";
  * without this gate, the backend would hold a live push token for a user who
  * opted out and keep sending them notifications.
  *
- * It never asks for the OS permission: that is `requestNotificationPermission`, on the user's own
- * step. Without the permission it registers nothing and leaves the account's switch alone
- * (`no_permission`): a cold prompt at launch spent iOS's one ask, and a "Don't allow" there
+ * It never asks for the OS permission: that is `requestNotificationPermission`, at sign-up or on
+ * the user's own step. Without the permission it registers nothing and leaves the account's switch alone
+ * (`no_permission`): a "Don't allow" once
  * turned reminders off on the server, so allowing them later in Settings brought nothing
  * back. The server skips a user with no device token (todos/due_reminders.py), and the next
  * sync after a grant registers.
