@@ -14,11 +14,9 @@ export type User = {
   email: string;
   name: string | null;
   avatar_url: string | null;
-  default_model: string;
   plan: PlanId;
   /** What the plan includes (display only; the server checks every request). */
   features?: PlanFeature[];
-  enabled_models: string[] | null;
   /** Three follow-up questions under a reply; on unless the user turned it off. */
   follow_up_suggestions_enabled?: boolean;
   /** Web search (Settings → Data controls); on unless turned off. */

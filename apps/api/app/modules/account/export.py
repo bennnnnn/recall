@@ -65,8 +65,6 @@ _PROFILE_FIELDS = (
     "name",
     "avatar_url",
     "plan",
-    "default_model",
-    "enabled_models",
     "response_tone",
     "emoji_use",
     "custom_instructions",

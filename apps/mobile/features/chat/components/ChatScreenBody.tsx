@@ -141,7 +141,6 @@ export interface ChatScreenChromeProps {
   isPaid: boolean;
   onUpgrade: () => void;
   onRetryChatError: () => void;
-  onChangeModel: () => void;
   onDismissChatError: () => void;
   /** A message waiting to send, or a stopped tap: said in the thread (`ChatOfflineFoot`). */
   offlineFoot?: OfflineFoot | null;
@@ -370,7 +369,6 @@ const ChatChrome = memo(function ChatChrome({
         onUpgrade={!chrome.isPaid ? chrome.onUpgrade : undefined}
         onStop={onStop}
         onRetry={chrome.onRetryChatError}
-        onChangeModel={chrome.onChangeModel}
         onDismiss={chrome.onDismissChatError}
         onHeightChange={banner.onErrorHeight}
       />

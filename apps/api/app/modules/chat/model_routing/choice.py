@@ -11,12 +11,9 @@ from app.models.routing_lanes import ROUTING
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.billing.plan import (
     AUTO_ALIAS,
-    is_auto_enabled,
     is_explicit_pick,
     math_lane_for,
     model_pool,
-    override_pool,
-    pick_cheapest_from_pool,
     pick_for_plan,
 )
 from app.modules.chat.model_routing.route import resolve_alias_in_pool
@@ -37,35 +34,30 @@ def resolve_user_model(
     lesson_active: bool = False,
     unhealthy: frozenset[str] = frozenset(),
 ) -> str:
-    """Pick a concrete model from the user's Settings preferences.
+    """Auto's model for a message, from the plan's pool.
 
-    Auto skips models whose provider is failing (``unhealthy``) while a healthy
+    A model whose provider is failing (``unhealthy``) is skipped while a healthy
     one is left in the pool.
     """
     pool = model_pool(user, settings)
-    if is_auto_enabled(user, settings):
-        routed = resolve_alias_in_pool(
-            AUTO_ALIAS,
-            content,
-            pool,
-            settings,
-            prior_user=prior_user,
-            prior_model=prior_model,
-            lesson_active=lesson_active,
-            unhealthy=unhealthy,
-            math_lane=math_lane_for(user, settings),
-        )
-        return _everyday_for_plan(user, settings, routed, pool, unhealthy)
-    note_route("single_model" if len(pool) == 1 else "cheapest")
-    if len(pool) == 1:
-        return pool[0]
-    return pick_cheapest_from_pool(pool, settings)
+    routed = resolve_alias_in_pool(
+        AUTO_ALIAS,
+        content,
+        pool,
+        settings,
+        prior_user=prior_user,
+        prior_model=prior_model,
+        lesson_active=lesson_active,
+        unhealthy=unhealthy,
+        math_lane=math_lane_for(user, settings),
+    )
+    return _everyday_for_plan(user, settings, routed, pool, unhealthy)
 
 
 def _is_everyday_tier(alias: str) -> bool:
     """Auto's everyday lane, by what it is: a fast model that sends no reasoning, as the
     everyday alias is. Claude Haiku 5.5 is fast too but thinks: a turn that fell to it (a
-    hard one with the smart models off) or a reply it wrote keeps it (review, 2026-11-20)."""
+    hard one with the smart models failing) or a reply it wrote keeps it (review, 2026-11-20)."""
     if alias not in model_catalog.known_ids():
         return False
     everyday = model_catalog.get(model_catalog.auto_fast_alias())
@@ -122,17 +114,15 @@ def resolve_user_model_override(
     lesson_active: bool = False,
     unhealthy: frozenset[str] = frozenset(),
 ) -> str:
-    """Pick a concrete model, honoring a per-message override when allowed.
+    """Pick a concrete model, honoring the one a request names when the plan allows it.
 
-    A per-chat/per-message picker passes ``model_alias`` over the WS. Use it
-    only if it's a concrete alias the user has enabled (and their plan allows).
-    ``auto`` and ``None`` route within the Settings pool. A concrete alias
-    that is not in that pool raises rather than silently switching models, unless the plan
-    no longer includes it (``pick_for_plan``): then the turn routes as Auto.
+    ``auto`` and ``None`` route within the plan's pool. A concrete alias that is not in
+    that pool raises rather than silently switching models, unless the plan no longer
+    includes it (``pick_for_plan``): then the turn routes as Auto.
     """
     model_alias = pick_for_plan(user, model_alias, settings)
     if is_explicit_pick(model_alias):
-        if model_alias not in override_pool(user, settings):
+        if model_alias not in model_pool(user, settings):
             raise UnknownModelOverrideError(model_alias)
         note_route("explicit_pick")
         return model_alias
@@ -158,22 +148,21 @@ def resolve_regenerate_model(
 ) -> str:
     """Pick a model for a regenerate turn.
 
-    Honors an explicit concrete override (a per-message picker pick) just like
-    ``resolve_user_model_override``, and a model the user chose with Auto off. With Auto,
+    Honors a model the request names just like ``resolve_user_model_override``. With Auto,
     start from the model that produced the prior reply, so a borderline question that
     auto-routed to a strong model the first time does not re-route to a weaker one
     (routing again only when that model is unknown or no longer in the pool). A
     regenerate thinks one level more, so Auto then moves a model that sends no reasoning
     to the plan's model that does (``thinking.escalation_model``): Claude Haiku 5.5 on Free,
-    DeepSeek on Pro when the everyday model answered there (its stronger one switched off
-    or failing). Pro's stronger everyday model thinks there itself and keeps the turn.
+    DeepSeek on Pro when the everyday model answered there (its stronger one
+    failing). Pro's stronger everyday model thinks there itself and keeps the turn.
 
     That escalation (MODEL-02, owner, 2026-11-13) holds for a hard or a maths, physics or
     chemistry question only since the owner's 2026-12-14 call: an everyday one, the turn's
     read says, runs on ``resolve_regenerate_quick``'s model with thinking off instead
     (``decision.regenerate_pace``). This model is the one it escalates to.
     """
-    pool = override_pool(user, settings)
+    pool = model_pool(user, settings)
     model_alias = pick_for_plan(user, model_alias, settings)
     if is_explicit_pick(model_alias):
         if model_alias not in pool:
@@ -188,16 +177,10 @@ def resolve_regenerate_model(
         note_route("regenerate_same")
         # "Try again" on Pro after a cheap everyday reply (an older chat, or a fallback)
         # gets Pro's everyday model.
-        if not is_auto_enabled(user, settings):
-            return prior_assistant_model
-        model = _everyday_for_plan(user, settings, prior_assistant_model, list(pool), unhealthy)
+        model = _everyday_for_plan(user, settings, prior_assistant_model, pool, unhealthy)
     else:
         model = resolve_user_model(user, content, settings, unhealthy=unhealthy)
-        if not is_auto_enabled(user, settings):
-            return model
-    thinking = escalation_model(
-        model, math_lane_for(user, settings), model_pool(user, settings), unhealthy
-    )
+    thinking = escalation_model(model, math_lane_for(user, settings), pool, unhealthy)
     if thinking != model:
         note_route("regenerate_thinks")
     return thinking
@@ -212,8 +195,8 @@ def resolve_regenerate_quick(
     unhealthy: frozenset[str] = frozenset(),
 ) -> str | None:
     """The model an everyday "Try again" runs on with thinking off (``ROUTING.
-    regenerate_everyday``, Claude Haiku 5.5; owner, 2026-12-14), or None: on Auto only, never
-    over a model the user picked, and only while that model is switched on in the user's pool
+    regenerate_everyday``, Claude Haiku 5.5; owner, 2026-12-14), or None: never
+    over a model the request names, and only while that model is in the plan's pool
     and its breaker is not cooling. With None the regenerate escalates as before
     (``resolve_regenerate_model``); the turn's read picks between the two
     (``decision.regenerate_pace``).
@@ -221,8 +204,6 @@ def resolve_regenerate_quick(
     None too when that model wrote the reply being redone (the everyday lane's backup when
     its model failed): quick, the regenerate would be the very call the reply came from, the
     repeat MODEL-02 ended, so it thinks instead (review of #3063)."""
-    if not is_auto_enabled(user, settings):
-        return None
     if is_explicit_pick(pick_for_plan(user, model_alias, settings)):
         return None
     quick = ROUTING.regenerate_everyday

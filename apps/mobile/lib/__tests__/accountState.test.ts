@@ -78,7 +78,6 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/auth/session.ts#storageQueue": "clearToken",
   "features/chat/model/chatListFile.ts#chatListFile": "invalidateChatListCache",
   "lib/cache/usageCache.ts#resource": "invalidateUsageCache",
-  "lib/models/cache.ts#cachedModelsFile": "clearCachedModels",
   // The lists read with an ETag, on disk with their validators (each file names its account too).
   "lib/api/validatorFiles.ts#clearRevision": "clearHeldValidators",
   "lib/api/validatorFiles.ts#pending": "clearHeldValidators",

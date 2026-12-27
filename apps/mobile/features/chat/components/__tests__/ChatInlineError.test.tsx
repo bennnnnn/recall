@@ -98,21 +98,6 @@ describe("ChatInlineError", () => {
     fireEvent.press(view.getByTestId("chat-error-regenerate"));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
-
-  it("opens model selection when the active model is unavailable", async () => {
-    const onChangeModel = jest.fn();
-    const view = await render(
-      <ChatInlineError
-        error={{ kind: "model_unavailable", message: "Pick a different model." }}
-        onChangeModel={onChangeModel}
-        onDismiss={jest.fn()}
-        bottom={20}
-      />,
-    );
-
-    fireEvent.press(view.getByTestId("chat-error-change-model"));
-    expect(onChangeModel).toHaveBeenCalledTimes(1);
-  });
 });
 
 

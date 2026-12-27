@@ -13,7 +13,7 @@ describe("chatErrorMessage", () => {
     expect(
       resolveChatError({ message: "", code: "model_unavailable", isPaid: false, t }),
     ).toEqual({
-      kind: "model_unavailable",
+      kind: "generic",
       message: "chat.model_unavailable",
     });
     // The server's English named an internal alias ("Unknown or unavailable model: glm-5.2").
@@ -24,7 +24,7 @@ describe("chatErrorMessage", () => {
         isPaid: false,
         t,
       }),
-    ).toEqual({ kind: "model_unavailable", message: "chat.unknown_model" });
+    ).toEqual({ kind: "generic", message: "chat.model_unavailable" });
   });
 
   it("distinguishes an unsaved send from an active reply's busy notice", () => {

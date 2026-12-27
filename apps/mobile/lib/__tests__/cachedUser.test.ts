@@ -45,9 +45,7 @@ const user: User = {
   email: "a@b.com",
   name: "Alex",
   avatar_url: null,
-  default_model: "smart-chat",
   plan: "free",
-  enabled_models: null,
   response_tone: "neutral",
   memory_enabled: true,
   push_notifications_enabled: true,
@@ -84,7 +82,6 @@ describe("cachedUser", () => {
         name: "Alex",
         avatar_url: null,
         plan: "pro",
-        enabled_models: ["smart-chat"],
         memory_enabled: false,
         reply_voice: "bm_george",
       }),
@@ -95,7 +92,6 @@ describe("cachedUser", () => {
       avatar_url: null,
       plan: "pro",
       locale: "",
-      enabled_models: ["smart-chat"],
       memory_enabled: false,
       reply_voice: "bm_george",
     });
@@ -118,10 +114,10 @@ describe("cachedUser", () => {
   it("reads a setting of the wrong kind as unset, never as the bad value", async () => {
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(
-      JSON.stringify({ v: 2, id: "u1", plan: "gold", enabled_models: "smart-chat", memory_enabled: "yes", reply_voice: 3 }),
+      JSON.stringify({ v: 2, id: "u1", plan: "gold", memory_enabled: "yes", reply_voice: 3 }),
     );
     await expect(readCachedUser()).resolves.toMatchObject({
-      plan: "free", enabled_models: null, memory_enabled: true, reply_voice: null,
+      plan: "free", memory_enabled: true, reply_voice: null,
     });
   });
 
@@ -150,8 +146,6 @@ describe("cachedUser", () => {
         avatar_url: null,
         locale: "en",
         plan: "free",
-        default_model: "smart-chat",
-        enabled_models: null,
         memory_enabled: true,
         response_tone: "neutral",
       }),
@@ -260,7 +254,7 @@ describe("cachedUser", () => {
   });
 
   it("mergeCachedUser keeps the cached plan and settings and defaults the rest", async () => {
-    await writeCachedUser({ ...user, plan: "pro", enabled_models: ["smart-chat"], reply_voice: "bm_george" });
+    await writeCachedUser({ ...user, plan: "pro", reply_voice: "bm_george" });
     const written = (writeAsStringAsync as jest.Mock).mock.calls[0][1] as string;
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(written);
@@ -269,7 +263,6 @@ describe("cachedUser", () => {
     expect(merged.id).toBe("u1");
     expect(merged.name).toBe("Alex");
     expect(merged.plan).toBe("pro");
-    expect(merged.enabled_models).toEqual(["smart-chat"]);
     expect(merged.memory_enabled).toBe(true);
     expect(merged.reply_voice).toBe("bm_george");
     // PII and switches are defaulted (empty/false/null) — replaced by api.me() on launch.

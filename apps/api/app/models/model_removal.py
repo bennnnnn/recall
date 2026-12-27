@@ -1,14 +1,11 @@
-"""What keeps taking a model out of the catalog safe without a data migration.
+"""What keeps taking a model out of the catalog safe.
 
-A user's saved model switches (``users.enabled_models``), and a phone that kept a copy,
-can still name an alias the catalog has since dropped. Read and written, the saved list
-keeps only the models the catalog still offers (``current_choices``); a list left with
-none is the default, Auto. A request naming an alias the catalog really had and dropped
-(``REMOVED_ALIASES``) is Auto (``requested_choice``), so a stale phone's message still
-gets an answer; so is one the plan no longer includes, where the turn picks its model
-(``billing.plan.pick_for_plan``). Any other name is refused, as it always was: a typo
-("smart-chta") or a name no alias ever had ("gpt-4o") is a 422, never a silent switch
-to Auto.
+A phone that kept a copy can still name an alias the catalog has since dropped. A request
+naming one the catalog really had and dropped (``REMOVED_ALIASES``) is Auto
+(``requested_choice``), so a stale phone's message still gets an answer; so is one the plan
+no longer includes, where the turn picks its model (``billing.plan.pick_for_plan``). Any
+other name is refused, as it always was: a typo ("smart-chta") or a name no alias ever had
+("gpt-4o") is a 422, never a silent switch to Auto.
 
 The routing lanes are data that must name catalog models. The API and the worker check
 them as they start (``check_routing_lanes``), so a removal that leaves a lane naming
@@ -46,19 +43,6 @@ REMOVED_ALIASES: frozenset[str] = frozenset(
         "qwen-plus",
     }
 )
-
-
-def current_choices(saved: list[str] | None) -> list[str] | None:
-    """``saved`` without the models the catalog no longer offers, in order.
-
-    Auto stays. None when no switch is left (or none was saved): the plan's default
-    models with Auto on, as the removals before this one migrated it.
-    """
-    if not saved:
-        return None
-    offered = {model.id for model in model_catalog.selectable_models()}
-    kept = [choice for choice in saved if choice == AUTO or choice in offered]
-    return kept or None
 
 
 def requested_choice(value: str) -> str:

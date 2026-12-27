@@ -114,18 +114,6 @@ export type Usage = {
   messages_unlimited?: boolean;
 };
 
-/** One entry of GET /models. The server also sends prices, quota multipliers and
- * health samples and latency; the phone neither shows nor keeps them, so it leaves them out. */
-export type ModelInfo = {
-  id: string;
-  label: string;
-  description: string;
-  tier: string;
-  plan_access: "free" | "pro";
-  available: boolean;
-  healthy?: boolean;
-};
-
 export type AuthSession = {
   id: string;
   device_label: string | null;

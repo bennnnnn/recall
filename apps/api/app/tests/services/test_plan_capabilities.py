@@ -16,9 +16,15 @@ _SETTINGS = Settings(mock_llm_enabled=True, openrouter_api_key="")
 _HARD = "plan a zero-downtime migration of a monolith Postgres schema to sharded tables"
 
 
-def _User(plan: str = "pro", enabled: list[str] | None = None) -> Any:
-    """A stand-in for the ORM user: the plan and the enabled models are all routing reads."""
-    return SimpleNamespace(plan=plan, enabled_models=enabled)
+def _User(plan: str = "pro") -> Any:
+    """A stand-in for the ORM user: the plan is all routing reads."""
+    return SimpleNamespace(plan=plan)
+
+
+def _only(monkeypatch: pytest.MonkeyPatch, *pool: str) -> None:
+    """The plan's other models are gone (no key, or out of the catalog)."""
+    for module in (plan_service, model_choice):
+        monkeypatch.setattr(module, "model_pool", lambda *_: list(pool))
 
 
 def test_unhealthy_first_choice_is_skipped_for_a_healthy_strong_model() -> None:
@@ -37,8 +43,9 @@ def test_unhealthy_first_choice_is_skipped_for_a_healthy_strong_model() -> None:
     assert model_catalog.get(everyday).tier in {"fast", "standard"}
 
 
-def test_a_degraded_model_beats_none() -> None:
-    user = _User(enabled=["auto", "smart-chat"])
+def test_a_degraded_model_beats_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = _User()
+    _only(monkeypatch, "smart-chat")
     assert (
         model_choice.resolve_user_model(user, _HARD, _SETTINGS, unhealthy=frozenset({"smart-chat"}))
         == "smart-chat"
@@ -61,9 +68,12 @@ def test_photo_turn_backups_all_read_images() -> None:
     assert "qwen-4" not in fallbacks
 
 
-def test_photo_turn_with_no_image_reader_enabled_uses_the_photo_backup() -> None:
-    """The audit's probe: a Pro user with only Auto, smart-chat and HY4 Flash enabled."""
-    user = _User(enabled=["auto", "smart-chat", "hy4-flash"])
+def test_photo_turn_with_no_image_reader_left_uses_the_photo_backup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The audit's probe: a pool of only smart-chat and HY4 Flash."""
+    user = _User()
+    _only(monkeypatch, "smart-chat", "hy4-flash")
     assert plan_service.chat_fallback_models(user, _SETTINGS, "vision-chat") == [
         "fallback-vision-model"
     ]
@@ -79,9 +89,10 @@ def test_an_image_turn_on_an_explicit_reader_backs_up_to_readers() -> None:
     assert all(model_catalog.reads_images(alias) for alias in fallbacks)
 
 
-def test_photo_backup_never_repeats_the_primary_model() -> None:
+def test_photo_backup_never_repeats_the_primary_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    _only(monkeypatch, "smart-chat")
     fallbacks = plan_service.chat_fallback_models(
-        _User(enabled=["auto", "smart-chat"]),
+        _User(),
         _SETTINGS,
         "fallback-vision-model",
         needs_vision=True,

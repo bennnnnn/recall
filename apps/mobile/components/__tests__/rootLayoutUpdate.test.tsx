@@ -43,7 +43,6 @@ jest.mock("@/features/chat/components/ChatGoneNotice", () => ({ ChatGoneNotice: 
 jest.mock("@/features/billing/components/ProWelcome", () => ({ ProWelcome: () => null }));
 jest.mock("@/contexts/ActionFeedbackContext", () => ({ ActionFeedbackProvider: pass }));
 jest.mock("@/contexts/AppearanceContext", () => ({ AppearanceProvider: pass }));
-jest.mock("@/contexts/ModelsContext", () => ({ ModelsProvider: pass }));
 jest.mock("@/contexts/NetworkContext", () => ({ NetworkProvider: pass }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ TodosProvider: pass }));
 jest.mock("@/features/todos/components/PushNotificationBootstrap", () => ({ PushNotificationBootstrap: () => null }));

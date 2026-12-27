@@ -147,3 +147,7 @@ _compile_postgres  # @compiles hook SQLAlchemy calls (todos/schedule_repository.
 _compile_sqlite  # @compiles hook SQLAlchemy calls (todos/schedule_repository.py)
 limit_seconds  # unused variable (app/modules/speech/schemas.py): a response field the phone reads
 min_session_seconds  # unused variable (modules/speech/schemas.py): a field the phone reads
+
+# A column the database still has, dropped in a later release (docs/ROLLBACK.md, expand then
+# contract): the Models page that wrote it is gone (2026-12-27).
+enabled_models

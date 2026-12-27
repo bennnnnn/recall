@@ -249,8 +249,8 @@ const accessToken = (exp: number, n = 0) => `h.${btoa(JSON.stringify({ sub: USER
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const HOME_ZONE = deviceZone();
 const USER = {
-  id: USER_ID, email: "a@b.c", name: "Ann", avatar_url: null, default_model: "auto", plan: "free",
-  features: [], enabled_models: null, ai_data_consent_at: NOW, response_tone: "", memory_enabled: true,
+  id: USER_ID, email: "a@b.c", name: "Ann", avatar_url: null, plan: "free",
+  features: [], ai_data_consent_at: NOW, response_tone: "", memory_enabled: true,
   push_notifications_enabled: true, push_reminders_enabled: true, reminder_lead_minutes: 0, locale: "en",
   // The device's own zone (lib/datetime/deviceTimezone): a profile in another is patched on start.
   timezone: HOME_ZONE, location: null, location_enabled: false, custom_instructions: null, age: null,
@@ -313,7 +313,6 @@ function serverBody(method: string, path: string, body?: string): unknown {
       user: { ...USER, timezone: profileZone },
     };
   }
-  if (p === "/models") return [{ id: "free-chat", label: "Free", available: true, plan_access: "free" }];
   if (p === "/todos/page") return { items: [], next_cursor: null };
   if (p === "/chats/usage/today") return { date: "2026-10-24", tokens_used: 0, daily_limit: 100000 };
   if (p === "/chats" && method === "POST") {
@@ -602,10 +601,9 @@ async function launch(): Promise<App> {
   process.env.RNTL_SKIP_AUTO_CLEANUP = "true";
   rtl = await import("@testing-library/react-native");
   jest.setSystemTime(clock);
-  const [{ AuthProvider }, { ModelsProvider }, { TodosProvider }, { NetworkProvider, useNetwork }, { PushNotificationBootstrap }] =
+  const [{ AuthProvider }, { TodosProvider }, { NetworkProvider, useNetwork }, { PushNotificationBootstrap }] =
     await Promise.all([
       import("@/contexts/AuthContext"),
-      import("@/contexts/ModelsContext"),
       import("@/features/todos/context/TodosContext"),
       import("@/contexts/NetworkContext"),
       import("@/features/todos/components/PushNotificationBootstrap"),
@@ -627,7 +625,6 @@ async function launch(): Promise<App> {
     gallery: (await import("@/features/attachments/screens/GalleryScreen")).default,
     settings: (await import("@/features/account/screens/SettingsScreen")).default,
     usage: (await import("@/features/account/screens/UsageScreen")).default,
-    models: (await import("@/features/account/screens/ModelsSettingsScreen")).default,
     about: (await import("@/features/account/screens/AboutScreen")).default,
     archived: (await import("@/features/account/screens/ArchivedChatsScreen")).default,
     dataControls: (await import("@/features/account/screens/DataControlsScreen")).default,
@@ -644,18 +641,16 @@ async function launch(): Promise<App> {
     const Top = top ? routes[top] : null;
     return (
       <AuthProvider>
-        <ModelsProvider>
-          <TodosProvider>
-            <NetworkProvider>
-              <StatusClock />
-              <PushNotificationBootstrap />
-              <MockFocus value={!Top}>
-                <ChatScreen />
-              </MockFocus>
-              {Top ? <Top /> : null}
-            </NetworkProvider>
-          </TodosProvider>
-        </ModelsProvider>
+        <TodosProvider>
+          <NetworkProvider>
+            <StatusClock />
+            <PushNotificationBootstrap />
+            <MockFocus value={!Top}>
+              <ChatScreen />
+            </MockFocus>
+            {Top ? <Top /> : null}
+          </NetworkProvider>
+        </TodosProvider>
       </AuthProvider>
     );
   };
@@ -685,7 +680,7 @@ async function send(app: App, text: string): Promise<void> {
 }
 
 const SCREENS = [
-  "memory", "todos", "gallery", "settings", "usage", "models", "about", "archived", "dataControls", "help",
+  "memory", "todos", "gallery", "settings", "usage", "about", "archived", "dataControls", "help",
   "memorySettings", "notifications", "preferences", "profile", "security",
 ];
 /** A screen's read on opening it (none: it shows what the app already holds). */
@@ -699,10 +694,7 @@ const SCREEN_READS: Record<string, number> = {
   // 30 s old, so a change made on another device shows. Settings opens a minute after launch.
   settings: 2,
   // 30 s after Settings' read: the pages opened between it fall within the window.
-  preferences: 1,
-  // The live catalog is read where it is shown, on the Models screen's focus (network audit
-  // 2026-12-05: every launch and return past 5 minutes read it for nothing).
-  models: 1,
+  profile: 1,
 };
 
 /** Screens opened a second time, whose read the server answers 304. */
@@ -711,8 +703,7 @@ const REVISITED = ["memory", "security"];
 /** The most requests and sockets each step may send. */
 const CEILINGS: Record<string, number> = {
   // /auth/me, the day's usage (free plan), to-dos, the check, the push token, the drawer;
-  // a free account's first open of the day offers the plans: its paywall_viewed. No /models:
-  // the Models screen reads it.
+  // a free account's first open of the day offers the plans: its paywall_viewed.
   "cold start after sign-in": 7,
   // The newest page and its three files' statuses in one read (network audit 2026-12-05: one
   // read a file, each presigning a link the phone threw away). Reading a chat opens no socket: a
@@ -918,16 +909,13 @@ it("keeps every step of an everyday session within its requests", async () => {
   // never a token refresh (it answers with the account), a page hop or Control Centre.
   const profileRead = (r: string) => r === "GET /auth/me" || r === "GET /auth/me (304)";
   expect(steps.filter((s) => s.requests.some(profileRead)).map((s) => s.title)).toEqual([
-    "cold start after sign-in", "open settings", "open preferences", "return after a minute",
+    "cold start after sign-in", "open settings", "open profile", "return after a minute",
     "return after 10 minutes", "return after 10 minutes, in another zone", "cold start again",
   ]);
   expect(steps.flatMap((s) => s.requests).filter(profileRead)).toHaveLength(7);
   // The account unchanged since the last read is a 304 (its ETag).
   expect(steps.find((s) => s.title === "return after a minute")?.requests).toContain("GET /auth/me (304)");
   expect(steps.find((s) => s.title === "open memory again")?.requests).toEqual(["GET /memories/documents (304)"]);
-  // The model catalog is read where it shows, the Models screen, and nowhere else (network audit
-  // 2026-12-05: every launch and return read it).
-  expect(steps.filter((s) => s.requests.some((r) => r.startsWith("GET /models"))).map((s) => s.title)).toEqual(["open models"]);
   // A relaunch revalidates the lists the last run read, whose ETags it kept on disk: an unchanged
   // list is a 304, not the whole body again (network audit 2026-12-05).
   const relaunchLists = steps.find((s) => s.title === "cold start again")?.requests
@@ -950,7 +938,6 @@ it("keeps every step of an everyday session within its requests", async () => {
  * the conversation's one socket opens with its first message and closes a minute after its last.
  */
 const TYPICAL_CEILINGS: Record<string, number> = {
-  // No /models: the Models screen reads it.
   "open the app": 7,
   // The chat (made as its first message is typed) and the turn's socket; the title comes on it.
   "a first message in a new chat": 2,

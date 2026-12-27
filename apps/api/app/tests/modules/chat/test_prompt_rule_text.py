@@ -312,8 +312,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # and the orders that ask for one beside an explanation (question_kinds.py; 2026-12-26),
 # and the roman numerals a heading may be labelled with (question_outline.py; 2026-12-26).
 _RULES = 311
-_RULE_GRAMS = 23_848
-_RULE_GRAMS_SHA = "3b4d0d62caa77231"
+_RULE_GRAMS = 23_882
+_RULE_GRAMS_SHA = "36854c32911df9ab"
 
 
 def _rules() -> list[str]:
