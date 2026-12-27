@@ -1382,12 +1382,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stored files (every object under the account's prefix) and every Redis key that names
   the user.
 - ✅ **Language / i18n** — `react-i18next` with English, Spanish, French, Amharic, Hindi, Portuguese, Russian, and Turkish (German and Italian were removed 2026-11-20; their users moved to English). Before sign-in the app is in the phone's first language it has (`lib/i18n/deviceLanguage.ts`, English otherwise); the sign-in sends that language and a new account starts in it, while an existing account keeps its own (the cached one before the first frame, then the profile's). Permission prompts are translated too (`app.json` `locales`, `apps/mobile/native-locales/<lang>.json`).
-- ✅ **Dark / light theme** — screens use `useTheme()` with system or manual appearance in
-  Settings → Appearance.
 - ✅ **Store rating** — the phone's own star prompt (`features/rating/model/storeRating.ts`,
   `expo-store-review`; owner, 2026-12-27), never a sheet of ours: Apple refuses those (5.6.1).
   Asked after a thumbs-up or on New chat after a good reply, once the user has had 10 replies over
   3 different days, never while typing, after a failed or disliked reply, or twice in 122 days.
+- ✅ **Dark / light theme** — screens use `useTheme()` with system or manual appearance in
+  Settings → Appearance.
 - ✅ **Local todo reminders** — on a device the server holds no push token for, on-device
   notifications (via `expo-notifications`; requires a dev build for full native support),
   scheduled exactly at each to-do's `notify_at`, and written again when the app's language, the
