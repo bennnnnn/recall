@@ -312,6 +312,9 @@ def _parse_latex_limit(text: str) -> LimitHit | None:
     if arrow is None:
         return None
     rest = rest[len(arrow) :].lstrip(" ")
+    if rest.startswith("{"):  # the keypad's ``{0}^{+}``: its point is a box of its own
+        point_box, _, after = rest[1:].partition("}")
+        rest = point_box.strip() + after
     point_hit = _match_limit_point(rest)
     if point_hit is not None:
         point, plen = point_hit
