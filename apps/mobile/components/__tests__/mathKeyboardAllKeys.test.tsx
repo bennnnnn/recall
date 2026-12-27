@@ -297,6 +297,10 @@ describe("math keyboard keys", () => {
     // A key with its own box, in a fraction's top one, keeps the caret in its box.
     ["√3/2", ["frac", "sqrt", "digit-3", "→", "→", "digit-2"], "$\\frac{\\sqrt{3}}{2}$"],
     ["sin(x)/x", ["frac", "sin", "var-x", "→", "→", "var-x"], "$\\frac{\\sin(x)}{x}$"],
+    ["½ over 3", ["frac", "frac", "digit-1", "frac", "digit-2", "→", "→", "digit-3"], "$\\frac{\\frac{1}{2}}{3}$"],
+    ["½ over 3 by the key", ["frac", "frac", "digit-1", "frac", "digit-2", "frac", "digit-3"], "$\\frac{\\frac{1}{2}}{3}$"],
+    ["π/2 over 3", ["frac", "frac", "pi", "digit-2", "→", "→", "digit-3"], "$\\frac{\\frac{\\pi }{2}}{3}$"],
+    ["1 over ½", ["frac", "digit-1", "frac", "frac", "digit-1", "frac", "digit-2"], "$\\frac{1}{\\frac{1}{2}}$"],
     ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
