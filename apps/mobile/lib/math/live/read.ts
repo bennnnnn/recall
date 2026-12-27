@@ -86,6 +86,7 @@ const SPACES = [",", ";", ":", "!", " ", "quad", "qquad"];
 const SKIPPED = new Set([...SPACES, "left", "right"]);
 /** One space the reader skips, white or a spacing command, as a regular expression's source. */
 export const LATEX_SPACE = String.raw`(?:\s|\\(?:${SPACES.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![A-Za-z]))`;
+const SPACE_RUN = new RegExp(`${LATEX_SPACE}+`, "g");
 const TIMES = new Set(["*", "×", "·"]);
 const DIVIDE = new Set(["/", "÷"]);
 
@@ -108,6 +109,8 @@ const SIGNED_POWER_BEFORE = new RegExp(String.raw`(?:\^|\*\*)(?:[+\-−]|${LATEX
 class Reader {
   private pos = 0;
   private depth = 0;
+  /** Where the last `\frac` read starts and ends. */
+  private lastFraction = { start: -1, end: -1 };
   private readonly typedFractions: boolean;
 
   constructor(private readonly src: string, private readonly calculator: boolean) {
@@ -190,19 +193,32 @@ class Reader {
   }
 
   private term(): LiveNode {
+    this.space();
+    let start = this.pos;
     let left = this.unary();
+    let divided = false;
     for (;;) {
       const c = this.peek();
       const op = this.operator(c);
       if (op) {
+        this.space();
+        start = this.pos;
+        divided = op !== "*";
         left = { kind: "mul", op, left, right: this.unary() };
-      } else if (this.startsFactor()) {
-        // Written together (`2(3+1)`, `2\pi`, `3\sqrt{2}`): a product on the same level.
+      } else if (this.startsFactor() || (!divided && this.numberAfterFraction(start))) {
+        // Written together (`2(3+1)`, `2\pi`, `3\sqrt{2}`, `\frac{4}{4}5`): a product on the same level.
+        start = this.pos;
         left = { kind: "mul", op: "*", left, right: this.power() };
       } else {
         return left;
       }
     }
+  }
+
+  /** `\frac{4}{4}5`: a number right after a fraction that is the whole factor before it. */
+  private numberAfterFraction(start: number): boolean {
+    const { start: from, end } = this.lastFraction;
+    return from === start && /^[\d.]/.test(this.peek()) && this.src.slice(end, this.pos).replace(SPACE_RUN, "") === "";
   }
 
   private operator(c: string): "*" | "/" | "mod" | null {
@@ -216,7 +232,7 @@ class Reader {
     return null;
   }
 
-  /** What may follow a factor with no sign between them. A digit may not (`2 3`). */
+  /** What may follow a factor with no sign between them. A digit may not (`2 3`), but after a fraction. */
   private startsFactor(): boolean {
     const c = this.peek();
     if (c === "(" || c === "[" || c === "π") return true;
@@ -405,8 +421,11 @@ class Reader {
   }
 
   private commandPrimary(): LiveNode {
+    const start = this.pos;
     if (this.take("frac") || this.take("dfrac") || this.take("tfrac")) {
-      return { kind: "frac", num: this.group(), den: this.group() };
+      const node: LiveNode = { kind: "frac", num: this.group(), den: this.group() };
+      this.lastFraction = { start, end: this.pos };
+      return node;
     }
     if (this.take("sqrt")) {
       const index = this.peek() === "[" ? this.closed("[", "]") : null;

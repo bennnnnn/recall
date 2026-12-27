@@ -24,6 +24,11 @@ from app.modules.math.calculator.answer import calculate
         (r"e^{\mathrm{i}\pi }", "= -1"),
         (r"\sqrt[3]{-8}", "= -2"),
         ("P(5,2)", "= 20"),
+        # A number after a fraction multiplies it.
+        (r"\frac{4}{4}5", "= 5"),
+        (r"2+\frac{1}{2}5", r"= \frac{9}{2} = 4.5"),
+        (r"\frac{4}{4}5x", "= 5 x"),
+        (r"\frac{x}{2}4", "= 2 x"),
         # What stands beside an integral, a sum or a limit is part of the answer.
         (r"3+\int_{0}^{1}x\,dx", r"= \frac{7}{2} = 3.5"),
         (r"2\int_{0}^{1}x\,dx", "= 1"),
@@ -181,6 +186,10 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         r"\sum_{n=1}^{5}n+2",
         r"\frac{d}{dx}x^{2}+3",
         r"7\frac{4}{3}",
+        r"\frac{1}{2}^{2}5",
+        r"(\frac{1}{2})5",
+        r"7\frac{1}{3}5",
+        r"5\div\frac{1}{2}5",
         r"2\frac{1}{2}^{2}",
         r"\frac{3!!}{1}",
         r"3!!+\pi",
