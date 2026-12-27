@@ -2,13 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
-import { registerDrawer } from "@/features/chat/drawer/drawer";
+import { onTouchHeld } from "@/features/chat/drawer/heldTouch";
 import { choiceAt, choicesFrame } from "@/lib/math/keyboard/choices";
 import { heldKeys } from "@/lib/math/keyboard/holds";
 import { padRows } from "@/lib/math/keyboard/pages";
 import { MATH_KEYBOARD_GROUPS, type MathKeyboardGroup, type SymbolPage } from "@/lib/math/keyboard/symbols";
-
-jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 
 const inserted: string[] = [];
 const noop = () => {};
@@ -53,7 +51,7 @@ describe("a held key", () => {
 
   it("keeps the held touch from the drawer's edge swipe", async () => {
     const leaveTouch = jest.fn();
-    const unregister = registerDrawer(jest.fn(), jest.fn(), () => false, leaveTouch);
+    const unregister = onTouchHeld(leaveTouch);
     await render(<Pad />);
     await fireEvent.press(screen.getByTestId("math-key-eq"));
     expect(leaveTouch).not.toHaveBeenCalled();

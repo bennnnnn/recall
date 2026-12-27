@@ -8,7 +8,8 @@
 import { act, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
-import { isDrawerOpenGlobal, keepTouchFromDrawer, openDrawer } from "@/features/chat/drawer/drawer";
+import { isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
+import { keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 
 type Handlers = {

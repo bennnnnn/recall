@@ -33,6 +33,7 @@ import Animated, {
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import { DrawerProvider } from "@/contexts/DrawerContext";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
+import { onTouchHeld } from "@/features/chat/drawer/heldTouch";
 import { cappedDrawerWidth } from "@/features/chat/drawer/drawerPan";
 import { tap } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
@@ -57,6 +58,13 @@ const SPRING = {
   // left, then the drawer springs back — looks like the screen flashing through.
   overshootClamping: true,
 } as const;
+
+/** 1 while the touch now down holds a key: its slide is the key's, until the next touch. */
+function useTouchHeld() {
+  const touchHeld = useSharedValue(0);
+  useEffect(() => onTouchHeld(() => { touchHeld.value = 1; }), [touchHeld]);
+  return touchHeld;
+}
 
 /** A screen reader moves into the panel when it opens, as it does into a Sheet. */
 function usePanelFocus(open: boolean, panelRef: RefObject<HostInstance | null>) {
@@ -85,8 +93,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   const isOpenSV = useSharedValue(0);
   const touchStartX = useSharedValue(0);
   const touchStartY = useSharedValue(0);
-  /** The touch now down holds a key: its slide is the key's, until the next touch. */
-  const touchHeld = useSharedValue(0);
+  const touchHeld = useTouchHeld();
   const didActivate = useSharedValue(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenRef = useLatestRef(drawerOpen);
@@ -124,7 +131,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   const open = useCallback(() => settleToRef.current(true, true), [settleToRef]);
   const close = useCallback(() => settleToRef.current(false, false), [settleToRef]);
 
-  useEffect(() => registerDrawer(open, close, () => drawerOpenRef.current, () => { touchHeld.value = 1; }), [open, close, drawerOpenRef, touchHeld]);
+  useEffect(() => registerDrawer(open, close, () => drawerOpenRef.current), [open, close, drawerOpenRef]);
 
   // Listening from the moment it opens, so Back closes the drawer before the math pad or
   // the full-height editor it covers.

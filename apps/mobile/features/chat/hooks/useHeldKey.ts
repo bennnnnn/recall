@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { GestureResponderEvent, ViewInstance } from "react-native";
 
-import { keepTouchFromDrawer } from "@/features/chat/drawer/drawer";
+import { keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
 import { selection as hapticSelection } from "@/lib/haptics";
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 import { choiceAt, choicesFrame, type ChoicesFrame } from "@/lib/math/keyboard/choices";
