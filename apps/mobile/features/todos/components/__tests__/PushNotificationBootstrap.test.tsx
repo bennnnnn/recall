@@ -35,6 +35,10 @@ jest.mock("@/features/notifications/model/pushNotifications", () => ({
   configurePushNotificationHandler: jest.fn(),
   handlePushNotificationResponse: jest.fn().mockResolvedValue(undefined),
 }));
+const mockAsk = jest.fn();
+jest.mock("@/features/notifications/hooks/useSignUpNotificationAsk", () => ({
+  useSignUpNotificationAsk: (...args: unknown[]) => mockAsk(...args),
+}));
 jest.mock("@/features/todos/model/todoReminders", () => ({
   cancelTodoReminder: jest.fn(async () => undefined),
 }));
@@ -47,6 +51,11 @@ describe("PushNotificationBootstrap", () => {
     mockAddNotificationReceivedListener.mockClear();
     jest.mocked(handlePushNotificationResponse).mockClear();
     jest.restoreAllMocks();
+  });
+
+  it("hands the sign-up ask the account and the screen", async () => {
+    await render(<PushNotificationBootstrap />);
+    expect(mockAsk).toHaveBeenCalledWith(undefined, "/");
   });
 
   it("handles a failed native startup read without an unhandled rejection", async () => {
