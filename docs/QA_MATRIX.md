@@ -116,7 +116,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 7.1 | Push permission + token registration | ☐ | ☐ | Dev build |
+| 7.1 | Push permission + token registration | ☐ | ☐ | Dev build. Fresh install, first sign-in: the phone's Allow notifications prompt shows once over Home; Don't allow is followed by nothing, and a relaunch asks no more. No other permission is asked for until something needs it |
 | 7.2 | Reminder push (scheduled) | ☐ | ☐ | Worker process must run |
 | 7.3 | RevenueCat paywall + Pro unlock | ☐ | ☐ | Sandbox purchases (a production API grants Pro only to an account in `REVENUECAT_SANDBOX_ALLOWED_USER_IDS`) |
 | 7.3a | Trial offer | ☐ | ☐ | On an eligible offer check the Start 3-day free trial button, the amount due today ($0.00, no "3 days free" tag or "then $X" line), and the dated recurring charge. When available, the trial reminder appears directly below the button. Restore purchases is at the top left, Close at the top right. |

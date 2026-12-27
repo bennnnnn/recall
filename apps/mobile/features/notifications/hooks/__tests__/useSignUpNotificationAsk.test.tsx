@@ -6,6 +6,13 @@ import {
 } from "@/features/notifications/hooks/useSignUpNotificationAsk";
 import { requestNotificationPermission } from "@/features/notifications/model/pushNotifications";
 
+jest.mock("expo-file-system/legacy", () => ({
+  documentDirectory: "file:///docs/",
+  getInfoAsync: jest.fn(async () => ({ exists: false })),
+  readAsStringAsync: jest.fn(),
+  writeAsStringAsync: jest.fn(async () => undefined),
+  deleteAsync: jest.fn(async () => undefined),
+}));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ requestNotificationPermission: jest.fn() }));
 const ask = jest.mocked(requestNotificationPermission);
 const agreed = { ai_data_consent_at: "2026-12-27T00:00:00Z" };
