@@ -77,8 +77,8 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "neq", label: "≠", insert: "\\neq ", group: "symbols" }),
   key({ id: "approx", label: "≈", insert: "\\approx ", group: "symbols" }),
   // Equations to solve together, two or three rows of them.
-  key({ id: "system-2", label: "{^{□}_{□}", insert: "\\begin{cases}{}\\\\{}\\end{cases}", group: "symbols" }),
-  key({ id: "system-3", label: "{^{□}□_{□}", insert: "\\begin{cases}{}\\\\{}\\\\{}\\end{cases}", group: "symbols" }),
+  key({ id: "system-2", label: "{□□", insert: "\\begin{cases}{}\\\\{}\\end{cases}", group: "symbols" }),
+  key({ id: "system-3", label: "{□□□", insert: "\\begin{cases}{}\\\\{}\\\\{}\\end{cases}", group: "symbols" }),
   key({ id: "equiv", label: "≡", insert: "\\equiv ", group: "symbols" }),
   key({ id: "percent", label: "%", insert: "\\%", group: "symbols" }),
   key({ id: "ratio", label: ":", insert: ":", group: "symbols" }),

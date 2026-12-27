@@ -102,7 +102,28 @@ export function keyLabelSize(segments: Segment[]): number {
 /** Letters for unknowns are set in math italic; e and i are constants and stay upright. */
 const VARIABLE_LABEL = /^[abcntxyz]$/;
 
+/** `{□□`: equations together, a brace beside a stack of boxes. */
+const ROWS_LABEL = /^\{(□+)$/;
+
 export function KeyLabel({ label, color }: { label: string; color: string }) {
+  const rows = ROWS_LABEL.exec(label)?.[1]?.length;
+  return rows ? <RowsLabel rows={rows} color={color} /> : <TextLabel label={label} color={color} />;
+}
+
+function RowsLabel({ rows, color }: { rows: number; color: string }) {
+  return (
+    <View style={styles.labelRow} pointerEvents="none">
+      <RunText run={{ text: "{", family: MATH_FONT, scale: 1 }} size={ROWS_BRACE} color={color} />
+      <View style={styles.rows}>
+        {Array.from({ length: rows }, (_, k) => (
+          <View key={k} style={[styles.row, { borderColor: color, height: rows > 2 ? Space.xs : Space.sm }]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function TextLabel({ label, color }: { label: string; color: string }) {
   const segments = useMemo(() => keyLabelSegments(label), [label]);
   const size = keyLabelSize(segments);
   const variable = VARIABLE_LABEL.test(label);
@@ -244,6 +265,9 @@ export const MathKey = memo(function MathKey({
   );
 });
 
+/** The brace is as tall as its stack of boxes. */
+const ROWS_BRACE = 24;
+
 /** The corner dot of a key that holds more. */
 const MORE_DOT = Space.xxs;
 
@@ -256,6 +280,8 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   segment: { flexDirection: "row", alignItems: "center" },
+  rows: { gap: 2, marginLeft: 2 },
+  row: { width: Space.sm, borderWidth: 1 },
   text: {
     textAlign: "center",
     ...(Platform.OS === "android" ? { includeFontPadding: false, textAlignVertical: "center" } : null),

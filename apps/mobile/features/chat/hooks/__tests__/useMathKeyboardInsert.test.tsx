@@ -62,6 +62,18 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.input).toBe("y+y=2y");
   });
 
+  // The names in the code (`begin`, `cases`, `end`) were counted as words, and it showed as code.
+  it("keeps drawing equations stacked beside more of them", async () => {
+    const { result } = await renderHook(() => useHarness());
+    const press = (id: string) => act(() => result.current.math.insertSymbol(MATH_KEYBOARD_SYMBOLS.find((key) => key.id === id)!));
+    await act(() => result.current.math.openMathBar());
+    for (const id of ["system-2", "system-3", "system-3"]) {
+      await press(id);
+      expect(result.current.math.showMathPreview).toBe(true);
+      await act(() => result.current.math.moveCaret(result.current.input.length - 1));
+    }
+  });
+
   it("deletes a pasted italic 𝑥 whole, on the pad and on the phone's keyboard", async () => {
     for (const phone of [false, true]) {
       const { result } = await renderHook(() => useHarness("$y𝑥$"));
