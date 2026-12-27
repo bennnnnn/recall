@@ -138,6 +138,8 @@ def test_a_one_sided_limit_reads_as_the_keypad_writes_it(typed, point, direction
         (r"$\lim_{x\to \frac{\pi}{2}^{-}}\tan(x)$", r"\infty"),
         (r"$\lim_{x\to \frac{\pi}{2}}\sin(x)$", "1"),
         (r"$\lim_{x\to {2\pi }^{-}}\cos(x)$", "1"),
+        (r"$\lim_{x\to {e}^{-}}\ln(x)$", "1"),
+        (r"$\lim_{x\to {2e}^{+}}\frac{x}{e}$", "2"),
         (r"$\lim_{x\to {\frac{1}{2}}^{+}}\frac{1}{x}$", "2"),
         (r"$\lim_{x\to -\frac{1}{2}}\frac{1}{x}$", "-2"),
         (r"$\lim_{x\to {-2}^{-}}\frac{1}{x}$", r"- \frac{1}{2}"),
@@ -162,4 +164,28 @@ def test_a_point_with_a_letter_or_no_expression_is_not_read(typed: str) -> None:
 def test_a_model_reading_that_lost_the_side_is_not_the_users() -> None:
     lost = MathIntent(kind="limit", expr="tan(x)", variable="x", limit_point="pi/2")
     assert not _model_intent_is_users(r"$\lim_{x\to {\frac{\pi }{2}}^{-}}\tan(x)$", lost)
-    assert not _model_intent_is_users("limit of tan(x) as x goes to pi/2 from the left", lost)
+    for asked in (
+        "limit of tan(x) as x goes to pi/2 from the left",
+        "Find the left-hand limit of tan(x) as x approaches pi/2",
+        "Find the right hand limit of tan(x) as x approaches pi/2",
+        "Find the one-sided limit of tan(x) as x approaches pi/2",
+    ):
+        assert not _model_intent_is_users(asked, lost)
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [
+        (r"$\int_{0}^{1}x\,dt$", "x"),
+        (r"$\int_{0}^{1}t\,dt$", r"\frac{1}{2}"),
+        (r"$\int_{0}^{1}x\,dy$", "x"),
+        (r"$\int_{0}^{1}x y\,dy$", r"\frac{x}{2}"),
+        (r"$\int_{0}^{\pi}\sin(x)\,dx$", "2"),
+        (r"$\int_{0}^{2}3\,dt$", "6"),
+    ],
+)
+def test_a_bounded_integral_keeps_its_differential(typed: str, answer: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.canonical_answer == answer

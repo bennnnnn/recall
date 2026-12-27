@@ -55,3 +55,11 @@ it.each<[string, number]>([["deg", 8 * Math.PI / 180], ["rad", 8]])("sin of 2³,
 it.each(MATH_KEYBOARD_SYMBOLS.map((s) => s.id))("%s after 2³ marks the whole of it", (id) => {
   expect(press("$2^{3}$", id)).not.toMatch(/2\^\{3\}(?:\^|!|\\%|\\mathrm\{rad\})/);
 });
+
+// Powers typed or pasted without their boxes.
+it.each<[string, string, number]>([
+  ["2^10", "inverse", 1 / 1024], ["2^-1", "sq", 0.25], ["2^.5", "sq", 2], ["4^1.5", "inverse", 1 / 8], ["2^2", "cube", 64],
+])("%s, %s", (typed, id, expected) => {
+  const draft = press(`$${typed}$`, id);
+  expect({ draft, value: Number(shown(draft).toPrecision(3)) }).toEqual({ draft, value: Number(expected.toPrecision(3)) });
+});

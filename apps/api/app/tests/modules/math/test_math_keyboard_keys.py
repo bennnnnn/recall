@@ -73,7 +73,10 @@ async def test_inverse_and_hyperbolic_keys_certify_the_right_derivative(
     ("typed", "plain"),
     [
         (r"$\int x^{2}\,dx$", "integrate x^2 dx"),
-        (r"evaluate $\int_{0}^{1}x^{2}\,dx$", "evaluate integrate x^2 from 0 to 1"),
+        (
+            r"evaluate $\int_{0}^{1}x^{2}\,dx$",
+            "evaluate integrate x^2 from 0 to 1 with respect to x",
+        ),
         (r"$\frac{d}{dx}x^{3}$", "d/dx x^3"),
         (r"$\frac{d^{2}}{dx^{2}}x^{3}$", "second derivative of x^3"),
         (r"$\binom{5}{2}$", "C(5,2)"),

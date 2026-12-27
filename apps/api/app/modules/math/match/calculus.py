@@ -303,7 +303,7 @@ _LIMIT_SUBSCRIPT = re.compile(r"\s*([A-Za-z])\s*(?:\\to(?![A-Za-z])|->|→)(.*)"
 _LIMIT_SIDE = re.compile(r"\^\s*(?:\{\s*([+-])\s*\}|([+-]))$")
 # A number the solver reads, in LaTeX: ``\\frac{\\pi}{2}``, ``2\\pi``, ``-\\sqrt{2}``.
 _CONSTANT_POINT = re.compile(
-    r"(?=.*[\d}iπ]$)(?:[\d\s+\-*/.(){}π]|\\pi(?![A-Za-z])|\\[dt]?frac(?![A-Za-z])|\\sqrt(?![A-Za-z]))+"
+    r"(?=.*[\d}ieπ]$)(?:e(?![A-Za-z])|[\d\s+\-*/.(){}π]|\\pi(?![A-Za-z])|\\[dt]?frac(?![A-Za-z])|\\sqrt(?![A-Za-z]))+"
 )
 
 

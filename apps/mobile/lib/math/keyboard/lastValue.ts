@@ -31,6 +31,8 @@ const RADIANS = /\\mathrm\{rad\}/y;
 
 const SPACE = /\s+|\\[,;:! ]|\\q?quad(?![A-Za-z])/y;
 const NUMBER = /\d+(?:\.\d*)?|\.\d*/y;
+/** `2^10`, `2^-1`: a power typed without its box. */
+const BARE_POWER = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)/y;
 const COMMAND = /\\[A-Za-z]+/y;
 const OPENS = /(?:\\left\s*)?(?:[([{]|\\\{)|\\left\s*\||\\l(?:floor|ceil)(?![A-Za-z])/y;
 const CLOSES = /(?:\\right\s*)?(?:[)\]}]|\\\})|\\right\s*\||\\r(?:floor|ceil)(?![A-Za-z])/y;
@@ -131,7 +133,7 @@ class RowReader {
     const power = this.src[this.pos] === "^";
     this.pos += 1;
     const from = this.pos;
-    this.box();
+    if (!power || !this.take(BARE_POWER)) this.box();
     const side = /^\{[+-]\}$/.test(this.src.slice(from, this.pos));
     const powered = power && !side;
     return last && { start: last.start, marked: last.marked || powered, powered };
@@ -162,7 +164,7 @@ class RowReader {
     while (this.src[this.pos] === "^" || this.src[this.pos] === "_") {
       powered ||= this.src[this.pos] === "^";
       this.pos += 1;
-      this.box();
+      if (!this.take(BARE_POWER)) this.box();
     }
     return powered;
   }

@@ -499,7 +499,8 @@ async def _llm_extract_preserving(user_content: str, settings: Settings) -> Math
 
 # ``\\lim_{x\\to 0^{+}}``, "from the left": a limit from one side.
 _ONE_SIDED = re.compile(
-    r"\^\s*(?:\{\s*[+-]\s*\}|[+-](?![\w(\\]))|[⁺⁻](?![\d¹²³⁰⁴-⁹])|\bfrom\s+(?:the\s+)?(?:left|right|below|above)\b",
+    r"\^\s*(?:\{\s*[+-]\s*\}|[+-](?![\w(\\]))|[⁺⁻](?![\d¹²³⁰⁴-⁹])|\bfrom\s+(?:the\s+)?(?:left|right|below|above)\b"
+    r"|\b(?:left|right)[-\s]?hand(?:ed)?\b|\bone[-\s]sided\b",
     re.IGNORECASE,
 )
 
