@@ -6,6 +6,7 @@ import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
 import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
+import { heldKeys } from "@/lib/math/keyboard/holds";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { appendConverterDigit, CONVERTER_DEFAULT_DIGITS } from "@/features/chat/model/unitConverter";
 
@@ -57,12 +58,12 @@ function paint(element: ReactElement) {
   return root.container.toJSON();
 }
 
-function pressTestId(testID: string) {
+function pressTestId(testID: string, handler: "onPress" | "onLongPress" = "onPress") {
   const matches = root.container.queryAll((node) => node.props.testID === testID);
   if (matches.length === 0) throw new Error(`missing ${testID}`);
   let fiber = matches[0]!.unstable_fiber;
   while (fiber) {
-    const onPress = fiber.memoizedProps?.onPress as ((event?: object) => void) | undefined;
+    const onPress = fiber.memoizedProps?.[handler] as ((event?: object) => void) | undefined;
     if (typeof onPress === "function") {
       act(() => {
         onPress({ nativeEvent: {} });
@@ -258,6 +259,12 @@ describe("math keyboard keys", () => {
         pressTestId(`math-key-${spec.id}`);
         ids.add(spec.id);
         seen.add(spec.id);
+        for (const choice of heldKeys(group, spec.id)) {
+          pressTestId(`math-key-${spec.id}`, "onLongPress");
+          pressTestId(`math-choice-${choice.id}`);
+          expect(inserted.at(-1)).toBe(choice.id);
+          seen.add(choice.id);
+        }
       }
       pressTestId("math-key-backspace");
       pressTestId("math-key-left");

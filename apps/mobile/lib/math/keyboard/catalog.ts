@@ -53,7 +53,10 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "frac", label: "□/□", insert: "\\frac{}{}", group: "basics" }),
   key({ id: "sqrt", label: "√", insert: "\\sqrt{}", group: "basics" }),
   key({ id: "nroot", label: "^{n}√", insert: "\\sqrt[]{}", cursorOffset: 6, group: "basics" }),
+  key({ id: "cbrt", label: "^{3}√", insert: "\\sqrt[3]{}", group: "basics" }),
   key({ id: "sq", label: "x^{2}", insert: "x^{2}", group: "basics" }),
+  key({ id: "cube", label: "x^{3}", insert: "x^{3}", group: "basics" }),
+  key({ id: "inverse", label: "x^{−1}", insert: "x^{-1}", group: "basics" }),
   key({ id: "sup", label: "x^{n}", insert: "x^{}", group: "basics" }),
   key({ id: "sub", label: "x_{n}", insert: "x_{}", group: "basics" }),
   key({ id: "abs", label: "|x|", insert: "||", group: "basics" }),
@@ -143,6 +146,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "oint", label: "∮", insert: "\\oint ", group: "calc" }),
   key({ id: "dx", label: "dx", insert: "\\,dx", group: "calc" }),
   key({ id: "dy", label: "dy", insert: "\\,dy", group: "calc" }),
+  key({ id: "dt", label: "dt", insert: "\\,dt", group: "calc" }),
   key({ id: "der", label: "d/dx", insert: "\\frac{d}{dx}", group: "calc" }),
   key({ id: "der2", label: "d^{2}/dx^{2}", insert: "\\frac{d^{2}}{dx^{2}}", group: "calc" }),
   key({ id: "ddv", label: "d/d□", insert: "\\frac{d}{d{}}", group: "calc" }),
@@ -150,6 +154,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "prime", label: "f′", insert: "^{\\prime}", cursorOffset: 0, group: "calc" }),
   key({ id: "partial", label: "∂", insert: "\\partial ", group: "calc" }),
   key({ id: "partial-x", label: "∂/∂x", insert: "\\frac{\\partial}{\\partial x}", group: "calc" }),
+  key({ id: "partial-y", label: "∂/∂y", insert: "\\frac{\\partial}{\\partial y}", group: "calc" }),
   key({ id: "nabla", label: "∇", insert: "\\nabla ", group: "calc" }),
   key({ id: "vec", label: "vec", insert: "\\vec{}", group: "calc" }),
   key({ id: "cdot", label: "·", insert: "\\cdot ", group: "calc" }),
@@ -157,6 +162,8 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "sum", label: "∑", insert: "\\sum_{}^{}", group: "calc" }),
   key({ id: "prod", label: "∏", insert: "\\prod_{}^{}", group: "calc" }),
   key({ id: "lim", label: "lim", insert: "\\lim_{}", group: "calc" }),
+  key({ id: "lim-right", label: "lim^{+}", insert: "\\lim_{x\\to {}^{+}}", group: "calc" }),
+  key({ id: "lim-left", label: "lim^{−}", insert: "\\lim_{x\\to {}^{-}}", group: "calc" }),
   key({ id: "to", label: "→", insert: "\\to ", group: "calc" }),
   key({ id: "binom", label: "nCr", insert: "\\binom{}{}", group: "calc" }),
   key({ id: "perm", label: "nPr", insert: "P()", group: "calc" }),
@@ -212,7 +219,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "Omega", label: "Ω", insert: "\\Omega ", group: "greek" }),
 ];
 
-/** Digits, the decimal point, the comma and the variables x, y, z. */
+/** Digits, the decimal point, the comma and the letters. */
 export const MATH_PAD_KEYS: readonly MathKeyboardSymbol[] = [
   key({ id: "digit-1", label: "1", insert: "1", group: "pad" }),
   key({ id: "digit-2", label: "2", insert: "2", group: "pad" }),
@@ -229,6 +236,11 @@ export const MATH_PAD_KEYS: readonly MathKeyboardSymbol[] = [
   key({ id: "var-x", label: "x", insert: "x", group: "pad" }),
   key({ id: "var-y", label: "y", insert: "y", group: "pad" }),
   key({ id: "var-z", label: "z", insert: "z", group: "pad" }),
+  key({ id: "var-a", label: "a", insert: "a", group: "pad" }),
+  key({ id: "var-b", label: "b", insert: "b", group: "pad" }),
+  key({ id: "var-c", label: "c", insert: "c", group: "pad" }),
+  key({ id: "var-n", label: "n", insert: "n", group: "pad" }),
+  key({ id: "var-t", label: "t", insert: "t", group: "pad" }),
 ];
 
 /** Descriptive VoiceOver labels for math keyboard symbols (KB-005). */
@@ -236,6 +248,9 @@ export const SYMBOL_A11Y: Record<string, string> = {
   frac: "Fraction",
   sqrt: "Square root",
   nroot: "Nth root",
+  cbrt: "Cube root",
+  cube: "Cube",
+  inverse: "To the power of minus one",
   sup: "Superscript",
   sq: "Square",
   sub: "Subscript",
@@ -314,6 +329,10 @@ export const SYMBOL_A11Y: Record<string, string> = {
   ddv: "Derivative with respect to",
   "partial-x": "Partial with respect to x",
   dy: "Differential dy",
+  dt: "Differential dt",
+  "partial-y": "Partial with respect to y",
+  "lim-right": "Limit from the right",
+  "lim-left": "Limit from the left",
   ddt: "Derivative with respect to t",
   prime: "Prime",
   alpha: "Alpha",
@@ -349,6 +368,11 @@ export const SYMBOL_A11Y: Record<string, string> = {
   "var-x": "Variable x",
   "var-y": "Variable y",
   "var-z": "Variable z",
+  "var-a": "Variable a",
+  "var-b": "Variable b",
+  "var-c": "Variable c",
+  "var-n": "Variable n",
+  "var-t": "Variable t",
   equiv: "Identical to",
   ratio: "Ratio",
   floor: "Floor",
@@ -423,13 +447,12 @@ function factAttachInsert(
   return { insert: "n!", cursorOffset: 0, select: 1 };
 }
 
-/** x²: attach `^{2}` to an existing base, otherwise insert `x^{2}`. */
-function squareAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
-    return { insert: "^{2}", cursorOffset: 4 };
-  }
-  return { insert: "x^{2}", cursorOffset: 5 };
+/** x², x³, x⁻¹: attach the power to an existing base, otherwise insert it on `x`. */
+const POWER_KEYS: Readonly<Record<string, string>> = { sq: "^{2}", cube: "^{3}", inverse: "^{-1}" };
+
+function powerAttachInsert(text: string, start: number, power: string): { insert: string; cursorOffset: number } {
+  const insert = /[0-9a-zA-Z.)\]}|]/.test(lastNonSpaceChar(text, start)) ? power : `x${power}`;
+  return { insert, cursorOffset: insert.length };
 }
 
 /** xⁿ / xₙ: attach the script to an existing base, otherwise insert `x`. */
@@ -465,7 +488,8 @@ function resolveInsert(
   start: number,
   spec: MathKeyboardSymbol,
 ): { insert: string; cursorOffset: number; select?: number } {
-  if (spec.id === "sq") return squareAttachInsert(text, start);
+  const power = POWER_KEYS[spec.id];
+  if (power) return powerAttachInsert(text, start, power);
   if (spec.id === "sup") return scriptAttachInsert(text, start, "^");
   if (spec.id === "sub") return scriptAttachInsert(text, start, "_");
   if (spec.id === "fact") return factAttachInsert(text, start);
