@@ -66,7 +66,8 @@ __all__ = [
     "user_spend_reached",
 ]
 
-IMAGE_GEN_SPEND_USD = 0.03
+# FLUX 3 Image Klein: $0.009 a 1K picture, an edit too (billed 2026-12-26).
+IMAGE_GEN_SPEND_USD = 0.01
 # Tavily image search + one SSRF-safe fetch (cheaper than image-gen, still billed).
 IMAGE_SEARCH_SPEND_USD = 0.01
 # One Tavily web search: a basic search is one API credit, $0.008 at Tavily's
