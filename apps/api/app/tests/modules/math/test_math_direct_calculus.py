@@ -27,7 +27,7 @@ _CASES = [
     ("Find the limit of sin(x)/x as x approaches 0", "1"),
     (
         "Find the Taylor series of exp(x) at 1 order 2",
-        r"\frac{e \left(x - 1\right)^{2}}{2} + e \left(x - 1\right) + e",
+        r"e + e \left(x - 1\right) + \frac{e \left(x - 1\right)^{2}}{2}",
     ),
     ("Find the Maclaurin series of sin(x) order 3", r"x - \frac{x^{3}}{6}"),
 ]

@@ -20,7 +20,6 @@ from app.modules.math.match.dimensions import (
     geometry_dim_context,
     has_draw_shape,
     measure_after,
-    number_after,
     two_numbers_after,
 )
 from app.modules.math.match.discrete import (
@@ -79,7 +78,6 @@ __all__ = [
     "looks_like_math_expr",
     "matrix_signal",
     "measure_after",
-    "number_after",
     "number_theory_signal",
     "parse_limit",
     "parse_series",

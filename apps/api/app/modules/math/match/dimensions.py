@@ -187,15 +187,6 @@ def first_dim_triple(text: str) -> tuple[float, float, float, str] | None:
     return None
 
 
-def number_after(text: str, label: str) -> float | None:
-    lower = text.lower()
-    idx = lower.find(label)
-    if idx == -1:
-        return None
-    m = DECIMAL_LITERAL.search(text, idx + len(label))
-    return float(m.group(0)) if m else None
-
-
 # Between a measure's name and its number only these may stand: "radius of 3", "the
 # height of the cylinder is 10", "the radius of its base is 3 cm", "side length 5",
 # "radius r = 3". "height is twice its radius of 3" names no height.

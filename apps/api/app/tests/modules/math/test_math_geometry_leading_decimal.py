@@ -9,25 +9,6 @@ from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import build_math_augmentation
 
 
-@pytest.mark.parametrize(
-    "text,expected",
-    [
-        ("radius .5", 0.5),
-        ("radius -.5", -0.5),
-        ("radius +.5", 0.5),
-        ("radius 0.5", 0.5),
-        ("radius -0.5", -0.5),
-        ("radius 5", 5.0),
-        ("radius 5.25", 5.25),
-        ("radius=.5 cm", 0.5),
-        ("radius is .5 m", 0.5),
-        ("radius .05", 0.05),
-    ],
-)
-def test_number_after_preserves_decimal_value_and_sign(text: str, expected: float) -> None:
-    assert mtm.number_after(text, "radius") == expected
-
-
 def test_shared_multi_number_scan_preserves_leading_decimals() -> None:
     assert mtm.two_numbers_after("legs .3 and .4", "legs") == (0.3, 0.4)
     assert mtm.two_numbers_after("values -.3 and .4", "values") == (-0.3, 0.4)

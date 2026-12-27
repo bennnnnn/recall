@@ -106,6 +106,12 @@ def everyday_cue(cleaned: str, lower: str) -> bool:
     return asked_conversion(cleaned) is not None
 
 
+def asks_for_a_series(lower: str) -> bool:
+    """A Taylor or Maclaurin series, or the polynomial it stops at."""
+    named = "series" in lower or "polynomial" in lower
+    return "taylor of " in lower or "maclaurin" in lower or ("taylor" in lower and named)
+
+
 def sequence_cue(cleaned: str, lower: str) -> bool:
     """A sequence's nth term, a sum of the first terms, or an infinite or Taylor series."""
     if has_digit(cleaned) and _has_ordinal_term_cue(lower):
@@ -116,9 +122,7 @@ def sequence_cue(cleaned: str, lower: str) -> bool:
         return True
     if ("infinity" in lower or "infinite" in lower) and ("sum" in lower or "series" in lower):
         return True
-    return (
-        "taylor of " in lower or "maclaurin" in lower or ("taylor" in lower and "series" in lower)
-    )
+    return asks_for_a_series(lower)
 
 
 def identity_cue(cleaned: str, lower: str) -> bool:
