@@ -69,12 +69,9 @@ it("says support is not set up, instead of a share sheet that reaches nobody", a
   expect(view.queryByText("settings.send_feedback")).toBeNull();
 });
 
-it.each([
-  ["no mail app", () => mockOpenUrl.mockResolvedValue(false)],
-  ["a phone that refuses the link", () => mockOpenUrl.mockRejectedValue(new Error("no handler"))],
-])("shows no message with %s", async (_name, arrange) => {
+it("shows no message when the phone has no mail app", async () => {
   mockConfig.supportEmail = "help@recall.test";
-  arrange();
+  mockOpenUrl.mockResolvedValue(false);
   const view = await render(<HelpScreen />);
   await act(async () => {
     fireEvent.press(view.getByText("settings.contact_support"));

@@ -37,7 +37,7 @@ export default function HelpScreen() {
     const subject = `${t("settings.contact_support_subject")}: ${title}`;
     const body = reportBody(title);
     const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    void openAllowedUrl(mailto).catch(() => false);
+    void openAllowedUrl(mailto);
   };
 
   const supportEmail = config.supportEmail;
