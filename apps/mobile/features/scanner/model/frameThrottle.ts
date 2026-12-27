@@ -10,7 +10,7 @@ export const LIVE_READ_INTERVAL_MS = 150;
 
 /**
  * Slower once nothing changes: the read a student holds still on (the shot is taken, or on
- * the Other tab waits for the shutter), and a frame with no text in it (the scanner put down
+ * the General tab waits for the shutter), and a frame with no text in it (the scanner put down
  * or pointed away). Text that appears or changes reads at `LIVE_READ_INTERVAL_MS` again at
  * the next read (at `LOW_POWER_READ_INTERVAL_MS` while the phone saves power).
  */

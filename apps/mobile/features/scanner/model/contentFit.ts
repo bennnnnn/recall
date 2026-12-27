@@ -1,7 +1,7 @@
 /**
  * Where a scan's problem is in its still, from the text lines ML Kit finds there
  * (`readTextLines`). The crop screen moves its frame there; the student can still move it
- * before Solve, and nothing is cut until then.
+ * before Send, and nothing is cut until then.
  */
 
 /** A box in an image, as ratios of its width and height (0..1). */

@@ -156,7 +156,7 @@ export interface ChatScreenSheetsProps {
   onCloseMathScanner: () => void;
   /**
    * The scanner's cropped photo and its tab's subject: sent at once with the tab's caption, read
-   * and solved in the turn; on Other only attached to the composer, nothing sent.
+   * and solved in the turn; on General only attached to the composer, nothing sent.
    */
   onMathScanCaptured: (pending: PendingAttachment, subject: ScannerSubject) => void;
   upgradeVisible: boolean;

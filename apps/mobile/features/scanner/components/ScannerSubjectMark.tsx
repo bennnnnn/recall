@@ -57,7 +57,7 @@ export function ShutterSubjectDisc({ subject }: { subject: ScannerSubject }) {
 
 type MarkProps = { subject: ScannerSubject; size: number; primary: string; ink: string };
 
-/** A subject's line drawing: Σ for maths, an atom, a flask, and a page for Other. */
+/** A subject's line drawing: Σ for maths, an atom, a flask, and a page for General. */
 function SubjectMark({ subject, size, primary, ink }: MarkProps) {
   if (subject === "other") {
     return (
