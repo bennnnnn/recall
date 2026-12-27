@@ -229,10 +229,15 @@ def _bare_formula(text: str) -> list[str]:
 _VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
 
 
+_SAID_FACTORIAL = re.compile(r"\d\s+factorial\b|\bfactorial\s+of\s+\d", re.IGNORECASE)
+
+
 def _factorial_dropped(text: str, intent: MathIntent) -> bool:
     """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
     if "!" in f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}":
         return False
+    if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
+        return True  # "50% of 5 factorial" was 2.5
     return any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text)))
 
 
