@@ -55,10 +55,18 @@ _ARITHMETIC = re.compile(
     r"\b(?:plus|minus|twice|thrice|doubled?|tripled?|trebled?|halved?|squared?|cubed?"
     r"|roots?|reciprocal|percent|multipl(?:y|ied)|divided?|add(?:ed)?|subtract(?:ed)?|increased?"
     r"|decreased?|raised?|difference|product|ratio|quotient|(?:negative|opposite)\s+of"
-    r"|(?:more|less|greater|fewer)\s+than|(?:in|by)\s+half)\b"
+    r"|(?:more|less|greater|fewer)\s+than|(?:in|by)\s+half|powers?|exponent|modulo|mod|remainder|deduct(?:ed)?|take\s+away"
+    r"|(?:third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?\s+of|inverse|absolute"
+    r"|(?:arc)?(?:sin|cos|tan)|sine|cosine|tangent|log|ln|logarithm|exp|factorial|floor|ceiling)\b"
     rf"|\bhalf\s+(?:of\s+)?(?:the\s+)?(?:\w+\s+)?[({{$]*{_HOLE}"
     rf"|(?:[\d)$}}{_HOLE}]|\b(?:two|three|four|five|six|seven|eight|nine|ten))\s*times\b"
     rf"|\btimes\s+(?:the\s+)?(?:\w+\s+)?[\d({{$\\{_HOLE}]",
+    re.IGNORECASE,
+)
+# "Explain why we divide by the number of values" asks for words, not for a step.
+_EXPLAIN = re.compile(
+    rf"\b(?:explain(?:ing)?|show(?:ing)?|describe|say|tell)\s+(?:me\s+)?(?:why|how|what|when)\b"
+    rf"[^.\n?!{_HOLE}]*(?=[.\n?!]|$)",
     re.IGNORECASE,
 )
 # In a sentence of its own: "Then double it."
@@ -110,6 +118,8 @@ _VALUE_OR_SIGN = re.compile(
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    if any(_CHANGED_DATA.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
+        return True  # "the mean (of the squared values) of"
     message = _GLOSS.sub(r"\1", message)
     if _OF_ANOTHER.search(message):
         return True
@@ -125,7 +135,8 @@ def call_has_company(message: str) -> bool:
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         left += text[at:start] + _HOLE
         at = end
-    left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _GROUPED.sub(r"\1", left + text[at:])))
+    left = _EXPLAIN.sub("", left + text[at:])
+    left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _GROUPED.sub(r"\1", left)))
     if any(
         _HOLE in formula and _ONLY_CALLS.fullmatch(formula) is None
         for formula in _SPAN.findall(left)
