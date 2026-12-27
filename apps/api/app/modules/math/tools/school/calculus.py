@@ -77,8 +77,10 @@ _SERIES_CLAUSE = re.compile(
     re.IGNORECASE,
 )
 _COURTESY = re.compile(
-    r"[\s,]+(?:please|for me|thanks|thank you|step by step|with steps"
-    r"|and show (?:the |your )?(?:steps|work(?:ing)?))\Z",
+    r"(?:[\s,.?!]+(?:please|pls|plz|for me|thanks|thank you|step[\s-]by[\s-]step|in detail"
+    r"|with (?:the |all (?:the )?)?(?:steps|working|work|explanations?)"
+    r"|(?:and )?(?:show|give)(?: me)?(?: all)?(?: the| your)? (?:steps|working|work)"
+    r"|and explain(?: it| how| why)?))++\Z",
     re.IGNORECASE,
 )
 _CLAUSE_STARTS = re.compile(
@@ -96,7 +98,7 @@ def _nth(written: str) -> int:
 # What may stand before the name, once its order and its number of terms are taken out.
 _ASKS_FOR_IT = re.compile(
     r"(?:[\s,:.]|(?:find|what(?:['\u2019]?s)?|could|would|is|are|the|an?|write|out|down|give|me|state|determine|obtain|compute"
-    r"|calculate|show|derive|work|expand|first|up|to|of|for|please|can|you|i|need|taylor|maclaurin"
+    r"|calculate|show|help|u|derive|work|expand|first|up|to|of|for|please|can|you|i|need|taylor|maclaurin"
     r"|power|series|polynomial|expansion)\b)*+",
     re.IGNORECASE,
 )
