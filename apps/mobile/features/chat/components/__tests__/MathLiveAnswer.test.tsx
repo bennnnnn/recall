@@ -270,4 +270,15 @@ describe("an unfinished draft", () => {
     await pass(500);
     expect(queryByTestId("math-live-unfinished")).toBeNull();
   });
+
+  it("waits again at each key typed into a box while another is empty", async () => {
+    const { getByTestId, queryByTestId, rerender } = await render(<MathLiveAnswer input="$\\frac{}{}$" isOffline />);
+    for (const top of ["1", "12", "123"]) {
+      await pass(300);
+      await rerender(<MathLiveAnswer input={`$\\frac{${top}}{}$`} isOffline />);
+      expect(queryByTestId("math-live-unfinished")).toBeNull();
+    }
+    await pass(700);
+    expect(getByTestId("math-live-unfinished", { includeHiddenElements: true })).toBeTruthy();
+  });
 });

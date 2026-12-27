@@ -29,8 +29,21 @@ const formula = (input: string): string | undefined => /^\s*\$([^$]+)\$\s*$/.exe
 /** What needs a value before it, so none may open a draft or follow another sign (`\times 3`, `4+\div 2`). */
 const JOINS = String.raw`(?:[*/=<>^]|\\(?:times|div|cdot|bmod|leq?|geq?|neq?)(?![A-Za-z]))`;
 const NOTHING_BEFORE = new RegExp(String.raw`(?:^|[(\[{+\-*/]|\\(?:times|div|cdot|pm|mp|bmod)(?![A-Za-z]))\s*${JOINS}`);
-/** `(4+)`, `\frac{4-}{2}`; the `0^{+}` of a one-sided limit is whole. */
-const NOTHING_AFTER = /(?:[*/]|\\(?:times|div|cdot|pm|mp|bmod))\s*[)\]}]|[+\-]\s*[)\]]|(?<!\^\{)[+\-]\s*\}/;
+/** Signs that need something after them, at a draft's end (`x\in`) or before a box or bracket closes (`(4+)`, `2^{-}`, `x\to }`). */
+const SIGN_WORDS = String.raw`\\(?:times|div|cdot|pm|mp|bmod|to|leq?|geq?|neq?|approx|equiv|cong|sim|in|notin|subseteq|subset|cup|cap|Rightarrow|Leftrightarrow)`;
+const NOTHING_AFTER = new RegExp(String.raw`(?:[+\-*/^_,<>=:]|${SIGN_WORDS})\s*[)\]}]|(?::|${SIGN_WORDS})\s*$`);
+const BOX = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+/** ∫, lim, ∑, ∏ or d/dx with nothing to work on. */
+const NOTHING_UNDER = new RegExp(
+  String.raw`(?:\\(?:i{1,3}nt|oint|lim|sum|prod)(?:\s*[_^]${BOX})*|` +
+    String.raw`\\frac\{(?:d|\\partial)\s*(?:\^${BOX})?\}\{(?:d|\\partial)\s*(?:[A-Za-z]|\{[A-Za-z]\})(?:\^${BOX})?\})\s*$`,
+);
+/** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
+const LIMIT_SIDE = /(\\to(?:[^{}^]|\{(?:[^{}]|\{[^{}]*\})*\})*)\^\{\s*[+\-]\s*\}/g;
+
+/** Floor, ceiling and set braces as plain brackets, so one check reads them all; `\right.` closes a brace with no mark. */
+const plainBrackets = (math: string) =>
+  math.replace(/\\(?:lfloor|lceil)(?![A-Za-z])|\\\{/g, "(").replace(/\\(?:rfloor|rceil)(?![A-Za-z])|\\\}|\\right\s*\./g, ")");
 
 /** As many brackets close as open, and none before it opens (`[0,1)` counts as one pair). */
 function bracketsClose(math: string): boolean {
@@ -51,9 +64,10 @@ export function isUnfinished(input: string): boolean {
   const written = formula(input);
   if (!written) return false;
   // `3+4=` asks for its value.
-  const math = written.replace(/([^=<>\s])\s*=$/, "$1");
+  const math = plainBrackets(written).replace(/([^=<>\s])\s*=$/, "$1");
   return (
-    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) || NOTHING_AFTER.test(math) ||
+    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) ||
+    NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || NOTHING_UNDER.test(math) ||
     !bracketsClose(math) || !barsClose(math)
   );
 }
