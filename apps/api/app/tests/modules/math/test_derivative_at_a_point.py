@@ -38,6 +38,10 @@ def test_a_derivative_at_a_point_is_its_value_there(text: str, answer: str | Non
         "((d)/(dx))x^2",
         "((d^(2))/(dx^(2)))x^3",
         "3((d)/(dx))x^2",
+        "Dy/dx",
+        "D/dx x^3",
+        "(d^2y)/(dx^2)",
+        "((d^2y)/(dx^2))",
         "d÷dx x^2",
         "d∕dx x^2",
         "d⁄dx x^2",
@@ -53,12 +57,15 @@ def test_a_derivative_is_never_read_as_letters(written: str) -> None:
     [
         (r"$\frac{d}{dx}x^{2}=12$", "x = 6"),
         (r"Solve $\frac{d}{dx}(x^{3})=12$", r"x = -2 \text{ or } x = 2"),
+        ("Dy/dx = 2x", None),
+        ("Dy/dx = x/y", None),
+        ("solve (d^2y)/(dx^2) = 6", None),
         ("d÷dx x² at x = 2", "4"),
         ("d∕dx x² at x = 2", "4"),
         ("d⁄dx x² at x = 2", "4"),
     ],
 )
-def test_a_keyboard_derivative_gets_no_wrong_answer(text: str, right: str) -> None:
+def test_a_keyboard_derivative_gets_no_wrong_answer(text: str, right: str | None) -> None:
     """Review of #3267: the keyboard's form was still solved as letters, x = 12 and 8."""
     intent = extract_math_intent(text)
     block = intent and verified_block(intent, get_settings())
@@ -71,3 +78,5 @@ def test_a_letter_d_is_still_a_letter() -> None:
     assert str(parse_expression("d/(2x)", ["d", "x"])) == "d/(2*x)"
     assert str(parse_expression("d/(dx+1)", ["d", "x"])) == "d/(d*x + 1)"
     assert str(parse_expression("d/(d(x+1))", ["d", "x"])) == "1/(x + 1)"
+    assert str(parse_expression(r"\frac{d}{dx+1}", ["d", "x"])) == "d/(d*x + 1)"
+    assert str(parse_expression("(a+d)/(dx)", ["a", "d", "x"])) == "(a + d)/(d*x)"
