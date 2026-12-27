@@ -58,7 +58,7 @@ describe("a held key", () => {
       for (const pageX of [left + 10, left + width - 10]) touch.onTouchMove({ nativeEvent: { pageX, pageY: top + 20 } });
       touch.onTouchEnd({ nativeEvent: {} });
     });
-    expect(inserted).toEqual(["approx"]);
+    expect(inserted).toEqual(["system-3"]);
     expect(screen.queryByTestId("math-key-choices")).toBeNull();
   });
 
