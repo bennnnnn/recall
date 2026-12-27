@@ -3,7 +3,7 @@
 Two maths jobs asked ``"gpt-6-luna"`` by name, a model the user picks, so retiring it
 would have broken word problems at runtime, and the lane test never saw them. Chat's
 settings reader kept its own list of five model ids ("switch to GLM" found nothing) and
-the settings card its own labels, unlike Settings → Models. Now a job asks its lane
+the settings card its own labels. Now a job asks its lane
 (``ROUTING.word_problems``), and the reader and the card read the catalog.
 """
 

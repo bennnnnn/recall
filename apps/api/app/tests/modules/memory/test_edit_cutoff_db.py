@@ -22,7 +22,7 @@ from app.modules.memory import extraction_workflow
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.extract_backlog import expand_memory_extract_transcript
 from app.repositories import users as users_repo
-from app.tests.fakes import isolated_settings, redis_mock
+from app.tests.fakes import redis_mock
 
 _T0 = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
 
@@ -141,12 +141,11 @@ async def test_a_forgets_cutoff_never_moves_a_later_edit_back(db_session):
 async def test_what_was_said_while_memory_was_off_is_not_read_once_it_is_on(db_session):
     """Off means no learning: the lines wait past the cursor, and turning memory on read them."""
     user, chat, _rows = await _chat_with_lines(db_session, ["I'm moving to Oslo"])
-    settings = isolated_settings()
     edited = _T0 - timedelta(days=1)
     await memories_repo.note_manual_edit(db_session, user.id, at=edited)
-    off = await lifecycle.update_account(db_session, user, settings, {"memory_enabled": False})
+    off = await lifecycle.update_account(db_session, user, {"memory_enabled": False})
     assert off.memory_on_since is None and learned_after(off) == edited
-    on = await lifecycle.update_account(db_session, off, settings, {"memory_enabled": True})
+    on = await lifecycle.update_account(db_session, off, {"memory_enabled": True})
     with patch(
         "app.modules.memory.extract_backlog.get_redis_client",
         MagicMock(return_value=redis_mock(get=None)),
@@ -163,9 +162,7 @@ async def test_what_was_said_while_memory_was_off_is_not_read_once_it_is_on(db_s
     assert on.memory_edited_at == edited
     # Already on: another change moves no stamp.
     before = on.memory_on_since
-    again = await lifecycle.update_account(
-        db_session, on, settings, {"memory_enabled": True, "job": "Baker"}
-    )
+    again = await lifecycle.update_account(db_session, on, {"memory_enabled": True, "job": "Baker"})
     assert again.memory_on_since == before
 
 
@@ -173,8 +170,7 @@ async def test_what_was_said_while_memory_was_off_is_not_read_once_it_is_on(db_s
 async def test_a_message_saved_while_the_switch_waits_on_a_photo_is_not_learned(db_session):
     """One change turns memory on and sets a photo: memory is still off while it is claimed."""
     user, _chat, rows = await _chat_with_lines(db_session, ["I'm moving to Oslo"])
-    settings = isolated_settings()
-    off = await lifecycle.update_account(db_session, user, settings, {"memory_enabled": False})
+    off = await lifecycle.update_account(db_session, user, {"memory_enabled": False})
 
     async def claimed(*_args: object) -> bool:
         await asyncio.sleep(0.05)
@@ -186,7 +182,6 @@ async def test_a_message_saved_while_the_switch_waits_on_a_photo_is_not_learned(
         on = await lifecycle.update_account(
             db_session,
             off,
-            settings,
             {"memory_enabled": True, "avatar_url": f"/attachments/{uuid4()}/file"},
         )
     await db_session.refresh(rows[0])
@@ -198,8 +193,7 @@ async def test_a_second_switch_on_that_waited_moves_no_stamp(db_session):
     """Both changes found memory off; the other turned it on while this one waited on its
     photo. What was said in between was said with memory on (review of #3220)."""
     user, _chat, _rows = await _chat_with_lines(db_session, ["hello"])
-    settings = isolated_settings()
-    off = await lifecycle.update_account(db_session, user, settings, {"memory_enabled": False})
+    off = await lifecycle.update_account(db_session, user, {"memory_enabled": False})
 
     async def claimed(*_args: object) -> bool:
         await db_session.execute(
@@ -214,7 +208,6 @@ async def test_a_second_switch_on_that_waited_moves_no_stamp(db_session):
         on = await lifecycle.update_account(
             db_session,
             off,
-            settings,
             {"memory_enabled": True, "avatar_url": f"/attachments/{uuid4()}/file"},
         )
     assert on.memory_enabled and on.memory_on_since == _T0

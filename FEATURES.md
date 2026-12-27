@@ -982,16 +982,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   The word rules (`model_routing/route.py`)
   decide only when the read gives no answer in time, and each turn's trace says which
   (`decision.decided_by`). Measured on the 100-chat check-up of 2026-11-10.
-- ✅ **Manual switching** — model selection lives in Settings → Models (settings-only by
-  design; the composer picker was removed to keep the composer single-purpose). Respected
-  per chat turn. With Auto off, every message goes to one model: the one switched on most
-  recently (the switches alone show it; no "Messages use" row).
+- ✅ **No model choice** — nobody picks a model (owner, 2026-12-27; Settings → Models and the
+  composer picker are gone). Every account is on Auto over every model its plan includes; model
+  switches an account saved before are read by nothing.
 - ✅ **Chat settings from natural language** — small allowlist, confirm-then-write
-  (a card the user taps): model (Flash / Pro / Auto),
-  tone (funny / professional / casual / soft), app language, and appearance
-  (light / dark / system — applied on-device). Respects `enabled_models` + plan.
-  No open settings tool.
-- ✅ **Auto routing** — an **Auto** option (Settings → Models) picks a lane per message. The
+  (a card the user taps): tone (funny / professional / casual / soft), app language, and appearance
+  (light / dark / system — applied on-device). No open settings tool.
+- ✅ **Auto routing** — Auto picks a lane per message. The
   turn's read decides it: Perplexity's Decider (`modules/chat/decision/decider_read.py`), with the
   Qwen text read beside it (`modules/chat/decision/turn_decision.py`), reads the subject and the effort as
   the turn loads, and catalog data maps them to the everyday, hard or maths lane
@@ -1004,7 +1001,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   key, base URL, and pricing per entry. All chat aliases route through **OpenRouter** via LiteLLM
   (`gateways/litellm_gateway.py`). Adding a model is a catalog entry + OpenRouter slug.
 - ✅ **Model availability** — `GET /models` reports each model's availability (key present)
-  and price; Settings → Models lists the available models (it shows no prices).
+  and price.
 - ✅ **Live latency/health** — a breaker per provider model (aliases on one model share it)
   over Redis rolling samples: every model a turn tried leaves one, blamed on the model that
   failed (partway through a reply too), with how fast its provider started. Timeouts, 5xx,
@@ -1332,10 +1329,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   unverified solve, a worked layout, a money card), whatever the read says: any other
   regenerate (the read calls it neither hard nor maths, physics or chemistry; with no read in
   time, the claims alone decide) runs on Claude Haiku 5.5 with thinking off, `ROUTING.regenerate_everyday`, on every plan, its first word in about a second
-  and a half (24.8 s on DeepSeek before); switched off or failing, or the writer of the reply
+  and a half (24.8 s on DeepSeek before); failing, or the writer of the reply
   being redone (it would be the same call again), the escalation stands
   (`chat/decision/regenerate_pace.py`, `choice.resolve_regenerate_quick`). A
-  model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
+  model the request names keeps the regenerate. The old `users.response_style` column is
   dropped (migration `0134`).
 - ✅ **Voice** — one voice, for Listen and live talk alike; what you pick is what you hear.
   It lists only the voices of the engine that reads replies in the app's language (Kokoro's for
@@ -1499,7 +1496,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   wordmark and 11px stat chips keep their one-off sizes.
 
 **UX decisions from the 2026-09 frontend audit (do not relitigate):**
-- Model selection is **settings-only** (Settings → Models); no composer model picker.
+- Nobody chooses a model: no Models page and no composer picker.
 - User-message copy stays **long-press only** (with a "Long press to copy"
   accessibility hint); no visible copy button on user bubbles.
 - Onboarding keeps a single CTA.

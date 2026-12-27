@@ -28,7 +28,6 @@ import { ChatGoneNotice } from "@/features/chat/components/ChatGoneNotice";
 import { ProWelcome } from "@/features/billing/components/ProWelcome";
 import { ActionFeedbackProvider } from "@/contexts/ActionFeedbackContext";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
-import { ModelsProvider } from "@/contexts/ModelsContext";
 import { NetworkProvider } from "@/contexts/NetworkContext";
 import { TodosProvider } from "@/features/todos/context/TodosContext";
 import { PushNotificationBootstrap } from "@/features/todos/components/PushNotificationBootstrap";
@@ -85,21 +84,19 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
     <ActionFeedbackProvider>
       <AuthProvider onRestored={markSessionRestored}>
         {fontsReady ? (
-          <ModelsProvider>
-            <TodosProvider>
-              <NavigationScope>
-                <NetworkProvider>
-                  <PushNotificationBootstrap />
-                  <OpenedDocumentBootstrap />
-                  <ChatGoneNotice />
-                  <AiConsentRedirect />
-                  <RootNavigator />
-                  <ProWelcome />
-                  <DialogHost />
-                </NetworkProvider>
-              </NavigationScope>
-            </TodosProvider>
-          </ModelsProvider>
+          <TodosProvider>
+            <NavigationScope>
+              <NetworkProvider>
+                <PushNotificationBootstrap />
+                <OpenedDocumentBootstrap />
+                <ChatGoneNotice />
+                <AiConsentRedirect />
+                <RootNavigator />
+                <ProWelcome />
+                <DialogHost />
+              </NetworkProvider>
+            </NavigationScope>
+          </TodosProvider>
         ) : null}
       </AuthProvider>
     </ActionFeedbackProvider>

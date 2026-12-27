@@ -2,7 +2,6 @@ import { UNAVAILABLE_CODE } from "@/lib/api/errorBody";
 
 type ChatErrorKind =
   | "quota"
-  | "model_unavailable"
   | "busy"
   | "send_rejected"
   | "attachment_rejected"
@@ -72,13 +71,10 @@ export function resolveChatError(options: {
   if (options.code === "busy") {
     return { kind: "busy", message: options.t("chat.busy") };
   }
-  if (options.code === "model_unavailable") {
-    return { kind: "model_unavailable", message: options.t("chat.model_unavailable") };
-  }
-  // A model the user's plan does not offer (modules/chat/model_routing/choice.py): its
-  // English named an internal alias in every language. The same way out: choose another.
-  if (options.code === "unknown_model") {
-    return { kind: "model_unavailable", message: options.t("chat.unknown_model") };
+  // No model answered, or the server refused the one asked for (modules/chat/model_routing/choice.py):
+  // its English named an internal alias. The user chooses no model, so the way out is to try again.
+  if (options.code === "model_unavailable" || options.code === "unknown_model") {
+    return { kind: "generic", message: options.t("chat.model_unavailable") };
   }
   // Recall's database or Redis is down (the socket's frame, a 503's body): its own words,
   // translated, where the server's English showed.

@@ -1,9 +1,8 @@
 import pytest
-from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.models import model_catalog
-from app.models.schemas import ChatCreate, UserUpdate
+from app.models.schemas import ChatCreate
 from app.services import model_health
 
 
@@ -176,16 +175,6 @@ def test_price_sort_key_unpriced_max_tier_still_sorts_last():
     ranked = sorted([unpriced_max, priced_fast], key=model_catalog.price_sort_key)
 
     assert [m.id for m in ranked] == ["priced-fast", "unpriced-max"]
-
-
-def test_user_update_rejects_unknown_default_model():
-    with pytest.raises(ValidationError, match="Unknown model alias"):
-        UserUpdate(default_model="fake-model")
-
-
-def test_user_update_accepts_model_mode():
-    update = UserUpdate(default_model="auto")
-    assert update.default_model == "auto"
 
 
 def test_chat_create_accepts_auto():
