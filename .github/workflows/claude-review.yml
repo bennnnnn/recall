@@ -33,6 +33,10 @@ name: Claude Review
 # missing data), splits a big change across subagents, and reports low findings, marked.
 # Measured on 8 pre-fix heads of 6 pull requests before the switch (PR #2556's body).
 #
+# 2026-12-27 (owner): each finding also gets a score from 0 to 10 for how likely a real user is
+# to meet it (the scale: AGENTS.md, "Score how likely each finding is"). Rounds on #3262 to #3268
+# kept finding equations nobody types; those scored 0-3 are now counted, not posted.
+#
 # Needs one repository secret: CLAUDE_CODE_OAUTH_TOKEN (your Claude plan; create it with
 # `claude setup-token`) or ANTHROPIC_API_KEY (billed per token). Until one is set, and on
 # Dependabot and fork pull requests (which get no secrets), the steps skip.
@@ -94,14 +98,14 @@ jobs:
             1. Read the PR with `gh pr view` and `gh pr diff`; `git show
                ${{ github.event.pull_request.base.sha }}:<path>` gives a file before the change.
                Read the CLAUDE.md files in the directories above the changed files, and
-               docs/ENGINEERING_STANDARDS.md.
+               docs/ENGINEERING_STANDARDS.md, and "Score how likely each finding is" in AGENTS.md.
 
             2. Split a big change. When the diff changes more than about 400 lines of code (tests,
                fixtures and docs not counted) or more than six code files, start one Task subagent
                per group of files that work together, two to four of them, all in one message and in
                the foreground (never run_in_background: the review ends when you first stop). Give
                each the diff command, its files and steps 3 to 6 of this list word for word, and ask
-               it to return its findings, each with the input that triggers it, and to post nothing.
+               it to return its findings, each with the input that triggers it and its score, and to post nothing.
                Do steps 3 to 6 yourself on what joins the groups: the callers, shared fixtures, docs
                and tests. Then check each finding a subagent returns against the code yourself
                before you keep it.
@@ -184,20 +188,27 @@ jobs:
                  paths that must agree and do not;
                - low: real but minor: dead code, a test that cannot fail or misses the change, a doc
                  sentence made false, a rare edge.
-            Report the low ones too, but at most eight: when you have more, keep first those a user or
+            Give each finding a score too, one whole number from 0 to 10 for how likely a real user is
+            to meet it, by the scale in AGENTS.md. The two are separate: a wrong checked answer to a
+            question nobody asks is high and 2/10. Post those scored 4 or more. Leave out those
+            scored 0 to 3 and only count them, except security, payments and lost or leaked data,
+            which are always posted.
+            Post the low ones too, but at most eight: when you have more, keep first those a user or
             the data would feel, then dead code and tests that cannot fail, then docs (CLAUDE.md
             first) and comments.
 
             Post each finding once with mcp__github_inline_comment__create_inline_comment
-            (confirmed: true), in at most five short lines, starting with its severity in brackets
-            ("[medium] ..."): the triggering input (or the exact code, test or sentence), what happens,
+            (confirmed: true), in at most five short lines, starting with its score and severity in brackets and
+            the reason for the score in a few words ("[8/10, medium] Common homework question: ..."):
+            the triggering input (or the exact code, test or sentence), what happens,
             what should happen, and the fix. Name code by its function or variable; do not paste or
             restate the code. Do not flag style, naming, wording, a test for code the pull request did
             not change, or anything lint, mypy or CI already catches.
 
             Steps 2 to 6 are your own working: keep them out of what you post. Finish with one
             `gh pr comment` that is exactly one line, "Claude review: N issues posted (high H,
-            medium M, low L)." or "Claude review: no issues found." A review that did not read and
+            medium M, low L), K left out as unlikely." or "Claude review: no issues found, K left out as
+            unlikely." A review that did not read and
             try every changed function and run every check in step 5 is not a review.
           claude_args: >-
             --model opus --effort high --max-turns 200

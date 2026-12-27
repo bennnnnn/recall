@@ -178,6 +178,7 @@ const IN_FLIGHT = [
   "features/speech/model/pronunciation.ts#backgroundStop",
   "features/speech/model/pronunciation.ts#cloudPlaybackFinish",
   "features/speech/model/pronunciation.ts#cloudPlayerCleanup",
+  "features/speech/model/pronunciation.ts#previewGeneration",
   "features/speech/model/pronunciation.ts#speakGeneration",
   "features/speech/model/pronunciation.ts#ttsAbort",
   "features/speech/model/pronunciation.ts#ttsStartLoggedFor",

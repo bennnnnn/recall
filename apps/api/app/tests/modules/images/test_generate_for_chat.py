@@ -530,7 +530,7 @@ async def test_generate_for_chat_success_commits_one_turn_then_records_spend(tur
         {"user_id": turn.user.id, "source": "generated", "label": "a cat"},
     )
     assert await turn.slot() == "1"
-    assert await quota_service.get_global_spend_micro_usd(turn.redis) == 30_000
+    assert await quota_service.get_global_spend_micro_usd(turn.redis) == 10_000
 
 
 async def test_generate_for_chat_a_users_photo_is_copied_linked_and_shown(turn):

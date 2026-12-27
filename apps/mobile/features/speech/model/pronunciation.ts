@@ -44,6 +44,8 @@ let cloudPlayerCleanup: (() => void) | null = null;
 let ttsAbort: AbortController | null = null;
 /** Bumped on every stop / new speak so in-flight work cannot start device TTS. */
 let speakGeneration = 0;
+/** The voice preview's own: it is the last thing said while this is `speakGeneration`. */
+let previewGeneration = -1;
 let ttsTapAt = 0;
 let ttsStartLoggedFor = -1;
 
@@ -519,9 +521,15 @@ export async function playVoicePreview(audioBase64: string, contentType: string)
   stopSpeaking();
   stopReadingInBackground();
   const generation = speakGeneration;
+  previewGeneration = generation;
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
   return playCloudBase64(audioBase64, contentType, generation);
+}
+
+/** Stop a voice preview, one still being made ready too; a reply read since is left alone. */
+export function stopVoicePreview(): void {
+  if (previewGeneration === speakGeneration) stopSpeaking();
 }
 
 /** Stop the reading and close its player: its Stop, the app going to the background, sign-out. */

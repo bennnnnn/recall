@@ -27,6 +27,7 @@ from app.modules.math.solve.written_names import (
     reject_unknown_names,
     reject_unwritten_symbols,
 )
+from app.modules.turn_reading.derivative_notation import LEIBNIZ
 from app.services.solving import SolveServiceError
 
 # A bare ``log`` is base 10 here, so a natural log has to print as ``\ln``.
@@ -184,6 +185,31 @@ _NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 _LISTED_NUMBERS = re.compile(rf"(?<![\w.*^/]){_NUMBER}\s+\.?\d|\d\s*\.\s*\.|/\s*\d+\s+\d+\s*/")
 
 
+# ``\\frac{d}{dx}``, ``\\frac{dy}{dx}``, ``\\frac{d^{2}}{dx^{2}}``; ``LEIBNIZ`` reads ``d/dx``.
+_DERIVATIVE_FRACTION = re.compile(
+    r"\\[dt]?frac\s*+\{\s*+d(?:\s*+\^\s*+(?:\{\s*+\w\s*+\}|\w))?\s*+[A-Za-z]?\s*+\}\s*+\{\s*+d\s*+[A-Za-z]"
+    r"(?:\s*+\^\s*+(?:\{\s*+\w\s*+\}|\w))?\s*+\}"
+)
+
+
+# ``d^2y`` is normalized to ``d**2*y``.
+_TIMES_PUT_IN = re.compile(r"(?<=\^\d)\*(?=[a-z])")
+_ATOM_IN_BRACKETS = re.compile(r"\(([\w\s^]*+)\)")
+
+
+def _writes_a_derivative(expr: str, normalized: str) -> bool:
+    """d/dx in any form a message writes it: typed, ``\\frac``, or the math keyboard's
+    ``((d)/(dx))`` and its ÷."""
+    # A phone capitalises a message's first letter: ``Dy/dx = 2x``.
+    expr, plain = expr.lower(), normalized.replace("**", "^").lower()
+    plain = _TIMES_PUT_IN.sub(" ", plain)
+    for _ in range(2):  # ``(dx^(2))``; the brackets of ``d/(dx+1)`` hold a sum and stay
+        plain = _ATOM_IN_BRACKETS.sub(r" \1 ", plain)
+    return any(LEIBNIZ.search(form) for form in (expr, plain)) or bool(
+        _DERIVATIVE_FRACTION.search(expr)
+    )
+
+
 def parse_expression(
     expr: str,
     variable_names: list[str] | None = None,
@@ -195,6 +221,9 @@ def parse_expression(
     if len(normalized) > get_settings().math_max_expr_length:
         raise SolveServiceError("Expression too long")
     _reject_unsafe_expr(normalized)
+    if _writes_a_derivative(expr, normalized):
+        # Read as letters its d cancels: ``d/dx x^2`` at 2 was certified 8.
+        raise SolveServiceError("A derivative is no expression")
     if _LISTED_NUMBERS.search(normalized):
         raise SolveServiceError("A list of numbers is no expression")
     local_dict = dict(_LOCALS)

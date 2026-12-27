@@ -69,26 +69,15 @@ it("says support is not set up, instead of a share sheet that reaches nobody", a
   expect(view.queryByText("settings.send_feedback")).toBeNull();
 });
 
-it("copies the address for any email app when no mail app opens", async () => {
+it("shows no message when the phone has no mail app", async () => {
   mockConfig.supportEmail = "help@recall.test";
   mockOpenUrl.mockResolvedValue(false);
   const view = await render(<HelpScreen />);
   await act(async () => {
     fireEvent.press(view.getByText("settings.contact_support"));
   });
-  expect(mockSetString).toHaveBeenCalledWith("help@recall.test");
-  expect(mockReportWarning).toHaveBeenCalledWith(null, "settings.mail_copied");
-  expect(mockReportError).not.toHaveBeenCalled();
-});
-
-it("says it could not open mail when the copy fails too", async () => {
-  mockConfig.supportEmail = "help@recall.test";
-  mockOpenUrl.mockResolvedValue(false);
-  mockSetString.mockRejectedValueOnce(new Error("denied"));
-  const view = await render(<HelpScreen />);
-  await act(async () => {
-    fireEvent.press(view.getByText("settings.contact_support"));
-  });
-  expect(mockReportError).toHaveBeenCalledWith(null, "settings.link_failed");
+  expect(mockOpenUrl).toHaveBeenCalledTimes(1);
+  expect(mockSetString).not.toHaveBeenCalled();
   expect(mockReportWarning).not.toHaveBeenCalled();
+  expect(mockReportError).not.toHaveBeenCalled();
 });

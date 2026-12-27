@@ -92,21 +92,42 @@ review complete; finding no high-severity bug alone does not complete this revie
 - Report a reachable violation of a repository rule with the exact rule and consequence.
   Leave formatting, naming preferences, lint and type errors to CI.
 
+### Score how likely each finding is
+
+Severity says how bad a problem is; the score says how likely a real user is to meet it. Give
+every finding one whole number from 0 to 10. Work it out from the triggering input, not from the
+severity: what sets it off, how many users do that, how many unusual things must happen together,
+and whether the app can reach it at all.
+
+- 9-10: everyday use, for most users (tapping Send does nothing).
+- 7-8: a common action or a usual way to ask (`lim x^2 + 3x + 1` loses its checked answer).
+- 4-6: some users now and then: a less usual wording or order of steps ("twice" before an integral).
+- 1-3: an input hardly anyone would type, or rare timing (`x^0.5 = x^0.5`).
+- 0: the app cannot reach it.
+
+For an ineffective test, dead code or a false sentence, score how likely it is to let a real bug
+through or mislead the next change; most are 1-3.
+
+Post findings scored 4 or more. Leave out those scored 0-3 and only count them in the conclusion,
+except security, payments and lost or leaked data: always post those, with their score.
+
 ### Report actionable feedback at every severity
 
-- Include verified medium/P2 and low/P3 issues as well as high/P1 and critical/P0 issues.
+- Include verified medium/P2 and low/P3 issues as well as high/P1 and critical/P0 issues, when
+  their score is posted.
   High loses/corrupts data, breaks a request, opens a security hole or shows a wrong verified
   answer; medium is a reachable wrong result, visible glitch or disagreement between paths;
   low includes minor edge cases, dead code, ineffective tests and documentation made false.
 - Report defects introduced or made reachable by the PR. Also report an existing reachable
   defect when the PR rewrites its function or builds the changed behavior on top of it,
   explicitly marked `(was there before)`. Exclude unrelated pre-existing problems.
-- Post each finding once at the relevant changed lines, with its severity, concrete input or
-  sequence (or exact dead code/test/sentence), actual versus expected result, and concise fix.
+- Post each finding once at the relevant changed lines, starting with its score and severity and
+  the reason for the score in a few words (`[8/10, high] Common homework question: ...`), then the
+  concrete input or sequence (or exact dead code/test/sentence), actual versus expected result, and concise fix.
   Keep each finding short. Limit low findings to eight, preferring user/data effects, then
   dead code and tests, then docs. Never invent findings to reach a count.
-- Finish with a short visible conclusion stating the findings count by severity, or that no
-  issues were found. If a required check could not be completed, name the gap instead of
+- Finish with a short visible conclusion stating the findings count by severity and how many were
+  left out as unlikely, or that no issues were found. If a required check could not be completed, name the gap instead of
   presenting the review as complete. During review, do not edit, approve, merge or push code.
 
 ## Cursor Cloud specific instructions

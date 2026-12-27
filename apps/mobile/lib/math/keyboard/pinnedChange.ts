@@ -1,28 +1,7 @@
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { mathDelimiters } from "@/lib/math/keyboard/formulaMarks";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
-
-/** A formula's `$` or `$$`, where it stands and whether it opens the maths. */
-type Delimiter = { start: number; end: number; opens: boolean };
-
-/**
- * The `$` round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
- * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$").
- */
-function mathDelimiters(text: string): Delimiter[] {
-  const found: Delimiter[] = [];
-  let open = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === "\\") i += 1;
-    else if (text[i] === "$") {
-      const width = open || (text[i + 1] === "$" ? 2 : 1);
-      found.push({ start: i, end: Math.min(i + width, text.length), opens: open === 0 });
-      open = open ? 0 : width;
-      i += width - 1;
-    }
-  }
-  return open ? found.slice(0, -1) : found;
-}
 
 /**
  * The phone's own Backspace in drawn maths, `count` characters of it (held, it takes a word at a
@@ -57,7 +36,7 @@ function backspaceDrawn(text: string, caret: number, count: number): { text: str
     // At least one: a deletion that leaves a space in place (`\rceil2y`) is a press all the same.
     left -= Math.max(1, formula.length - next.text.length);
     // Emptied, it goes with its `$`.
-    const kept = /[^$\s]/.test(next.text) ? next.text : "";
+    const kept = next.text.slice(mark.end - mark.start, close.start - close.end).trim() ? next.text : "";
     text = text.slice(0, mark.start) + kept + text.slice(close.end);
     caret = mark.start + (kept ? next.selection.start : 0);
   }

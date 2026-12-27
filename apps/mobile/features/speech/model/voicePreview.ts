@@ -5,7 +5,7 @@
  * pick plays: an earlier pick's clip that arrives after it is kept, never played.
  */
 import { speechApi, type VoicePreviewClip } from "@/features/speech/api";
-import { playVoicePreview } from "@/features/speech/model/pronunciation";
+import { playVoicePreview, stopVoicePreview } from "@/features/speech/model/pronunciation";
 import { reportFailure } from "@/lib/sentry";
 
 /** The same for every account (a voice saying its name): no account data. */
@@ -35,6 +35,12 @@ export async function previewVoice(token: string, voice: string, locale: string)
     reportFailure("voice_preview", error);
     return false;
   }
+}
+
+/** Another voice was picked, or Settings left: a preview still on its way, or playing, stops. */
+export function dropPendingPreview(): void {
+  pick += 1;
+  stopVoicePreview();
 }
 
 export function resetVoicePreviewsForTest(): void {
