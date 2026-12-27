@@ -55,6 +55,12 @@ _ARITHMETIC = re.compile(
     r"|(?:more|less|greater|fewer)\s+than)\b",
     re.IGNORECASE,
 )
+# "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
+_OF_ANOTHER = re.compile(
+    rf"\b(?:{_LONG_NAMES}|total|factorial)\s+of\s+(?:the\s+)?"
+    rf"(?:(?:sample|population)\s+)?(?:{_LONG_NAMES}|factorial)\b",
+    re.IGNORECASE,
+)
 # What a number may be besides a value: the question's own, or a letter's ("$n=5$").
 _NUMBERED = re.compile(
     r"^[ \t]*\(?\d+(?:[.):](?!\d)|(?=[ \t]+[A-Za-z$\\\ue000](?!\s*(?:\d|=))))"
@@ -67,14 +73,16 @@ _VALUE_OR_SIGN = re.compile(
     rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
     # A dash is the sentence's unless it is glued to what follows or stands between two calls.
     rf"|(?<!\S)-(?=[A-Za-z])|-[({{$]*{_HOLE}|{_HOLE}[)}}$]*\s*(?:[-x]|over)\s*(?:the\s+)?[({{$]*{_HOLE}"
-    rf"|{_HOLE}{_HOLE}",
+    rf"|{_HOLE}{_HOLE}"
+    # "the sum of 10C3 and 10C4": a list whose values are calls.
+    rf"|\b(?:{_LONG_NAMES}|total)\s+(?:of\s+)?(?:the\s+)?[({{\[$]*{_HOLE}",
     re.IGNORECASE,
 )
 
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
-    if _ARITHMETIC.search(message):
+    if _ARITHMETIC.search(message) or _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", message))
     left, at = "", 0

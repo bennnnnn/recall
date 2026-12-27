@@ -128,6 +128,10 @@ _SAID: dict[str, Callable[[float], float]] = {
     "Square the %s": lambda v: v * v,
     "Divide the %s by 2": lambda v: v / 2,
     "What is 50%% of the %s?": lambda v: v / 2,
+    "Find the sum of %s and %s": lambda v: 2 * v,
+    "Find the sum of the %s and 3": lambda v: v + 3,
+    "What is the mean of %s and 4?": lambda v: (v + 4) / 2,
+    "What is the total of %s and %s?": lambda v: 2 * v,
 }
 
 
