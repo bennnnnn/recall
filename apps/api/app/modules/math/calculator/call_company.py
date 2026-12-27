@@ -20,6 +20,8 @@ _CALL = re.compile(
     r"|(?:\{\})?[\^_]\{?\d+\}?\s*[CP]\s*_\{?\d+\}?",
     re.IGNORECASE,
 )
+# A list longer than this is read no further: thousands of open brackets stay cheap.
+_LONGEST_CALL = 600
 _CLOSES = {"(": ")", "{": "}"}
 _SPAN = re.compile(r"\$([^$]+)\$")
 _SPACE = re.compile(r"(?:\s|\\[,;:! ]|\\left(?![A-Za-z])|\\right(?![A-Za-z]))+")
@@ -28,13 +30,14 @@ _SIGN = r"(?:[-+*/^\u00d7\u00f7\u00b7\u2212]|\\(?:times|div|cdot|pm|mp))"
 _BEFORE = re.compile(rf"(?:{_SIGN}|[\d.)}}\](\[{{|\u221a]|\\r(?:floor|ceil))$")
 _AFTER = re.compile(rf"{_SIGN}|[\d(\[{{!%)\]}}|]|\\(?:frac|dfrac|tfrac|sqrt|binom|left|bmod|%)")
 # In words, where a dash, a number or a bracket is often the sentence's: a sign joined to a value.
+_GAP = r"[^\S\n]*"
 _SAID_BEFORE = re.compile(
-    rf"(?:[\d)]\s*{_SIGN}|[^\s]\s-|\d|\\(?:sqrt|frac|dfrac|tfrac)\{{"
+    rf"(?:[\d)]{_GAP}{_SIGN}|[^\s]\s-|\d|\\(?:sqrt|frac|dfrac|tfrac)\{{"
     r"|\b(?:sqrt\(|times|plus|minus|twice|double|triple|half(?:\s+of)?|divided\s+by|root\s+of))\s*$",
     re.IGNORECASE,
 )
 _SAID_AFTER = re.compile(
-    rf"\s*(?:{_SIGN}\s*(?:[\d(\\]|{_NAMES}|[CP]\()|[x]\s*\d|\^|\}}"
+    rf"{_GAP}(?:{_SIGN}{_GAP}(?:[\d(\\]|{_NAMES}|[CP]\()|[x]\s*\d|\^|\}}"
     r"|\)?\s*!|(?:times|plus|minus|squared|cubed|divided\s+by|over)\b)",
     re.IGNORECASE,
 )
@@ -42,13 +45,32 @@ _NUMBERED = re.compile(
     r"(?:^|\b(?:question|problem|exercise|part|number|no|ex|q)\.?|#)\s*\d+\s+$", re.IGNORECASE
 )
 _BESIDE_SPAN = re.compile(
-    rf"(?:[\d)]\s*{_SIGN}|\b(?:times|plus|minus|twice|double|triple|half(?:\s+of)?))\s*$",
+    rf"(?:[\d)]{_GAP}{_SIGN}|\b(?:times|plus|minus|twice|double|triple|half(?:\s+of)?))\s*$",
     re.IGNORECASE,
 )
 
 
+_MARKS = re.compile(r"\\[()\[\]]|\$\$")
+# ``$5$ + $mean(1,3)$``, ``$5+$ $mean(1,3)$``, ``$mean(1,3)$ $+5$``: one formula in pieces.
+_IN_PIECES = re.compile(
+    rf"\$([^$\n]+)\$({_GAP}{_SIGN}{_GAP}|{_GAP}(?=\$[+*/^\u00d7\u00f7])|(?<=[-+*/^\u00d7\u00f7]\$){_GAP})\$([^$\n]+)\$"
+)
+
+
+def _one_formula(message: str) -> str:
+    """Neighbouring formulas a sign joins, as one."""
+    message = _MARKS.sub("$", message)
+    for _ in range(message.count("$") // 2):
+        joined = _IN_PIECES.sub(r"$\1\2\3$", message, count=1)
+        if joined == message:
+            break
+        message = joined
+    return message
+
+
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    message = _one_formula(message)
     words, at = "", 0
     for span in _SPAN.finditer(message):
         words += message[at : span.start()] + " \n "
@@ -81,13 +103,15 @@ def _calls(text: str) -> list[tuple[int, int]]:
         if call.group("box") and text[end : end + 1] == "{":
             end = _close(text, end)
         found.append((call.start(), end))
+        if end == len(text):
+            break  # never closed, or nothing after it: what follows is inside it
     return found
 
 
 def _close(text: str, at: int) -> int:
     """Past the bracket that closes the one at ``at``."""
     opens, closes, depth = text[at], _CLOSES[text[at]], 0
-    for index in range(at, len(text)):
+    for index in range(at, min(len(text), at + _LONGEST_CALL)):
         depth += (text[index] == opens) - (text[index] == closes)
         if depth == 0:
             return index + 1
