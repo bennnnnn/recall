@@ -18,7 +18,7 @@ _LONG_NAMES = (
 _NUMBER = r"-?\d+(?:\.\d+)?"
 # ``mean of 2, 4 and 6``, ``mean and median of 1, 3, 8``, ``5 choose 2``.
 _WORDED = (
-    rf"(?<![A-Za-z]){_LONG_NAMES}(?:\s*(?:,|and)\s*(?:the\s+)?{_LONG_NAMES})*\s+of\s+"
+    rf"(?<![A-Za-z]){_LONG_NAMES}(?:\s*(?:,|and)\s*(?:the\s+)?{_LONG_NAMES}){{0,4}}\s+of\s+"
     rf"(?:the\s+)?(?:(?:numbers?|values?|data|set|list)\s*:?\s*)?"
     rf"{_NUMBER}(?:\s*(?:,\s*and|,|and|&)\s*{_NUMBER})*"
     r"|(?<![\w.])\d+\s+(?:choose|permute)\s+\d+"
@@ -35,6 +35,8 @@ _CALL = re.compile(
 )
 # A list longer than this is read no further: thousands of open brackets stay cheap.
 _LONGEST_CALL = 600
+# How far back the words beside a call are read.
+_NEAR = 80
 _CLOSES = {"(": ")", "{": "}"}
 _SPAN = re.compile(r"\$([^$]+)\$")
 _SPACE = re.compile(r"(?:\s|\\[,;:! ]|\\left(?![A-Za-z])|\\right(?![A-Za-z]))+")
@@ -97,14 +99,15 @@ def call_has_company(message: str) -> bool:
         if any(_beside(formula, start, end) for start, end in calls):
             return True
         if calls and (
-            _BESIDE_SPAN.search(message[: span.start()]) or _SAID_AFTER.match(message[at:])
+            _BESIDE_SPAN.search(message[max(0, span.start() - _NEAR) : span.start()])
+            or _SAID_AFTER.match(message[at:])
         ):
             return True
     words += message[at:]
     return any(
         # "What is 5C2!" is said with feeling; after a bracket the ``!`` is the maths'.
         (_SAID_AFTER.match(words[end:]) and (words[end - 1] == ")" or words[end : end + 1] != "!"))
-        or _said_before(words[:start])
+        or _said_before(words[max(0, start - _NEAR) : start])
         for start, end in _calls(words)
     )
 
