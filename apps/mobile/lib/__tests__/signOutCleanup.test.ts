@@ -38,7 +38,6 @@ jest.mock("@/lib/api/client", () => ({
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ clearPushSyncRecord: jest.fn(async () => undefined) }));
 jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
-jest.mock("@/lib/models/cache", () => ({ clearCachedModels: jest.fn(async () => undefined) }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/auth/google", () => ({ signOutGoogle: jest.fn(async () => undefined) }));
 jest.mock("@/features/chat/model/composerDraftReset", () => ({ resetComposerDraftsForAccount: jest.fn() }));

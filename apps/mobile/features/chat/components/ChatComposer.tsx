@@ -281,7 +281,7 @@ export const ChatComposer = memo(function ChatComposer({
     />
   );
   const trailingControls = (
-    <View style={s.trailingControls} onLayout={rowFit.onTrailingLayout} testID="composer-trailing-controls">
+    <View style={s.trailingControls} onLayout={voiceRecording || voiceTranscribing ? undefined : rowFit.onTrailingLayout} testID="composer-trailing-controls">
       <ComposerSendControls
         s={s}
         streaming={streaming}

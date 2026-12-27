@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { AndroidBackScreen } from "@/ui/overlay/useAndroidBack";
+import { hasPlanFeature } from "@/lib/plan";
 import { useTheme } from "@/lib/theme/colors";
 import { useLatestRef } from "@/lib/latestRef";
 import { routeServerId } from "@/lib/serverId";
@@ -27,7 +28,6 @@ import { ChatReplyProviders } from "@/features/chat/components/ChatReplyProvider
 import { useAuth } from "@/contexts/AuthContext";
 import { useChat } from "@/features/chat/hooks/useChat";
 import { useChatActions } from "@/features/chat/hooks/useChatActions";
-import { useChatComposerState } from "@/features/chat/hooks/useChatComposerState";
 import { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useChatComposerWiring } from "@/features/chat/hooks/useChatComposerWiring";
 import { useChatDraftWarmup } from "@/features/chat/hooks/useChatDraftWarmup";
@@ -45,7 +45,6 @@ import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useR
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import { useOfflineRetry, useSendWaiting } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
-import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useChatErrorHandlers, useChatErrorRecovery, useChatStreamLifecycle } from "@/features/chat/hooks/useChatErrorHandlers";
 import { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
@@ -77,6 +76,9 @@ function useChatRouteState() {
   };
 }
 
+/** The server picks the model for every message (owner, 2026-12-27: nobody chooses one). */
+const selectedModel = "auto";
+
 function ChatScreen() {
   const { token, user, updateUser, profileValidated } = useAuth();
   // The launch cache holds no Location switch: "unknown" until the server has said.
@@ -94,7 +96,7 @@ function ChatScreen() {
   const title = useChatTitle({ token, chatId, setChatTitle: metadata.setChatTitle });
   const composerActive = useComposerDraftActivity();
   const draft = useDraftChat({ chatId, intent: composerActive });
-  const { isPaid, autoEnabled, modelEnabledSet, AUTO_MODEL_ID } = useModels();
+  const isPaid = hasPlanFeature(user, "all_models");
   const errors = useChatErrorHandlers(isPaid, { token, chatId });
   const { chatError, dismissChatError } = errors;
   const quotaNudge = useQuotaNudge({ isPaid, chatError, dismissChatError });
@@ -116,7 +118,6 @@ function ChatScreen() {
   });
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
-  const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
   const offline = useOfflineRetry(chatId, { onShow: scroll.scrollToLatest });

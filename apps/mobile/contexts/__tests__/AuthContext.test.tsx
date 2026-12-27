@@ -1008,8 +1008,8 @@ it("rewrites the launch cache on every confirmed change: a token refresh's accou
   expect(writeCachedUser).toHaveBeenLastCalledWith(expect.objectContaining({ plan: "pro" }));
 });
 
-// Review of #2614: Auto turned off, then the app killed while the save is out. The next launch
-// painted, and sent, a model the server never stored.
+// Review of #2614: a setting changed, then the app killed while the save is out. The next launch
+// painted a setting the server never stored.
 it("writes a save's optimistic patch to the cache only once the server has answered", async () => {
   await mount();
   await act(async () => {});
@@ -1017,11 +1017,11 @@ it("writes a save's optimistic patch to the cache only once the server has answe
   const save = deferred<User>();
   (api.updateMe as jest.Mock).mockReturnValueOnce(save.promise);
   let pending!: Promise<void>;
-  await act(async () => { pending = current.updateUser({ enabled_models: ["smart-chat"] }); });
-  expect(current.user?.enabled_models).toEqual(["smart-chat"]);
+  await act(async () => { pending = current.updateUser({ emoji_use: "off" }); });
+  expect(current.user?.emoji_use).toBe("off");
   expect(writeCachedUser).not.toHaveBeenCalled();
-  await act(async () => { save.resolve({ ...userA, enabled_models: ["smart-chat"] }); await pending; });
-  expect(writeCachedUser).toHaveBeenLastCalledWith(expect.objectContaining({ enabled_models: ["smart-chat"] }));
+  await act(async () => { save.resolve({ ...userA, emoji_use: "off" }); await pending; });
+  expect(writeCachedUser).toHaveBeenLastCalledWith(expect.objectContaining({ emoji_use: "off" }));
 });
 
 it("a refused save leaves the cache on the last confirmed user", async () => {

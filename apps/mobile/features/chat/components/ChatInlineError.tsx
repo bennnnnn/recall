@@ -21,7 +21,6 @@ type Props = {
   onUpgrade?: () => void;
   onStop?: () => void;
   onRetry?: () => void;
-  onChangeModel?: () => void;
   onDismiss: () => void;
   bottom: number;
   /** Rides the keyboard with the composer, frame by frame. */
@@ -33,7 +32,7 @@ type Props = {
 function errorIcon(kind: ResolvedChatError["kind"]) {
   if (kind === "quota") return "zap";
   if (kind === "busy" || kind === "send_rejected") return "hourglass";
-  return kind === "model_unavailable" ? "cloud-off" : "alert-circle";
+  return "alert-circle";
 }
 
 export function ChatInlineError({
@@ -42,7 +41,6 @@ export function ChatInlineError({
   onUpgrade,
   onStop,
   onRetry,
-  onChangeModel,
   onDismiss,
   bottom,
   lift,
@@ -76,7 +74,6 @@ export function ChatInlineError({
         onUpgrade={onUpgrade}
         onStop={onStop}
         onRetry={onRetry}
-        onChangeModel={onChangeModel}
       />
       <Pressable
         onPress={onDismiss}
@@ -91,13 +88,13 @@ export function ChatInlineError({
   );
 }
 
-type ErrorActionProps = Pick<Props, "upgradeLabel" | "onUpgrade" | "onStop" | "onRetry" | "onChangeModel"> & {
+type ErrorActionProps = Pick<Props, "upgradeLabel" | "onUpgrade" | "onStop" | "onRetry"> & {
   error: ResolvedChatError;
   styles: ReturnType<typeof makeStyles>;
 };
 
-/** The error's one action button, by its kind: Upgrade, Stop, Retry, Regenerate, Restore or Model. */
-function ErrorAction({ error, styles: s, upgradeLabel, onUpgrade, onStop, onRetry, onChangeModel }: ErrorActionProps) {
+/** The error's one action button, by its kind: Upgrade, Stop, Retry, Regenerate or Restore. */
+function ErrorAction({ error, styles: s, upgradeLabel, onUpgrade, onStop, onRetry }: ErrorActionProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -153,17 +150,6 @@ function ErrorAction({ error, styles: s, upgradeLabel, onUpgrade, onStop, onRetr
           testID="chat-error-restore"
         >
           <Text style={s.ctaText}>{t("chat.restore_draft")}</Text>
-        </Pressable>
-      ) : null}
-      {error.kind === "model_unavailable" && onChangeModel ? (
-        <Pressable
-          style={s.cta}
-          onPress={onChangeModel}
-          accessibilityRole="button"
-          accessibilityLabel={t("settings.model")}
-          testID="chat-error-change-model"
-        >
-          <Text style={s.ctaText}>{t("settings.model")}</Text>
         </Pressable>
       ) : null}
     </>

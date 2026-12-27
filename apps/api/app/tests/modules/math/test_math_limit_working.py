@@ -11,7 +11,10 @@ from sympy import Symbol, cos, exp, sin
 
 from app.core.config import Settings
 from app.modules.math.match.calculus import parse_limit
+from app.modules.math.schemas import MathIntent
+from app.modules.math.tools import _build_verified_block, extract_math_intent
 from app.modules.math.tools.block.limits import _lhopital_rows
+from app.modules.math.tools.prompt import _model_intent_is_users
 from app.services.subjects.dispatch import build_subject_augmentation, maybe_direct_subject_reply
 
 
@@ -125,3 +128,64 @@ def test_a_one_sided_limit_reads_as_the_keypad_writes_it(typed, point, direction
     hit = parse_limit(typed)
     assert hit is not None
     assert (hit.point, hit.direction, hit.expr.rstrip("$")) == (point, direction, r"\frac{1}{x}")
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [
+        (r"$\lim_{x\to {\frac{\pi }{2}}^{-}}\tan(x)$", r"\infty"),
+        (r"$\lim_{x\to {\frac{\pi }{2}}^{+}}\tan(x)$", r"-\infty"),
+        (r"$\lim_{x\to \frac{\pi}{2}^{-}}\tan(x)$", r"\infty"),
+        (r"$\lim_{x\to \frac{\pi}{2}}\sin(x)$", "1"),
+        (r"$\lim_{x\to {2\pi }^{-}}\cos(x)$", "1"),
+        (r"$\lim_{x\to {e}^{-}}\ln(x)$", "1"),
+        (r"$\lim_{x\to {2e}^{+}}\frac{x}{e}$", "2"),
+        (r"$\lim_{x\to {\frac{1}{2}}^{+}}\frac{1}{x}$", "2"),
+        (r"$\lim_{x\to -\frac{1}{2}}\frac{1}{x}$", "-2"),
+        (r"$\lim_{x\to {-2}^{-}}\frac{1}{x}$", r"- \frac{1}{2}"),
+        (r"$\lim_{x\to {0}^{+}}\frac{1}{x}$", r"\infty"),
+    ],
+)
+def test_a_limit_at_any_number_is_read_whole(typed: str, answer: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is not None and intent.kind == "limit"
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.canonical_answer == answer
+
+
+@pytest.mark.parametrize(
+    "typed", [r"$\lim_{x\to {a}^{-}}x$", r"$\lim_{x\to {\frac{\pi }{2}}^{-}}$"]
+)
+def test_a_point_with_a_letter_or_no_expression_is_not_read(typed: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is None or intent.kind != "limit"
+
+
+def test_a_model_reading_that_lost_the_side_is_not_the_users() -> None:
+    lost = MathIntent(kind="limit", expr="tan(x)", variable="x", limit_point="pi/2")
+    assert not _model_intent_is_users(r"$\lim_{x\to {\frac{\pi }{2}}^{-}}\tan(x)$", lost)
+    for asked in (
+        "limit of tan(x) as x goes to pi/2 from the left",
+        "Find the left-hand limit of tan(x) as x approaches pi/2",
+        "Find the right hand limit of tan(x) as x approaches pi/2",
+        "Find the one-sided limit of tan(x) as x approaches pi/2",
+    ):
+        assert not _model_intent_is_users(asked, lost)
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [
+        (r"$\int_{0}^{1}x\,dt$", "x"),
+        (r"$\int_{0}^{1}t\,dt$", r"\frac{1}{2}"),
+        (r"$\int_{0}^{1}x\,dy$", "x"),
+        (r"$\int_{0}^{1}x y\,dy$", r"\frac{x}{2}"),
+        (r"$\int_{0}^{\pi}\sin(x)\,dx$", "2"),
+        (r"$\int_{0}^{2}3\,dt$", "6"),
+    ],
+)
+def test_a_bounded_integral_keeps_its_differential(typed: str, answer: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.canonical_answer == answer

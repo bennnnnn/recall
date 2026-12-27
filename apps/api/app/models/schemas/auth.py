@@ -23,10 +23,8 @@ from app.core.validation import (
     normalize_locale_code,
     supported_locale_code,
 )
-from app.models.model_removal import current_choices, requested_choice
 from app.models.schemas.common import (
     EmojiUse,
-    ModelChoice,
     ReplyVoice,
     ResponseTone,
 )
@@ -35,17 +33,6 @@ from app.models.voice_catalog import reply_voice_for_app
 
 # The longest custom instructions a user may save; the prompt builders read this too.
 CUSTOM_INSTRUCTIONS_MAX_CHARS = 1000
-
-
-def chosen_model_id(enabled_models: list[str] | None) -> str:
-    """The model a message uses: "auto", or with Auto off the first model turned on.
-
-    ``enabled_models`` is the one source: the phone's "Messages use" row and the chat's
-    settings card both reorder it. ``users.default_model`` is only a stored copy.
-    """
-    if enabled_models is None or "auto" in enabled_models:
-        return "auto"
-    return next((model for model in enabled_models if model != "auto"), "auto")
 
 
 # The column the suggestions switch (``push_suggestions_enabled``) is stored in: the nudges'
@@ -62,7 +49,6 @@ class UserOut(BaseModel):
     name: str | None
     avatar_url: str | None
     plan: str = "free"
-    enabled_models: list[str] | None = None
     response_tone: str = "professional"
     emoji_use: str = "more"
     memory_enabled: bool
@@ -104,17 +90,6 @@ class UserOut(BaseModel):
     google_sub: str | None = Field(default=None, exclude=True)
     apple_sub: str | None = Field(default=None, exclude=True)
 
-    @field_validator("enabled_models")
-    @classmethod
-    def drop_removed_models(cls, value: list[str] | None, info: ValidationInfo) -> list[str] | None:
-        """A model the catalog dropped since it was saved, or one the plan no longer
-        includes, is off; with none left, Auto (``plan.saved_choices``): Settings shows the
-        models messages really use."""
-        from app.core.config import get_settings
-        from app.modules.billing.plan import saved_choices
-
-        return saved_choices(info.data.get("plan"), value, get_settings())
-
     @field_validator("location_enabled")
     @classmethod
     def location_never_chosen_is_null(cls, value: bool | None, info: ValidationInfo) -> bool | None:
@@ -122,13 +97,6 @@ class UserOut(BaseModel):
         if value:
             return True
         return False if info.data.get("location_chosen_at") is not None else None
-
-    # mypy rejects a decorator over @property; pydantic documents this ignore.
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def default_model(self) -> str:
-        """Derived from ``enabled_models`` (``chosen_model_id``), never stored apart."""
-        return chosen_model_id(self.enabled_models)
 
     # mypy rejects a decorator over @property; pydantic documents this ignore.
     @computed_field  # type: ignore[prop-decorator]
@@ -177,8 +145,6 @@ class UserOut(BaseModel):
 class UserUpdate(BaseModel):
     name: UserText | None = Field(default=None, min_length=1, max_length=80)
     avatar_url: UserText | None = Field(default=None, max_length=64)
-    default_model: ModelChoice | None = None
-    enabled_models: list[str] | None = None
     response_tone: ResponseTone | None = None
     emoji_use: EmojiUse | None = None
     memory_enabled: bool | None = None
@@ -213,7 +179,6 @@ class UserUpdate(BaseModel):
     # Settings every account stores a value for: null is no value for one (written as is,
     # it failed the NOT NULL column with a 500). Leaving a field out leaves it alone.
     @field_validator(
-        "default_model",
         "response_tone",
         "emoji_use",
         "memory_enabled",
@@ -256,21 +221,6 @@ class UserUpdate(BaseModel):
         if value is None:
             return None
         return normalize_avatar_url(value)
-
-    @field_validator("enabled_models")
-    @classmethod
-    def validate_enabled_models(cls, value: list[str] | None) -> list[str] | None:
-        """The phone sends back the switches it was given: one the catalog has dropped since
-        is left out (``current_choices``), so the rest still save. A name that was never
-        an alias is refused (``requested_choice``)."""
-        if value is None:
-            return None
-        for entry in value:
-            requested_choice(entry)
-        kept = current_choices(value)
-        if not kept:
-            raise ValueError("Turn on Auto or at least one model.")
-        return kept
 
     @field_validator("reminder_lead_minutes")
     @classmethod

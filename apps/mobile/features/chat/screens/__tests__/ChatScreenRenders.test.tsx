@@ -199,8 +199,6 @@ const mockDictation = {
   cancelVoiceInput: mockNoop,
 };
 const mockDraft = { activeChatId: null, draftChatId: null };
-const mockModels = { isPaid: false, autoEnabled: true, modelEnabledSet: new Set<string>(), AUTO_MODEL_ID: "auto" };
-const mockComposerState = { selectedModel: "auto" };
 const mockMessageList = { headerTitleLabel: null, renderItem: () => null };
 const mockRegenerate = { regenerate: mockAsyncNoop, regenerating: false };
 const mockAuth = { token: "token", user: null as User | null, updateUser: mockAsyncNoop, profileValidated: true };
@@ -264,7 +262,6 @@ jest.mock("@/features/chat/hooks/useChat", () => ({
 const mockChatOptions: { onFirstReply: (reply: FirstReplyContext) => void }[] = [];
 jest.mock("@/features/chat/hooks/useChatTitle", () => ({ useChatTitle: () => mockTitle }));
 jest.mock("@/features/chat/hooks/useChatActions", () => ({ useChatActions: () => mockChatActions }));
-jest.mock("@/features/chat/hooks/useChatComposerState", () => ({ useChatComposerState: () => mockComposerState }));
 jest.mock("@/features/chat/hooks/useComposerDictation", () => ({ useComposerDictation: () => mockDictation }));
 jest.mock("@/features/chat/hooks/useChatMessageList", () => ({ useChatMessageList: () => mockMessageList }));
 jest.mock("@/features/chat/hooks/useChatRegenerate", () => ({ useChatRegenerate: () => mockRegenerate }));
@@ -293,7 +290,6 @@ jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
 jest.mock("@/features/chat/hooks/useEnsureChatId", () => ({ useEnsureChatId: () => mockEnsureChatId }));
 const mockEnsureChatId = async () => "chat-1";
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
-jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => mockNetwork }));
 const mockErrorHandlersCalls = jest.fn((..._args: unknown[]) => mockErrorHandlers);

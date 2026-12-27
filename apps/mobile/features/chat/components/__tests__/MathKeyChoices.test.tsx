@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
+import { onTouchHeld } from "@/features/chat/drawer/heldTouch";
 import { choiceAt, choicesFrame } from "@/lib/math/keyboard/choices";
 import { heldKeys } from "@/lib/math/keyboard/holds";
 import { padRows } from "@/lib/math/keyboard/pages";
@@ -46,6 +47,43 @@ describe("a held key", () => {
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
     await fireEvent(key, "touchEnd");
     expect(inserted).toEqual(["system-3"]);
+  });
+
+  it("types the choice a quick flick ended on, lifted before the pad drew it", async () => {
+    await render(<Pad />);
+    await hold("eq");
+    const touch = screen.getByTestId("math-key-eq").props as Record<"onTouchMove" | "onTouchEnd", (event: object) => void>;
+    const { left, top, width } = Object.assign({}, ...(screen.getByTestId("math-key-choices").props.style as object[])) as { left: number; top: number; width: number };
+    await act(async () => {
+      for (const pageX of [left + 10, left + width - 10]) touch.onTouchMove({ nativeEvent: { pageX, pageY: top + 20 } });
+      touch.onTouchEnd({ nativeEvent: {} });
+    });
+    expect(inserted).toEqual(["approx"]);
+    expect(screen.queryByTestId("math-key-choices")).toBeNull();
+  });
+
+  it("keeps the held touch from the drawer's edge swipe", async () => {
+    const leaveTouch = jest.fn();
+    const unregister = onTouchHeld(leaveTouch);
+    await render(<Pad />);
+    await fireEvent.press(screen.getByTestId("math-key-eq"));
+    expect(leaveTouch).not.toHaveBeenCalled();
+    await hold("eq");
+    expect(leaveTouch).toHaveBeenCalledTimes(1);
+    unregister();
+  });
+
+  it("types nothing when the system takes the touch, and a tap still chooses", async () => {
+    await render(<Pad />);
+    await hold("eq");
+    const key = screen.getByTestId("math-key-eq");
+    const { left, top, width } = Object.assign({}, ...(screen.getByTestId("math-key-choices").props.style as object[])) as { left: number; top: number; width: number };
+    await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
+    await fireEvent(key, "touchCancel");
+    await fireEvent(key, "touchEnd");
+    expect(inserted).toEqual([]);
+    await fireEvent.press(screen.getByTestId("math-choice-approx"));
+    expect(inserted).toEqual(["approx"]);
   });
 
   it("keeps the choices up when let go elsewhere, until a tap away", async () => {

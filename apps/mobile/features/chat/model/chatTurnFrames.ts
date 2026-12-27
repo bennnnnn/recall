@@ -33,14 +33,13 @@ import {
 } from "@/features/chat/model/chatTurnCore";
 
 /**
- * Errors whose own action (upgrade, wait for tomorrow, change model, reword) stands in for
+ * Errors whose own action (upgrade, wait for tomorrow, reword) stands in for
  * Retry: a resend is refused the same way. The day's limits and spend caps, a picture's cap
  * and a picture refused for its wording were offered as "wait a moment, then retry" forever
  * (review, 2026-12-04).
  */
 const OWN_RECOVERY_CODES = new Set([
-  "quota_exceeded", "model_unavailable", "unknown_model",
-  "user_spend_cap", "spend_cap", "daily_limit", "content_blocked",
+  "quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked",
 ]);
 
 /** A refusal Retry cannot mend, of a message the server did not save: the bubble goes and its

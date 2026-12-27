@@ -11,8 +11,8 @@ question escalates; an everyday one runs on Claude Haiku 5.5 with thinking off
 still changes.
 
 The turn loads with the escalation, as before, and with the quick model when one is usable
-(``choice.resolve_regenerate_quick``: none on a model the user picked, with Auto off, with
-Claude Haiku 5.5 switched off or its breaker cooling, or for a line with a photo, whose model
+(``choice.resolve_regenerate_quick``: none on a model the request names, with
+Claude Haiku 5.5 gone or its breaker cooling, or for a line with a photo, whose model
 is the one that reads it). The read then picks, by the subject and effort the rest of the turn
 routes by (``turn_lane.routed_by``):
 

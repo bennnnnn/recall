@@ -44,7 +44,7 @@ from app.modules.todos.recurrence import next_open_due
 from app.modules.todos.schedule_repository import move_due_day_if_current
 from app.modules.todos.schemas import TodoUpdate
 from app.repositories import users as users_repo
-from app.tests.fakes import fake_session, isolated_settings, make_user
+from app.tests.fakes import fake_session, make_user
 
 NEW_YORK = ZoneInfo("America/New_York")
 # 10 November 2026 begins at 05:00 UTC in New York (EST).
@@ -365,7 +365,7 @@ async def test_a_new_profile_zone_moves_the_days_in_the_same_commit(zone: str) -
         patch.object(lifecycle.todos_service, "keep_date_only_days", keep),
         patch.object(lifecycle.user_cache, "publish_change", AsyncMock()),
     ):
-        await lifecycle.update_account(session, user, isolated_settings(), {"timezone": zone})
+        await lifecycle.update_account(session, user, {"timezone": zone})
     if zone == "America/New_York":
         # The same zone again (every foreground): nothing to move.
         keep.assert_not_awaited()
@@ -461,7 +461,7 @@ async def test_a_profile_update_that_names_no_zone_never_reads_the_old_one() -> 
         patch.object(lifecycle.users_repo, "update", update),
         patch.object(lifecycle.todos_service, "keep_date_only_days", AsyncMock()) as keep,
     ):
-        await lifecycle.update_account(fake_session(), user, isolated_settings(), {"name": "B"})
+        await lifecycle.update_account(fake_session(), user, {"name": "B"})
     keep.assert_not_awaited()
     assert _call(update).kwargs == {"name": "B"}
 

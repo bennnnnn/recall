@@ -20,7 +20,6 @@ jest.mock("@/contexts/AuthContext", () => ({
 }));
 const mockFeedback = { success: jest.fn() };
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
-jest.mock("@/hooks/useModels", () => ({ useModels: () => ({ isPaid: false }) }));
 jest.mock("@/lib/config", () => ({
   get config() {
     return mockConfig;

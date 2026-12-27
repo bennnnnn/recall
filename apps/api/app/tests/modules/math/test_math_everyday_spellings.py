@@ -233,7 +233,7 @@ def test_fix_leading_solve_typo_reads_the_verb(text: str, expected: str) -> None
     ("text", "expected"),
     [
         ("\\frac{d}{dx} x^5", "d/dx x^5"),
-        ("\\int_{0}^{1} x^2\\,dx", "integrate x^2 from 0 to 1"),
+        ("\\int_{0}^{1} x^2\\,dx", "integrate x^2 from 0 to 1 with respect to x"),
         ("see \\frac{d}{dx} in my notes", "see \\frac{d}{dx} in my notes"),
     ],
 )

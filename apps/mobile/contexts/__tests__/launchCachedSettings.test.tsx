@@ -8,9 +8,6 @@ import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { ModelsProvider } from "@/contexts/ModelsContext";
-import { useChatComposerState } from "@/features/chat/hooks/useChatComposerState";
-import { useModels } from "@/hooks/useModels";
 import { api, type User } from "@/lib/api";
 import { getToken } from "@/lib/auth/session";
 import { writeCachedUser } from "@/lib/auth/cachedUser";
@@ -26,7 +23,7 @@ jest.mock("@/lib/storage/cacheFile", () => ({
   }),
 }));
 jest.mock("@/lib/api", () => ({
-  api: { me: jest.fn(), updateMe: jest.fn(), listModels: jest.fn(async () => []) },
+  api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
   setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
@@ -45,7 +42,6 @@ jest.mock("@/lib/auth/session", () => ({
   getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
   CorruptSessionError: class CorruptSessionError extends Error {},
 }));
-jest.mock("@/lib/models/cache", () => ({ readCachedModels: jest.fn(async () => null), writeCachedModels: jest.fn() }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
@@ -62,22 +58,20 @@ function tokenFor(sub: string): string {
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub })}.signature`;
 }
 
-/** A Pro account with Auto off and one model chosen, memory on and a voice picked. */
+/** A Pro account with memory on and a voice picked. */
 const proUser = {
   id: "account-a", email: "a@example.com", name: "Alice", avatar_url: null, locale: "en",
-  plan: "pro", default_model: "smart-chat", enabled_models: ["smart-chat"],
+  plan: "pro",
   memory_enabled: true, emoji_use: "off", response_tone: "warm", reply_voice: "bm_george",
   push_notifications_enabled: true, reminder_lead_minutes: 10, timezone: "UTC",
   location: "Lyon", location_enabled: true, custom_instructions: "Be brief", age: 30,
   country: "FR", job: "Nurse", created_at: "2026-01-01T00:00:00Z",
 } as unknown as User;
 
-let shown: { user: User | null; validated: boolean; model: string };
+let shown: { user: User | null; validated: boolean };
 function Probe() {
   const { user, profileValidated } = useAuth();
-  const { autoEnabled, modelEnabledSet, AUTO_MODEL_ID } = useModels();
-  const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
-  useLayoutEffect(() => { shown = { user, validated: profileValidated, model: selectedModel }; });
+  useLayoutEffect(() => { shown = { user, validated: profileValidated }; });
   return <Text>{user?.name ?? "signed-out"}</Text>;
 }
 
@@ -89,14 +83,13 @@ beforeEach(() => {
   (api.me as jest.Mock).mockReturnValue(new Promise<User>(() => {}));
 });
 
-it("a send before /auth/me names the account's chosen model, and the plan and memory are its own", async () => {
+it("before /auth/me the plan, memory and voice are the account's own", async () => {
   await writeCachedUser(proUser);
-  await render(<AuthProvider><ModelsProvider><Probe /></ModelsProvider></AuthProvider>);
+  await render(<AuthProvider><Probe /></AuthProvider>);
   await act(async () => {});
 
   expect(shown.validated).toBe(false);
   expect(shown.user?.name).toBe("Alice");
-  expect(shown.model).toBe("smart-chat");
   expect(shown.user?.plan).toBe("pro");
   expect(hasPlanFeature(shown.user, "speech_tts")).toBe(true);
   expect(shown.user?.memory_enabled).toBe(true);
@@ -117,11 +110,10 @@ it("a cache from before the settings were kept is not painted: the launch waits 
   mockFiles.set("cached-user.json", JSON.stringify({ id: "account-a", name: "Alice", avatar_url: null, plan: "pro", locale: "en" }));
   const me: { resolve?: (user: User) => void } = {};
   (api.me as jest.Mock).mockReturnValue(new Promise<User>((resolve) => { me.resolve = resolve; }));
-  const ui = await render(<AuthProvider><ModelsProvider><Probe /></ModelsProvider></AuthProvider>);
+  const ui = await render(<AuthProvider><Probe /></AuthProvider>);
   await act(async () => {});
   expect(ui.queryByText("Alice")).toBeNull();
 
   await act(async () => { me.resolve?.(proUser); });
   expect(shown.validated).toBe(true);
-  expect(shown.model).toBe("smart-chat");
 });

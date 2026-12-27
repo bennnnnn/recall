@@ -548,3 +548,147 @@ describe("← and →", () => {
     expect(caretStepLeft("abc", 1)).toBe(0);
   });
 });
+
+describe("a power on a value that ends on a mark", () => {
+  const press = (text: string, id: string) => {
+    const at = text.length - 1;
+    return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!);
+  };
+  it.each([
+    ["$2^{2}$", "inverse", "$(2^{2})^{-1}$"],
+    ["$2^{2}$", "sq", "$(2^{2})^{2}$"],
+    ["$1+12.5^{2}$", "cube", "$1+(12.5^{2})^{3}$"],
+    ["$(x+1)^{2}$", "inverse", "$((x+1)^{2})^{-1}$"],
+    ["$\\frac{1}{2}^{2}$", "sq", "$(\\frac{1}{2}^{2})^{2}$"],
+    ["$3\\sqrt[3]{x}^{2}$", "sq", "$3(\\sqrt[3]{x}^{2})^{2}$"],
+    ["$\\sin(x)^{2}$", "sq", "$(\\sin(x)^{2})^{2}$"],
+    ["$x_{1}^{2}$", "sq", "$(x_{1}^{2})^{2}$"],
+    ["$\\pi^{2}$", "inverse", "$(\\pi^{2})^{-1}$"],
+    ["$(2^{2})^{-1}$", "sq", "$((2^{2})^{-1})^{2}$"],
+    ["$.5^{2}$", "inverse", "$(.5^{2})^{-1}$"],
+    ["$2+.5^{2}$", "sq", "$2+(.5^{2})^{2}$"],
+    ["$50\\%$", "inverse", "$(50\\%)^{-1}$"],
+    ["$.5\\%$", "sq", "$(.5\\%)^{2}$"],
+    ["$5!$", "inverse", "$(5!)^{-1}$"],
+    ["$2^{3}$", "fact", "$(2^{3})!$"],
+    ["$2^{3}$", "percent", "$(2^{3})\\%$"],
+    ["$1+3!$", "fact", "$1+(3!)!$"],
+    ["$\\pi ^{2}$", "inverse", "$(\\pi ^{2})^{-1}$"],
+    ["$2\\theta ^{2}$", "cube", "$2(\\theta ^{2})^{3}$"],
+    ["$\\log_{10}(1000)^{2}$", "inverse", "$(\\log_{10}(1000)^{2})^{-1}$"],
+    ["$2\\cot^{-1}(2)$", "inverse", "$2(\\cot^{-1}(2))^{-1}$"],
+    ["$\\frac{1}{2}(3)^{2}$", "inverse", "$\\frac{1}{2}((3)^{2})^{-1}$"],
+    ["$\\sqrt{2}(3)^{2}$", "sq", "$\\sqrt{2}((3)^{2})^{2}$"],
+    ["$(2)(3)^{2}$", "sq", "$(2)((3)^{2})^{2}$"],
+    ["$\\sin^{2}(x)$", "sq", "$(\\sin^{2}(x))^{2}$"],
+    ["$2\\frac{1}{2}$", "sq", "$(2\\frac{1}{2})^{2}$"],
+    ["$1+2\\frac{1}{2}$", "cube", "$1+(2\\frac{1}{2})^{3}$"],
+    ["$2\\mathrm{rad}^{2}$", "inverse", "$(2\\mathrm{rad}^{2})^{-1}$"],
+    ["$P(5,2)^{2}$", "sq", "$(P(5,2)^{2})^{2}$"],
+    ["$1+mean(1,3)^{2}$", "sq", "$1+(mean(1,3)^{2})^{2}$"],
+    ["$\\left(x+1\\right)^{2}$", "sq", "$(\\left(x+1\\right)^{2})^{2}$"],
+    ["$\\frac{d}{dx}(x)^{2}$", "sq", "$\\frac{d}{dx}((x)^{2})^{2}$"],
+    ["$\\int_{0}^{1}x^{2}$", "sq", "$\\int_{0}^{1}(x^{2})^{2}$"],
+    ["$|x|^{2}$", "sq", "$(|x|^{2})^{2}$"],
+    ["$|5!|^{2}$", "sq", "$(|5!|^{2})^{2}$"],
+    ["$|x|+|y|^{2}$", "sq", "$|x|+(|y|^{2})^{2}$"],
+    ["$||x|-3|^{2}$", "sq", "$(||x|-3|^{2})^{2}$"],
+    ["$2|x|^{2}$", "sq", "$2(|x|^{2})^{2}$"],
+    ["$\\lfloor x\\rfloor^{2}$", "sq", "$(\\lfloor x\\rfloor^{2})^{2}$"],
+    ["$2^{3}!$", "sq", "$(2^{3}!)^{2}$"],
+    ["$(x+1)!$", "cube", "$((x+1)!)^{3}$"],
+    ["$30^{\\circ}$", "sq", "$(30^{\\circ})^{2}$"],
+  ])("%s then %s types %s", (text, id, typed) => {
+    const out = press(text, id);
+    expect(out.text).toBe(typed);
+    expect(out.selection.start).toBe(typed.length - 1);
+  });
+  it.each(["Hello! ", "I got 80%", "It is 30°"])("leaves the words of %j alone", (words) => {
+    const sq = MATH_KEYBOARD_SYMBOLS.find((one) => one.id === "sq")!;
+    expect(spliceMathInsert(words, { start: words.length, end: words.length }, sq).text).toBe(`${words}$x^{2}$`);
+  });
+  it("opens an empty power on the whole value", () => {
+    const out = press("$2^{3}$", "sup");
+    expect(out.text).toBe("$(2^{3})^{}$");
+    expect(out.selection.start).toBe("$(2^{3})^{".length);
+  });
+  it("gives a function's own power something to work on", () => {
+    expect(press("$\\cot^{-1}$", "sq").text).toBe("$\\cot^{-1}x^{2}$");
+  });
+});
+
+describe("a power after an operator", () => {
+  const press = (text: string, id: string) => {
+    const at = text.length - 1;
+    return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!).text;
+  };
+  it.each([
+    ["$3\\times $", "sq", "$3\\times x^{2}$"],
+    ["$3\\div $", "inverse", "$3\\div x^{-1}$"],
+    ["$y\\leq $", "cube", "$y\\leq x^{3}$"],
+    ["$2\\cdot $", "sup", "$2\\cdot x^{}$"],
+    ["$2\\pm $", "fact", "$2\\pm n!$"],
+    ["$\\int $", "sq", "$\\int x^{2}$"],
+    ["$\\int_{0}^{1}$", "sq", "$\\int_{0}^{1}x^{2}$"],
+    ["$\\int_{0}^{x^{2}}$", "sq", "$\\int_{0}^{x^{2}}x^{2}$"],
+    ["$\\sum_{n=1}^{5}$", "cube", "$\\sum_{n=1}^{5}x^{3}$"],
+    ["$\\lim_{x\\to {0}^{+}}$", "inverse", "$\\lim_{x\\to {0}^{+}}x^{-1}$"],
+    ["$\\frac{d}{dx}$", "sq", "$\\frac{d}{dx}x^{2}$"],
+    ["$\\frac{d^{2}}{dx^{2}}$", "cube", "$\\frac{d^{2}}{dx^{2}}x^{3}$"],
+    ["$\\frac{\\partial}{\\partial y}$", "sup", "$\\frac{\\partial}{\\partial y}x^{}$"],
+    ["$\\frac{d}{d{t}}$", "sq", "$\\frac{d}{d{t}}x^{2}$"],
+    ["$\\frac{1}{x}$", "sq", "$\\frac{1}{x}^{2}$"],
+    ["$x_{1}$", "sq", "$x_{1}^{2}$"],
+    ["$2\\frac{1}{2}$", "percent", "$2\\frac{1}{2}\\%$"],
+    ["$2^{3}\\frac{1}{2}$", "sq", "$2^{3}\\frac{1}{2}^{2}$"],
+    ["$x\\frac{1}{2}$", "sq", "$x\\frac{1}{2}^{2}$"],
+    ["$\\pi $", "sq", "$\\pi ^{2}$"],
+    ["$\\theta $", "sq", "$\\theta ^{2}$"],
+  ])("%s then %s types %s", (text, id, typed) => expect(press(text, id)).toBe(typed));
+});
+
+it.each([
+  ["$\\partial $", "sq", "$\\partial ^{2}$"],
+  ["$\\nabla $", "sq", "$\\nabla ^{2}$"],
+  ["$\\nabla $", "sup", "$\\nabla ^{}$"],
+  ["$\\partial $", "sub", "$\\partial _{}$"],
+  ["$\\oint $", "sub", "$\\oint _{}$"],
+  ["$\\iint $", "sub", "$\\iint _{}$"],
+  // The integral of x², never a power of the sign.
+  ["$\\int $", "sup", "$\\int x^{}$"],
+])("a mark on the sign itself: %s, %s", (text, id, expected) => {
+  const at = text.length - 1;
+  const key = MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!;
+  expect(spliceMathInsert(text, { start: at, end: at }, key).text).toBe(expected);
+});
+
+describe("a key that starts with a number, after a number", () => {
+  const press = (text: string, id: string) =>
+    spliceMathInsert(text, { start: text.length - 1, end: text.length - 1 }, MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!);
+  it("multiplies, with the caret where the key leaves it", () => {
+    const { text, selection } = press("$6.02$", "tenpow");
+    expect(text).toBe("$6.02\\times 10^{}$");
+    expect(text.slice(0, selection.start)).toBe("$6.02\\times 10^{");
+    expect(press("$3$", "two-pi").text).toBe("$3\\times 2\\pi $");
+    expect(press("$3+$", "two-pi").text).toBe("$3+2\\pi $");
+  });
+  it.each(MATH_KEYBOARD_SYMBOLS.filter((one) => one.group !== "pad").map((one) => one.id))("%s never runs into the digits", (id) => {
+    expect(press("$3$", id).text).not.toMatch(/3\d/);
+  });
+});
+
+describe("a mark after words", () => {
+  const press = (text: string, id: string) =>
+    spliceMathInsert(text, { start: text.length, end: text.length }, MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!).text;
+  const alone: Record<string, string> = {
+    sq: "$x^{2}$", cube: "$x^{3}$", inverse: "$x^{-1}$", sup: "$x^{}$", sub: "$x_{}$", fact: "$n!$", deg: "$^{\\circ}$",
+  };
+  it.each(Object.keys(alone))("%s starts a value of its own", (id) => {
+    for (const words of ["Find ", "Solve", "Is this a ", "Question 2 ", "it's", "Trouvé", "ፍታ "]) {
+      expect(press(words, id)).toBe(words + alone[id]);
+    }
+  });
+  it("goes on a value typed right before it", () => {
+    for (const value of ["5", "x", "Find x", "(a+b)"]) expect(press(value, "sq")).toBe(`${value}$^{2}$`);
+  });
+});

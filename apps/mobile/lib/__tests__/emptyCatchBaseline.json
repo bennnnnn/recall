@@ -2,7 +2,6 @@
   "components/markdown/HtmlPreviewModal.tsx": 1,
   "components/rich/LazyHeavyRich.tsx": 2,
   "contexts/AuthContext.tsx": 3,
-  "contexts/ModelsContext.tsx": 1,
   "contexts/useBootstrapSync.ts": 3,
   "features/account/hooks/useProfileEditor.ts": 1,
   "features/account/model/exportData.ts": 1,

@@ -298,8 +298,56 @@ def _read_operator_subscript(text: str, cmd: str) -> tuple[str, str] | None:
     return rest[0], rest[1:].lstrip(" ")
 
 
+# ``x\\to {\\frac{\\pi }{2}}^{-}``: a whole subscript, its point and its side.
+_LIMIT_SUBSCRIPT = re.compile(r"\s*([A-Za-z])\s*(?:\\to(?![A-Za-z])|->|→)(.*)", re.DOTALL)
+_LIMIT_SIDE = re.compile(r"\^\s*(?:\{\s*([+-])\s*\}|([+-]))$")
+# A number the solver reads, in LaTeX: ``\\frac{\\pi}{2}``, ``2\\pi``, ``-\\sqrt{2}``.
+_CONSTANT_POINT = re.compile(
+    r"(?=.*[\d}ieπ]$)(?:e(?![A-Za-z])|[\d\s+\-*/.(){}π]|\\pi(?![A-Za-z])|\\[dt]?frac(?![A-Za-z])|\\sqrt(?![A-Za-z]))+"
+)
+
+
+def _closing_brace(text: str, at: int) -> int:
+    """Where the brace opened at ``at`` closes, or -1."""
+    depth = 0
+    for index in range(at, len(text)):
+        depth += (text[index] == "{") - (text[index] == "}")
+        if depth == 0:
+            return index
+    return -1
+
+
+def _parse_constant_point_limit(text: str) -> LimitHit | None:
+    """A limit at a point that is more than one number: its subscript is read to its own brace."""
+    opened = re.search(r"\\lim\s*_\s*\{", text)
+    end = _closing_brace(text, opened.end() - 1) if opened else -1
+    if opened is None or end == -1:
+        return None
+    subscript = _LIMIT_SUBSCRIPT.fullmatch(text[opened.end() : end])
+    if subscript is None:
+        return None
+    point = subscript[2].strip()
+    side = _LIMIT_SIDE.search(point)
+    if side is not None:
+        point = point[: side.start()].rstrip()
+    if point.startswith("{") and _closing_brace(point, 0) == len(point) - 1:
+        point = point[1:-1].strip()
+    number = _match_limit_point(point)
+    if (number and number[1] == len(point)) or _CONSTANT_POINT.fullmatch(point) is None:
+        return None  # a plain number, or a letter: the reader below
+    expr = text[end + 1 :].strip()
+    if not expr:
+        return None
+    sign = side[1] or side[2] if side is not None else ""
+    direction: Literal["+", "-", "+-"] = "+" if sign == "+" else "-" if sign == "-" else "+-"
+    return LimitHit(expr=expr, var=subscript[1], point=point, direction=direction)
+
+
 def _parse_latex_limit(text: str) -> LimitHit | None:
     """Parse ``\\lim_{x \\to 0} expr`` without optional-space regex pumps."""
+    constant = _parse_constant_point_limit(text)
+    if constant is not None:
+        return constant
     subscript = _read_operator_subscript(text, "\\lim")
     if subscript is None:
         return None

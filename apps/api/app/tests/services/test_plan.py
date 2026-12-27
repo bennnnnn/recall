@@ -16,16 +16,10 @@ from app.tests.fakes import make_user
 
 class FakeUser:
     plan = "free"
-    enabled_models: list[str] | None = None
 
 
 class ProUser(FakeUser):
     plan = "pro"
-    enabled_models = ["auto", "free-chat", "smart-chat"]
-
-
-class ManualUser(FakeUser):
-    enabled_models = ["free-chat"]
 
 
 def test_free_pool_uses_cheapest_models():
@@ -42,69 +36,11 @@ def test_free_user_auto_routes_within_pool():
     assert resolved in plan_service.free_pool(settings)
 
 
-def test_pro_user_respects_enabled_models():
-    user = ProUser()
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    assert model_choice.resolve_user_model(user, "hi", settings) == "free-chat"
-    user.enabled_models = ["auto", "smart-chat"]
-    assert model_choice.resolve_user_model(user, "hi", settings) == "smart-chat"
-
-
 def test_pro_user_auto_can_pick_smart():
     user = ProUser()
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     resolved = model_choice.resolve_user_model(user, "debug this crash", settings)
     assert resolved == "smart-chat"
-
-
-def test_pro_user_auto_keeps_an_active_lesson_on_enabled_fast_lane():
-    user = ProUser()
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    resolved = model_choice.resolve_user_model(
-        user,
-        "Bad bdbd head hdjjd jdjdd",
-        settings,
-        lesson_active=True,
-    )
-    # This fixture intentionally enables only free-chat + smart-chat. The
-    # preferred Gemini teaching alias is absent, so honor Settings and choose
-    # the remaining fast-tier model rather than silently re-enabling Gemini.
-    assert resolved == "free-chat"
-
-
-def test_manual_mode_uses_fixed_model():
-    user = ManualUser()
-    user.plan = "pro"
-    user.enabled_models = ["free-chat"]
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    assert model_choice.resolve_user_model(user, "explain gravity", settings) == "free-chat"
-
-
-def test_is_auto_enabled_defaults_true():
-    user = FakeUser()
-    assert plan_service.is_auto_enabled(user, Settings()) is True
-
-
-def test_free_user_can_customize_enabled_models():
-    user = FakeUser()
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    cleaned = plan_service.validate_enabled_models_for_update(
-        user,
-        ["auto", "free-chat"],
-        settings,
-    )
-    assert cleaned == ["auto", "free-chat"]
-
-
-def test_validate_enabled_models_rejects_pro_model_on_free_plan():
-    user = FakeUser()
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    cleaned = plan_service.validate_enabled_models_for_update(
-        user,
-        ["auto", "smart-chat", "free-chat"],
-        settings,
-    )
-    assert cleaned == ["auto", "free-chat"]
 
 
 def test_override_uses_requested_model_when_allowed():
@@ -139,29 +75,11 @@ def test_override_none_falls_back_to_resolve_user_model():
     assert resolved == model_choice.resolve_user_model(user, "hi", settings)
 
 
-def test_override_rejects_disabled_in_enabled_models():
-    """A pro user who disabled smart-chat in Settings can't override to it."""
-    user = ProUser()
-    user.enabled_models = ["auto", "free-chat"]  # smart-chat disabled
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    with pytest.raises(UnknownModelOverrideError, match="smart-chat"):
-        model_choice.resolve_user_model_override(user, "smart-chat", "hi", settings)
-
-
 def test_override_unknown_alias_raises():
     user = ProUser()
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     with pytest.raises(UnknownModelOverrideError, match="not-a-model"):
         model_choice.resolve_user_model_override(user, "not-a-model", "hi", settings)
-
-
-def test_override_allowed_when_enabled_models_is_none():
-    """Default user (enabled_models=None) keeps the full plan pool."""
-    user = ProUser()
-    user.enabled_models = None
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    resolved = model_choice.resolve_user_model_override(user, "smart-chat", "hi", settings)
-    assert resolved == "smart-chat"
 
 
 def test_regenerate_auto_reuses_prior_assistant_model():
@@ -204,18 +122,6 @@ def test_regenerate_auto_falls_back_when_prior_model_unavailable():
     assert resolved in plan_service.free_pool(settings)
 
 
-def test_regenerate_auto_falls_back_when_prior_model_disabled():
-    """Pro user disabled smart-chat after the first reply → regenerate re-routes."""
-    user = ProUser()
-    user.enabled_models = ["auto", "free-chat"]  # smart-chat disabled
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    resolved = model_choice.resolve_regenerate_model(
-        user, "auto", "debug this crash", "smart-chat", settings
-    )
-    assert resolved != "smart-chat"
-    assert resolved in plan_service.model_pool(user, settings)
-
-
 def test_regenerate_auto_none_prior_falls_back_to_routing():
     """No prior assistant model (e.g. first turn failed) → normal routing."""
     user = ProUser()
@@ -254,12 +160,6 @@ def test_chat_fallback_models_skips_primary_and_respects_pool():
     assert fallbacks[0] in plan_service.model_pool(user, settings)
 
 
-def test_chat_fallback_models_empty_when_only_one_model():
-    user = ManualUser()
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    assert plan_service.chat_fallback_models(user, settings, "free-chat") == []
-
-
 def test_free_user_hard_question_uses_strongest_in_pool():
     """Auto on a hard ask used to keep free-chat because the free pool has
     no smart-tier model and the miss fell through to cheapest. Use the
@@ -280,7 +180,6 @@ def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
     lane a model that thinks comes first (review of #2904: by price alone a hard turn fell to
     two models that do not think), then the nearest tier, then the cheapest."""
     user = ProUser()
-    user.enabled_models = None
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     fallbacks = plan_service.chat_fallback_models(user, settings, "smart-chat")
     assert fallbacks
@@ -294,8 +193,14 @@ def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
         assert backups[0] == ROUTING.everyday_backup
 
 
-def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
-    return make_user(plan=plan, enabled_models=enabled_models)
+def _plan(plan: str) -> Any:
+    return make_user(plan=plan)
+
+
+def _only(monkeypatch: pytest.MonkeyPatch, *pool: str) -> None:
+    """The plan's other models are gone (no key, or out of the catalog)."""
+    for module in (plan_service, model_choice):
+        monkeypatch.setattr(module, "model_pool", lambda *_: list(pool))
 
 
 _EVERYDAY = "hi, how is your day?"
@@ -323,22 +228,14 @@ def test_the_stronger_everyday_switch_still_routes_pro_to_it() -> None:
     )
 
 
-def test_pro_everyday_lane_holds_for_a_pool_saved_before_the_lane_changed() -> None:
-    """Review, 2026-11-20: a Pro user who saved Settings → Models before HY4 Flash existed has
-    no hy4-flash in the pool; their everyday turn picked Qwen3.7 Flash and, no longer the
-    everyday alias, skipped Pro's stronger model. A lightweight "hi" did the same."""
-    settings = _STRONG
-    saved = ["qwen-4", "free-chat", "smart-chat"]
-    user = _plan("pro", ["auto", *saved])
-    for content in (_EVERYDAY, "hi"):
-        assert model_choice.resolve_user_model(user, content, settings) == ROUTING.everyday_strong
-
-
-def test_a_list_saved_before_hy4_gets_the_everyday_lanes_backup_not_the_cheapest() -> None:
-    """Review of #2998: with no hy4-flash in a saved list, the everyday lane fell to the cheapest
+def test_with_no_hy4_the_everyday_lanes_backup_answers_not_the_cheapest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of #2998: with no hy4-flash in the pool, the everyday lane fell to the cheapest
     fast model (Qwen3.7 Flash); it goes to the lane's own backup."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    user = _plan("pro", ["auto", "qwen-4", "free-chat", "smart-chat"])
+    user = _plan("pro")
+    _only(monkeypatch, "qwen-4", "free-chat", "smart-chat")
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == (ROUTING.everyday_backup)
 
@@ -394,21 +291,20 @@ def test_free_stem_turns_go_to_free_maths_lane(content: str) -> None:
     assert model_choice.resolve_user_model(_plan("free"), content, settings) == ROUTING.math_free
 
 
-def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_off() -> None:
-    """A Pro user who switched DeepSeek off gets its backup, Claude Haiku 5.5, never Free's
+def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no DeepSeek a Pro user gets its backup, Claude Haiku 5.5, never Free's
     Qwen3.7."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    user = _plan("pro", ["auto", "qwen-4", "free-chat"])
+    user = _plan("pro")
+    _only(monkeypatch, "qwen-4", "free-chat")
     assert model_choice.resolve_user_model(user, "solve x^2 - 5x + 6 = 0", settings) == "free-chat"
 
 
-def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> None:
+def test_pro_everyday_falls_back_when_the_strong_model_is_failing() -> None:
     settings = _STRONG
     strong = ROUTING.everyday_strong
-    switched_off = _plan("pro", ["auto", model_catalog.auto_fast_alias(), "smart-chat"])
-    assert model_choice.resolve_user_model(switched_off, _EVERYDAY, settings) == (
-        model_catalog.auto_fast_alias()
-    )
     failing = model_choice.resolve_user_model(
         _plan("pro"), _EVERYDAY, settings, unhealthy=frozenset({strong})
     )
@@ -452,11 +348,11 @@ def test_regenerating_a_cheap_everyday_reply_follows_the_plan(plan: str, expecte
 
 
 def test_pro_try_again_without_its_stronger_everyday_model_moves_to_deepseek() -> None:
-    """Pro switched its stronger everyday model off: the everyday reply came from the model
+    """Pro's stronger everyday model is off: the everyday reply came from the model
     that never thinks, so "try again" moves to the plan's maths lane, which does."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     everyday = model_catalog.auto_fast_alias()
-    user = _plan("pro", ["auto", everyday, ROUTING.math])
+    user = _plan("pro")
     resolved = model_choice.resolve_regenerate_model(user, None, _EVERYDAY, everyday, settings)
     assert resolved == ROUTING.math
     assert thinks_on_escalate(resolved)
@@ -494,20 +390,14 @@ def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:
     assert thinks_on_escalate(resolved)
 
 
-def test_a_regenerate_keeps_a_model_the_user_chose() -> None:
-    """With Auto off, the user's own model answers the regenerate, thinking or not."""
+def test_a_regenerate_with_only_non_thinking_models_keeps_its_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing in the pool thinks: the turn keeps its model."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     everyday = model_catalog.auto_fast_alias()
-    user = _plan("pro", [everyday])
-    resolved = model_choice.resolve_regenerate_model(user, None, _EVERYDAY, everyday, settings)
-    assert resolved == everyday
-
-
-def test_a_regenerate_with_only_non_thinking_models_keeps_its_model() -> None:
-    """Auto on, but nothing in the pool thinks: the turn keeps its model."""
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    everyday = model_catalog.auto_fast_alias()
-    user = _plan("free", ["auto", everyday])
+    user = _plan("free")
+    _only(monkeypatch, everyday)
     resolved = model_choice.resolve_regenerate_model(user, None, _EVERYDAY, everyday, settings)
     assert resolved == everyday
 

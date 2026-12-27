@@ -184,12 +184,13 @@ export type KeyHold = {
   onHold: () => void;
   onSlide: (event: GestureResponderEvent) => void;
   onRelease: () => void;
+  onCancel: () => void;
   choices: readonly { name: string; label: string }[];
   onChoice: (name: string) => void;
 };
 
-/** How long a key is held before its choices open. */
-const HOLD_MS = 300;
+/** How long a key is held before its choices open: the system's own long press, so a slow tap still types the key. */
+const HOLD_MS = 500;
 
 /** One key for every page of the math pad, the converter included. */
 export const MathKey = memo(function MathKey({
@@ -228,6 +229,7 @@ export const MathKey = memo(function MathKey({
         delayLongPress: HOLD_MS,
         onTouchMove: hold.onSlide,
         onTouchEnd: hold.onRelease,
+        onTouchCancel: hold.onCancel,
         accessibilityActions: [...hold.choices],
         onAccessibilityAction: (event: AccessibilityActionEvent) => hold.onChoice(event.nativeEvent.actionName),
       })}

@@ -36,8 +36,8 @@ _EVERYDAY = model_catalog.auto_fast_alias()
 _ESCALATED = {"free": ROUTING.math_backups[ROUTING.math_free], "pro": ROUTING.math}
 
 
-def _user(plan: str, enabled_models: list[str] | None = None) -> Any:
-    return make_user(plan=plan, enabled_models=enabled_models)
+def _user(plan: str) -> Any:
+    return make_user(plan=plan)
 
 
 # --- which quick model a regenerate may take (``choice.resolve_regenerate_quick``) ---------
@@ -53,12 +53,11 @@ def test_an_auto_regenerate_may_run_quick_on_claude_haiku(plan: str) -> None:
 
 
 @pytest.mark.parametrize("plan", ["free", "pro"])
-def test_claude_haiku_switched_off_keeps_the_escalation(plan: str) -> None:
+def test_claude_haiku_gone_keeps_the_escalation(plan: str, monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    pool = ["auto", _EVERYDAY, ROUTING.math if plan == "pro" else ROUTING.math_free]
-    assert (
-        model_choice.resolve_regenerate_quick(_user(plan, pool), None, _EVERYDAY, settings) is None
-    )
+    pool = [_EVERYDAY, ROUTING.math if plan == "pro" else ROUTING.math_free]
+    monkeypatch.setattr(model_choice, "model_pool", lambda *_: pool)
+    assert model_choice.resolve_regenerate_quick(_user(plan), None, _EVERYDAY, settings) is None
 
 
 @pytest.mark.parametrize("plan", ["free", "pro"])
@@ -83,12 +82,10 @@ def test_a_reply_the_quick_model_wrote_is_never_redone_by_the_same_call(plan: st
     assert escalated == _QUICK and thinks_on_escalate(escalated)
 
 
-def test_a_model_the_user_picked_or_auto_off_keeps_its_regenerate() -> None:
+def test_a_model_the_request_names_keeps_its_regenerate() -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     picked = model_choice.resolve_regenerate_quick(_user("pro"), ROUTING.math, _EVERYDAY, settings)
     assert picked is None
-    manual = _user("pro", [_EVERYDAY, _QUICK])  # Auto switched off
-    assert model_choice.resolve_regenerate_quick(manual, None, _EVERYDAY, settings) is None
 
 
 # --- the read picks the pace (``decide_from_the_read``) ------------------------------------

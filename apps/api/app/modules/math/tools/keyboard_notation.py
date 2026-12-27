@@ -126,8 +126,10 @@ def _template_to_words(tex: str) -> str:
     tex = _BINOM_RE.sub(r"C(\1,\2)", tex)
     match = _INT_BOUNDS_RE.search(tex)
     if match:
-        lower, upper, body, _var = match.groups()
-        return f"{tex[: match.start()]}integrate {body} from {lower} to {upper}"
+        lower, upper, body, var = match.groups()
+        # The differential names the variable: ``x\\,dt`` from 0 to 1 is x, not 1/2.
+        bounded = f"integrate {body} from {lower} to {upper} with respect to {var}"
+        return f"{tex[: match.start()]}{bounded}"
     match = _INT_RE.search(tex)
     if match:
         body, var = match.groups()

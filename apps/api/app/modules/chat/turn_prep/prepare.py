@@ -330,7 +330,7 @@ def _stream_context(
         user_message_persist=persist,
         user_message_id=turn.message_id,
         run_title=_first_reply(turn.recent_messages, prior_count),
-        # The user's own pick runs whatever its health; Auto's claims its probe.
+        # A model the request names runs whatever its health; Auto's claims its probe.
         model_named=plan_service.is_explicit_pick(turn.model_alias) and model == turn.model_alias,
         thinking=thinking_level(
             turn.content,
@@ -341,9 +341,7 @@ def _stream_context(
             settings=settings,
         ),
     )
-    ctx.auto_routed = plan_service.is_auto_enabled(
-        user, settings
-    ) and not plan_service.is_explicit_pick(turn.model_alias)
+    ctx.auto_routed = not plan_service.is_explicit_pick(turn.model_alias)
     ctx.cooling_models = turn.unhealthy or frozenset()
     ctx.chat_title = turn.chat.title
     return ctx
