@@ -49,6 +49,16 @@ _QUOTED_FORMULA = re.compile(
     re.IGNORECASE,
 )
 _LETTER_FACTORIAL = re.compile(r"(?<![A-Za-z])[a-z]!")
+# ``\bar{x}=\frac{\sum x}{n}``: a method written in letters.
+_METHOD = re.compile(r"\\(?:bar|overline|sum|mu|sigma|[dt]?frac|sqrt)(?![A-Za-z])")
+_LETTER = re.compile(r"(?<![A-Za-z\\])[A-Za-z](?![A-Za-z])")
+# "the correlation of [1, 2, 3] and [2, 4, 6]": its data are two lists, wherever they stand.
+_PAIRED = re.compile(
+    r"\b(?:(?:sample|population)\s+)?(?:pearson(?:'s)?\s+)?(?:correlation(?:\s+coefficient)?|covariance)\b"
+    r"|\bpearson(?:'s)?(?:\s+r)?\b",
+    re.IGNORECASE,
+)
+_BRACKETED_LIST = re.compile(r"\[[\d\s.,;+\-]*+\]")
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -86,7 +96,7 @@ _THEN = re.compile(
 _CHANGED_DATA = re.compile(
     r"\b(?:plus|minus|twice|thrice|double[ds]?|triple[ds]?|halve[ds]|half\s+of|square[ds]?|cube[ds]?"
     r"|(?:square|cube)\s+roots?|reciprocals?|multipl(?:y|ied)|divided?|increased|decreased"
-    r"|added|subtracted|raised)\b",
+    r"|added|subtracted|raised|absolute|inverses|negatives|opposites|log(?:arithm)?s|factorials)\b",
     re.IGNORECASE,
 )
 # With no call to take out ("How many ways can …"): the count itself is worked on.
@@ -117,6 +127,8 @@ _VALUE_OR_SIGN = re.compile(
     # A dash is the sentence's unless it is glued to what follows or stands between two calls.
     rf"|(?<!\S)-(?=[A-Za-z])|-[({{$]*{_HOLE}|{_HOLE}[)}}$]*\s*(?:[-x]|over)\s*(?:the\s+)?[({{$]*{_HOLE}"
     rf"|{_HOLE}{_HOLE}"
+    # ``C(4,2)π``, ``C(4,2)x``.
+    rf"|π|\bpi\b|{_HOLE}[A-Za-z]"
     # "the sum of 10C3 and 10C4": a list whose values are calls.
     rf"|\b(?:{_LONG_NAMES}|total)\s+(?:of\s+)?(?:the\s+)?[({{\[$]*{_HOLE}",
     re.IGNORECASE,
@@ -124,10 +136,14 @@ _VALUE_OR_SIGN = re.compile(
 
 
 def without_quoted_formula(message: str) -> str:
-    """``message`` without a counting formula it only quotes, which holds no value of its own."""
-    return _QUOTED_FORMULA.sub(
-        lambda quoted: " " if _LETTER_FACTORIAL.search(quoted[0]) else quoted[0], message
-    )
+    """``message`` without a formula it only quotes, in letters, which holds no value of its own."""
+
+    def kept(quoted: re.Match[str]) -> str:
+        text = quoted[0]
+        method = _METHOD.search(text) and _LETTER.search(text)
+        return " " if method or _LETTER_FACTORIAL.search(text) else text
+
+    return _QUOTED_FORMULA.sub(kept, message)
 
 
 def call_has_company(message: str) -> bool:
@@ -141,6 +157,9 @@ def call_has_company(message: str) -> bool:
     text = _NO_VALUE.sub("", _MARKS.sub("$", message))
     left, at = "", 0
     calls = _calls(text)
+    if _PAIRED.search(text) and len(_BRACKETED_LIST.findall(text)) > 1:
+        text = _BRACKETED_LIST.sub("", text)
+        calls = [named.span() for named in _PAIRED.finditer(text)]
     if not calls:
         return _COUNT_CHANGED.search(text) is not None
     for start, end in calls:

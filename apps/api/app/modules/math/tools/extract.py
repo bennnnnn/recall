@@ -242,7 +242,28 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         from app.modules.math.calculator.call_company import without_quoted_formula
 
         text = without_quoted_formula(text)
-    return any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text)))
+    if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
+        return True
+    return any(
+        _bracket_of_maths(text, closed.start()) for closed in _BRACKET_FACTORIAL.finditer(text)
+    )
+
+
+_BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
+_LONGEST_BRACKET = 200
+
+
+def _bracket_of_maths(text: str, at: int) -> bool:
+    """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
+    "Solve x + 2 = 5 (question 3)!" is said with feeling."""
+    depth = 0
+    for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
+        depth += (text[index] == ")") - (text[index] == "(")
+        if depth == 0:
+            inside = text[index + 1 : at]
+            words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
+            return not words and any(character.isdigit() for character in inside)
+    return False
 
 
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
