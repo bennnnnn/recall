@@ -1046,7 +1046,6 @@
   "settings.use_current_location": "Usar mi ubicación",
   "settings.use_current_location_desc": "Para lugares cercanos, indicaciones y preguntas locales.",
   "settings.voice": "Voz",
-  "settings.voice_reply": "Voz de Raylem",
   "settings.voice_summary": "La voz de Raylem en Escuchar y Live talk",
   "settings.web_search": "Búsqueda web",
   "settings.web_search_desc": "Permite que Raylem busque en internet.",

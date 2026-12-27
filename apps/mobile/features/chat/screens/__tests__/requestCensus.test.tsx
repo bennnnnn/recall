@@ -637,7 +637,6 @@ async function launch(): Promise<App> {
     preferences: (await import("@/features/account/screens/PreferencesSettingsScreen")).default,
     profile: (await import("@/features/account/screens/ProfileSettingsScreen")).default,
     security: (await import("@/features/account/screens/SecuritySettingsScreen")).default,
-    voice: (await import("@/features/account/screens/VoiceSettingsScreen")).default,
   };
   let top: string | null = null;
   // The chat screen is the stack's root: it stays mounted under every screen pushed on it.
@@ -687,7 +686,7 @@ async function send(app: App, text: string): Promise<void> {
 
 const SCREENS = [
   "memory", "todos", "gallery", "settings", "usage", "models", "about", "archived", "dataControls", "help",
-  "memorySettings", "notifications", "preferences", "profile", "security", "voice",
+  "memorySettings", "notifications", "preferences", "profile", "security",
 ];
 /** A screen's read on opening it (none: it shows what the app already holds). */
 const SCREEN_READS: Record<string, number> = {

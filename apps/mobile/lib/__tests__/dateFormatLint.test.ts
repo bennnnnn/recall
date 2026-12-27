@@ -59,7 +59,7 @@ describe("date lint", () => {
   // tag Intl rejects; lib/money/format.ts is the one that builds them.
   it("flags a number format built outside lib/money/format.ts", () => {
     const code = "const n = new Intl.NumberFormat(locale).format(3);";
-    expect(flagged(code, "features/account/screens/VoiceSettingsScreen.tsx")).toEqual([1]);
+    expect(flagged(code, "features/account/components/VoiceSettingsRow.tsx")).toEqual([1]);
     expect(flagged(code, "lib/money/format.ts")).toEqual([]);
     expect(flagged(DIRECT, "lib/money/format.ts")).toEqual([1, 2, 3, 4, 5, 6]);
   });

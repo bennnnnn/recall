@@ -1060,7 +1060,6 @@
   "settings.use_current_location": "Использовать моё местоположение",
   "settings.use_current_location_desc": "Для мест поблизости, маршрутов и местных вопросов.",
   "settings.voice": "Голос",
-  "settings.voice_reply": "Голос Raylem",
   "settings.voice_summary": "Голос Raylem в «Слушать» и Live talk",
   "settings.web_search": "Поиск в интернете",
   "settings.web_search_desc": "Позволяет Raylem искать в интернете.",
