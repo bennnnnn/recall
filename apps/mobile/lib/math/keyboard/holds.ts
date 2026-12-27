@@ -10,7 +10,7 @@ const HOLDS: Readonly<Record<string, readonly string[]>> = {
   "var-x": ["var-a", "var-b", "var-c", "var-n", "var-t"],
   "var-y": ["var-z"],
   times: ["cdot"],
-  eq: ["neq", "approx"],
+  eq: ["neq", "approx", "system-2", "system-3"],
   log: ["logn", "tenpow"],
   ln: ["euler", "e-const"],
   sin: ["sinh", "arcsinh"],

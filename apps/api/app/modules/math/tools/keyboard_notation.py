@@ -152,11 +152,34 @@ def keyboard_bounds_read_first(text: str) -> bool:
 _BARE_LATEX_START = re.compile(r"^\s*\\(?:frac|dfrac|int|lim|sum|prod|binom|sqrt)(?![A-Za-z])")
 
 
+_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*\$")
+
+
+def stacked_in_a_line(text: str) -> str:
+    """The message with each stacked system written along the line."""
+    return _STACKED_RE.sub(_in_a_line, text) if r"\begin" in text else text
+
+
+def _in_a_line(match: re.Match[str]) -> str:
+    """The keypad's equations to solve together, one to a row, as ``$x+y=5$, $x-y=1$``. Rows
+    that are not all equations stay as they are: a function in pieces is no system."""
+    rows = [row.strip() for row in match[1].split(r"\\")]
+    if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
+        return match[0]
+    return ", ".join(f"${_boxed(row)}$" for row in rows)
+
+
+def _boxed(row: str) -> str:
+    """A row without the box round the whole of it (``{x+y=5}``)."""
+    return row[1:-1] if row.startswith("{") and row.endswith("}") else row
+
+
 def keyboard_math_to_plain(text: str) -> str:
     """Each ``$…$`` span in the plain notation the extractors read."""
     from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
     from app.services.stem.symbolic_text import pin_closing_factorial
 
+    text = stacked_in_a_line(text)
     if "$" not in text and _BARE_LATEX_START.match(text):
         return normalize_latex_to_sympy(_template_to_words(text)).strip()
     if "$" not in text or ("\\" not in text and "{" not in text):

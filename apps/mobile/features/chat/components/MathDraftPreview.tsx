@@ -5,6 +5,7 @@ import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
 import { MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
 import { useDraftStyles, type DraftStyles } from "@/features/chat/components/mathDraftStyles";
+import { DraftCases } from "@/features/chat/components/DraftCases";
 import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
@@ -481,6 +482,15 @@ const binomPiece: PieceRenderer<"binom"> = (node, { s, slot, size }) => (
   </View>
 );
 
+/** Equations to solve together, one to a row. */
+const casesPiece: PieceRenderer<"cases"> = (node, { slot, theme }) => (
+  <DraftCases color={theme.text}>
+    {node.rows.map((row, i) => (
+      <EditSlot key={i} {...slot} group={row} testID={`math-slot-row-${i + 1}`} />
+    ))}
+  </DraftCases>
+);
+
 const vecPiece: PieceRenderer<"vec"> = (node, { s, slot, base, size }) => (
   <View style={s.vec} testID="math-vec">
     <Text style={[s.vecArrow, inScript(s.vecArrow, base, size)]}>→</Text>
@@ -506,6 +516,7 @@ const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
   brace: bracePiece,
   abs: absPiece,
   binom: binomPiece,
+  cases: casesPiece,
   vec: vecPiece,
   group: groupPiece,
 };

@@ -16,6 +16,8 @@ from app.services.solving import SolveServiceError
 
 _SYSTEM = re.compile(r"\s*\\begin\{cases\}(.*)\\end\{cases\}\s*", re.DOTALL)
 _ROW_END = re.compile(r"\\\\")
+# The keypad's box round a whole row.
+_BOXED = re.compile(r"\{(.*)\}", re.DOTALL)
 _MAX_ROWS = 3
 # Past it a system of curves has more solutions than the page's line holds, or none SymPy proves.
 _MAX_DEGREE = 2
@@ -30,7 +32,7 @@ def system(draft: str) -> CalculatorAnswer | None:
     found = _SYSTEM.fullmatch(draft)
     if found is None:
         return None
-    rows = [as_keyed(row).strip() for row in _ROW_END.split(found[1])]
+    rows = [_unboxed(as_keyed(row).strip()) for row in _ROW_END.split(found[1])]
     if not 2 <= len(rows) <= _MAX_ROWS:
         return None
     differences = [_difference(row) for row in rows]
@@ -46,6 +48,11 @@ def system(draft: str) -> CalculatorAnswer | None:
     if max(degrees) > _MAX_DEGREE or len(unknowns) > 2:
         return None
     return _curves(differences, unknowns, decimals="." in draft)
+
+
+def _unboxed(row: str) -> str:
+    boxed = _BOXED.fullmatch(row)
+    return boxed[1].strip() if boxed else row
 
 
 def _difference(row: str) -> Any:

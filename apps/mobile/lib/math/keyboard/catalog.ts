@@ -75,6 +75,9 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
 
   key({ id: "neq", label: "≠", insert: "\\neq ", group: "symbols" }),
   key({ id: "approx", label: "≈", insert: "\\approx ", group: "symbols" }),
+  // Equations to solve together, two or three rows of them.
+  key({ id: "system-2", label: "{^{□}_{□}", insert: "\\begin{cases}{}\\\\{}\\end{cases}", group: "symbols" }),
+  key({ id: "system-3", label: "{^{□}□_{□}", insert: "\\begin{cases}{}\\\\{}\\\\{}\\end{cases}", group: "symbols" }),
   key({ id: "equiv", label: "≡", insert: "\\equiv ", group: "symbols" }),
   key({ id: "percent", label: "%", insert: "\\%", group: "symbols" }),
   key({ id: "ratio", label: ":", insert: ":", group: "symbols" }),
@@ -316,6 +319,8 @@ export const SYMBOL_A11Y: Record<string, string> = {
   tenpow: "Ten to the power",
   pm: "Plus minus",
   approx: "Approximately equal",
+  "system-2": "Two equations together",
+  "system-3": "Three equations together",
   binom: "Binomial coefficient",
   fact: "Factorial",
   percent: "Percent",

@@ -41,9 +41,9 @@ const NOTHING_UNDER = new RegExp(
 /** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
 const LIMIT_SIDE = /(\\to(?:[^{}^]|\{(?:[^{}]|\{[^{}]*\})*\})*)\^\{\s*[+\-]\s*\}/g;
 
-/** Floor, ceiling and set braces as plain brackets, so one check reads them all; `\right.` closes a brace with no mark. */
+/** The rows of a system as boxes alone; floor, ceiling and set braces as plain brackets, so one check reads them all; `\right.` closes a brace with no mark. */
 const plainBrackets = (math: string) =>
-  math.replace(/\\(?:lfloor|lceil)(?![A-Za-z])|\\\{/g, "(").replace(/\\(?:rfloor|rceil)(?![A-Za-z])|\\\}|\\right\s*\./g, ")");
+  math.replace(/\\(?:begin|end)\{cases\}|\\\\/g, "").replace(/\\(?:lfloor|lceil)(?![A-Za-z])|\\\{/g, "(").replace(/\\(?:rfloor|rceil)(?![A-Za-z])|\\\}|\\right\s*\./g, ")");
 
 /** As many brackets close as open, and none before it opens (`[0,1)` counts as one pair). */
 function bracketsClose(math: string): boolean {

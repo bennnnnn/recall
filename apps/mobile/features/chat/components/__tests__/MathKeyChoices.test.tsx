@@ -45,7 +45,7 @@ describe("a held key", () => {
     const { left, top, width } = Object.assign({}, ...place) as { left: number; top: number; width: number };
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
     await fireEvent(key, "touchEnd");
-    expect(inserted).toEqual(["approx"]);
+    expect(inserted).toEqual(["system-3"]);
   });
 
   it("keeps the choices up when let go elsewhere, until a tap away", async () => {

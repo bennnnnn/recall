@@ -13,7 +13,7 @@
 
 import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
 
-type TokenKind = "command" | "open" | "close" | "atom" | "side";
+type TokenKind = "command" | "open" | "close" | "atom" | "side" | "end";
 
 const COMMAND_ARGUMENT = String.raw`\\[A-Za-z]+(?![A-Za-z{]) ?`;
 /**
@@ -53,6 +53,19 @@ function tokenize(text: string, from: number, to: number): Token[] {
   while (i < to) {
     const ch = text[i]!;
     const next = text[i + 1];
+    if (text.startsWith("\\begin{cases}", i)) {
+      push(i + 13, "command");
+      continue;
+    }
+    if (text.startsWith("\\end{cases}", i)) {
+      push(i + 11, "end");
+      continue;
+    }
+    // Between two rows: → goes from the end of one to the start of the next.
+    if (ch === "\\" && next === "\\") {
+      push(i + 2, "side");
+      continue;
+    }
     SIDE.lastIndex = i;
     if (SIDE.test(text) && SIDE.lastIndex <= to) {
       push(SIDE.lastIndex, "side");
@@ -113,7 +126,7 @@ function tokenize(text: string, from: number, to: number): Token[] {
  * A symbol keeps its trailing space (`\pi `), so `π|(x)` stays a stop.
  */
 function hiddenGap(left: Token, right: Token): boolean {
-  if (left.kind === "side" || right.kind === "side") return true;
+  if (left.kind === "side" || right.kind === "side" || right.kind === "end") return true;
   if (right.kind !== "open") return false;
   if (left.kind === "command") return right.text !== "(" || !left.text.endsWith(" ");
   return left.kind === "close" && (left.text === "}" || left.text === "]");

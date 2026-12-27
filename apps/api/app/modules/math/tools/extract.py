@@ -39,6 +39,7 @@ from app.modules.math.tools.function_def import (
 from app.modules.math.tools.keyboard_notation import (
     keyboard_bounds_read_first,
     keyboard_math_to_plain,
+    stacked_in_a_line,
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
@@ -398,7 +399,7 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
     # iOS smart punctuation turns derivative primes into curly apostrophes, and a book's
     # double prime is two. Normalize them before every extractor while retaining the
     # original request text for whole-request direct-reply checks.
-    normalized = fold_primes(text)
+    normalized = fold_primes(stacked_in_a_line(text))
     aggregates = root_aggregate_request(normalized)
     # Read on the raw text: prepare() collapses the newlines that separate
     # a student's lines of work.

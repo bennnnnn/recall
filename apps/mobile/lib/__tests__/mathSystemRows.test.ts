@@ -1,0 +1,50 @@
+import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
+import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { isUnfinished } from "@/lib/math/live/serverDraft";
+
+const rows = (...of: string[]) => `$\\begin{cases}${of.map((row) => `{${row}}`).join("\\\\")}\\end{cases}$`;
+/** A draft with `▮` where the caret stands. */
+const at = (marked: string) => ({ text: marked.replace("▮", ""), caret: marked.indexOf("▮") });
+const shown = (text: string, caret: number) => `${text.slice(0, caret)}▮${text.slice(caret)}`;
+
+describe("equations stacked in rows", () => {
+  it("reads each row as a box, templates inside them included", () => {
+    const text = rows("\\frac{x}{2}=1", "y=2", "");
+    const node = findDraftNodes(text).find((n) => n.kind === "cases");
+    expect(node?.kind === "cases" && node.rows.map((row) => text.slice(row.open + 1, row.close))).toEqual(["\\frac{x}{2}=1", "y=2", ""]);
+  });
+
+  it("steps from the end of a row to the start of the next, and out after the last", () => {
+    const { text, caret: start } = at(rows("x▮", "y"));
+    let caret = caretStepRight(text, start);
+    expect(shown(text, caret)).toBe(rows("x", "▮y"));
+    caret = caretStepRight(text, caretStepRight(text, caret));
+    expect(caret).toBe(text.length - 1);
+    caret = caretStepLeft(text, caret);
+    expect(shown(text, caret)).toBe(rows("x", "y▮"));
+    caret = caretStepLeft(text, caretStepLeft(text, caret));
+    expect(shown(text, caret)).toBe(rows("x▮", "y"));
+  });
+
+  it("deletes through the rows, last first, then the brace", () => {
+    const seen: string[] = [];
+    let { text, caret } = at(rows("x", "y▮"));
+    for (let i = 0; i < 3; i += 1) {
+      const next = spliceMathBackspace(text, { start: caret, end: caret });
+      text = next.text;
+      caret = next.selection.start;
+      seen.push(text);
+    }
+    expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
+  });
+
+  it.each([
+    [rows("x+y=5", "x-y=1"), false],
+    [rows("x+y=5", ""), true],
+    [rows("x+y=", "x=1"), true],
+    [rows("x+y=5", "x-"), true],
+  ])("%s left unfinished: %s", (text, unfinished) => {
+    expect(isUnfinished(text)).toBe(unfinished);
+  });
+});

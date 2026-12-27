@@ -64,3 +64,10 @@ def test_a_system_it_cannot_be_sure_of_shows_nothing(rows):
 
 def test_a_system_beside_something_else_shows_nothing():
     assert calculate(_cases("x+y=5", "x-y=1") + "+1") is None
+
+
+def test_the_keypads_boxed_rows_are_read():
+    answer = calculate(_cases("{x+y=5}", "{x-y=1}"))
+    assert answer is not None
+    assert answer.latex == r"x = 3,\quad y = 2"
+    assert calculate(_cases("{x+y=5}", "{}")) is None

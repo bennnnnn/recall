@@ -21,6 +21,8 @@ export type DraftNode =
   | { kind: "script"; start: number; end: number; mark: "^" | "_"; body: LatexGroup }
   | { kind: "binom"; start: number; end: number; n: LatexGroup; k: LatexGroup }
   | { kind: "vec"; start: number; end: number; body: LatexGroup }
+  /** Equations solved together, each row a box: `\begin{cases}{x+y=5}\\{x-y=1}\end{cases}`. */
+  | { kind: "cases"; start: number; end: number; rows: LatexGroup[] }
   | { kind: "abs"; start: number; end: number; body: LatexGroup }
   | { kind: "brace"; start: number; end: number; body: LatexGroup }
   /** `open` and `close` are what the draft draws on each side of the box (`sin(`, `⌊`, `]`). */
@@ -70,6 +72,24 @@ function tryBinom(text: string, i: number): Extract<DraftNode, { kind: "binom" }
   const k = readBraceGroup(text, n.close + 1);
   if (!k) return null;
   return { kind: "binom", start: i, end: k.close + 1, n, k };
+}
+
+const CASES_OPEN = "\\begin{cases}";
+const CASES_CLOSE = "\\end{cases}";
+
+function tryCases(text: string, i: number): Extract<DraftNode, { kind: "cases" }> | null {
+  if (!text.startsWith(CASES_OPEN, i)) return null;
+  const rows: LatexGroup[] = [];
+  let at = i + CASES_OPEN.length;
+  for (;;) {
+    const row = readBraceGroup(text, at);
+    if (!row) return null;
+    rows.push(row);
+    at = row.close + 1;
+    if (text.startsWith(CASES_CLOSE, at)) return { kind: "cases", start: i, end: at + CASES_CLOSE.length, rows };
+    if (!text.startsWith("\\\\", at)) return null;
+    at += 2;
+  }
 }
 
 function tryVec(text: string, i: number): Extract<DraftNode, { kind: "vec" }> | null {
@@ -192,6 +212,13 @@ export function findDraftNodes(text: string): DraftNode[] {
       textStart = i = binom.end;
       continue;
     }
+    const cases = tryCases(text, i);
+    if (cases) {
+      flush(i);
+      nodes.push(cases);
+      textStart = i = cases.end;
+      continue;
+    }
     const vec = tryVec(text, i);
     if (vec) {
       flush(i);
@@ -266,6 +293,8 @@ export function shiftDraftNodes(nodes: DraftNode[], delta: number): DraftNode[] 
         return { kind: "script", start, end, mark: node.mark, body: shiftGroup(node.body, delta) };
       case "binom":
         return { kind: "binom", start, end, n: shiftGroup(node.n, delta), k: shiftGroup(node.k, delta) };
+      case "cases":
+        return { kind: "cases", start, end, rows: node.rows.map((row) => shiftGroup(row, delta)) };
       case "group":
         return { ...node, start, end, body: shiftGroup(node.body, delta) };
       case "vec":
@@ -279,6 +308,7 @@ export function shiftDraftNodes(nodes: DraftNode[], delta: number): DraftNode[] 
 export function nodeSlots(node: DraftTemplate): LatexGroup[] {
   if (node.kind === "frac") return [node.num, node.den];
   if (node.kind === "binom") return [node.n, node.k];
+  if (node.kind === "cases") return node.rows;
   if (node.kind === "sqrt") return node.index ? [node.index, node.body] : [node.body];
   return [node.body];
 }
