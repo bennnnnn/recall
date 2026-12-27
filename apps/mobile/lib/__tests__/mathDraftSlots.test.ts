@@ -344,3 +344,12 @@ describe("a pad key after a price", () => {
     expect(spliceMathInsert(text, at(text), frac).text).toBe(expected);
   });
 });
+
+it.each(["+", "-"])("Backspace takes a one-sided limit's ^{%s} with the box it stood on", (side) => {
+  const text = `$\\lim_{x\\to {0}^{${side}}}$`;
+  const one = spliceMathBackspace(text, { start: text.indexOf("0") + 1, end: text.indexOf("0") + 1 });
+  expect(one.text).toBe(`$\\lim_{x\\to {}^{${side}}}$`);
+  const two = spliceMathBackspace(one.text, one.selection);
+  expect(two.text).toBe("$\\lim_{x\\to }$");
+  expect(two.selection.start).toBe(two.text.length - 2);
+});

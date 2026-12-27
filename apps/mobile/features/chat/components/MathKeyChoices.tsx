@@ -43,7 +43,9 @@ export function MathKeyChoices({ frame, choices, picked, onChoose, onClose }: Pr
             accessibilityLabel={symbolA11yLabel(spec)}
             testID={`math-choice-${spec.id}`}
           >
-            <KeyLabel label={spec.label} color={at === picked ? theme.onPrimary : theme.text} />
+            {({ pressed }) => (
+              <KeyLabel label={spec.label} color={at === picked || pressed ? theme.onPrimary : theme.text} />
+            )}
           </Pressable>
         ))}
       </View>

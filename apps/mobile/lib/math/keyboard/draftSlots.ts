@@ -285,12 +285,16 @@ function snapCaretOffRaw(text: string, pos: number): number {
   return prev ?? p;
 }
 
+/** The `^{+}` of a one-sided limit goes with the box of the number it stood on. */
+const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
+
 function commitBackspace(result: { text: string; selection: TextSelection }): {
   text: string;
   selection: TextSelection;
 } {
-  const start = snapCaretOffRaw(result.text, result.selection.start);
-  return { text: result.text, selection: { start, end: start } };
+  const text = result.text.replace(SIDE_WITHOUT_POINT, "$1");
+  const start = snapCaretOffRaw(text, Math.min(result.selection.start, text.length));
+  return { text, selection: { start, end: start } };
 }
 
 function slotCut(text: string, slot: LatexGroup, caret: number): number {
