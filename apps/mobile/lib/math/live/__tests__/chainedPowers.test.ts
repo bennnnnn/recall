@@ -44,3 +44,14 @@ it.each<[string, string[], number]>([
   const draft = keys.reduce(press, `$${typed}$`);
   expect({ draft, near: Math.abs(shown(draft) / expected - 1) < 0.01 }).toEqual({ draft, near: true });
 });
+
+it.each<[string, number]>([["deg", 8 * Math.PI / 180], ["rad", 8]])("sin of 2³, %s", (id, angle) => {
+  const inside = (text: string, key: string) =>
+    spliceMathInsert(text, { start: text.length - 2, end: text.length - 2 }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === key)!).text;
+  expect(shown(inside(inside("$\\sin(2)$", "cube"), id))).toBeCloseTo(Math.sin(angle), 6);
+});
+
+// Every key of the pad after a value that ends on a power: none writes a second mark onto it.
+it.each(MATH_KEYBOARD_SYMBOLS.map((s) => s.id))("%s after 2³ marks the whole of it", (id) => {
+  expect(press("$2^{3}$", id)).not.toMatch(/2\^\{3\}(?:\^|!|\\%|\\mathrm\{rad\})/);
+});

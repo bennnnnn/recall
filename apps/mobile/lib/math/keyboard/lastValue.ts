@@ -200,7 +200,7 @@ export function markedValueStart(text: string, caret: number): number | null {
   return value?.marked ? value.start : null;
 }
 
-/** The same for a `%`, which only a power needs in brackets: `(2^{3})\%`, but `2\frac{1}{2}\%`. */
+/** The same for `%`, `°` and `rad`, which only a power needs in brackets: `(2^{3})\%`, but `2\frac{1}{2}\%`. */
 export function poweredValueStart(text: string, caret: number): number | null {
   const value = lastValue(text, caret);
   return value?.powered ? value.start : null;

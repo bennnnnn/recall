@@ -446,7 +446,7 @@ const POWER_KEYS: Readonly<Record<string, string>> = { sq: "^{2}", cube: "^{3}",
 
 /** Where the value this key marks starts, when the mark goes on it only in brackets. */
 function valueToBracket(text: string, start: number, id: string): number | null {
-  if (id === "percent") return poweredValueStart(text, start);
+  if (id === "percent" || id === "deg" || id === "rad") return poweredValueStart(text, start);
   return id === "sup" || id === "fact" || POWER_KEYS[id] ? markedValueStart(text, start) : null;
 }
 
