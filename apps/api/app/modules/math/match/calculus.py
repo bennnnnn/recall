@@ -470,6 +470,31 @@ def _parse_prose_limit(text: str, lower: str) -> LimitHit | None:
     return LimitHit(expr=before, var=var, point=point_hit[0], direction=direction)
 
 
+_SIDE_IN_WORDS = re.compile(
+    r"\bfrom\s+(?:the\s+)?(?P<came>left|right|below|above)\b"
+    r"|\b(?P<hand>left|right)(?:[-\s]?(?:hand(?:ed)?|sided?))?\s+limits?\b"
+    r"|\b(?P<alone>left|right)[-\s]?(?:hand(?:ed)?|sided?)\b"
+    r"|\b(?P<paired>left|right)\s+(?:and|or|&)\s+(?:the\s+)?(?:left|right)\b"
+    r"|\bone[-\s]sided\b",
+    re.IGNORECASE,
+)
+
+
+def limit_side_in_words(text: str) -> Literal["+", "-", "+-"] | None:
+    """The side a limit's words name ("the left-hand limit"), ``+-`` when they name none, and
+    ``None`` when they name both or leave it open ("the one-sided limits")."""
+    sides: set[Literal["+", "-", "+-"]] = set()
+    for named in _SIDE_IN_WORDS.finditer(text):
+        word = (named["came"] or named["hand"] or named["alone"] or "").lower()
+        if named["paired"]:
+            return None
+        if word:
+            sides.add("-" if word in ("left", "below") else "+")
+        else:
+            return None  # "one-sided"
+    return next(iter(sides), "+-") if len(sides) < 2 else None
+
+
 def parse_limit(text: str) -> LimitHit | None:
     lower = text.lower()
     # Compact: lim x->0 expr. "lim (1+1/n)^n as n->infinity" falls to the prose form.

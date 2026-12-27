@@ -264,6 +264,13 @@ def extract_math_intent(text: str) -> MathIntent | None:
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
+    if intent.kind == "limit" and intent.limit_direction == "+-":
+        from app.modules.math.match.calculus import limit_side_in_words
+
+        side = limit_side_in_words(text)
+        if side is None:
+            return declined_reading("limit_sides")
+        intent.limit_direction = side  # "Find the left-hand limit: $\\lim_{x\\to 0}…$"
     if intent.kind == "point":
         intent.plot_point = literal_plot_point(text)
     return intent
