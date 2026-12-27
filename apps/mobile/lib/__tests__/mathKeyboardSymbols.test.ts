@@ -579,3 +579,20 @@ describe("a power on a value that has one", () => {
     expect(press("$\\cot^{-1}$", "sq").text).toBe("$\\cot^{-1}^{2}$");
   });
 });
+
+describe("a power after an operator", () => {
+  const press = (text: string, id: string) => {
+    const at = text.length - 1;
+    return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!).text;
+  };
+  it.each([
+    ["$3\\times $", "sq", "$3\\times x^{2}$"],
+    ["$3\\div $", "inverse", "$3\\div x^{-1}$"],
+    ["$y\\leq $", "cube", "$y\\leq x^{3}$"],
+    ["$2\\cdot $", "sup", "$2\\cdot x^{}$"],
+    ["$2\\pm $", "fact", "$2\\pm n!$"],
+    ["$\\int $", "sq", "$\\int x^{2}$"],
+    ["$\\pi $", "sq", "$\\pi ^{2}$"],
+    ["$\\theta $", "sq", "$\\theta ^{2}$"],
+  ])("%s then %s types %s", (text, id, typed) => expect(press(text, id)).toBe(typed));
+});

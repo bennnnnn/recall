@@ -427,10 +427,14 @@ export function symbolA11yLabel(spec: MathKeyboardSymbol): string {
   return SYMBOL_A11Y[spec.id] ?? spec.label;
 }
 
-function lastNonSpaceChar(text: string, pos: number): string {
-  let k = Math.min(Math.max(pos, 0), text.length) - 1;
-  while (k >= 0 && /\s/.test(text[k]!)) k -= 1;
-  return text[k] ?? "";
+/** A command that takes a value after it: its last letter is nothing a power could stand on. */
+const AWAITS_VALUE =
+  /\\(?:times|div|cdot|pm|mp|leq?|geq?|neq?|approx|equiv|cong|sim|bmod|to|in|notin|subset|subseteq|cup|cap|perp|parallel|angle|triangle|therefore|forall|exists|Rightarrow|Leftrightarrow|i*int|oint|partial|nabla)$/;
+
+/** Whether what stands before the caret can take a power, an index or a `!`. */
+function endsOnValue(text: string, start: number): boolean {
+  const before = text.slice(0, start).trimEnd();
+  return /[0-9a-zA-Z.)\]}|]$/.test(before) && !AWAITS_VALUE.test(before);
 }
 
 /**
@@ -441,8 +445,7 @@ function factAttachInsert(
   text: string,
   start: number,
 ): { insert: string; cursorOffset: number; select?: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: "!", cursorOffset: 1 };
   }
   return { insert: "n!", cursorOffset: 0, select: 1 };
@@ -452,7 +455,7 @@ function factAttachInsert(
 const POWER_KEYS: Readonly<Record<string, string>> = { sq: "^{2}", cube: "^{3}", inverse: "^{-1}" };
 
 function powerAttachInsert(text: string, start: number, power: string): { insert: string; cursorOffset: number } {
-  const insert = /[0-9a-zA-Z.)\]}|]/.test(lastNonSpaceChar(text, start)) ? power : `x${power}`;
+  const insert = endsOnValue(text, start) ? power : `x${power}`;
   return { insert, cursorOffset: insert.length };
 }
 
@@ -462,8 +465,7 @@ function scriptAttachInsert(
   start: number,
   mark: "^" | "_",
 ): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: `${mark}{}`, cursorOffset: 2 };
   }
   return { insert: `x${mark}{}`, cursorOffset: 3 };
@@ -477,8 +479,7 @@ const DEG_CIRC = "^{\\circ}";
  * would paint as literal braces.
  */
 function degAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: DEG_CIRC, cursorOffset: DEG_CIRC.length };
   }
   return { insert: DEG_CIRC, cursorOffset: 0 };
@@ -501,8 +502,7 @@ function resolveInsert(
 
 /** f′: attach `'` to an existing base. Alone, leave the caret in front of the prime. */
 function primeAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: "'", cursorOffset: 1 };
   }
   return { insert: "^{\\prime}", cursorOffset: 0 };

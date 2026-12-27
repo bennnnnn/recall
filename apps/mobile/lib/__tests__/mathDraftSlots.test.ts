@@ -353,3 +353,13 @@ it.each(["+", "-"])("Backspace takes a one-sided limit's ^{%s} with the box it s
   expect(two.text).toBe("$\\lim_{x\\to }$");
   expect(two.selection.start).toBe(two.text.length - 2);
 });
+
+it.each(["+", "-"])("Backspace just past a one-sided limit deletes its number, never its %s first", (side) => {
+  const text = `$\\lim_{x\\to {0}^{${side}}}$`;
+  for (const at of [text.length - 1, text.length]) {
+    const one = spliceMathBackspace(text, { start: at, end: at });
+    expect(one.text).toBe(`$\\lim_{x\\to {}^{${side}}}$`);
+    expect(one.selection.start).toBe(text.indexOf("0"));
+    expect(spliceMathBackspace(one.text, one.selection).text).toBe("$\\lim_{x\\to }$");
+  }
+});
