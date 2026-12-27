@@ -184,6 +184,7 @@
   "chat.math_live_all_real": "ሁሉም እውነተኛ ቁጥሮች",
   "chat.math_live_true": "እውነት",
   "chat.math_live_false": "ሐሰት",
+  "chat.math_live_unfinished": "ያልተጠናቀቀ",
   "chat.math_keyboard_show": "ካልኩሌተር",
   "chat.math_paste_scan_cta": "ሒሳብ ቃኝ",
   "chat.math_paste_scan_hint": "የለጠፉት ምስል ይመስላል። በምትኩ የሒሳብ ስካነሩን ይጠቀሙ?",
