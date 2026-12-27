@@ -15,14 +15,14 @@ _NAMES = (
 )
 _LONG_NAMES = (
     rf"(?:{_NAMES}|(?:greatest|highest|lowest|least)\s+common\s+(?:divisor|factor|multiple|denominator)"
-    r"|standard\s+deviation|std\s+dev|interquartile\s+range|iqr)"
+    r"|standard\s+deviation|std\s+dev|interquartile\s+range|iqr|percentile|quartiles?)"
 )
 _NUMBER = r"[+-]?\$?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?(?:/\d+(?:\.\d+)?)?"
 _LIST = rf"{_NUMBER}(?:(?:\s*(?:,\s*and|[,;]|and|&)\s*|\s+(?![+-])){_NUMBER})+"
 # ``mean of 2, 4 and 6``, ``gcd 12, 18``, ``mean of my scores: 2, 4``, ``5 choose 2``.
 _WORDED = (
     rf"(?<![A-Za-z]){_LONG_NAMES}\b[^\d\n.?!+*/^\\]{{0,80}}?{_LIST}\s*[)\]}}$]?"
-    r"|(?<![\w.])\d+\s+(?:choose|permute)\s+\d+"
+    r"|(?<![\w.])\d+\s+(?:choose|permute|permutations?|combinations?)\s+\d+"
     r"|(?<![\w.])\d+\s+factorial\b|\bfactorial\s+of\s+\d+"
 )
 # ``mean(``, ``\operatorname{gcd}(``, ``\gcd(``, ``P(5,2``, ``\binom{``, ``5C2``, ``{}^{5}C_{2}``.
@@ -47,25 +47,35 @@ _GROUPED = re.compile(rf"[({{\[]\s*({_HOLE})\s*[)}}\]](?!\s*!)")
 # A formula that is the call: ``y = …``, ``… =``, or a few with commas between.
 _ONLY_CALLS = re.compile(rf"\s*(?:[A-Za-z]\w*\s*=\s*)?{_HOLE}(?:\s*,\s*{_HOLE})*\s*[=?.,:]*\s*")
 
-# Arithmetic in words, wherever it is said ("Double the …", "…, then square it").
+# Arithmetic in words beside the call ("Double the …", "… squared"). "Lap times" and "half
+# marathon" are no arithmetic: those two words must act on something.
 _ARITHMETIC = re.compile(
-    r"\b(?:plus|minus|times|twice|thrice|doubled?|tripled?|trebled?|half|halved?|squared?|cubed?"
+    r"\b(?:plus|minus|twice|thrice|doubled?|tripled?|trebled?|halved?|squared?|cubed?"
     r"|roots?|reciprocal|percent|multipl(?:y|ied)|divided?|add(?:ed)?|subtract(?:ed)?|increased?"
     r"|decreased?|raised?|difference|product|ratio|quotient|(?:negative|opposite)\s+of"
-    r"|(?:more|less|greater|fewer)\s+than)\b",
+    r"|(?:more|less|greater|fewer)\s+than|(?:in|by)\s+half)\b"
+    rf"|\bhalf\s+(?:of\s+)?(?:the\s+)?(?:\w+\s+)?[({{$]*{_HOLE}"
+    rf"|(?:[\d)$}}{_HOLE}]|\b(?:two|three|four|five|six|seven|eight|nine|ten))\s*times\b"
+    rf"|\btimes\s+(?:the\s+)?(?:\w+\s+)?[\d({{$\\{_HOLE}]",
+    re.IGNORECASE,
+)
+# In a sentence of its own: "Then double it."
+_THEN = re.compile(
+    r"\b(?:double|triple|halve|square|cube|multiply|divide|add|subtract|increase|decrease|raise)\b",
     re.IGNORECASE,
 )
 # Inside a call only what changes its data counts: "the mean of the squares of 2, 4", not
 # "the mean of the lap times 61, 63" or "of the half marathon results".
 _CHANGED_DATA = re.compile(
     r"\b(?:plus|minus|twice|thrice|double[ds]?|triple[ds]?|halve[ds]|half\s+of|square[ds]?|cube[ds]?"
-    r"|(?:square|cube)\s+roots?|reciprocals?)\b",
+    r"|(?:square|cube)\s+roots?|reciprocals?|multipl(?:y|ied)|divided?|increased|decreased"
+    r"|added|subtracted|raised)\b",
     re.IGNORECASE,
 )
 # With no call to take out ("How many ways can …"): the count itself is worked on.
 _COUNT_CHANGED = re.compile(
-    r"\b(?:plus|minus|times|twice|thrice|double|triple|half(?:\s+of)?|root\s+of|square|cube|than|divide"
-    r"|to|from)\s+the\s+(?:total\s+)?number\s+of\b",
+    r"\b(?:twice|thrice)\b|\b(?:plus|minus|times|double|triple|half(?:\s+of)?|root\s+of|square|cube|than"
+    r"|divide|to|from)\s+the\s+(?:total\s+)?number\s+of\b",
     re.IGNORECASE,
 )
 # "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
@@ -76,11 +86,14 @@ _OF_ANOTHER = re.compile(
 )
 # What a number may be besides a value: the question's own, or a letter's ("$n=5$").
 _NUMBERED = re.compile(
-    r"^[ \t]*\(?\d+(?:[.):](?!\d)|(?=[ \t]+[A-Za-z$\\\ue000](?!\s*(?:\d|=))))"
-    r"|(?:\b(?:question|problem|exercise|part|number|no|ex|q)\.?|#)[ \t]*\d+[.):]?",
+    r"^[ \t]*\(?\d+(?:[.):](?!\d)"
+    r"|(?=[ \t]+(?!times\b|more\b|less\b)[A-Za-z$\\\ue000](?!\s*(?:\d|=))))"
+    r"|(?:\b(?:question|problem|exercise|part|number|no|ex|q)\.?|#)[ \t]*\d+[.):]?"
+    r"|\b\d+(?:st|nd|rd|th)\b",
     re.IGNORECASE | re.MULTILINE,
 )
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
+_FACTORIAL = re.compile(r"[ \t]*!")
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
 _VALUE_OR_SIGN = re.compile(
     rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a-\u221c]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
@@ -105,20 +118,21 @@ def call_has_company(message: str) -> bool:
     for start, end in calls:
         if _CHANGED_DATA.search(text[start:end]):
             return True
-        if text[end - 1] in ")}" and text[end : end + 1] == "!":
+        if text[end - 1] in ")}" and _FACTORIAL.match(text, end):
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         left += text[at:start] + _HOLE
         at = end
     left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _GROUPED.sub(r"\1", left + text[at:])))
-    if _ARITHMETIC.search(left):
-        return True
     if any(
         _HOLE in formula and _ONLY_CALLS.fullmatch(formula) is None
         for formula in _SPAN.findall(left)
     ):
         return True
     return any(
-        _HOLE in sentence and _VALUE_OR_SIGN.search(sentence) for sentence in _SENTENCE.split(left)
+        _VALUE_OR_SIGN.search(sentence) or _ARITHMETIC.search(sentence)
+        if _HOLE in sentence
+        else _THEN.search(sentence)
+        for sentence in _SENTENCE.split(left)
     )
 
 
