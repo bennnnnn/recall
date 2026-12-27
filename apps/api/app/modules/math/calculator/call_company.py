@@ -40,6 +40,8 @@ _LONGEST_CALL = 600
 _CLOSES = {"(": ")", "{": "}"}
 _MARKS = re.compile(r"\\[()\[\]]|\$\$")
 _NO_VALUE = re.compile(r"\*\*|\\(?:left|right|quad|qquad|displaystyle)(?![A-Za-z])|\\[,;:! ]")
+# "the GCD (greatest common divisor) of": a name explained, no list of its own.
+_GLOSS = re.compile(rf"\b({_LONG_NAMES})\s*\([A-Za-z][A-Za-z \-]*\)", re.IGNORECASE)
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -108,6 +110,7 @@ _VALUE_OR_SIGN = re.compile(
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    message = _GLOSS.sub(r"\1", message)
     if _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", message))
