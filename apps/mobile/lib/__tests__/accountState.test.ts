@@ -199,6 +199,7 @@ const NO_ACCOUNT_DATA = [
   "features/attachments/model/libraryChanges.ts#changedAt",
   // When the store's rating prompt is due: how much this phone uses the app, never what is said.
   "features/rating/model/storeRating.ts#ratingUse",
+  "features/rating/model/storeRating.ts#unanswered",
   "features/rating/model/storeRating.ts#waiting",
   "features/rating/model/storeRating.ts#wentWell",
   // A voice saying its name: the same clip for every account; and a count of picks, so only the

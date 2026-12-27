@@ -98,6 +98,18 @@ it.each<[string, () => void]>([
   expect(ratingUse.peek()?.askedAt).toBe(0);
 });
 
+it("does not ask over a reply still coming, whatever older one is liked", async () => {
+  await use(3, 4);
+  emitAppEvent("replyAsked", {});
+  noteThumb(true);
+  await pause();
+  expect(mockStore.requestReview).not.toHaveBeenCalled();
+  await noteReply(true);
+  noteThumb(true);
+  await pause();
+  expect(mockStore.requestReview).toHaveBeenCalledTimes(1);
+});
+
 it("asks again when the store failed to take the ask", async () => {
   await use(3, 4);
   mockStore.requestReview.mockRejectedValueOnce(new Error("ERR_STORE_REVIEW_FAILED"));

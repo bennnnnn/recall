@@ -34,11 +34,14 @@ const ratingUse = createFilePref<Use>(
 
 /** The last message got a whole reply, not disliked since: anything else is no time to ask. */
 let wentWell = false;
+/** A message is still without its reply: a thumb on an older one is no pause. */
+let unanswered = false;
 let waiting: ReturnType<typeof setTimeout> | null = null;
 
 /** A chat reply ended: whole, or not. */
 async function noteReply(whole: boolean): Promise<void> {
   wentWell = whole;
+  unanswered = false;
   if (!whole) return;
   // One read, then a write with no wait between them: two replies never count as one.
   await ratingUse.get();
@@ -54,7 +57,7 @@ async function noteReply(whole: boolean): Promise<void> {
 
 /** A thumb on a reply: up is a good moment, down is not. */
 function noteThumb(up: boolean): void {
-  wentWell = up;
+  wentWell = up && !unanswered;
   if (up) offerRating();
 }
 
@@ -94,7 +97,7 @@ function loadStoreReview(): typeof import("expo-store-review") | null {
   return require("expo-store-review") as typeof import("expo-store-review");
 }
 
-onAppEvent("replyAsked", () => { wentWell = false; });
+onAppEvent("replyAsked", () => { wentWell = false; unanswered = true; });
 onAppEvent("replyEnded", ({ whole }) => void noteReply(whole));
 onAppEvent("replyRated", ({ up }) => noteThumb(up));
 onAppEvent("newChatTapped", offerRating);
@@ -102,6 +105,7 @@ onAppEvent("newChatTapped", offerRating);
 /** For tests: what is kept, and a new launch. */
 export const ratingUseForTest = ratingUse;
 export function resetRatingForTest(): void {
+  unanswered = false;
   wentWell = false;
   if (waiting) clearTimeout(waiting);
   waiting = null;
