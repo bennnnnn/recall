@@ -129,6 +129,21 @@ def _require_unknown(data: EquationInput, lhs: Any, rhs: Any) -> None:
     raise SolveServiceError(f"{', '.join(data.variables)} does not appear in the equation")
 
 
+def _refuse_undefined(
+    data: EquationInput, difference: Any, x: Any, excluded: list[Any], found: MathSolveResult
+) -> None:
+    """Raise where a trig answer holds a value the written equation is not defined for."""
+    left_out = [out for out in excluded if out.is_real]
+    if any(simplify(difference.subs(x, out)).is_zero for out in left_out) or holds_where_undefined(
+        data, difference, x
+    ):
+        raise SolveServiceError("Its solutions hold a value the equation leaves out")
+    everything = any(r"\mathbb{R}" in values for values in found.solutions_latex)
+    rules = written_domain_rules(data.lhs, data.rhs, data.variables) if everything else ()
+    if leaves_a_value_out(rules, data.variables[0]):
+        raise SolveServiceError("True only where its roots and logarithms are defined")
+
+
 def solve_equation(data: EquationInput) -> MathSolveResult:
     equation, lhs, rhs = parse_equation(data)
     _require_unknown(data, lhs, rhs)
@@ -146,11 +161,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
 
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
-            left_out = [out for out in original_excluded if out.is_real]
-            if any(
-                simplify((lhs - rhs).subs(syms[0], out)).is_zero for out in left_out
-            ) or holds_where_undefined(data, lhs - rhs, syms[0]):
-                raise SolveServiceError("Its solutions hold a value the equation leaves out")
+            _refuse_undefined(data, lhs - rhs, syms[0], original_excluded, trig_result)
             return trig_result
     try:
         fractional = real_odd_root_solutions(lhs, rhs, syms[0]) if len(syms) == 1 else None

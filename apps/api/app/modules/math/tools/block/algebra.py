@@ -34,7 +34,6 @@ from app.modules.math.solve.key_steps import (
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
-from app.modules.math.solve.root_latex import solution_value_latex
 from app.modules.math.solve.step_rules import (
     evaluate_powers,
     substitution_check,
@@ -309,7 +308,7 @@ def _verified_block_equation(
     )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     # The check puts in every root of the simplified sides, one the equation leaves out too.
-    checkable = zero_step is None and not result.rejected_roots and not left_out
+    checkable = not result.rejected_roots and not left_out
     alt = None
     if used_factor_trace(key_steps):
         alt = "You can also use the quadratic formula and check the roots in the original equation."
@@ -331,7 +330,7 @@ def _verified_block_equation(
     if intent.school_op != "exact_and_decimal":
         return block
     with sympy_decline() as declined:
-        from sympy import Eq, Symbol, latex, solve
+        from sympy import Eq, Symbol, latex, simplify, solve
 
         variable = next(
             (
@@ -344,11 +343,12 @@ def _verified_block_equation(
         )
         # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
         values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
-        # Only the roots the answer names: one the equation leaves out is no approximation.
+        # One the written equation leaves out is no approximation.
+        excluded = original_domain_conditions(eq, variable)[0]
         approximations = [
             str(latex(value.evalf(6)))
             for value in values
-            if f"{latex(variable)} = {solution_value_latex(value)}" in result.solutions_latex
+            if not any(simplify(value - out).is_zero for out in excluded)
         ]
     if declined:
         return block

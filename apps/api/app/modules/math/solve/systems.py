@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from sympy import Eq, Symbol, latex, simplify, solve
+from sympy import Eq, S, Symbol, latex, simplify, solve, solveset
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
 from app.modules.math.solve.equations import _reject_high_degree
@@ -45,6 +45,10 @@ def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None
             if Symbol(name) in difference.free_symbols
         ):
             raise SolveServiceError("True for some values, which no solution was found for")
+        unknowns = [s for s in difference.free_symbols if str(s) in variables]
+        # ``sqrt(x^2) = x + y`` holds over a stretch at y = 0 alone.
+        if len(unknowns) > 1 or solveset(difference, unknowns[0], S.Reals) is not S.EmptySet:
+            raise SolveServiceError("No solution was found, nor proven not to be there")
 
 
 def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:

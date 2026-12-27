@@ -3,7 +3,7 @@
 import pytest
 
 from app.core.config import Settings
-from app.modules.math.schemas import EquationInput, SystemOfEquationsInput
+from app.modules.math.schemas import EquationInput, MathIntent, SystemOfEquationsInput
 from app.modules.math.solve import SolveServiceError, solve_equation, solve_system
 from app.modules.math.solve.key_steps import equation_key_steps
 from app.modules.math.solve.parse import parse_equation
@@ -294,7 +294,8 @@ def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root(
         intent = extract_math_intent(f"Solve {equation}")
         assert intent is not None
         block = _build_verified_block(intent, Settings(math_tools_enabled=True))
-        assert block is not None and law in block.text and not block.check_latex
+        assert block is not None and law in block.text
+        assert not (block.check_latex and equation.startswith("x^0"))
 
 
 @pytest.mark.parametrize(
@@ -367,6 +368,8 @@ def test_a_root_that_can_never_be_negative_has_no_solution() -> None:
     [
         ("tan(x)*cos(x)", "1"),
         ("tan(2*x)*cos(2*x)", "1"),
+        ("tan(x^2)*cos(x^2)", "1"),
+        ("ln(sin(x))", "ln(sin(x))"),
         ("sqrt(x^5 - x)", "0"),
         ("ln(x^5 - x + 1)", "0"),
         ("sqrt(x^3 + 30x^2 + 297x + 971)", "sqrt(x^3 + 30x^2 + 297x + 971)"),
@@ -385,3 +388,32 @@ def test_tan_alone_is_still_solved() -> None:
 def test_theta_is_drawn_as_its_letter() -> None:
     data = EquationInput(lhs="1/theta", rhs="2", variables=["theta"])
     assert equation_answer(solve_equation(data), "theta") == r"\theta = \frac{1}{2}"
+
+
+@pytest.mark.parametrize(
+    "equations",
+    [[("sqrt(x^2)", "x + y"), ("y", "0")], [("sqrt(x^5 - 3x + 1)", "1"), ("y", "2")]],
+)
+def test_a_system_it_cannot_prove_gets_no_verdict(equations: list[tuple[str, str]]) -> None:
+    with pytest.raises(SolveServiceError):
+        solve_system(SystemOfEquationsInput(equations=equations, variables=["x", "y"]))
+
+
+def test_a_sine_keeps_its_decimal_answers() -> None:
+    intent = MathIntent(
+        kind="equation",
+        operation="solve",
+        school_op="exact_and_decimal",
+        lhs="sin(x)",
+        rhs="1/2",
+        variable="x",
+    )
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and "0.523599" in (block.direct_reply or "")
+
+
+def test_a_zero_power_still_checks_its_root() -> None:
+    intent = extract_math_intent("Solve x^0 + x = 3")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.check_latex

@@ -71,6 +71,11 @@ def leaves_out_endless_values(data: EquationInput) -> bool:
     return False
 
 
+def _is_a_line(inside: Any, symbol: Any) -> bool:
+    polynomial = inside.as_poly(symbol)
+    return polynomial is not None and polynomial.degree() == 1
+
+
 def holds_where_undefined(data: EquationInput, difference: Any, x: Any) -> bool:
     """``tan(x)cos(x) = 1`` comes down to ``sin(x) = 1``, true only where ``tan(x)`` is not
     defined."""
@@ -79,11 +84,13 @@ def holds_where_undefined(data: EquationInput, difference: Any, x: Any) -> bool:
     sides = _written_sides(data.lhs, data.rhs, data.variables)
     symbol = next((s for side in sides for s in side.free_symbols if str(s) == str(x)), x)
     insides = {call.args[0] for side in sides for call in side.atoms(TrigonometricFunction)}
+    if any(inside.has(symbol) and not _is_a_line(inside, symbol) for inside in insides):
+        return True  # ``tan(x^2)``: where it has no value is not worked out
     # Where an inside is a quarter turn: ``tan(2x)`` has no value at pi/4.
     turns = [
         (pi * n / 2 - line.coeff_monomial(1)) / line.coeff_monomial(symbol)
         for inside in insides
-        if (line := inside.as_poly(symbol)) is not None and line.degree() == 1
+        if _is_a_line(inside, symbol) and (line := inside.as_poly(symbol))
         for n in range(4)
     ]
     out = [at for at in turns if any(s.subs(symbol, at).has(zoo, nan) for s in sides)]
