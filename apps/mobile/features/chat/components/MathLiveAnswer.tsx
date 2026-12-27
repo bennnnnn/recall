@@ -11,10 +11,13 @@ import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { ACCENTS } from "@/lib/theme/accent";
 import { useServerMathAnswer } from "@/features/chat/hooks/useServerMathAnswer";
+import { useUnfinishedDraft } from "@/features/chat/hooks/useUnfinishedDraft";
 import { liveAnswer } from "@/lib/math/live/answer";
 import { spokenFormula } from "@/lib/math/spokenFormula";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
+import { Icon } from "@/ui/icons/Icon";
+import { IconSize } from "@/ui/icons/sizes";
 
 /**
  * The answer's height, which the row of buttons under the draft takes from the moment the math
@@ -88,7 +91,7 @@ function AnswerScroll({ children }: { children: ReactNode }) {
  * draft's value as each key lands (`= 5` for `3+1×2`, `= undefined` for `1÷0`, both branches
  * of `2±1`), worked on the phone (`lib/math/live/answer.ts`), and for a draft with letters, an
  * equation or calculus the server's, a moment later (`x = \pm 2` for `x²=4`); in the green
- * accent whatever accent the app wears. An answer wider than the row scrolls sideways.
+ * accent whatever accent the app wears. A draft left unfinished (`4+`) shows a red warning sign. An answer wider than the row scrolls sideways.
  */
 export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProps) {
   // A value the row cannot draw shows no value in the same place (the row keeps its height and
@@ -145,6 +148,8 @@ function LiveAnswerRow(props: LiveAnswerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const answer = useDraftAnswer(props);
+  const unfinished = useUnfinishedDraft(props.input) && !answer;
+  const spoken = answer ? t("chat.math_live_answer_a11y", { value: answer.spoken }) : undefined;
   const color = ACCENTS.green[theme.scheme].primary;
   const { fontScale } = useWindowDimensions();
   // A value a larger system text size makes too tall for the row (`\frac{1}{3}` at 1.3) takes the
@@ -163,9 +168,10 @@ function LiveAnswerRow(props: LiveAnswerProps) {
       <View
         style={styles.line}
         testID="math-live-answer"
-        accessible={answer != null}
-        accessibilityLabel={answer ? t("chat.math_live_answer_a11y", { value: answer.spoken }) : undefined}
+        accessible={answer != null || unfinished}
+        accessibilityLabel={unfinished ? t("chat.math_live_unfinished") : spoken}
       >
+        {unfinished ? <Icon name="warning" size={IconSize.lg} color={theme.danger} testID="math-live-unfinished" /> : null}
         {latex ? (
           <AccessibleElementChildren>
             <AnswerScroll key={latex}>

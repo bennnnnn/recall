@@ -244,3 +244,30 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe(`Answer: chat.math_live_${kind}`);
   });
 });
+
+describe("an unfinished draft", () => {
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => { jest.useRealTimers(); });
+  const pass = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+
+  it("shows a warning sign after a pause, offline too, and drops it at the next key", async () => {
+    const { getByTestId, queryByTestId, rerender } = await render(<MathLiveAnswer input="$4+$" isOffline />);
+    expect(queryByTestId("math-live-unfinished")).toBeNull();
+    await pass(700);
+    expect(getByTestId("math-live-unfinished", { includeHiddenElements: true })).toBeTruthy();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("chat.math_live_unfinished");
+    await rerender(<MathLiveAnswer input="$4+3$" isOffline />);
+    expect(queryByTestId("math-live-unfinished")).toBeNull();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("Answer: 7");
+  });
+
+  it("shows none while the keys keep coming", async () => {
+    const { queryByTestId, rerender } = await render(<MathLiveAnswer input="$4+$" isOffline />);
+    await pass(500);
+    await rerender(<MathLiveAnswer input="$4+3$" isOffline />);
+    await pass(500);
+    await rerender(<MathLiveAnswer input="$4+3+$" isOffline />);
+    await pass(500);
+    expect(queryByTestId("math-live-unfinished")).toBeNull();
+  });
+});

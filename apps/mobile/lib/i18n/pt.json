@@ -184,6 +184,7 @@
   "chat.math_live_all_real": "todos os números reais",
   "chat.math_live_true": "verdadeiro",
   "chat.math_live_false": "falso",
+  "chat.math_live_unfinished": "Incompleto",
   "chat.math_keyboard_show": "Calculadora",
   "chat.math_paste_scan_cta": "Escanear matemática",
   "chat.math_paste_scan_hint": "O que você colou parece uma imagem. Usar o scanner de matemática?",

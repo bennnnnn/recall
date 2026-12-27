@@ -184,6 +184,7 @@
   "chat.math_live_all_real": "tüm gerçek sayılar",
   "chat.math_live_true": "doğru",
   "chat.math_live_false": "yanlış",
+  "chat.math_live_unfinished": "Eksik",
   "chat.math_keyboard_show": "Hesap makinesi",
   "chat.math_paste_scan_cta": "Matematik tara",
   "chat.math_paste_scan_hint": "Yapıştırdığınız şey bir görsel gibi görünüyor. Bunun yerine matematik tarayıcısını kullanmak ister misiniz?",
