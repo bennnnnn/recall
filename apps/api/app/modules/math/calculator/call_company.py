@@ -15,12 +15,13 @@ _LONG_NAMES = (
     rf"(?:{_NAMES}|(?:greatest|highest|lowest|least)\s+common\s+(?:divisor|factor|multiple|denominator)"
     r"|standard\s+deviation|interquartile\s+range|iqr)"
 )
-_NUMBER = r"-?\d+(?:\.\d+)?"
+_NUMBER = r"-?\$?\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)?"
 # ``mean of 2, 4 and 6``, ``mean and median of 1, 3, 8``, ``5 choose 2``.
 _WORDED = (
     rf"(?<![A-Za-z]){_LONG_NAMES}(?:\s*(?:,|and)\s*(?:the\s+)?{_LONG_NAMES}){{0,4}}\s+of\s+"
     rf"(?:the\s+)?(?:(?:numbers?|values?|data|set|list)\s*:?\s*)?"
-    rf"{_NUMBER}(?:\s*(?:,\s*and|,|and|&)\s*{_NUMBER})*"
+    # The list may be in a formula of its own, or in brackets.
+    rf"(?:[(\[{{]?\s*{_NUMBER}(?:(?:\s*(?:,\s*and|[,;]|and|&)\s*|\s+){_NUMBER})*\s*[)\]}}]?)?"
     r"|(?<![\w.])\d+\s+(?:choose|permute)\s+\d+"
 )
 # ``mean(``, ``\operatorname{gcd}(``, ``\gcd(``, ``P(5,2``, ``\binom{``, ``5C2``, ``{}^{5}C_{2}``.

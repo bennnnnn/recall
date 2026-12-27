@@ -78,6 +78,7 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("Find the highest common factor of 12 and 18", 6),
         ("Question 3: the lcm of 4 and 6", 12),
         ("5 choose 2", 10),
+        ("mean of 1/2,3/2", 1),
     ],
 )
 def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
@@ -89,6 +90,8 @@ def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
 _WORDED: dict[str, float] = {
     "mean of 2, 4 and 6": 4, "median of 1, 3, 8": 3, "gcd of 12 and 18": 6, "lcm of 4 and 6": 12,
     "average of 2 and 4": 3, "range of 1, 5 and 9": 8, "highest common factor of 12 and 18": 6,
+    "mean of (2, 4, 6)": 4, "average of 2; 4; 6": 4, "mean of 2 4 6": 4, "mean of $2, 4, 6$": 4,
+    "average of $5, $10 and $15": 10, "mean of 1/2, 3/2": 1, "median of {1, 3, 8}": 3,
     "mean(1,3)": 2, "4C2": 6, r"$\binom{4}{2}$": 6, r"$\gcd(4,6)$": 2, "$mean(1,3)$": 2,
 }  # fmt: skip
 _SAID: dict[str, Callable[[float], float]] = {
