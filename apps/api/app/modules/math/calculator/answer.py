@@ -1,4 +1,5 @@
-"""What the calculator page shows under a draft: its value, its simpler form, or its solutions."""
+"""What the calculator page shows under a draft: its value, its simpler form, its
+solutions, or whether it is true."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import re
 
 from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
+from app.modules.math.calculator.statement import statement
 from app.modules.math.calculator.symbols import as_keyed, symbols_of
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
@@ -46,7 +48,10 @@ def calculate(draft: str) -> CalculatorAnswer | None:
         return None
     found: CalculatorAnswer | None = None
     with sympy_decline() as declined:
-        found = _solved(latex) if _RELATION.search(_without_limits(latex)) else worked_out(latex)
+        found = statement(latex)
+        if found is None:
+            solves = _RELATION.search(_without_limits(latex))
+            found = _solved(latex) if solves else worked_out(latex)
     if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS:
         return None
     return found
@@ -73,7 +78,7 @@ def _solved(latex: str) -> CalculatorAnswer | None:
         return None
     sides = [read_expression(side) for side in _RELATION.split(latex)]
     if not any(side.has_unknown for side in sides):
-        return None  # 2 + 2 = 5: nothing to solve
+        return None  # nothing to solve
     if any(side.bare_degrees for side in sides):
         return None  # the solver would take the 30 of sin(30) for radians
     # Imported here: the chat's whole reader, needed for no other draft.

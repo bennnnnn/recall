@@ -236,4 +236,11 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     await wait();
     expect(line(getByTestId("math-live-answer"))).toBe("");
   });
+
+  it.each(["true", "false"] as const)("says a comparison of numbers is %s in the app's language", async (kind) => {
+    calculate.mockResolvedValueOnce({ kind, latex: "" });
+    const { getByTestId } = await render(<MathLiveAnswer input="$2<3$" token="t" />);
+    await wait();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe(`Answer: chat.math_live_${kind}`);
+  });
 });

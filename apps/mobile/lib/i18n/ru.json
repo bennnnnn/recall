@@ -182,6 +182,8 @@
   "chat.math_live_no_solution": "нет решений",
   "chat.math_live_no_real_solution": "нет действительных решений",
   "chat.math_live_all_real": "все действительные числа",
+  "chat.math_live_true": "верно",
+  "chat.math_live_false": "неверно",
   "chat.math_keyboard_show": "Калькулятор",
   "chat.math_paste_scan_cta": "Сканировать задачу",
   "chat.math_paste_scan_hint": "Похоже, вы вставили изображение. Воспользоваться сканером задач?",

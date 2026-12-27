@@ -17,7 +17,7 @@ import type {
 
 /** `value`: `latex` is the line to show. The other kinds are worded in the app's language. */
 export type CalculatorAnswer = {
-  kind: "value" | "no_solution" | "no_real_solution" | "all_real" | null;
+  kind: "value" | "no_solution" | "no_real_solution" | "all_real" | "true" | "false" | null;
   latex: string;
 };
 
