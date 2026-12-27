@@ -17,7 +17,7 @@ _LONG_NAMES = (
     rf"(?:{_NAMES}|(?:greatest|highest|lowest|least)\s+common\s+(?:divisor|factor|multiple|denominator)"
     r"|standard\s+deviation|std\s+dev|interquartile\s+range|iqr)"
 )
-_NUMBER = r"[+-]?\$?(?:\d+(?:\.\d+)?|\.\d+)(?:/\d+(?:\.\d+)?)?"
+_NUMBER = r"[+-]?\$?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?(?:/\d+(?:\.\d+)?)?"
 _LIST = rf"{_NUMBER}(?:(?:\s*(?:,\s*and|[,;]|and|&)\s*|\s+(?![+-])){_NUMBER})+"
 # ``mean of 2, 4 and 6``, ``gcd 12, 18``, ``mean of my scores: 2, 4``, ``5 choose 2``.
 _WORDED = (
@@ -55,6 +55,10 @@ _ARITHMETIC = re.compile(
     r"|(?:more|less|greater|fewer)\s+than)\b",
     re.IGNORECASE,
 )
+# "as a product of primes" is how a factorization is written, not a step after it.
+_AS_FACTORS = re.compile(
+    r"\bproduct\s+of\s+(?:(?:its|the|their)\s+)?(?:prime|power|factor)", re.IGNORECASE
+)
 # "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
 _OF_ANOTHER = re.compile(
     rf"\b(?:{_LONG_NAMES}|total|factorial)\s+of\s+(?:the\s+)?"
@@ -70,7 +74,7 @@ _NUMBERED = re.compile(
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
 _VALUE_OR_SIGN = re.compile(
-    rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
+    rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a-\u221c]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
     # A dash is the sentence's unless it is glued to what follows or stands between two calls.
     rf"|(?<!\S)-(?=[A-Za-z])|-[({{$]*{_HOLE}|{_HOLE}[)}}$]*\s*(?:[-x]|over)\s*(?:the\s+)?[({{$]*{_HOLE}"
     rf"|{_HOLE}{_HOLE}"
@@ -82,6 +86,7 @@ _VALUE_OR_SIGN = re.compile(
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    message = _AS_FACTORS.sub("", message)
     if _ARITHMETIC.search(message) or _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", message))

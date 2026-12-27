@@ -81,6 +81,7 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("mean of 1/2,3/2", 1),
         ("What is the mean of +2, +4?", 3),
         ("What is the sample variance of 2, 4?", 2),
+        ("What is the mean of 1, 2, 3e2?", 101),
         ("What is 5 factorial?", 120),
         ("$(gcd(4,6))$", 2),
         (r"$\left(\binom{4}{2}\right)$", 6),
@@ -90,6 +91,18 @@ def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
     answer = _checked(message)
     assert answer is not None
     assert _turn_value(answer) == value
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Find the prime factorization of 60, writing your answer as a product of primes.",
+        "Find the prime factors of 60 as a product of powers",
+    ],
+)
+def test_a_factorization_keeps_its_answer(message: str) -> None:
+    answer = _checked(message)
+    assert answer is not None and "5" in answer
 
 
 _WORDED: dict[str, float] = {
@@ -113,6 +126,9 @@ _SAID: dict[str, Callable[[float], float]] = {
     "What is half of the %s?": lambda v: v / 2,
     "What is the square root of the %s?": math.sqrt,
     "What is the square root of %s?": math.sqrt,
+    "What is √%s?": math.sqrt,
+    "What is ∛%s?": lambda v: v ** (1 / 3),
+    "What is ∜(%s)?": lambda v: v ** (1 / 4),
     "What is 3 more than the %s?": lambda v: v + 3,
     "What is 1 less than %s?": lambda v: v - 1,
     "What is 5 plus the %s?": lambda v: v + 5,
