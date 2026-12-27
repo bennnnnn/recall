@@ -578,6 +578,9 @@ describe("a power on a value that ends on a mark", () => {
     ["$\\sqrt{2}(3)^{2}$", "sq", "$\\sqrt{2}((3)^{2})^{2}$"],
     ["$(2)(3)^{2}$", "sq", "$(2)((3)^{2})^{2}$"],
     ["$\\sin^{2}(x)$", "sq", "$(\\sin^{2}(x))^{2}$"],
+    ["$2\\frac{1}{2}$", "sq", "$(2\\frac{1}{2})^{2}$"],
+    ["$1+2\\frac{1}{2}$", "cube", "$1+(2\\frac{1}{2})^{3}$"],
+    ["$2\\mathrm{rad}^{2}$", "inverse", "$(2\\mathrm{rad}^{2})^{-1}$"],
     ["$P(5,2)^{2}$", "sq", "$(P(5,2)^{2})^{2}$"],
     ["$1+mean(1,3)^{2}$", "sq", "$1+(mean(1,3)^{2})^{2}$"],
     ["$\\left(x+1\\right)^{2}$", "sq", "$(\\left(x+1\\right)^{2})^{2}$"],
@@ -629,6 +632,8 @@ describe("a power after an operator", () => {
     ["$\\frac{d}{d{t}}$", "sq", "$\\frac{d}{d{t}}x^{2}$"],
     ["$\\frac{1}{x}$", "sq", "$\\frac{1}{x}^{2}$"],
     ["$x_{1}$", "sq", "$x_{1}^{2}$"],
+    ["$2^{3}\\frac{1}{2}$", "sq", "$2^{3}\\frac{1}{2}^{2}$"],
+    ["$x\\frac{1}{2}$", "sq", "$x\\frac{1}{2}^{2}$"],
     ["$\\pi $", "sq", "$\\pi ^{2}$"],
     ["$\\theta $", "sq", "$\\theta ^{2}$"],
   ])("%s then %s types %s", (text, id, typed) => expect(press(text, id)).toBe(typed));

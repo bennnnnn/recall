@@ -2,7 +2,7 @@ import { MATH_KEYBOARD_SYMBOLS, spliceMathInsert } from "@/lib/math/keyboard/cat
 import { liveAnswer } from "@/lib/math/live/answer";
 
 /** What the calculator shows after a value, a key and a second power key (2026-12-27: `2^{2}^{-1}` had no answer). */
-const VALUES: [string, number][] = [["2", 2], ["\\log_{10}(1000)", 3], ["\\sin(30^{\\circ})", 0.5], ["mean(1,3)", 2], [".5", 0.5], ["1.5", 1.5], ["(1+1)", 2], ["\\frac{1}{2}", 0.5], ["\\sqrt{4}", 2], ["|2|", 2], ["3+|1-3|", 2], ["\\lfloor 2.5\\rfloor", 2], ["\\lceil 1.5\\rceil", 2]];
+const VALUES: [string, number][] = [["2", 2], ["2\\frac{1}{2}", 2.5], ["\\log_{10}(1000)", 3], ["\\sin(30^{\\circ})", 0.5], ["mean(1,3)", 2], [".5", 0.5], ["1.5", 1.5], ["(1+1)", 2], ["\\frac{1}{2}", 0.5], ["\\sqrt{4}", 2], ["|2|", 2], ["3+|1-3|", 2], ["\\lfloor 2.5\\rfloor", 2], ["\\lceil 1.5\\rceil", 2]];
 const MARKS: [string, (v: number) => number][] = [["sq", (v) => v ** 2], ["cube", (v) => v ** 3], ["inverse", (v) => 1 / v], ["percent", (v) => v / 100]];
 
 function press(text: string, id: string): string {
@@ -28,4 +28,10 @@ it.each(CASES)("%s, %s, %s", (typed, first, second, expected) => {
 it.each<[string, number, number]>([["\\frac{1}{2}(3)", 0.5, 3], ["\\sqrt{4}(3)", 2, 3], ["(2)(3)", 2, 3], ["4|3|", 4, 3]])("%s keeps its first factor", (typed, factor, value) => {
   expect(shown(press(press(`$${typed}$`, "sq"), "inverse")) / (factor / value ** 2)).toBeCloseTo(1, 6);
   expect(shown(press(press(`$${typed}$`, "cube"), "sq")) / (factor * value ** 6)).toBeCloseTo(1, 6);
+});
+
+it("keeps a radians mark with its number", () => {
+  const inside = (text: string, id: string) =>
+    spliceMathInsert(text, { start: text.length - 2, end: text.length - 2 }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!).text;
+  expect(shown(inside(inside("$\\sin(2\\mathrm{rad})$", "sq"), "inverse"))).toBeCloseTo(Math.sin(1 / 4), 6);
 });

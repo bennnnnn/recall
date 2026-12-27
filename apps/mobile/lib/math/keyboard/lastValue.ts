@@ -1,7 +1,11 @@
 import { LIST_FUNCTIONS } from "@/lib/math/live/read";
 
-/** The value a power key would act on: where it starts, and whether a power, a `%` or a `!` already ends it. */
-type Value = { start: number; marked: boolean };
+/**
+ * The value a power key would act on: where it starts, whether a power goes on it only in
+ * brackets (a power, a `%` or a `!` already ends it, or it is a mixed number), and whether it is
+ * a whole number, which a fraction right after it makes a mixed one.
+ */
+type Value = { start: number; marked: boolean; whole?: boolean };
 
 /** An operator that works on what comes next, its limits (`\int_{0}^{1}`) included. */
 const OPERATOR = /^\\(?:i*int|oint|sum|prod|lim)$/;
@@ -18,6 +22,10 @@ const BOXES: Readonly<Record<string, number>> = {
   "\\frac": 2, "\\dfrac": 2, "\\tfrac": 2, "\\binom": 2, "\\sqrt": 1, "\\vec": 1, "\\mathrm": 1, "\\mathbb": 1,
   "\\text": 1, "\\operatorname": 1, "\\overline": 1, "\\bar": 1, "\\hat": 1,
 };
+
+/** The fraction of a mixed number, `2\frac{1}{2}`. */
+const WHOLE_FRACTION = /^\\[dt]?frac\{\s*\d+\s*\}\{\s*\d+\s*\}$/;
+const RADIANS = /\\mathrm\{rad\}/y;
 
 const SPACE = /\s+|\\[,;:! ]|\\q?quad(?![A-Za-z])/y;
 const NUMBER = /\d+(?:\.\d*)?|\.\d*/y;
@@ -86,7 +94,8 @@ class RowReader {
 
   /** The last value once the piece at `start` is read. */
   private next(start: number, last: Value | null): Value | null {
-    if (this.take(MARK)) return last && { ...last, marked: true };
+    if (this.take(MARK)) return last && { start: last.start, marked: true };
+    if (last && this.take(RADIANS)) return { start: last.start, marked: last.marked };
     const c = this.src[start]!;
     if (c === "'") {
       this.pos += 1;
@@ -102,9 +111,14 @@ class RowReader {
       this.row("bracket");
       return { start, marked: false };
     }
-    if (this.take(NUMBER)) return { start, marked: false };
+    const number = this.take(NUMBER);
+    if (number) return { start, marked: false, whole: !number.includes(".") };
     const command = this.take(COMMAND);
-    if (command) return this.command(command, start);
+    if (command) {
+      const value = this.command(command, start);
+      const mixed = last?.whole && WHOLE_FRACTION.test(this.src.slice(start, this.pos));
+      return mixed ? { start: last.start, marked: true } : value;
+    }
     if (this.take(CALLED)) return this.call(start);
     this.pos += 1;
     return /[A-Za-z]/.test(c) ? { start, marked: false } : null;
@@ -117,7 +131,7 @@ class RowReader {
     const from = this.pos;
     this.box();
     const side = /^\{[+-]\}$/.test(this.src.slice(from, this.pos));
-    return last && { ...last, marked: last.marked || (power && !side) };
+    return last && { start: last.start, marked: last.marked || (power && !side) };
   }
 
   /** A box in braces, or the one character TeX takes without them. */
@@ -176,7 +190,7 @@ export function endsOnValue(text: string, caret: number): boolean {
 
 /**
  * Where the value before the caret starts when it already ends on a power, a `%` or a `!`
- * (`2^{2}`, `50\%`, `5!`), or null: a power goes on the whole of it, in brackets, since
+ * (`2^{2}`, `50\%`, `5!`) or is a mixed number, or null: a power goes on the whole of it, in brackets, since
  * `2^{2}^{-1}` is no maths and `5!^{2}` reads two ways.
  */
 export function markedValueStart(text: string, caret: number): number | null {
