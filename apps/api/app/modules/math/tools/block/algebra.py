@@ -12,6 +12,7 @@ from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     EquationInput,
     MathIntent,
+    MathSolveResult,
     NewtonMethodInput,
     SystemOfEquationsInput,
 )
@@ -250,6 +251,16 @@ def _roots_left_out(eq: EquationInput, lhs: Any, rhs: Any) -> list[str]:
     ]
 
 
+def _left_out_step(result: MathSolveResult, left_out: list[str]) -> list[KeyStep]:
+    """``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out. ``x^0 = 1``
+    holds for every other x, so its working rejects nothing."""
+    if not left_out or result.solution_kind == "infinite":
+        return []
+    kept = " \\text{ or } ".join(result.solutions_latex) or r"\text{no solution}"
+    conditions = r",\; ".join(left_out)
+    return [KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)]
+
+
 def _verified_block_equation(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -286,14 +297,7 @@ def _verified_block_equation(
     zero_step = _zero_exponent_step(intent)
     left_out = _roots_left_out(eq, lhs, rhs)
     if zero_step is not None:
-        kept = " \\text{ or } ".join(result.solutions_latex) or r"\text{no solution}"
-        key_steps = [zero_step, *key_steps]
-        if left_out:
-            # ``x^0 + x^2 = 1`` is worked to ``x = 0``, which its zero power leaves out.
-            conditions = r",\; ".join(left_out)
-            key_steps.append(
-                KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)
-            )
+        key_steps = [zero_step, *key_steps, *_left_out_step(result, left_out)]
         lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
     key_steps = with_rejected_roots(
         where_defined(key_steps, result.domain_conditions_latex), result

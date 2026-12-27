@@ -303,6 +303,7 @@ def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root(
         ("x^0 + x^2 = x + 1", "x = 1"),
         ("x^0 + x = 3", None),
         ("x^0 = 2", None),
+        ("x^0 = 1", None),
     ],
 )
 def test_the_working_ends_without_the_root_left_out(equation: str, ending: str | None) -> None:
