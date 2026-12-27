@@ -39,7 +39,7 @@ _MIXED_GLYPH_RE = re.compile(
 _MIXED_LATEX_RE = re.compile(
     r"(?<![\w.^}])(\d{1,9})\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?!\s*[\d_])"
 )
-# The keypad types straight on after an operator's last brace: ``\\int_{0}^{1}2\\frac{1}{3}x``.
+# The keypad types straight on after an operator: ``\\int_{0}^{1}2\\frac{1}{3}x``.
 _FILLED_OPERATOR = re.compile(
     r"(?:\\(?:int|sum|prod|lim)_\{[^{}]*+\}(?:\^\{[^{}]*+\})?|\\frac\{d\}\{d[a-z]\})(?=\d)"
 )

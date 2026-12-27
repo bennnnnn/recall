@@ -190,10 +190,9 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 
 
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
-# "Find", "What is the value of": the plain request a message opens with. All of what stands
-# around a formula answered whole is one: "What is $…$ squared?" asks for more.
+# "Find", "What is the value of": the plain request a message opens with, after a "(a)" or "2.".
 _PLAIN_ASK = re.compile(
-    r"\s*+(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
+    r"\s*+(?:\(?(?:\d{1,2}|[a-z])[.)]\s*+)?(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
     r"|what\s++is|what's)\b\s*+)?(?:the\s++(?:exact\s++)?(?:value|limit|integral|sum|derivative)\b"
     r"\s*+(?:of\b\s*+)?)?(?::\s*+)?",
     re.IGNORECASE,
@@ -215,32 +214,15 @@ def _bare_formula(text: str) -> list[str]:
     return [] if prose else [formula]
 
 
-def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
-    """The formula in ``text`` whose integral, sum, limit or derivative alone ``intent`` is,
-    with more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
+    """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
+    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
     if intent.kind not in ("calculus", "series", "limit"):
-        return None
+        return False
     from app.modules.math.calculator.company import operator_has_company
 
     # Typed or pasted bare (``2\\lim_{x\\to 0}…``), the message is the formula.
-    formulas = _WRITTEN_MATHS.findall(text) or _bare_formula(text)
-    return next(filter(operator_has_company, formulas), None)
-
-
-def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
-    """No reader's answer to ``formula``, with all of it worked out where the message is that
-    one formula (``block.whole``), and asks for no value of it at a point as ``part`` may."""
-    from app.modules.math.calculator.worked_out import exact_value
-
-    intent = declined_reading("operator_with_company")
-    around = _WRITTEN_MATHS.sub("", text, count=1) if "$" in text else text.replace(formula, "", 1)
-    alone = (
-        part.evaluation_point is None
-        and _PLAIN_ASK.fullmatch(around.rstrip(" \n\t.?!")) is not None
-    )
-    if alone and (value := exact_value(formula)):
-        intent._whole = (formula, value)
-    return intent
+    return any(map(operator_has_company, _WRITTEN_MATHS.findall(text) or _bare_formula(text)))
 
 
 @reading(declined=None)
@@ -259,8 +241,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if formula := _more_than_the_operator(text, intent):
-        return _whole_reading(formula, text, intent)
+    if _more_than_the_operator(text, intent):
+        return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":

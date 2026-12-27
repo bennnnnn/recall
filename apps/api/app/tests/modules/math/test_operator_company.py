@@ -1,5 +1,5 @@
-"""Maths with something beside its integral, sum, limit or derivative: the chat verifies the
-whole of it or nothing, never the operator alone."""
+"""Maths with something beside its integral, sum, limit or derivative: the chat leaves it to
+the model, never the operator's value alone as the answer."""
 
 import pytest
 
@@ -7,7 +7,7 @@ from app.core.config import get_settings
 from app.modules.math.schemas import is_declined
 from app.modules.math.tools.block import verified_block
 from app.modules.math.tools.extract import extract_math_intent
-from app.modules.math.tools.prompt import build_math_augmentation, read_math_request
+from app.modules.math.tools.prompt import read_math_request
 
 
 def _verified(text: str) -> str | None:
@@ -24,19 +24,23 @@ def _verified(text: str) -> str | None:
 
 
 @pytest.mark.parametrize(
-    "text, whole",
+    "text",
     [
-        (r"$3+\int_{0}^{1}x\,dx$", r"\frac{7}{2}"),
-        ("$3\u2212\\int_{0}^{1}x\\,dx$", r"\frac{5}{2}"),
-        (r"Work out $2\sum_{n=1}^{5}n$", "30"),
-        (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "2"),
-        (r"$\frac{d}{dx}(x^{2})+3$", "2 x + 3"),
-        (r"pi \lim_{x\to 1}x", r"\pi"),
-        (r"2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
+        r"$3+\int_{0}^{1}x\,dx$",
+        r"Work out $2\sum_{n=1}^{5}n$",
+        r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$",
+        r"$\frac{d}{dx}(x^{2})+3$",
+        r"$\frac{d}{dx}x^{2}+3$",
+        r"$\sum_{n=1}^{5}n+2$",
+        r"$\lim_{x\to 2}x+3+x^{2}$",
+        r"2\lim_{x\to 0}\frac{\sin(x)}{x}",
+        r"Find 2\lim_{x\to 0}\frac{\sin(x)}{x}",
+        r"pi \lim_{x\to 1}x",
+        r"What is $2\lim_{x\to 1}x$ squared?",
     ],
 )
-def test_all_of_it_is_answered_not_the_operator_alone(text: str, whole: str) -> None:
-    assert _verified(text) == whole
+def test_the_operator_alone_is_never_the_answer(text: str) -> None:
+    assert _verified(text) is None
     # Declined by the one reader every route to an answer asks, a tool's call included.
     assert is_declined(extract_math_intent(text))
 
@@ -62,13 +66,6 @@ def test_what_stands_alone_is_still_answered(text: str, answer: str) -> None:
     assert _verified(text) == answer
 
 
-async def test_the_model_works_to_the_whole_value() -> None:
-    note, block = await build_math_augmentation(r"$\frac{d}{dx}(x^{2})+3$", get_settings())
-    assert block is not None and block.canonical_answer == "2 x + 3"
-    assert not block.allow_direct, "the working is the model's to write"
-    assert note is not None and r"\frac{d}{dx}(x^{2})+3 = 2 x + 3" in note
-
-
 def test_a_second_formula_leaves_the_question_to_the_model() -> None:
     reading = extract_math_intent(r"Is $3+\int_{0}^{1}x\,dx$ the same as $\frac{7}{2}$?")
     assert reading is None or verified_block(reading, get_settings()) is None
@@ -80,8 +77,6 @@ def test_a_second_formula_leaves_the_question_to_the_model() -> None:
         r"$2\times\int x^{2}\,dx$",
         r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$ + 3",
         r"$2\int x^{2}\,dx$",
-        r"What is $3+\int_{0}^{1}x\,dx$ squared?",
-        r"What is twice $3+\int_{0}^{1}x\,dx$?",
         r"$\sum_{n=1}^{5}n+2$",
         r"$\int x^{2}\,dx+3$",
         r"$\frac{d^{2}}{dx^{2}}(x^{3})+3$ at x = 2",
@@ -99,7 +94,8 @@ def test_what_the_reader_cannot_work_out_whole_gets_no_answer(text: str) -> None
         (r"Find \lim_{x\to 1}x", "1"),
         (r"Compute \sum_{n=1}^{5}n", "15"),
         (r"What is \lim_{x\to 1}x?", "1"),
-        (r"Find 2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
+        (r"(a) \lim_{x\to 2}x^{2}", "4"),
+        (r"2. \sum_{n=1}^{4}n", "10"),
         (r"Evaluate the limit \lim_{x\to 2}x^{2}", "4"),
     ],
 )
