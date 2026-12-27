@@ -98,10 +98,10 @@ _ASKS_FOR_IT = re.compile(
 
 def _is_in_x(expr: str) -> bool:
     """x is the function's one letter: "e^s" and "sin(θ)" were certified as constants."""
-    letters: set[str] = set()
+    letters = {expr, "unread"}
     with sympy_decline():
         letters = {str(letter) for letter in parse_expression(expr, ["x"]).free_symbols}
-    return letters == {"x"}
+    return letters <= {"x"}
 
 
 def _count(written: str) -> int:
@@ -131,7 +131,7 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     order = _nth(ordinal["nth"]) if ordinal else int(stated[1]) if stated else None
     terms = _count(first[1]) if first else None
     point: str | None = None
-    rest = cleaned[named.end() :].rstrip(" .?!")
+    rest = re.sub(r"(?<![\d)])[ .?!]++\Z|[ .?]++\Z", "", cleaned[named.end() :])  # 3! stays
     cut = _CLAUSE_STARTS.search(rest)
     expr, tail = (rest[: cut.start()], rest[cut.start() :]) if cut else (rest, "")
     while tail.strip():

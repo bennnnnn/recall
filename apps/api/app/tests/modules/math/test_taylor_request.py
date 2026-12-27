@@ -74,6 +74,10 @@ def test_a_word_it_does_not_know_leaves_it_to_the_model(text: str) -> None:
         ("taylor series of sin x at pi to 2 terms", "-(x-pi) + (x-pi)^3/6"),
         ("maclaurin series of sin x to 3 terms", "x - x^3/6 + x^5/120"),
         ("taylor series of x^2 to 4 terms", "x^2"),
+        ("taylor series of x^40 to 2 terms", "x^40"),
+        ("taylor series of 5 at 0 to 3 terms", "5"),
+        ("Find the first 2 terms of the Maclaurin series of e^x/3!", "1/6 + x/6"),
+        ("Find the first 2 terms of the Maclaurin series of e^x!", "1 + x"),
     ],
 )
 def test_the_terms_asked_for_are_counted_from_the_centre(text: str, worked: str) -> None:

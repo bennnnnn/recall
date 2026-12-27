@@ -398,13 +398,16 @@ def taylor_series(
     if nonzero_terms is not None:
         # Counted in powers of (x - centre): ln x about 1 starts x - 1, one term and not two.
         shifted = parsed.subs(var, var + pt)
+        whole = shifted.is_polynomial(var)
         for longer in range(nonzero_terms, 31):
+            if whole:
+                out = shifted.expand()  # ``x^40`` is its own series, past the search
+                break
             out = series(shifted, var, 0, longer + 1).removeO()
             if len(out.as_poly(var).terms()) >= nonzero_terms:
                 break
         else:
-            if not parsed.is_polynomial(var):
-                raise SolveServiceError("More terms than are worked out")
+            raise SolveServiceError("More terms than are worked out")
         ascending = sorted(out.as_poly(var).terms())[:nonzero_terms]
         out = Add(*(number * (var - pt) ** power for (power,), number in ascending))
     tex = str(latex(out, order="rev-lex")) if pt == 0 else str(latex(out))
