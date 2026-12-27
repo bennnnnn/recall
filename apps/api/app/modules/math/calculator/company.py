@@ -45,9 +45,9 @@ def _beside_as_typed(latex: str) -> bool:
     first = re.search(r"\\(?:int|sum|prod|lim)(?![a-z])", latex)
     if first is None:
         return False
-    before = latex[: first.start()].strip()
+    before = latex[: first.start()].rpartition("=")[2].strip()
     after_dx = re.search(r"d[a-z]\s*[-+*/]", latex[first.end() :])
-    return (bool(before) and "=" not in before) or (first[0] == r"\int" and after_dx is not None)
+    return bool(before) or (first[0] == r"\int" and after_dx is not None)
 
 
 def _lone_integral(symbols: list[str]) -> bool:
@@ -66,7 +66,8 @@ def _beside(symbols: list[str]) -> bool:
     first = next((at for at, symbol in enumerate(symbols) if symbol in BIG_OPERATORS), None)
     if first is None:
         return False
-    if first and "=" not in symbols[:first]:
+    named = max((at + 1 for at in range(first) if symbols[at] == "="), default=0)
+    if first > named:
         return True
     depth = 0
     for at, symbol in enumerate(symbols[:-2]):
