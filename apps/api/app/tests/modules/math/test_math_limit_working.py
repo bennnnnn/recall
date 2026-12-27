@@ -11,7 +11,7 @@ from sympy import Symbol, cos, exp, sin
 
 from app.core.config import Settings
 from app.modules.math.match.calculus import parse_limit
-from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.math.tools import _build_verified_block, extract_math_intent
 from app.modules.math.tools.block.limits import _lhopital_rows
 from app.modules.math.tools.prompt import _model_intent_is_users
@@ -189,3 +189,36 @@ def test_a_bounded_integral_keeps_its_differential(typed: str, answer: str) -> N
     assert intent is not None
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and block.canonical_answer == answer
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [
+        (r"Find the left-hand limit: $\lim_{x\to \frac{\pi}{2}}\tan(x)$", r"\infty"),
+        (r"Find the right hand limit of $\lim_{x\to \pi}\frac{1}{x-\pi}$", r"\infty"),
+        (r"Find the left-hand limit: $\lim_{x\to 0}\frac{1}{x}$", r"-\infty"),
+        ("left limit: lim x->0 1/x", r"-\infty"),
+    ],
+)
+def test_a_side_named_in_words_is_the_side_worked(typed: str, answer: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.canonical_answer == answer
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        r"Find the one-sided limits of $\lim_{x\to 0}\frac{1}{x}$",
+        r"Compare the left and right limits: $\lim_{x\to 0}\frac{1}{x}$",
+        r"Find the left-hand and right-hand limits: $\lim_{x\to \pi}\frac{1}{x-\pi}$",
+    ],
+)
+def test_both_sides_named_get_no_single_answer(typed: str) -> None:
+    assert is_declined(extract_math_intent(typed))
+
+
+def test_a_limit_that_names_no_side_is_two_sided() -> None:
+    intent = extract_math_intent(r"The right answer to $\lim_{x\to 0}\frac{1}{x}$ is what?")
+    assert intent is None or intent.limit_direction == "+-"
