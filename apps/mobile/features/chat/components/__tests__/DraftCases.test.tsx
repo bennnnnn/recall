@@ -18,3 +18,12 @@ it.each([
     await view.unmount();
   }
 });
+
+it("shows the caret in whichever row it stands", async () => {
+  const input = `$${two}$`;
+  for (const [row, typed] of ["x+y=5", "x-y=1"].entries()) {
+    const view = await render(<MathDraftPreview input={input} caret={input.indexOf(typed) + typed.length} />);
+    expect(screen.getByTestId(new RegExp(`^math-slot-row-${row + 1}-caret`), hidden)).toBeTruthy();
+    await view.unmount();
+  }
+});

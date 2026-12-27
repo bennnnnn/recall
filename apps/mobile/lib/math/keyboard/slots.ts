@@ -108,7 +108,8 @@ function findEditSlots(text: string): LatexGroup[] {
     if (pair) out.push({ open: pair.open, close: pair.close });
     const ch = text[i];
     const prev = text[i - 1];
-    if (prev === "\\") continue;
+    // `\{` is a brace drawn; after `\\`, a row break, it opens the next row.
+    if (prev === "\\" && text[i - 2] !== "\\") continue;
     if (ch === "{" || ch === "(" || ch === "[") {
       const closeCh = ch === "{" ? "}" : ch === "(" ? ")" : "]";
       const group = readDelimGroup(text, i, ch, closeCh);
