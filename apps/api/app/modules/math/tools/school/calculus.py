@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from app.core.config import Settings
+from app.modules.math.match.homework_cues import asks_for_a_series
 from app.modules.math.ode import solve_ode
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
@@ -62,7 +63,7 @@ _TERMS_BEFORE = re.compile(
 # What may follow the function, each read whole: its centre, its order, its number of terms.
 _SERIES_CLAUSE = re.compile(
     r"[\s,]*+(?:and\s+|with\s+)?(?:"
-    r"(?:(?:cent(?:er|re)d\s+)?(?:at|around|about|near)|cent(?:er|re))\s+(?:the\s+point\s+)?"
+    r"(?:(?:cent(?:ere|re)d\s+)?(?:at|around|about|near)|cent(?:er|re))\s+(?:the\s+point\s+)?"
     rf"(?:x\s*=\s*)?(?P<centre>{CONSTANT_POINT.pattern})(?![\w.]\w)"
     r"|(?:up\s+to\s+|to\s+|through\s+|of\s+)?(?:and\s+including\s+)?(?:the\s+)?"
     r"(?:(?:order|degree)\s+(?:n\s*=\s*)?(?P<order>\d{1,2})"
@@ -74,7 +75,7 @@ _SERIES_CLAUSE = re.compile(
     re.IGNORECASE,
 )
 _CLAUSE_STARTS = re.compile(
-    r"\s*,|\s+(?:at|around|about|near|cent(?:er|re)d?|with|up|to|through|of|as|first|order|degree"
+    r"\s*,|\s+(?:at|around|about|near|cent(?:ered|red|er|re)|with|up|to|through|of|as|first|order|degree"
     r"|for|and)\b",
     re.IGNORECASE,
 )
@@ -132,7 +133,11 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         return None
     if "maclaurin" in lower and point != "0":
         return None
-    if math_expr_or_none(expr.strip()) is None:
+    function = math_expr_or_none(expr.strip())
+    if function is None or set(re.findall(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])", function)) - {
+        *"xe"
+    }:
+        # A series in another letter ("e^s"): its x would be nowhere in the function.
         return None
     return MathIntent(
         kind="calculus",
@@ -201,9 +206,7 @@ def _ode_intent(cleaned: str) -> MathIntent | None:
 
 def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
-    taylor_ok = (
-        "taylor of " in lower or "maclaurin" in lower or ("taylor" in lower and "series" in lower)
-    )
+    taylor_ok = asks_for_a_series(lower)
     if taylor_ok:
         return _taylor_intent(cleaned, lower)
     if "partial" in lower and (
