@@ -7,12 +7,12 @@ from dataclasses import replace
 from typing import Any
 
 from app.core.config import Settings
-from app.modules.math import match as mtm
 from app.modules.math.ode import solve_ode
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, note_from_label, render_workout, text_line
 from app.services.text.number_text import SIGNED_DECIMAL
@@ -49,59 +49,84 @@ def _ode_equation(cleaned: str) -> str | None:
     return strip_trailing_filler(rest)
 
 
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
+_ORDINAL = rf"(?P<nth>\d{{1,2}}(?:st|nd|rd|th)|{'|'.join(_ORDINALS)})[\s-]+(?:order|degree)"
+_SERIES_OF = re.compile(
+    r"\b(?:taylor|maclaurin|series|polynomial|expansion)\s+(?:of|for)\s+", re.IGNORECASE
+)
+# What may follow the function, each read whole: its centre, its order, its number of terms.
+_SERIES_CLAUSE = re.compile(
+    r"[\s,]*+(?:and\s+|with\s+)?(?:"
+    r"(?:(?:cent(?:er|re)d\s+)?(?:at|around|about|near)|cent(?:er|re))\s+(?:the\s+point\s+)?"
+    rf"(?:x\s*=\s*)?(?P<centre>{CONSTANT_POINT.pattern})(?![\w.]\w)"
+    r"|(?:up\s+to\s+|to\s+|through\s+|of\s+)?(?:and\s+including\s+)?(?:the\s+)?"
+    r"(?:(?:order|degree)\s+(?:n\s*=\s*)?(?P<order>\d{1,2})"
+    rf"|{_ORDINAL}"
+    r"|(?:first\s+)?(?P<terms>\d{1,2})\s+(?:non-?zero\s+)?terms"
+    r"|(?:the\s+)?x\s*\^\s*\{?(?P<power>\d{1,2})\}?(?:\s+term)?)"
+    r"|as\s+far\s+as\s+(?:the\s+)?x\s*\^\s*\{?(?P<far>\d{1,2})\}?(?:\s+term)?"
+    r")",
+    re.IGNORECASE,
+)
+_CLAUSE_STARTS = re.compile(
+    r"\s*,|\s+(?:at|around|about|near|cent(?:er|re)d?|with|up|to|through|of|as|first|order|degree"
+    r"|for|and)\b",
+    re.IGNORECASE,
+)
+
+
+def _nth(written: str) -> int:
+    digits = re.match(r"\d+", written)
+    return int(digits[0]) if digits else _ORDINALS.index(written.lower()) + 1
+
+
 def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
-    """A Taylor or Maclaurin series: the function, its order or term count, and its centre."""
-    expr = mtm.graph_expr(cleaned) or cleaned
-    n = mtm.number_after(cleaned, "order") or mtm.number_after(cleaned, "degree") or 5
-    # "up to x^3" is order 3; "the first 4 terms" is order 3.
-    power = re.search(
-        r"\b(?:up\s+to|through|as\s+far\s+as)\s+(?:and\s+including\s+)?(?:the\s+)?"
-        r"x\s*\^\s*\{?(\d+)\}?",
-        lower,
-    )
-    terms = re.search(r"\b(?:first\s+|to\s+)?(\d+)\s+(?:non-?zero\s+)?terms\b", lower)
-    term_count: int | None = None
-    if power is not None:
-        n = int(power.group(1))
-    elif terms is not None and 1 <= int(terms.group(1)) <= 12:
-        term_count = int(terms.group(1))
-    point = "0"
-    if "maclaurin" not in lower and "at " in lower:
-        pt = mtm.number_after(cleaned, "at")
-        if pt is not None:
-            point = f"{pt:g}"
-    # pull expr after "of "
-    idx = lower.find(" of ")
-    if idx != -1:
-        rest = cleaned[idx + 4 :]
-        for stop in (
-            " at ",
-            " order",
-            " degree",
-            " around",
-            " up to",
-            " through ",
-            " as far as",
-            " to ",
-            ",",
-            " first ",
-        ):
-            sidx = rest.lower().find(stop)
-            if sidx != -1:
-                rest = rest[:sidx]
-        expr = rest.strip()
+    """A Taylor or Maclaurin series: the function, its order or term count, and its centre.
+
+    Every word after the function is one of these or the question is left to the model: "ln(x)
+    around 1" was expanded about 0, "at pi" about 3, and "e^x to order 3" was o t e^x."""
     from app.modules.math.tools.expr_rewrite import math_expr_or_none
 
-    # Leftover words ("up to") would become variables in the series.
-    if math_expr_or_none(expr) is None:
+    named = _SERIES_OF.search(cleaned)
+    if named is None:
+        return None
+    # "the third-order Taylor polynomial of", "the first 4 terms of the Maclaurin series of".
+    before = cleaned[: named.start()]
+    ordinal = re.search(rf"\b{_ORDINAL}", before, re.IGNORECASE)
+    first = re.search(r"\bfirst\s+(\d{1,2})\s+(?:non-?zero\s+)?terms\b", before, re.IGNORECASE)
+    stated = re.search(r"\b(?:order|degree)\s+(\d{1,2})\b", before, re.IGNORECASE)
+    order = _nth(ordinal["nth"]) if ordinal else int(stated[1]) if stated else None
+    terms = int(first[1]) if first else None
+    point = "0"
+    rest = cleaned[named.end() :].rstrip(" .?!")
+    cut = _CLAUSE_STARTS.search(rest)
+    expr, tail = (rest[: cut.start()], rest[cut.start() :]) if cut else (rest, "")
+    while tail.strip():
+        clause = _SERIES_CLAUSE.match(tail)
+        if clause is None:
+            return None
+        if clause["centre"]:
+            point = point_value(clause["centre"])
+        elif clause["terms"]:
+            terms = int(clause["terms"])
+        elif clause["nth"]:
+            order = _nth(clause["nth"])
+        else:
+            order = int(clause["order"] or clause["power"] or clause["far"])
+        tail = tail[clause.end() :]
+    if not (1 <= (terms or 1) <= 12 and (order is None or 1 <= order <= 20)):
+        return None
+    if "maclaurin" in lower and point != "0":
+        return None
+    if math_expr_or_none(expr.strip()) is None:
         return None
     return MathIntent(
         kind="calculus",
         operation="taylor",
-        expr=expr,
-        taylor_n=int(n),
+        expr=expr.strip(),
+        taylor_n=order if order is not None else 5,
         # "to 4 terms": four non-zero terms, however high the order.
-        combo_n=term_count,
+        combo_n=terms,
         limit_point=point,
         variable="x",
     )
