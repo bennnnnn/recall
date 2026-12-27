@@ -22,6 +22,8 @@ type AppEvents = {
   chatPageStale: { chatId: string };
   /** A new chat's title came on its first reply's stream; null when the server's wait ran out. */
   chatTitleArrived: { chatId: string; title: string | null };
+  /** The user tapped Send or Regenerate, whatever comes of it (offline, refused, failed). */
+  replyAsked: Record<string, never>;
   /** A chat reply ended by itself: whole, or cut off or failed. One the user stopped says nothing. */
   replyEnded: { whole: boolean };
   /** A thumb on a reply. */
@@ -43,6 +45,7 @@ const listeners: { [K in AppEventName]: Set<Listener<K>> } = {
   attachmentAdded: new Set(),
   chatPageStale: new Set(),
   chatTitleArrived: new Set(),
+  replyAsked: new Set(),
   replyEnded: new Set(),
   replyRated: new Set(),
   newChatTapped: new Set(),

@@ -75,6 +75,7 @@ it("asks after a thumbs-up, and not again for a third of a year", async () => {
 it.each<[string, () => void | Promise<void>]>([
   ["a reply that failed", () => noteReply(false)],
   ["a thumbs-down", () => noteThumb(false)],
+  ["a message that got no reply", () => emitAppEvent("replyAsked", {})],
 ])("does not ask after %s", async (_, bad) => {
   await use(3, 4);
   await bad();
@@ -95,6 +96,17 @@ it.each<[string, () => void]>([
   await pause();
   expect(mockStore.requestReview).not.toHaveBeenCalled();
   expect(ratingUse.peek()?.askedAt).toBe(0);
+});
+
+it("asks again when the store failed to take the ask", async () => {
+  await use(3, 4);
+  mockStore.requestReview.mockRejectedValueOnce(new Error("ERR_STORE_REVIEW_FAILED"));
+  offerRating();
+  await pause();
+  expect(ratingUse.peek()?.askedAt).toBe(0);
+  offerRating();
+  await pause();
+  expect(mockStore.requestReview).toHaveBeenCalledTimes(2);
 });
 
 it("counts two replies that end together as two", async () => {

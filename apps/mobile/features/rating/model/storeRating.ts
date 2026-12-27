@@ -32,7 +32,7 @@ const ratingUse = createFilePref<Use>(
   ({ days, lastDay, replies, askedAt }) => [days, lastDay, replies, askedAt].join("|"),
 );
 
-/** How the last reply of this launch went: a failed or disliked one is no time to ask. */
+/** The last message got a whole reply, not disliked since: anything else is no time to ask. */
 let wentWell = false;
 let waiting: ReturnType<typeof setTimeout> | null = null;
 
@@ -76,7 +76,13 @@ async function askIfDue(): Promise<void> {
   if (!store || !(await store.isAvailableAsync())) return;
   if (!wentWell || Keyboard.isVisible() || AppState.currentState !== "active") return;
   await ratingUse.set({ ...ratingUse.peek()!, askedAt: Date.now() });
-  await store.requestReview();
+  try {
+    await store.requestReview();
+  } catch (error) {
+    // The store never took it: the next good moment asks again.
+    await ratingUse.set({ ...ratingUse.peek()!, askedAt: use.askedAt });
+    throw error;
+  }
 }
 
 /** Loaded only when due, and only in a build that has it: its JS needs its native module. */
@@ -88,6 +94,7 @@ function loadStoreReview(): typeof import("expo-store-review") | null {
   return require("expo-store-review") as typeof import("expo-store-review");
 }
 
+onAppEvent("replyAsked", () => { wentWell = false; });
 onAppEvent("replyEnded", ({ whole }) => void noteReply(whole));
 onAppEvent("replyRated", ({ up }) => noteThumb(up));
 onAppEvent("newChatTapped", offerRating);

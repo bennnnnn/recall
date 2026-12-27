@@ -11,6 +11,7 @@ import { getSessionGeneration } from "@/lib/auth/session";
 import { notifyWarning, tap } from "@/lib/haptics";
 import { notifyOfflineSendBlocked } from "@/lib/offlineSendFeedback";
 import type { OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
+import { emitAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 
 type SendLineOptions = {
@@ -119,6 +120,7 @@ export function useChatSendAdmission({
   const retrySend = useRef<(text?: string, options?: SendLineOptions) => Promise<boolean>>(async () => false);
   // False means refused before painting; a painted send is accepted even if its transport later refuses it.
   const handleSend = useCallback(async (overrideText?: string, options?: SendLineOptions): Promise<boolean> => {
+    emitAppEvent("replyAsked", {});
     const tappedAt = Date.now();
     const version = viewRef.current.version;
     const composerText = overrideText ?? inputRef.current;
