@@ -548,3 +548,34 @@ describe("← and →", () => {
     expect(caretStepLeft("abc", 1)).toBe(0);
   });
 });
+
+describe("a power on a value that has one", () => {
+  const press = (text: string, id: string) => {
+    const at = text.length - 1;
+    return spliceMathInsert(text, { start: at, end: at }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!);
+  };
+  it.each([
+    ["$2^{2}$", "inverse", "$(2^{2})^{-1}$"],
+    ["$2^{2}$", "sq", "$(2^{2})^{2}$"],
+    ["$1+12.5^{2}$", "cube", "$1+(12.5^{2})^{3}$"],
+    ["$(x+1)^{2}$", "inverse", "$((x+1)^{2})^{-1}$"],
+    ["$\\frac{1}{2}^{2}$", "sq", "$(\\frac{1}{2}^{2})^{2}$"],
+    ["$3\\sqrt[3]{x}^{2}$", "sq", "$3(\\sqrt[3]{x}^{2})^{2}$"],
+    ["$\\sin(x)^{2}$", "sq", "$(\\sin(x)^{2})^{2}$"],
+    ["$x_{1}^{2}$", "sq", "$(x_{1}^{2})^{2}$"],
+    ["$\\pi^{2}$", "inverse", "$(\\pi^{2})^{-1}$"],
+    ["$(2^{2})^{-1}$", "sq", "$((2^{2})^{-1})^{2}$"],
+  ])("%s then %s types %s", (text, id, typed) => {
+    const out = press(text, id);
+    expect(out.text).toBe(typed);
+    expect(out.selection.start).toBe(typed.length - 1);
+  });
+  it("opens an empty power on the whole value", () => {
+    const out = press("$2^{3}$", "sup");
+    expect(out.text).toBe("$(2^{3})^{}$");
+    expect(out.selection.start).toBe("$(2^{3})^{".length);
+  });
+  it("leaves a function's own power alone", () => {
+    expect(press("$\\cot^{-1}$", "sq").text).toBe("$\\cot^{-1}^{2}$");
+  });
+});

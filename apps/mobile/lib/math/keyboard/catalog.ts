@@ -1,3 +1,4 @@
+import { poweredValueStart } from "@/lib/math/keyboard/poweredBase";
 import { joinsCommandName } from "@/lib/math/commandName";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
@@ -566,6 +567,12 @@ export function spliceMathInsert(
     const next = text.slice(0, from) + snippet + text.slice(to);
     const caret = from + cursorOffset;
     return { text: next, selection: { start: caret, end: caret } };
+  }
+  const powered = spec.id === "sup" || POWER_KEYS[spec.id] ? poweredValueStart(text, start) : null;
+  if (powered !== null) {
+    const value = text.slice(powered, start).trimEnd();
+    const grouped = `${text.slice(0, powered)}(${value})`;
+    return spliceMathInsert(grouped + text.slice(end), { start: grouped.length, end: grouped.length }, spec);
   }
   const resolved = resolveInsert(text, start, spec);
   const wrap = !isCursorInsideInlineMath(text, start) && !looksLikeUnitConvertDraft(text);
