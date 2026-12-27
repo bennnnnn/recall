@@ -11,7 +11,8 @@ const mockOpenPlans = jest.fn();
 const mockStartNewChat = jest.fn();
 let mockHeader: { onNewChat: () => void };
 let mockFooter: { onPlans: () => void; onSettings: () => void };
-let mockList: { onOpenChat: (id: string) => void };
+let mockList: { onOpenChat: (id: string) => void; contentPaddingTop: number };
+const mockFades: { top?: number; height: number }[] = [];
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
 let mockOpen = true;
@@ -19,7 +20,7 @@ const mockMenu = jest.fn(() => null);
 const mockRename = jest.fn(() => null);
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
-jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
+jest.mock("expo-linear-gradient", () => ({ LinearGradient: (props: { style: object[] }) => { mockFades.push(Object.assign({}, ...props.style)); return null; } }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/lib/api", () => ({ api: {} }));
@@ -160,4 +161,12 @@ it("releases the navigation guard on a later route change, push failure or silen
   } finally {
     now.mockRestore();
   }
+});
+
+// The owner, 2026-12-27: To-do read fainter than Library, under the header's fade.
+it("ends the header's fade where the list starts", async () => {
+  mockFades.length = 0;
+  await render(<ConversationList />);
+  const top = mockFades.find((fade) => fade.top === 0);
+  expect(top?.height).toBe(mockList.contentPaddingTop);
 });
