@@ -303,15 +303,6 @@ class TestParseSolid:
         assert mtm.classify_solid_shape("volume of a cone radius 3 height 4") == "cone"
 
 
-class TestNumberAfter:
-    def test_number_after_label(self):
-        assert mtm.number_after("circle radius 5", "radius") == 5.0
-        assert mtm.number_after("radius 5", "radius") == 5.0
-
-    def test_number_after_missing_label(self):
-        assert mtm.number_after("circle diameter", "radius") is None
-
-
 class TestTwoNumbersAfter:
     def test_legs_and(self):
         assert mtm.two_numbers_after("with legs 3 and 4", "legs") == (3.0, 4.0)

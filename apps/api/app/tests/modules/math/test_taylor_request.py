@@ -42,6 +42,7 @@ def test_a_series_is_read_whole(text: str, function: str, order: int, centre: st
     [
         "taylor series of e^x for x near 0 to order 2",
         "taylor series of e^x to order 0",
+        "taylor series of e^x to 0 terms",
         "three-term taylor series of e^x",
         "Find the Taylor series of e^s to order 3",
         "taylor series of sin(t) to order 3",

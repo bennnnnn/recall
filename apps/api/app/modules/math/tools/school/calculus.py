@@ -149,7 +149,7 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         else:
             order = int(clause["order"] or clause["power"] or clause["far"])
         tail = tail[clause.end() :]
-    if not (1 <= (terms or 1) <= 12 and (order is None or 1 <= order <= 20)):
+    if not ((terms is None or 1 <= terms <= 12) and (order is None or 1 <= order <= 20)):
         return None
     point = point or "0"
     if "maclaurin" in lower and point != "0":
