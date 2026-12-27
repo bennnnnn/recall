@@ -191,10 +191,15 @@ _DERIVATIVE_FRACTION = re.compile(
 )
 
 
+_ATOM_IN_BRACKETS = re.compile(r"\(([\w\s^]*+)\)")
+
+
 def _writes_a_derivative(expr: str, normalized: str) -> bool:
     """d/dx in any form a message writes it: typed, ``\\frac``, or the math keyboard's
     ``((d)/(dx))`` and its ÷."""
-    plain = re.sub(r"[(){}]", " ", normalized.replace("**", "^"))
+    plain = normalized.replace("**", "^")
+    for _ in range(2):  # ``(dx^(2))``; the brackets of ``d/(dx+1)`` hold a sum and stay
+        plain = _ATOM_IN_BRACKETS.sub(r" \1 ", plain)
     return any(LEIBNIZ.search(form) for form in (expr, plain)) or bool(
         _DERIVATIVE_FRACTION.search(expr)
     )
