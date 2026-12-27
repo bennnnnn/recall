@@ -253,6 +253,24 @@ def test_a_left_out_root_is_no_contradiction() -> None:
     assert "contradiction" not in steps[-1] and steps[-1].startswith("No solution")
 
 
+def test_a_zero_power_of_a_sine_has_no_verdict() -> None:
+    """Review of #3262: every multiple of pi is left out, and two were named."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="sin(x)^0", rhs="1", variables=["x"]))
+
+
+def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root() -> None:
+    """Review of #3262: the hint said x is not 0 of ``(x-1)^0``, and 0 was put into ``x^0``."""
+    for equation, law in (
+        ("(x-1)^0 + x = 1", r"\left(x - 1\right)^0 = 1 for x - 1 \ne 0"),
+        ("x^0 + x = 1", r"x^0 = 1 for x \ne 0"),
+    ):
+        intent = extract_math_intent(f"Solve {equation}")
+        assert intent is not None
+        block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+        assert block is not None and law in block.text and not block.check_latex
+
+
 def test_a_zero_power_is_not_counted_as_a_denominator() -> None:
     """Third review of #3262: "a denominator cannot be zero", of an equation with none."""
     intent = extract_math_intent("How many solutions does x^0 + x^2 = 1 have?")

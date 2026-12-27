@@ -46,6 +46,9 @@ def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any]
     conditions: list[str] = []
     sides = _written_sides(data.lhs, data.rhs, data.variables)
     never_zero = _zero_power_bases(sides, str(sym))
+    if not all(base.is_polynomial(*base.free_symbols) for base in never_zero):
+        # ``sin(x)^0``: ``solve`` names two of the zeros it leaves out, and there is no end of them.
+        raise SolveServiceError("The values a zero power leaves out can't all be named")
     never_zero += [side.as_numer_denom()[1] for side in sides]
     for part in never_zero:
         parsed_sym = next(

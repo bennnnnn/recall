@@ -217,10 +217,9 @@ def equation_answer(result: Any, variable: str) -> str:
 
 def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     """The law an equation holding ``x^0`` needs before it is worked."""
-    symbol = intent.variable or "x"
     from sympy import latex
 
-    bases = zero_power_bases(intent.lhs or "", intent.rhs or "", symbol)
+    bases = zero_power_bases(intent.lhs or "", intent.rhs or "", intent.variable or "x")
     if not bases:
         return None
     base = latex(bases[0])
@@ -269,12 +268,13 @@ def _verified_block_equation(
     zero_step = _zero_exponent_step(intent)
     if zero_step is not None:
         key_steps = [zero_step, *key_steps]
-        symbol = intent.variable or "x"
-        lines.insert(0, rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.")
+        lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
     key_steps = with_rejected_roots(
         where_defined(key_steps, result.domain_conditions_latex), result
     )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
+    # The check puts in every root of the simplified sides, one the equation leaves out too.
+    checkable = zero_step is None and not result.rejected_roots
     alt = None
     if used_factor_trace(key_steps):
         alt = "You can also use the quadratic formula and check the roots in the original equation."
@@ -283,7 +283,7 @@ def _verified_block_equation(
         answer,
         key_steps=key_steps,
         given_latex=given_latex,
-        check_latex=_typed_check(intent, lhs, rhs) if not result.rejected_roots else None,
+        check_latex=_typed_check(intent, lhs, rhs) if checkable else None,
         alternate_method_note=alt,
     )
     block = replace(
