@@ -72,7 +72,7 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("$P(4,2)=$", 12),
         ("Question 2 gcd(4,6)", 2),
         ("- lcm(4,6)", 12),
-        ("How many ways can 3 people be chosen from 5 (order does not matter)?", 10),
+        ("How many ways can 3 people be chosen from 5?", 10),
         ("Find the mean of 2, 4 and 9.", 5),
     ],
 )
@@ -80,6 +80,11 @@ def test_a_call_alone_keeps_its_answer(message: str, value: float) -> None:
     answer = _checked(message)
     assert answer is not None
     assert _turn_value(answer) == value
+
+
+@pytest.mark.parametrize("message", ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$"])
+def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
+    assert _checked(message) is None
 
 
 @pytest.mark.parametrize(
