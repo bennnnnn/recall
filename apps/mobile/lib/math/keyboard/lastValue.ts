@@ -1,3 +1,4 @@
+import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS } from "@/lib/math/live/read";
 
 /**
@@ -185,8 +186,12 @@ function lastValue(text: string, caret: number): Value | null {
   return new RowReader(text.slice(0, caret), text.lastIndexOf("$", caret - 1) + 1).read();
 }
 
+/** In a sentence only a number, a lone letter or a closed bracket right at the caret is a value: "Find " is none. */
+const VALUE_IN_WORDS = /(?:\d|[)\]|}]|(?:^|[^\p{L}\p{M}'’])[A-Za-z])$/u;
+
 /** Whether what stands before the caret can take a power, an index or a `!`. */
 export function endsOnValue(text: string, caret: number): boolean {
+  if (!isCursorInsideInlineMath(text, caret) && !VALUE_IN_WORDS.test(text.slice(0, caret))) return false;
   return !/[!%°]\s*$/.test(text.slice(0, caret)) && lastValue(text, caret) !== null;
 }
 

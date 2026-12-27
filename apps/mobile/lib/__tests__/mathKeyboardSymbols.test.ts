@@ -676,3 +676,19 @@ describe("a key that starts with a number, after a number", () => {
     expect(press("$3$", id).text).not.toMatch(/3\d/);
   });
 });
+
+describe("a mark after words", () => {
+  const press = (text: string, id: string) =>
+    spliceMathInsert(text, { start: text.length, end: text.length }, MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!).text;
+  const alone: Record<string, string> = {
+    sq: "$x^{2}$", cube: "$x^{3}$", inverse: "$x^{-1}$", sup: "$x^{}$", sub: "$x_{}$", fact: "$n!$", deg: "$^{\\circ}$",
+  };
+  it.each(Object.keys(alone))("%s starts a value of its own", (id) => {
+    for (const words of ["Find ", "Solve", "Is this a ", "Question 2 ", "it's", "Trouvé", "ፍታ "]) {
+      expect(press(words, id)).toBe(words + alone[id]);
+    }
+  });
+  it("goes on a value typed right before it", () => {
+    for (const value of ["5", "x", "Find x", "(a+b)"]) expect(press(value, "sq")).toBe(`${value}$^{2}$`);
+  });
+});
