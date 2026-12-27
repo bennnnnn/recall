@@ -1,4 +1,4 @@
-import { endsOnValue, markedValueStart } from "@/lib/math/keyboard/lastValue";
+import { endsOnValue, markedValueStart, poweredValueStart } from "@/lib/math/keyboard/lastValue";
 import { joinsCommandName } from "@/lib/math/commandName";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
@@ -444,6 +444,12 @@ function factAttachInsert(
 /** x², x³, x⁻¹: attach the power to an existing base, otherwise insert it on `x`. */
 const POWER_KEYS: Readonly<Record<string, string>> = { sq: "^{2}", cube: "^{3}", inverse: "^{-1}" };
 
+/** Where the value this key marks starts, when the mark goes on it only in brackets. */
+function valueToBracket(text: string, start: number, id: string): number | null {
+  if (id === "percent") return poweredValueStart(text, start);
+  return id === "sup" || id === "fact" || POWER_KEYS[id] ? markedValueStart(text, start) : null;
+}
+
 function powerAttachInsert(text: string, start: number, power: string): { insert: string; cursorOffset: number } {
   const insert = endsOnValue(text, start) ? power : `x${power}`;
   return { insert, cursorOffset: insert.length };
@@ -559,8 +565,7 @@ export function spliceMathInsert(
     return { text: next, selection: { start: caret, end: caret } };
   }
   // Only in maths: words outside it ("Hello!", "80%") are no value.
-  const powers = spec.id === "sup" || Boolean(POWER_KEYS[spec.id]);
-  const marked = powers && isCursorInsideInlineMath(text, start) ? markedValueStart(text, start) : null;
+  const marked = isCursorInsideInlineMath(text, start) ? valueToBracket(text, start, spec.id) : null;
   if (marked !== null) {
     const value = text.slice(marked, start).trimEnd();
     const grouped = `${text.slice(0, marked)}(${value})`;

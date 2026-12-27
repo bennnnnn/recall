@@ -3,9 +3,10 @@ import { LIST_FUNCTIONS } from "@/lib/math/live/read";
 /**
  * The value a power key would act on: where it starts, whether a power goes on it only in
  * brackets (a power, a `%` or a `!` already ends it, or it is a mixed number), and whether it is
- * a whole number, which a fraction right after it makes a mixed one.
+ * a whole number, which a fraction right after it makes a mixed one. `powered`: a power is the
+ * last thing on it.
  */
-type Value = { start: number; marked: boolean; whole?: boolean };
+type Value = { start: number; marked: boolean; whole?: boolean; powered?: boolean };
 
 /** An operator that works on what comes next, its limits (`\int_{0}^{1}`) included. */
 const OPERATOR = /^\\(?:i*int|oint|sum|prod|lim)$/;
@@ -131,7 +132,8 @@ class RowReader {
     const from = this.pos;
     this.box();
     const side = /^\{[+-]\}$/.test(this.src.slice(from, this.pos));
-    return last && { start: last.start, marked: last.marked || (power && !side) };
+    const powered = power && !side;
+    return last && { start: last.start, marked: last.marked || powered, powered };
   }
 
   /** A box in braces, or the one character TeX takes without them. */
@@ -190,10 +192,16 @@ export function endsOnValue(text: string, caret: number): boolean {
 
 /**
  * Where the value before the caret starts when it already ends on a power, a `%` or a `!`
- * (`2^{2}`, `50\%`, `5!`) or is a mixed number, or null: a power goes on the whole of it, in brackets, since
- * `2^{2}^{-1}` is no maths and `5!^{2}` reads two ways.
+ * (`2^{2}`, `50\%`, `5!`) or is a mixed number, or null: a power or a `!`
+ * goes on the whole of it, in brackets, since `2^{2}^{-1}` is no maths and `5!^{2}` reads two ways.
  */
 export function markedValueStart(text: string, caret: number): number | null {
   const value = lastValue(text, caret);
   return value?.marked ? value.start : null;
+}
+
+/** The same for a `%`, which only a power needs in brackets: `(2^{3})\%`, but `2\frac{1}{2}\%`. */
+export function poweredValueStart(text: string, caret: number): number | null {
+  const value = lastValue(text, caret);
+  return value?.powered ? value.start : null;
 }

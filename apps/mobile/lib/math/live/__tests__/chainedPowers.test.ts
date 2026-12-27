@@ -35,3 +35,12 @@ it("keeps a radians mark with its number", () => {
     spliceMathInsert(text, { start: text.length - 2, end: text.length - 2 }, MATH_KEYBOARD_SYMBOLS.find((s) => s.id === id)!).text;
   expect(shown(inside(inside("$\\sin(2\\mathrm{rad})$", "sq"), "inverse"))).toBeCloseTo(Math.sin(1 / 4), 6);
 });
+
+// `!` goes on the whole of a value too, and a second mark on it.
+it.each<[string, string[], number]>([
+  ["2", ["cube", "fact"], 40320], ["3", ["fact", "fact"], 720], ["3", ["fact", "sq"], 36], ["4", ["sq", "percent"], 0.16], ["2\\frac{1}{2}", ["percent"], 0.025],
+  ["3", ["fact", "percent"], 0.06], ["2", ["sq", "fact", "inverse"], 1 / 24], ["(1+1)", ["sq", "fact"], 24],
+])("%s, %j", (typed, keys, expected) => {
+  const draft = keys.reduce(press, `$${typed}$`);
+  expect({ draft, near: Math.abs(shown(draft) / expected - 1) < 0.01 }).toEqual({ draft, near: true });
+});
