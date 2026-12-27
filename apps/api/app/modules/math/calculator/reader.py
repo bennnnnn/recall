@@ -37,18 +37,20 @@ from app.modules.math.calculator.operators import (
     limit_of,
     total,
 )
-from app.modules.math.calculator.symbols import Unreadable, in_bare_exponent, symbols_of
+from app.modules.math.calculator.symbols import (
+    GREEK,
+    Unreadable,
+    in_bare_exponent,
+    names_a_letter,
+    order_of,
+    symbols_of,
+)
 from app.services.solving import SolveServiceError
 
 MAX_DEPTH = 24
 
 
 _NUMBER = re.compile(r"\d|\.\d")
-_GREEK = frozenset(
-    "alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi rho "
-    "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
-    "Omega".split()
-)
 # Functions of an angle, and those whose value is one, in radians.
 _OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
 _GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
@@ -344,7 +346,7 @@ class _Reader:
         start = self.at
         top, bottom = self.raw_group(), self.raw_group()
         # ``\frac{d}{dx}``, ``\frac{dy}{dx}``; the d of ``\frac{d}{2}`` is a letter.
-        if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and _names_a_letter(bottom[1:2]):
+        if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and names_a_letter(bottom[1:2]):
             self.at = start + len(top) + 2
             value = self.differentiated(top)
             self.operators.append((start - 1, self.at))
@@ -483,7 +485,7 @@ class _Reader:
             name = word
         elif symbol == r"\pi":
             return sp.pi
-        elif symbol.startswith("\\") and name not in _GREEK:
+        elif symbol.startswith("\\") and name not in GREEK:
             raise Unreadable(symbol)
         elif not symbol.startswith("\\") and not (symbol.isalpha() and symbol.isascii()):
             raise Unreadable(symbol)
@@ -509,7 +511,7 @@ class _Reader:
         if self.peek() != "d" or after is None:
             return None
         name = after.removeprefix("\\")
-        known = name in _GREEK if after.startswith("\\") else after.isalpha()
+        known = name in GREEK if after.startswith("\\") else after.isalpha()
         return name if known else None
 
     def big(self, symbol: str) -> Any:
@@ -556,7 +558,7 @@ class _Reader:
     def variable(self) -> str:
         symbol = self.take()
         name = symbol.removeprefix("\\")
-        if not (name in _GREEK if symbol.startswith("\\") else symbol.isalpha()):
+        if not (name in GREEK if symbol.startswith("\\") else symbol.isalpha()):
             raise Unreadable(symbol)
         return name
 
@@ -677,12 +679,12 @@ class _Reader:
 
     def differentiated(self, top: list[str]) -> Any:
         """``\\frac{d}{dx}``, ``\\frac{d^{2}}{dx^{2}}``, ``\\frac{\\partial}{\\partial x}``."""
-        order = _order(top[1:])
+        order = order_of(top[1:])
         bottom = [symbol for symbol in self.raw_group() if symbol not in ("{", "}")]
-        if len(bottom) < 2 or bottom[0] != top[0] or _order(bottom[2:]) != order:
+        if len(bottom) < 2 or bottom[0] != top[0] or order_of(bottom[2:]) != order:
             raise Unreadable("a derivative")
         name = bottom[1].removeprefix("\\")
-        if not (name in _GREEK or (len(name) == 1 and name.isalpha())):
+        if not (name in GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
         bracketed = self.peek() in _OPENS
@@ -690,17 +692,3 @@ class _Reader:
         if bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
         return derivative(body, var, order)
-
-
-def _names_a_letter(symbols: list[str]) -> bool:
-    return bool(symbols) and (symbols[0].isalpha() or symbols[0].removeprefix("\\") in _GREEK)
-
-
-def _order(tokens: list[str]) -> int:
-    """The order ``^{2}`` states; 1 for none."""
-    bare = [symbol for symbol in tokens if symbol not in ("{", "}")]
-    if not bare:
-        return 1
-    if len(bare) == 2 and bare[0] == "^" and bare[1] in ("2", "3", "4"):
-        return int(bare[1])
-    raise Unreadable("an order")
