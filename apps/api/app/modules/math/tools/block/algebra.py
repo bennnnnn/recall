@@ -282,7 +282,7 @@ def _decimals(
         )
         # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
         values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
-        if any(value.is_real for value in values):
+        if not eq.complex_roots and any(value.is_real for value in values):
             # The answer to ``x^4 = 16`` is 2 and -2: 2i and -2i are not in it.
             values = [value for value in values if value.is_real is not False]
         # One rejected, or that the written equation leaves out, is no approximation.

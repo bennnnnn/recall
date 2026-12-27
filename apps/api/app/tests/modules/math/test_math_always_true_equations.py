@@ -436,3 +436,11 @@ def test_a_real_answer_gets_no_imaginary_decimal() -> None:
     assert block is not None and block.direct_reply is not None
     assert r"x \approx -2.0 \text{ or } x \approx 2.0$" in block.direct_reply
     assert block.direct_reply.count(r"\approx") == 2
+
+
+def test_all_the_roots_asked_for_get_their_decimals() -> None:
+    text = "Solve x^4 = 16. Find all roots. Give an exact answer and decimal approximation."
+    intent = extract_math_intent(text)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and (block.direct_reply or "").count(r"\approx") == 4
