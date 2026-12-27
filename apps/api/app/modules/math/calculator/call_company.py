@@ -44,8 +44,8 @@ _NO_VALUE = re.compile(r"\*\*|\\(?:left|right|quad|qquad|displaystyle)(?![A-Za-z
 _GLOSS = re.compile(rf"\b({_LONG_NAMES})\s*\([A-Za-z][A-Za-z \-]*\)", re.IGNORECASE)
 # "Find 5C2 using $\frac{n!}{r!(n-r)!}$": the formula the question quotes, in letters.
 _QUOTED_FORMULA = re.compile(
-    r"\b(?:using|use|with|by|from|formula|rule|where|if|since)\s*:?\s*(?:that\s+|the\s+)?(?:formula|rule)?\s*"
-    r"(?:\$[^$\n]*\$|[^\s,]*(?:\s*[=/]\s*[^\s,]+)*)",
+    r"\b(?:using|use|with|by|from|formula|rule|where|if|since)\b[\s:]*+(?:(?:that|the)\s++)?"
+    r"(?:(?:formula|rule)\b[\s:]*+)?(?:\$[^$\n]*+\$|[^\s,$]++(?:\s*+[=/]\s*+[^\s,]++)*+)",
     re.IGNORECASE,
 )
 _LETTER_FACTORIAL = re.compile(r"(?<![A-Za-z])[a-z]!")
