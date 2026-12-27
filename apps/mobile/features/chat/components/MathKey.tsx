@@ -189,8 +189,8 @@ export type KeyHold = {
   onChoice: (name: string) => void;
 };
 
-/** How long a key is held before its choices open. */
-const HOLD_MS = 300;
+/** How long a key is held before its choices open: the system's own long press, so a slow tap still types the key. */
+const HOLD_MS = 500;
 
 /** One key for every page of the math pad, the converter included. */
 export const MathKey = memo(function MathKey({
