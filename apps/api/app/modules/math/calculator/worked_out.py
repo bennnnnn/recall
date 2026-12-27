@@ -14,7 +14,9 @@ from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
 from app.services.solving import SolveServiceError
 
-AnswerKind = Literal["value", "no_solution", "no_real_solution", "all_real", "true", "false"]
+AnswerKind = Literal[
+    "value", "no_solution", "no_real_solution", "all_real", "infinite", "true", "false"
+]
 
 # A longer answer does not fit the page's one line.
 MAX_ANSWER_CHARS = 160
@@ -144,6 +146,12 @@ def _in_radians(value: Any) -> Any:
 def _tex(value: Any) -> str:
     value = _in_radians(value)
     return _plain_calls(str(sp.latex(value, ln_notation=True, inv_trig_style="power")))
+
+
+def solution_tex(value: Any, *, decimals: bool) -> str:
+    """An unknown's value: exact, or in decimals for a draft that wrote them."""
+    shown = _shortest(value)
+    return _tex(_in_decimals(shown) if decimals else shown)
 
 
 def _plain_calls(text: str) -> str:

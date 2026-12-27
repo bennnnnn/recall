@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.calculator.statement import statement
 from app.modules.math.calculator.symbols import as_keyed, symbols_of
+from app.modules.math.calculator.system import is_system, system
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
@@ -42,6 +43,10 @@ def _for_the_chat(latex: str) -> str:
 def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
+    if is_system(draft):
+        with sympy_decline() as declined:
+            found = system(draft.replace("$", ""))
+        return None if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS else found
     latex = _CLOSING_SPACE.sub("", as_keyed(draft).replace("$", "").strip())
     latex = _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
     if not latex:
