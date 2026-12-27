@@ -646,3 +646,18 @@ describe("a power after an operator", () => {
     ["$\\theta $", "sq", "$\\theta ^{2}$"],
   ])("%s then %s types %s", (text, id, typed) => expect(press(text, id)).toBe(typed));
 });
+
+it.each([
+  ["$\\partial $", "sq", "$\\partial ^{2}$"],
+  ["$\\nabla $", "sq", "$\\nabla ^{2}$"],
+  ["$\\nabla $", "sup", "$\\nabla ^{}$"],
+  ["$\\partial $", "sub", "$\\partial _{}$"],
+  ["$\\oint $", "sub", "$\\oint _{}$"],
+  ["$\\iint $", "sub", "$\\iint _{}$"],
+  // The integral of x², never a power of the sign.
+  ["$\\int $", "sup", "$\\int x^{}$"],
+])("a mark on the sign itself: %s, %s", (text, id, expected) => {
+  const at = text.length - 1;
+  const key = MATH_KEYBOARD_SYMBOLS.find((one) => one.id === id)!;
+  expect(spliceMathInsert(text, { start: at, end: at }, key).text).toBe(expected);
+});

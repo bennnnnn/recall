@@ -450,8 +450,17 @@ function valueToBracket(text: string, start: number, id: string): number | null 
   return id === "sup" || id === "fact" || POWER_KEYS[id] ? markedValueStart(text, start) : null;
 }
 
+/** `\partial^{2}`, `\nabla^{2}`: a power of the sign itself. `\iint_{D}`, `\oint_{C}`: its region. */
+const POWERED_SIGN = /\\(?:partial|nabla)\s*$/;
+const REGION_SIGN = /\\(?:i*int|oint|partial|nabla)\s*$/;
+
+function takesMark(text: string, start: number, mark: "^" | "_"): boolean {
+  const sign = mark === "^" ? POWERED_SIGN : REGION_SIGN;
+  return sign.test(text.slice(0, start)) || endsOnValue(text, start);
+}
+
 function powerAttachInsert(text: string, start: number, power: string): { insert: string; cursorOffset: number } {
-  const insert = endsOnValue(text, start) ? power : `x${power}`;
+  const insert = takesMark(text, start, "^") ? power : `x${power}`;
   return { insert, cursorOffset: insert.length };
 }
 
@@ -461,7 +470,7 @@ function scriptAttachInsert(
   start: number,
   mark: "^" | "_",
 ): { insert: string; cursorOffset: number } {
-  if (endsOnValue(text, start)) {
+  if (takesMark(text, start, mark)) {
     return { insert: `${mark}{}`, cursorOffset: 2 };
   }
   return { insert: `x${mark}{}`, cursorOffset: 3 };
