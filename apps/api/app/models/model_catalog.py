@@ -336,7 +336,9 @@ CATALOG: tuple[ChatModel, ...] = (
     _or(
         id="image-gen-model",
         label="Image generation",
-        model="black-forest-labs/flux.2-klein-4b",
+        # $0.009 a picture at 1K, against $0.014 to $0.015 for FLUX.2 Klein 4B, which
+        # misspelled the words in posters and school diagrams (side by side, 2026-12-26).
+        model="black-forest-labs/flux-3-image-klein",
         provider=ROUTER,
         selectable=False,
     ),
