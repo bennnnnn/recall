@@ -942,7 +942,6 @@
   "settings.licenses_summary": "Raylem እነዚህን የክፍት ምንጭ ጥቅሎች ይጠቀማል።",
   "settings.list_refresh_failed": "ይህን ዝርዝር ማዘመን አልተቻለም። ወቅታዊ ላይሆን ይችላል።",
   "settings.location_expo_go": "አካባቢ ዴቭ ቢልድ ይፈልጋል — በExpo Go ውስጥ አይገኝም።",
-  "settings.mail_copied": "የኢሜይል መተግበሪያ አልተገኘም። {{email}}ን ገልብጠናል፤ በማንኛውም የኢሜይል መተግበሪያ ውስጥ መለጠፍ ይችላሉ።",
   "settings.manage_subscription": "ደንበኝነትን አስተዳድር",
   "settings.memory": "ማህደረ ትውስታ",
   "settings.memory_clear_all": "ሁሉንም ትውስታዎች አጽዳ",
