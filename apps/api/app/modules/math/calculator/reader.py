@@ -89,6 +89,7 @@ class _Reader:
         self.needs: list[Needed] = []
         self.has_unknown = False
         self.bare_degrees = False
+        self.last_fraction = (-1, -1)  # where it starts and ends
 
     def read(self) -> Reading:
         whole = self.peek() == r"\int"
@@ -167,7 +168,7 @@ class _Reader:
         return sign * self.term()
 
     def product(self, sign: int = 1) -> Any:
-        value = sign * self.power()
+        start, value = self.at, sign * self.power()
         # After a ÷ or a mod: ``1 ÷ 2x`` and ``7 mod 3x`` have two readings.
         divided = False
         factors = 1
@@ -175,7 +176,8 @@ class _Reader:
             symbol = self.peek()
             if symbol in _TIMES:
                 self.take()
-                value = value * self.signs() * self.power()
+                value = value * self.signs()
+                start, value = self.at, value * self.power()
                 divided = False
             elif symbol in _DIVIDES:
                 self.take()
@@ -188,9 +190,11 @@ class _Reader:
             elif self.opens_factor():
                 if divided:
                     raise Unreadable("1 ÷ 2x")  # half of x, or one over 2x
-                if _NUMBER.match(symbol or "") or self.follows_number_fraction():
+                # ``\frac{4}{4}5`` is a product; ``2 3`` is two numbers.
+                number = _NUMBER.match(symbol or "") and self.last_fraction != (start, self.at)
+                if number or self.follows_number_fraction():
                     raise Unreadable("two numbers side by side")
-                value = value * self.power()
+                start, value = self.at, value * self.power()
             else:
                 self.factors = factors
                 return defined(value)
@@ -348,6 +352,7 @@ class _Reader:
             return value
         self.at = start
         top_value, bottom = self.group(), self.group()
+        self.last_fraction = (start - 1, self.at)
         return top_value / self.divisor(bottom)
 
     # What SymPy may cancel is kept as it is read: whatever divides, has a power or a
