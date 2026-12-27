@@ -185,7 +185,7 @@ function lastValue(text: string, caret: number): Value | null {
 
 /** Whether what stands before the caret can take a power, an index or a `!`. */
 export function endsOnValue(text: string, caret: number): boolean {
-  return !/[!%]\s*$/.test(text.slice(0, caret)) && lastValue(text, caret) !== null;
+  return !/[!%°]\s*$/.test(text.slice(0, caret)) && lastValue(text, caret) !== null;
 }
 
 /**

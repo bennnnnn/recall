@@ -600,6 +600,10 @@ describe("a power on a value that ends on a mark", () => {
     expect(out.text).toBe(typed);
     expect(out.selection.start).toBe(typed.length - 1);
   });
+  it.each(["Hello! ", "I got 80%", "It is 30°"])("leaves the words of %j alone", (words) => {
+    const sq = MATH_KEYBOARD_SYMBOLS.find((one) => one.id === "sq")!;
+    expect(spliceMathInsert(words, { start: words.length, end: words.length }, sq).text).toBe(`${words}$x^{2}$`);
+  });
   it("opens an empty power on the whole value", () => {
     const out = press("$2^{3}$", "sup");
     expect(out.text).toBe("$(2^{3})^{}$");

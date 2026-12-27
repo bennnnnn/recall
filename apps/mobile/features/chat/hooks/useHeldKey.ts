@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { GestureResponderEvent, ViewInstance } from "react-native";
 
+import { keepTouchFromDrawer } from "@/features/chat/drawer/drawer";
 import { selection as hapticSelection } from "@/lib/haptics";
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 import { choiceAt, choicesFrame, type ChoicesFrame } from "@/lib/math/keyboard/choices";
@@ -33,6 +34,7 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
   };
   const handlers: HoldHandlers = {
     onHold: (choices, row, col) => {
+      keepTouchFromDrawer(); // a left-edge key's slide is no edge swipe
       hapticSelection();
       padRef.current?.measureInWindow((x, y) => { pad.current = { x, y }; });
       const frame = choicesFrame({ row, col, count: choices.length, keyHeight, padWidth: padWidth.current });

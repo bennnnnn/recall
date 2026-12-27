@@ -10,6 +10,8 @@ import { heldKeys } from "@/lib/math/keyboard/holds";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { appendConverterDigit, CONVERTER_DEFAULT_DIGITS } from "@/features/chat/model/unitConverter";
 
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
+
 // A command glued to its argument (`mathbbN`, `mathrmi`) is a leak too: no trailing \b.
 const RAW = /[\\{}]|\b(?:binom|mathrm|mathbb|mathbf|tfrac|dfrac|frac|sqrt|partial|nabla|infty|cdot|oint)/;
 

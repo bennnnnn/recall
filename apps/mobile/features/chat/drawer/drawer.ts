@@ -32,10 +32,14 @@ function createInstanceStack<T>() {
 }
 
 // Shared drawer control — avoids circular imports between DrawerShell and ConversationList
-const drawerControls = createInstanceStack<{ open: () => void; close: () => void; isOpen: () => boolean }>();
+const drawerControls = createInstanceStack<{
+  open: () => void; close: () => void; isOpen: () => boolean; leaveTouch: () => void;
+}>();
 
-export function registerDrawer(open: () => void, close: () => void, isOpen: () => boolean): () => void {
-  return drawerControls.push({}, { open, close, isOpen });
+export function registerDrawer(
+  open: () => void, close: () => void, isOpen: () => boolean, leaveTouch: () => void = () => {},
+): () => void {
+  return drawerControls.push({}, { open, close, isOpen, leaveTouch });
 }
 
 export function openDrawer() {
@@ -43,6 +47,10 @@ export function openDrawer() {
 }
 export function closeDrawer() {
   drawerControls.top()?.close();
+}
+/** The touch now down is held by something under it: its slide opens no drawer. */
+export function keepTouchFromDrawer() {
+  drawerControls.top()?.leaveTouch();
 }
 /** The drawer is open now, covering the chat (for the chat screen, which sits outside it). */
 export function isDrawerOpenGlobal(): boolean {

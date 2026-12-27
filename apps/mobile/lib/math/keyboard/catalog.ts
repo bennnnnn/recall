@@ -558,7 +558,9 @@ export function spliceMathInsert(
     const caret = from + cursorOffset;
     return { text: next, selection: { start: caret, end: caret } };
   }
-  const marked = spec.id === "sup" || POWER_KEYS[spec.id] ? markedValueStart(text, start) : null;
+  // Only in maths: words outside it ("Hello!", "80%") are no value.
+  const powers = spec.id === "sup" || Boolean(POWER_KEYS[spec.id]);
+  const marked = powers && isCursorInsideInlineMath(text, start) ? markedValueStart(text, start) : null;
   if (marked !== null) {
     const value = text.slice(marked, start).trimEnd();
     const grouped = `${text.slice(0, marked)}(${value})`;

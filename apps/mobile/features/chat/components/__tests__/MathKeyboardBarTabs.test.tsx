@@ -6,6 +6,8 @@ import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import type { MathKeyboardGroup } from "@/lib/math/keyboard/symbols";
 import { lightTheme } from "@/lib/theme/colors";
 
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
+
 const noop = () => {};
 
 function Pad({ group = "basics" }: { group?: MathKeyboardGroup }) {
