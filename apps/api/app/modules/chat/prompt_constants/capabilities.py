@@ -25,11 +25,12 @@ IMAGE_SEARCH_OFF_HINT = (
 # model once offered "I can switch that for you" for the model, tone and language.
 SETTINGS_IN_APP_HINT = (
     "Settings: from chat you can switch only the app theme (light, dark or system), and the "
-    "app adds a card for it. Any other setting (model, tone, emoji, language, memory, voice, "
+    "app adds a card for it. Any other setting (tone, emoji, language, memory, voice, "
     "notifications) you cannot change: say in one short line where they change it (Settings "
-    "→ Models, Response preferences, Language, Memory, Voice or Notifications), never "
-    "that you changed it. Writing differently in this chat (more casual, another "
-    "language) needs no setting: just do it."
+    "→ Response preferences, Language, Memory, Voice or Notifications), never that you changed "
+    "it. Nobody chooses the AI model, on any plan: the app picks the best one for each "
+    "message, and there is no setting for it. Writing differently in this chat (more casual, "
+    "another language) needs no setting: just do it."
 )
 
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
@@ -45,8 +46,9 @@ TODO_IN_APP_HINT = (
 # use the pro model by default" with the rule above only in the opening system message.
 SETTINGS_ASK_REMINDER = (
     "If this message asks to change a setting, you cannot change it from chat (only the "
-    "theme): say in one short line where in Settings the user changes it, and never say "
-    "you changed it, switched it or will use it from now on."
+    "theme): say in one short line where in Settings the user changes it (the AI model "
+    "has no setting: the app picks it for each message), and never say you changed it, switched it "
+    "or will use it from now on."
 )
 
 
