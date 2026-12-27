@@ -54,6 +54,11 @@ _ORDINAL = rf"(?P<nth>\d{{1,2}}(?:st|nd|rd|th)|{'|'.join(_ORDINALS)})[\s-]+(?:or
 _SERIES_OF = re.compile(
     r"\b(?:taylor|maclaurin|series|polynomial|expansion)\s+(?:of|for)\s+", re.IGNORECASE
 )
+_COUNTS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+_COUNT = rf"\d{{1,2}}|{'|'.join(_COUNTS)}"
+_TERMS_BEFORE = re.compile(
+    rf"\b(?:first\s+)?({_COUNT})\s+(?:non-?\s?zero\s+)?terms\b", re.IGNORECASE
+)
 # What may follow the function, each read whole: its centre, its order, its number of terms.
 _SERIES_CLAUSE = re.compile(
     r"[\s,]*+(?:and\s+|with\s+)?(?:"
@@ -62,7 +67,7 @@ _SERIES_CLAUSE = re.compile(
     r"|(?:up\s+to\s+|to\s+|through\s+|of\s+)?(?:and\s+including\s+)?(?:the\s+)?"
     r"(?:(?:order|degree)\s+(?:n\s*=\s*)?(?P<order>\d{1,2})"
     rf"|{_ORDINAL}"
-    r"|(?:first\s+)?(?P<terms>\d{1,2})\s+(?:non-?zero\s+)?terms"
+    rf"|(?:first\s+)?(?P<terms>{_COUNT})\s+(?:non-?\s?zero\s+)?terms"
     r"|(?:the\s+)?x\s*\^\s*\{?(?P<power>\d{1,2})\}?(?:\s+term)?)"
     r"|as\s+far\s+as\s+(?:the\s+)?x\s*\^\s*\{?(?P<far>\d{1,2})\}?(?:\s+term)?"
     r")",
@@ -80,6 +85,10 @@ def _nth(written: str) -> int:
     return int(digits[0]) if digits else _ORDINALS.index(written.lower()) + 1
 
 
+def _count(written: str) -> int:
+    return int(written) if written.isdigit() else _COUNTS.index(written.lower()) + 1
+
+
 def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     """A Taylor or Maclaurin series: the function, its order or term count, and its centre.
 
@@ -93,10 +102,15 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     # "the third-order Taylor polynomial of", "the first 4 terms of the Maclaurin series of".
     before = cleaned[: named.start()]
     ordinal = re.search(rf"\b{_ORDINAL}", before, re.IGNORECASE)
-    first = re.search(r"\bfirst\s+(\d{1,2})\s+(?:non-?zero\s+)?terms\b", before, re.IGNORECASE)
+    first = _TERMS_BEFORE.search(before)
     stated = re.search(r"\b(?:order|degree)\s+(\d{1,2})\b", before, re.IGNORECASE)
+    for read in (ordinal, first, stated):
+        before = before.replace(read[0], " ") if read else before
+    # "the coefficient of x^3 in the", "the first 100 terms of the": more than was read.
+    if re.search(r"\d|\b(?:terms?|order|degree|coefficients?)\b", before, re.IGNORECASE):
+        return None
     order = _nth(ordinal["nth"]) if ordinal else int(stated[1]) if stated else None
-    terms = int(first[1]) if first else None
+    terms = _count(first[1]) if first else None
     point = "0"
     rest = cleaned[named.end() :].rstrip(" .?!")
     cut = _CLAUSE_STARTS.search(rest)
@@ -108,7 +122,7 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         if clause["centre"]:
             point = point_value(clause["centre"])
         elif clause["terms"]:
-            terms = int(clause["terms"])
+            terms = _count(clause["terms"])
         elif clause["nth"]:
             order = _nth(clause["nth"])
         else:

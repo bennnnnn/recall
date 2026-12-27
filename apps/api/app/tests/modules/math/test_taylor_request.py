@@ -36,6 +36,8 @@ def test_a_series_is_read_whole(text: str, function: str, order: int, centre: st
     [
         "taylor series of e^x for x near 0 to order 2",
         "taylor series of e^x to order 0",
+        "Find the first 100 terms of the Maclaurin series of e^x",
+        "Find the coefficient of x^3 in the Maclaurin series of e^x",
         "maclaurin series of e^x at x = 2",
         "taylor series of e^x to impress my teacher",
     ],
@@ -51,3 +53,29 @@ def test_a_series_about_pi_is_the_polynomial_there() -> None:
     centre = parse_expression("pi", ["x"])
     worked = series(parse_expression("sin(x)", ["x"]), x, centre, 4).removeO()
     assert simplify(shown - worked) == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "worked"),
+    [
+        ("taylor series of ln(x) around 1 to 2 terms", "(x-1) - (x-1)^2/2"),
+        ("taylor series of e^x at x = 2 to 2 terms", "e^2 + e^2*(x-2)"),
+        ("Find 4 terms of the Maclaurin series of e^x", "1 + x + x^2/2 + x^3/6"),
+        ("Find the first four terms of the Maclaurin series of e^x", "1 + x + x^2/2 + x^3/6"),
+        ("first three non-zero terms of the maclaurin series of cos x", "1 - x^2/2 + x^4/24"),
+        ("maclaurin series of sin x to 3 terms", "x - x^3/6 + x^5/120"),
+        ("taylor series of x^2 to 4 terms", "x^2"),
+    ],
+)
+def test_the_terms_asked_for_are_counted_from_the_centre(text: str, worked: str) -> None:
+    """Review of #3268: two terms of ln x about 1 gave x - 1, and a count before was ignored."""
+    intent = extract_math_intent(text)
+    assert intent is not None and intent.operation == "taylor" and intent.expr
+    shown = taylor_series(
+        intent.expr,
+        "x",
+        intent.limit_point or "0",
+        intent.taylor_n or 5,
+        nonzero_terms=intent.combo_n,
+    )
+    assert simplify(parse_expression(shown.latex, ["x"]) - parse_expression(worked, ["x"])) == 0

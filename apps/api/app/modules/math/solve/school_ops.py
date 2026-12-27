@@ -394,12 +394,14 @@ def taylor_series(
     pt = parse_expression(point, [variable])
     out = series(parsed, var, pt, order + 1).removeO()
     if nonzero_terms is not None:
+        # Counted in powers of (x - centre): ln x about 1 starts x - 1, one term and not two.
+        shifted = parsed.subs(var, var + pt)
         for longer in range(nonzero_terms, 31):
-            out = series(parsed, var, pt, longer + 1).removeO()
-            if len(Add.make_args(out)) >= nonzero_terms:
+            out = series(shifted, var, 0, longer + 1).removeO()
+            if len(out.as_poly(var).terms()) >= nonzero_terms:
                 break
-        terms = sorted(Add.make_args(out), key=lambda term: term.as_poly(var).degree())
-        out = Add(*terms[:nonzero_terms])
+        ascending = sorted(out.as_poly(var).terms())[:nonzero_terms]
+        out = Add(*(number * (var - pt) ** power for (power,), number in ascending))
     tex = str(latex(out, order="rev-lex")) if pt == 0 else str(latex(out))
     return MathExprResult(result=tex, latex=tex, solved=True)
 
