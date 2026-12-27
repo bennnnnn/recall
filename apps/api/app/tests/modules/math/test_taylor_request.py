@@ -2,6 +2,8 @@
 order 3" was certified "o t + o t x + ...", and "ln(x) around 1" was expanded about 0
 (2026-12-26)."""
 
+import time
+
 import pytest
 from sympy import simplify
 
@@ -9,6 +11,7 @@ from app.modules.math.schemas import is_declined
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.solve.school_ops import taylor_series
 from app.modules.math.tools.extract import extract_math_intent
+from app.modules.math.tools.school.calculus import _extract_taylor_or_ode
 from app.services.solving import SolveServiceError
 
 
@@ -143,3 +146,10 @@ def test_taylor_may_be_a_name() -> None:
 def test_a_series_about_a_centre_is_shown_in_powers_from_it() -> None:
     shown = taylor_series("ln(x)", "x", "1", 2).latex
     assert shown == r"\left(x - 1\right) - \frac{\left(x - 1\right)^{2}}{2}"
+
+
+def test_a_long_run_of_spaces_is_read_at_once() -> None:
+    """Review of #3268: 16,000 of them took 22 seconds."""
+    started = time.perf_counter()
+    _extract_taylor_or_ode("taylor series of x" + " " * 16_000 + "y")
+    assert time.perf_counter() - started < 1

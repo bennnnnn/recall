@@ -121,6 +121,7 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     around 1" was expanded about 0, "at pi" about 3, and "e^x to order 3" was o t e^x."""
     from app.modules.math.tools.expr_rewrite import math_expr_or_none
 
+    cleaned = " ".join(cleaned.split())  # a long run of spaces was read again from each one
     named = _SERIES_OF.search(cleaned)
     if named is None:
         return None
