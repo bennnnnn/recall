@@ -294,6 +294,10 @@ describe("math keyboard keys", () => {
     ["∫ from 0 to 1", ["dint", "digit-0", "dint", "digit-1"], "$\\int_{0}^{1}$"],
     ["∫ bounds by →", ["dint", "digit-0", "→", "digit-1", "→", "var-x"], "$\\int_{0}^{1}x$"],
     ["∑ n=1 to 5", ["sum", "var-y", "eq", "digit-1", "sum", "digit-5"], "$\\sum_{y=1}^{5}$"],
+    // A key with its own box, in a fraction's top one, keeps the caret in its box.
+    ["√3/2", ["frac", "sqrt", "digit-3", "→", "→", "digit-2"], "$\\frac{\\sqrt{3}}{2}$"],
+    ["sin(x)/x", ["frac", "sin", "var-x", "→", "→", "var-x"], "$\\frac{\\sin(x)}{x}$"],
+    ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
     ["1/2 + 1", ["frac", "digit-1", "frac", "digit-2", "→", "plus", "digit-1"], "$\\frac{1}{2}+1$"],
