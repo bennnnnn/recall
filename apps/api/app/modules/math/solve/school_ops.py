@@ -10,6 +10,7 @@ from math import gcd
 from typing import Any
 
 from sympy import (
+    Abs,
     Add,
     Eq,
     Rational,
@@ -395,6 +396,8 @@ def taylor_series(
     out = series(parsed, var, pt, order + 1).removeO()
     if not out.is_polynomial(var):
         raise SolveServiceError("No Taylor series there")  # 1/x and ln x about 0
+    if parsed.has(Abs) and simplify(out - series(parsed, var, pt, order + 1, "-").removeO()) != 0:
+        raise SolveServiceError("No Taylor series there")  # |x| turns at 0
     if nonzero_terms is not None:
         # Counted in powers of (x - centre): ln x about 1 starts x - 1, one term and not two.
         shifted = parsed.subs(var, var + pt)
@@ -404,7 +407,9 @@ def taylor_series(
                 out = shifted.expand()  # ``x^40`` is its own series, past the search
                 break
             out = series(shifted, var, 0, longer + 1).removeO()
-            if len(out.as_poly(var).terms()) >= nonzero_terms:
+            if not out.is_polynomial(var):
+                raise SolveServiceError("No Taylor series there")  # x^7 ln x
+            if out != 0 and len(out.as_poly(var).terms()) >= nonzero_terms:
                 break
         else:
             raise SolveServiceError("More terms than are worked out")

@@ -5,6 +5,7 @@ order 3" was certified "o t + o t x + ...", and "ln(x) around 1" was expanded ab
 import pytest
 from sympy import simplify
 
+from app.modules.math.schemas import is_declined
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.solve.school_ops import taylor_series
 from app.modules.math.tools.extract import extract_math_intent
@@ -22,6 +23,8 @@ from app.services.solving import SolveServiceError
         ("Find the Taylor series of E^x at 0 order 3", "E^x", 3, "0"),
         ("What is the Maclaurin series for sin x up to x^5?", "sin x", 5, "0"),
         ("maclaurin series of cos x up to x^4", "cos x", 4, "0"),
+        ("What's the Maclaurin series of e^x up to x^3?", "e^x", 3, "0"),
+        ("Could you find the Taylor series of e^x at 0 order 3?", "e^x", 3, "0"),
         ("taylor series of ln(x) around 1 to order 3", "ln(x)", 3, "1"),
         ("taylor series of ln(x) centered at 1 to order 3", "ln(x)", 3, "1"),
         ("taylor series of ln(x) centred at 1 to order 3", "ln(x)", 3, "1"),
@@ -57,6 +60,7 @@ def test_a_series_is_read_whole(text: str, function: str, order: int, centre: st
         "Find the coefficient of x^3 in the Maclaurin series of e^x",
         "maclaurin series of e^x at x = 2",
         "taylor series of e^x to impress my teacher",
+        "Find the first three terms of the third-order Taylor polynomial of sin x",
     ],
 )
 def test_a_word_it_does_not_know_leaves_it_to_the_model(text: str) -> None:
@@ -75,6 +79,7 @@ def test_a_word_it_does_not_know_leaves_it_to_the_model(text: str) -> None:
         ("taylor series of sin x at pi to 2 terms", "-(x-pi) + (x-pi)^3/6"),
         ("maclaurin series of sin x to 3 terms", "x - x^3/6 + x^5/120"),
         ("taylor series of x^2 to 4 terms", "x^2"),
+        ("maclaurin series of sin(x^2) to 1 terms", "x^2"),
         ("taylor series of x^40 to 2 terms", "x^40"),
         ("taylor series of 5 at 0 to 3 terms", "5"),
         ("Find the first 2 terms of the Maclaurin series of e^x/3!", "1/6 + x/6"),
@@ -96,9 +101,26 @@ def test_the_terms_asked_for_are_counted_from_the_centre(text: str, worked: str)
 
 
 @pytest.mark.parametrize(
-    ("function", "terms"), [("1/x", None), ("log(x)", None), ("sqrt(x)", None), ("cos(x^2)", 12)]
+    ("function", "terms"),
+    [
+        ("1/x", None),
+        ("log(x)", None),
+        ("sqrt(x)", None),
+        ("cos(x^2)", 12),
+        ("abs(x)", None),
+        ("x^7*log(x)", 2),
+    ],
 )
 def test_no_series_or_too_long_a_one_is_not_certified(function: str, terms: int | None) -> None:
     """Review of #3268: 1/x about 0 was its own Taylor polynomial, 12 terms were 8."""
     with pytest.raises(SolveServiceError):
         taylor_series(function, "x", "0", 3, nonzero_terms=terms)
+
+
+def test_an_equation_solved_by_a_series_is_left_to_the_model() -> None:
+    """Review of #3268: its dy/dx and y(0) were read as a system, with "no solution"."""
+    intent = extract_math_intent(
+        "Use a third-degree Taylor polynomial to approximate the solution of "
+        "dy/dx = x^2 + y, y(0) = 1"
+    )
+    assert intent is not None and is_declined(intent)

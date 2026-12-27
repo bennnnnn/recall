@@ -9,7 +9,7 @@ from typing import Any
 from app.core.config import Settings
 from app.modules.math.match.homework_cues import asks_for_a_series
 from app.modules.math.ode import solve_ode
-from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas import MathIntent, declined_reading
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
@@ -89,7 +89,7 @@ def _nth(written: str) -> int:
 
 # What may stand before the name, once its order and its number of terms are taken out.
 _ASKS_FOR_IT = re.compile(
-    r"(?:[\s,:.]|(?:find|what|is|are|the|an?|write|out|down|give|me|state|determine|obtain|compute"
+    r"(?:[\s,:.]|(?:find|what(?:['\u2019]?s)?|could|would|is|are|the|an?|write|out|down|give|me|state|determine|obtain|compute"
     r"|calculate|show|derive|work|expand|first|up|to|of|for|please|can|you|i|need|taylor|maclaurin"
     r"|power|series|polynomial|expansion)\b)*+",
     re.IGNORECASE,
@@ -130,6 +130,8 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
         return None
     order = _nth(ordinal["nth"]) if ordinal else int(stated[1]) if stated else None
     terms = _count(first[1]) if first else None
+    if order is not None and terms is not None:
+        return None  # "the first three terms of the third-order Taylor polynomial"
     point: str | None = None
     rest = re.sub(r"(?<![\d)])[ .?!]++\Z|[ .?]++\Z", "", cleaned[named.end() :])  # 3! stays
     cut = _CLAUSE_STARTS.search(rest)
@@ -225,7 +227,11 @@ def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
     taylor_ok = asks_for_a_series(lower)
     if taylor_ok:
-        return _taylor_intent(cleaned, lower)
+        series = _taylor_intent(cleaned, lower)
+        if series is None and ("dy/dx" in lower or "y'" in lower):
+            # "a Taylor polynomial for the solution of dy/dx = x^2 + y": no other reader's either.
+            return declined_reading("taylor")
+        return series
     if "partial" in lower and (
         "partial of " in lower
         or "partial derivative" in lower
