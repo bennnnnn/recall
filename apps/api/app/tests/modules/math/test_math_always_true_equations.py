@@ -304,6 +304,7 @@ def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root(
         ("x^0 + x = 3", None),
         ("x^0 = 2", None),
         ("x^0 = 1", None),
+        ("x^3/x = 0", r"\text{no solution}"),
     ],
 )
 def test_the_working_ends_without_the_root_left_out(equation: str, ending: str | None) -> None:
@@ -347,3 +348,14 @@ def test_a_system_that_turns_on_another_letter_gets_no_verdict() -> None:
         solve_system(
             SystemOfEquationsInput(equations=[("a*x", "a*x + a"), ("y", "2")], variables=["x", "y"])
         )
+
+
+def test_a_root_solve_misses_is_not_no_solution() -> None:
+    """Review of #3262: x = 0 makes it true."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="sqrt(x^5 - 3x + 1)", rhs="1", variables=["x"]))
+
+
+def test_a_root_that_can_never_be_negative_has_no_solution() -> None:
+    result = solve_equation(EquationInput(lhs="sqrt(x)", rhs="-2", variables=["x"]))
+    assert result.solution_kind == "none"

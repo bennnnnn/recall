@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import Symbol, latex, oo, simplify, solve
+from sympy import S, Symbol, latex, oo, simplify, solve, solveset
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
@@ -69,8 +69,12 @@ def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["n
         return "infinite"
     if any(str(symbol) != data.variables[0] for symbol in difference.free_symbols):
         raise SolveServiceError("True or not by the value of another letter")
+    unknown = next(iter(difference.free_symbols), Symbol(data.variables[0]))
     if holds_over_a_stretch(difference, data.variables[0]) is not False:
         raise SolveServiceError("True for some values, which no root was found for")
+    if bends(difference) and solveset(difference, unknown, S.Reals) is not S.EmptySet:
+        # ``sqrt(x^5 - 3x + 1) = 1`` is true at 0, which ``solve()`` misses.
+        raise SolveServiceError("No root was found, nor proven not to be there")
     return "none"
 
 
@@ -141,7 +145,11 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
 
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
-            if any(simplify((lhs - rhs).subs(syms[0], out)).is_zero for out in original_excluded):
+            if any(
+                simplify((lhs - rhs).subs(syms[0], out)).is_zero
+                for out in original_excluded
+                if out.is_real
+            ):
                 raise SolveServiceError("Its solutions hold a value the equation leaves out")
             return trig_result
     try:

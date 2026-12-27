@@ -297,8 +297,10 @@ def _verified_block_equation(
     zero_step = _zero_exponent_step(intent)
     left_out = _roots_left_out(eq, lhs, rhs)
     if zero_step is not None:
-        key_steps = [zero_step, *key_steps, *_left_out_step(result, left_out)]
+        key_steps = [zero_step, *key_steps]
         lines.insert(0, f"Zero-exponent law: {zero_step.formula} for {zero_step.conditions}.")
+    if key_steps and not any(step.label.startswith("Reject") for step in key_steps):
+        key_steps = [*key_steps, *_left_out_step(result, left_out)]
     key_steps = with_rejected_roots(
         where_defined(key_steps, result.domain_conditions_latex), result
     )
