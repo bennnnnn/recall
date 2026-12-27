@@ -12,6 +12,13 @@ FUNCTION_NAMES = (
     "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh",
     "tanh", "coth", "sech", "csch", "ln", "log", "exp",
 )  # fmt: skip
+GREEK = frozenset(
+    "alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi rho "
+    "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
+    "Omega".split()
+)
+# Each takes what follows it as its own.
+BIG_OPERATORS = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
 class Unreadable(SolveServiceError):
@@ -87,3 +94,17 @@ def in_bare_exponent(symbols: list[str], at: int) -> bool:
     while at > 0 and symbols[at - 1] in ("+", "-"):
         at -= 1
     return at > 0 and symbols[at - 1] == "^"
+
+
+def names_a_letter(symbols: list[str]) -> bool:
+    return bool(symbols) and (symbols[0].isalpha() or symbols[0].removeprefix("\\") in GREEK)
+
+
+def order_of(tokens: list[str]) -> int:
+    """The order ``^{2}`` states; 1 for none."""
+    bare = [symbol for symbol in tokens if symbol not in ("{", "}")]
+    if not bare:
+        return 1
+    if len(bare) == 2 and bare[0] == "^" and bare[1] in ("2", "3", "4"):
+        return int(bare[1])
+    raise Unreadable("an order")

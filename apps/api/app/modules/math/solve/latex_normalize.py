@@ -39,6 +39,10 @@ _MIXED_GLYPH_RE = re.compile(
 _MIXED_LATEX_RE = re.compile(
     r"(?<![\w.^}])(\d{1,9})\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?!\s*[\d_])"
 )
+# The keypad types straight on after an operator: ``\\int_{0}^{1}2\\frac{1}{3}x``.
+_FILLED_OPERATOR = re.compile(
+    r"(?:\\(?:int|sum|prod|lim)_\{[^{}]*+\}(?:\^\{[^{}]*+\})?|\\frac\{d\}\{d[a-z]\})(?=\d)"
+)
 _SIGNED_POWER_BEFORE = re.compile(r"(?:\^|\*\*)(?:[-+\u2212\s]|\\(?:[,;:! ]|q?quad))+\Z")
 _VULGAR_VALUE = dict(_UNICODE_VULGAR)
 _LATEX_ABS_LEFT_RIGHT_RE = re.compile(
@@ -387,6 +391,18 @@ def _in_signed_power(whole: re.Match[str]) -> bool:
 def _no_mixed_number(match: re.Match[str]) -> bool:
     factor_after = re.match(r"\s*[A-Za-z(]", match.string[match.end() :]) is not None
     return _in_signed_power(match) or (factor_after and int(match[2]) >= int(match[3]))
+
+
+def mixed_numbers_in_brackets(latex: str) -> str:
+    """``7\\frac{1}{3}`` as ``(7+\\frac{1}{3})``; an improper fraction beside a number stays."""
+
+    def bracket(match: re.Match[str]) -> str:
+        whole, top, bottom = match.groups()
+        powered = match.string[match.end() :].lstrip().startswith("^")  # of which part?
+        proper = int(top) < int(bottom) and not powered and not _in_signed_power(match)
+        return rf"({whole}+\frac{{{top}}}{{{bottom}}})" if proper else match.group(0)
+
+    return _MIXED_LATEX_RE.sub(bracket, _FILLED_OPERATOR.sub(r"\g<0> ", latex))
 
 
 def normalize_latex_to_sympy(expr: str) -> str:

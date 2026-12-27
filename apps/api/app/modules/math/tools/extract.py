@@ -11,7 +11,7 @@ from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
-from app.modules.math.schemas import MathIntent, is_declined
+from app.modules.math.schemas import MathIntent, declined_reading, is_declined
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extractors.algebra import (
     ALGEBRA_EXTRACTORS,
@@ -189,6 +189,60 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
 
+_WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+_HAS_OPERATOR = re.compile(r"\\(?:int|sum|prod|lim)(?![a-z])|\\frac\{d\}")
+# ``Work out 3 + $…$ please``: a sign between a number and the formula, outside its marks.
+_JOINED = r"(?:[-+*/\u00d7\u00f7]|times|plus|minus)"
+_TYPED_BESIDE = re.compile(
+    rf"[\d)$]\s?{_JOINED}\s?\$|\$\s?{_JOINED}\s?[\d($]|\b(?:times|plus|minus)\s?\$"
+    r"|\b(?:twice|double|triple|half(?:\s+of)?|(?:more|less)\s+than)\s?\$"
+    r"|\$\s?(?:squared|cubed|doubled|halved|divided\s+by)\b",
+    re.IGNORECASE,
+)
+_OPERATOR_SIGNS = {ord("\u222b"): r"\int", ord("\u2211"): r"\sum", ord("\u220f"): r"\prod"}
+_MATHS_MARKS = re.compile(r"\$|\\[()\[\]]")
+# "Find", "What is the value of": the plain request a message opens with, after a "(a)" or "2.".
+_PLAIN_ASK = re.compile(
+    r"\s*+(?:[\u2022>]\s*+)?(?:\(?(?:\d{1,3}|[a-z])[.)]\s*+|#\d{1,3}\s++|q(?:uestion)?\s*+\d{1,2}[a-z]?[.):]?\s*+)?(?:please\s++)?(?:(?:find|evaluate|compute|calculate|simplify|solve|work\s++out"
+    r"|what\s++is|what's)\b\s*+)?(?:the\s++(?:exact\s++)?(?:value|limit|integral|sum|derivative)\b"
+    r"\s*+(?:of\b\s*+)?)?(?::\s*+)?",
+    re.IGNORECASE,
+)
+_WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
+
+
+def _bare_formula(text: str) -> list[str]:
+    """The LaTeX of a message with no dollar signs, or none where words stay in it: the
+    letters of ``Find \\lim_{x\\to 1}x`` were multiplied into ``F i n d``."""
+    if "\\" not in text:
+        return []
+    opening = _PLAIN_ASK.match(text)
+    formula = text[opening.end() if opening else 0 :].rstrip(" \n.?!=")
+    words = {word.lower() for word in _WORD.findall(formula)}
+    prose = {
+        word for word in words - MATH_FUNCTION_NAMES - {"pi"} if not re.fullmatch("d[a-z]", word)
+    }
+    return [] if prose else [formula]
+
+
+def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
+    """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
+    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    if intent.kind not in ("calculus", "series", "limit"):
+        return False
+    from app.modules.math.calculator.company import operator_has_company
+
+    # The message is one formula (``2\\lim_{x\\to 0}…``, ``3 + $\\int…$`` with the 3 typed outside
+    # the marks), or has its formulas among words.
+    text = text.translate(_OPERATOR_SIGNS)
+    whole = _bare_formula(_MATHS_MARKS.sub(" ", text))
+    if not whole or re.search(r"(?<!\\)[,;]|\n", whole[0]):
+        whole = _WRITTEN_MATHS.findall(text)
+        if any(map(_HAS_OPERATOR.search, whole)) and _TYPED_BESIDE.search(text):
+            return True
+    return any(map(operator_has_company, whole))
+
+
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
     intent = _extract_math_intent_any(text)
@@ -205,6 +259,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
+    if _more_than_the_operator(text, intent):
+        return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":
