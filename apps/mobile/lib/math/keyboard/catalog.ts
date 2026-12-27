@@ -1,4 +1,4 @@
-import { endsOnValue, markedValueStart } from "@/lib/math/keyboard/poweredBase";
+import { endsOnValue, markedValueStart } from "@/lib/math/keyboard/lastValue";
 import { joinsCommandName } from "@/lib/math/commandName";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";

@@ -572,6 +572,17 @@ describe("a power on a value that ends on a mark", () => {
     ["$5!$", "inverse", "$(5!)^{-1}$"],
     ["$\\pi ^{2}$", "inverse", "$(\\pi ^{2})^{-1}$"],
     ["$2\\theta ^{2}$", "cube", "$2(\\theta ^{2})^{3}$"],
+    ["$\\log_{10}(1000)^{2}$", "inverse", "$(\\log_{10}(1000)^{2})^{-1}$"],
+    ["$2\\cot^{-1}(2)$", "inverse", "$2(\\cot^{-1}(2))^{-1}$"],
+    ["$\\frac{1}{2}(3)^{2}$", "inverse", "$\\frac{1}{2}((3)^{2})^{-1}$"],
+    ["$\\sqrt{2}(3)^{2}$", "sq", "$\\sqrt{2}((3)^{2})^{2}$"],
+    ["$(2)(3)^{2}$", "sq", "$(2)((3)^{2})^{2}$"],
+    ["$\\sin^{2}(x)$", "sq", "$(\\sin^{2}(x))^{2}$"],
+    ["$P(5,2)^{2}$", "sq", "$(P(5,2)^{2})^{2}$"],
+    ["$1+mean(1,3)^{2}$", "sq", "$1+(mean(1,3)^{2})^{2}$"],
+    ["$\\left(x+1\\right)^{2}$", "sq", "$(\\left(x+1\\right)^{2})^{2}$"],
+    ["$\\frac{d}{dx}(x)^{2}$", "sq", "$\\frac{d}{dx}((x)^{2})^{2}$"],
+    ["$\\int_{0}^{1}x^{2}$", "sq", "$\\int_{0}^{1}(x^{2})^{2}$"],
     ["$|x|^{2}$", "sq", "$(|x|^{2})^{2}$"],
     ["$|5!|^{2}$", "sq", "$(|5!|^{2})^{2}$"],
     ["$|x|+|y|^{2}$", "sq", "$|x|+(|y|^{2})^{2}$"],
@@ -591,8 +602,8 @@ describe("a power on a value that ends on a mark", () => {
     expect(out.text).toBe("$(2^{3})^{}$");
     expect(out.selection.start).toBe("$(2^{3})^{".length);
   });
-  it("leaves a function's own power alone", () => {
-    expect(press("$\\cot^{-1}$", "sq").text).toBe("$\\cot^{-1}^{2}$");
+  it("gives a function's own power something to work on", () => {
+    expect(press("$\\cot^{-1}$", "sq").text).toBe("$\\cot^{-1}x^{2}$");
   });
 });
 
