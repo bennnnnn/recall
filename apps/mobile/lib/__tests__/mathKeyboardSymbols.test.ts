@@ -1,7 +1,8 @@
 import english from "@/lib/i18n/en.json";
 import { autoAdvanceNextEmptySlot, caretInGroup, caretStepLeft, caretStepRight, MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, padRows, spliceMathInsert, symbolA11yLabel, tapAdvancesToNextSlot, type SymbolPage } from "@/lib/math/keyboard/symbols";
 import { findFracSlots, findLognSlots, findNrootSlots } from "@/lib/math/keyboard/slots";
-import { isCursorInsideInlineMath, MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboard/catalog";
+import { MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboard/catalog";
+import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { PAD_ROWS } from "@/lib/math/keyboard/pages";
 
 const SYMBOL_PAGES = MATH_KEYBOARD_GROUPS.filter((group): group is SymbolPage => group !== "converter");

@@ -67,12 +67,13 @@ account's **Settings → Privacy**, also set:
 - [ ] **ZDR endpoints only: off.** Measured 2026-11-30: with `data_collection: "deny"`
       every catalog route still answered (Haiku, DeepSeek, HY4 Flash, Qwen3.7 Flash (Qwen4
       since 2026-12-10, answered by Makora under `deny`),
-      text-embedding-3-small, FLUX.2 Klein, Kokoro, Whisper Large V3 Turbo, the Decider;
+      text-embedding-3-small, FLUX.2 Klein (FLUX 3 Image Klein since 2026-12-26,
+      answered under `deny`), Kokoro, Whisper Large V3 Turbo, the Decider;
       GLM 5.3 Flash, Qwen3.8 Flash and GPT-6 Luna too, removed since). With `zdr: true`,
-      FLUX.2 Klein (`image-gen-model`) has no ZDR endpoint and Haiku keeps only Google and
+      FLUX (`image-gen-model`) has no ZDR endpoint and Haiku keeps only Google and
       Bedrock; Qwen4 (`qwen-4`, `title-model`, `memory-model`, `vision-chat`) still answers,
       on Makora (2026-12-10; Qwen3.7 Flash before it had no ZDR host). So the code does not
-      send `zdr`, and the account must not require it while FLUX.2 is in the catalog.
+      send `zdr`, and the account must not require it while a FLUX model is in the catalog.
 - [ ] **Guardrails / allowed providers:** none that excludes Makora, Perplexity, Black
       Forest Labs, DeepInfra or Together (the only hosts of some catalog models: Makora is
       Qwen4's only host under `deny`, so excluding it leaves titles, memory, the text read,

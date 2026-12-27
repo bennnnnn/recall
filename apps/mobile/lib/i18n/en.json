@@ -942,7 +942,6 @@
   "settings.licenses_summary": "Raylem is built with these open-source packages.",
   "settings.list_refresh_failed": "Couldn't update this list. It may be out of date.",
   "settings.location_expo_go": "Location requires a dev build — it is not available in Expo Go.",
-  "settings.mail_copied": "No mail app found. We copied {{email}}, so you can paste it into any email app.",
   "settings.manage_subscription": "Manage subscription",
   "settings.memory": "Memory",
   "settings.memory_clear_all": "Clear all memories",

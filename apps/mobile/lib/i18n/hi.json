@@ -942,7 +942,6 @@
   "settings.licenses_summary": "Raylem इन ओपन-सोर्स पैकेज से बना है।",
   "settings.list_refresh_failed": "यह सूची अपडेट नहीं हो सकी। हो सकता है यह पुरानी हो।",
   "settings.location_expo_go": "लोकेशन के लिए डेव बिल्ड चाहिए — यह Expo Go में उपलब्ध नहीं है।",
-  "settings.mail_copied": "कोई मेल ऐप नहीं मिला। हमने {{email}} कॉपी कर लिया है, ताकि आप इसे किसी भी ईमेल ऐप में पेस्ट कर सकें।",
   "settings.manage_subscription": "सब्सक्रिप्शन मैनेज करें",
   "settings.memory": "मेमोरी",
   "settings.memory_clear_all": "सारी मेमोरी साफ़ करें",

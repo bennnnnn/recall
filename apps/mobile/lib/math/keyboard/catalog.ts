@@ -1,4 +1,5 @@
 import { joinsCommandName } from "@/lib/math/commandName";
+import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
 import { trailingNumberStart } from "@/lib/textRuns";
 
@@ -399,15 +400,6 @@ export const SYMBOL_A11Y: Record<string, string> = {
 
 export function symbolA11yLabel(spec: MathKeyboardSymbol): string {
   return SYMBOL_A11Y[spec.id] ?? spec.label;
-}
-
-export function isCursorInsideInlineMath(text: string, pos: number): boolean {
-  let dollars = 0;
-  const end = Math.min(Math.max(pos, 0), text.length);
-  for (let i = 0; i < end; i += 1) {
-    if (text[i] === "$") dollars += 1;
-  }
-  return dollars % 2 === 1;
 }
 
 function lastNonSpaceChar(text: string, pos: number): string {

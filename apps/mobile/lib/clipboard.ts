@@ -16,8 +16,8 @@ export async function copyToClipboard(text: string): Promise<void> {
 /**
  * The system says "Copied" itself: Android 13 (API 33) and later show their own clipboard
  * popup on every copy, so an app toast saying the same was a second popup, grey beside the
- * system's black one (owner, 2026-12-10). A toast that tells more (no mail app, paste into
- * Gmail) still shows.
+ * system's black one (owner, 2026-12-10). A toast that tells more (paste into Gmail) still
+ * shows.
  */
 export function systemConfirmsCopy(): boolean {
   return Platform.OS === "android" && Number(Platform.Version) >= 33;

@@ -36,17 +36,20 @@ from app.modules.math.calculator.operators import (
     limit_of,
     total,
 )
-from app.modules.math.calculator.symbols import Unreadable, in_bare_exponent, symbols_of
+from app.modules.math.calculator.symbols import (
+    BIG_OPERATORS,
+    GREEK,
+    Unreadable,
+    in_bare_exponent,
+    names_a_letter,
+    order_of,
+    symbols_of,
+)
 
 MAX_DEPTH = 24
 
 
 _NUMBER = re.compile(r"\d|\.\d")
-_GREEK = frozenset(
-    "alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi rho "
-    "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
-    "Omega".split()
-)
 # Functions of an angle, and those whose value is one, in radians.
 _OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
 _GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
@@ -54,7 +57,6 @@ _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": 
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
 _OPENS = frozenset({"(", "[", "{"})
-_BIG = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
 class Reading(NamedTuple):
@@ -65,6 +67,8 @@ class Reading(NamedTuple):
     has_unknown: bool
     # ``sin(30)`` was read as 30°.
     bare_degrees: bool
+    # Where each ∫, ∑, ∏, lim and d/dx starts and ends among the symbols, its body included.
+    operators: tuple[tuple[int, int], ...]
 
 
 def read_expression(latex: str) -> Reading:
@@ -81,6 +85,7 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
+        self.operators: list[tuple[int, int]] = []
         self.needs: list[Needed] = []
         self.has_unknown = False
         self.bare_degrees = False
@@ -92,7 +97,13 @@ class _Reader:
             raise Unreadable("left over")
         if self.antiderivatives and not (whole and self.antiderivatives == 1 and self.alone):
             raise Unreadable("an antiderivative inside a sum")  # its + C belongs to no one place
-        return Reading(value, bool(self.antiderivatives), self.has_unknown, self.bare_degrees)
+        return Reading(
+            value,
+            bool(self.antiderivatives),
+            self.has_unknown,
+            self.bare_degrees,
+            tuple(self.operators),
+        )
 
     # Tokens.
 
@@ -273,8 +284,11 @@ class _Reader:
             self.bars -= 1
             self.take("|")
             return sp.Abs(value)
-        if symbol in _BIG:
-            return self.big(symbol)
+        if symbol in BIG_OPERATORS:
+            start = self.at - 1
+            value = self.big(symbol)
+            self.operators.append((start, self.at))
+            return value
         if symbol == r"\frac":
             return self.fraction()
         if symbol == r"\sqrt":
@@ -327,9 +341,11 @@ class _Reader:
         start = self.at
         top, bottom = self.raw_group(), self.raw_group()
         # ``\frac{d}{dx}``, ``\frac{dy}{dx}``; the d of ``\frac{d}{2}`` is a letter.
-        if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and _names_a_letter(bottom[1:2]):
+        if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and names_a_letter(bottom[1:2]):
             self.at = start + len(top) + 2
-            return self.differentiated(top)
+            value = self.differentiated(top)
+            self.operators.append((start - 1, self.at))
+            return value
         self.at = start
         top_value, bottom = self.group(), self.group()
         return top_value / self.divisor(bottom)
@@ -429,7 +445,7 @@ class _Reader:
         if self.peek() in ("(", "["):
             return self.bracket(self.take())
         value = self.signs() * self.power()
-        while self.opens_factor() and self.peek() not in _BIG and self.peek() != "(":
+        while self.opens_factor() and self.peek() not in BIG_OPERATORS and self.peek() != "(":
             name = (self.peek() or "").removeprefix("\\")
             if name in FUNCTIONS:
                 break
@@ -464,7 +480,7 @@ class _Reader:
             name = word
         elif symbol == r"\pi":
             return sp.pi
-        elif symbol.startswith("\\") and name not in _GREEK:
+        elif symbol.startswith("\\") and name not in GREEK:
             raise Unreadable(symbol)
         elif not symbol.startswith("\\") and not (symbol.isalpha() and symbol.isascii()):
             raise Unreadable(symbol)
@@ -490,7 +506,7 @@ class _Reader:
         if self.peek() != "d" or after is None:
             return None
         name = after.removeprefix("\\")
-        known = name in _GREEK if after.startswith("\\") else after.isalpha()
+        known = name in GREEK if after.startswith("\\") else after.isalpha()
         return name if known else None
 
     def big(self, symbol: str) -> Any:
@@ -537,7 +553,7 @@ class _Reader:
     def variable(self) -> str:
         symbol = self.take()
         name = symbol.removeprefix("\\")
-        if not (name in _GREEK if symbol.startswith("\\") else symbol.isalpha()):
+        if not (name in GREEK if symbol.startswith("\\") else symbol.isalpha()):
             raise Unreadable(symbol)
         return name
 
@@ -658,12 +674,12 @@ class _Reader:
 
     def differentiated(self, top: list[str]) -> Any:
         """``\\frac{d}{dx}``, ``\\frac{d^{2}}{dx^{2}}``, ``\\frac{\\partial}{\\partial x}``."""
-        order = _order(top[1:])
+        order = order_of(top[1:])
         bottom = [symbol for symbol in self.raw_group() if symbol not in ("{", "}")]
-        if len(bottom) < 2 or bottom[0] != top[0] or _order(bottom[2:]) != order:
+        if len(bottom) < 2 or bottom[0] != top[0] or order_of(bottom[2:]) != order:
             raise Unreadable("a derivative")
         name = bottom[1].removeprefix("\\")
-        if not (name in _GREEK or (len(name) == 1 and name.isalpha())):
+        if not (name in GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
         bracketed = self.peek() in _OPENS
@@ -671,17 +687,3 @@ class _Reader:
         if bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
         return derivative(body, var, order)
-
-
-def _names_a_letter(symbols: list[str]) -> bool:
-    return bool(symbols) and (symbols[0].isalpha() or symbols[0].removeprefix("\\") in _GREEK)
-
-
-def _order(tokens: list[str]) -> int:
-    """The order ``^{2}`` states; 1 for none."""
-    bare = [symbol for symbol in tokens if symbol not in ("{", "}")]
-    if not bare:
-        return 1
-    if len(bare) == 2 and bare[0] == "^" and bare[1] in ("2", "3", "4"):
-        return int(bare[1])
-    raise Unreadable("an order")
