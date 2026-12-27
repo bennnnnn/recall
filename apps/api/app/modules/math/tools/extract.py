@@ -192,6 +192,12 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
 _WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
 # "Find", "What is the value of": the words an instruction opens with before bare LaTeX.
 _OPENING_WORDS = re.compile(r"(?:\s*+[A-Za-z]{2,}+(?=[\s:])[\s:]*+)+")
+# All that may stand around a formula answered whole: "What is $…$ squared?" asks for more.
+_PLAIN_ASK = re.compile(
+    r"\s*(?:(?:please\s+)?(?:find|evaluate|compute|calculate|simplify|solve|work\s+out|what\s+is"
+    r"|what's)\s*(?:the\s+(?:exact\s+)?(?:value|limit|integral|sum|derivative)(?:\s+of)?)?\s*:?\s*)?[.?!\s]*",
+    re.IGNORECASE,
+)
 _WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
 
 
@@ -225,8 +231,8 @@ def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
     from app.modules.math.calculator.worked_out import exact_value
 
     intent = declined_reading("operator_with_company")
-    around = _WRITTEN_MATHS.sub("", text, count=1) if "$" in text else ""
-    alone = part.evaluation_point is None and re.search(r"[\d$+*/=^\u00d7\u00f7-]", around) is None
+    around = _WRITTEN_MATHS.sub("", text, count=1) if "$" in text else text.replace(formula, "", 1)
+    alone = part.evaluation_point is None and _PLAIN_ASK.fullmatch(around) is not None
     if alone and (value := exact_value(formula)):
         intent._whole = (formula, value)
     return intent

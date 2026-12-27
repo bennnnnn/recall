@@ -306,7 +306,8 @@ def declined_reading(school_op: str) -> MathIntent:
     Returning None says "not mine", and the next reader, the model's reading or a tool
     call may then answer: "how many solutions does x^2 = 9 have for x^4 - 5x^2 + 4 <= 0"
     came back as a checked card for the condition's set (2026-11-10). This intent is
-    the turn's reading instead; nothing solves it, and the model answers unverified.
+    the turn's reading instead; nothing solves it, and the model answers unverified,
+    save a formula the calculator's reader worked out whole (``_whole``).
     """
     intent = MathIntent.model_validate(
         {"kind": "arithmetic", "school_op": school_op, "operation": "solve"}

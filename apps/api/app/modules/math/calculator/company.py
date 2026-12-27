@@ -16,11 +16,23 @@ def operator_has_company(latex: str) -> bool:
         symbols = symbols_of(latex)
     except Unreadable:
         return False
+    if _lone_integral(symbols):
+        return False
     try:
         operators = read_expression(latex).operators
-    except (Unreadable, SolveServiceError):
-        return _beside(symbols)
+    except (Unreadable, SolveServiceError) as error:
+        # ``\\sum_{n=1}^{5}n+2`` can be read two ways: the calculator shows nothing, nor does this.
+        return "inside or outside" in str(error) or _beside(symbols)
     return bool(operators) and (0, len(symbols)) not in operators
+
+
+def _lone_integral(symbols: list[str]) -> bool:
+    """One integral from its sign to its only ``dx``, told without working it out: a hard one
+    takes seconds."""
+    if symbols[:1] != [r"\int"] or symbols.count(r"\int") != 1:
+        return False
+    ends = [at for at, symbol in enumerate(symbols[:-1]) if symbol == "d"]
+    return ends == [len(symbols) - 2] and symbols[-1].isalpha()
 
 
 def _beside(symbols: list[str]) -> bool:

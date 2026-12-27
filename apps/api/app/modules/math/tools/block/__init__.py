@@ -148,12 +148,12 @@ def _whole_block(intent: MathIntent) -> VerifiedMathBlock | None:
         [f"The whole expression: {formula} = {value}"], value, allow_direct=False
     )
     text = wrap_verified_math(block.text)
-    return replace(block, text=text, antiderivative=value.endswith("+ C"))
+    return replace(block, text=text)
 
 
 def _build_verified_block(intent: MathIntent, settings: Settings) -> VerifiedMathBlock | None:
     if is_declined(intent):
-        # A reader's declined_reading: there is nothing to solve.
+        # A reader's declined_reading: nothing to solve, but a formula worked out whole.
         return _whole_block(intent)
     lines: list[str] = []
 

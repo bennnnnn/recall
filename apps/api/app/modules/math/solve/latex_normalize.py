@@ -39,6 +39,10 @@ _MIXED_GLYPH_RE = re.compile(
 _MIXED_LATEX_RE = re.compile(
     r"(?<![\w.^}])(\d{1,9})\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?!\s*[\d_])"
 )
+# The keypad types straight on after an operator's last brace: ``\\int_{0}^{1}2\\frac{1}{3}x``.
+_FILLED_OPERATOR = re.compile(
+    r"(?:\\(?:int|sum|prod|lim)_\{[^{}]*+\}(?:\^\{[^{}]*+\})?|\\frac\{d\}\{d[a-z]\})(?=\d)"
+)
 _SIGNED_POWER_BEFORE = re.compile(r"(?:\^|\*\*)(?:[-+\u2212\s]|\\(?:[,;:! ]|q?quad))+\Z")
 _VULGAR_VALUE = dict(_UNICODE_VULGAR)
 _LATEX_ABS_LEFT_RIGHT_RE = re.compile(
@@ -397,7 +401,7 @@ def mixed_numbers_in_brackets(latex: str) -> str:
         proper = int(top) < int(bottom) and not _in_signed_power(match)
         return rf"({whole}+\frac{{{top}}}{{{bottom}}})" if proper else match.group(0)
 
-    return _MIXED_LATEX_RE.sub(bracket, latex)
+    return _MIXED_LATEX_RE.sub(bracket, _FILLED_OPERATOR.sub(r"\g<0> ", latex))
 
 
 def normalize_latex_to_sympy(expr: str) -> str:

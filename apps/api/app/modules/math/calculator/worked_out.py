@@ -11,6 +11,7 @@ import sympy as sp
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.calculator.reader import read_expression
+from app.modules.math.calculator.symbols import as_keyed
 from app.modules.math.solve.complex_form import a_plus_bi
 from app.modules.math.solve.declines import sympy_decline
 from app.services.solving import SolveServiceError
@@ -45,7 +46,7 @@ def exact_value(latex: str) -> str | None:
     one the page shows only rounded, or not at all."""
     found = None
     with sympy_decline() as declined:
-        found = worked_out(latex)
+        found = worked_out(as_keyed(latex))
     if declined or found is None or not found.latex.startswith("= "):
         return None
     value = re.split(r" = | \\approx ", found.latex.removeprefix("= "))[0]

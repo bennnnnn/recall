@@ -27,6 +27,7 @@ def _verified(text: str) -> str | None:
     "text, whole",
     [
         (r"$3+\int_{0}^{1}x\,dx$", r"\frac{7}{2}"),
+        ("$3\u2212\\int_{0}^{1}x\\,dx$", r"\frac{5}{2}"),
         (r"Work out $2\sum_{n=1}^{5}n$", "30"),
         (r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$", "2"),
         (r"$\frac{d}{dx}(x^{2})+3$", "2 x + 3"),
@@ -53,6 +54,7 @@ def test_all_of_it_is_answered_not_the_operator_alone(text: str, whole: str) -> 
         (r"$2\times 7\frac{1}{3}$", r"\frac{44}{3}"),
         (r"$1\frac{1}{2}\times 2\frac{1}{3}$", r"\frac{7}{2}"),
         (r"$44\frac{2}{2}4$", "176"),
+        (r"$\int_{0}^{1}2\frac{1}{3}x\,dx$", r"\frac{7}{6}"),
     ],
 )
 def test_what_stands_alone_is_still_answered(text: str, answer: str) -> None:
@@ -77,6 +79,9 @@ def test_a_second_formula_leaves_the_question_to_the_model() -> None:
         r"$2\times\int x^{2}\,dx$",
         r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$ + 3",
         r"$2\int x^{2}\,dx$",
+        r"What is $3+\int_{0}^{1}x\,dx$ squared?",
+        r"What is twice $3+\int_{0}^{1}x\,dx$?",
+        r"$\sum_{n=1}^{5}n+2$",
         r"$\int x^{2}\,dx+3$",
         r"$\frac{d^{2}}{dx^{2}}(x^{3})+3$ at x = 2",
     ],
@@ -91,6 +96,7 @@ def test_what_the_reader_cannot_work_out_whole_gets_no_answer(text: str) -> None
     ("text", "answer"),
     [
         (r"Find \lim_{x\to 1}x", "1"),
+        (r"Compute \sum_{n=1}^{5}n", "15"),
         (r"What is \lim_{x\to 1}x?", "1"),
         (r"Find 2\lim_{x\to 0}\frac{\sin(x)}{x}", "2"),
         (r"Evaluate the limit \lim_{x\to 2}x^{2}", "4"),
@@ -101,3 +107,14 @@ def test_the_words_before_a_bare_formula_are_no_letters(text: str, answer: str) 
     reading = extract_math_intent(text)
     block = reading and verified_block(reading, get_settings())
     assert block and block.canonical_answer == answer
+
+
+def test_a_hard_integral_alone_is_not_worked_out_to_see_it_stands_alone() -> None:
+    """Review of #3266: it took 3.9 s of the turn's 3 s for its readings."""
+    from unittest.mock import patch
+
+    from app.modules.math.calculator import company
+
+    with patch.object(company, "read_expression", side_effect=AssertionError):
+        lone = r"\int_{0}^{1}\frac{e^{x^{2}}}{1+x^{4}}\,dx"
+        assert not company.operator_has_company(lone)
