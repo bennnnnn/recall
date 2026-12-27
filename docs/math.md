@@ -177,7 +177,7 @@ The stored user text preserves what the composer submitted. OCR and solver conte
 | Prompt hints | `apps/api/app/modules/math/reply_policy.py` (the maths pack and reply policy; chat lists it in `modules/chat/prompt/prompt_subjects.py`) |
 | Mobile preprocess | `apps/mobile/lib/markdown/preprocess.ts`, `apps/mobile/lib/math/normalizeImplicit.ts` |
 | Composer math input | `apps/mobile/lib/math/keyboard/symbols.ts`, `features/chat/components/MathKeyboardBar.tsx` |
-| Calculator's server answer | `app/modules/math/calculator/` (`reader.py`, `operators.py`, `worked_out.py`, `answer.py`, `api.py`), `features/chat/hooks/useServerMathAnswer.ts`, `lib/math/live/serverDraft.ts` |
+| Calculator's server answer | `app/modules/math/calculator/` (`reader.py`, `operators.py`, `company.py`, `worked_out.py`, `answer.py`, `api.py`), `features/chat/hooks/useServerMathAnswer.ts`, `lib/math/live/serverDraft.ts` |
 | Composer live answer | `apps/mobile/lib/math/live/` (`read.ts`, `evaluate.ts`, `rational.ts`, `signs.ts`, `format.ts`, `answer.ts`), `features/chat/components/MathLiveAnswer.tsx`; parity: `docs/fixtures/live_answer_cases.json` |
 | Render | `MathText`, `MathView` / `MathSvgView` (MathJax-SVG), `GeometryBlock`, `FunctionGraphBlock` + `rich/skia/` graph, number-line, and inequality canvases |
 

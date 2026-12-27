@@ -197,18 +197,18 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
     with more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
     if intent.kind not in ("calculus", "series", "limit"):
         return None
-    from app.modules.math.calculator.reader import operator_has_company
+    from app.modules.math.calculator.company import operator_has_company
 
     return next(filter(operator_has_company, _WRITTEN_MATHS.findall(text)), None)
 
 
-def _whole_reading(formula: str, text: str) -> MathIntent:
+def _whole_reading(formula: str, text: str, part: MathIntent) -> MathIntent:
     """No reader's answer to ``formula``, with all of it worked out where the message is that
-    one formula (``block.whole``)."""
+    one formula (``block.whole``), and asks for no value of it at a point as ``part`` may."""
     from app.modules.math.calculator.worked_out import exact_value
 
     intent = declined_reading("operator_with_company")
-    alone = len(_WRITTEN_MATHS.findall(text)) == 1
+    alone = len(_WRITTEN_MATHS.findall(text)) == 1 and part.evaluation_point is None
     if alone and (value := exact_value(formula)):
         intent._whole = (formula, value)
     return intent
@@ -231,7 +231,7 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # none may answer it without a function the message applies.
         return None
     if formula := _more_than_the_operator(text, intent):
-        return _whole_reading(formula, text)
+        return _whole_reading(formula, text, intent)
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":

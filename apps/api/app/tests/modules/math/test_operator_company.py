@@ -48,6 +48,7 @@ def test_all_of_it_is_answered_not_the_operator_alone(text: str, whole: str) -> 
         (r"$\frac{d}{dx}x^{2}$", "2 x"),
         (r"$\int x^{2}\,dx$", r"\frac{x^{3}}{3} + C"),
         (r"Differentiate $x^2$", "2 x"),
+        (r"$\lim_{x\to 4}sqrt(x)$", "2"),
         (r"$2\times 7\frac{1}{3}$", r"\frac{44}{3}"),
         (r"$1\frac{1}{2}\times 2\frac{1}{3}$", r"\frac{7}{2}"),
         (r"$44\frac{2}{2}4$", "176"),
@@ -67,3 +68,18 @@ async def test_the_model_works_to_the_whole_value() -> None:
 def test_a_second_formula_leaves_the_question_to_the_model() -> None:
     reading = extract_math_intent(r"Is $3+\int_{0}^{1}x\,dx$ the same as $\frac{7}{2}$?")
     assert reading is None or reading._whole is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"$2\times\int x^{2}\,dx$",
+        r"$2\int x^{2}\,dx$",
+        r"$\int x^{2}\,dx+3$",
+        r"$\frac{d^{2}}{dx^{2}}(x^{3})+3$ at x = 2",
+    ],
+)
+def test_what_the_reader_cannot_work_out_whole_gets_no_answer(text: str) -> None:
+    """Review of #3266: the integral's own value, or the derivative without its point."""
+    reading = extract_math_intent(text)
+    assert reading is None or verified_block(reading, get_settings()) is None

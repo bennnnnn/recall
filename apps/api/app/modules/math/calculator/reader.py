@@ -10,7 +10,6 @@ so no text a user typed reaches ``eval``.
 from __future__ import annotations
 
 import re
-from contextlib import suppress
 from functools import partial
 from typing import Any, NamedTuple
 
@@ -45,7 +44,6 @@ from app.modules.math.calculator.symbols import (
     order_of,
     symbols_of,
 )
-from app.services.solving import SolveServiceError
 
 MAX_DEPTH = 24
 
@@ -69,20 +67,12 @@ class Reading(NamedTuple):
     has_unknown: bool
     # ``sin(30)`` was read as 30°.
     bare_degrees: bool
+    # Where each ∫, ∑, ∏, lim and d/dx starts and ends among the symbols, its body included.
+    operators: tuple[tuple[int, int], ...]
 
 
 def read_expression(latex: str) -> Reading:
     return _Reader(latex).read()
-
-
-def operator_has_company(latex: str) -> bool:
-    """Whether something stands beside the draft's integral, sum, product, limit or
-    derivative: ``3+\\int_{0}^{1}x\\,dx``, ``2\\sum_{n=1}^{5}n``. False when not read whole."""
-    reader = _Reader(latex)
-    with suppress(Unreadable, SolveServiceError):
-        reader.read()
-        return bool(reader.operators) and (0, len(reader.symbols)) not in reader.operators
-    return False
 
 
 class _Reader:
@@ -95,7 +85,6 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
-        # Where each ∫, ∑, ∏, lim and d/dx starts and ends, its body included.
         self.operators: list[tuple[int, int]] = []
         self.needs: list[Needed] = []
         self.has_unknown = False
@@ -108,7 +97,13 @@ class _Reader:
             raise Unreadable("left over")
         if self.antiderivatives and not (whole and self.antiderivatives == 1 and self.alone):
             raise Unreadable("an antiderivative inside a sum")  # its + C belongs to no one place
-        return Reading(value, bool(self.antiderivatives), self.has_unknown, self.bare_degrees)
+        return Reading(
+            value,
+            bool(self.antiderivatives),
+            self.has_unknown,
+            self.bare_degrees,
+            tuple(self.operators),
+        )
 
     # Tokens.
 
