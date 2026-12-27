@@ -59,7 +59,7 @@ const makeStyles = (theme: Theme) =>
       flexWrap: "wrap",
       padding: CHOICES_PADDING,
       borderRadius: Radius.sm,
-      backgroundColor: theme.surface,
+      backgroundColor: theme.isDark ? theme.control : theme.surface,
       ...shadowOverlay(theme),
     },
     choice: { height: CHOICE_HEIGHT, borderRadius: Radius.xs, alignItems: "center", justifyContent: "center" },
