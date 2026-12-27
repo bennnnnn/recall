@@ -57,17 +57,17 @@ it.each([
   expect(mockStore.requestReview).toHaveBeenCalledTimes(asks);
 });
 
-it("asks after a thumbs-up, and not again for a third of a year", async () => {
+it("does not ask again for a third of a year", async () => {
   await use(3, 4);
-  noteThumb(true);
+  offerRating();
   await pause();
   expect(mockStore.requestReview).toHaveBeenCalledTimes(1);
   jest.setSystemTime(Date.now() + ASK_AGAIN_AFTER_MS - DAY);
-  noteThumb(true);
+  offerRating();
   await pause();
   expect(mockStore.requestReview).toHaveBeenCalledTimes(1);
   jest.setSystemTime(Date.now() + 2 * DAY);
-  noteThumb(true);
+  offerRating();
   await pause();
   expect(mockStore.requestReview).toHaveBeenCalledTimes(2);
 });
@@ -98,14 +98,13 @@ it.each<[string, () => void]>([
   expect(ratingUse.peek()?.askedAt).toBe(0);
 });
 
-it("does not ask over a reply still coming, whatever older one is liked", async () => {
+it("a thumb asks nothing itself, and an up makes the next New chat a good moment", async () => {
   await use(3, 4);
-  emitAppEvent("replyAsked", {});
+  await noteReply(false);
   noteThumb(true);
   await pause();
   expect(mockStore.requestReview).not.toHaveBeenCalled();
-  await noteReply(true);
-  noteThumb(true);
+  offerRating();
   await pause();
   expect(mockStore.requestReview).toHaveBeenCalledTimes(1);
 });

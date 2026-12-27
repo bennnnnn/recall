@@ -3,8 +3,8 @@
  * prompt: Apple refuses an app with a star sheet of its own (App Review 5.6.1), and Google asks
  * that nothing be put before its card. The stores decide whether it shows and tell nobody.
  *
- * It is asked at a pause after something went well (a thumbs-up, or New chat after a good
- * reply), never while the user types, and only of someone who has used the app for real.
+ * It is asked at one pause only, New chat after a good reply: nothing is being read or written
+ * there. And only of someone who has used the app for real.
  */
 import { AppState, Keyboard } from "react-native";
 
@@ -34,14 +34,11 @@ const ratingUse = createFilePref<Use>(
 
 /** The last message got a whole reply, not disliked since: anything else is no time to ask. */
 let wentWell = false;
-/** A message is still without its reply: a thumb on an older one is no pause. */
-let unanswered = false;
 let waiting: ReturnType<typeof setTimeout> | null = null;
 
 /** A chat reply ended: whole, or not. */
 async function noteReply(whole: boolean): Promise<void> {
   wentWell = whole;
-  unanswered = false;
   if (!whole) return;
   // One read, then a write with no wait between them: two replies never count as one.
   await ratingUse.get();
@@ -55,13 +52,7 @@ async function noteReply(whole: boolean): Promise<void> {
   });
 }
 
-/** A thumb on a reply: up is a good moment, down is not. */
-function noteThumb(up: boolean): void {
-  wentWell = up && !unanswered;
-  if (up) offerRating();
-}
-
-/** A pause where the prompt would interrupt nothing: it is asked for if it is due. */
+/** New chat: the prompt is asked for if it is due. */
 function offerRating(): void {
   if (!wentWell || waiting !== null) return;
   waiting = setTimeout(() => {
@@ -97,15 +88,14 @@ function loadStoreReview(): typeof import("expo-store-review") | null {
   return require("expo-store-review") as typeof import("expo-store-review");
 }
 
-onAppEvent("replyAsked", () => { wentWell = false; unanswered = true; });
+onAppEvent("replyAsked", () => { wentWell = false; });
 onAppEvent("replyEnded", ({ whole }) => void noteReply(whole));
-onAppEvent("replyRated", ({ up }) => noteThumb(up));
+onAppEvent("replyRated", ({ up }) => { wentWell = up; });
 onAppEvent("newChatTapped", offerRating);
 
 /** For tests: what is kept, and a new launch. */
 export const ratingUseForTest = ratingUse;
 export function resetRatingForTest(): void {
-  unanswered = false;
   wentWell = false;
   if (waiting) clearTimeout(waiting);
   waiting = null;
