@@ -43,11 +43,14 @@ def zero_power_bases(lhs: str, rhs: str, variable: str) -> list[Any]:
 
 def leaves_out_endless_values(data: EquationInput) -> bool:
     """``tan(x)`` or a sine or cosine it divides by: undefined again every turn, so the values
-    an identity such as ``sin(x)/cos(x) = tan(x)`` leaves out can't all be named."""
-    return any(
-        side.has(tan, cot, sec, csc) or side.as_numer_denom()[1].has(TrigonometricFunction)
-        for side in _written_sides(data.lhs, data.rhs, data.variables)
-    )
+    an identity such as ``sin(x)/cos(x) = tan(x)`` leaves out can't all be named. ``tan(1)`` is a
+    number."""
+    for side in _written_sides(data.lhs, data.rhs, data.variables):
+        turning = side.atoms(tan, cot, sec, csc)
+        turning |= side.as_numer_denom()[1].atoms(TrigonometricFunction)
+        if any(str(s) in data.variables for call in turning for s in call.free_symbols):
+            return True
+    return False
 
 
 def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any], list[str]]:

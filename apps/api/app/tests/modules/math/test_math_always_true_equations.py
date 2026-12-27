@@ -269,6 +269,21 @@ def test_a_trig_identity_with_gaps_is_not_true_for_every_value(lhs: str, rhs: st
         solve_equation(EquationInput(lhs=lhs, rhs=rhs, variables=["x"]))
 
 
+def test_a_tangent_of_a_number_leaves_nothing_out() -> None:
+    result = solve_equation(EquationInput(lhs="x+tan(1)", rhs="tan(1)+x", variables=["x"]))
+    assert result.solution_kind == "infinite"
+
+
+def test_both_roots_of_an_odd_root_get_their_decimal() -> None:
+    """Review of #3262: the answer was both, the decimals the positive one alone."""
+    text = "Solve x^(2/3) = 2. Give an exact answer and decimal approximation."
+    intent = extract_math_intent(text)
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.direct_reply is not None
+    assert "-2.82843" in block.direct_reply and r"\approx 2.82843" in block.direct_reply
+
+
 def test_the_working_of_a_zero_power_names_its_base_and_checks_no_left_out_root() -> None:
     """Review of #3262: the hint said x is not 0 of ``(x-1)^0``, and 0 was put into ``x^0``."""
     for equation, law in (

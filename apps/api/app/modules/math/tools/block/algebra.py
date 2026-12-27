@@ -26,6 +26,7 @@ from app.modules.math.solve.key_steps import (
     used_factor_trace,
     written_side,
 )
+from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
 from app.modules.math.solve.root_latex import solution_value_latex
@@ -307,7 +308,8 @@ def _verified_block_equation(
             ),
             Symbol(intent.variable or "x"),
         )
-        values = solve(Eq(lhs, rhs), variable)
+        # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
+        values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
         # Only the roots the answer names: one the equation leaves out is no approximation.
         approximations = [
             str(latex(value.evalf(6)))
