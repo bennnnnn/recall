@@ -24,7 +24,13 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
   const padRef = useRef<ViewInstance>(null);
   const pad = useRef({ x: 0, y: 0 });
   const padWidth = useRef(0);
-  const [held, setHeld] = useState<Held | null>(null);
+  const [held, showHeld] = useState<Held | null>(null);
+  // What the touch handlers read: a flick and its lift can both come before the next render.
+  const heldNow = useRef<Held | null>(null);
+  const setHeld = (next: Held | null) => {
+    heldNow.current = next;
+    showHeld(next);
+  };
 
   const close = () => setHeld(null);
   const choose = (spec: MathKeyboardSymbol) => {
@@ -41,18 +47,20 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
       setHeld({ frame, choices, picked: null });
     },
     onSlide: ({ nativeEvent }) => {
-      if (!held) return;
-      const at = choiceAt(held.frame, held.choices.length, nativeEvent.pageX - pad.current.x, nativeEvent.pageY - pad.current.y);
-      if (at === held.picked) return;
+      const now = heldNow.current;
+      if (!now) return;
+      const at = choiceAt(now.frame, now.choices.length, nativeEvent.pageX - pad.current.x, nativeEvent.pageY - pad.current.y);
+      if (at === now.picked) return;
       if (at !== null) hapticSelection();
-      setHeld({ ...held, picked: at });
+      setHeld({ ...now, picked: at });
     },
     onRelease: () => {
-      const spec = held && held.picked !== null ? held.choices[held.picked] : undefined;
+      const now = heldNow.current;
+      const spec = now && now.picked !== null ? now.choices[now.picked] : undefined;
       if (spec) choose(spec);
     },
     // The system took the touch: nothing is typed, and the choices stay for a tap.
-    onCancel: () => setHeld((now) => now && { ...now, picked: null }),
+    onCancel: () => { if (heldNow.current) setHeld({ ...heldNow.current, picked: null }); },
   };
   return { padRef, onPadWidth: (width: number) => { padWidth.current = width; }, held, handlers, choose, close };
 }

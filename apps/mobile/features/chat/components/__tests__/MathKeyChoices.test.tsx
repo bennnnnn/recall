@@ -49,6 +49,19 @@ describe("a held key", () => {
     expect(inserted).toEqual(["approx"]);
   });
 
+  it("types the choice a quick flick ended on, lifted before the pad drew it", async () => {
+    await render(<Pad />);
+    await hold("eq");
+    const touch = screen.getByTestId("math-key-eq").props as Record<"onTouchMove" | "onTouchEnd", (event: object) => void>;
+    const { left, top, width } = Object.assign({}, ...(screen.getByTestId("math-key-choices").props.style as object[])) as { left: number; top: number; width: number };
+    await act(async () => {
+      for (const pageX of [left + 10, left + width - 10]) touch.onTouchMove({ nativeEvent: { pageX, pageY: top + 20 } });
+      touch.onTouchEnd({ nativeEvent: {} });
+    });
+    expect(inserted).toEqual(["approx"]);
+    expect(screen.queryByTestId("math-key-choices")).toBeNull();
+  });
+
   it("keeps the held touch from the drawer's edge swipe", async () => {
     const leaveTouch = jest.fn();
     const unregister = onTouchHeld(leaveTouch);
