@@ -213,6 +213,9 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
     )
 
 
+_A_TEXT = re.compile(r"\b(?:text|sms)\b", re.IGNORECASE)
+
+
 def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) -> str:
     """``draft_followup_hint``, or both contracts where the words ask for a draft and do not say
     which: "write a nicer email, he is upset" changes the last one, "write an email to my
@@ -222,8 +225,13 @@ def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) ->
         return revise
     if not is_underspecified_writing_request(query_text):
         return revise
+    kind = writing_request_kind(query_text)
+    # "write an email instead" after a text; "message" is what people call an email too.
+    asked = "email" if kind == "email" else "message" if _A_TEXT.search(query_text) else fence
+    if drafted and kind != "social":
+        revise = draft_followup_hint(asked, drafted=True)
     # The new one's own rules: a caption asked for after an email is no email.
-    social = writing_request_kind(query_text) == "social"
+    social = kind == "social"
     new = POST_ASK_PURPOSE_HINT if social else EMAIL_ASK_PURPOSE_HINT
     return (
         "First, which draft does this message mean? It is the earlier one in this "

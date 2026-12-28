@@ -25,6 +25,7 @@ from app.modules.chat.prompt_constants.writing import (
     REWRITE_HINT,
     SOCIAL_DRAFT_HINT,
     TRANSLATION_FORMAT_HINT,
+    followed_draft_hint,
 )
 from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_ask_start, writing_request_kind
@@ -249,6 +250,20 @@ def test_after_a_draft_a_draft_ask_gets_both_contracts(text: str) -> None:
         part for part in _hints(text, ("draft it", _EMAIL_DRAFT)) if EMAIL_ASK_PURPOSE_HINT in part
     ]
     assert draft_followup_hint("email", drafted=True) in hint
+
+
+@pytest.mark.parametrize(
+    ("text", "before", "after"),
+    [
+        ("write an email instead", "message", "email"),
+        ("write it as a text to him instead", "email", "message"),
+        # An email is a message too.
+        ("write a nicer message, he is upset", "email", "email"),
+    ],
+)
+def test_the_earlier_draft_comes_back_in_the_form_asked_for(text, before, after) -> None:
+    hint = followed_draft_hint(text, before, drafted=True)
+    assert draft_followup_hint(after, drafted=True) in hint
 
 
 @pytest.mark.parametrize(
