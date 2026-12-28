@@ -226,8 +226,9 @@ def _bare_formula(text: str) -> list[str]:
 
 
 # ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
+_FACTORIAL = re.compile(r"[\w)}\]][ \t]*!(?!=)")
 _LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
-_TWO_FACTORIALS = re.compile(r"\d[ \t]*!!")  # 5!! is 15, or (5!)!
+_TWO_FACTORIALS = re.compile(r"(?<!\w)\d+[ \t]*!!")  # 5!! is 15, or (5!)!
 _VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
 
 
@@ -236,19 +237,21 @@ _SAID_FACTORIAL = re.compile(r"\d\s+factorial\b|\bfactorial\s+of\s+\d", re.IGNOR
 
 def _factorial_dropped(text: str, intent: MathIntent) -> bool:
     """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
-    if "!" in f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}":
-        return False
+    read = f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}"
+    if kept := read.count("!") + read.count("factorial("):
+        return len(_FACTORIAL.findall(text)) > kept  # ``10!/8!`` was read without its last one
     if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
         return True  # "50% of 5 factorial" was 2.5
     if intent.kind == "combinatorics":
         from app.modules.math.calculator.call_company import without_quoted_formula
 
         text = without_quoted_formula(text)
-    if _LAST_FACTORIAL.search(text) and not _WORD.search(text) and intent.kind == "arithmetic":
-        return True  # ``2^3!`` is 64; in words the ! is a sentence's
-    if _TWO_FACTORIALS.search(text) or any(
-        map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))
-    ):
+        if _TWO_FACTORIALS.search(text):
+            return True
+    # ``2^3!`` is 64; in words a closing ! is the sentence's.
+    if intent.kind == "arithmetic" and not _WORD.search(text) and _LAST_FACTORIAL.search(text):
+        return True
+    if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
         return True
     return any(
         _bracket_of_maths(text, closed.start()) for closed in _BRACKET_FACTORIAL.finditer(text)
