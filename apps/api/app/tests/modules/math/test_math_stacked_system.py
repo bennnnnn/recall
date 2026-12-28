@@ -157,6 +157,10 @@ def test_complex_solutions_are_given_when_asked_for(ask, real):
     [
         # Neither root is real at 2 (review of #3284).
         (("{\\sqrt{x-3}=\\sqrt{1-x}}", "{y=x}"), r"\text{no real solution}"),
+        # 0.5 is a square root as 1/2 is (review of #3284).
+        (("{(x^{0.5})^{2}+y=-2}", "{x-y=0}"), r"\text{no real solution}"),
+        (("{(x^{0.25})^{4}+y=-2}", "{x-y=0}"), r"\text{no real solution}"),
+        (("{(x^{0.5})^{2}+y=8}", "{x-y=0}"), "x = 4, y = 4"),
         (("{0.1x+0.2y=0.3}", "{x-y=1}"), r"x = \frac{5}{3}, y = \frac{2}{3}"),
         # y can be anything.
         (("{x=0}", "{xy=0}"), r"\text{infinitely many solutions},\quad x = 0"),

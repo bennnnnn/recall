@@ -128,7 +128,7 @@ def _insides(written: tuple[Any, ...]) -> Iterator[tuple[Any, bool]]:
     """What stands under each even root (true) and in each logarithm (false)."""
     for side in written:
         for root in side.atoms(Pow):
-            exponent = simplify(root.exp)
+            exponent = nsimplify(simplify(root.exp), rational=True)  # 0.5 is 1/2
             if exponent.is_Rational and exponent.q % 2 == 0:
                 yield root.base, True
         for call in side.atoms(log):
