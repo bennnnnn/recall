@@ -41,6 +41,7 @@ from app.modules.chat.picture_talk import (
     without_picture_talk,
 )
 from app.modules.chat.reply_language import line_language
+from app.modules.turn_reading.chart import chart_of_public_facts, holds_data, is_chart_question
 from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.services.text.md_fence_scan import iter_fences
 
@@ -311,10 +312,17 @@ def held_to_the_ask(
     return with_the_line(out, note)
 
 
+_A_QUESTION_CHARS = 400
+
+
 def _asks_what_to_draw(line: str, reply: str) -> bool:
-    """The message gave no number or formula to draw and the reply asks for them: "chart my
-    expenses" got "What are the amounts?", then "I couldn't draw this graph." (2026-12-28)."""
-    return re.search(r"[\d=]", line) is None and re.search(r"[?？؟፧]", reply) is not None
+    """The message asks for a chart and gives no numbers, and the reply is a short question
+    for them: "chart my expenses" got "What are the amounts?", then "I couldn't draw this
+    graph." (2026-12-28). A picture of anything else is owed its line whatever is asked."""
+    no_numbers = not holds_data(line) and re.search(r"[\d=]", line) is None
+    if not (is_chart_question(line) and no_numbers) or chart_of_public_facts(line):
+        return False
+    return len(reply) <= _A_QUESTION_CHARS and re.search(r"[?？؟፧]", reply) is not None
 
 
 def _without_code(text: str, line: str) -> str:

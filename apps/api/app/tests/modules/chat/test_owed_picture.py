@@ -369,6 +369,9 @@ async def test_a_reply_that_was_only_its_dropped_lead_says_it_was_not_drawn() ->
     [
         ("chart my expenses", "What are the amounts, and what is each for?", False),
         ("chart my expenses: rent 900, food 400", "Want it by month?", True),
+        ("draw a triangle", "It has three sides. Want me to find its area?", True),
+        ("draw it", "The press works by pressure. Would you like an example?", True),
+        ("chart my expenses", "Rent comes first. " * 30 + "Want tips?", True),
         ("sketch a graph of the tide", "The tide rises and falls twice a day.", True),
     ],
 )
