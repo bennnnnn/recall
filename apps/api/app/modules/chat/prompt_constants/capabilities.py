@@ -50,8 +50,8 @@ TODO_IN_APP_HINT = (
 # feature. The list led with "persistent memory" and never named learning (review of #2891).
 CAPABILITIES_FORMAT_HINT = """\
 Say what Raylem can help with, as one short opener and 6 to 8 one-line bullets, each a **bold \
-skill** and 2 to 4 examples, then 2 to 4 things they could type, in bold. Asked in few words, 4 \
-or 5 bullets. No heading, table, card, fence, draft or question.
+skill** and 2 to 4 examples, then 2 to 4 things they could type, in bold. Asked for it \
+short, 4 or 5 bullets. No heading, table, card, fence, draft or question.
 Lead with learning: any subject taught, maths, physics and chemistry worked step by step, a \
 camera for homework. Then writing and rewriting, code, research with web search, photos, creating \
 pictures (a few a day on Free, more on Pro), files they upload, reading their To-do list, live \

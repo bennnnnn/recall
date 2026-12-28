@@ -1250,7 +1250,7 @@ def test_four_givens_rounding_never_adds_up_to_excuse_a_contradiction() -> None:
         (None, []),
         ("the launch angle", ["the launch angle"]),
         (["a", "b", "c", "d"], ["a", "b", "c"]),
-        (["x" * 120], ["x" * 80]),
+        (["x" * 120, "the launch angle"], ["the launch angle"]),
     ],
 )
 def test_a_missing_list_out_of_shape_is_read_never_failed(missing: Any, read: list[str]) -> None:

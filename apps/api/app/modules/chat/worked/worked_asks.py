@@ -17,7 +17,9 @@ is fitted:
 1. A block with no ``part`` record whose asks each name a symbol of their own is split by
    what each line works out: a line setting an asked symbol, or an answer naming one, is
    that ask's, and a line setting anything else (a semi-perimeter, a slope) goes with the
-   next line that sets an asked one (``_by_symbol``).
+   next line that sets an asked one (``_by_symbol``). A question that letters no parts is
+   split only when that leaves every line where the model wrote it: unknowns solved together
+   are one solution (``_in_the_order_written``).
 2. Formulas written together before the first ``part`` record go to the parts whose
    working uses them, else in order, one to each part (``_formulas_placed``).
 3. A part with no answer of its own is working toward the next one, and joins it.
@@ -137,7 +139,18 @@ def _stage(lines: Sequence[Formula | Step]) -> Part:
     return Part(formula=formula, working=tuple(working))
 
 
-def _by_symbol(records: Sequence[RecordModel], solution: WorkedSolution) -> WorkedSolution | None:
+def _in_the_order_written(records: Sequence[RecordModel], groups: Sequence[_Group]) -> bool:
+    """The parts, read in order, keep the working's own order: unknowns solved together
+    ("y = 4", then "x = 160 - y") stay one solution, never "(a) x = 160 - 4" above the part
+    that finds the 4 (homework round, 2026-12-28)."""
+    written = {id(record): place for place, record in enumerate(records)}
+    places = [written[id(line)] for group in groups for stage in group.stages for line in stage]
+    return places == sorted(places)
+
+
+def _by_symbol(
+    records: Sequence[RecordModel], solution: WorkedSolution, *, lettered: bool
+) -> WorkedSolution | None:
     """The block split by what each line works out (module docstring, 1), or None when the
     asks cannot be told apart or one of them has no line of its own."""
     asks = list(solution.required)
@@ -166,6 +179,10 @@ def _by_symbol(records: Sequence[RecordModel], solution: WorkedSolution) -> Work
         return None
     for line in pending:
         groups[current].add(line)
+    if not lettered and not _in_the_order_written(records, groups):
+        # Laid out whole: split at its formulas instead, each card stood under another ask.
+        whole = _joined(solution.parts, "")
+        return solution.model_copy(update={"parts": (whole,), "in_parts": True})
     parts = tuple(group.part(ask.meaning) for group, ask in zip(groups, asks, strict=True))
     return solution.model_copy(update={"parts": parts, "in_parts": True})
 
@@ -346,7 +363,7 @@ def fitted(records: Sequence[RecordModel], asked: Sequence[str] = ()) -> WorkedS
     placed = _formulas_placed(records) if labelled else list(records)
     solution = assemble(placed)
     if not labelled:
-        solution = _by_symbol(records, solution) or solution
+        solution = _by_symbol(records, solution, lettered=len(asked) >= 2) or solution
     solution = worked_givens(solution)
     if not solution.in_parts or len(solution.parts) < 2:
         return _whole(_notes_untold(solution), asked)

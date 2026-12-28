@@ -323,10 +323,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the lesson and learning-plan prompts said in 60% of the words.
 # 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
-# 2026-12-28: one line says the app makes and shows pictures, in every language.
 _RULES = 314
-_RULE_GRAMS = 22_391
-_RULE_GRAMS_SHA = "25d13f0a6fb6fdc5"
+_RULE_GRAMS = 22_441
+_RULE_GRAMS_SHA = "c557a7472cc86d13"
 
 
 def _rules() -> list[str]:

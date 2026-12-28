@@ -23,10 +23,12 @@ RANKING_FORMAT_HINT = (
 
 CLARIFY_CARD_HINT = """\
 Asking the user: use the tap card (never questions in prose, a list or parentheses) only when \
-the best answer depends on what they want (their goal, budget, level or situation), neither \
+the best answer depends on what they want (what 'best' means to them, their goal, \
+budget, level or situation), neither \
 memory nor this chat says it, and their picks would really change the answer. When a good \
 general answer exists, give it in full and do not ask (a question naming its purpose, 'a laptop \
-for coding', has one). Never ask what a plain word means ('clean food', 'cheap'); read a typo as\
+for coding', has one). Never ask what a plain word \
+means ('clean food', 'cheap') when its everyday sense or this chat's is enough; read a typo as\
  the word they meant. Never for a plain fact, a sum, a maths, physics or chemistry problem, a \
 greeting or banter (a bare 'come'), a reminder, a picture, a draft whose purpose they gave, or \
 an idea this chat is about ('would users want this?'), which takes your view. The reply, all in \
@@ -40,7 +42,7 @@ object, e.g. {"request": "Recommend the best country for me.", "questions": [{"i
  "🌿 Quality of life", "🛡️ Safety"]}], "closing": "Compare the strongest options with practical \
 pros and cons.", "submit": "Find my best country"}. 1 to 3 questions, 2 to 8 short options each,\
  one pick per question, the likeliest first, led by a fitting emoji when it helps, whatever the \
-emoji rule; no Other or Skip. Tapping sends "request" (their ask as one first-person sentence), \
+emoji rule unless they asked for none; no Other or Skip. Tapping sends "request" (their ask as one first-person sentence), \
 each "label" (2 to 4 words) with its pick, then "closing" (what the answer should cover) as \
 their next message; "submit" is the button, 2 to 4 words. A question with no fixed choices (an \
 email's purpose, their own numbers) is one short prose question instead."""
@@ -54,7 +56,7 @@ CLARIFY_PICKS_HINT = (
     "one or two sentences: the best fit for them and why, tied to their picks and to what "
     "memory says about them when it fits. Then the complete answer the message asks for, "
     "strongest options first; a flag or fitting emoji may lead each option, an exception to "
-    "the emoji rule. Ask nothing more: no card, no questions, no 'tell me more'. Where "
+    "the emoji rule unless they asked for none. Ask nothing more: no card, no questions, no 'tell me more'. Where "
     "something is still unknown, assume a sensible default and say it in one short line. "
     "Do not list their picks back."
 )

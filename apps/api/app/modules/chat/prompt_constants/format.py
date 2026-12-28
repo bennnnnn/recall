@@ -246,7 +246,7 @@ _FORMAT_TABLES = """\
   - Tables: where rows and columns help lookup or comparison (timetables, measurements, X vs Y),\
  and first in a compare of products, tools or languages, code samples after it. 2-3 columns, one\
  short phrase per cell, no code or HTML in a cell, every row starting and ending with |. A \
-casual preference (tea or coffee) is a short paragraph; tips, how-tos and advice take a list."""
+casual preference (tea or coffee) is a short paragraph; tips, how-tos and advice take no table."""
 FORMAT_CONTRACT = (
     f"{_FORMAT_OPEN}{_FORMAT_LAYOUT}{_FORMAT_REST}{_FORMAT_WRITING}{_FORMAT_CODE}{_FORMAT_TABLES}"
 )
@@ -375,6 +375,7 @@ TONE_FORMAT_GUARD = (
     "table, a casual preference is a short paragraph; a chart they ask for leads with "
     "```chart (never for a single value, a sum or a unit conversion; y = f(x) is a graph); "
     "a flowchart with ```mermaid; a real warning with `> Warning:`, a must-not-miss note may "
-    "be `> Note:`; a multi-phase learning plan has ## headings with lists, no schedule table; "
+    "be `> Note:`; a multi-phase learning plan has ## headings with lists, a table only when "
+    "they ask for one; "
     'a quotation is a `>` blockquote ending `— Name`, never italic `"…" - Author`.'
 )

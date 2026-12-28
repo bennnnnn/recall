@@ -36,6 +36,8 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
+from pint.errors import PintError
+
 from app.services.stem.question_form import asks_power_form
 from app.services.stem.school_rounding import (
     MOST_DIGITS,
@@ -46,6 +48,7 @@ from app.services.stem.school_rounding import (
     trim_zeros,
 )
 from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.units import get_unit_registry
 
 PLACES = 2
 SMALL_FIGURES = 3
@@ -97,13 +100,40 @@ _CARD_UNITS = {
 }
 
 
+# A power, as TeX or in superscripts: cm² is no centimetre.
+_POWER = re.compile(r"[\^²³¹⁰⁴-⁹⁻]")
+
+
+_TIMES_TEN = re.compile(r"(?:\\times|\\cdot|×|·)\s*10\s*(?:\^\s*\{?-?\d+\}?|[⁻⁰¹²³⁴-⁹]+)")
+
+
+def _written_in(value: str, unit: str) -> bool:
+    """A card's ``value`` is in the unit the question names: by the same word ("students"),
+    or as a unit's own symbol ("lb" is the pound), never in one built on it ("lb/ft")."""
+    value = _TIMES_TEN.sub(" ", value)  # the number's power, not the unit's
+    shown = re.sub(r"\\Omega|[ΩΩ]", " ohm ", value.rpartition("=")[2])
+    written = re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", shown))
+    if len(written) != 1 or _POWER.search(value):
+        return False
+    word = written[0]
+    if word.lower().removesuffix("s") == unit.removesuffix("s"):
+        return True
+    registry = get_unit_registry()
+    try:
+        return bool(registry.parse_units(word) == registry.parse_units(unit))
+    except (PintError, AttributeError, TypeError, ValueError):
+        return False  # a word Pint reads as no unit names no unit of this card
+
+
 def for_card(precision: Precision, value: str) -> Precision:
     """The precision a card writing ``value`` takes: one asked of a unit ("to the nearest
     degree") is that unit's whole number for a card in it, and the rule's for a card in
     another (a height of 4.583 m beside the angle asked was carded 5 m; review of #3109)."""
     if not precision.unit:
         return precision
-    places = 0 if _CARD_UNITS[precision.unit].search(value) else -1
+    known = _CARD_UNITS.get(precision.unit)
+    in_it = known.search(value) if known else _written_in(value, precision.unit)
+    places = 0 if in_it else -1
     return replace(RULE, places=places, power=precision.power)
 
 

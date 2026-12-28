@@ -132,5 +132,7 @@ async def formal_answer(
         "solved" if result.get("solved") else f"refused ({result.get('reason')})",
         time.monotonic() - started,
     )
-    answer = answer_of(result)
+    # What a refused setup calls missing is never said here: this prompt asks for no such
+    # list, and a height given at three times was "missing" its gravity (2026-12-28).
+    answer = answer_of(result) if result.get("solved") else None
     return None if answer is None else replace(answer, reader=reader)

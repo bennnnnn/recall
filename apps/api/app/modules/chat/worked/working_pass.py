@@ -43,6 +43,7 @@ def checked_working(
     *,
     school: bool,
     laid_out: bool,
+    answers_only: bool = False,
     decimal_comma: bool,
     by_question: bool = False,
 ) -> str:
@@ -57,6 +58,7 @@ def checked_working(
             question,
             school=school,
             laid_out=laid_out,
+            answers_only=answers_only,
             decimal_comma=decimal_comma,
             by_question=by_question,
         )
@@ -68,6 +70,7 @@ def _checked_working(
     *,
     school: bool,
     laid_out: bool,
+    answers_only: bool = False,
     decimal_comma: bool,
     by_question: bool = False,
 ) -> str:
@@ -78,7 +81,7 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = _carded(text, school)
+    text = _carded(text, school, answers_only)
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -112,9 +115,16 @@ def _bare_answer(section: str) -> bool:
     return any(answer_heading(line) is not None for line in section.split("\n"))
 
 
-def _carded(text: str, school: bool) -> str:
+def _carded(text: str, school: bool, answers_only: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
-    numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
+    numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25).
+    ``answers_only``: the server laid the reply out, so every line under Answer is one."""
+
+    def landed(part: str) -> str:
+        return land_part_answer_cards(part, answers_only=answers_only) or land_answer_card(
+            part, None, school=school, answers_only=answers_only
+        )
+
     # What stands above the first heading answers no question of its own.
     lead, *headed = _NUMBERED_HEADING.split(text)
     sections: list[str] = []
@@ -135,11 +145,9 @@ def _carded(text: str, school: bool) -> str:
         "**Answer (" in section for section, holds in zip(sections, answered, strict=True) if holds
     )
     if sum(answered) < 2 or parts:
-        return land_part_answer_cards(text) or land_answer_card(text, None, school=school)
+        return landed(text)
     return lead + "".join(
-        land_part_answer_cards(section) or land_answer_card(section, None, school=school)
-        if holds
-        else section
+        landed(section) if holds else section
         for section, holds in zip(sections, answered, strict=True)
     )
 
