@@ -89,6 +89,16 @@ cap_api_log() {
   done
 }
 
+# follow-main stops the API (and leaves this flag) when a merge changed its packages.
+serve_api() {
+  while true; do
+    (cd "$ROOT/apps/api" && exec uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000) || true
+    [[ -f "$ROOT/tmp/restart-api" ]] || break
+    rm -f "$ROOT/tmp/restart-api"
+    echo "Restarting the API with the new packages…"
+  done
+}
+
 # One terminal for everything: the API in the background (log in tmp/api.log),
 # the app in the foreground, and the checkout kept on origin/main so a merged
 # pull request reaches the running app by itself. Ctrl+C stops it all.
@@ -103,8 +113,8 @@ up() {
   RECALL_DEV_UP=starting "$ROOT/scripts/follow-main.sh" --once
   mkdir -p "$ROOT/tmp"
   : >"$ROOT/tmp/api.log"
-  (cd "$ROOT/apps/api" && exec uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000) \
-    >>"$ROOT/tmp/api.log" 2>&1 &
+  rm -f "$ROOT/tmp/restart-api"
+  serve_api >>"$ROOT/tmp/api.log" 2>&1 &
   local api_pid=$!
   cap_api_log &
   local cap_pid=$!

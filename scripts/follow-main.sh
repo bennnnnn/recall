@@ -77,6 +77,16 @@ restart_metro() {
   esac
 }
 
+# uvicorn's --reload starts the app again inside the old uvicorn: with uvicorn itself
+# upgraded, every request then failed (2026-12-28). The whole process starts again instead.
+restart_api() {
+  [[ "${RECALL_DEV_UP:-}" == "running" ]] || return 0
+  say "Restarting the API with them."
+  mkdir -p "$ROOT/tmp"
+  touch "$ROOT/tmp/restart-api"
+  lsof -tiTCP:8000 -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+}
+
 reload_app() {
   [[ "${RECALL_DEV_UP:-}" == "starting" ]] && return
   sleep 2 # Let Metro see the pulled files first.
@@ -91,6 +101,7 @@ after_pull() {
   if grep -qE '^apps/api/(pyproject\.toml|uv\.lock)$' <<<"$changed"; then
     say "API dependencies changed: uv sync"
     (cd apps/api && uv sync -q)
+    restart_api
   fi
   if grep -q '^apps/api/alembic/versions/' <<<"$changed"; then
     say "New database migration: alembic upgrade head"
