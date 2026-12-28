@@ -124,10 +124,6 @@ def test_an_own_question_after_a_plan_without_figures_stays_apart(text: str) -> 
             [("what's the capital of Australia", "ask"), ("how do i boil an egg", "ask")],
         ),
         (
-            "switch to dark mode and tell me a joke",
-            [("switch to dark mode", "settings"), ("tell me a joke", "ask")],
-        ),
-        (
             "draw a cat wearing a hat and also explain what a black hole is",
             [("draw a cat wearing a hat", "image"), ("explain what a black hole is", "ask")],
         ),
@@ -170,7 +166,7 @@ def test_an_own_question_after_a_plan_without_figures_stays_apart(text: str) -> 
         ),
         (
             "switch to dark mode, and also what is the capital of France?",
-            [("switch to dark mode", "settings"), ("what is the capital of France?", "ask")],
+            [("switch to dark mode", "ask"), ("what is the capital of France?", "ask")],
         ),
         (
             "how do I make cold brew? btw what's the weather in Addis today",
@@ -331,11 +327,9 @@ def test_contract_names_every_part_and_asks_for_sections() -> None:
     assert "ask about it inside that request's section and still answer the others" in contract
 
 
-def test_contract_for_one_answer_and_a_settings_card_has_no_headings() -> None:
-    plan = plan_turn("switch to dark mode and tell me a joke")
+def test_contract_for_one_answer_beside_a_photo_has_no_headings() -> None:
+    plan = plan_turn("show me a photo of a lion and tell me a joke")
     contract = multi_part_contract(plan, [[], []])
-    assert "a settings change" in contract
-    assert "do not say it is done" in contract
     assert "answer it directly, with no heading" in contract
 
 
@@ -475,7 +469,6 @@ def test_a_verified_single_solve_still_skips_the_loop() -> None:
 def test_open_parts_leave_out_handled_and_verified_parts() -> None:
     text = "what's the weather in Paris tomorrow and also solve 2x + 5 = 17"
     assert open_parts(text, has_verified_math=True) == ["what's the weather in Paris tomorrow"]
-    assert open_parts("switch to dark mode and tell me a joke") == ["tell me a joke"]
     assert open_parts("What is a Python list?") == ["What is a Python list?"]
     assert open_parts("solve 2x + 5 = 17", has_verified_math=True) == []
 

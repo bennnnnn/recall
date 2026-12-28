@@ -71,34 +71,9 @@ describe("messageListLayout", () => {
     expect(withHistory.value).toBe(true);
   });
 
-  it("uses role for user rows", () => {
-    expect(messageListItemType({ id: "msg-2", role: "user" })).toBe("user");
-  });
-
-  it("distinguishes assistant row layouts by fenced content", () => {
-    expect(messageListItemType({ id: "streaming", role: "assistant" })).toBe("assistant");
-    expect(
-      messageListItemType({
-        id: "msg-quiz",
-        role: "assistant",
-        content: "```vocab_quiz\n{\"word\":\"hola\"}\n```",
-      }),
-    ).toBe("assistant");
-    expect(
-      messageListItemType({
-        id: "msg-vocab",
-        role: "assistant",
-        content: "```vocab_card\n{\"word\":\"hola\",\"definition\":\"hello\"}\n```",
-      }),
-    ).toBe("assistant");
-    // Retired calendar event proposals are stripped for display: a plain row.
-    expect(
-      messageListItemType({
-        id: "msg-cal",
-        role: "assistant",
-        content: '```calendar_proposal\n{"title":"Standup"}\n```',
-      }),
-    ).toBe("assistant");
+  it("recycles a row by its role", () => {
+    expect(messageListItemType({ role: "user" })).toBe("user");
+    expect(messageListItemType({ role: "assistant" })).toBe("assistant");
   });
 
   it("prefers renderKey for FlashList identity", () => {

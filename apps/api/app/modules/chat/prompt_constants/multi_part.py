@@ -16,10 +16,6 @@ MULTI_PART_MARKER = "Answer every request in this message."
 
 # What the app does with a part itself; the reply only makes room for it.
 _KIND_NOTES: dict[PartKind, str] = {
-    "settings": (
-        "a settings change. The app adds a card under your reply that applies it when "
-        "tapped: do not say it is done, and do not explain how to change it. No section."
-    ),
     "image": (
         "a picture to draw. The app adds it to your reply, or a line saying it could not: "
         "do not describe it, promise it, or write a prompt for it. No section."
@@ -31,7 +27,7 @@ _KIND_NOTES: dict[PartKind, str] = {
     ),
     "reminder": "a reminder or a to-do change. " + TODO_CHANGE_RULE + " No section.",
 }
-_NO_SECTION_KINDS: frozenset[PartKind] = frozenset({"settings", "image", "photo", "reminder"})
+_NO_SECTION_KINDS: frozenset[PartKind] = frozenset({"image", "photo", "reminder"})
 # The pictures a part may ask for.
 _PICTURE_KINDS: frozenset[PartKind] = frozenset({"image", "photo"})
 # The problem's own picture ("find the current and draw the circuit", "how far does it

@@ -48,7 +48,6 @@
   "lib/preview/previewPageFile.ts": 3,
   "lib/productAnalytics.ts": 1,
   "lib/sentry.ts": 1,
-  "lib/settingsProposal.ts": 1,
   "lib/speech/voiceAudio.ts": 6,
   "lib/storage/cacheFile.ts": 1,
   "lib/storage/filePrefs.ts": 2,

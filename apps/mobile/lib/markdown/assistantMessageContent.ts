@@ -1,5 +1,3 @@
-import type { SettingsProposal } from "@/lib/settingsProposal";
-import { parseSettingsProposals, stripSettingsProposalFences } from "@/lib/settingsProposal";
 import { stripReminderFences } from "@/features/todos/model/reminderFence";
 import { hasTodoLink, stripTodoLinkFences } from "@/features/todos/model/todoLink";
 import type { SearchSource } from "@/lib/api";
@@ -33,8 +31,6 @@ export type AssistantMessageContent = {
   showLiveClock: boolean;
   clockTimezone: string;
   searchSources: SearchSource[];
-  settingsProposals: SettingsProposal[];
-  showSettingsProposals: boolean;
   /** A to-do change asked in chat: the Open To-do button (todoLink.ts). */
   showTodoLink: boolean;
   /**
@@ -54,8 +50,8 @@ export type AssistantMessageContent = {
 /**
  * Stored chats may still contain retired product fences (the language-learning
  * cards, the Google Calendar event proposal, the places card a reply's linked names
- * replaced, and the chat reminder card: chat only reads to-dos, both 2026-11-27).
- * Drop the JSON.
+ * replaced, the chat reminder card: chat only reads to-dos, both 2026-11-27, and the
+ * theme card: settings are changed in Settings only, 2026-12-28). Drop the JSON.
  */
 const RETIRED_FENCE_LANGS: ReadonlySet<string> = new Set([
   "vocab_quiz",
@@ -65,6 +61,7 @@ const RETIRED_FENCE_LANGS: ReadonlySet<string> = new Set([
   "calendar_proposal",
   "places",
   "reminder_proposal",
+  "settings_proposal",
 ]);
 
 /** One empty list, so a frozen reply's sources keep their identity flush to flush. */
@@ -142,7 +139,6 @@ function buildMarkdownContent(options: {
   if (showLiveClock) text = stripTimeAnswerFences(text);
   text = stripSearchSourcesFromContent(text);
   text = stripReminderFences(text);
-  text = stripSettingsProposalFences(text);
   return stripTodoLinkFences(text);
 }
 
@@ -181,10 +177,6 @@ export function deriveAssistantMessageContent(
   const searchSources = layoutFrozen
     ? attachedSources ?? NO_SOURCES
     : resolveSearchSources(content, attachedSources);
-
-  const settingsProposals =
-    !isUser && hasContent && !layoutFrozen ? parseSettingsProposals(content) : [];
-  const showSettingsProposals = settingsProposals.length > 0 && !layoutFrozen;
 
   const oldReminderCard = !isUser && hasContent && OLD_REMINDER_CARD.test(content);
   const showTodoLink =
@@ -227,8 +219,6 @@ export function deriveAssistantMessageContent(
     showLiveClock,
     clockTimezone,
     searchSources,
-    settingsProposals,
-    showSettingsProposals,
     showTodoLink,
     oldReminderCard,
     images: parsedImages.images,

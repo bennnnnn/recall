@@ -24,7 +24,6 @@
   "features/chat/hooks/useChatScroll.ts": 1,
   "features/chat/hooks/useChatSend.ts": 1,
   "features/chat/hooks/useChatTurnActions.ts": 1,
-  "features/chat/hooks/useSettingsProposal.ts": 1,
   "features/chat/model/chatListCache.ts": 2,
   "features/chat/model/chatListFile.ts": 1,
   "features/chat/model/chatOperations.ts": 2,

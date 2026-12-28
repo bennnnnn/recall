@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001
-"""Whether a message asks what the app can do, or names one of its settings."""
+"""Whether a message asks what the app can do."""
 
 from __future__ import annotations
 
@@ -8,30 +8,6 @@ import unicodedata
 from app.core.validation import unify_devanagari
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.text_normalize import collapse_ws
-
-_SETTING_WORDS = frozenset(
-    {
-        "model",
-        "models",
-        "tone",
-        "emoji",
-        "emojis",
-        "language",
-        "memory",
-        "voice",
-        "notifications",
-        "setting",
-        "settings",
-        "default",
-    }
-)
-
-
-def names_a_setting(text: str | None) -> bool:
-    """True when ``text`` uses a word for one of the app's settings."""
-    words = {word.strip(".,!?;:'\"").lower() for word in (text or "").split()}
-    return bool(words & _SETTING_WORDS)
-
 
 # Home-chip prompts (the app's languages) plus short paraphrases.
 _CAPABILITIES_EXACT = (

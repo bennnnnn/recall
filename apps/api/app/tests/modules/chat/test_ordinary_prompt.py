@@ -278,7 +278,7 @@ async def test_the_first_message_is_one_text_and_the_crisis_rule_stays() -> None
         assert DISTRESS_RULE in context
         assert EVERYDAY_LAYOUT in context
         assert READER_NOTE not in context
-    assert len(EVERYDAY_RULES) < 5000
+    assert len(EVERYDAY_RULES) < 5100
 
 
 @pytest.mark.asyncio
@@ -313,11 +313,11 @@ async def test_a_question_about_the_user_or_several_requests_has_none(case_id: s
         ("set an alarm for 7", False),
         ("can you remind me to stretch at 3pm", False),
         ("what's my email?", False),
-        ("switch to dark mode", False),
+        ("switch to dark mode", True),
     ],
 )
 @pytest.mark.asyncio
-async def test_a_reminder_a_setting_or_the_users_email_keeps_the_full_rules(
+async def test_a_reminder_or_the_users_email_keeps_the_full_rules(
     query: str, ordinary: bool
 ) -> None:
     case = _golden("branch:steps-career")

@@ -16,12 +16,11 @@ from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
 
-from app.core.aio import gather_or_cancel, settled_result
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.readings import LIVE_READ, kept_for_turn, kept_reading
 from app.modules import todos as todos_service
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.turn_prep.instant import settings_card
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import earlier_user_lines, read_turn
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
@@ -155,14 +154,3 @@ def with_money_block(
     if turn is None:
         return prompt_messages
     return inject_before_last_user(prompt_messages, turn.block)
-
-
-async def server_parts(
-    request: TurnRequest, identity: TurnIdentity, settings: Settings, redis: Redis, plan: TurnPlan
-) -> tuple[str | None, MoneyTurn | None]:
-    """The server's own parts of the reply: a multi-part settings card, a money card."""
-    card, money = await gather_or_cancel(
-        settings_card(identity, settings, redis, plan),
-        money_turn(request, identity, settings, redis, plan),
-    )
-    return card, money

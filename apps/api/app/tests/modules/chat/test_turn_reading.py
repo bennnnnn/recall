@@ -218,7 +218,7 @@ async def test_every_read_crosses_the_process_boundary(pickling_pool: None) -> N
 
 async def test_a_turn_reads_its_plan_once_and_callers_read_it() -> None:
     settings = Settings()
-    two = "switch to dark mode and tell me a joke"
+    two = "remind me to call mom and tell me a joke"
     begin_turn()
     await read_turn_message(two, [], settings)
 
@@ -253,7 +253,7 @@ def _gives_up() -> bool:
 
 
 async def test_a_plan_read_before_a_read_gave_up_is_kept() -> None:
-    two = "switch to dark mode and tell me a joke"
+    two = "remind me to call mom and tell me a joke"
     begin_turn()
     await read_off_loop(plan_turn, two, chemistry_enabled=True, timeout=3)
     # A later pool read gives up: the turn's readings decline from here on.
@@ -269,7 +269,7 @@ async def test_a_plan_read_before_a_read_gave_up_is_kept() -> None:
 async def test_a_regenerate_turn_reads_its_own_plan() -> None:
     settings = Settings()
     begin_turn()
-    await read_turn_message("switch to dark mode and tell me a joke", [], settings)
+    await read_turn_message("remind me to call mom and tell me a joke", [], settings)
     # The next turn regenerates another message: it reads that one, not the last turn's.
     begin_turn()
     await read_turn_message("solve 2x + 3 = 7", [], settings)
@@ -282,7 +282,7 @@ async def test_a_regenerate_turn_reads_its_own_plan() -> None:
 
 async def test_another_text_inside_a_turn_plans_itself() -> None:
     settings = Settings()
-    two = "switch to dark mode and tell me a joke"
+    two = "remind me to call mom and tell me a joke"
     begin_turn()
     await read_turn_message(two, [], settings)
     # Another line (an earlier one, a part) is read in the pool like any reading.

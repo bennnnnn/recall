@@ -456,8 +456,8 @@
   "area": "settings",
   "prompt": "switch to dark mode",
   "history": [],
-  "reply": "I can switch that for you: Appearance → Dark.\n\n```settings_proposal\n{\"proposal_id\": \"8d3f1c2a-6b4e-4f7a-9c1d-2e5b7a9f0c31\", \"changes\": [{\"field\": \"appearance\", \"value\": \"dark\", \"label\": \"Dark\"}]}\n```",
-  "expect": "settings"
+  "reply": "You can change the theme in Settings → Appearance. I can't change it here.",
+  "expect": "answer"
  },
  {
   "id": "td-049",

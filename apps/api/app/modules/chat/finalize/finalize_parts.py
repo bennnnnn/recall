@@ -1,7 +1,6 @@
 """Finalize passes for the server's part of a multi-part reply.
 
-"Switch to dark mode and tell me a joke": the model tells the joke and the settings
-card goes under it. "Draw a cat wearing a hat and also explain black holes": the
+"Draw a cat wearing a hat and also explain black holes": the
 picture drawn beside the answer goes above it, or a line says why it could not.
 ``chat/finalize/finalize_passes.py`` lists them in order. Both commit the text: ``done``
 carries what they added, so a later pass's failure keeps it. Each request the model
@@ -20,12 +19,10 @@ from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.part.place import pictures_follow_parts, pictures_under_cards
 from app.services.stem.question_parts import labelled_parts_by_label
-from app.services.text.md_fence_scan import line_fences, strip_closed_fences
+from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
-
-_SETTINGS_FENCE = "settings_proposal"
 
 
 async def attach_reply_picture(state: FinalizeState) -> str:
@@ -43,17 +40,6 @@ async def attach_reply_picture(state: FinalizeState) -> str:
     text, ids = await picture.attach(state.text)
     # After the answer photo's pass, which sets the list: the picture is linked beside it.
     ctx.answer_photo_ids = [*ctx.answer_photo_ids, *ids]
-    state.committed = fallback_text(text, server_text=state.server_text)
-    return text
-
-
-def add_settings_card(state: FinalizeState) -> str:
-    """The server's settings card under the reply; a card the model wrote is not one."""
-    card = state.ctx.settings_card
-    if not isinstance(card, str) or not card:
-        return state.text
-    text = strip_closed_fences(state.text, _SETTINGS_FENCE).rstrip()
-    text = f"{text}\n\n{card}" if text else card
     state.committed = fallback_text(text, server_text=state.server_text)
     return text
 
