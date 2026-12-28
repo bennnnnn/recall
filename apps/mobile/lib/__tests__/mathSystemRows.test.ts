@@ -40,6 +40,22 @@ describe("equations stacked in rows", () => {
     expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
   });
 
+  it.each([
+    [["x+y=5", "x-y=1", "▮"], ["x+y=5", "x-y=1▮"]],
+    [["x+y=5", "▮", "x-y=1"], ["x+y=5▮", "x-y=1"]],
+    [["▮", "x+y=5", "x-y=1"], ["▮x+y=5", "x-y=1"]],
+  ])("drops an empty third row: %s", (before, after) => {
+    const { text, caret } = at(rows(...before));
+    const next = spliceMathBackspace(text, { start: caret, end: caret });
+    expect(shown(next.text, next.selection.start)).toBe(rows(...after));
+    expect(isUnfinished(next.text)).toBe(false);
+  });
+
+  it("deletes three empty rows whole", () => {
+    const { text, caret } = at(rows("", "", "▮"));
+    expect(spliceMathBackspace(text, { start: caret, end: caret }).text).toBe("");
+  });
+
   it("shows drawn after a sentence that asks for it", () => {
     expect(draftShowsMathPreview(`Solve this system of equations ${rows("", "")}`)).toBe(true);
   });
