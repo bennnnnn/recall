@@ -58,3 +58,17 @@ def test_a_solution_the_equations_have_no_value_at_is_refused(cancelled):
 def test_a_function_in_pieces_is_no_system():
     pieces = _stacked("x & x>0", "-x & x<0")
     assert keyboard_math_to_plain(pieces).count(",") == 0
+
+
+def test_an_ampersand_in_the_words_hides_no_lost_row():
+    text = "Solve $\\begin{cases}{x+1=2}\\\\{2x=6}\\end{cases}$ & show steps"
+    assert is_declined(extract_math_intent(text))
+
+
+def test_a_family_of_solutions_that_a_row_divides_by_is_refused():
+    pairs = [("x/y", "1"), ("x-y", "0")]
+    with pytest.raises(SolveServiceError):
+        solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"]))
+    halves = [("x/2+y/2", "1"), ("x+y", "2")]
+    kept = solve_system(SystemOfEquationsInput(equations=halves, variables=["x", "y"]))
+    assert kept.solution_kind == "infinite"
