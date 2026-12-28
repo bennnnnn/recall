@@ -240,3 +240,11 @@ def test_every_header_the_phone_reads_makes_the_card():
     for label in labels["to"]:
         email = f"\n{label}: a@b.co\nSubject: x\n```"
         assert emails_in_their_card(f"```{email}") == f"```email{email}"
+
+
+def test_a_yes_and_a_no_without_labels_are_two_message_cards() -> None:
+    from app.modules.chat.loose_drafts import draft_in_its_card
+
+    reply = "**Yes:**\n```\nSure!\n```\n\n**No:**\n```\nSorry.\n```"
+    asked = "reply to this: 'Hey, are you free for dinner on Saturday at 7?'"
+    assert draft_in_its_card(reply, asked) == reply.replace(":**\n```", ":**\n```message")

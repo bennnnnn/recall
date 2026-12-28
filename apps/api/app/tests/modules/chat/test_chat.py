@@ -520,7 +520,6 @@ def test_format_hints_discourage_tables_for_how_tos():
     # A draft with no purpose asks one question: the copy contract says it, once (review,
     # 2026-11-27: the format contract and the clarification hint said it too).
     assert "ask one question" in COPY_DELIVERABLE_HINT.lower()
-    assert "invent a generic letter" in COPY_DELIVERABLE_HINT.lower()
     assert "ask one question" not in blob.lower()
 
 

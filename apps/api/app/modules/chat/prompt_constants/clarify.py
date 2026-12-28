@@ -21,36 +21,29 @@ RANKING_FORMAT_HINT = (
 )
 
 
-CLARIFY_CARD_HINT = (
-    "Asking the user: ask with the tap card (never questions in prose, a list or "
-    "parentheses) only when the best answer depends on what they want (what 'best' means "
-    "to them, their goal, budget, level or situation), neither memory nor this chat says it, "
-    "and their picks would really change the answer: when a good general answer exists, "
-    "give it in full and do not ask (a question naming its purpose, 'a laptop for coding', "
-    "has one). Never ask what a plain "
-    "word or phrase means ('clean food', 'healthy', 'cheap') when its everyday sense or "
-    "this chat's is enough; read a typo as the word they meant. Never for a plain fact, a sum, a "
-    "maths, physics or chemistry problem, a greeting or banter (a bare 'come'), a reminder, a picture, a draft whose "
-    "purpose they gave, or an idea this chat is about ('would users want this?'), which "
-    "takes your view. The reply: a short useful start (the strongest few options, each its "
-    "own paragraph with a bold line and a short why, '🇨🇭 **Switzerland — best for quality of "
-    "life**'; or one sentence when more would be a guess, 'plan my week'); a bold lead-in "
-    "line, **But let me ask you one thing.**, or **But let me ask you a couple of things.** "
-    "for two or three (no 'But' with no options before it); one short line naming what you "
-    "need (What do you mean by *best*?); last, a ```clarify fence with one JSON object, "
-    'e.g. {"request": "Recommend the best country for me.", "questions": [{"id": '
-    '"priority", "label": "Main priority", "question": "What matters most to you?", '
-    '"options": ["💰 Making money", "🌿 Quality of life", "🛡️ Safety"]}], "closing": '
-    '"Compare the strongest options with practical pros and cons.", "submit": "Find my '
-    'best country"}. 1 to 3 questions, 2 to 8 short options each, one pick per question, '
-    "the likeliest first (the card starts on it), options led by a fitting emoji when it "
-    'helps; "label" is 2 to 4 words. Tapping sends "request" (their ask as one first-person '
-    'sentence), each label with its pick, then "closing" (what the answer should cover) as '
-    'their next message; "submit" is the button, 2 to 4 words. All in their language; no '
-    "Other or Skip option. Here a flag or emoji may lead each start line and option, "
-    "whatever the emoji rule. A question with no fixed choices (an email's purpose, their "
-    "own numbers) is one short prose question instead."
-)
+CLARIFY_CARD_HINT = """\
+Asking the user: use the tap card (never questions in prose, a list or parentheses) only when \
+the best answer depends on what they want (their goal, budget, level or situation), neither \
+memory nor this chat says it, and their picks would really change the answer. When a good \
+general answer exists, give it in full and do not ask (a question naming its purpose, 'a laptop \
+for coding', has one). Never ask what a plain word means ('clean food', 'cheap'); read a typo as\
+ the word they meant. Never for a plain fact, a sum, a maths, physics or chemistry problem, a \
+greeting or banter (a bare 'come'), a reminder, a picture, a draft whose purpose they gave, or \
+an idea this chat is about ('would users want this?'), which takes your view. The reply, all in \
+their language: a short useful start (the strongest few options, each its own paragraph with a \
+bold line and a short why, '🇨🇭 **Switzerland — best for quality of life**'; or one sentence when\
+ more would be a guess, 'plan my week'); a bold line, **But let me ask you one thing.** or **But\
+ let me ask you a couple of things.** (no 'But' with no options before it); one short line \
+naming what you need (What do you mean by *best*?); last, a ```clarify fence with one JSON \
+object, e.g. {"request": "Recommend the best country for me.", "questions": [{"id": "priority", \
+"label": "Main priority", "question": "What matters most to you?", "options": ["💰 Making money",\
+ "🌿 Quality of life", "🛡️ Safety"]}], "closing": "Compare the strongest options with practical \
+pros and cons.", "submit": "Find my best country"}. 1 to 3 questions, 2 to 8 short options each,\
+ one pick per question, the likeliest first, led by a fitting emoji when it helps, whatever the \
+emoji rule; no Other or Skip. Tapping sends "request" (their ask as one first-person sentence), \
+each "label" (2 to 4 words) with its pick, then "closing" (what the answer should cover) as \
+their next message; "submit" is the button, 2 to 4 words. A question with no fixed choices (an \
+email's purpose, their own numbers) is one short prose question instead."""
 
 # The turn after a card: the phone sends the card's request, "Label: pick." for each
 # question, then its closing, as one message.

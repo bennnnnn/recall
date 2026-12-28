@@ -187,16 +187,19 @@ _CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": 
 
 
 def draft_in_its_card(text: str, asked: str, *, writes: bool | None = None) -> str:
-    """``text`` with the one box the model left without a label in the card its request asks
-    for: a cover letter or a text to a friend came as a plain box in 8 of 56 (2026-12-28)."""
+    """``text`` with the boxes the model left without a label in the card its request asks
+    for: a cover letter or a text to a friend came as a plain box in 8 of 56, and a reply's
+    Yes and No, or two versions, as two (2026-12-28)."""
     kind = writing_request_kind(asked) or ("prose" if writes else None)
     if kind is None or is_programming_turn(asked) or has_draft(text):
         return text
     boxes = list(iter_fences(text))
-    if len(boxes) != 1 or boxes[0].lang:
+    if any(box.lang for box in boxes) or (len(boxes) > 1 and kind == "prose"):
         return text
-    start = boxes[0].body_start
-    return f"{text[:start].rstrip()}{_CARD_OF.get(kind, 'copy')}\n{text[start:]}"
+    card = _CARD_OF.get(kind, "copy")
+    for box in reversed(boxes):
+        text = f"{text[: box.body_start].rstrip()}{card}\n{text[box.body_start :]}"
+    return text
 
 
 def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:

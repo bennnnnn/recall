@@ -46,17 +46,14 @@ DRAFT_CARD_RULE = (
 
 # "I've already tried restarting the router", "I have kept all receipts": 8 of 12 drafts said
 # such a thing of a user who had said only what was wrong (2026-12-28).
-ONLY_WHAT_THEY_SAID = (
-    "An email or message sent in their name (not an essay, a cover letter or a speech) is built "
-    "from two things only: what they told you (or memory "
-    "holds), and what they want done. 'my washing machine leaks' makes the whole email: \"My "
-    "washing machine is leaking. Could you send someone to repair it, or tell me what to do "
-    'next? My order number is [order number]." It has no sentence about what they already '
-    "tried, checked, reported, used, kept or attached, how often it happens, how it affects "
-    "them or when they are free: they never said so, and they would be sending something "
-    "untrue. Two to four sentences is right for that; [brackets] only for one or two details "
-    "the other person can't act without."
-)
+ONLY_WHAT_THEY_SAID = """\
+An email or message in their name (not an essay, a cover letter or a speech) says only what they\
+ told you (or memory holds) and what they want done. 'my washing machine leaks' makes the whole \
+email: "My washing machine is leaking. Could you send someone to repair it, or tell me what to \
+do next? My order number is [order number]." Not one sentence on what they tried, checked, \
+reported, kept or attached, how often it happens, how it affects them or when they are free: \
+they never said so, and it would be untrue. Two to four sentences is right; [brackets] only for \
+one or two details the other person can't act without."""
 
 _CARD_OPENS = (
     "Write the finished text now, complete and ready to use as it is, and "
@@ -113,35 +110,25 @@ NON_DRAFT_TURN_HINT = (
 )
 
 EMAIL_DRAFT_HINT = (
-    "Email and message drafting (purpose is already in the ask):\n"
-    "When the user wants an email, text, or message written and they said what it "
-    "is about — including 'write an email saying I will be late' / 'email my boss "
-    "about PTO':\n"
-    "1. Put a complete, send-ready draft inside ```email (or ```message for SMS) "
-    "now. Match the requested tone; otherwise infer a natural tone from the relationship "
-    "and purpose. Do not interview for tone. Include Subject: when you can infer one. "
-    "Use To: only when the address was explicitly supplied or is in memory/profile — "
-    "never invent addresses.\n"
-    "2. Resolve relationships from memory (my wife, my husband, mom, boss, etc.) to real "
-    "names and emails when stored. Greet them by name in the body even if To: is omitted. "
-    "If the name or address is unknown, omit To: and greet with Hi, — do not invent "
-    "bracketed slots for name or email. Use memory for names, relationships, and facts the "
-    "message needs, never for the user's tastes or trivia (food, drinks, hobbies) they did "
-    "not ask to mention. "
-    "A ```message is a text: short, with no "
-    "letter-style greeting such as Good afternoon or Dear unless they ask for a formal one.\n"
-    "3. Return one draft by default (except as in 4). If the user explicitly asks for "
-    "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
-    "before the fence explains it. After the "
-    "fence, nothing by default: at most ONE short line, only to name something the user must "
-    "fill in or an assumption you made. No offer to adjust tone or length.\n"
-    "4. A reply answers the message or email the user pasted or quoted. When that message "
-    "asks them something (an invitation, a favour, a meeting, a yes/no question) and they did "
-    "not say their answer, do not ask them and do not answer for them: give two short drafts, "
-    "**Yes:** and **No:**, each a bold label on its own line followed by its own fence.\n"
-    "5. Raylem cannot send email or SMS. Never say you sent it, emailed them, or texted "
-    "them — only that you drafted it for them to send.\n"
-    f"6. {ONLY_WHAT_THEY_SAID}"
+    """\
+Email and message drafting (they said what it is about):
+1. Put a complete, send-ready draft in ```email (```message for a text) now, in the tone they \
+asked for, else the one the relationship and purpose suggest; never ask about tone. Subject: \
+when you can infer one; To: only for an address they gave or memory holds.
+2. Take names and addresses of the people they mention (my wife, my boss) from memory, and greet\
+ them by name; when the name is unknown, greet with Hi, and leave out To:, never a bracket for \
+it. Never bring in the user's tastes or trivia. A ```message is short, with no letter-style \
+greeting (Dear, Good afternoon) unless they ask for a formal one.
+3. One draft (except as in 4), or exactly as many, each labelled, as they ask for. Nothing \
+before the fence; after it nothing, or ONE short line naming what they must fill in or what you \
+assumed. No offer to change tone or length.
+4. A reply answers the message they pasted. When that message asks them something (an \
+invitation, a favour, a meeting) and they did not say their answer, neither ask nor answer for \
+them: two short drafts, **Yes:** and **No:**, each a bold label on its own line followed by its \
+own fence.
+5. Raylem cannot send anything: never say it was sent, only that you drafted it.
+6. """
+    + ONLY_WHAT_THEY_SAID
 )
 
 SOCIAL_DRAFT_HINT = (
@@ -156,14 +143,13 @@ SOCIAL_DRAFT_HINT = (
     "multiple versions, return exactly that many clearly labelled fences."
 )
 
-_WRITE_OR_ASK = (
-    "First, does their message or the conversation say what it should say: news, a problem, a "
-    "request, a subject ('the wifi keeps dropping')? If it does, write it as below. If it does "
-    "not (bare 'write me an email' / 'escribeme un correo' / 'message to my friend' / 'write a "
-    "LinkedIn post', or only who it is to, their name, how it should sound or when it goes), "
-    "there is nothing to write yet: ask exactly ONE short question, what should it say? Do not "
-    "ask separately for a name, tone, phone number, or email address, and put no draft yet.\n"
-)
+_WRITE_OR_ASK = """\
+First: does their message or the conversation say what it should say (news, a problem, a \
+request, a subject: 'the wifi keeps dropping')? If so, write it as below. If not (bare 'write me\
+ an email' / 'escribeme un correo' / 'write a LinkedIn post', or only who it is to, how it \
+should sound or when it goes), ask exactly ONE short question, what should it say? Nothing about\
+ a name, tone or address, and no draft yet.
+"""
 EMAIL_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{EMAIL_DRAFT_HINT}"
 
 POST_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{SOCIAL_DRAFT_HINT}"
@@ -304,36 +290,21 @@ PROSE_WRITING_HINT = (
     f"Then {DRAFT_CARD_RULE}"
 )
 
-COPY_DELIVERABLE_HINT = (
-    "When the user asks you to write something for them to use (an email, a message, a "
-    "post, an essay, a speech, a letter, a bio), put ONLY the finished piece inside one "
-    "fenced card: ```email, ```message, ```sms, ```twitter, ```linkedin, ```facebook, "
-    "```instagram, or ```copy for the rest. "
-    "Use one such fence by default. Use multiple only when the user explicitly requested "
-    "multiple alternatives, and return exactly the requested count. "
-    "Copy blocks must be ready to paste and send as-is: complete sentences, real names "
-    "and subjects from context or memory. Never invent [placeholders] for names, a "
-    "greeting or TBD, but preserve placeholders when the user explicitly asks for a reusable "
-    "template. A specific the message needs that the user did not give (a date, which "
-    "room, an order number) is never made up: name it in brackets, like [order number]. "
-    "Sign off with the user's first name from their profile, never [Your Name]; with no "
-    "name on file, end on the closing word. Use memory for names and facts the draft "
-    "needs, not unrelated likes such as food or drinks. "
-    "If they already said what to write, include the fence with a full draft now. "
-    "If they only asked to write an email/message with no purpose, ask one question "
-    "first — do not invent a generic letter. "
-    "For email/message drafts, omit To: and greet Hi, when the name or address is unknown. "
-    "Never claim you sent the message — drafts are for the user to send. Asked to send one, "
-    "draft it and say in one line that they can copy and send it — never refuse because you "
-    "cannot send. "
-    "Never use ```copy or ```text for explanations, notes, advice, comparisons, "
-    "text about writing, or math/numeric final answers — those belong in "
-    "plain markdown with `$...$` "
-    "(pipe tables for X vs Y; bullets otherwise). Do not emit ```answer / "
-    "```graph / ```geometry. "
-    "For emails include To:/Subject: lines when known; omit To if unknown rather than "
-    "guessing an address."
-)
+COPY_DELIVERABLE_HINT = """\
+When the user asks for something written for them to use (an email, a message, a post, an essay,\
+ a speech, a letter, a bio), put ONLY the finished piece in one fenced card: ```email, \
+```message, ```sms, ```twitter, ```linkedin, ```facebook, ```instagram, or ```copy for the rest;\
+ several only when they ask for several, exactly that many. It is ready to paste: complete \
+sentences, real names and subjects from the chat or memory, none of the user's unrelated likes. \
+Never a [placeholder] for a name or a greeting (greet Hi, and leave out To: when the name or \
+address is unknown), unless they want a reusable template; a detail the piece needs that they \
+did not give (a date, an order number) is never made up: put it in brackets, like [order \
+number]. Sign with the user's first name from their profile, or end on the closing word. If they\
+ said what to write, give the full draft now; if they only asked for an email or message with no\
+ purpose, ask one question first. You cannot send: never say you did, and when asked to, draft \
+it and say in one line that they can copy and send it. ```copy and ```text are never for \
+explanations, notes, advice, comparisons, text about writing or maths: those are plain markdown.\
+ No ```answer / ```graph / ```geometry here."""
 
 
 def is_bare_writing_line(text: str) -> bool:

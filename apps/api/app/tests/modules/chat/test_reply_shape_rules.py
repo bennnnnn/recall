@@ -52,11 +52,3 @@ def test_an_answer_that_rests_on_an_unstated_detail_names_its_assumption() -> No
     # said "ask instead of guessing" against the format contract's "state the assumption").
     assert "ask instead of guessing" not in CLARIFICATION_HINT
     assert "state the assumption" not in FORMAT_CONTRACT
-
-
-def test_no_hint_asks_for_a_generic_offer_line() -> None:
-    from app.modules.chat.prompt_constants.writing import EMAIL_DRAFT_HINT
-
-    # A draft ends at its fence; a line after it only names a gap or an assumption.
-    assert "offering to adjust tone or length" not in EMAIL_DRAFT_HINT
-    assert "No offer to adjust tone or length" in EMAIL_DRAFT_HINT

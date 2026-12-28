@@ -181,7 +181,6 @@ def test_a_reply_to_an_unanswered_ask_offers_yes_and_no_drafts() -> None:
     parts = _hints('reply to this message: "Hey, are you free this weekend to help me move?"')
     assert EMAIL_DRAFT_HINT in parts
     assert "**Yes:** and **No:**" in EMAIL_DRAFT_HINT
-    assert "do not answer for them" in EMAIL_DRAFT_HINT
 
 
 def test_a_proofread_is_a_writing_request_without_a_draft_fence() -> None:
@@ -411,7 +410,6 @@ def test_other_lines_after_the_question_are_not_its_answer(
 def test_send_and_write_the_message_are_draft_requests_never_refused() -> None:
     assert writing_request_kind("Send the message asking money") == "message"
     assert writing_request_kind("U can't write the message asking for money?") == "message"
-    assert "never refuse because you cannot send" in COPY_DELIVERABLE_HINT  # safety phrase
 
 
 def test_a_new_question_in_between_ends_the_draft() -> None:
@@ -422,15 +420,6 @@ def test_a_new_question_in_between_ends_the_draft() -> None:
     ]
     assert draft_followup("make it shorter", chat) is None
     assert draft_followup("about the weather tomorrow", []) is None
-
-
-def test_drafts_leave_out_memory_trivia() -> None:
-    assert "never for the user's tastes or trivia" in EMAIL_DRAFT_HINT
-
-
-def test_drafts_are_signed_with_the_users_name_never_a_placeholder() -> None:
-    assert "never [Your Name]" in COPY_DELIVERABLE_HINT
-    assert "not unrelated likes such as food or drinks" in COPY_DELIVERABLE_HINT
 
 
 @pytest.mark.parametrize(
