@@ -322,9 +322,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # no self-talk; owner, 2026-12-28).
 # 2026-12-28: the lesson and learning-plan prompts said in 60% of the words.
 # 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
-_RULES = 315
-_RULE_GRAMS = 22_694
-_RULE_GRAMS_SHA = "a18cd8aa509f9dd6"
+_RULES = 313
+_RULE_GRAMS = 22_650
+_RULE_GRAMS_SHA = "5adb7a2c1397ca3a"
 
 
 def _rules() -> list[str]:

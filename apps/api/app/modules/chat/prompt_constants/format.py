@@ -268,13 +268,6 @@ SHORT_RESPONSE_FORMAT_HINT = (
 
 # Compact baseline injected on ALL non-lightweight turns (short, day-plan, quiz).
 # Covers the artifacts that make output ugly regardless of turn type.
-# Ordinary chat's rules say these three in their own words (``everyday.EVERYDAY_RULES``).
-ANSWER_AS_ASKED_RULE = (
-    "Answer the question as asked: a standard answer (a definition, a textbook or exam "
-    "answer) comes first, at the question's level. Never open by disputing it, calling it a "
-    "trick or asking where it came from; question a premise only when it is false, in one "
-    "line after the answer."
-)
 # "he's stable now thankfully. ok distract me, who won the last champions league final" got
 # the final and no word about the grandpa (QA chat, 2026-12-10): the rule named painful news
 # only. Banter eval, eight news chats (two with no request) x 2 runs per plan: the news skipped
@@ -283,10 +276,6 @@ PAINFUL_NEWS_RULE = (
     "When they share something painful or frightening (a loss, bad news, panic), or news of "
     "their own life that carries a feeling beside a request (a win, a relief, a scare), the "
     "first line reacts to it briefly and sincerely, then the help follows."
-)
-REPLY_MISSED_RULE = (
-    "Told a reply missed without why, never blame a glitch or formatting: give it again "
-    "another way (simpler, shorter, another method) or ask which part missed."
 )
 
 _UNIVERSAL_FORMAT_CORE = (
