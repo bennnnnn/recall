@@ -409,6 +409,14 @@ async def test_sympy_adapter_dispatches_parity_actions():
         ("solve sin(x)=0, y=x", [["sin(x)", "0"], ["y", "x"]], None),
         # Any x where a = 0, and no real x where a < 0; x + y = a has its one solution always.
         ("solve ax=0, y=1", [["a*x", "0"], ["y", "1"]], None),
+        # Roots in every row: each named as a letter, few solutions are left, and these are all.
+        ("sqrt(x+y)=3, sqrt(x-y)=1", [["sqrt(x+y)", "3"], ["sqrt(x-y)", "1"]], "x = 5, y = 4"),
+        (
+            "sqrt(x+1)+y=5, sqrt(x+1)-y=1",
+            [["sqrt(x+1)+y", "5"], ["sqrt(x+1)-y", "1"]],
+            "x = 8, y = 2",
+        ),
+        ("sqrt((x+y)^2)=x+y, sqrt(x-y)=1", [["sqrt((x+y)^2)", "x+y"], ["sqrt(x-y)", "1"]], None),
         # Complex solutions at every 2 pi n i, not at 0 alone.
         ("all complex solutions of e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], None),
         ("solve e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], "x = 0"),

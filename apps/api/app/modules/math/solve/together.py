@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from sympy import (
     Abs,
+    Dummy,
     Eq,
     Function,
     Poly,
@@ -17,6 +18,7 @@ from sympy import (
     Symbol,
     exp,
     expand_complex,
+    groebner,
     im,
     linear_eq_to_matrix,
     log,
@@ -24,6 +26,7 @@ from sympy import (
     simplify,
     solve,
     solveset,
+    together,
 )
 from sympy.solvers.solveset import NonlinearError
 
@@ -99,7 +102,7 @@ def solved_together(
         for sol in () if complex_solutions else kept:
             _refuse_a_part(written, sol)
         return Together("infinite", kept)
-    _refuse_a_stretch(pairs, unknowns)
+    _refuse_a_stretch(pairs, unknowns, kept)
     if any(simplify((lhs - rhs).subs(sol)) != 0 for lhs, rhs in pairs for sol in kept):
         raise SolveServiceError("A solution that does not fit the equations")
     return Together("finite", kept)
@@ -118,7 +121,9 @@ def _refuse_special_values(pairs: list[tuple[Any, Any]], unknowns: list[Any]) ->
         raise SolveServiceError("Its solutions depend on another letter")
 
 
-def _refuse_a_stretch(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None:
+def _refuse_a_stretch(
+    pairs: list[tuple[Any, Any]], unknowns: list[Any], kept: list[dict[Any, Any]]
+) -> None:
     """Raise unless the points ``solve()`` gives are shown to be all of them. Of
     ``(x + 1) sqrt(x^2) = (x + 1) x`` with ``y = 2`` it gives x = -1 alone, though every x >= 0
     solves it. The rows with no root, absolute value or logarithm settle it: they have a few
@@ -139,7 +144,45 @@ def _refuse_a_stretch(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None
             continue
         if all(holds_over_a_stretch(d.subs(found[0]), str(left)) is False for d in bent):
             return
-    raise SolveServiceError("More solutions than were found")
+    if not _all_without_roots(differences, unknowns, kept):
+        raise SolveServiceError("More solutions than were found")
+
+
+def _all_without_roots(
+    differences: list[Any], unknowns: list[Any], kept: list[dict[Any, Any]]
+) -> bool:
+    """Whether ``kept`` is every solution, by the polynomials the rows are once each root has a
+    letter of its own: ``sqrt(x+y) = 3`` is ``r = 3`` with ``r^2 = x+y``. Every solution of the
+    rows solves those, so when they have only a few, the ones that fit the rows are all."""
+    named: dict[Any, Any] = {}
+    rows: list[Any] = []
+    for difference in differences:
+        for node in difference.atoms(Pow, Abs):
+            if node in named or (isinstance(node, Pow) and node.exp.is_integer):
+                continue
+            base, exponent = (node.args[0], S.One) if isinstance(node, Abs) else node.args
+            if not exponent.is_Rational or not base.is_polynomial(*unknowns):
+                return False
+            named[node] = root = Dummy()
+            whole = 2 if isinstance(node, Abs) else exponent.q
+            rows.append(root**whole - base ** (whole * exponent))
+    rows += [difference.xreplace(named) for difference in differences]
+    rows = [together(row).as_numer_denom()[0] for row in rows if not row.is_zero]
+    letters = [*named.values(), *unknowns]
+    if not all(row.is_polynomial(*letters) for row in rows):
+        return False
+    if not groebner(rows, *letters, order="grevlex").is_zero_dimensional:
+        return False
+    for point in solve(rows, letters, dict=True):
+        found = {unknown: point.get(unknown) for unknown in unknowns}
+        if None in found.values() or not all(map(_may_be_real, found.values())):
+            continue
+        fits = all(simplify(difference.subs(found)) == 0 for difference in differences)
+        if fits and not any(
+            all(simplify(sol[u] - found[u]) == 0 for u in unknowns) for sol in kept
+        ):
+            return False
+    return True
 
 
 def _hides_a_stretch(difference: Any) -> bool:
