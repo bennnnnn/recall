@@ -21,6 +21,7 @@ _BOXED = re.compile(r"\{(.*)\}", re.DOTALL)
 _MAX_ROWS = 3
 # Past it a system of curves has more solutions than the page's line holds, or none SymPy proves.
 _MAX_DEGREE = 2
+_MAX_OPERATIONS = 40
 
 
 def is_system(draft: str) -> bool:
@@ -95,6 +96,8 @@ def _curves(
     points = [tuple(solution.get(unknown) for unknown in unknowns) for solution in found]
     if not points or any(value is None or value.free_symbols for p in points for value in p):
         return None  # a curve in common, or none found and none ruled out
+    if any(value.count_ops() > _MAX_OPERATIONS for point in points for value in point):
+        return None  # roots of roots: too long to show, and many seconds to check
     real = [point for point in points if all(_is_real(value) for value in point)]
     if not real:
         return CalculatorAnswer("no_real_solution")
