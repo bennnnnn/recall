@@ -27,7 +27,8 @@ _TYPED_FRACTION = re.compile(
     # Not before a name, a decimal, a bracket, a slash, a factorial, a percent or a power;
     # a command other than an operator (\pi) is a name too, and \times, \cdot or \div ends
     # the fraction as a sign would (review, #2687).
-    r"(?![\w.(/!%]|\\%|[ \t]*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])"
+    r"(?![\w.(/!]|(?:[ \t]|\\[,;: ])*\\?%|[ \t]*(?:\^|\*\*)|"
+    r"\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])"
 )
 # A root or a function right before the numerator: "√16/4" is √16 over 4, so the fraction
 # is no number of its own ("Evaluate √16/4 ÷ 2" stays 1/2; review, #2687).

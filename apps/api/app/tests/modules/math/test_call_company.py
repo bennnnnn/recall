@@ -452,6 +452,8 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
         ("x = 17 mod 5", "2"),
         ("$.5+1$", "1.5"),
         ("What is .5+1?", "1.5"),
+        ("Calculate .5+1 using carrying", "1.5"),
+        (".5*2 using long multiplication", "1"),
         ("$3^{2}2$", "18"),
         ("$2^{x}3=12$", "x = 2"),
         ("$1/107$", r"\frac{1}{107}\approx 0.00935"),

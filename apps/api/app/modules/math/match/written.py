@@ -88,8 +88,8 @@ def _strip_written_method_cues(value: str) -> tuple[str, frozenset[str] | None]:
                 continue
             if word_index(stripped[index + len(phrase) :], phrase) != -1:
                 return value, frozenset()
-            stripped = collapse_ws(f"{stripped[:index]} {stripped[index + len(phrase) :]}").strip(
-                " :?.!"
+            stripped = trim_marks(
+                collapse_ws(f"{stripped[:index]} {stripped[index + len(phrase) :]}")
             )
             compatible = allowed if compatible is None else compatible & allowed
     return stripped, compatible

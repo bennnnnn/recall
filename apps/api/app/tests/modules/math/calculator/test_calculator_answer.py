@@ -177,6 +177,9 @@ from app.modules.math.calculator.answer import calculate
         (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
         # A typed fraction with a percent is a ÷ like any other, before one too.
         (r"2/7\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (r"2/7 \%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (r"2/7\,\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (r"e^{x}=2", r"x = \ln 2 \approx 0.6931471806"),
         # Logs beside large numbers, and a power SymPy never returns from.
         (r"\ln(4)\div 10^{-5}", r"= 100000 \ln 4 \approx 138629.4361"),
         (r"\frac{\ln(1000)}{\ln(10)}+500", "= 503"),
