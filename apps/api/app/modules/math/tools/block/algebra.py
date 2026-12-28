@@ -94,18 +94,26 @@ _EXPLICIT_COMPLEX_ROOT_CUE = re.compile(
     r"\b(?:complex|imaginary)\b|\\mathbb\{C\}|\u2102",
     re.IGNORECASE,
 )
+# "do not include complex solutions", "only real ones, not complex"; "if no real solution exists,
+# give the complex ones" and "not only real but complex" ask for them.
+_COMPLEX_LEFT_OUT = re.compile(
+    r"(?:\b(?:no|not|non|never|without|except|exclud\w*|ignor\w*|omit\w*|skip\w*|avoid\w*"
+    r"|discard\w*|reject\w*)|n['\u2019]t)(?:[\s-]+(?!real\b)\w+){0,4}[\s-]+(?:complex|imaginary)\b"
+    r"|(?<!not )\bonly\s+(?:the\s+)?real\b|\breal\s+(?:\w+\s+)?only\b",
+    re.IGNORECASE,
+)
 _ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
 
 
 def names_complex_numbers(text: str) -> bool:
-    """ "complex solutions", "in \\mathbb{C}": a system's answers need not be real."""
-    return _EXPLICIT_COMPLEX_ROOT_CUE.search(text) is not None
+    """ "complex solutions", "in \\mathbb{C}": the answers need not be real."""
+    return bool(_EXPLICIT_COMPLEX_ROOT_CUE.search(text) and not _COMPLEX_LEFT_OUT.search(text))
 
 
 def wants_complex_roots(text: str) -> bool:
     """An explicit domain takes priority over a request for all roots."""
     return bool(
-        _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+        names_complex_numbers(text)
         or (_ALL_ROOTS_CUE.search(text) and not _REAL_DOMAIN_CUE.search(text))
     )
 

@@ -5,6 +5,7 @@ Such a reading is not answered: the model works the whole question instead."""
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 
 from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
@@ -132,5 +133,6 @@ _NAMED = re.compile(r"\\[A-Za-z]+|" + "|".join((*sorted(MATH_FUNCTION_NAMES, key
 def _characters(maths: str) -> Counter[str]:
     """Each letter and digit but a function's name: ``x:y=2:3`` was read as ``y=2``, and the pair
     solved with the rest of the row gone."""
-    named = _GREEK.sub(r"\1", maths)
+    # ``x²`` is read as ``x**2``.
+    named = _GREEK.sub(r"\1", unicodedata.normalize("NFKC", maths))
     return Counter(character for character in _NAMED.sub(" ", named) if character.isalnum())
