@@ -299,9 +299,8 @@ function tapAdvancesPair(
 ): number | null {
   const pair = pairAtCaret(text, caret, findPairs);
   if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
-  // In a box of the first one's own (`√▯`), or after a sign (`3+`), the key types.
-  const inFirst = innermostSlot(text, caret)?.open === pair.first.open;
-  return inFirst && endsOnValue(text, caret) ? pair.second.close : null;
+  // With no value typed yet, in an empty `√▯` or after a sign (`3+`), the key types.
+  return endsOnValue(text, caret) ? pair.second.close : null;
 }
 
 /** Second tap on a two-box key (□/□, ⁿ√, logₙ, ∫□, ∑, ∏, nCr): first box → empty second box. */

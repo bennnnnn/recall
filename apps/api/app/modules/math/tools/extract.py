@@ -266,10 +266,18 @@ def _bracket_of_maths(text: str, at: int) -> bool:
     return False
 
 
+# ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
+_CONGRUENCE = re.compile(
+    r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))[ \t]*(?:=|\u2261|\\equiv)"
+)
+
+
 def _more_than_the_remainder(text: str, intent: MathIntent) -> bool:
     """``$5(1\\bmod 3)$`` was answered 1: a formula that comes to another number than its mod."""
     if intent.numtheory_op != "mod" or intent.numtheory_a is None or not intent.numtheory_b:
         return False
+    if _CONGRUENCE.search(text):
+        return True
     from app.modules.math.calculator.reader import read_expression
 
     power = intent.numtheory_exponent

@@ -34,7 +34,7 @@ it.each([
   ["frac minus 3 frac 4", "$\\frac{-3}{4‸}$"],
   ["frac pi 4", "$\\frac{\\pi }{4‸}$"],
   ["frac 3 frac 4", "$\\frac{3}{4‸}$"],
-  // In a box inside the first one, or after a sign, the key types.
+  // With no value typed yet, in an empty box or after a sign, the key types.
   ["frac cbrt frac 7", "$\\frac{\\sqrt[3]{\\frac{7‸}{}}}{}$"],
   ["frac 3 plus frac 1", "$\\frac{3+\\frac{1‸}{}}{}$"],
   // A bar inside a box is that box's own.
