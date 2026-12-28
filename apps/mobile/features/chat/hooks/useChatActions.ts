@@ -1,19 +1,13 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { IconName } from "@/ui/icons/names";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
-import { api, type Message } from "@/lib/api";
-import { patchCachedChatMessage } from "@/features/chat/model/messageCache";
+import { type Message } from "@/lib/api";
 import { useChatManagementActions } from "@/features/chat/hooks/useChatManagementActions";
 import { useChatShareMenu } from "@/features/chat/hooks/useChatShareMenu";
 import { useMessageFeedback } from "@/features/chat/hooks/useMessageFeedback";
-import { emailDraftPlace } from "@/features/drafts/model/emailCompose";
-import type { EmailDraft } from "@/lib/richBlocks";
-import { isServerId } from "@/lib/serverId";
-import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { useLatestRef } from "@/lib/latestRef";
+import { useSaveEmailDraft } from "@/features/chat/hooks/useSaveEmailDraft";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import type { Translate } from "@/lib/i18n/translate";
 
@@ -48,11 +42,6 @@ export function useChatActions({
   editThread,
   t,
 }: Options) {
-  const feedback = useActionFeedbackOptional();
-  const messagesRef = useLatestRef(messages);
-  const emailSavesRef = useRef(new Map<string, Promise<boolean>>());
-  /** Each edited reply as the server last saved it: the thread shows it a render later. */
-  const savedRepliesRef = useRef(new Map<string, string>());
   const [menuVisible, setMenuVisible] = useState(false);
   const [actionBanner, setActionBanner] = useState<ChatActionBanner | null>(null);
 
@@ -69,46 +58,7 @@ export function useChatActions({
 
   const handleFeedback = useMessageFeedback({ token, chatId, editThread, t });
 
-  const handleSaveEmailDraft = useCallback(
-    (messageId: string, draft: EmailDraft, was: string): Promise<boolean> => {
-      if (!token || !chatId || !isServerId(messageId)) return Promise.resolve(false);
-      const message = messagesRef.current.find((m) => m.id === messageId);
-      if (message?.role !== "assistant") return Promise.resolve(false);
-      // The card owns its unsaved fields. Never infer success from a React
-      // state updater (which can run later or twice), or cache an unsaved edit.
-      // Serialize writes so a slow earlier request cannot win on the server.
-      const key = `${chatId}:${messageId}`;
-      const pending = emailSavesRef.current.get(key) ?? Promise.resolve(true);
-      const saving = pending.then(async () => {
-        const place = emailDraftPlace(savedRepliesRef.current.get(key) ?? message.content, was);
-        try {
-          if (place < 0) throw new Error("no such draft in the reply");
-        const updated = await api.updateMessageEmail(token, chatId, messageId, {
-          place,
-          to: draft.to,
-          subject: draft.subject,
-          body: draft.body,
-        });
-        savedRepliesRef.current.set(key, updated.content);
-        editThread(
-          (prev) => prev.map((mm) => (mm.id === messageId ? { ...mm, content: updated.content } : mm)),
-          "email_draft_saved",
-        );
-        void patchCachedChatMessage(chatId, messageId, { content: updated.content });
-        return true;
-      } catch {
-        reportRecoverableError(feedback, t("chat.email_card_save_failed"));
-        return false;
-      }
-      });
-      emailSavesRef.current.set(key, saving);
-      void saving.then(() => {
-        if (emailSavesRef.current.get(key) === saving) emailSavesRef.current.delete(key);
-      });
-      return saving;
-    },
-    [token, chatId, editThread, feedback, t, messagesRef],
-  );
+  const handleSaveEmailDraft = useSaveEmailDraft({ token, chatId, messages, editThread, t });
 
   const { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportPdfFromMenu } =
     useChatShareMenu({ token, chatId, chatTitle, messages, closeMenu, showActionBanner, dismissActionBanner, t });

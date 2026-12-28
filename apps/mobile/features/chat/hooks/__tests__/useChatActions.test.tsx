@@ -303,6 +303,27 @@ describe("useChatActions email draft", () => {
     expect(state[0].content).toBe("Second saved");
   });
 
+  it("saves a card's last edit after the next chat's messages took its place, to its own draft", async () => {
+    const two = `${EMAIL_CONTENT}\`\`\`email\nSubject: No\n\nSorry\n\`\`\`\n`;
+    const reply = { id: EMAIL_MESSAGE_ID, role: "assistant", content: two } as Message;
+    (api.updateMessageEmail as jest.Mock).mockReset().mockResolvedValue(reply);
+    function SwitchProbe({ messages, chatId }: { messages: Message[]; chatId: string }) {
+      const result = useChatActions({
+        token: "tok", chatId, chatTitle: "Draft", messages, pinned: false, setPinned: jest.fn(),
+        archived: false, setArchived: jest.fn(), setChatTitle: jest.fn(), editThread: jest.fn(), t: (key) => key,
+      });
+      useLayoutEffect(() => { actions = result; });
+      return <Text>switch</Text>;
+    }
+    const ui = await render(<SwitchProbe messages={[reply]} chatId="chat-1" />);
+    const save = actions.handleSaveEmailDraft;
+    await ui.rerender(<SwitchProbe messages={[]} chatId="chat-2" />);
+    expect(await save(EMAIL_MESSAGE_ID, { subject: "No", body: "Sorry, Sam" }, "Subject: No\n\nSorry")).toBe(true);
+    expect(api.updateMessageEmail).toHaveBeenCalledWith("tok", "chat-1", EMAIL_MESSAGE_ID, {
+      place: 1, to: undefined, subject: "No", body: "Sorry, Sam",
+    });
+  });
+
   it("rewrites the stored email fence and PATCHes it", async () => {
     let messagesState: Message[] = [
       {
