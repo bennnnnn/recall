@@ -28,6 +28,8 @@ REMOVED_ALIASES: frozenset[str] = frozenset(
         "glm-5.2",
         "glm-5.3",
         "glm-5.3-flash",
+        "hy4-flash",
+        "qwen-4",
         "gpt-5.5",
         "gpt-6-luna",
         "gpt-6-sol",

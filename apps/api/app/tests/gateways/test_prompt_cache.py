@@ -45,7 +45,7 @@ def test_only_a_model_that_needs_the_mark_gets_it() -> None:
     # The turn's own context and the user turn go as they were, after the mark.
     assert marked[1:] == _PROMPT[1:]
     # A provider that reuses an identical prefix by itself gets the prompt untouched.
-    for alias in ("qwen-4", "smart-chat", "hy4-flash"):
+    for alias in ("everyday-chat", "smart-chat", "everyday-chat"):
         assert with_cache_breakpoint(_PROMPT, model_catalog.get(alias)) is _PROMPT
 
 
@@ -171,7 +171,7 @@ class _OneChunk:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "alias, enabled, marked",
-    [("free-chat", True, True), ("free-chat", False, False), ("qwen-4", True, False)],
+    [("free-chat", True, True), ("free-chat", False, False), ("everyday-chat", True, False)],
 )
 async def test_the_stream_sends_the_mark_for_its_route(
     alias: str, enabled: bool, marked: bool
@@ -257,7 +257,7 @@ _TOKENS = {"prompt_tokens": 5000, "completion_tokens": 40, "total_tokens": 5040}
         ),
         ("free-chat", False, _TOKENS, False, {}),
         (
-            "qwen-4",
+            "everyday-chat",
             True,
             {**_TOKENS, "prompt_tokens_details": {"cached_tokens": 4096}},
             False,
@@ -494,7 +494,7 @@ def test_a_reads_fixed_instructions_are_marked_for_a_model_that_needs_the_mark()
         {"type": "text", "text": _READ[0]["content"], "cache_control": EPHEMERAL}
     ]
     assert marked[1:] == _READ[1:]
-    for alias in ("qwen-4", "smart-chat", "hy4-flash"):
+    for alias in ("everyday-chat", "smart-chat", "everyday-chat"):
         assert with_instructions_breakpoint(_READ, model_catalog.get(alias)) is _READ
     assert (
         with_instructions_breakpoint(_READ, model_catalog.get("free-chat"), enabled=False) is _READ

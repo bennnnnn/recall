@@ -34,8 +34,8 @@ compare_script = _load("battery_compare")
 
 def _case(**overrides: Any) -> dict[str, Any]:
     case: dict[str, Any] = {
-        "route": "model qwen-4",
-        "model": "qwen-4",
+        "route": "model everyday-chat",
+        "model": "everyday-chat",
         "misses": [],
         "error": None,
         "first_token_s": 0.8,
@@ -63,10 +63,10 @@ def test_identical_runs_have_no_regression() -> None:
         (_case(error="HTTP 500: boom"), "hi: now errors (HTTP 500: boom)"),
         (_case(misses=["did not search"]), "hi: now misses did not search"),
         (
-            _case(route="searched (3 sources); model qwen-4"),
-            "hi: routing 'model qwen-4' -> 'searched (3 sources); model qwen-4'",
+            _case(route="searched (3 sources); model everyday-chat"),
+            "hi: routing 'model everyday-chat' -> 'searched (3 sources); model everyday-chat'",
         ),
-        (_case(model="hy4-flash"), "hi: model qwen-4 -> hy4-flash"),
+        (_case(model="everyday-chat"), "hi: model everyday-chat -> everyday-chat"),
         (_case(first_token_s=4.0), "hi: first token 0.8s -> 4.0s"),
     ],
 )
@@ -106,7 +106,7 @@ def test_cases_in_only_one_run_are_noted() -> None:
 def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     base, new, bad = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "c.json"
     base.write_text(json.dumps(_run(hi=_case())))
-    new.write_text(json.dumps(_run(hi=_case(model="hy4-flash"))))
+    new.write_text(json.dumps(_run(hi=_case(model="everyday-chat"))))
     bad.write_text("[]")
     assert compare_script.main([str(base), str(base)]) == 0
     assert compare_script.main([str(base), str(new)]) == 1
@@ -119,7 +119,7 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     case = next(c for c in CASES if c.id == "tone-plain")
     turn = battery.Turn(
         reply="Water helps your kidneys.",
-        model="qwen-4",
+        model="everyday-chat",
         first_token_s=0.81234,
         total_s=2.5,
         input_tokens=1_000,
@@ -127,7 +127,7 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     )
     record = battery.run_record([(case, turn)], model="auto", sha="abc1234", api="http://x")
     row = record["cases"]["tone-plain"]
-    assert row["model"] == "qwen-4"
+    assert row["model"] == "everyday-chat"
     assert row["first_token_s"] == 0.81
     assert row["reply_chars"] == len(turn.reply)
     assert row["catalog_cost_usd"] == pytest.approx((1_000 * 0.06 + 200 * 0.36) / 1_000_000)

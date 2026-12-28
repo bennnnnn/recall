@@ -45,11 +45,11 @@ def _read(samples: list[Any]) -> list[tuple[str, bool, float]]:
 def test_a_failed_model_is_blamed_and_the_model_that_answered_is_not() -> None:
     attempts = [
         StreamAttempt("smart-chat", failed=True, elapsed_ms=8000),
-        StreamAttempt("hy4-flash", first_delta_ms=650),
+        StreamAttempt("everyday-chat", first_delta_ms=650),
     ]
-    samples = health_samples(attempts, _end(model="hy4-flash"))
+    samples = health_samples(attempts, _end(model="everyday-chat"))
     # Latency is how fast the provider started, not how long the reply ran.
-    assert _read(samples) == [("smart-chat", False, 8000), ("hy4-flash", True, 650)]
+    assert _read(samples) == [("smart-chat", False, 8000), ("everyday-chat", True, 650)]
 
 
 def test_a_model_that_fails_partway_is_a_failure() -> None:
@@ -60,16 +60,16 @@ def test_a_model_that_fails_partway_is_a_failure() -> None:
 def test_a_request_the_provider_refused_leaves_no_sample() -> None:
     attempts = [
         StreamAttempt("smart-chat", failed=True, cause="request", elapsed_ms=300),
-        StreamAttempt("hy4-flash", failed=True, cause="cap", elapsed_ms=8000),
+        StreamAttempt("everyday-chat", failed=True, cause="cap", elapsed_ms=8000),
         StreamAttempt("free-chat", first_delta_ms=500),
     ]
     samples = health_samples(attempts, _end())
-    assert _read(samples) == [("hy4-flash", False, 8000), ("free-chat", True, 500)]
+    assert _read(samples) == [("everyday-chat", False, 8000), ("free-chat", True, 500)]
 
 
 def test_a_failed_tries_cause_goes_into_its_sample() -> None:
     attempts = [
-        StreamAttempt("qwen-4", failed=True, cause="rate_limit", elapsed_ms=400),
+        StreamAttempt("everyday-chat", failed=True, cause="rate_limit", elapsed_ms=400),
         StreamAttempt("free-chat", first_delta_ms=700),
     ]
     samples = health_samples(attempts, _end())
@@ -78,11 +78,11 @@ def test_a_failed_tries_cause_goes_into_its_sample() -> None:
 
 def test_a_stop_leaves_no_sample_for_the_model_it_cut_short() -> None:
     attempts = [
-        StreamAttempt("qwen-4", failed=True, elapsed_ms=3000),
+        StreamAttempt("everyday-chat", failed=True, elapsed_ms=3000),
         StreamAttempt("free-chat"),
     ]
     samples = health_samples(attempts, _end(stopped=True, answered=False))
-    assert _read(samples) == [("qwen-4", False, 3000)]
+    assert _read(samples) == [("everyday-chat", False, 3000)]
 
 
 @pytest.mark.parametrize(
@@ -155,10 +155,10 @@ async def test_the_turn_records_every_model_it_tried(stream_offline_io: None) ->
         kwargs["attempts"].extend(
             [
                 StreamAttempt("smart-chat", failed=True, elapsed_ms=8000),
-                StreamAttempt("hy4-flash", first_delta_ms=700),
+                StreamAttempt("everyday-chat", first_delta_ms=700),
             ]
         )
-        kwargs["stream_meta"]["model_alias"] = "hy4-flash"
+        kwargs["stream_meta"]["model_alias"] = "everyday-chat"
         yield "answer"
 
     record = await _run(fake_stream)
@@ -167,7 +167,7 @@ async def test_the_turn_records_every_model_it_tried(stream_offline_io: None) ->
     samples = record.await_args.args[1]
     assert [(s.alias, s.success) for s in samples] == [
         ("smart-chat", False),
-        ("hy4-flash", True),
+        ("everyday-chat", True),
     ]
 
 
@@ -311,7 +311,7 @@ def _model(alias: str) -> str:
 async def test_a_turn_routed_elsewhere_leaves_the_probe(stream_offline_io: None) -> None:
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     await _open_since_cool_down(redis, "smart-chat")
-    asked = await _live_turn(redis, "free-chat", ["hy4-flash"], {"smart-chat"})
+    asked = await _live_turn(redis, "free-chat", ["everyday-chat"], {"smart-chat"})
     assert asked == [_model("free-chat")]
     # The recovering model's one try is still there for a turn that tries it.
     assert await model_health.claim_probe(redis, _LIVE, "smart-chat") is True
@@ -325,7 +325,7 @@ async def test_the_turn_that_tries_a_recovering_model_claims_its_probe(
     await _open_since_cool_down(redis, "smart-chat")
     claim = AsyncMock(wraps=model_health.claim_probe)
     with patch.object(model_health, "claim_probe", claim):
-        asked = await _live_turn(redis, "smart-chat", ["hy4-flash"], {"smart-chat"})
+        asked = await _live_turn(redis, "smart-chat", ["everyday-chat"], {"smart-chat"})
     assert asked == [_model("smart-chat")]
     claim.assert_awaited_once()
     # It answered: closed for every turn, and its probe let go.
@@ -337,10 +337,10 @@ async def test_a_turn_passes_by_a_model_another_turn_is_trying(stream_offline_io
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     await _open_since_cool_down(redis, "smart-chat")
     assert await model_health.claim_probe(redis, _LIVE, "smart-chat")
-    asked = await _live_turn(redis, "smart-chat", ["hy4-flash"], {"smart-chat"})
-    assert asked == [_model("hy4-flash")]
+    asked = await _live_turn(redis, "smart-chat", ["everyday-chat"], {"smart-chat"})
+    assert asked == [_model("everyday-chat")]
     # Untried, so no sample: it stays half-open for the probe in flight.
-    found = await model_health.read_breakers(redis, _LIVE, ["smart-chat", "hy4-flash"])
+    found = await model_health.read_breakers(redis, _LIVE, ["smart-chat", "everyday-chat"])
     assert found == Breakers(half_open=frozenset({"smart-chat"}))
 
 
@@ -348,7 +348,7 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
     from app.modules.chat.turn_prep import stream_context_from_bundle
     from app.tests.modules.chat.chat_test_support import prompt_bundle
 
-    bundle = prompt_bundle(half_open_models=frozenset({"smart-chat", "hy4-flash"}))
+    bundle = prompt_bundle(half_open_models=frozenset({"smart-chat", "everyday-chat"}))
     common: dict[str, Any] = {
         "user_id": uuid4(),
         "chat_id": uuid4(),
@@ -360,11 +360,11 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
     }
     routed = stream_context_from_bundle(bundle, **common)
     named = stream_context_from_bundle(bundle, **common, model_named=True)
-    assert routed.probe_models == {"smart-chat", "hy4-flash"}
+    assert routed.probe_models == {"smart-chat", "everyday-chat"}
     # A backup is still the turn's choice: it claims its probe when reached.
-    assert named.probe_models == {"hy4-flash"}
+    assert named.probe_models == {"everyday-chat"}
     # The named model claims no probe, yet still answers a STEM reply on its usual hosts.
-    assert named.half_open_models == routed.half_open_models == {"smart-chat", "hy4-flash"}
+    assert named.half_open_models == routed.half_open_models == {"smart-chat", "everyday-chat"}
 
 
 @pytest.mark.parametrize("cause", ["timeout", "server", "request"])
@@ -406,13 +406,13 @@ async def test_a_failed_stem_pool_rests_for_this_reply_and_later_turns() -> None
     failed.end(failed=True, cause="timeout")
     health.attempts.append(failed)
     assert await gate("smart-chat") is False  # this reply's next call
-    assert await gate("qwen-4") is True  # another model's pool did not fail
+    assert await gate("everyday-chat") is True  # another model's pool did not fail
     await gate.rest("smart-chat")
     ttl = await redis.ttl("stem_hosts:resting:smart-chat")
     assert 0 < ttl <= STEM_HOSTS_REST_SECONDS
     later = stem_hosts_gate(redis, ReplyHealth())
     assert await later("smart-chat") is False  # a later turn
-    assert await later("qwen-4") is True
+    assert await later("everyday-chat") is True
 
 
 @pytest.mark.asyncio
@@ -432,7 +432,7 @@ async def test_a_model_whose_breaker_is_not_closed_answers_on_its_usual_hosts(
     redis = fakeredis.aioredis.FakeRedis()
     gate = stem_hosts_gate(redis, ReplyHealth(), frozenset(half_open | cooling))
     assert await gate("smart-chat") is False
-    assert await gate("qwen-4") is True
+    assert await gate("everyday-chat") is True
 
 
 @pytest.mark.asyncio
@@ -465,7 +465,7 @@ async def test_a_redis_that_fails_is_asked_once_a_model_for_the_reply() -> None:
     assert await gate("smart-chat") is True
     assert await gate("smart-chat") is True  # the reply's next call reads nothing
     assert redis.exists.await_count == 1
-    assert await gate("qwen-4") is True  # another model is still read
+    assert await gate("everyday-chat") is True  # another model is still read
     assert redis.exists.await_count == 2
 
 

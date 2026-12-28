@@ -155,7 +155,7 @@ async def test_inactive_or_absent_current_image_has_no_database_or_storage_work(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("prior", ["hy4-flash", ROUTING.regenerate_everyday])
+@pytest.mark.parametrize("prior", ["everyday-chat", ROUTING.regenerate_everyday])
 @pytest.mark.parametrize("with_image", [True, False])
 async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(with_image, prior):
     owner, chat_id, uid = uuid4(), uuid4(), uuid4()
@@ -225,7 +225,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
         },
         # A model that does not think: a photo moves it to the photo lane. One that thinks
         # and reads photos (Claude Haiku 5.5) keeps the turn (``plan.image_turn_model``).
-        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "hy4-flash"},
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "everyday-chat"},
         quota={"daily_limit_for_user": lambda *_args: 10000},
     )
     lookup = AsyncMock(return_value=[_row(uid)])
@@ -258,7 +258,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
     assert result == ["Regenerated answer"]
     ctx = captured["ctx"]
     request = captured["request"]
-    assert ctx.model == request.model == ("vision-chat" if with_image else "hy4-flash")
+    assert ctx.model == request.model == ("vision-chat" if with_image else "everyday-chat")
     assert request.has_image_attachment is with_image
     assert request.omit_message_ids == {previous.id}
     assert resource.reserve.await_args.kwargs["vision_extra"] == vision_reserve_tokens(

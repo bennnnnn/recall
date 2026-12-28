@@ -87,8 +87,8 @@ RESISTORS = (
     "Find the equivalent resistance of 10 ohm and 20 ohm in series, then that combination in "
     "parallel with 30 ohm"
 )
-_POOL = ["free-chat", "smart-chat", "hy4-flash", "qwen-4"]
-_FREE_POOL = ["hy4-flash", "qwen-4", "free-chat"]
+_POOL = ["free-chat", "smart-chat", "everyday-chat", "everyday-chat"]
+_FREE_POOL = ["everyday-chat", "everyday-chat", "free-chat"]
 _FREE_MATHS = (ROUTING.math_free, "free-chat")
 _PAID_MATHS = (ROUTING.math, "free-chat")
 
@@ -120,7 +120,7 @@ def _turn(content: str, read: TurnDecision | None, **fields: Any) -> StreamConte
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan="pro")
     ctx.auto_routed, ctx.thinking = True, "off"
-    ctx.fallback_models = ["smart-chat", "qwen-4"]
+    ctx.fallback_models = ["smart-chat", "everyday-chat"]
     ctx.live_read = _done(read)  # type: ignore[assignment]
     for name, value in fields.items():
         setattr(ctx, name, value)
@@ -210,7 +210,7 @@ def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
     """With DeepSeek and Claude Haiku 5.5 both switched off, a paid STEM turn goes to the
     strongest model left, not to Free's Qwen lane."""
     pool = [alias for alias in _POOL if alias not in _PAID_MATHS]
-    assert decided_lane("maths", "none", pool, math_lane=_PAID_MATHS) == "hy4-flash"
+    assert decided_lane("maths", "none", pool, math_lane=_PAID_MATHS) == "everyday-chat"
 
 
 @pytest.mark.asyncio
@@ -244,7 +244,7 @@ async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() 
     """Review of #2998: the rules sent "debug this crash" to DeepSeek and the read moved it to
     the everyday lane; when HY4 Flash fails, Claude Haiku 5.5 answers, not DeepSeek."""
     ctx = _turn("debug this crash", _read("code", False), model="smart-chat")
-    ctx.fallback_models = ["qwen-4", "free-chat"]
+    ctx.fallback_models = ["everyday-chat", "free-chat"]
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.everyday
     assert ctx.fallback_models[:2] == [ROUTING.everyday_backup, "smart-chat"]
@@ -252,10 +252,10 @@ async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() 
 
 @pytest.mark.asyncio
 async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
-    ctx = _turn(RESISTORS, _read("physics", False), model="hy4-flash")
+    ctx = _turn(RESISTORS, _read("physics", False), model="everyday-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.math
-    assert ctx.fallback_models == ["free-chat", "hy4-flash", "qwen-4"]
+    assert ctx.fallback_models == ["free-chat", "everyday-chat", "everyday-chat"]
 
 
 def test_a_lane_never_goes_to_a_model_whose_breaker_is_open() -> None:
@@ -281,7 +281,7 @@ async def test_a_recovering_model_is_tried_again_by_the_read_s_lane(
     it again and the chat stayed on the fallback for 7 to 17 turns."""
     ctx = _turn("She is my gf", _read("everyday", False), cooling_models=cooling)
     ctx.probe_models = frozenset({"free-chat"})
-    ctx.fallback_models = ["qwen-4", "smart-chat"]
+    ctx.fallback_models = ["everyday-chat", "smart-chat"]
     await decide_from_the_read(ctx, _STRONG)
     assert ctx.model == model
 
@@ -306,7 +306,7 @@ async def test_a_hard_everyday_question_moves_to_the_strong_lane_and_thinks_deep
     await decide_from_the_read(ctx, _SETTINGS)
     assert (ctx.model, ctx.thinking) == ("smart-chat", "deep")
     # The lane it left is the first backup.
-    assert ctx.fallback_models == ["free-chat", "qwen-4"]
+    assert ctx.fallback_models == ["free-chat", "everyday-chat"]
 
 
 _TWENTY_PARTS = "A probe orbits a Kerr black hole.\n" + "\n".join(

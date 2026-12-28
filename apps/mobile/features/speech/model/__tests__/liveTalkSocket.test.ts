@@ -41,7 +41,7 @@ function connect(overrides: Partial<Parameters<typeof connectLiveTalk>[0]> = {})
     token: "tok",
     clientTimezone: "Europe/London",
     language: "am",
-    model: "hy4-flash",
+    model: "everyday-chat",
     onFrame: (frame) => frames.push(frame),
     onDropped,
     createSocket: (url) => new FakeSocket(url) as unknown as WebSocket,
@@ -59,7 +59,7 @@ describe("liveTalkSocket", () => {
     expect(socket.url).toContain("wss://api.test/ws/live-talk/chat-1");
     socket.open();
     expect(socket.sent[0]).toEqual({
-      type: "auth", token: "tok", client_timezone: "Europe/London", language: "am", model: "hy4-flash",
+      type: "auth", token: "tok", client_timezone: "Europe/London", language: "am", model: "everyday-chat",
     });
     socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
     await expect(pending).resolves.toMatchObject({ ready: { remaining_seconds: 600 } });

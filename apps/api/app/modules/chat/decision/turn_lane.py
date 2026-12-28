@@ -87,8 +87,7 @@ def move_the_lane(
     spoken = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
     moved = ".language" if spoken != lane else ""
     if moved:
-        # The everyday lane's first reply never thinks (HY4 Flash sends none); moved for its
-        # language it stays so (review 2 of #3044).
+        # Moved for its language, the reply stays as quick as the everyday lane's.
         ctx.thinking = "off"
     lane = spoken
     note_route(f"{note}{moved}")

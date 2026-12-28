@@ -36,9 +36,9 @@ def _reading(question: str, setup: dict[str, Any]) -> FormalAnswer:
 
 
 def _ctx(*args: Any, **fields: Any) -> StreamContext:
-    """A turn whose reply a Free maths model wrote (qwen-4): the first reader is smart-chat's
+    """A turn whose reply a Free maths model wrote (everyday-chat): the first reader is smart-chat's
     company and the second free-chat's, a third (``formal.readers``)."""
-    return _turn_ctx(*args, **{"model": "qwen-4", **fields})
+    return _turn_ctx(*args, **{"model": "everyday-chat", **fields})
 
 
 def _readers(

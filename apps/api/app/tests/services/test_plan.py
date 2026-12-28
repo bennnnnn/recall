@@ -231,11 +231,11 @@ def test_the_stronger_everyday_switch_still_routes_pro_to_it() -> None:
 def test_with_no_hy4_the_everyday_lanes_backup_answers_not_the_cheapest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Review of #2998: with no hy4-flash in the pool, the everyday lane fell to the cheapest
+    """Review of #2998: with no everyday-chat in the pool, the everyday lane fell to the cheapest
     fast model (Qwen3.7 Flash); it goes to the lane's own backup."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     user = _plan("pro")
-    _only(monkeypatch, "qwen-4", "free-chat", "smart-chat")
+    _only(monkeypatch, "everyday-chat", "free-chat", "smart-chat")
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == (ROUTING.everyday_backup)
 
@@ -244,7 +244,7 @@ def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() 
     """A Qwen3.7 Flash reply from before 2026-11-20 (or a fallback) is an everyday reply."""
     settings = _STRONG
     resolved = model_choice.resolve_regenerate_model(
-        _plan("pro"), None, _EVERYDAY, "qwen-4", settings
+        _plan("pro"), None, _EVERYDAY, "everyday-chat", settings
     )
     assert resolved == ROUTING.everyday_strong
 
@@ -298,7 +298,7 @@ def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_gone(
     Qwen3.7."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     user = _plan("pro")
-    _only(monkeypatch, "qwen-4", "free-chat")
+    _only(monkeypatch, "everyday-chat", "free-chat")
     assert model_choice.resolve_user_model(user, "solve x^2 - 5x + 6 = 0", settings) == "free-chat"
 
 

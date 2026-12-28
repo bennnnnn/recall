@@ -208,7 +208,9 @@ async def _apply_the_read(
     subject, effort = routed_by(ctx, settings, read)
     ctx.routed_subject = subject
     effort = fast_effort(subject, effort, fast=settings.spoken_turn)
-    ctx.thinking = _level(ctx, read, subject, effort)
+    level = _level(ctx, read, subject, effort)
+    # Live talk is heard: an ordinary turn there goes without even light thinking.
+    ctx.thinking = "off" if settings.spoken_turn and level == "light" else level
     parts = "parts." if subject != read.subject else ""
     _follow_the_lane(ctx, settings, subject, effort, note=f"read.{parts}{subject}.{effort}")
     pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off

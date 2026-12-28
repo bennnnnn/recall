@@ -102,8 +102,9 @@ def first_reply_cap(
     if not has_next or shape.has_image:
         return None
     route = model_catalog.get(alias)
-    if route.tier == "fast" and thinking_value(route, thinking) in NO_THOUGHT:
-        # Auto's everyday lane: no thinking, first text in about a second.
+    quick = thinking == "light" or thinking_value(route, thinking) in NO_THOUGHT
+    if route.tier == "fast" and quick:
+        # Auto's everyday lane: light thinking or none, first sign of life in about a second.
         seconds = settings.chat_stream_first_text_timeout_seconds
     elif model_catalog.is_reasoning_alias(alias):
         # A paid reasoning lane: its first text, or the reasoning ahead of it.

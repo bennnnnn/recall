@@ -149,7 +149,7 @@ async def test_a_failed_tool_selector_is_retried_once_on_the_next():
     out, invoke = await _select(complete)
     assert [call.kwargs["model_alias"] for call in complete.await_args_list] == [
         "free-chat",
-        "qwen-4",
+        "everyday-chat",
     ]
     invoke.assert_awaited_once()
     assert rounds._tool_selection_unavailable_message() not in out

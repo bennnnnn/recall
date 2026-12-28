@@ -36,14 +36,14 @@ _PROBLEM = "Four runners ran 100 m in 12, 13, 14 and 15 s. Find each runner's sp
 
 
 def _row(role: str, content: str) -> SimpleNamespace:
-    return SimpleNamespace(id=uuid4(), role=role, content=content, model="hy4-flash")
+    return SimpleNamespace(id=uuid4(), role=role, content=content, model="everyday-chat")
 
 
 def _turn(recent: list[Any]) -> RegenerateTurn:
     return RegenerateTurn(
         user=MagicMock(),
         chat=MagicMock(),
-        model="hy4-flash",
+        model="everyday-chat",
         content=_PROBLEM,
         prior_count=len(recent),
         turn_mode=MagicMock(),
@@ -181,11 +181,11 @@ async def test_a_regenerate_carries_the_model_health_its_load_read() -> None:
     load read the half-open models but never handed them on, and its context never named
     the cooling ones. The reply's gate gets both, as a new turn's does."""
     window = [_row("user", _PROBLEM), _row("assistant", "Speeds: 8.33 m/s …")]
-    health = Breakers(cooling=frozenset({"hy4-flash"}), half_open=frozenset({"smart-chat"}))
+    health = Breakers(cooling=frozenset({"everyday-chat"}), half_open=frozenset({"smart-chat"}))
     turn = await _regenerate(window, health)
     assert turn["request"].half_open_models == {"smart-chat"}
     assert turn["ctx"].half_open_models == {"smart-chat"}
-    assert turn["ctx"].cooling_models == {"hy4-flash"}
+    assert turn["ctx"].cooling_models == {"everyday-chat"}
 
 
 @pytest.mark.asyncio
@@ -216,7 +216,7 @@ async def test_a_regenerate_an_intercept_answers_stops_the_read() -> None:
             "list_recent": AsyncMock(return_value=window),
             "count_for_chat": AsyncMock(return_value=len(window)),
         },
-        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "hy4-flash"},
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "everyday-chat"},
     )
     entry = "app.modules.chat.transport.stream_entry"
     intercepts = "app.modules.chat.turn_intercepts"

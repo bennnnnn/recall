@@ -10,10 +10,10 @@ def test_selectable_models_count():
     models = model_catalog.selectable_models()
     ids = {m.id for m in models}
     # Four chat models: three on the free plan, DeepSeek paid.
-    assert ids == {"hy4-flash", "qwen-4", "free-chat", "smart-chat"}
+    assert ids == {"everyday-chat", "everyday-chat", "free-chat", "smart-chat"}
     assert {m.id for m in models if m.plan_access == "free"} == {
-        "hy4-flash",
-        "qwen-4",
+        "everyday-chat",
+        "everyday-chat",
         "free-chat",
     }
     # GPT-6 Luna, GLM 5.3 Flash and Qwen3.8 Flash left the catalog (the owner's call,
@@ -23,12 +23,12 @@ def test_selectable_models_count():
     assert model_catalog.get("smart-chat").thinking_off == "none"
     assert model_catalog.get("smart-chat").thinking_on == "low"
     assert model_catalog.is_reasoning_alias("smart-chat") is True
-    qwen = model_catalog.get("qwen-4")
+    qwen = model_catalog.get("everyday-chat")
     assert qwen.tier == "fast"
     assert qwen.plan_access == "free"
     assert qwen.model == "openrouter/qwen/qwen4-35b-a3b"
     assert qwen.thinking_off == "off"
-    assert model_catalog.auto_fast_alias() == "hy4-flash"
+    assert model_catalog.auto_fast_alias() == "everyday-chat"
     # Recall is not a coding assistant: the coding and frontier models are gone.
     for removed in ("gpt-6-sol", "kimi-k3", "qwen-3.8-max", "minimax-m3", "glm-5.3", "llama-70b"):
         assert removed not in ids
@@ -38,8 +38,8 @@ def test_selectable_models_count():
 @pytest.mark.parametrize(
     "alias, slug, input_price, output_price, tier, plan",
     [
-        ("qwen-4", "qwen/qwen4-35b-a3b", 0.06, 0.36, "fast", "free"),
-        ("hy4-flash", "tencent/hy4-flash", 0.035, 0.1405, "fast", "free"),
+        ("everyday-chat", "qwen/qwen4-35b-a3b", 0.06, 0.36, "fast", "free"),
+        ("everyday-chat", "tencent/everyday-chat", 0.035, 0.1405, "fast", "free"),
         ("smart-chat", "deepseek/deepseek-v4.1-flash-1017", 0.15, 0.60, "smart", "pro"),
         ("free-chat", "anthropic/claude-haiku-5.5", 0.10, 0.50, "fast", "free"),
     ],
@@ -101,9 +101,9 @@ def test_estimate_cost_usd_unknown_or_unpriced():
 @pytest.mark.parametrize(
     "alias, same_model_as",
     [
-        ("title-model", "qwen-4"),
-        ("memory-model", "qwen-4"),
-        ("vision-chat", "qwen-4"),
+        ("title-model", "everyday-chat"),
+        ("memory-model", "everyday-chat"),
+        ("vision-chat", "everyday-chat"),
         ("fallback-memory-model", "free-chat"),
         ("fallback-vision-model", "free-chat"),
     ],
@@ -254,12 +254,12 @@ def test_every_chat_model_fits_the_prompt_budget_and_a_full_reply() -> None:
 
 def test_capability_flags_are_honest_about_what_is_known() -> None:
     # The photo readers the catalog already relies on.
-    for alias in ("qwen-4", "vision-chat", "free-chat", "fallback-vision-model"):
+    for alias in ("everyday-chat", "vision-chat", "free-chat", "fallback-vision-model"):
         assert model_catalog.reads_images(alias), alias
     # Text-only models.
     assert not model_catalog.reads_images("smart-chat")
     # It reads photos, but none was measured: photo turns stay on vision-chat (2026-11-20).
-    assert not model_catalog.reads_images("hy4-flash")
+    assert not model_catalog.reads_images("everyday-chat")
     assert not model_catalog.reads_images("no-such-model")
     # The background JSON jobs call these with response_format json_object.
     for alias in ("memory-model", "title-model", "fallback-memory-model", "free-chat"):

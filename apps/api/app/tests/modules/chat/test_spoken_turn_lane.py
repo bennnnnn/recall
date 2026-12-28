@@ -45,7 +45,7 @@ def _turn(content: str, read: TurnDecision | None, *, thinking: str = "off") -> 
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan="pro")
     ctx.auto_routed, ctx.thinking = True, thinking
-    ctx.fallback_models = ["smart-chat", "qwen-4"]
+    ctx.fallback_models = ["smart-chat", "everyday-chat"]
     future: asyncio.Future[Any] = asyncio.get_event_loop().create_future()
     future.set_result(read)
     ctx.live_read = future  # type: ignore[assignment]

@@ -37,7 +37,7 @@ def _stand_in(**fields: object) -> Any:
 
 def _generated_cat() -> list[SimpleNamespace]:
     return [
-        SimpleNamespace(role="user", content="draw me a cat", model="qwen-4"),
+        SimpleNamespace(role="user", content="draw me a cat", model="everyday-chat"),
         SimpleNamespace(
             role="assistant", content=f"[Image: /attachments/{uuid4()}/file]", model=None
         ),
@@ -85,7 +85,7 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
         (None, "vision-chat"),
         ("auto", "vision-chat"),
         ("free-chat", "free-chat"),
-        ("qwen-4", "qwen-4"),
+        ("everyday-chat", "everyday-chat"),
         ("smart-chat", "vision-chat"),
     ],
 )
@@ -145,7 +145,7 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
     user = _pro_user()
     bundle = prompt_bundle(
         prompt_messages=[{"role": "user", "content": "and the colour?"}],
-        fallback_models=["hy4-flash"],
+        fallback_models=["everyday-chat"],
     )
     processed = _attachments()
     processed.user = user

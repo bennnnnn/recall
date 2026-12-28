@@ -20,7 +20,9 @@ SUPPORTED: dict[str, frozenset[str]] = {
     # Only a disable is sent (thinking off at every level), as for Qwen3.7 Flash before it.
     "qwen/qwen4-35b-a3b": frozenset(),
     # Probed 2026-11-20: each answered, none through max (low and high thought alike).
-    "tencent/hy4-flash": frozenset({"max", "xhigh", "high", "medium", "low", "minimal", "none"}),
+    "tencent/everyday-chat": frozenset(
+        {"max", "xhigh", "high", "medium", "low", "minimal", "none"}
+    ),
 }
 
 _SETTINGS = Settings(mock_llm_enabled=True, openrouter_api_key="")
@@ -59,7 +61,7 @@ def test_qwen_never_thinks_on_any_level() -> None:
     # Its thinking took 500-1500 tokens and 11 s to first text in live calls.
     # HY4 Flash too (2026-11-20): at low effort three live hard turns thought past their
     # budget without a word.
-    for alias in ("qwen-4", "hy4-flash", "title-model", "memory-model", "vision-chat"):
+    for alias in ("everyday-chat", "everyday-chat", "title-model", "memory-model", "vision-chat"):
         model = model_catalog.get(alias)
         for level in ("off", "hard", "escalate"):
             body = reasoning_body(model, level)

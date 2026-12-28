@@ -8,10 +8,10 @@ independent of the reply, and a tie-break as independent of both, only between c
   (``physics_setup_second``) when the setup lane's company wrote the reply. A green check
   on a card needs the reading's company to differ from the reply's (``chat.formal_turn``).
 - ``tiebreak_reader``: for a worked card the first reading contests (``chat.formal_tiebreak``),
-  the first of the two reader lanes whose company is neither the reply's nor the first
-  reader's. With none (a smart-chat reply, read first by free-chat: the lanes hold only
-  those two companies), there is no tie-break, and the reply stands, unchecked: a model's
-  second reading of its own reading is no settlement (review of #3129).
+  the first of the three reader lanes whose company is neither the reply's nor the first
+  reader's (``physics_setup_third`` for a DeepSeek reply read first by Claude Haiku). With
+  none there is no tie-break, and the reply stands, unchecked: a model's second reading of
+  its own reading is no settlement (review of #3129).
 """
 
 from __future__ import annotations
@@ -20,13 +20,13 @@ from app.models.model_catalog import company
 from app.models.routing_lanes import ROUTING
 
 
-def _readers() -> tuple[str, str]:
-    return ROUTING.physics_setup, ROUTING.physics_setup_second
+def _readers() -> tuple[str, str, str]:
+    return ROUTING.physics_setup, ROUTING.physics_setup_second, ROUTING.physics_setup_third
 
 
 def first_reader(reply: str | None) -> str:
     """The model that writes the question down beside the reply ``reply`` writes."""
-    first, second = _readers()
+    first, second, _ = _readers()
     replied = company(reply)
     if replied is not None and company(first) == replied and company(second) != replied:
         return second

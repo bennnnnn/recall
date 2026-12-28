@@ -59,6 +59,8 @@ class ChatModel:
     # level a model does not list is never sent (asserted in tests).
     # Ordinary question: as little thinking as the model allows.
     thinking_off: str | None = None
+    # Ordinary question on a model quick enough to think a little first; None: as thinking_off.
+    thinking_light: str | None = None
     # A genuinely hard question: the cheapest level that still thinks.
     thinking_on: str | None = None
     # The user said the answer was wrong, or regenerated it: one level up.
@@ -77,6 +79,9 @@ class ChatModel:
     # (``provider_call.STEM_HOSTS``), not the fastest: its words come as soon, the whole answer
     # slower, at a fraction of the price (owner, 2026-12-19: "stem slow and chat fast").
     stem_hosts_by_price: bool = False
+    # The most a call pays, USD per 1M tokens (input, output): the fastest host under it, for
+    # every call. The fastest host of all asked eight times the usual price (2026-12-28).
+    host_price_cap: tuple[float, float] | None = None
     # A voice model (Listen): the languages it reads well, as ISO 639-1 codes; empty when it
     # reads any. Listen gives a text to the first model of its lane that speaks its language.
     speaks_languages: frozenset[str] = frozenset()
@@ -98,6 +103,7 @@ def _or(
     selectable: bool = True,
     quota_multiplier: float = 1.0,
     thinking_off: str | None = None,
+    thinking_light: str | None = None,
     thinking_on: str | None = None,
     thinking_escalate: str | None = None,
     supports_vision: bool = False,
@@ -106,6 +112,7 @@ def _or(
     context_tokens: int = 0,
     cache_breakpoints: bool = False,
     stem_hosts_by_price: bool = False,
+    host_price_cap: tuple[float, float] | None = None,
 ) -> ChatModel:
     """OpenRouter-backed catalog entry (``openrouter_slug`` = OpenRouter model id)."""
     return ChatModel(
@@ -123,6 +130,7 @@ def _or(
         selectable=selectable,
         quota_multiplier=quota_multiplier,
         thinking_off=thinking_off,
+        thinking_light=thinking_light,
         thinking_on=thinking_on,
         thinking_escalate=thinking_escalate,
         supports_vision=supports_vision,
@@ -131,6 +139,7 @@ def _or(
         context_tokens=context_tokens,
         cache_breakpoints=cache_breakpoints,
         stem_hosts_by_price=stem_hosts_by_price,
+        host_price_cap=host_price_cap,
     )
 
 
@@ -146,9 +155,13 @@ class _Caps(TypedDict):
     context_tokens: int
 
 
-# Qwen4 35B A3B: of its hosts that keep no data (``openrouter_privacy``), the smallest serves
-# 262,144 tokens.
-_QWEN4 = _Caps(supports_vision=True, supports_tools=True, json_mode=True, context_tokens=262_144)
+# DeepSeek V4.1 Flash 1214 (chat, homework, photos) and 1017 (background jobs).
+_DEEPSEEK = _Caps(
+    supports_vision=True, supports_tools=True, json_mode=True, context_tokens=1_000_000
+)
+_DEEPSEEK_1017 = _Caps(
+    supports_vision=False, supports_tools=True, json_mode=True, context_tokens=128_000
+)
 _HAIKU = _Caps(supports_vision=True, supports_tools=True, json_mode=True, context_tokens=200_000)
 
 
@@ -164,108 +177,83 @@ CATALOG: tuple[ChatModel, ...] = (
         tier="fast",
         plan_access="free",
         thinking_off="none",
+        thinking_light="low",
         thinking_on="low",
         thinking_escalate="medium",
         cache_breakpoints=True,
         **_HAIKU,
     ),
+    # The one model of chat and homework (owner, 2026-12-28), under two names: this one is the
+    # hard and STEM lane of a plan with every model. Measured that day on Raylem's own prompt
+    # with light thinking: first word 0.9-1.3 s, about $0.28 per 1,000 replies (Claude Haiku
+    # 5.5 $1.14, HY4 Flash $0.24), 45 of 45 homework questions right. With no thinking it said
+    # "walk" to a car wash on 6 of 10 tries; with light thinking, never.
     _or(
         id="smart-chat",
         label="DeepSeek V4.1 Flash",
-        model="deepseek/deepseek-v4.1-flash-1017",
+        model="deepseek/deepseek-v4.1-flash-1214",
         provider="deepseek",
-        input_price_per_m=0.15,
-        output_price_per_m=0.60,
+        input_price_per_m=0.075,
+        output_price_per_m=0.30,
         description="Strong reasoning for hard questions and code.",
         tier="smart",
         quota_multiplier=3.5,
         thinking_off="none",
+        thinking_light="low",
         thinking_on="low",
         thinking_escalate="high",
-        # Text in, text out: DeepSeek's chat models take no images.
-        supports_tools=True,
-        json_mode=True,
-        context_tokens=128_000,
-        # 60 hosts on OpenRouter, $0.05 to $1.20 per 1M input. Measured 2026-12-19 on three
-        # long worked answers: the fastest (latency sort) 1-3 s whole, $0.002-0.005; the
-        # cheapest at fp8 or better 8-12 s, $0.0003-0.0008, its first word as soon (0.4 s).
-        # A held worked reply, shown only once it ends, takes the fastest (owner, 2026-12-20;
-        # ``turn_lane.stem_reply``, docs/PRODUCTION.md).
+        # A STEM reply goes to the cheapest host at fp8 or better, its first word as soon; a held
+        # worked reply, shown only once it ends, to the fastest under the cap (owner,
+        # 2026-12-20; ``turn_lane.stem_reply``, docs/PRODUCTION.md).
         stem_hosts_by_price=True,
+        host_price_cap=(0.11, 0.45),
+        **_DEEPSEEK,
     ),
-    # The everyday lane on Free (``ROUTING.everyday``). Measured 2026-11-20 against
-    # Qwen3.7 Flash and GLM 5.3 Flash on 54 battery prompts judged blind: 6.6 of 10 with no
-    # reasoning (Qwen3.7 Flash 5.3, GLM 5.3 Flash 6.5), every STEM corpus answer right, memory
-    # recall 100%, and it called web_search on all 16 live-fact questions and none of 8 others;
-    # about 1.4x Qwen3.7 Flash's cost a reply. Its first word comes later (1.2 s p50 against
-    # 0.6 s). It sends no reasoning at any level, as Qwen3.7 Flash did: with low effort it
-    # wrote better replies but waited 11 s at p90, and on the live battery three hard turns
-    # thought past their budget without a word. "Try again" on a hard or STEM question moves
-    # to the plan's thinking model (Claude Haiku 5.5 on Free, DeepSeek on Pro when this model
-    # answered there: ``thinking.escalation_model``); on an everyday one, to Claude Haiku 5.5
-    # with thinking off (owner, 2026-12-14: ``ROUTING.regenerate_everyday``).
-    # Photos are left to vision-chat: unmeasured on real photos.
+    # The same model as every plan's everyday lane, and Free's maths lane.
     _or(
-        id="hy4-flash",
-        label="HY4 Flash",
-        model="tencent/hy4-flash",
-        provider="tencent",
-        input_price_per_m=0.035,
-        output_price_per_m=0.1405,
-        description="Fast, well-written everyday answers.",
+        id="everyday-chat",
+        label="DeepSeek V4.1 Flash",
+        model="deepseek/deepseek-v4.1-flash-1214",
+        provider="deepseek",
+        input_price_per_m=0.075,
+        output_price_per_m=0.30,
+        description="Fast, well-reasoned everyday answers; reads photos too.",
         tier="fast",
         plan_access="free",
-        thinking_off="off",
-        thinking_on="off",
-        thinking_escalate="off",
-        supports_tools=True,
-        json_mode=True,
-        # One provider (Tencent) serves it, at 1,048,576 tokens.
-        context_tokens=1_048_576,
-    ),
-    # Free's maths lane (``ROUTING.math_free``): it reads photos and sends no reasoning at any
-    # level; Claude Haiku 5.5 is that lane's backup. Qwen4 35B A3B took Qwen3.7 Flash's place
-    # in every job (owner, 2026-12-10): on 458 physics questions 81% right alone against 79%,
-    # first word 1.0 s against 1.9 s, photos read alike and faster, memory alike. Its hosts
-    # that keep no data charge about $0.06 / $0.36 (Makora), twice Qwen3.7's input.
-    _or(
-        id="qwen-4",
-        label="Qwen4",
-        model="qwen/qwen4-35b-a3b",
-        provider="qwen",
-        input_price_per_m=0.06,
-        output_price_per_m=0.36,
-        description="Fast everyday answers; reads photos too.",
-        tier="fast",
-        plan_access="free",
-        thinking_off="off",
-        thinking_on="off",
-        thinking_escalate="off",
-        **_QWEN4,
+        thinking_off="none",
+        thinking_light="low",
+        thinking_on="low",
+        thinking_escalate="high",
+        stem_hosts_by_price=True,
+        host_price_cap=(0.11, 0.45),
+        **_DEEPSEEK,
     ),
     # Internal aliases — not user-selectable. Priced like the selectable entry
     # on the same model: the gateway adds their calls to the global spend.
     _or(
         id="title-model",
         label="Title",
-        model="qwen/qwen4-35b-a3b",
-        provider="qwen",
-        input_price_per_m=0.06,
-        output_price_per_m=0.36,
+        model="deepseek/deepseek-v4.1-flash-1017",
+        provider="deepseek",
+        input_price_per_m=0.10,
+        output_price_per_m=0.30,
         selectable=False,
-        thinking_off="off",
-        **_QWEN4,
+        thinking_off="none",
+        # The turn waits on its quick read of the message, which runs here too: the fastest host
+        # (0.4 s), where the default route took up to 3.7 s (2026-12-28).
+        host_price_cap=(0.16, 0.65),
+        **_DEEPSEEK_1017,
     ),
     _or(
         id="memory-model",
         label="Memory",
-        model="qwen/qwen4-35b-a3b",
-        provider="qwen",
-        input_price_per_m=0.06,
-        output_price_per_m=0.36,
+        model="deepseek/deepseek-v4.1-flash-1017",
+        provider="deepseek",
+        input_price_per_m=0.10,
+        output_price_per_m=0.30,
         selectable=False,
-        thinking_off="off",
-        **_QWEN4,
+        thinking_off="none",
+        **_DEEPSEEK_1017,
     ),
     # Fallback for background LLM jobs (memory extraction, titles,
     # summaries). If the primary memory-model provider is down or slow, retry
@@ -282,6 +270,20 @@ CATALOG: tuple[ChatModel, ...] = (
         thinking_off="none",
         cache_breakpoints=True,
         **_HAIKU,
+    ),
+    # The tie-break between two readings of a worked card (``ROUTING.physics_setup_third``):
+    # Qwen4, of neither the reply's company nor the first reader's.
+    _or(
+        id="tiebreak-model",
+        label="Tie-break",
+        model="qwen/qwen4-35b-a3b",
+        provider="qwen",
+        input_price_per_m=0.06,
+        output_price_per_m=0.36,
+        selectable=False,
+        thinking_off="off",
+        json_mode=True,
+        context_tokens=262_144,
     ),
     # Perplexity's Decider: closed questions answered with probabilities, no text
     # (``gateways.decider_gateway``). The turn's read: it beat the Qwen read on every field of
@@ -305,18 +307,21 @@ CATALOG: tuple[ChatModel, ...] = (
         output_price_per_m=0.0,
         selectable=False,
     ),
-    # Qwen4 reads photos (Qwen3.7 Flash before 2026-12-10, at about a twentieth of Gemini
-    # 3.5 Flash-Lite's output price); Claude Haiku 5.5 below is the backup.
+    # The chat model reads photos itself; Claude Haiku 5.5 below is the backup.
     _or(
         id="vision-chat",
         label="Vision",
-        model="qwen/qwen4-35b-a3b",
-        provider="qwen",
-        input_price_per_m=0.06,
-        output_price_per_m=0.36,
+        model="deepseek/deepseek-v4.1-flash-1214",
+        provider="deepseek",
+        input_price_per_m=0.075,
+        output_price_per_m=0.30,
         selectable=False,
-        thinking_off="off",
-        **_QWEN4,
+        thinking_off="none",
+        thinking_light="low",
+        thinking_on="low",
+        thinking_escalate="high",
+        host_price_cap=(0.11, 0.45),
+        **_DEEPSEEK,
     ),
     # Second photo reader for when vision-chat's provider fails: another company. It
     # can carry a photo turn's chat reply then, so it is priced and capable as free-chat,

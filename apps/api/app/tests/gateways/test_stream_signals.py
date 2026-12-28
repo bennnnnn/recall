@@ -83,7 +83,7 @@ def test_without_a_hold_nothing_is_a_held_thought() -> None:
     "alias, thinking, has_next, cap",
     [
         # Auto's everyday lane: no thinking, first text in about a second.
-        ("qwen-4", "off", True, 3.0),
+        ("everyday-chat", "off", True, 3.0),
         ("free-chat", False, True, 3.0),
         # A fast model asked to think gets no cap: it may think silently.
         ("free-chat", "hard", True, None),
@@ -92,7 +92,7 @@ def test_without_a_hold_nothing_is_a_held_thought() -> None:
         # The photo lane reads an image first; it is not the everyday lane.
         ("vision-chat", "off", True, None),
         # The last model in the chain is never capped.
-        ("qwen-4", "off", False, None),
+        ("everyday-chat", "off", False, None),
         ("smart-chat", "hard", False, None),
     ],
 )
@@ -114,15 +114,15 @@ def test_a_request_with_an_image_is_not_capped() -> None:
     ]
     shape = prompt_shape(messages)
     assert shape == PromptShape(chars=len("what is this?"), has_image=True)
-    assert first_reply_cap(_SETTINGS, "qwen-4", "off", has_next=True, prompt=shape) is None
+    assert first_reply_cap(_SETTINGS, "everyday-chat", "off", has_next=True, prompt=shape) is None
 
 
 def test_a_long_prompt_gets_a_longer_cap() -> None:
     ordinary = prompt_shape([{"role": "system", "content": "x" * 24_000}])
     long = prompt_shape([{"role": "system", "content": "x" * 24_000}, {"content": "y" * 80_000}])
-    assert first_reply_cap(_SETTINGS, "qwen-4", "off", has_next=True, prompt=ordinary) == 3
+    assert first_reply_cap(_SETTINGS, "everyday-chat", "off", has_next=True, prompt=ordinary) == 3
     # A second more for each 40k characters past an ordinary prompt.
-    assert first_reply_cap(_SETTINGS, "qwen-4", "off", has_next=True, prompt=long) == 5
+    assert first_reply_cap(_SETTINGS, "everyday-chat", "off", has_next=True, prompt=long) == 5
 
 
 def _fast_caps(**overrides: Any) -> Settings:
@@ -188,7 +188,7 @@ async def test_a_silent_everyday_model_gives_way_after_the_first_text_cap() -> N
     silent = FakeStream([])  # opens, then never sends a chunk
     fake = _chain(silent, _ready(chunk(content="Hello there, friend.")))
     started = time.monotonic()
-    reply = await _reply("qwen-4", ["free-chat"], fake, _fast_caps())
+    reply = await _reply("everyday-chat", ["free-chat"], fake, _fast_caps())
     assert reply == "free-chat: Hello there, friend."
     # The idle timeout is 30 s: the cap moved on in a fraction of a second.
     assert time.monotonic() - started < 2.0
@@ -209,7 +209,9 @@ async def test_a_slow_opening_counts_against_the_first_text_cap() -> None:
 
     started = time.monotonic()
     settings = _fast_caps(chat_stream_connect_timeout_seconds=15)
-    reply = await _reply("qwen-4", ["free-chat"], AsyncMock(side_effect=acompletion), settings)
+    reply = await _reply(
+        "everyday-chat", ["free-chat"], AsyncMock(side_effect=acompletion), settings
+    )
     assert reply == "free-chat: Hello there, friend."
     assert time.monotonic() - started < 2.0
 
@@ -395,17 +397,17 @@ async def test_no_cap_fires_after_text_has_been_sent() -> None:
         provider.finish.set()
 
     finisher = asyncio.create_task(finish_later())
-    reply = await _reply("qwen-4", ["free-chat"], fake, _fast_caps())
+    reply = await _reply("everyday-chat", ["free-chat"], fake, _fast_caps())
     await finisher
-    assert reply == "qwen-4: Hello there, friend. "
+    assert reply == "everyday-chat: Hello there, friend. "
 
 
 @pytest.mark.asyncio
 async def test_the_last_model_in_the_chain_is_not_capped() -> None:
     provider = FakeStream([chunk(content="Late, but here.")], delay=0.4)
     provider.finish.set()
-    reply = await _reply("qwen-4", [], _chain(provider), _fast_caps())
-    assert reply == "qwen-4: Late, but here."
+    reply = await _reply("everyday-chat", [], _chain(provider), _fast_caps())
+    assert reply == "everyday-chat: Late, but here."
 
 
 # ── a recovering model's probe ─────────────────────────────────────────────────
@@ -417,18 +419,18 @@ async def test_a_model_another_turn_is_trying_is_passed_by_untried() -> None:
 
     async def may_try(alias: str) -> bool:
         asked.append(alias)
-        return alias != "qwen-4"
+        return alias != "everyday-chat"
 
     attempts: list[StreamAttempt] = []
     fake = _chain(_ready(chunk(content="Hello there, friend.")))
     reply = await _reply(
-        "qwen-4", ["free-chat"], fake, _fast_caps(), attempts=attempts, may_try=may_try
+        "everyday-chat", ["free-chat"], fake, _fast_caps(), attempts=attempts, may_try=may_try
     )
     assert reply == "free-chat: Hello there, friend."
     assert fake.await_count == 1
     assert [a.alias for a in attempts] == ["free-chat"]
     # The last model is tried whatever the gate says, so it is not asked.
-    assert asked == ["qwen-4"]
+    assert asked == ["everyday-chat"]
 
 
 @pytest.mark.asyncio
@@ -437,8 +439,8 @@ async def test_the_last_model_is_tried_whatever_the_probe_says() -> None:
         return False
 
     fake = _chain(_ready(chunk(content="Hello there, friend.")))
-    reply = await _reply("qwen-4", [], fake, _fast_caps(), may_try=may_try)
-    assert reply == "qwen-4: Hello there, friend."
+    reply = await _reply("everyday-chat", [], fake, _fast_caps(), may_try=may_try)
+    assert reply == "everyday-chat: Hello there, friend."
 
 
 # ── what each model tried did ──────────────────────────────────────────────────
@@ -453,7 +455,7 @@ async def test_each_model_tried_is_recorded_with_its_outcome() -> None:
             token
             async for token in litellm_gateway.stream_chat_completion(
                 settings=_fast_caps(),
-                model_alias="qwen-4",
+                model_alias="everyday-chat",
                 messages=[{"role": "user", "content": "hi"}],
                 max_tokens=50,
                 fallback_aliases=["free-chat"],
@@ -463,7 +465,7 @@ async def test_each_model_tried_is_recorded_with_its_outcome() -> None:
         ]
     assert "".join(tokens) == "Hello there, friend."
     assert [(a.alias, a.failed) for a in attempts] == [
-        ("qwen-4", True),
+        ("everyday-chat", True),
         ("free-chat", False),
     ]
     # The silent model never started; the one that answered did, quickly.
@@ -479,7 +481,7 @@ async def test_a_reply_that_fails_partway_is_recorded_as_failed() -> None:
         with pytest.raises(litellm_gateway.ModelUnavailableError):
             async for _ in litellm_gateway.stream_chat_completion(
                 settings=_fast_caps(),
-                model_alias="qwen-4",
+                model_alias="everyday-chat",
                 messages=[{"role": "user", "content": "hi"}],
                 max_tokens=50,
                 fallback_aliases=["free-chat"],
@@ -487,7 +489,7 @@ async def test_a_reply_that_fails_partway_is_recorded_as_failed() -> None:
                 attempts=attempts,
             ):
                 pass
-    assert [(a.alias, a.failed) for a in attempts] == [("qwen-4", True)]
+    assert [(a.alias, a.failed) for a in attempts] == [("everyday-chat", True)]
 
 
 class _ProviderError(Exception):
@@ -527,7 +529,7 @@ async def _attempts_for(*providers: Any, settings: Settings | None = None) -> li
 
     attempts: list[StreamAttempt] = []
     await _reply(
-        "qwen-4",
+        "everyday-chat",
         ["free-chat"],
         AsyncMock(side_effect=acompletion),
         settings or _fast_caps(),
@@ -607,7 +609,7 @@ async def test_a_think_block_in_the_text_is_thinking() -> None:
 
 @pytest.mark.asyncio
 async def test_a_reply_that_never_thinks_sends_no_thinking() -> None:
-    seen = await _signals("qwen-4", chunk(content="Hello there, friend."))
+    seen = await _signals("everyday-chat", chunk(content="Hello there, friend."))
     assert "THINKING" not in seen
 
 
