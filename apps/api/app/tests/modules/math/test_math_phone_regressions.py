@@ -165,6 +165,7 @@ def test_radical_returns_requested_exact_and_decimal_forms_directly() -> None:
         ("log(0.5)", r"- \log_{10} 2", "-0.30103"),
         ("sqrt(0.5)", r"\frac{\sqrt{2}}{2}", "0.707107"),
         ("0.1+0.2", "0.3", "0.3"),
+        ("0.1+0.2-0.3", "0", "0"),
         ("0.1/0.3", r"\frac{1}{3}", "0.333333"),
         ("(-0.125)^(1/3)", "-0.5", "-0.5"),
     ],
@@ -178,6 +179,22 @@ def test_the_exact_form_of_a_decimal_is_not_its_rounding(
 
     assert block.canonical_answer == exact
     assert reply is not None and f"\\approx {decimal}" in reply
+
+
+@pytest.mark.parametrize(
+    ("written", "value"),
+    [
+        ("0.1+0.2-0.3", "0"),
+        ("2.3-2.2-0.1", "0"),
+        ("1.1*1.1-1.21", "0"),
+        ("0.1/0.3", "0.333333333333333"),
+        ("1.0001^1000", "1.10516539260322"),
+    ],
+)
+def test_decimals_that_cancel_leave_nothing(written: str, value: str) -> None:
+    from app.modules.math.solve.school_ops import evaluate_arithmetic
+
+    assert evaluate_arithmetic(written) == value
 
 
 def test_z_score_uses_all_labeled_values_and_does_not_search_for_meaning() -> None:

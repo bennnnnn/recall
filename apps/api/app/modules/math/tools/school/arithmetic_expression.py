@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import Any
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
@@ -91,10 +90,10 @@ def _exact_decimal_block(
     intent: MathIntent, expr: str, answer: str, lines: list[str]
 ) -> VerifiedMathBlock | None:
     """The exact value and its decimal to six figures; declines an expression with a letter."""
-    from sympy import Float, latex, simplify
+    from sympy import Float, latex
 
     from app.modules.math import solve as math_solve
-    from app.modules.math.solve.real_reading import read_written
+    from app.modules.math.solve.exact_decimals import exact_value, whole_decimal
 
     parsed = math_solve.parse_expression(expr, [intent.variable])
     if isinstance(parsed, tuple) or parsed.free_symbols:
@@ -105,9 +104,9 @@ def _exact_decimal_block(
     # "0.5*pi" is π/2, "0.1/0.3" is 1/3 and "log(0.5)" is -ln 2/ln 10, never their twelve
     # figures: each decimal is a fraction before anything is worked out, and an odd root of a
     # negative one is still read over the real numbers.
-    exact = simplify(read_written(_decimals_as_fractions(written)).doit())
-    if written.atoms(Float) and not _terminates(exact):
-        answer = latex(exact)
+    exact = exact_value(written)
+    if written.atoms(Float):
+        answer = whole_decimal(exact) or latex(exact)
     decimal = str(exact.evalf(6))
     if re.fullmatch(r"-?\d+\.\d*", decimal):
         decimal = decimal.rstrip("0").rstrip(".")
@@ -125,25 +124,6 @@ def _exact_decimal_block(
         canonical_answer=block.canonical_answer,
         direct_reply=direct,
     )
-
-
-def _decimals_as_fractions(written: Any) -> Any:
-    """Each decimal in the expression as its fraction, with nothing worked out."""
-    from sympy import Float, Rational, evaluate
-
-    with evaluate(False):
-        return written.xreplace({value: Rational(str(value)) for value in written.atoms(Float)})
-
-
-def _terminates(value: Any) -> bool:
-    """A number a decimal writes in full: 1/8 is 0.125, 1/3 is not."""
-    if not value.is_Rational:
-        return False
-    rest = int(value.q)
-    for prime in (2, 5):
-        while rest and rest % prime == 0:
-            rest //= prime
-    return rest == 1
 
 
 def _factorial_block(expr: str, answer: str, lines: list[str]) -> VerifiedMathBlock | None:
