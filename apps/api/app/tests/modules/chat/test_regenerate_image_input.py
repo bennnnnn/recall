@@ -258,7 +258,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
     assert result == ["Regenerated answer"]
     ctx = captured["ctx"]
     request = captured["request"]
-    assert ctx.model == request.model == ("vision-chat" if with_image else "everyday-chat")
+    assert ctx.model == request.model == "everyday-chat"
     assert request.has_image_attachment is with_image
     assert request.omit_message_ids == {previous.id}
     assert resource.reserve.await_args.kwargs["vision_extra"] == vision_reserve_tokens(

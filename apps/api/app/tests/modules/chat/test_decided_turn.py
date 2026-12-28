@@ -173,12 +173,12 @@ def test_the_lane_comes_from_the_catalogs_table(subject: str, effort: Any, lane:
 
 def test_a_plan_without_the_strong_models_gets_its_pools_best() -> None:
     """Free's pool has no smart model: its STEM questions go to its own maths lane,
-    hard ones too; its hard everyday questions to Claude
-    Haiku 5.5 (the strongest it has), its everyday ones to its everyday model."""
+    hard ones too; its hard everyday questions to the strong lane's model, which it has under
+    its everyday name."""
     stem: list[tuple[str, Effort]] = [("maths", "low"), ("physics", "none"), ("chemistry", "high")]
     for subject, effort in stem:
         assert decided_lane(subject, effort, _FREE_POOL, math_lane=_FREE_MATHS) == ROUTING.math_free
-    assert decided_lane("everyday", "high", _FREE_POOL) == "free-chat"
+    assert decided_lane("everyday", "high", _FREE_POOL) == ROUTING.everyday
     assert decided_lane("everyday", "none", _FREE_POOL) == ROUTING.everyday
 
 
@@ -216,6 +216,19 @@ async def test_an_amharic_everyday_turn_the_read_decided_goes_to_haiku() -> None
     # The trace says why (review of #3044), and it stays as quick as the lane it left (review 2).
     assert (trace.route or "").endswith(".language")
     assert ctx.thinking == "off"
+
+
+@pytest.mark.asyncio
+async def test_an_amharic_school_question_keeps_free_s_maths_lane() -> None:
+    """Free's maths lane is its everyday one: a physics question is not moved for its language."""
+    ctx = _turn(
+        "የ 2 kg ኳስ በ 3 m/s ይጓዛል። ጉልበቱ ስንት ነው?", _read("physics", False), model=ROUTING.everyday
+    )
+    assert ctx.user is not None
+    ctx.user.plan = "free"
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.model == ROUTING.math_free
+    assert ctx.thinking == "light"
 
 
 @pytest.mark.asyncio

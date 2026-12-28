@@ -379,9 +379,8 @@ def test_resolve_alias(alias: str, content: str, expected: str) -> None:
 
 
 def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
-    """Free pool has no smart/max model. Auto used to throw away the
-    escalation signal and pick the cheapest fast alias. Pick the strongest
-    remaining model instead (every Free model is fast: the dearest, Claude Haiku 5.5)."""
+    """Free pool has no smart/max alias: a hard question runs on the strong lane's own model,
+    which Free has under its everyday name; without it, on the strongest left."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     pool = plan_service.free_pool(settings)
     resolved = resolve_alias_in_pool("auto", "prove p = np", pool, settings)
@@ -389,8 +388,9 @@ def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
     assert model_catalog.tier_rank(model_catalog.get(resolved)) == max(
         model_catalog.tier_rank(model_catalog.get(mid)) for mid in pool
     )
-    assert resolved == "free-chat"
-    assert resolved != plan.pick_cheapest_from_pool(pool)
+    assert resolved == "everyday-chat"
+    left = [alias for alias in pool if alias != "everyday-chat"]
+    assert resolve_alias_in_pool("auto", "prove p = np", left, settings) == "free-chat"
 
 
 def test_pick_smart_from_pool_prefers_strongest_not_cheapest(

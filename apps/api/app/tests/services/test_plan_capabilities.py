@@ -37,13 +37,12 @@ def _blind(monkeypatch: pytest.MonkeyPatch, *aliases: str) -> None:
 
 
 def test_unhealthy_first_choice_is_skipped_for_a_healthy_strong_model() -> None:
-    """R4.10: smart-chat's provider is failing; Auto's hard lane takes the strongest model
-    left, Claude Haiku 5.5."""
+    """R4.10: DeepSeek is failing, under both its names (a breaker is its model's); Auto's
+    hard lane takes the strongest model left, Claude Haiku 5.5."""
     user = _User()
+    failing = frozenset({"smart-chat", "everyday-chat"})
     assert model_choice.resolve_user_model(user, _HARD, _SETTINGS) == "smart-chat"
-    resolved = model_choice.resolve_user_model(
-        user, _HARD, _SETTINGS, unhealthy=frozenset({"smart-chat"})
-    )
+    resolved = model_choice.resolve_user_model(user, _HARD, _SETTINGS, unhealthy=failing)
     assert resolved == "free-chat"
     everyday = model_choice.resolve_user_model(
         user, "hi there", _SETTINGS, unhealthy=frozenset({"everyday-chat"})
@@ -121,7 +120,7 @@ def test_photo_backup_never_repeats_the_primary_model(monkeypatch: pytest.Monkey
         # One that cannot goes to the photo lane.
         ("tiebreak-model", True, "vision-chat"),
         # Pro's lanes read the photo themselves, on the one model they share.
-        ("everyday-chat", False, "smart-chat"),
+        ("everyday-chat", False, "everyday-chat"),
         ("smart-chat", False, "smart-chat"),
         # Already on the photo lane: stays.
         ("vision-chat", False, "vision-chat"),
@@ -138,8 +137,8 @@ def test_image_turn_model(routed: str, explicit: bool, expected: str) -> None:
         # and thinks (review of #2904: it is fast tier, and a tier gate sent it to the photo
         # lane, which does not think).
         ("free-chat", "free-chat"),
-        # Free's everyday and maths lanes: the photo lane, on the same model.
-        ("everyday-chat", "vision-chat"),
+        # Free's everyday and maths lanes read the photo themselves, never moved to Haiku.
+        ("everyday-chat", "everyday-chat"),
     ],
 )
 def test_a_free_photo_turn_on_a_thinking_lane_keeps_a_model_that_thinks(

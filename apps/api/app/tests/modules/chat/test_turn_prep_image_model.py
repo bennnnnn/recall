@@ -82,8 +82,8 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
     "alias, expected",
     [
         # Pro's own lane reads the photo.
-        (None, "smart-chat"),
-        ("auto", "smart-chat"),
+        (None, "everyday-chat"),
+        ("auto", "everyday-chat"),
         ("free-chat", "free-chat"),
         ("everyday-chat", "everyday-chat"),
         ("smart-chat", "smart-chat"),

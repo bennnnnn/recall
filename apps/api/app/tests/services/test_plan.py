@@ -473,6 +473,7 @@ def test_amharic_stays_put_when_haiku_is_off_or_failing() -> None:
     assert off == fast
     failing = model_choice.everyday_for_language(fast, _AMHARIC, [fast, haiku], frozenset({haiku}))
     assert failing == fast
-    # A hard or maths lane is never moved, Free's thinking-free maths lane included.
-    for lane in ("smart-chat", ROUTING.math_free):
-        assert model_choice.everyday_for_language(lane, _AMHARIC, [haiku, lane]) == lane
+    # A hard or maths lane is never moved.
+    assert model_choice.everyday_for_language("smart-chat", _AMHARIC, [haiku, "smart-chat"]) == (
+        "smart-chat"
+    )
