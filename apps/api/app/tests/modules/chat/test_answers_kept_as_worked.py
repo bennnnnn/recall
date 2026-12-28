@@ -6,7 +6,6 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.worked.chain_cards import held_to_chains
 from app.modules.chat.worked.worked_answers import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter
 from app.modules.chat.worked.working_pass import checked_working
@@ -94,14 +93,17 @@ def test_the_nearest_unit_rounds_the_cards_in_that_unit(unit: str, value: str, p
 
 
 def test_a_value_worked_from_rounded_ones_is_no_slip() -> None:
-    working = (
-        "**Substitution**  \n"
-        "$P = 0.97725 - 0.841345 = 0.135905$  \n"
-        "$n = 20000 \\times 0.135905 = 2718.1$  \n"
-        "$n = 2718.104$  \n"
-        "$n = 2718.10$\n\n**Answer**\n\n```answer\nverified: false\nn = 2718\n```"
+    question = (
+        "Scores of 20,000 students are normal with mean 85 and standard deviation 5. "
+        "How many scored between 90 and 95?"
     )
-    assert "Check this step" not in held_to_chains(working)
+    records = """ask: n | number of students
+step: P = 0.97725 - 0.841345
+step: P = 0.135905
+step: n = 0.135905 \\times 20000
+step: n = 2718.104
+answer: n | 2718 | students"""
+    assert "does not follow" not in _saved(question, records)
 
 
 def test_a_solution_that_stops_at_its_givens_is_asked_for_again() -> None:
