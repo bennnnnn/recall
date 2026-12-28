@@ -64,6 +64,9 @@ def solved_together(
         raise SolveServiceError("A function whose solutions are not all known, or not checked")
     if any(side.free_symbols - set(unknowns) for side in sides):
         _refuse_special_values(pairs, unknowns)
+    if complex_solutions and not all(side.is_polynomial(*unknowns) for side in (*sides, *written)):
+        # ``e^x = 1`` is true at every 2 pi n i, and ``solve()`` gives 0.
+        raise SolveServiceError("Complex solutions are all known of polynomials alone")
     try:
         found = solve([Eq(lhs, rhs) for lhs, rhs in pairs], unknowns, dict=True)
     except Exception as exc:

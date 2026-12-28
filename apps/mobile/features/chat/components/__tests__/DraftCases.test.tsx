@@ -5,6 +5,9 @@ import { DraftCases } from "@/features/chat/components/DraftCases";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { caretStepRight } from "@/lib/math/keyboard/caretStops";
+import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
+import { parseSimpleLatex } from "@/lib/math/latexParse";
+import { layoutMath } from "@/lib/math/layout";
 
 const mockScreen = { width: 320, height: 568, scale: 2, fontScale: 1 };
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -64,6 +67,7 @@ it.each([
   ["123456x+456789y+789123z=123456789", 28, 1],
   // A phone set to large text, where the row's end was out of reach (review of #3284).
   ["123x+456y+789z+123x+456y+789z=1234", 28, 1.5],
+  ["x+y+x+y+x+y+x+y=10", 28, 1],
 ])("fits the row %s on a small phone at size %d, text at %d", async (row, size, fontScale) => {
   mockScreen.fontScale = fontScale;
   await render(
@@ -76,6 +80,6 @@ it.each([
   mockScreen.fontScale = 1;
   const drawn = Number(screen.getByTestId("size").children[0]);
   expect(drawn).toBeLessThanOrEqual(size);
-  expect(drawn * fontScale * 0.64 * row.length).toBeLessThanOrEqual(320 - 72 + 0.01);
+  expect(fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(320 - 72 + 0.01);
   expect(drawn * fontScale).toBeGreaterThanOrEqual(8);
 });
