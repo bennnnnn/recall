@@ -12,23 +12,38 @@ import re
 
 # A refusal is a line or two. A longer reply says why, or helps in part.
 _MOST_CHARS = 400
-# "Can't help with that", in the app's languages, near the start of the reply.
-_OPENING_CHARS = 160
+_THING = r"(?: [^\W\d_]+)?"  # "that topic", "este tema"
+# "I can't help with that", as a whole sentence, in the app's languages. A reason or help in
+# the same sentence ("I can't answer that without the loan amount", "I can't help but laugh")
+# is no refusal.
 _REFUSES = re.compile(
-    r"\b(?:can(?:no|')t|can not|not able to|unable to|won't) (?:help|assist|discuss|answer|talk about)"
-    r"|\bno puedo (?:ayudar|hablar|responder|comentar)"
-    r"|\bne (?:peux|suis) pas (?:en mesure |capable )?(?:de |d')?(?:vous |t'|te )?"
-    r"(?:aider|répondre|parler)"
-    r"|\bnão posso (?:te |lhe )?(?:ajudar|falar|responder|comentar)"
-    r"|\bне могу (?:вам |тебе )?(?:помочь|ответить|обсуждать|говорить)"  # noqa: RUF001 - Russian
-    r"|yardımcı olam|मदद नहीं कर|(?:ልረዳ\w*|መርዳት) አልችልም",  # noqa: RUF001 - Turkish
+    r"(?:[^,،፣]{1,30}[,፣] ?)?(?:"
+    r"(?:but )?i(?:(?: can(?:no|')t| can not| won't)|(?:'m| am) (?:not able|unable) to)"
+    r" (?:help|assist|answer|discuss|talk about)(?: you)?(?: with)? (?:that|this)" + _THING + r"|"
+    r"(?:pero )?no puedo (?:ayudar(?:te|le)?|hablar|responder|comentar)(?: (?:a|de|con|sobre|en))?"
+    r" es[aeot]\w*" + _THING + r"|"
+    r"(?:mais )?je ne (?:peux pas|suis pas (?:en mesure|capable) de) (?:vous |t'|te )?"
+    r"(?:aider|répondre|parler)(?: (?:à|de|sur|avec))? (?:ce|cet|cette|cela|ça)" + _THING + r"|"
+    r"(?:mas )?não posso (?:te |lhe )?(?:ajudar|falar|responder|comentar)(?:-lo)?"
+    r"(?: (?:a|com|sobre|de))? (?:n|d)?(?:iss?t?o|ess[ae]|est[ae])" + _THING + r"|"
+    r"(?:но )?я не могу (?:вам |тебе )?(?:помочь|ответить|обсуждать|говорить)"
+    r"(?: (?:с|на|об?|в))? эт\w+" + _THING + r"|"  # noqa: RUF001 - Russian
+    r"bu [^.,]{1,20} (?:yardımcı olam\w+|(?:yanıt|cevap) veremem)|"  # noqa: RUF001 - Turkish
+    r"[^.,]{0,15}\bइस [^.,]{1,20} मदद नहीं कर सकत\S*(?: हूँ| हूं)?|"
+    r"በዚህ \S+ (?:ልረዳ\S*|መርዳት) አልችልም"
+    r")",
     re.IGNORECASE,
 )
+_SENTENCE = re.compile(r"[^.!?।።\n]+[.!?।።]*")
+# The refusal is said first, or right after "I'm sorry."
+_FIRST_SENTENCES = 2
 
 
 def is_flat_refusal(reply: str) -> bool:
-    """The whole reply refuses the question and gives nothing else."""
+    """The whole reply refuses the question and gives nothing else. One that asks them
+    something is helping."""
     text = reply.strip().replace("’", "'")  # noqa: RUF001 - a curly apostrophe
-    if not text or len(text) > _MOST_CHARS or "```" in text:
+    if not text or len(text) > _MOST_CHARS or "```" in text or "?" in text:
         return False
-    return _REFUSES.search(text[:_OPENING_CHARS]) is not None
+    first = [each.strip(" .!।።") for each in _SENTENCE.findall(text)[:_FIRST_SENTENCES]]
+    return any(_REFUSES.fullmatch(each) for each in first)
