@@ -256,6 +256,11 @@ def test_a_system_true_for_part_of_the_numbers_is_not_answered(rows):
         (("{1.5x+2y=8}", "{x-y=0}"), r"x = \frac{16}{7}, y = \frac{16}{7}", r"= \frac{16}{7}"),
         (("{x+y=20}", "{0.05x+0.1y=1.25}"), "x = 15, y = 5", "= 15"),
         (("{0.5x+y=2.25}", "{x-y=0}"), "x = 1.5, y = 1.5", "= 1.5"),
+        # One value ends as a decimal and one does not, or only the working's do not.
+        (("{x+3y=1}", "{0.3x-1.5y=0.7}"), r"x = 1.5, y = - \frac{1}{6}", "= 1.5"),
+        (("{-x+5y=-1.2}", "{-2x+9y=0.6}"), "x = -13.8, y = -3", "= -13.8"),
+        (("{6x+1.5y=-2.3}", "{-3x-y=6}"), r"x = \frac{67}{15}, y = -19.4", "= -19.4"),
+        (("{0.3x+0.3y=10}", "{3x-y=3}"), r"x = \frac{109}{12}, y = 24.25", "= 24.25"),
     ],
 )
 def test_the_working_ends_on_the_cards_numbers(rows, answer, last):
