@@ -476,28 +476,32 @@ _BOTH_SIDES = re.compile(
     r"(?:-?\s+(?:and|or|&)\s+|,\s*|\s?/\s?)(?:(?:from|on)\s+)?(?:the\s+)?(?:left|right|below|above)\b",
     re.IGNORECASE,
 )
+# "the left-hand limit", "as x approaches 0 from the left": a side and nothing else.
 _SIDE_IN_WORDS = re.compile(
-    r"\bfrom\s+(?:the\s+)?(?P<came>left|right|below|above)\b"
-    r"|\b(?P<hand>left|right)(?:[-\s]?(?:hand(?:ed)?|sided?))?\s+limits?\b"
-    r"|\b(?P<alone>left|right)[-\s]?(?:hand(?:ed)?|sided?)\b"
-    r"|\bone[-\s]sided\b",
+    r"\b(?P<hand>left|right)[-\s]?(?:hand(?:ed)?|sided?)\b(?!\s+sides?\b)|\b(?P<limit>left)\s+limits?\b"
+    r"|(?:\b(?:limits?|approach(?:es|ing)?|coming|pi|infinity|[a-z])|[\d$)}\u03c0\u221e])\s*,?\s*from\s+(?:the\s+)?"
+    r"(?P<came>left|right|below|above)\b",
+    re.IGNORECASE,
+)
+# "Did I get the right limit?", "the function from above", "one-sided": perhaps a side.
+_MAYBE_A_SIDE = re.compile(
+    r"\bright\s+limits?\b|\bfrom\s+(?:the\s+)?(?:left|right|below|above)\b|\bone[-\s]sided\b",
     re.IGNORECASE,
 )
 
 
 def limit_side_in_words(text: str) -> Literal["+", "-", "+-"] | None:
     """The side a limit's words name ("the left-hand limit"), ``+-`` when they name none, and
-    ``None`` when they name both or leave it open ("the one-sided limits")."""
+    ``None`` when they name both, leave it open ("one-sided") or may mean no side at all."""
     if _BOTH_SIDES.search(text):
         return None
     sides: set[Literal["+", "-", "+-"]] = set()
     for named in _SIDE_IN_WORDS.finditer(text):
-        word = (named["came"] or named["hand"] or named["alone"] or "").lower()
-        if word:
-            sides.add("-" if word in ("left", "below") else "+")
-        else:
-            return None  # "one-sided"
-    return next(iter(sides), "+-") if len(sides) < 2 else None
+        word = (named["hand"] or named["limit"] or named["came"]).lower()
+        sides.add("-" if word in ("left", "below") else "+")
+    if not sides:
+        return None if _MAYBE_A_SIDE.search(text) else "+-"
+    return sides.pop() if len(sides) == 1 else None
 
 
 def parse_limit(text: str) -> LimitHit | None:
