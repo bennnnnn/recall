@@ -158,6 +158,15 @@ def test_radical_returns_requested_exact_and_decimal_forms_directly() -> None:
     assert r"\approx 1.44225" in reply
 
 
+def test_the_exact_form_of_a_decimal_times_pi_is_not_its_decimal() -> None:
+    query = "What is 0.5*pi? Give exact form and a decimal approximation."
+    _intent, block = _verified(query)
+    reply = maybe_direct_math_reply(block, query)
+
+    assert block.canonical_answer == r"\frac{\pi}{2}"
+    assert reply is not None and r"\approx 1.5708" in reply
+
+
 def test_z_score_uses_all_labeled_values_and_does_not_search_for_meaning() -> None:
     query = (
         "A test has mean 72 and standard deviation 8. A student scored 88. "

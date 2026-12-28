@@ -418,7 +418,7 @@ _GREEK = (
     r"|sigma|tau|phi|varphi|chi|psi|omega"
 )
 _BOX_POWER_THEN_NUMBER = re.compile(
-    rf"((?:\\(?:sqrt(?:\[[^\]]*\])?|[dt]?frac{_GROUP}){_GROUP}|\\(?:{_GREEK})\s*|[|!])"
+    rf"((?:\\(?:sqrt(?:\[[^\]]*\])?|[dt]?frac{_GROUP}){_GROUP}|\\(?:{_GREEK})\s*|\\mathrm\{{[a-z]\}}|[|!])"
     r"\^\{[^{}\\]*\})\s*(?=\.?\d)"
 )
 

@@ -462,6 +462,7 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
         ("$|-3|^{2}2$", "18"),
         (r"$\pi ^{2}2$", r"2 \pi^{2}"),
         ("$3!^{2}2$", "72"),
+        (r"$\mathrm{i}^{2}2$", "-2"),
         (r"$\frac{2}{3}^{2}2$", r"\frac{8}{9}"),
         ("$2^{x}3=12$", "x = 2"),
         ("$1/107$", r"\frac{1}{107}\approx 0.00935"),
