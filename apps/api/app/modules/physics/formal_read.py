@@ -57,9 +57,10 @@ PROMPT = (
     'degree, degC, kPa; "" for a pure number), quote (the question\'s own words that '
     'state it, copied exactly, in the question\'s language, e.g. "100 km/h"). A count '
     'written in words is a given too ("two resistors" -> value 2). A standard constant the '
-    "question does not state (g, c, G, the speed of sound, water's density or specific "
-    "heat) is a given with its standard value, constant true and no quote; air's or a "
-    "vacuum's refractive index in a refraction question is value 1, constant true, quoted "
+    "question does not state (g, c, G, the Earth's mass or radius, the speed of sound, "
+    "water's density or specific heat) is a given with its standard value, constant true "
+    "and no quote; air's or a vacuum's refractive index in a refraction question is "
+    "value 1, constant true, quoted "
     'by the medium\'s name as the question writes it ("air"). Never invent '
     "any other value; when a value the answer needs is missing, solvable is false.\n"
     "Respect the interval over which a law applies. Braking ends at rest unless the body "
@@ -119,9 +120,10 @@ PROMPT = (
     "may not hold: each such value or assumption as a short noun phrase in the question's "
     'language, never a sentence ("the coefficient of friction", "the launch angle", "whether '
     'the acceleration was constant"), and never one the question states; else []. '
-    "A standard constant (g, c) is never missing, "
-    "nor a textbook idealisation the question leaves unsaid (no air resistance, a smooth "
-    "or light part, a constant acceleration its wording implies).\n"
+    "A standard constant (g, c, G, the mass or radius of the Earth or the Moon, "
+    "the Sun's mass) is never missing: it is a given with constant true. Nor is a textbook "
+    "idealisation the question leaves unsaid (no air resistance, free fall of a thrown or "
+    "dropped body, a smooth or light part, a constant acceleration its wording implies).\n"
     "\n"
     'Example: "A car speeds up from 10 m/s to 30 m/s in 4 s. How far does it go?" -> '
     '{"solvable": true, "givens": [{"symbol": "u", "value": "10", "unit": "m/s", "quote": '
