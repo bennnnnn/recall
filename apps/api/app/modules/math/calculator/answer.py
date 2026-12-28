@@ -13,6 +13,7 @@ from app.modules.math.calculator.system import is_system, system
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
+    decimal,
     same,
     worked_out,
 )
@@ -29,6 +30,8 @@ _NO_EQUATION = re.compile(
 )
 
 
+# Between two solutions on the page's one line.
+_BETWEEN = r",\quad "
 _UNDER_A_SUM = re.compile(r"\\(?:sum|prod)\s*_\s*\{")
 _CLOSING_SPACE = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![A-Za-z]))+\Z")
 
@@ -37,6 +40,8 @@ def _for_the_chat(latex: str) -> str:
     """The draft as the calculator read it, symbol by symbol, for the chat's reader."""
     written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", " ".join(symbols_of(latex)))
     written = re.sub(r"(?<=\\mathrm\{)[A-Za-z ]+", lambda n: n[0].replace(" ", ""), written)
+    # The chat's reader knows ``\\sqrt[3]{x}`` written tight.
+    written = re.sub(r"\\sqrt \[ ([^\[\]]*) \]", r"\\sqrt[\1]", written)
     return re.sub(r"([<>]) =", r"\1=", written)
 
 
@@ -111,16 +116,31 @@ def _solved(latex: str) -> CalculatorAnswer | None:
         return CalculatorAnswer("no_solution") if answer.startswith(r"\text") else None
     if r"\text{no real solution}" in answer:
         return CalculatorAnswer("no_real_solution") if answer.startswith(r"\text") else None
-    if r"\text{all real numbers}" in answer:
+    if r"\text{all real" in answer:
         return CalculatorAnswer("all_real")
     line = _one_line(answer)
-    if r"\text" in line:
-        return None  # an English sentence, on a page in eight languages
+    if re.search(r"\\text|W\\left", line):
+        return None  # an English sentence on a page in eight languages, or Lambert's W
     return None if same(line, latex) else CalculatorAnswer("value", line)
 
 
 def _one_line(answer: str) -> str:
     """Several solutions on one line, without words: the phone speaks eight languages."""
     rows = re.sub(r"\\(?:begin|end)\{aligned\}", "", answer).split(r"\\")
-    line = r",\quad ".join(row.replace("&", "").strip() for row in rows)
-    return re.sub(r"\s*\\text\{ or \}\s*", r",\\quad ", line)
+    line = _BETWEEN.join(row.replace("&", "").strip() for row in rows)
+    return _BETWEEN.join(map(_with_decimals, re.split(r"\s*\\text\{ or \}\s*|,\\quad ", line)))
+
+
+def _with_decimals(solution: str) -> str:
+    """``x = \\sqrt{10} \\approx 3.16227766`` for a value with a root, a power or a logarithm."""
+    _, equals, value = solution.partition(" = ")
+    if not equals or not re.search(r"\\(?:sqrt|ln|log|pi)|\^", value):
+        return solution
+    both = [value.replace(r"\pm", sign, 1) for sign in "+-"] if r"\pm" in value else [value]
+    readings = [read_expression(each) for each in both]
+    if any(reading.has_unknown or not reading.value.is_real for reading in readings):
+        return solution
+    decimals = [decimal(reading.value) for reading in readings]
+    if value.startswith(r"\pm"):
+        return rf"{solution} \approx \pm {decimals[0]}"
+    return rf"{solution} \approx " + r",\; ".join(decimals)

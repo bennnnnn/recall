@@ -163,6 +163,14 @@ from app.modules.math.calculator.answer import calculate
         # Past a float's range.
         (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
         (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
+        # A typed fraction with a percent is a ÷ like any other, before one too.
+        (r"2/7\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        # Logs beside large numbers, and a power SymPy never returns from.
+        (r"\ln(4)\div 10^{-5}", r"= 100000 \ln 4 \approx 138629.4361"),
+        (r"\frac{\ln(1000)}{\ln(10)}+500", "= 503"),
+        (r"\cosh(1)^{10.91}", r"= \cosh^{\frac{1091}{100}}(1) \approx 113.5847053"),
+        (r"\cos(1\mathrm{rad})", r"= \cos(1 \mathrm{rad}) \approx 0.5403023059"),
+        ("200!", r"\approx 7.886578674 \times 10^{374}"),
     ],
 )
 def test_a_draft_comes_to(draft: str, shown: str) -> None:
@@ -272,6 +280,8 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         "9999!",
         "(" * 60 + "x" + ")" * 60,
         "__import__(x)",
+        r"\sinh(652)\bmod 23",  # no digit of it is left
+        r"200+10\%",
     ],
 )
 def test_a_draft_shows_nothing(draft: str) -> None:
@@ -326,6 +336,8 @@ def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) 
         ("P(5,2)=20", "true"),
         (r"\mathrm{i}^{2}=-1", "true"),
         (r"\mathrm{i}\ne 1", "true"),
+        (r"\int_{0}^{1}x\,dx=\frac{1}{2}", "true"),
+        (r"\ln(4)\div 10^{-5}>3", "true"),
     ],
 )
 def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None:
@@ -346,8 +358,8 @@ def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None
         "2<3,4<5",
         r"2\approx 3",
         r"x\ne 3",
-        # The integral's own x is read as a letter to solve for.
-        r"\int_{0}^{1}x\,dx=\frac{1}{2}",
+        "200+10\\%=220",  # 220 on a phone calculator, 200.1 to SymPy
+        r"x+\int_{0}^{1}x\,dx=\frac{1}{2}+x",
     ],
 )
 def test_a_comparison_nobody_can_judge_shows_nothing(draft: str) -> None:
@@ -363,7 +375,7 @@ _FIXTURE = Path(__file__).resolve().parents[7] / "docs" / "fixtures" / "live_ans
 # Right here, and past the phone's own arithmetic: complex numbers, letters, calculus, values
 # floating point cannot hold. The page never asks for the ones with no letter in them.
 _THE_SERVERS = frozenset(
-    "percent-after-plus sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
+    "sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
     "tan-nearer-pole difference-near-zero difference-typed-pi equation equals-outside-maths "
     "equals-with-answer inequality number-alone integral sum limit".split()
 )

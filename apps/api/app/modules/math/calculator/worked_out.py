@@ -10,6 +10,7 @@ from typing import Any, Literal
 import sympy as sp
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
+from app.modules.math.calculator.numbers import simplified
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
 from app.services.solving import SolveServiceError
@@ -24,6 +25,8 @@ _MAX_EXACT_CHARS = 48
 _RAD = sp.Symbol(r"\mathrm{rad}", positive=True)
 # A power of two past which a value is too large or too small to write.
 _MAX_BINARY_EXPONENT = 100_000
+# Ten digits need 34.
+_ENOUGH_BITS = 40
 _CALL = re.compile(r"\{\\left\(((?:(?!\\left\(|\\right\)).)*) \\right\)\}")
 _ELEMENTARY = frozenset(
     {
@@ -78,7 +81,7 @@ def _in_decimals(value: Any) -> Any:
         return value
     parts = [n for n in value.atoms(sp.Rational) if not n.is_Integer]
     decimals = {n: sp.Float(str(sp.N(n, 10))) for n in parts}
-    if any(sp.Rational(str(decimal)) != n for n, decimal in decimals.items()):
+    if any(sp.Rational(str(shown)) != n for n, shown in decimals.items()):
         return value
     return value.xreplace(decimals)
 
@@ -97,7 +100,7 @@ def _number(value: Any) -> str | None:
     """``= 4``, ``= \\frac{7}{3} \\approx 2.333333333``, ``\\approx 1.7``, ``= 2 + 3 i``."""
     if value.has(sp.nan, sp.zoo, sp.oo) or not _readable(value):
         return None
-    exact = sp.simplify(value)
+    exact = simplified(value)
     if exact.is_real is False or exact.has(sp.I):
         real, imaginary = exact.as_real_imag()
         if imaginary != 0:
@@ -106,9 +109,9 @@ def _number(value: Any) -> str | None:
         exact = real
     if exact.is_Integer:
         text = str(exact)
-        return f"= {text}" if len(text) <= 30 else rf"\approx {_decimal(exact)}"
+        return f"= {text}" if len(text) <= 30 else rf"\approx {decimal(exact)}"
     text = _tex(exact)
-    about = _decimal(exact)
+    about = decimal(exact)
     if exact.is_Rational and sp.Rational(about if _plain(about) else 0) == exact:
         return f"= {text} = {about}"
     return rf"= {text} \approx {about}" if len(text) <= _MAX_EXACT_CHARS else rf"\approx {about}"
@@ -118,9 +121,11 @@ def _plain(text: str) -> bool:
     return re.fullmatch(r"-?\d+(?:\.\d+)?", text) is not None
 
 
-def _decimal(value: Any) -> str:
+def decimal(value: Any) -> str:
     """Ten significant figures, as the phone's own values have, past a float's range too."""
     number = sp.N(value, 20)
+    if number.is_Float and number._prec < _ENOUGH_BITS:
+        raise SolveServiceError("too few digits left")  # sinh(652) mod 23
     if not number:
         return "0"
     _, _, exponent, bits = number._mpf_
@@ -145,7 +150,8 @@ def _in_radians(value: Any) -> Any:
 
 def _tex(value: Any) -> str:
     value = _in_radians(value)
-    return _plain_calls(str(sp.latex(value, ln_notation=True, inv_trig_style="power")))
+    text = _plain_calls(str(sp.latex(value, ln_notation=True, inv_trig_style="power")))
+    return text.replace(r"(\mathrm{rad})", r"(1 \mathrm{rad})")
 
 
 def solution_tex(value: Any, *, decimals: bool) -> str:

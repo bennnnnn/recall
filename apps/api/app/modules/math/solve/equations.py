@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import S, Symbol, latex, oo, simplify, solve, solveset
+from sympy import LambertW, S, Symbol, latex, oo, simplify, solve, solveset
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
@@ -144,6 +144,12 @@ def _refuse_undefined(
         raise SolveServiceError("True only where its roots and logarithms are defined")
 
 
+def _one_of_two(value: Any) -> bool:
+    """``e^x = x + 2`` has two real roots and SymPy gives one of them, as a Lambert W: only a
+    positive W has a single real value."""
+    return any(not call.args[0].is_positive for call in value.atoms(LambertW))
+
+
 def solve_equation(data: EquationInput) -> MathSolveResult:
     equation, lhs, rhs = parse_equation(data)
     _require_unknown(data, lhs, rhs)
@@ -173,6 +179,8 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     except Exception as exc:
         raise SolveServiceError("Could not solve equation") from exc
 
+    if any(_one_of_two(value) for found in raw_solutions for value in found.values()):
+        raise SolveServiceError("SymPy names one of two solutions")
     if original_excluded:
         raw_solutions = [
             solution

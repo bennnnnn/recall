@@ -16,6 +16,8 @@ describe("draftToAsk", () => {
     "x+x=\\quad",
     "(-4)^{0.5}",
     "(-4)^{1/2}",
+    "200!",
+    "80|7|",
   ])("asks about %s", (math) => {
     expect(draftToAsk(`$${math}$`)).toBe(math);
   });

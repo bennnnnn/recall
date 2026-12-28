@@ -40,6 +40,7 @@ describe("liveAnswer", () => {
   it.each([
     ["80*25%", "= 20"],
     ["5%", "= 0.05"],
+    ["$2/7\\%\\div 2$", "= \\frac{100}{7} \\approx 14.28571429"],
   ])("calculates percentages in %s", (draft, expected) => {
     expect(shown(draft)).toBe(expected);
   });

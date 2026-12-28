@@ -87,7 +87,7 @@ class _Reader:
         self.antiderivatives = 0
         self.operators: list[tuple[int, int]] = []
         self.needs: list[Needed] = []
-        self.has_unknown = False
+        self.unknowns: set[str] = set()
         self.bare_degrees = False
         self.last_fraction = (-1, -1)  # where it starts and ends
 
@@ -101,7 +101,7 @@ class _Reader:
         return Reading(
             value,
             bool(self.antiderivatives),
-            self.has_unknown,
+            bool(self.unknowns),
             self.bare_degrees,
             tuple(self.operators),
         )
@@ -147,6 +147,8 @@ class _Reader:
         while self.peek() in ("+", "-"):
             value = value + self.added_term()
             terms += 1
+            if self.symbols[self.at - 1] == r"\%" and self.factors == 1:
+                raise Unreadable("200 + 10%")  # 220 on a phone calculator, 200.1 to SymPy
         # An antiderivative that is the draft's one term: nothing before, beside or after it.
         self.alone = terms == 1 and start == 0 and self.symbols[0] == r"\int" and self.factors == 1
         self.depth -= 1
@@ -500,7 +502,7 @@ class _Reader:
             return self.bound[name]
         if name == "e":
             return sp.E
-        self.has_unknown = True
+        self.unknowns.add(name)
         return sp.Symbol(name, real=True)
 
     # ∫ ∑ ∏ lim and d/dx.
@@ -645,6 +647,7 @@ class _Reader:
         if (low is None) != (high is None):
             raise Unreadable("half a bound")
         start, inside, needed = self.at, self.antiderivatives, len(self.needs)
+        unknowns = set(self.unknowns)
         body, name = self.integrand()
         var = sp.Symbol(name, real=True)
         outer = self.bound.get(name)
@@ -657,6 +660,8 @@ class _Reader:
                 body, name = self.integrand()
             finally:
                 self.bound[name] = outer
+        # ``∫₀¹ x dx`` has no unknown: its x is its own.
+        self.unknowns -= {name} - unknowns
         if low is None:
             self.antiderivatives += 1
             return indefinite(body, var)

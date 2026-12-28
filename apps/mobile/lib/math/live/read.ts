@@ -94,9 +94,9 @@ const DIVIDE = new Set(["/", "÷"]);
 // is one number, as the server reads it (`math/solve/typed_fractions.py`).
 const DIVISION_SIGN = /÷|\\div(?![A-Za-z])/;
 // The denominator of such a fraction: whole digits, then no name, decimal, bracket, slash,
-// factorial or power (`1/2^3` keeps its order); a command other than an operator (`\pi`)
+// factorial, percent or power (`1/2^3` keeps its order); a command other than an operator (`\pi`)
 // is a name, while `\times`, `\cdot` and `\div` end the fraction as a sign would.
-const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])/;
+const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!%A-Za-zπ]|\\%|\s*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])/;
 // A power right before the numerator: `2 ^ 1/2` keeps its order, as the server's
 // `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
 // needs a bracket after it).

@@ -69,6 +69,8 @@ const MAX_COUNT = 170;
 const TRIG_ZERO = 1e-12;
 /** A radian angle whose rounding passes this keeps fewer than the ten digits shown. */
 const TRIG_DIGITS = 1e-9;
+/** A decimal this close to 1 has a logarithm of fewer than the ten digits shown. */
+const LOG_NEAR_ONE = 1e-5;
 /** The rounding steps a radian angle's sine or cosine may carry. */
 const TRIG_ROUNDING_STEPS = 4;
 
@@ -215,6 +217,8 @@ function logarithm(arg: LiveValue, base: LiveValue | "e"): LiveValue {
     const r = exactLog(arg.r, base.r);
     if (r) return exact(r);
   }
+  // `ln(tanh 10)`: so near 1 a decimal has lost the digits its log is made of. The server has them.
+  if (Math.abs(x - 1) < LOG_NEAR_ONE) fail();
   return approx(Math.log(x) / Math.log(b));
 }
 
