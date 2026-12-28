@@ -228,7 +228,10 @@ def _bare_formula(text: str) -> list[str]:
 # ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
 _FACTORIAL = re.compile(r"(?:[\d)}\]]|(?<![A-Za-z])[A-Za-z])[ \t]*!(?!=)")
 _LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
-_TWO_FACTORIALS = re.compile(r"(?<!\w)\d+[ \t]*!!")  # 5!! is 15, or (5!)!
+# 5!! is 15, or (5!)!; "chosen from 5!!" is said with feeling.
+_TWO_FACTORIALS = re.compile(
+    r"(?:^|[$=:]|\b(?:is|of|find|evaluate|compute|calculate|simplify))\s*\d+[ \t]*!!", re.I
+)
 _VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
 
 

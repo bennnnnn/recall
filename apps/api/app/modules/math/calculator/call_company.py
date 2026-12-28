@@ -83,6 +83,7 @@ _OPERATION = re.compile(
     r"|difference|product|ratio|quotient|remainder|mod|(?:more|less|greater|fewer)\s+than"
     r"|(?:third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?\s+of"
     r"|(?:for|to|on|from)\s+(?:each|every)"
+    r"|(?<!standard\s)deviations?"
     r"|as\s+(?:the|your|my)\s+final\s+(?:answer|result))\b",
     re.IGNORECASE,
 )
@@ -95,6 +96,12 @@ _DIVISION = re.compile(
 _TIMES = re.compile(
     rf"(?:[\d)$}}{_HOLE}]|\b(?:two|three|four|five|six|seven|eight|nine|ten))\s*times\b"
     rf"|\btimes\s+(?:the\s+)?(?:\w+\s+)?[\d({{$\\{_HOLE}]",
+    re.IGNORECASE,
+)
+# "The geometric mean", "a moving average": another function than the one the reader knows.
+_ANOTHER_KIND = re.compile(
+    r"\b(?:geometric|harmonic|weighted|trimmed|truncated|quadratic|moving|rolling|running|relative"
+    rf"|cumulative)\s+{_HOLE}",
     re.IGNORECASE,
 )
 _SIGNED_NUMBER = re.compile(r"(?:[+*/^\u00d7\u00f7\u2212]|-(?=\s))\s*\d|\d\s*[*\u00d7]")
@@ -196,6 +203,7 @@ def call_has_company(message: str) -> bool:
     left = _HOW_MANY.sub("", left + text[at:])
     if (
         _OPERATION.search(left)
+        or _ANOTHER_KIND.search(left)
         or _TIMES.search(left)
         or _FACTOR.search(_CALLED_NUMBER.sub("", left))
     ):
