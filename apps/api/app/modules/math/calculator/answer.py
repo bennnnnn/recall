@@ -4,6 +4,10 @@ solutions, or whether it is true."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from typing import Any
+
+import sympy as sp
 
 from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
@@ -19,6 +23,7 @@ from app.modules.math.calculator.worked_out import (
 )
 from app.modules.math.solve.declines import sympy_decline
 from app.services.solving import SolveServiceError
+from app.services.stem.rounding_rule import number_latex
 
 _RELATION = re.compile(r"[<>]\s*=|=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
 # Relations of sets, congruences and the like, and a list of answers: no equation to solve.
@@ -128,19 +133,38 @@ def _one_line(answer: str) -> str:
     """Several solutions on one line, without words: the phone speaks eight languages."""
     rows = re.sub(r"\\(?:begin|end)\{aligned\}", "", answer).split(r"\\")
     line = _BETWEEN.join(row.replace("&", "").strip() for row in rows)
-    return _BETWEEN.join(map(_with_decimals, re.split(r"\s*\\text\{ or \}\s*|,\\quad ", line)))
+    solutions = re.split(r"\s*\\text\{ or \}\s*|,\\quad ", line)
+    if len(solutions) == 2 and (both := _as_plus_minus(*solutions)):
+        solutions = [both]
+    shown = decimal if len(solutions) == 1 else number_latex
+    return _BETWEEN.join(_with_decimals(solution, shown) for solution in solutions)
 
 
-def _with_decimals(solution: str) -> str:
+def _as_plus_minus(first: str, second: str) -> str | None:
+    """``x = \\frac{3 \\pm \\sqrt{5}}{2}`` for its two roots, as a book writes them."""
+    if any(r"\pm" in each or r"\sqrt" not in each for each in (first, second)):
+        return None
+    roots = [read_expression(each.partition(" = ")[2]).value for each in (first, second)]
+    middle, away = sp.simplify(sum(roots) / 2), sp.simplify(sp.Abs(roots[1] - roots[0]) / 2)
+    if not (middle.is_Rational and middle and (away**2).is_Rational):
+        return None
+    under = sp.ilcm(middle.q, sp.fraction(away)[1])
+    both = rf"{middle * under} \pm {sp.latex(away * under)}"
+    name = first.partition(" = ")[0]
+    return f"{name} = {both}" if under == 1 else rf"{name} = \frac{{{both}}}{{{under}}}"
+
+
+def _with_decimals(solution: str, shown: Callable[[Any], str]) -> str:
     """``x = \\sqrt{10} \\approx 3.16227766`` for a value with a root, a power or a logarithm."""
     _, equals, value = solution.partition(" = ")
     if not equals or not re.search(r"\\(?:sqrt|ln|log|pi)|\^", value):
         return solution
     both = [value.replace(r"\pm", sign, 1) for sign in "+-"] if r"\pm" in value else [value]
-    readings = [read_expression(each) for each in both]
-    if any(reading.has_unknown or not reading.value.is_real for reading in readings):
+    values = [read_expression(each).value for each in both]
+    if any(each.free_symbols or not each.is_real for each in values):
         return solution
-    decimals = [decimal(reading.value) for reading in readings]
     if value.startswith(r"\pm"):
-        return rf"{solution} \approx \pm {decimals[0]}"
-    return rf"{solution} \approx " + r",\; ".join(decimals)
+        return rf"{solution} \approx \pm {shown(values[0])}"
+    if len(values) == 2:  # side by side, on a line that is one phone wide
+        shown = number_latex
+    return rf"{solution} \approx " + r",\; ".join(map(shown, values))

@@ -87,6 +87,10 @@ from app.modules.math.calculator.answer import calculate
         # The real cube root, where SymPy's own is complex.
         (r"\lim_{x\to -8}\sqrt[3]{x}", "= -2"),
         (r"\int_{0}^{8}\sqrt[3]{x}\,dx", "= 12"),
+        # Two roots fit the page's one line.
+        ("x^{2}-2x-2=0", r"x = 1 \pm \sqrt{3} \approx 2.73,\; -0.73"),
+        ("2x^{2}+3x-4=0", r"x = \frac{-3 \pm \sqrt{41}}{4} \approx 0.85,\; -2.35"),
+        ("x^{2}=10", r"x = \pm \sqrt{10} \approx \pm 3.16227766"),
         # A bare i is a letter, and so is a d over no dx.
         (r"i^{2}+i^{2}", "= 2 i^{2}"),
         (r"\frac{d+d}{2}", "= d"),
