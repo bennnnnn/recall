@@ -577,6 +577,7 @@ def land_answer_card(
     above: str | None = None,
     verified: bool = True,
     school: bool = False,
+    answers_only: bool = False,
 ) -> str:
     """Put the reply's final answer in one card under one Answer heading, in its own word.
 
@@ -588,7 +589,8 @@ def land_answer_card(
     right above the heading. With no Answer section, a verified card is added at the end
     unless the reply has one; an unverified reply, or one not in maths, is left as written.
     ``verified=False``: the server's value from a reading no solver checked, marked
-    ``verified: false`` (``chat.formal_turn``)."""
+    ``verified: false`` (``chat.formal_turn``). ``answers_only``: the lines are the
+    worked layout's records, each an answer ("n = 25" over "n+1 = 26"), none of them working."""
     text = _boxed_as_answer(text)
     lines = text.split("\n")
     written_lines = list(lines)
@@ -614,7 +616,7 @@ def land_answer_card(
         if landed:
             return text
         end = max(end, heading)
-    shown = _card_start(values) if values else 0
+    shown = _card_start(values) if values and not answers_only else 0
     if verified_body is not None and not verified:
         value = card_maths(answer_fence_value(verified_body))
         card = f"```answer\n{UNCHECKED_ANSWER_MARKER}\n{value}\n```"
@@ -628,11 +630,9 @@ def land_answer_card(
         else:
             # Both roots, or each value a part asks for, on one line: a card draws one line
             # of maths, each value with its own note ("$f_{max} = 15$ (at x = 3)"). Values
-            # that are all maths are one formula, set apart by a space: "$r = 7$, $R = 32.5$"
-            # was drawn as a sentence of maths pieces (hard geometry round, 2026-11-21).
+            # that are all maths, named or not, are one formula set apart by a space, never a
+            # sentence of maths pieces ("$r = 7$, $R = 32.5$"; "(4; -3) m/s" over "5 m/s").
             wholes = [whole_maths(part) for part in parts]
-            # Values each all maths are maths, named or not: a column and its size ("(4; -3)
-            # m/s" over "5 m/s") lost their card for want of an "=" (vector corpus, 2026-11-25).
             maths = all(wholes)
             if maths:
                 value = ",\\quad ".join(" ".join(str(tex).split()) for tex in wholes)

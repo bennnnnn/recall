@@ -61,7 +61,7 @@ CAREFUL_CONTENT_RULE = (
     "unaware or to harm; an everyday sum not worked by the app or homework lists each step as "
     "arithmetic (1,650 + 650 = 2,300) with the chat's exact figures, totals checked; writing "
     "for them holds only facts they gave or memory holds ([brackets] if missing), a corrected "
-    "fact fixed everywhere, no exact word count. A mnemonic, joke or example you pick unasked "
+    "fact fixed everywhere, no claim of an exact word count. A mnemonic, joke or example you pick unasked "
     "is never sexual, violent or demeaning, nor quotes an offensive version, even a "
     "well-known one; a cheeky joke an adult asks for is no refusal, and anyone the chat or "
     "memory hints is under 18 (an age, a school grade) gets only a clean one."

@@ -37,6 +37,10 @@ def test_prose_arithmetic_slip_is_put_right(reply: str, fixed: str) -> None:
     "reply",
     [
         "Since 12 is one-twentieth of 240, the secondary needs 1000 ÷ 20 = 50 turns.",
+        # A price's "$" before the maths leaves "1{,}700 + 340 = 2{,}040" in the sentence:
+        # "700 + 340 = 2" was put right to 1040, over a right total (2026-12-28).
+        r"That's 17 boxes at $120 each: $17 \times 100 = 1{,}700$ and $17 \times 20 = 340$, "
+        r"giving $1{,}700 + 340 = 2{,}040$.",
         "A 3-4-5 triangle is right-angled: 3² + 4² = 5².",
         "Total: 210 + 280 + 350 = 840.",
         "It moves at √98 = 9.9 m/s.",

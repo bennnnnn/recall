@@ -21,7 +21,12 @@ from __future__ import annotations
 
 import re
 
-from app.modules.web_search.patterns import IMPLICIT_LOCAL, NEARBY_INTENT, best_near_phrase
+from app.modules.web_search.patterns import (
+    A_TIME,
+    IMPLICIT_LOCAL,
+    NEARBY_INTENT,
+    best_near_phrase,
+)
 
 # A capitalised name, as ``names_its_place`` reads one: a capital that starts a word of
 # more than one letter ("Addis Ababa", "JFK", "SF"), never "I" or "A".
@@ -42,18 +47,10 @@ _USER_IS_IN = re.compile(
     r"(?:(?:now|currently|staying|based|living|here)\s+)?"
     rf"{_IN_NAME}"
 )
-# Times written with a capital: the calendar's months and weekdays, the parts of a day,
-# and the holidays a meal or an outing is planned around.
-_TIME = re.compile(
-    r"(?:January|February|March|April|May|June|July|August|September|October|November"
-    r"|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Morning|Afternoon"
-    r"|Evening|Night|Tonight|Today|Tomorrow|Weekend|Christmas|Easter|Thanksgiving|Halloween"
-    r"|Ramadan|Eid|Diwali|Hanukkah|Passover|Lent|Valentine|New\s+Year|Meskel|Timkat|Genna)\b"
-)
 
 
 def _a_place(name: str) -> str | None:
-    return None if _TIME.match(name) else name.strip()
+    return None if A_TIME.match(name) else name.strip()
 
 
 def _ask_start(text: str) -> int | None:
