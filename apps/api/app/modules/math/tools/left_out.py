@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.request_text import CLOSING_BANG
 from app.services.solving import SolveServiceError
@@ -125,13 +125,16 @@ def stacked_row_lost(text: str, intent: MathIntent) -> bool:
     return bool(equations) and bool(_characters(stacked) - _characters(repr(equations)))
 
 
+# ``\\alpha`` is an unknown, by the name the reader gives it.
+_GREEK = re.compile(rf"\\(?:var)?({'|'.join(GREEK_NAMES)})(?![A-Za-z])")
 _NAMED = re.compile(r"\\[A-Za-z]+|" + "|".join((*sorted(MATH_FUNCTION_NAMES, key=len)[::-1], "pi")))
 
 
 def _characters(maths: str) -> Counter[str]:
     """Each letter and digit but a function's name: ``x:y=2:3`` was read as ``y=2``, and the pair
     solved with the rest of the row gone."""
-    return Counter(character for character in _NAMED.sub(" ", maths) if character.isalnum())
+    named = _GREEK.sub(r"\1", maths)
+    return Counter(character for character in _NAMED.sub(" ", named) if character.isalnum())
 
 
 # ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.

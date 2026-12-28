@@ -4,9 +4,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { InSentBubble, MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { userBubbleRoom } from "@/features/chat/components/userColumn";
-import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
-import { parseSimpleLatex } from "@/lib/math/latexParse";
-import { layoutMath } from "@/lib/math/layout";
+import { draftRowWidth } from "@/lib/math/keyboard/draftRowWidth";
 import { Space } from "@/lib/theme/space";
 
 /** The page's width a draft cannot use: the composer's margins (64), the tap edges beside the drawing and the caret. */
@@ -24,9 +22,15 @@ export function DraftCases({ color, rows, children }: { color: string; rows: str
   const { size } = useContext(MathDraftSize);
   const sent = useContext(InSentBubble);
   const screen = useWindowDimensions();
-  const longest = Math.max(...rows.map((row) => layoutMath(parseSimpleLatex(spacedDraftMath(row)), size).width), 1);
-  const room = ((sent ? userBubbleRoom(screen.width) : screen.width - PAGE_EDGES) - PADDING - BRACE * size) / screen.fontScale;
-  const fitting = Math.min(size, Math.max(SMALLEST / screen.fontScale, (size * room) / longest));
+  const room = (sent ? userBubbleRoom(screen.width) : screen.width - PAGE_EDGES) - PADDING - BRACE * size;
+  const smallest = SMALLEST / screen.fontScale;
+  let fitting = size;
+  // A fraction's bar and the boxes' padding do not shrink with the text, so the size is neared in steps.
+  for (let width = Infinity; fitting > smallest; ) {
+    width = Math.max(...rows.map((row) => draftRowWidth(row, fitting, screen.fontScale)));
+    if (width <= room) break;
+    fitting = Math.max(smallest, Math.min(fitting - 0.25, (fitting * room) / width));
+  }
   return (
     <MathDraftSize.Provider value={{ base: fitting, size: fitting }}>
       <View style={styles.cases} testID="math-cases">
