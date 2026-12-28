@@ -40,7 +40,7 @@ from app.modules.math.tools.keyboard_notation import (
     keyboard_bounds_read_first,
     keyboard_math_to_plain,
 )
-from app.modules.math.tools.request_text import _split_response_instruction_sentence
+from app.modules.math.tools.request_text import CLOSING_BANG, _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
 from app.services.text.glyphs import fold_primes
@@ -225,9 +225,88 @@ def _bare_formula(text: str) -> list[str]:
     return [] if prose else [formula]
 
 
+# ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
+_FACTORIAL = re.compile(r"(?:[\d)}\]]|(?<![A-Za-z])[A-Za-z])[ \t]*!(?!=)")
+# ``mean(2,4!)``, ``2x = 3! + 1``: more of the maths follows it, so it ends no sentence.
+_INNER_FACTORIAL = re.compile(r"\d[ \t]*![ \t]*[-,)\]}\\+*/^<>\u2212\u00d7\u00f7\u00b7]|\d![ \t]*=")
+_LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
+# 5!! is 15, or (5!)!; "chosen from 5!!" is said with feeling.
+_TWO_FACTORIALS = re.compile(
+    r"(?:^|[$=:]|\b(?:is|of|find|evaluate|compute|calculate|simplify))\s*\d+[ \t]*!!", re.I
+)
+_VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
+
+
+_SAID_FACTORIAL = re.compile(r"\d\s+factorial\b|\bfactorial\s+of\s+\d", re.IGNORECASE)
+
+
+def _factorial_dropped(text: str, intent: MathIntent) -> bool:
+    """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
+    read = f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}"
+    if kept := read.count("!") + read.count("factorial("):
+        return len(_FACTORIAL.findall(text)) > kept  # ``10!/8!`` was read without its last one
+    if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
+        return True  # "50% of 5 factorial" was 2.5
+    if intent.kind == "combinatorics":
+        from app.modules.math.calculator.call_company import without_quoted_formula
+
+        text = without_quoted_formula(text)
+        if _TWO_FACTORIALS.search(text):
+            return True
+    # ``2^3!`` is 64; in words a closing ! is the sentence's.
+    if intent.kind == "arithmetic" and not _WORD.search(text) and _LAST_FACTORIAL.search(text):
+        return True
+    formulas = _WRITTEN_MATHS.findall(text)
+    if any(map(_VALUE_FACTORIAL.search, formulas)):
+        return True
+    if intent.kind != "combinatorics" and (
+        _INNER_FACTORIAL.search(text) or any(map(_FACTORIAL.search, formulas))
+    ):
+        return True  # "the totient of $5!$" was the totient of 5
+    asked_in_words = _WORD.search(text) is not None
+    return any(
+        _bracket_of_maths(
+            text,
+            closed.start(),
+            said=asked_in_words and CLOSING_BANG.match(text, closed.end()) is not None,
+        )
+        for closed in _BRACKET_FACTORIAL.finditer(text)
+    )
+
+
+_BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
+_WORKED_OUT = re.compile(r"[\d)]\s*[-+*/^\u00d7\u00f7]")
+_LONGEST_BRACKET = 200
+
+
+def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
+    """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
+    "Solve x + 2 = 5 (question 3)!" is said with feeling. Where the ``!`` ends what was
+    ``said``, only a sum of numbers has a factorial: (2+3)!, not f(3)!, (x+2)(x+3)! or /(2)!"""
+    depth = 0
+    for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
+        depth += (text[index] == ")") - (text[index] == "(")
+        if depth == 0:
+            inside = text[index + 1 : at]
+            words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
+            if words or "," in inside:  # a point or a list has no factorial
+                return False
+            if said and (text[index - 1 : index].isalpha() or _LONE_LETTER.search(inside)):
+                return False
+            if said and not _WORKED_OUT.search(inside):
+                return False
+            return any(character.isdigit() for character in inside)
+    return False
+
+
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
-    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value. The same of a
+    counting or list call: ``$mean(1,3)+5$`` was answered 3."""
+    if intent.kind in ("combinatorics", "number_theory", "statistics"):
+        from app.modules.math.calculator.call_company import call_has_company
+
+        return call_has_company(text)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company
@@ -259,7 +338,7 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _more_than_the_operator(text, intent):
+    if _factorial_dropped(text, intent) or _more_than_the_operator(text, intent):
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)

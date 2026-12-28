@@ -278,6 +278,96 @@
       "value": "-2"
     },
     {
+      "id": "cube-root-squared",
+      "draft": "$\\sqrt[3]{8}^{2}$",
+      "sympy": "root(8, 3)**2",
+      "value": "4"
+    },
+    {
+      "id": "cube-root-cubed",
+      "draft": "$\\sqrt[3]{8}^{3}$",
+      "sympy": "root(8, 3)**3",
+      "value": "8"
+    },
+    {
+      "id": "cube-root-inverse",
+      "draft": "$\\sqrt[3]{8}^{-1}$",
+      "sympy": "1/root(8, 3)",
+      "value": "1/2"
+    },
+    {
+      "id": "cube-root-negative-squared",
+      "draft": "$\\sqrt[3]{-8}^{2}$",
+      "sympy": "real_root(-8, 3)**2",
+      "value": "4"
+    },
+    {
+      "id": "cube-root-factor-squared",
+      "draft": "$2\\sqrt[3]{8}^{2}$",
+      "sympy": "2*root(8, 3)**2",
+      "value": "8"
+    },
+    {
+      "id": "fourth-root-cubed",
+      "draft": "$\\sqrt[4]{16}^{3}$",
+      "sympy": "root(16, 4)**3",
+      "value": "8"
+    },
+    {
+      "id": "cube-root-over-squared",
+      "draft": "$\\frac{\\sqrt[3]{27}^{2}}{3}$",
+      "sympy": "root(27, 3)**2/3",
+      "value": "3"
+    },
+    {
+      "id": "sqrt-cubed",
+      "draft": "$\\sqrt{4}^{3}$",
+      "sympy": "sqrt(4)**3",
+      "value": "8"
+    },
+    {
+      "id": "binomial-squared",
+      "draft": "$\\binom{4}{2}^{2}$",
+      "sympy": "binomial(4, 2)**2",
+      "value": "36"
+    },
+    {
+      "id": "bars-squared",
+      "draft": "$|-3|^{2}$",
+      "sympy": "Abs(-3)**2",
+      "value": "9"
+    },
+    {
+      "id": "log-powered",
+      "draft": "$\\log_{2}(8)^{2}$",
+      "sympy": "9",
+      "value": "9"
+    },
+    {
+      "id": "floor-squared",
+      "draft": "$\\lfloor 2.5\\rfloor^{2}$",
+      "sympy": "floor(Rational(5, 2))**2",
+      "value": "4"
+    },
+    {
+      "id": "power-factorial",
+      "draft": "$(2^{3})!$",
+      "sympy": "factorial(2**3)",
+      "value": "40320"
+    },
+    {
+      "id": "power-percent",
+      "draft": "$(4^{2})\\%$",
+      "sympy": "4**2/100",
+      "value": "4/25"
+    },
+    {
+      "id": "root-factorial",
+      "draft": "$\\sqrt[3]{27}!$",
+      "sympy": "factorial(root(27, 3))",
+      "value": "6"
+    },
+    {
       "id": "third-power-negative",
       "draft": "$(-8)^{\\frac{1}{3}}$",
       "sympy": "real_root(-8, 3)",
