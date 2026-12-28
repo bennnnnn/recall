@@ -187,3 +187,20 @@ def test_send_says_what_the_calculator_page_says(rows, answer):
 def test_a_percent_of_something_else_leaves_the_equation_answered(text):
     intent = extract_math_intent(text)
     assert intent is not None and intent.kind == "equation"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x+y=50%, x-y=10%",
+        r"Solve $x=\frac{1}{2}+50\%$",
+        r"$2x = 5 \cdot 50\%$",
+        "solve 20% = 2x",
+        "0.5x = 50%",
+    ],
+)
+def test_a_percent_that_ends_a_side_is_not_left_out(text):
+    from app.modules.math.schemas.intent import is_declined
+
+    intent = extract_math_intent(text)
+    assert intent is None or is_declined(intent)

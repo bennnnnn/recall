@@ -91,7 +91,8 @@ def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
 # The equation readers stop before a closing percent: ``x+y=50%`` was solved as ``x+y=50``.
 # No word stands between: "0.75x = 30 after 25% off" loses nothing.
 CLOSING_PERCENT = re.compile(
-    r"[=<>≤≥](?:(?![A-Za-z]{2}|\. )[^=<>≤≥,;$\n]){0,60}\d ?\\?%|\d ?\\?% ?[=<>≤≥]"
+    r"[=<>≤≥](?:\\[A-Za-z]++|(?![A-Za-z]{2}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){0,60}\d ?\\?%"
+    r"|\d ?\\?% ?[=<>≤≥]"
 )
 
 
