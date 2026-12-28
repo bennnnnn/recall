@@ -317,9 +317,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then no setting changed from chat, and the to-do rule said shorter (SETTINGS_IN_APP_HINT,
 # TODO_CHANGE_RULE; owner, 2026-12-28).
 # then the visuals rules said shorter, pictures on every plan (VISUALIZATION_HINTS; owner, 2026-12-28).
-_RULES = 317
-_RULE_GRAMS = 24_399
-_RULE_GRAMS_SHA = "56fc403e815f8420"
+# then the chart and the capabilities hints said shorter (CHART_FORMAT_HINT, CAPABILITIES_FORMAT_HINT; owner, 2026-12-28).
+_RULES = 316
+_RULE_GRAMS = 23_981
+_RULE_GRAMS_SHA = "2bc9ecde5ad84016"
 
 
 def _rules() -> list[str]:

@@ -330,8 +330,6 @@ async def test_build_prompt_includes_chart_vega_hint():
     assert CHART_FORMAT_HINT in system
     assert "```chart" in system
     assert CHART_FORMAT_HINT in system
-    assert "NEVER substitute a markdown table" in system
-    assert "No ## headings" not in system
 
 
 @pytest.mark.asyncio

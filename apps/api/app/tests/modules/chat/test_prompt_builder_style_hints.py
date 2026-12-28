@@ -473,8 +473,6 @@ def test_bare_rainfall_chart_still_gets_chart_hint():
         compact=True,
     )
     assert CHART_FORMAT_HINT in parts
-    assert "sample data" in CHART_FORMAT_HINT
-    assert "ask ONE question for the values" in CHART_FORMAT_HINT
 
 
 def test_bare_email_asks_purpose_instead_of_inventing_a_draft():

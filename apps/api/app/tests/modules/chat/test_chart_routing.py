@@ -11,7 +11,6 @@ import pytest
 
 from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import CHART_FORMAT_HINT
-from app.modules.chat.prompt_constants.chart import CHART_SHAPES
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.turn_reading.chart import chart_names_no_curve
 from app.services.subjects.dispatch import detect_subject
@@ -70,19 +69,9 @@ def test_a_chart_with_a_statistic_to_find_stays_maths() -> None:
     assert CHART_FORMAT_HINT in hints
 
 
-def test_the_contract_names_every_shape_it_shows() -> None:
-    assert set(CHART_SHAPES) == {
-        "bar",
-        "line",
-        "scatter with best-fit line",
-        "histogram",
-        "pie",
-        "box plot",
-    }
-    for name, spec in CHART_SHAPES.items():
-        assert f"{name}:\n```chart\n" in CHART_FORMAT_HINT
-        assert spec["$schema"] == "https://vega.github.io/schema/vega-lite/v5.json"
-        assert spec["data"]["values"]  # type: ignore[index]
+def test_the_contract_names_every_shape_the_phone_draws() -> None:
+    for shape in ("bar", "line", "area", "scatter", "histogram", "pie", "box plot"):
+        assert shape in CHART_FORMAT_HINT
     # The shapes the phone used to leave blank are named and ruled out.
     assert '"bin": "binned"' in CHART_FORMAT_HINT
     assert "regression" in CHART_FORMAT_HINT

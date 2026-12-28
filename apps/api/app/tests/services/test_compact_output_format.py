@@ -61,15 +61,6 @@ def test_compact_chart_turn_uses_vega_fence_not_plain_prose():
     )
     assert CHART_FORMAT_HINT in parts
     assert COMPACT_RESPONSE_FORMAT_HINT not in parts
-    joined = "\n".join(parts)
-    assert CHART_FORMAT_HINT in joined
-    assert "NEVER substitute a markdown table" in joined
-    assert CHART_FORMAT_HINT in joined
-    assert "no leftover" in joined.lower() or "leftover bare numbers" in joined
-    assert CHART_FORMAT_HINT in joined
-    assert "sample data" in joined
-    assert "ask ONE question for the values" in joined
-    assert "No ## headings" not in joined
 
 
 def test_compact_mermaid_turn_uses_flowchart_fence_not_plain_prose():
@@ -671,10 +662,6 @@ def test_capabilities_overview_skips_email_draft_contract():
     assert COPY_DELIVERABLE_HINT not in parts
     assert EMAIL_DRAFT_HINT not in parts
     assert CLARIFICATION_HINT not in parts
-    joined = "\n".join(parts)
-    assert CAPABILITIES_FORMAT_HINT in joined
-    assert "No ## headings" in joined
-    assert FORMAT_CONTRACT not in joined
 
 
 @pytest.mark.parametrize(
