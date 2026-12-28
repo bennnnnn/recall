@@ -315,7 +315,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # EVERYDAY_LAYOUT; the owner, 2026-12-28).
 _RULES = 316
 _RULE_GRAMS = 24_668
-_RULE_GRAMS_SHA = ""
+_RULE_GRAMS_SHA = "40227d7ef05d16c3"
 
 
 def _rules() -> list[str]:
