@@ -11,6 +11,7 @@ from sqlalchemy.orm import load_only
 from app.core.timezone import resolve_timezone
 from app.core.ttl_cache import TtlCache
 from app.models.orm import Chat, Message, User
+from app.repositories import users as users_repo
 from app.repositories.batch_delete import delete_in_batches
 from app.repositories.keyset import after, decode_cursor, encode_cursor, page_of
 
@@ -461,8 +462,10 @@ async def set_archived_many(
 async def delete_many(session: AsyncSession, user_id: UUID, chat_ids: list[UUID]) -> list[UUID]:
     """Delete the user's chats among ``chat_ids`` (messages cascade); the ids deleted.
 
-    The caller owns the commit, then forgets each id (``forget_chat``).
+    The caller owns the commit, then forgets each id (``forget_chat``). The user's row first, as
+    an index job takes it: the two otherwise wait on each other's message and chunk rows.
     """
+    await users_repo.lock_for_delete(session, user_id)
     result = await session.execute(
         delete(Chat).where(Chat.user_id == user_id, Chat.id.in_(chat_ids)).returning(Chat.id)
     )
@@ -479,8 +482,10 @@ async def delete_all_for_user(
 
     The messages go first, then the chats, each in id batches (``batch_delete``): one
     statement cascading through a heavy account's messages could outrun the command
-    timeout and fail the same way on every retry. One transaction still holds them all.
+    timeout and fail the same way on every retry. One transaction still holds them all, and
+    the user's row first (``delete_many``).
     """
+    await users_repo.lock_for_delete(session, user_id)
     user_chats = select(Chat.id).where(Chat.user_id == user_id)
     await delete_in_batches(
         session, Message.id, select(Message.id).where(Message.chat_id.in_(user_chats))
