@@ -44,7 +44,7 @@ def test_a_system_not_read_row_for_row_is_not_answered(rows):
     assert is_declined(extract_math_intent("solve " + _stacked(*rows)))
 
 
-@pytest.mark.parametrize("cancelled", ["x/x+y", "(x-y)/(x-y)+y"])
+@pytest.mark.parametrize("cancelled", ["x/x+y", "(x-y)/(x-y)+y", "x**(-1)*x+y"])
 def test_a_solution_the_equations_have_no_value_at_is_refused(cancelled):
     whole = SystemOfEquationsInput(equations=[("x/2+y", "4"), ("1/x", "1/2")], variables=["x", "y"])
     assert solve_system(whole).solutions == [{"x": "2", "y": "3"}]

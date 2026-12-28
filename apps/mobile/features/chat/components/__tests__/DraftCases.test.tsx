@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
+import { caretStepRight } from "@/lib/math/keyboard/caretStops";
 
 const two = "\\begin{cases}{x+y=5}\\\\{x-y=1}\\end{cases}";
 const hidden = { includeHiddenElements: true };
@@ -26,4 +27,20 @@ it("shows the caret in whichever row it stands", async () => {
     expect(screen.getByTestId(new RegExp(`^math-slot-row-${row + 1}-caret`), hidden)).toBeTruthy();
     await view.unmount();
   }
+});
+
+it.each([
+  "$\\begin{cases}{x=\\frac{1}{2}}\\\\{y=2}\\end{cases}$",
+  "$\\begin{cases}{\\frac{x}{2}+y=4}\\\\{x-y=\\sqrt{4}}\\end{cases}$",
+  "$\\frac{\\sqrt{2}}{x+\\frac{1}{3}}$",
+  "$\\sqrt{\\frac{1}{2}}+1$",
+])("draws one caret at every stop of %s", async (input) => {
+  const seen = new Set<number>();
+  for (let caret = 1; !seen.has(caret); caret = caretStepRight(input, caret)) {
+    seen.add(caret);
+    const view = await render(<MathDraftPreview input={input} caret={caret} />);
+    expect({ caret, drawn: screen.queryAllByTestId(/caret/, hidden).length }).toEqual({ caret, drawn: 1 });
+    await view.unmount();
+  }
+  expect(seen.size).toBeGreaterThan(5);
 });

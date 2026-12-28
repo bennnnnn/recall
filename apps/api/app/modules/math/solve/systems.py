@@ -54,7 +54,7 @@ def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None
 def _refuse_undefined(data: SystemOfEquationsInput, solutions: list[dict[Any, Any]]) -> None:
     """Raise where a side as written has no value at a solution: SymPy reads ``x/x`` as 1, and
     ``x/x + y = 1`` with ``x - y = 0`` got x = 0."""
-    sides = [side for pair in data.equations for side in pair if "/" in side or "^" in side]
+    sides = [side for pair in data.equations for side in pair]
     for written in (parse_expression(side, data.variables, evaluate=False) for side in sides):
         under = [power.base for power in written.atoms(Pow) if power.exp.is_negative]
         if any(
