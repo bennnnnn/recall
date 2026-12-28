@@ -314,8 +314,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then ordinary chat's own short rules in place of its layout guide (EVERYDAY_RULES,
 # EVERYDAY_LAYOUT; the owner, 2026-12-28).
 _RULES = 312
-_RULE_GRAMS = 24_606
-_RULE_GRAMS_SHA = "6199aab662a461e5"
+_RULE_GRAMS = 24_614
+_RULE_GRAMS_SHA = "cd9231aaa1b51597"
 
 
 def _rules() -> list[str]:
