@@ -876,8 +876,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Fonts — not open `https:`.
 - ✅ **Rich blocks** — callouts only for a real `> Warning:` or a short `> Note:`
   (GitHub `[!WARNING]` / `[!NOTE]` too), key-value, comparison, step lists, and
-  email/message/social "copy" cards. EmailCard edits persist into the stored
-  ` ```email ` fence so Copy, follow-ups, and reopen see the same draft.
+  email/message/social "copy" cards. Each is read and copied, never edited in place
+  (owner, 2026-12-28): a change is asked for in chat.
 - ✅ **Fence ownership** — [fence/registry.ts](apps/mobile/lib/fence/registry.ts) marks each
   fence `model` / `server` / `legacy`. New turns: Markdown plus a small model-facing
   set (`copy` / drafts, `mermaid`, `chart`, `math`, lesson `quiz` / `array`, `steps` for
@@ -2162,9 +2162,8 @@ weakness. No video generation. Native share is enough unless we later decide we 
    excerpt/page caps are disclosed to the model; image follow-ups rehydrate prior
    photos; frozen table rows share height; grouped bars keep their offset. No new
    cards, chips, or surfaces.
-6. ✅ **EmailCard one draft** — edits on Done (and a debounce / send flush) rewrite
-   the first ` ```email ` fence on that assistant message. Card Copy, whole-reply
-   Copy, “make that shorter”, and reopen agree. Not user-message edit.
+6. ❌ **Editing a drafted email in its card** — removed (owner, 2026-12-28), with its Gmail
+   button: the email card shows the draft and copies it, as the message card does.
 7. ✅ **Advice memory on ordinary phrasing** — “I need a quick dinner tonight”
    and “plan a workout for me” load the same memory-only path as
    “what should I eat” / “recommend a workout”.

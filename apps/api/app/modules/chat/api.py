@@ -19,7 +19,6 @@ from app.models.schemas import (
     ChatListOut,
     ChatOut,
     ChatRename,
-    EmailDraftUpdate,
     FeedbackUpdate,
     MessageOut,
     MessagePageOut,
@@ -259,27 +258,5 @@ async def set_message_feedback(
         body.feedback,
         reasons=body.reasons,
         note=body.note,
-    )
-    return MessageOut.model_validate(message)
-
-
-@router.patch("/{chat_id}/messages/{message_id}/email", response_model=MessageOut)
-async def update_message_email(
-    chat_id: UUID,
-    message_id: UUID,
-    body: EmailDraftUpdate,
-    user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-    redis: Redis = Depends(get_redis),
-) -> MessageOut:
-    message = await chats_service.update_message_email(
-        session,
-        redis,
-        user,
-        chat_id,
-        message_id,
-        to=body.to,
-        subject=body.subject,
-        body=body.body,
     )
     return MessageOut.model_validate(message)

@@ -161,8 +161,6 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "LSApplicationQueriesSchemes": [
-          "googlegmail",
-          "gmail",
           "mailto",
           "https"
         ],

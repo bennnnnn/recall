@@ -20,7 +20,7 @@ type Props = {
   accentColor?: string;
   /** When false, the left edge is a normal hairline — no colored stripe. */
   accent?: boolean;
-  /** Extra header controls (edit, Gmail, …). Replaces the default Copy button. */
+  /** Extra header controls (a named Copy, a second action). Replaces the default Copy button. */
   headerActions?: ReactNode;
   testID?: string;
   children: ReactNode;

@@ -57,7 +57,6 @@ async def test_chat_routes_answer_404_for_another_users_chat(world: World) -> No
     c, a, b, data = world.client, world.a, world.b, world.a_data
     chat = data.chat_id
     msg = data.assistant_message_id
-    email = {"to": "evil@example.com", "subject": "pwned", "body": "pwned"}
 
     attempts = [
         ("GET", f"/chats/{chat}", None),
@@ -67,10 +66,8 @@ async def test_chat_routes_answer_404_for_another_users_chat(world: World) -> No
         ("GET", f"/chats/{chat}/messages", None),
         ("GET", f"/chats/{chat}/messages?before={msg}", None),
         ("PATCH", f"/chats/{chat}/messages/{msg}/feedback", {"feedback": "down"}),
-        ("PATCH", f"/chats/{chat}/messages/{msg}/email", email),
         # A's message id under B's own chat is still not B's message.
         ("PATCH", f"/chats/{world.b_chat_id}/messages/{msg}/feedback", {"feedback": "down"}),
-        ("PATCH", f"/chats/{world.b_chat_id}/messages/{msg}/email", email),
         ("DELETE", f"/chats/{chat}", None),
     ]
     for method, path, body in attempts:

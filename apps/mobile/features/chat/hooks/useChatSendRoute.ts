@@ -12,7 +12,6 @@ import { joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model
 import { attachmentErrorMessage, isUploadCancelled } from "@/features/attachments/model/attachmentErrors";
 import { startSendUpload } from "@/features/chat/model/sendUpload";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
-import { flushEmailDrafts } from "@/features/drafts/model/emailDraftFlush";
 import type { ImageGenSubmit } from "@/features/images/hooks/useImageGeneration";
 import { type LocationSwitch, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
 import type { Message, User } from "@/lib/api";
@@ -123,7 +122,7 @@ export function useChatSendRoute({
 
   /** A picture is drawn under the painted bubble; a request that fails to save comes back to the composer. */
   const handToImageGeneration = useCallback(
-    (intercept: Extract<SendIntercept, { kind: "generate" }>, send: PaintedSend, drafts: Promise<boolean>) => {
+    (intercept: Extract<SendIntercept, { kind: "generate" }>, send: PaintedSend) => {
       const restoreImageDraft = () => {
         if (!send.isCurrentSession() || send.leavesComposer) return;
         if (!send.isCurrentView() || getThreadKey() !== send.threadKey) {
@@ -147,7 +146,6 @@ export function useChatSendRoute({
         aspectRatio: null,
         referenceAttachment: intercept.reference?.attachment,
         referenceAttachmentIds: intercept.reference?.ids,
-        persistenceReady: drafts,
         onPersistenceFailure: restoreImageDraft,
         userMessageId: send.optimisticId,
       });
@@ -163,7 +161,6 @@ export function useChatSendRoute({
 
   return useCallback(
     async (send: PaintedSend) => {
-      const drafts = flushEmailDrafts();
       const gates = dispatchGates(send, sendStart);
       let attached = send.attachment;
       const giveBack = () => {
@@ -191,7 +188,7 @@ export function useChatSendRoute({
       if (intercept.kind === "drop" || intercept.kind === "stale" || !stillSending()) return giveBack();
       if (intercept.kind === "generate") {
         if (!(await clearToHandOver())) return giveBack();
-        return handToImageGeneration(intercept, send, drafts);
+        return handToImageGeneration(intercept, send);
       }
 
       const authToken = token;
@@ -211,7 +208,7 @@ export function useChatSendRoute({
         }
         ({ ids: attachmentIds, attachment: attached } = uploaded);
       }
-      if (!(await drafts) || !(await clearToHandOver())) return giveBack();
+      if (!(await clearToHandOver())) return giveBack();
 
       const pending = buildPendingSendAfterCreate({
         text: send.text,
