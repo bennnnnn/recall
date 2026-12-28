@@ -168,8 +168,7 @@ function deleteTokenAfter(
 
 /**
  * Backspace at `pos` in a template: the token before the caret in its box (or the
- * box's first token), else the last token of an earlier box; an empty template goes whole,
- * and one with only later boxes filled keeps them: the caret steps out in front of it.
+ * box's first token), else the last token of an earlier box; an empty template goes whole.
  */
 function templateBackspace(
   text: string,
@@ -200,24 +199,20 @@ function templateBackspace(
       if (deleted) return deleted;
     }
   }
-  return deleteEmptyTemplate(text, node);
+  return deleteTemplate(text, node);
 }
 
-/** The template gone once every box is empty; until then it stays, the caret in front of it. */
-function deleteEmptyTemplate(text: string, node: DraftTemplate): { text: string; selection: TextSelection } {
-  const filled = nodeSlots(node).some((s) => text.slice(s.open + 1, s.close).trim());
+/** The template gone; equations together stay while a row is filled, the caret in front of them. */
+function deleteTemplate(text: string, node: DraftTemplate): { text: string; selection: TextSelection } {
+  const filled = node.kind === "cases" && nodeSlots(node).some((s) => text.slice(s.open + 1, s.close).trim());
   return filled ? { text, selection: { start: node.start, end: node.start } } : deleteRange(text, node.start, node.end);
 }
 
-/**
- * Delete forward into a template: its first box's first token, or the template once that box is
- * empty; equations together stay while a row is filled.
- */
+/** Delete forward into a template: its first box's first token, or the template once that box is empty. */
 function templateForward(text: string, node: DraftTemplate): { text: string; selection: TextSelection } {
   const first = nodeSlots(node)[0]!;
   const forward = first.close - first.open > 1 ? deleteTokenAfter(text, first.open + 1, first.close) : null;
-  if (forward) return forward;
-  return node.kind === "cases" ? deleteEmptyTemplate(text, node) : deleteRange(text, node.start, node.end);
+  return forward ?? deleteTemplate(text, node);
 }
 
 function addTokenStops(text: string, from: number, to: number, stops: Set<number>): void {

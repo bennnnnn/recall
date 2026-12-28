@@ -13,7 +13,7 @@ def _stacked(*rows: str) -> str:
     return r"$\begin{cases}" + r"\\".join(rows) + r"\end{cases}$"
 
 
-@pytest.mark.parametrize("ask", ["", "solve "])
+@pytest.mark.parametrize("ask", ["", "solve ", "solve for x and y ", "find x and y\n"])
 @pytest.mark.parametrize(
     "rows",
     [("{x+y=5}", "{x-y=1}"), ("x+y=5", "x-y=1"), (r"{\frac{x}{2}+y=4}", "{x-y=1}", "{z=2}")],
