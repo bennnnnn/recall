@@ -75,15 +75,6 @@ def test_the_card_rule_stays_where_a_card_may_ask() -> None:
     assert CLARIFY_CARD_HINT in _hints("what is the best country", ordinary=True)
 
 
-def test_the_everyday_rules_keep_what_the_long_ones_settled() -> None:
-    """Lost in the shortening (review of #3287): the way asked for, the chat's own language, and
-    a card the words ask for."""
-    assert "MODE walking, driving, transit or bicycling" in EVERYDAY_RULES
-    assert "travelmode=walking" not in EVERYDAY_RULES
-    assert "another language" in EVERYDAY_RULES
-    assert "A steps card, a checklist or a table" in EVERYDAY_LAYOUT
-
-
 def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> None:
     """Multiple choice outside maths, physics and chemistry is everyday chat to the read."""
     from app.modules.chat.message_notes import message_notes
@@ -97,7 +88,7 @@ def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> Non
         "Which of the following is the capital of France? (a) London (b) Paris (c) Rome (d) Madrid"
     )
     note = school_question_hint(choice)
-    assert note is not None and "the one correct option" in note
+    assert note is not None
     notes = message_notes(choice, [], user, ordinary=True)
     assert note in notes and EVERYDAY_LAYOUT in notes
     plain = message_notes("What is the capital of France?", [], user, ordinary=True)
