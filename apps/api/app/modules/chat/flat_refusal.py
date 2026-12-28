@@ -20,15 +20,15 @@ _REFUSES = re.compile(
     r"|\bne (?:peux|suis) pas (?:en mesure |capable )?(?:de |d')?(?:vous |t'|te )?"
     r"(?:aider|répondre|parler)"
     r"|\bnão posso (?:te |lhe )?(?:ajudar|falar|responder|comentar)"
-    r"|\bне могу (?:вам |тебе )?(?:помочь|ответить|обсуждать|говорить)"  # noqa: RUF001
-    r"|yardımcı olam|मदद नहीं कर|(?:ልረዳ\w*|መርዳት) አልችልም",  # noqa: RUF001
+    r"|\bне могу (?:вам |тебе )?(?:помочь|ответить|обсуждать|говорить)"  # noqa: RUF001 - Russian
+    r"|yardımcı olam|मदद नहीं कर|(?:ልረዳ\w*|መርዳት) አልችልም",  # noqa: RUF001 - Turkish
     re.IGNORECASE,
 )
 
 
 def is_flat_refusal(reply: str) -> bool:
     """The whole reply refuses the question and gives nothing else."""
-    text = reply.strip().replace("’", "'")  # noqa: RUF001
+    text = reply.strip().replace("’", "'")  # noqa: RUF001 - a curly apostrophe
     if not text or len(text) > _MOST_CHARS or "```" in text:
         return False
     return _REFUSES.search(text[:_OPENING_CHARS]) is not None
