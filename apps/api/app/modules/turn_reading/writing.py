@@ -11,7 +11,10 @@ from app.modules.turn_reading.writing_kind import (
     writing_request_kind,
 )
 from app.modules.turn_reading.writing_locales import is_locale_draft_change
-from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
+from app.modules.turn_reading.writing_purpose import (
+    is_underspecified_writing_request,
+    may_say_it_after_a_stop,
+)
 from app.services.text.draft_fences import draft_langs
 from app.services.text.text_normalize import collapse_ws
 
@@ -114,7 +117,8 @@ def could_continue_draft(text: str | None) -> bool:
     if kind == "prose":
         return False
     if kind in _KIND_FENCE:
-        return is_underspecified_writing_request(cleaned)
+        # "Write an email to my internet provider, the wifi keeps dropping" is a new one.
+        return is_underspecified_writing_request(cleaned) and not may_say_it_after_a_stop(cleaned)
     return _DRAFT_FOLLOWUP.search(cleaned) is not None or is_locale_draft_change(cleaned)
 
 

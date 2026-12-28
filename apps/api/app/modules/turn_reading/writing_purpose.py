@@ -114,7 +114,8 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 
 # Words after a stop, once the draft and its recipient are named.
 _MORE_AFTER_A_STOP = re.compile(
-    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:?!]*[,.;:?!] [\w'-]+ [\w'-]+", re.IGNORECASE
+    r"\b(?:e-?mail|message|text|sms|dm)\b(?:[^,.;:?!]|[,.;:?!](?! ))*+[,.;:?!] [\w'-]+ [\w'-]+",
+    re.IGNORECASE,
 )
 
 

@@ -135,6 +135,7 @@ def test_only_a_bare_draft_ask_asks_what_to_say(text: str, bare: bool) -> None:
         ("Can you write an email to my landlord? Heater is broken", DRAFT_OR_ASK_HINT),
         ("write an email to my professor, his name is Dr Smith", DRAFT_OR_ASK_HINT),
         ("write an email to Dr. Smith in English", DRAFT_OR_ASK_HINT),
+        ("write an email to support@example.com, the wifi keeps dropping", DRAFT_OR_ASK_HINT),
         ("hi, I need an email to my landlord", EMAIL_ASK_PURPOSE_HINT),
         ("write a post for facebook about my daughter's graduation", SOCIAL_DRAFT_HINT),
         ("make this more polite: Send me the money you owe me now.", REWRITE_HINT),
@@ -223,6 +224,7 @@ def test_a_change_to_the_previous_draft_returns_that_draft_revised(
     [
         # A new draft is its own deliverable.
         ("now write a message to my mom saying I'll call her tonight", _TEXT_DRAFT),
+        ("write an email to my internet provider, the wifi keeps dropping", _TEXT_DRAFT),
         ("is it too long?", _TEXT_DRAFT),
         ("who won the world cup in 2022", _TEXT_DRAFT),
         # The previous reply was a list, not a draft.
