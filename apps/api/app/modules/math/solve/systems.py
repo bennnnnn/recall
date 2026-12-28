@@ -111,9 +111,9 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     except Exception as exc:
         raise SolveServiceError("Could not solve system of equations") from exc
 
-    # School algebra is over the reals, as for one equation (``x^3 = 8`` is x = 2): a curve and
-    # a line that never meet have no real solution, not two complex ones.
-    real = [sol for sol in raw_solutions if not _is_complex(sol)]
+    # School algebra is over the reals: a curve and a line that never meet have no real
+    # solution, not two complex ones, unless the request asks for those.
+    real = [sol for sol in raw_solutions if data.complex_solutions or not _is_complex(sol)]
     none_real = bool(raw_solutions) and not real
     raw_solutions = real
     solutions: list[dict[str, str]] = [
@@ -138,7 +138,9 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     elif is_parametrized:
         if any(base.free_symbols for _, under in _written_sides(data) for base in under):
             raise SolveServiceError("A letter it divides by may be 0 somewhere along the solutions")
-        if not all(_is_real_family(value) for sol in raw_solutions for value in sol.values()):
+        if not data.complex_solutions and not all(
+            _is_real_family(value) for sol in raw_solutions for value in sol.values()
+        ):
             raise SolveServiceError("Solutions that may not be real")
         solution_kind = "infinite"
         for sol in solutions:

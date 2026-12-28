@@ -137,3 +137,16 @@ def test_a_family_that_is_not_real_everywhere_is_refused():
     circle_of_none = [("x**2+y**2", "0"), ("2*x**2+2*y**2", "0")]
     with pytest.raises(SolveServiceError):
         solve_system(SystemOfEquationsInput(equations=circle_of_none, variables=["x", "y"]))
+
+
+@pytest.mark.parametrize(
+    ("ask", "real"), [("Find all complex solutions: ", False), ("Find all solutions: ", True)]
+)
+def test_complex_solutions_are_given_when_asked_for(ask, real):
+    from app.core.config import Settings
+    from app.modules.math.tools.block.algebra import _verified_block_system
+
+    intent = extract_math_intent(f"{ask}x^2+y^2=1, x+y=5")
+    assert intent is not None
+    block = _verified_block_system(intent, Settings(), [])
+    assert block is not None and ("no real solution" in str(block.canonical_answer)) is real

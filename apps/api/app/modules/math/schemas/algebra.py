@@ -29,6 +29,8 @@ class SystemOfEquationsInput(BaseModel):
     # a system, more isn't realistically something a chat turn hand-solves.
     equations: list[tuple[str, str]] = Field(min_length=2, max_length=4)
     variables: list[str] = Field(default_factory=lambda: ["x", "y"], min_length=1, max_length=4)
+    # The request says complex or imaginary; otherwise only real solutions are given.
+    complex_solutions: bool = False
 
     @field_validator("equations")
     @classmethod
