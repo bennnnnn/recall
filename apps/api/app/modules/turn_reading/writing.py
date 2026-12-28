@@ -11,10 +11,7 @@ from app.modules.turn_reading.writing_kind import (
     writing_request_kind,
 )
 from app.modules.turn_reading.writing_locales import is_locale_draft_change
-from app.modules.turn_reading.writing_purpose import (
-    is_underspecified_writing_request,
-    may_say_it_after_a_stop,
-)
+from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
 from app.services.text.draft_fences import draft_langs
 from app.services.text.text_normalize import collapse_ws
 
@@ -54,10 +51,6 @@ _DRAFT_FOLLOWUP = re.compile(
     r")",
     re.IGNORECASE,
 )
-
-
-# "Write an email again, more polite": the draft there is, whatever its article.
-_DRAFT_AGAIN = re.compile(r"\b(?:message|text|e-?mail|draft|post|one) again\b", re.IGNORECASE)
 
 
 # "Email", "as a text", "make it a facebook post": the same draft in another form.
@@ -121,13 +114,7 @@ def could_continue_draft(text: str | None) -> bool:
     if kind == "prose":
         return False
     if kind in _KIND_FENCE:
-        # "Write an email to my internet provider, the wifi keeps dropping" is a new one;
-        # "write the email again, more polite" is the draft there is.
-        return is_underspecified_writing_request(cleaned) and (
-            _DRAFT_FOLLOWUP.search(cleaned) is not None
-            or _DRAFT_AGAIN.search(cleaned) is not None
-            or not may_say_it_after_a_stop(cleaned)
-        )
+        return is_underspecified_writing_request(cleaned)
     return _DRAFT_FOLLOWUP.search(cleaned) is not None or is_locale_draft_change(cleaned)
 
 

@@ -218,6 +218,24 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
     )
 
 
+def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) -> str:
+    """``draft_followup_hint``, or both contracts where the words do not say which draft is meant:
+    "write a nicer email, he is upset" changes the last one, "write an email to my landlord, the
+    heater broke" is new. The reply's model tells them apart."""
+    revise = draft_followup_hint(fence, drafted=drafted)
+    if not drafted or not query_text or not may_say_it_after_a_stop(query_text):
+        return revise
+    if not is_underspecified_writing_request(query_text):
+        return revise
+    return (
+        "First, which draft does this message mean? It is the one you wrote earlier when the "
+        "message asks only for another tone, length or wording, or for it again. It is a new one "
+        "when the message gives another recipient, or another thing to say.\n"
+        f"The earlier one: {revise}\n"
+        f"A new one: nothing from the earlier draft goes in it. {DRAFT_OR_ASK_HINT}"
+    )
+
+
 def writing_format_hint(query_text: str | None) -> str | None:
     """Email / message / social / translation / prose shape. Edit stays compact."""
     if not query_text:

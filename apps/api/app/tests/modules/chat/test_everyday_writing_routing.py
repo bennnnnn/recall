@@ -208,11 +208,6 @@ def test_a_proofread_is_a_writing_request_without_a_draft_fence() -> None:
         ("now in French", _EMAIL_DRAFT, "email"),
         ("in French please", _TEXT_DRAFT, "message"),
         ("ok now make it shorter", _TEXT_DRAFT, "message"),
-        ("Write the email again, more polite", _EMAIL_DRAFT, "email"),
-        ("write the text again. Make it warmer", _TEXT_DRAFT, "message"),
-        ("write an email again, more polite", _EMAIL_DRAFT, "email"),
-        ("draft an email again, a bit shorter", _EMAIL_DRAFT, "email"),
-        ("can you write that email again, a bit shorter please", _EMAIL_DRAFT, "email"),
     ],
 )
 def test_a_change_to_the_previous_draft_returns_that_draft_revised(
@@ -227,14 +222,32 @@ def test_a_change_to_the_previous_draft_returns_that_draft_revised(
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        "Write the email again, more polite",
+        "write an email again, a bit shorter",
+        "Write me a shorter email. Keep it friendly",
+        "write a more formal email, it's for my boss",
+        "write a nicer email, he is upset",
+        "write an email to my internet provider, the wifi keeps dropping",
+        "write an email to my landlord, it\u2019s leaking",
+        "write an email to Dr. Smith, the heater broke again",
+    ],
+)
+def test_after_a_draft_words_after_a_stop_get_both_contracts(text: str) -> None:
+    """No word rule tells a change to the draft from a new one (four were tried, review of
+    #3288): the reply's model does."""
+    [hint] = [
+        part for part in _hints(text, ("draft it", _EMAIL_DRAFT)) if DRAFT_OR_ASK_HINT in part
+    ]
+    assert draft_followup_hint("email", drafted=True) in hint
+
+
+@pytest.mark.parametrize(
     ("text", "prior"),
     [
         # A new draft is its own deliverable.
         ("now write a message to my mom saying I'll call her tonight", _TEXT_DRAFT),
-        ("write an email to my internet provider, the wifi keeps dropping", _TEXT_DRAFT),
-        ("write an email to my landlord, it\u2019s leaking", _TEXT_DRAFT),
-        ("write an email to my landlord, the heater broke again", _TEXT_DRAFT),
-        ("write an email to Dr. Smith, the wifi keeps dropping", _TEXT_DRAFT),
         ("is it too long?", _TEXT_DRAFT),
         ("who won the world cup in 2022", _TEXT_DRAFT),
         # The previous reply was a list, not a draft.
