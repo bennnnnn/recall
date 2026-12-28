@@ -10,7 +10,7 @@ import pytest
 from sympy import Symbol, cos, exp, sin
 
 from app.core.config import Settings
-from app.modules.math.match.calculus import parse_limit
+from app.modules.math.match.calculus import limit_side_in_words, parse_limit
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.math.tools import _build_verified_block, extract_math_intent
 from app.modules.math.tools.block.limits import _lhopital_rows
@@ -225,6 +225,40 @@ def test_both_sides_named_get_no_single_answer(typed: str) -> None:
     assert is_declined(extract_math_intent(typed))
 
 
+@pytest.mark.parametrize(
+    ("words", "side"),
+    [
+        ("Find the left-hand limit of 1/x", "-"),
+        ("the right sided limit", "+"),
+        ("the left limit", "-"),
+        ("the limit from the right", "+"),
+        ("as x approaches 0 from the left", "-"),
+        ("as x approaches a from below", "-"),
+        ("as x approaches pi, from above", "+"),
+        ("Did I get the right limit?", None),
+        ("Using the function from above, find the limit", None),
+        ("the one-sided limits", None),
+        ("Expand the right-hand side, then find the limit", "+-"),
+        ("Is this the right answer for the limit?", "+-"),
+        ("What is the limit? I have two minutes left", "+-"),
+    ],
+)
+def test_a_side_is_taken_only_from_words_that_mean_one(words: str, side: str | None) -> None:
+    assert limit_side_in_words(words) == side
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        r"Did I get the right limit? $\lim_{x\to 0}\frac{1}{x}$",
+        r"Using the function from above, find $\lim_{x\to 0}\frac{|x|}{x}$",
+    ],
+)
+def test_words_that_may_mean_no_side_never_give_one(typed: str) -> None:
+    intent = extract_math_intent(typed)
+    assert intent is None or is_declined(intent)
+
+
 def test_a_limit_that_names_no_side_is_two_sided() -> None:
-    intent = extract_math_intent(r"The right answer to $\lim_{x\to 0}\frac{1}{x}$ is what?")
-    assert intent is None or intent.limit_direction == "+-"
+    intent = extract_math_intent(r"Find $\lim_{x\to 0}\frac{1}{x}$")
+    assert intent is not None and intent.limit_direction == "+-"
