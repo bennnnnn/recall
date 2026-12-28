@@ -41,10 +41,18 @@ from app.modules.math.tools.keyboard_notation import (
     keyboard_math_to_plain,
     stacked_in_a_line,
 )
-from app.modules.math.tools.request_text import CLOSING_BANG, _split_response_instruction_sentence
+from app.modules.math.tools.left_out import (
+    CLOSING_PERCENT,
+    LONE_LETTER,
+    WORD,
+    WRITTEN_MATHS,
+    factorial_dropped,
+    more_than_the_remainder,
+    stacked_row_lost,
+)
+from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
-from app.services.solving import SolveServiceError
 from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (
@@ -186,7 +194,6 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
 
-_WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
 _HAS_OPERATOR = re.compile(r"\\(?:int|sum|prod|lim)(?![a-z])|\\frac\{d\}")
 # ``Work out 3 + $…$ please``: a sign between a number and the formula, outside its marks.
 _JOINED = r"(?:[-+*/\u00d7\u00f7]|times|plus|minus)"
@@ -205,7 +212,6 @@ _PLAIN_ASK = re.compile(
     r"\s*+(?:of\b\s*+)?)?(?::\s*+)?",
     re.IGNORECASE,
 )
-_WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
 
 
 def _bare_formula(text: str) -> list[str]:
@@ -215,113 +221,11 @@ def _bare_formula(text: str) -> list[str]:
         return []
     opening = _PLAIN_ASK.match(text)
     formula = text[opening.end() if opening else 0 :].rstrip(" \n.?!=")
-    words = {word.lower() for word in _WORD.findall(formula)}
+    words = {word.lower() for word in WORD.findall(formula)}
     prose = {
         word for word in words - MATH_FUNCTION_NAMES - {"pi"} if not re.fullmatch("d[a-z]", word)
     }
     return [] if prose else [formula]
-
-
-# ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
-_FACTORIAL = re.compile(r"(?:[\d)}\]]|(?<![A-Za-z])[A-Za-z])[ \t]*!(?!=)")
-# ``mean(2,4!)``, ``\\(5!\\)``: more of the maths follows it, so it ends no sentence.
-_INNER_FACTORIAL = re.compile(r"\d[ \t]*![ \t]*[,)\]}\\]")
-_LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
-# 5!! is 15, or (5!)!; "chosen from 5!!" is said with feeling.
-_TWO_FACTORIALS = re.compile(
-    r"(?:^|[$=:]|\b(?:is|of|find|evaluate|compute|calculate|simplify))\s*\d+[ \t]*!!", re.I
-)
-_VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
-
-
-_SAID_FACTORIAL = re.compile(r"\d\s+factorial\b|\bfactorial\s+of\s+\d", re.IGNORECASE)
-
-
-def _factorial_dropped(text: str, intent: MathIntent) -> bool:
-    """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
-    read = f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}"
-    if kept := read.count("!") + read.count("factorial("):
-        return len(_FACTORIAL.findall(text)) > kept  # ``10!/8!`` was read without its last one
-    if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
-        return True  # "50% of 5 factorial" was 2.5
-    if intent.kind == "combinatorics":
-        from app.modules.math.calculator.call_company import without_quoted_formula
-
-        text = without_quoted_formula(text)
-        if _TWO_FACTORIALS.search(text):
-            return True
-    # ``2^3!`` is 64; in words a closing ! is the sentence's.
-    if intent.kind == "arithmetic" and not _WORD.search(text) and _LAST_FACTORIAL.search(text):
-        return True
-    formulas = _WRITTEN_MATHS.findall(text)
-    if any(map(_VALUE_FACTORIAL.search, formulas)):
-        return True
-    if intent.kind != "combinatorics" and (
-        _INNER_FACTORIAL.search(text) or any(map(_FACTORIAL.search, formulas))
-    ):
-        return True  # "the totient of $5!$" was the totient of 5
-    asked_in_words = _WORD.search(text) is not None
-    return any(
-        _bracket_of_maths(
-            text,
-            closed.start(),
-            said=asked_in_words and CLOSING_BANG.match(text, closed.end()) is not None,
-        )
-        for closed in _BRACKET_FACTORIAL.finditer(text)
-    )
-
-
-_BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
-_WORKED_OUT = re.compile(r"[\d)]\s*[-+*/^\u00d7\u00f7]")
-_LONGEST_BRACKET = 200
-
-
-def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
-    """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
-    "Solve x + 2 = 5 (question 3)!" is said with feeling. Where the ``!`` ends what was
-    ``said``, only a sum of numbers has a factorial: (2+3)!, not f(3)!, (x+2)(x+3)! or /(2)!"""
-    depth = 0
-    for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
-        depth += (text[index] == ")") - (text[index] == "(")
-        if depth == 0:
-            inside = text[index + 1 : at]
-            words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
-            if words or "," in inside:  # a point or a list has no factorial
-                return False
-            if said and (text[index - 1 : index].isalpha() or _LONE_LETTER.search(inside)):
-                return False
-            if said and not _WORKED_OUT.search(inside):
-                return False
-            return any(character.isdigit() for character in inside)
-    return False
-
-
-# ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
-_CONGRUENCE = re.compile(
-    r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))"
-    r"[ \t]*(?:=|\u2261|\\equiv)"
-)
-
-
-def _more_than_the_remainder(text: str, intent: MathIntent) -> bool:
-    """``$5(1\\bmod 3)$`` was answered 1: a formula that comes to another number than its mod."""
-    if intent.numtheory_op != "mod" or intent.numtheory_a is None or not intent.numtheory_b:
-        return False
-    if _CONGRUENCE.search(text):
-        return True
-    from app.modules.math.calculator.reader import read_expression
-
-    power = intent.numtheory_exponent
-    remainder = pow(intent.numtheory_a, 1 if power is None else power, abs(intent.numtheory_b))
-    for formula in _WRITTEN_MATHS.findall(text):
-        if r"\bmod" not in formula:
-            continue
-        try:
-            value = read_expression(formula).value
-        except SolveServiceError:
-            return False
-        return bool(value.is_number and value != remainder)
-    return False
 
 
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
@@ -331,7 +235,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     if intent.kind in ("combinatorics", "number_theory", "statistics"):
         from app.modules.math.calculator.call_company import call_has_company
 
-        return call_has_company(text) or _more_than_the_remainder(text, intent)
+        return call_has_company(text) or more_than_the_remainder(text, intent)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company
@@ -341,7 +245,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     text = text.translate(_OPERATOR_SIGNS)
     whole = _bare_formula(_MATHS_MARKS.sub(" ", text))
     if not whole or re.search(r"(?<!\\)[,;]|\n", whole[0]):
-        whole = _WRITTEN_MATHS.findall(text)
+        whole = WRITTEN_MATHS.findall(text)
         if any(map(_HAS_OPERATOR.search, whole)) and _TYPED_BESIDE.search(text):
             return True
     return any(map(operator_has_company, whole))
@@ -359,13 +263,15 @@ def extract_math_intent(text: str) -> MathIntent | None:
         intent = _lone_equation_intent(text)
     if intent is None or _numeric_statement(text, intent):
         return None
-    if _stacked_row_lost(text, intent):
+    if stacked_row_lost(text, intent):
         return declined_reading("operator_with_company")
+    if (intent.lhs or intent.system_equations) and CLOSING_PERCENT.search(text):
+        return None
     if functions_dropped(text, intent):
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _factorial_dropped(text, intent) or _more_than_the_operator(text, intent):
+    if factorial_dropped(text, intent) or _more_than_the_operator(text, intent):
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
@@ -379,17 +285,6 @@ def extract_math_intent(text: str) -> MathIntent | None:
     if intent.kind == "point":
         intent.plot_point = literal_plot_point(text)
     return intent
-
-
-def _stacked_row_lost(text: str, intent: MathIntent) -> bool:
-    """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
-    answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
-    stacked = text.partition(r"\begin{cases}")[2].partition(r"\end{cases}")[0]
-    if not stacked or "&" in stacked or intent.kind == "graph":  # ``&``: a function in pieces
-        return False
-    rows = text.count(r"\\") + 1
-    read = len(intent.system_equations or ()) if intent.kind == "system" else 0
-    return text.count(r"\begin{cases}") > 1 or read != rows
 
 
 def _letter_i_reading(text: str, intent: MathIntent) -> MathIntent | None:
@@ -423,7 +318,6 @@ _WORDS_AROUND = 10
 # trailing blanks split every way (quadratic, the regex scan of 2026-12-14).
 _PLAIN_WORDS = re.compile(r"[^\W\d_\s]*(?:[\s,.!?¿¡'\u2019][^\W\d_]*)*+\s*", re.UNICODE)
 _FOLLOW_UP_CHARS = 200
-_LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
 _ASKED_OPERATION = re.compile(
     r"\b(?:solve|find|calculate|compute|evaluate|simplify|factor|expand|graph|plot|prove|"
     r"show|check|verify|resolve|resuelve|résous|resolva|реши|çöz|हल)\w*",
@@ -463,8 +357,8 @@ def _lone_equation_intent(text: str) -> MathIntent | None:
     # filler, so the equation is not read alone.
     if _ASKED_OPERATION.search(around):
         return None
-    unknowns = {letter.lower() for letter in _LONE_LETTER.findall(equation)}
-    if any(word.lower() in unknowns for word in _LONE_LETTER.findall(around)):
+    unknowns = {letter.lower() for letter in LONE_LETTER.findall(equation)}
+    if any(word.lower() in unknowns for word in LONE_LETTER.findall(around)):
         return None
     intent = _extract_math_intent_any(equation)
     if intent is None or is_declined(intent) or intent.kind != "equation":

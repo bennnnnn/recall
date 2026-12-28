@@ -467,6 +467,7 @@ def _verified_block_system(
     sys_input = SystemOfEquationsInput(
         equations=capped_equations,
         variables=intent.system_variables or ["x", "y"],
+        complex_solutions=_EXPLICIT_COMPLEX_ROOT_CUE.search(intent._request_text or "") is not None,
     )
     sys_result = math_solve.solve_system(sys_input)
     lines.extend(sys_result.steps)

@@ -154,12 +154,15 @@ def keyboard_bounds_read_first(text: str) -> bool:
 _BARE_LATEX_START = re.compile(r"^\s*\\(?:frac|dfrac|int|lim|sum|prod|binom|sqrt)(?![A-Za-z])")
 
 
-_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*\$")
+_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*=?\s*\$")
 
 
 def stacked_in_a_line(text: str) -> str:
     """The message with each stacked system written along the line."""
     return _STACKED_RE.sub(_in_a_line, text) if r"\begin" in text else text
+
+
+_GRAPH_ASK = re.compile(r"\b(?:graph|plot|sketch|draw)\b", re.IGNORECASE)
 
 
 def _in_a_line(match: re.Match[str]) -> str:
@@ -168,10 +171,16 @@ def _in_a_line(match: re.Match[str]) -> str:
     rows = [row.strip() for row in match[1].split(r"\\")]
     if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
         return match[0]
+    if _GRAPH_ASK.search(match.string):  # two curves on one graph: "graph y = 2x + 1 and y = 4 - x"
+        return " and ".join(f"${_boxed(row)}$" for row in rows)
     # "find x and y" or "(2)" just before them ran into the first row: ``y x+y = 5``.
     before = match.string[: match.start()].rstrip()
-    return (": " if before and before[-1] not in ":,;" else "") + ", ".join(
-        f"${_boxed(row)}$" for row in rows
+    # "x=? y=?" just after them ran into the last one: ``x-y = 1 x``.
+    after = match.string[match.end() :].lstrip()
+    return (
+        (": " if before and before[-1] not in ":,;" else "")
+        + ", ".join(f"${_boxed(row)}$" for row in rows)
+        + (". " if after and after[0] not in ".,;:?!" else "")
     )
 
 

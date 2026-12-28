@@ -27,6 +27,33 @@ def test_a_stacked_system_is_read_as_a_system(ask, rows):
     assert len(intent.system_equations) == len(rows)
 
 
+def test_a_closing_equals_asks_for_the_same_values():
+    asked = keyboard_math_to_plain(_stacked("{x+y=5}", "{x-y=1}")[:-1] + "=$")
+    assert asked == keyboard_math_to_plain(_stacked("{x+y=5}", "{x-y=1}"))
+
+
+@pytest.mark.parametrize("after", [" x=? y=?", " x and y", " y", " find x and y", ".", "\nthanks"])
+def test_words_after_a_system_are_no_part_of_its_last_row(after):
+    intent = extract_math_intent(_stacked("{x+y=5}", "{x-y=1}") + after)
+    if intent is not None and not is_declined(intent):
+        assert intent.system_equations == [("x+y", "5"), ("x-y", "1")]
+
+
+@pytest.mark.parametrize(
+    ("pairs", "kind", "count"),
+    [
+        ([("y", "x^2+1"), ("y", "0")], "none_real", 0),
+        ([("x^2+y^2", "1"), ("x+y", "5")], "none_real", 0),
+        ([("y", "x^3-1"), ("y", "0")], "finite", 1),
+        ([("x^2+y^2", "5"), ("x+y", "3")], "finite", 2),
+        ([("x+y", "5"), ("x+y", "6")], "none", 0),
+    ],
+)
+def test_a_system_is_solved_over_the_reals(pairs, kind, count):
+    found = solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"]))
+    assert (found.solution_kind, len(found.solutions)) == (kind, count)
+
+
 @pytest.mark.parametrize("between", ["\n", " ", " and ", ", "])
 def test_two_systems_are_not_solved_as_one(between):
     two = _stacked("{x+2y=4}", "{3x-y=5}") + between + _stacked("{a+b=2}", "{a-b=0}")
@@ -75,6 +102,88 @@ def test_a_family_of_solutions_that_a_row_divides_by_is_refused():
 
 
 def test_stacked_curves_are_graphed_when_a_graph_is_asked():
-    text = "graph " + _stacked("{y=2x+1}", "{y=-x+4}")
+    intent = extract_math_intent("graph " + _stacked("{y=2x+1}", "{y=-x+4}"))
+    assert intent is not None and intent.kind == "graph_pair"
+    assert (intent.expr, intent.expr2) == ("2x+1", "-x+4")
+
+
+def test_curves_no_graph_reads_whole_are_left_to_the_model():
+    for rows in (("{y=x}", "{y=2x}", "{y=3x}"), ("{x+y=5}", "{x-y=1}")):
+        intent = extract_math_intent("graph " + _stacked(*rows))
+        assert intent is None or intent.kind not in {"graph", "graph_pair", "system"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _stacked("{x+y=50\\%}", "{x-y=0}"),
+        "x+y=50%, x-y=0",
+        "$x+1=50\\%$",
+        "solve x + 1 = 50 %",
+        "solve x > 50%",
+    ],
+)
+def test_an_equation_closing_on_a_percent_is_not_solved_without_it(text):
+    """``x+y=50%`` over ``x-y=0`` was answered 25 each, not a quarter (review of #3284)."""
+    assert extract_math_intent(text) is None
+
+
+def test_a_percent_beside_the_equation_hides_nothing():
+    intent = extract_math_intent("solve 2x+3=11, I got 50% wrong last time")
+    assert intent is not None and intent.kind == "equation"
+
+
+def test_a_family_that_is_not_real_everywhere_is_refused():
+    circle_of_none = [("x**2+y**2", "0"), ("2*x**2+2*y**2", "0")]
+    with pytest.raises(SolveServiceError):
+        solve_system(SystemOfEquationsInput(equations=circle_of_none, variables=["x", "y"]))
+
+
+@pytest.mark.parametrize(
+    ("ask", "real"), [("Find all complex solutions: ", False), ("Find all solutions: ", True)]
+)
+def test_complex_solutions_are_given_when_asked_for(ask, real):
+    from app.core.config import Settings
+    from app.modules.math.tools.block.algebra import _verified_block_system
+
+    intent = extract_math_intent(f"{ask}x^2+y^2=1, x+y=5")
+    assert intent is not None
+    block = _verified_block_system(intent, Settings(), [])
+    assert block is not None and ("no real solution" in str(block.canonical_answer)) is real
+
+
+@pytest.mark.parametrize(
+    ("rows", "answer"),
+    [
+        # Neither root is real at 2 (review of #3284).
+        (("{\\sqrt{x-3}=\\sqrt{1-x}}", "{y=x}"), r"\text{no real solution}"),
+        (("{0.1x+0.2y=0.3}", "{x-y=1}"), r"x = \frac{5}{3}, y = \frac{2}{3}"),
+        # y can be anything.
+        (("{x=0}", "{xy=0}"), r"\text{infinitely many solutions},\quad x = 0"),
+        (
+            ("{x+y+z=6}", "{2x+2y+2z=12}", "{3x+3y+3z=18}"),
+            r"\text{infinitely many solutions},\quad x = - y - z + 6",
+        ),
+    ],
+)
+def test_send_says_what_the_calculator_page_says(rows, answer):
+    from app.core.config import Settings
+    from app.modules.math.tools.block.algebra import _verified_block_system
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is not None
+    block = _verified_block_system(intent, Settings(), [])
+    assert block is not None and block.canonical_answer == answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If 0.75x = 30 after 25% off, find x",
+        "solve 0.8x = 40 after a 20% discount",
+        "Solve 3x - 7 = 11. This is 20% of my homework",
+    ],
+)
+def test_a_percent_of_something_else_leaves_the_equation_answered(text):
     intent = extract_math_intent(text)
-    assert intent is not None and intent.kind == "graph"
+    assert intent is not None and intent.kind == "equation"

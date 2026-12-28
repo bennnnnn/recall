@@ -42,6 +42,9 @@ it.each([
   "$\\begin{cases}{\\frac{x}{2}+y=4}\\\\{x-y=\\sqrt{4}}\\end{cases}$",
   "$\\frac{\\sqrt{2}}{x+\\frac{1}{3}}$",
   "$\\sqrt{\\frac{1}{2}}+1$",
+  "$\\begin{cases}{\\frac{x}{2}\\frac{y}{3}=1}\\\\{x=1}\\end{cases}$",
+  "$\\frac{x}{2}\\sqrt{3}\\frac{y}{3}$",
+  "$\\sqrt{x^{2}\\frac{1}{3}}$",
 ])("draws one caret at every stop of %s", async (input) => {
   const seen = new Set<number>();
   for (let caret = 1; !seen.has(caret); caret = caretStepRight(input, caret)) {

@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.modules.math.calculator import system as system_reader
 from app.modules.math.calculator.answer import calculate
+from app.modules.math.solve import together
 
 
 def _cases(*rows: str) -> str:
@@ -26,9 +26,12 @@ def _cases(*rows: str) -> str:
     ],
 )
 def test_a_system_is_solved(rows, expected):
-    answer = calculate(_cases(*rows))
-    assert answer is not None
-    assert (answer.kind, answer.latex) == ("value", expected)
+    draft = _cases(*rows)
+    # A closing = asks for the value, as a calculator's = key does.
+    for asked in (draft, draft + "=", draft[:-1] + "=$", draft[:-1] + r"=\ $"):
+        answer = calculate(asked)
+        assert answer is not None
+        assert (answer.kind, answer.latex) == ("value", expected)
 
 
 @pytest.mark.parametrize(
@@ -39,6 +42,8 @@ def test_a_system_is_solved(rows, expected):
         (("x^{2}+y=1", "x^{2}+y=2"), "no_solution"),
         (("x+y=5", "2x+2y=10"), "infinite"),
         (("x^{2}+y^{2}=1", "x+y=5"), "no_real_solution"),
+        (("y=x^{2}", "2y=2x^{2}"), "infinite"),
+        (("x=0", "xy=0"), "infinite"),
     ],
 )
 def test_a_system_without_one_answer_says_so(rows, kind):
@@ -59,7 +64,6 @@ def test_a_system_without_one_answer_says_so(rows, kind):
         (r"\sin(x)=1", "y=2"),
         (r"\frac{x}{x}+y=1", "x-y=0"),  # its x is not 0
         (r"\frac{1}{x}x+y=1", "x-y=0"),
-        ("y=x^{2}", "2y=2x^{2}"),
         ("x=1", "y=2", "z=3", "x+y=3"),
     ],
 )
@@ -69,7 +73,7 @@ def test_a_system_it_cannot_be_sure_of_shows_nothing(rows):
 
 def test_roots_of_roots_are_given_up_before_they_are_checked(monkeypatch):
     """The check took 22 seconds, for an answer too long to show."""
-    monkeypatch.setattr(system_reader, "_is_real", lambda _: pytest.fail("checked"))
+    monkeypatch.setattr(together, "_may_be_real", lambda _: pytest.fail("checked"))
     assert calculate(_cases("x^{2}+xy+y^{2}=7", "y=x^{2}-1")) is None
 
 

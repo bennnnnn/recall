@@ -67,9 +67,22 @@ _PAIRED = re.compile(
     r"|\b(?:linear\s+)?regression(?:\s+line)?\b|\bbest\s+fit\s+line\b|\bline\s+of\s+best\s+fit\b",
     re.IGNORECASE,
 )
+# "The Spearman rank correlation", "quadratic regression": only Pearson's and a line are worked.
+_OTHER_FIT = re.compile(
+    r"\b(?:spearman|kendall|rank|partial|weighted|biserial|auto|cross|quadratic|cubic|polynomial"
+    r"|exponential|logarithmic|logistic|power|non-?linear|multiple)\b",
+    re.IGNORECASE,
+)
 _BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
 # "1 1/2, 2 1/2" and "\u00bd, 1" are read as other values than they write.
 _MIXED = re.compile(r"\d\s+\d+\s*/\s*\d|[\u00bc-\u00be\u2150-\u215e]")
+_ROOT = re.compile(r"[\u221a-\u221c]")
+_DIVISOR = re.compile(r"gcd|gcf|hcf|(?:greatest|highest)\s+common", re.IGNORECASE)
+_MULTIPLE = re.compile(r"lcm|(?:least|lowest)\s+common", re.IGNORECASE)
+# "The prime factorization of 60 and 90": only the first is worked.
+_FACTORED_LIST = re.compile(
+    rf"\b(?:prime\s+factor|factori[sz])[^\d\n.?!]{{0,40}}{_LIST}(?!\w)", re.IGNORECASE
+)
 _BLANKS = re.compile(r"\s+")
 # Stands where a call was.
 _HOLE = "\ue000"
@@ -116,8 +129,8 @@ _ANOTHER_KIND = re.compile(
     rf"|cumulative)\s+{_HOLE}",
     re.IGNORECASE,
 )
-# Signs that are arithmetic where no call was found: ``60-1``, ``12 x 5``, ``\\frac{1}{2}``.
-_BARE_SIGN = re.compile(r"\d(?:-| ?x ?)\d|\\(?:[dt]?frac|sqrt|times|cdot|div)(?![A-Za-z])")
+# Signs that are arithmetic where no call was found: ``60-1``, ``12 x 5``, "60 over 2".
+_BARE_SIGN = re.compile(r"\d(?:-| ?x ?| over )\d|\\(?:[dt]?frac|sqrt|times|cdot|div)(?![A-Za-z])")
 _SIGNED_NUMBER = re.compile(r"(?:[+*/^\u00d7\u00f7\u2212]|-(?=\s))\s*\d|\d\s*[*\u00d7]")
 # "2 gcd(4,6)", "2 x gcd(4,6)", "5 (gcd(4,6))": a factor, not the question's number, unless it
 # is called one ("Q3 gcd(4,6)").
@@ -225,14 +238,17 @@ def call_has_company(message: str) -> bool:
     calls = _calls(text)
     lists = _BRACKETED_LIST.findall(text)
     if _PAIRED.search(text) and len(lists) > 1:
-        if any(map(_COMMAND.search, lists)):
+        if _OTHER_FIT.search(text) or any(
+            _COMMAND.search(data) or _MIXED.search(data) for data in lists
+        ):
             return True
         text = _BRACKETED_LIST.sub("", text)
         calls = [named.span() for named in _PAIRED.finditer(text)]
     if calls is None or _MIXED.search(text):
         return True
     asked = [text[start:end] for start, end in calls]
-    if len(asked) > 1 and not (len(asked) == 2 and sum("lcm" in call for call in asked) == 1):
+    both = any(map(_DIVISOR.match, asked)) and any(map(_MULTIPLE.match, asked))
+    if len(asked) > (2 if both else 1):
         return True  # "5C2 and 5C3": one was answered; a gcd and an lcm both are
     if not calls:  # "How many ways can …", "the remainder of 17 divided by 5"
         rest = _DIVISION.sub("", text) if _REMAINDER.search(text) else text
@@ -241,6 +257,7 @@ def call_has_company(message: str) -> bool:
             or _TIMES.search(rest)
             or _SIGNED_NUMBER.search(rest)
             or _BARE_SIGN.search(rest)
+            or _FACTORED_LIST.search(_HOW_MANY.sub("", rest))
         )
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
@@ -280,7 +297,7 @@ def _worked_value(call: str) -> bool:
     the reader would take for the data."""
     name = _CALL_NAME.match(call)
     if name is None:
-        return False  # "5 choose 2", "2^10 mod 7"
+        return _ROOT.search(call) is not None  # "mean of \u221a9, 5"; "5 choose 2" has none
     data = call[name.end() :]
     return _COMMAND.search(data) is not None or _CALL.search(data) is not None
 

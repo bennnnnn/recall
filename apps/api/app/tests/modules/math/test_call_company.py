@@ -10,6 +10,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.math.calculator.call_company import call_has_company
+from app.modules.math.schemas import is_declined
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.extract import extract_math_intent
 from app.tests.behavior.test_live_answer_fixture import _turn_value
@@ -268,6 +269,10 @@ def test_company_in_words_is_company(call: str) -> None:
         "Find the mean of 1 1/2, 2 1/2.",
         "Find the mean of \u00bd, 1, 2.",
         "Find 5C2 and 5C3",
+        "Find the prime factorization of 60 and 90.",
+        "Find the mean of \u221a9, 5.",
+        "Find the covariance of [1 1/2,2 1/2] and [1 1/2,2 1/2].",
+        "Find lcm(4,6) and mean(4,6)",
         r"$\binom{5}{2}, \binom{5}{3}$",
         "Find the inverse of 3^2 mod 7",
         "Find the totient of 5**2.",
@@ -418,6 +423,9 @@ def test_a_sentence_may_end_on_a_bracket_and_a_bang(message: str) -> None:
         (r"$$2\binom{4}{2}$$", True),
         ("5\n- $gcd(4,6)$\n- $lcm(4,6)$", False),
         ("$gcd(4,6)$ $lcm(4,6)$", False),
+        ("Find GCD(12,18) and LCM(12,18)", False),
+        ("Find the hcf of 12 and 18 and the least common multiple of 12 and 18", False),
+        ("find the prime factorization of 60, 2nd try", False),
         ("Use $n=5$ and $r=2$ in $P(5,2)$", False),
         ("What is 2 gcd(4,6)?", True),
         ("Find gcd(4,6) and show how you divide", False),
@@ -460,3 +468,33 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
 )
 def test_a_formula_is_answered_whole(message: str, value: str | None) -> None:
     assert _checked(message) == value
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Solve 2x = 3! + 1",
+        "solve x + 1 = 4!*2",
+        "Find the Spearman rank correlation of [1,2,3] and [2,4,5].",
+        "Find Kendall's rank correlation of [1,2,3] and [2,4,5].",
+        "Find the prime factorization of 60 over 2.",
+    ],
+)
+def test_what_a_reader_would_leave_out_is_not_answered(text: str) -> None:
+    """``2x = 3! + 1`` was solved as ``2x = 3``, Spearman's got Pearson's, and 60 over 2 the
+    factors of 60 (review of #3282)."""
+    intent = extract_math_intent(text)
+    assert intent is None or is_declined(intent)
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Solve 2x + 1 = 7", "equation"),
+        ("Find the correlation of [1,2,3] and [2,4,5].", "statistics"),
+        ("Find the prime factorization of 60.", "number_theory"),
+    ],
+)
+def test_the_plain_question_still_is(text: str, kind: str) -> None:
+    intent = extract_math_intent(text)
+    assert intent is not None and intent.kind == kind

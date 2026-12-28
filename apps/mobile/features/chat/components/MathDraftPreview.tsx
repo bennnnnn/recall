@@ -60,6 +60,13 @@ function clusterDraftNodes(nodes: DraftNode[]): { node: DraftNode; scripts: Scri
   return groups;
 }
 
+/** The caret stands between two drawn pieces, with no text on either side to draw it. */
+function caretBetween(pieces: ReturnType<typeof clusterDraftNodes>, i: number, caret: number): boolean {
+  const last = i > 0 ? (pieces[i - 1]!.scripts.at(-1) ?? pieces[i - 1]!.node) : null;
+  const { node } = pieces[i]!;
+  return last != null && last.kind !== "text" && node.kind !== "text" && caret === node.start;
+}
+
 /** The composer's text field reads the draft; its caret targets are for sight. */
 const READER_SKIPS = { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const;
 
@@ -165,17 +172,19 @@ function DrawnDraft({
           {showBeforeCaret ? <MathComposerCaret testID="math-slot-before-caret" /> : null}
         </Pressable>
       )}
-      {pieces.map((piece) => (
-        <DraftAtom
-          key={`${piece.node.kind}-${piece.node.start}`}
-          piece={piece}
-          input={mathInput}
-          caret={pieceCaret}
-          before={before}
-          after={after}
-          onMoveCaret={onMoveCaret}
-          top
-        />
+      {pieces.map((piece, i) => (
+        <Fragment key={`${piece.node.kind}-${piece.node.start}`}>
+          {caretBetween(pieces, i, pieceCaret) ? <MathComposerCaret testID="math-slot-between-caret" between /> : null}
+          <DraftAtom
+            piece={piece}
+            input={mathInput}
+            caret={pieceCaret}
+            before={before}
+            after={after}
+            onMoveCaret={onMoveCaret}
+            top
+          />
+        </Fragment>
       ))}
       {sent ? null : (
         <Pressable
@@ -592,16 +601,18 @@ function EditSlot({
         {structured ? (
           <>
             {atStart && nested[0]!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
-            {clusterDraftNodes(nested).map((piece, i) => (
-              <DraftAtom
-                key={`${piece.node.kind}-${piece.node.start}-${i}`}
-                piece={piece}
-                input={text}
-                caret={caret}
-                before={before}
-                after={after}
-                onMoveCaret={onMoveCaret}
-              />
+            {clusterDraftNodes(nested).map((piece, i, pieces) => (
+              <Fragment key={`${piece.node.kind}-${piece.node.start}-${i}`}>
+                {caretBetween(pieces, i, caret) ? <MathComposerCaret testID={`${testID}-caret-between`} between /> : null}
+                <DraftAtom
+                  piece={piece}
+                  input={text}
+                  caret={caret}
+                  before={before}
+                  after={after}
+                  onMoveCaret={onMoveCaret}
+                />
+              </Fragment>
             ))}
             {atEnd && nested.at(-1)!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
           </>

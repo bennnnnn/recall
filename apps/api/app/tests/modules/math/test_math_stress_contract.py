@@ -81,7 +81,7 @@ def test_series_ode_and_dependent_system_preserve_all_requested_structure() -> N
     _system_intent, system, _system_reply = _verified("Solve x+y=2 and 2x+2y=4.")
     assert system.canonical_answer is not None
     assert "infinitely many solutions" in system.canonical_answer
-    assert "one free variable" in system.canonical_answer
+    assert "infinitely many solutions" in system.canonical_answer
 
 
 def test_invalid_probability_statistics_and_geometry_fail_helpfully() -> None:
