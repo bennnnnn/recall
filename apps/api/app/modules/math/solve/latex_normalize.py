@@ -136,7 +136,8 @@ def _read_brace_group(s: str, i: int) -> tuple[str, int] | None:
 
 
 def _rewrite_latex_sqrts(s: str) -> str:
-    """`\\sqrt{x}` → sqrt(x); `\\sqrt[n]{x}` → (x)**(1/(n)). Linear scan."""
+    """`\\sqrt{x}` → sqrt(x); `\\sqrt[n]{x}` → ((x)**(1/(n))), one value: a power after it
+    is the root's, not its 1/n's. Linear scan."""
     out: list[str] = []
     i = 0
     n = len(s)
@@ -174,7 +175,7 @@ def _rewrite_latex_sqrts(s: str) -> str:
                 body = s[j:k]
                 j = k
             if degree is not None and degree.strip():
-                out.append(f"({body})**(1/({degree}))")
+                out.append(f"(({body})**(1/({degree})))")
             else:
                 out.append(f"sqrt({body})")
             i = j
