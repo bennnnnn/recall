@@ -95,10 +95,14 @@ _PERCENT = r"\d ?\\?%"
 _CLOSERS = r"[ )}\]$]"
 # Of any language's words; a Greek letter is one of the sum (``20%\u03c0r``).
 _LETTER = r"[^\W\d_\u0370-\u03ff]"
-_WORDS_GO_ON = rf"[-(/]?{_LETTER}{{2}}|{_LETTER}(?:\.| {_LETTER}{{2}})|[.,;:?!\"'\n]|\Z"
+# A few letters multiplied, not a word: ``50% xy``. ("by" is one.)
+_PRODUCT = rf"(?!by\b)[a-cu-zA-CU-Z]{{2,3}}(?!{_LETTER})"
+_WORDS_GO_ON = (
+    rf"[-(/]?(?!{_PRODUCT}){_LETTER}{{2}}|{_LETTER}(?:\.| {_LETTER}{{2}})|[.,;:?!\"'\n]|\Z"
+)
 DROPPED_PERCENT = re.compile(
     rf"[=<>≤≥](?:\\[A-Za-z]++|(?!{_LETTER}{{2}}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){{0,60}}{_PERCENT}"
-    rf"|{_PERCENT}{_CLOSERS}{{0,3}}(?!{_CLOSERS}|{_WORDS_GO_ON})"
+    rf"|{_PERCENT}(?={_LETTER})|{_PERCENT}{_CLOSERS}{{0,3}}(?!{_CLOSERS}|{_WORDS_GO_ON})"
     rf"|{_PERCENT} of \d[\d.]*+ ?[-+*/=]"
 )
 
