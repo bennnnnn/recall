@@ -224,6 +224,8 @@ def _bare_formula(text: str) -> list[str]:
 
 # ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
 _FACTORIAL = re.compile(r"(?:[\d)}\]]|(?<![A-Za-z])[A-Za-z])[ \t]*!(?!=)")
+# ``mean(2,4!)``, ``\\(5!\\)``: more of the maths follows it, so it ends no sentence.
+_INNER_FACTORIAL = re.compile(r"\d[ \t]*![ \t]*[,)\]}\\]")
 _LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
 # 5!! is 15, or (5!)!; "chosen from 5!!" is said with feeling.
 _TWO_FACTORIALS = re.compile(
@@ -254,7 +256,9 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
     formulas = _WRITTEN_MATHS.findall(text)
     if any(map(_VALUE_FACTORIAL.search, formulas)):
         return True
-    if intent.kind != "combinatorics" and any(map(_FACTORIAL.search, formulas)):
+    if intent.kind != "combinatorics" and (
+        _INNER_FACTORIAL.search(text) or any(map(_FACTORIAL.search, formulas))
+    ):
         return True  # "the totient of $5!$" was the totient of 5
     asked_in_words = _WORD.search(text) is not None
     return any(
