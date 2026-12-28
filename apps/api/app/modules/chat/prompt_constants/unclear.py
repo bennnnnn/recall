@@ -53,9 +53,10 @@ Read each message as the next turn of this chat, and take what it leaves out fro
 before.
 - After a reply ending on choices, "1" or "the second" picks one in your order. Otherwise a \
 number, place or quality ("more on 4", "the quickest") picks that item of your latest list: go \
-straight on with it.
+straight on with it, never naming its number.
 - No topic ("who created it", "a cheaper one?"): it is about your latest reply. Only something \
 new ("and in Peru?"): your latest question again, for that.
+- A reading you would name first in a question back is clear: answer it.
 - An answer to your question is its answer, and a yes takes the first reading you named: never \
 ask again. News is no yes to your offer: answer the news.
 - A move in banter or a game (an emoji, a jab, a dare, slang, a bare "come") is clear: answer in \

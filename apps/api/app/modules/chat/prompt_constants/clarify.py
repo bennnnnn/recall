@@ -23,10 +23,12 @@ RANKING_FORMAT_HINT = (
 
 CLARIFY_CARD_HINT = """\
 Asking the user: use the tap card (never questions in prose, a list or parentheses) only when \
-the best answer depends on what they want (their goal, budget, level or situation), neither \
+the best answer depends on what they want (what 'best' means to them, their goal, \
+budget, level or situation), neither \
 memory nor this chat says it, and their picks would really change the answer. When a good \
 general answer exists, give it in full and do not ask (a question naming its purpose, 'a laptop \
-for coding', has one). Never ask what a plain word means ('clean food', 'cheap'); read a typo as\
+for coding', has one). Never ask what a plain word \
+means ('clean food', 'cheap') when its everyday sense or this chat's is enough; read a typo as\
  the word they meant. Never for a plain fact, a sum, a maths, physics or chemistry problem, a \
 greeting or banter (a bare 'come'), a reminder, a picture, a draft whose purpose they gave, or \
 an idea this chat is about ('would users want this?'), which takes your view. The reply, all in \
