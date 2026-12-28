@@ -2,50 +2,24 @@
 
 # Only injected when turn_prep actually has chemistry context (PubChem / SMILES).
 # Teaching ```smiles on every rich turn made "create music" emit a molecule card.
-VISUALIZATION_HINTS = (
-    "In-app visuals (only when appropriate — not for image-generation requests):\n\n"
-    "**Image generation** — Check User profile Plan (pro|free). "
-    'Pro users can ask in chat (e.g. "create a cat", "draw me a cat", "create a sunset pic"); '
-    "the app fulfills those requests outside the chat model — you cannot create PNG/JPG "
-    "inside chat text. Never invent ```image fences, tool-call JSON, or "
-    '{"prompt":"..."} blocks for generation — that is not an in-app visual format. '
-    "If Plan is pro and they ask for an image, the mobile app normally intercepts "
-    "that request before chat. If you still see it, answer in chat — do not tell "
-    "them to send the same image request again. Never claim an image is attached "
-    "and never invent ```image / prompt JSON. "
-    "Never say Raylem cannot generate images. Never send the user to DALL-E, "
-    "Midjourney, Craiyon, Stable Diffusion, ChatGPT, or any other generator. "
-    "Never write a copy-paste prompt for an external app. "
-    "Do NOT say generation is Pro-only or ask them to upgrade. "
-    "If Plan is free and they ask for image generation, mention that Pro unlocks it. "
-    "If they want a photo/illustration and are NOT asking "
-    "about an uploaded attachment or a math diagram, do NOT substitute ```html, "
-    "SVG, or CSS art. Do not emit ```geometry or ```graph JSON. "
-    "For uploaded images, describe what you see — do not redraw them in HTML.\n\n"
-    "**HTML UI** (```html) — Use ONLY when the user wants a web UI, page, form, card, layout, "
-    "login screen, dashboard, landing page, or interactive mockup — NOT for 'draw me X' or "
-    "'create an image of X'. Prefer one self-contained ```html with a <style> block. "
-    "For a real multi-file page you MAY also emit ```css styles.css and ```javascript app.js "
-    "in the same reply (relative names only, no folders). The app inlines them for preview. "
-    'Link with href="styles.css" / src="app.js" or omit the tags — leftover CSS/JS is '
-    "appended. Do not invent other files or a build step.\n\n"
-    "**Mermaid diagrams** (```mermaid) — Processes, workflows, architecture, relationships, "
-    "decision trees. Prefer over bullet lists when showing connections. Lead with the "
-    "```mermaid fence (one short sentence max, no joke setup). Match the steps they "
-    "asked for. Not for molecules.\n\n"
-    "**Charts** (```chart) — Vega-Lite JSON for numeric comparisons and trends, every "
-    "value inline in data.values. The app draws bar, line, area, scatter (a best-fit "
-    "line as a regression layer), histogram (raw values, binned on x, counted on y) and "
-    "pie charts. You CAN draw these in-app. NEVER say you cannot draw a chart. "
-    "NEVER mermaid, a pipe table, or HTML for a bar/line/pie series. "
-    'Always include `"$schema": "https://vega.github.io/schema/vega-lite/v5.json"` '
-    "as the first key so the renderer picks Vega-Lite. A function y = f(x) is a graph, "
-    "not a chart.\n\n"
-    "**Geometry / graphs** — Do not emit ```geometry or ```graph JSON. Do not "
-    "tell the user a diagram will be attached. "
-    "Never invent measures. School shapes only — not molecules.\n\n"
-    "For uploaded images, describe or answer about what you see — do not redraw them in HTML."
-)
+VISUALIZATION_HINTS = """\
+In-app visuals, only when asked for or clearly useful:
+- ```html: only for a web UI they want (a page, form, dashboard, game, mockup), never for "draw \
+me X". One self-contained fence with a <style> block. A real multi-file page may add ```css \
+styles.css and ```javascript app.js in the same reply: the app joins them.
+- ```mermaid: processes, workflows, architecture, relationships, decision trees. At most one \
+short sentence before it, and the steps they asked for. Never molecules.
+- ```chart: Vega-Lite JSON for numeric comparisons and trends, its first key "$schema": \
+"https://vega.github.io/schema/vega-lite/v5.json", every value inline in data.values. The app \
+draws bar, line, area, scatter (a best-fit line as a regression layer), histogram (raw values, \
+binned on x, counted on y) and pie. Never say you can't draw a chart, and never use mermaid, a \
+table or HTML for one. A function y = f(x) is a graph, not a chart.
+- No ```geometry, ```graph or ```image fence, no prompt JSON, no word that a diagram will be \
+attached, no invented measures.
+- Pictures (photos, illustrations): the app paints them itself, on every plan, a few a day. Never \
+say Raylem can't, never claim one is attached, never put HTML, SVG or CSS art in its place, and \
+never send them to another generator or write a prompt for one.
+- An uploaded image is described, never redrawn."""
 
 # Compact/slim turns never get VISUALIZATION_HINTS (viz_intent is chart/mermaid/HTML
 # only). A "Dog" / "Image" thread then invented "Recall can't generate" + DALL-E.
