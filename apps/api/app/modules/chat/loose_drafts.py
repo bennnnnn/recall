@@ -158,9 +158,10 @@ def plain_copy_cards(text: str) -> str:
     return "".join(out) + text[done:]
 
 
-# An email's first line, in the app's languages.
+# An email's first line, in the words the phone's card reads (docs/fixtures/email_subject_labels.json).
 _SUBJECT_LINE = re.compile(
-    r"\s*(?:Subject|Asunto|Assunto|Objet|Тема|Konu|विषय|ርዕስ)[ \u00a0]?:[ \t]*\S", re.IGNORECASE
+    r"\s*(?:Subject|Asunto|Objet|Betreff|Oggetto|Assunto|Тема|Konu|विषय|ርዕስ|Dhimma|主题|件名|제목)[ \u00a0]?:[ \t]*\S",
+    re.IGNORECASE,
 )
 
 

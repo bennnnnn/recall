@@ -1,3 +1,4 @@
+import subjectLabels from "../../../../docs/fixtures/email_subject_labels.json";
 import {
   citationAuthor,
   detectJsonRichFenceKind,
@@ -103,6 +104,10 @@ describe("citationAuthor", () => {
 });
 
 describe("parseEmailDraft", () => {
+  it.each(subjectLabels)("reads the subject after %s", (label) => {
+    expect(parseEmailDraft(`${label}: Heater\n\nIt is broken.`)).toEqual({ subject: "Heater", body: "It is broken." });
+  });
+
   it("drops an unsafe placeholder To field but preserves intentional template slots", () => {
     const draft = parseEmailDraft(
       [

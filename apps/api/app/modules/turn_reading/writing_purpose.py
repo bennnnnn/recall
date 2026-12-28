@@ -103,13 +103,22 @@ _SOCIAL_SUBJECT_MARKERS = (
 )
 
 # "Text my landlord that the heater is broken", "message my wife we're out of
-# milk": what to say follows the recipient, with or without "that", or a comma or a stop
-# ("write an email to my internet provider, the wifi keeps dropping").
+# milk": what to say follows the recipient, with or without "that".
 _SAYS_AFTER_RECIPIENT = re.compile(
-    r"(?:\bmy [a-z'-]+(?: (?!(?:and|or|in)\b)[a-z'-]+)?|[a-z][,.;:]) "
+    r"\bmy [a-z'-]+(?: (?!(?:and|or|in)\b)[a-z'-]+)? "
     r"(?:that \w|(?:the|my|our|his|her|their|i|i'm|i'll|i've|i'd|we|we're|we'll|it|it's|"
     r"he|she|they|there)\b)",
     re.IGNORECASE,
+)
+
+
+# Or a stop after the draft and its recipient: "write an email to my internet provider, the wifi
+# keeps dropping". How it should sound says nothing yet: "…, the tone should be formal".
+_SAYS_AFTER_A_STOP = re.compile(
+    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:]*[,.;:] "
+    r"(?!it (?:should|must|needs?|has|can)\b|i (?:want|need|would like) (?:it|this|that)\b|"
+    r"i'd like (?:it|this|that)\b|the (?:tone|style|length|language|wording|email|message|text)\b)"
+    r"(?:the|my|our|his|her|their|i|i'm|i'll|i've|i'd|we|we're|we'll|it|it's|he|she|they|there)\b"
 )
 
 
@@ -126,6 +135,6 @@ def is_underspecified_writing_request(text: str) -> bool:
     # In another language, a draft named with no more than a recipient is bare.
     if locale_draft_kind(text) is not None:
         return is_bare_locale_draft(text)
-    if _SAYS_AFTER_RECIPIENT.search(cleaned):
+    if _SAYS_AFTER_RECIPIENT.search(cleaned) or _SAYS_AFTER_A_STOP.search(cleaned):
         return False
     return not any(marker in cleaned for marker in _WRITING_PURPOSE_MARKERS)

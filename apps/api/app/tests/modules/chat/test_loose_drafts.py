@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -204,3 +206,9 @@ def test_a_title_after_a_blank_line_loses_its_mark() -> None:
 )
 def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
     assert emails_in_their_card(text) == (carded or text)
+
+
+def test_every_subject_word_the_phone_reads_makes_the_card():
+    fixture = Path(__file__).parents[6] / "docs/fixtures/email_subject_labels.json"
+    for label in json.loads(fixture.read_text()):
+        assert emails_in_their_card(f"```\n{label}: x\n```") == f"```email\n{label}: x\n```"
