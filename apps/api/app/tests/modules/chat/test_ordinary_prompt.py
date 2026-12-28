@@ -253,10 +253,11 @@ async def test_the_first_message_is_one_text_and_the_crisis_rule_stays() -> None
         case = _golden("branch:steps-career")
         kwargs = {**case.get("kwargs", {}), "query_text": query}
         _built, out = await render(resolve({**case, "kwargs": kwargs}, _DEFAULTS))
+        context = str(out["ordinary_context"])
         # The crisis rule stays whole, and the layout is said once, beside the message.
-        assert DISTRESS_RULE in out["ordinary_context"]
-        assert EVERYDAY_LAYOUT in out["ordinary_context"]
-        assert READER_NOTE not in out["ordinary_context"]
+        assert DISTRESS_RULE in context
+        assert EVERYDAY_LAYOUT in context
+        assert READER_NOTE not in context
     assert len(EVERYDAY_RULES) < 5000
 
 

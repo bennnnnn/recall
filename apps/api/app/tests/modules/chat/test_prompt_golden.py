@@ -162,9 +162,9 @@ async def render(case: Case) -> tuple[list[dict[str, str]], dict[str, object]]:
             current_user_message_id=_row_id(current) if current is not None else None,
             **kwargs,
         )
-    # Recorded as ``out``: the stats the prompt filled in (none but a summary here), the
-    # rules message ordinary chat would send instead of the second one (``ordinary_prompt``),
-    # and play's rules and context after the history (``play_turn``).
+    # Recorded as ``out``: the stats the prompt filled in (none but a summary here), and the
+    # rules message and context ordinary chat (``ordinary_prompt``) and play (``play_turn``)
+    # would send instead.
     # As the fixture's JSON holds them: a pair (``history_size``) is a list there.
     ordinary, stats.ordinary = stats.ordinary, None
     out = {name: value for name, value in asdict(stats).items() if value}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, NamedTuple
 from uuid import UUID
 
@@ -17,6 +17,7 @@ from app.modules.attachments import service as attachments_service
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks, _load_context_blocks
+from app.modules.chat.prompt.prompt_everyday import ordinary_prompt_for
 from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
 from app.modules.chat.prompt.prompt_memory import (
     apply_memory_command,
@@ -30,28 +31,22 @@ from app.modules.chat.prompt.prompt_repeats import last_policy_parts, policies_o
 from app.modules.chat.prompt.prompt_rules import render_rules
 from app.modules.chat.prompt.prompt_sections import (
     CONTEXT_SECTIONS,
-    EVERYDAY_USER_SECTIONS,
     NEARBY_CONTRACTS,
     STABLE_SECTIONS,
     TURN_SECTIONS,
-    PromptSection,
     PromptTurn,
-    everyday_shape,
-    may_be_ordinary,
 )
 from app.modules.chat.prompt.prompt_window import (
     PromptWindow,
     history_messages,
     load_prompt_window,
 )
-from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
 from app.modules.chat.transport.stream_status import (
     StreamStatusFn,
     announced_if_slow,
     status_phase_for_subject,
 )
 from app.modules.chat.turn_prep.followups import read_prompt_inputs, role_content_dicts
-from app.modules.chat.turn_trace import untraced
 from app.modules.conversation import history_rag as chat_history_rag_service
 from app.modules.memory.switch import memory_switch_on
 from app.modules.turn_reading.plan import TurnPlan
@@ -380,7 +375,7 @@ def _assemble(
     )
     if stats is not None:
         built = tuple("\n\n".join(parts) for parts in (stable, rules, context))
-        stats.ordinary = _ordinary_prompt(turn, *built)
+        stats.ordinary = ordinary_prompt_for(turn, *built)
         stats.steps_open = turn.steps_open
         stats.plays = turn.plays
         stats.self_note = late_self_note(turn)
@@ -393,36 +388,6 @@ def _assemble(
         if block:
             messages = append_after_history(messages, "\n\n".join(block))
     return messages
-
-
-def _ordinary_prompt(
-    turn: PromptTurn, stable: str, rules: str, context: str
-) -> OrdinaryPrompt | None:
-    """The turn for ordinary chat (``ordinary_prompt``) and as play (``play_turn``), beside the
-    ``stable``, ``rules`` and ``context`` messages as built; None when it may take neither.
-    Its everyday rendering is None when its words gave it a shape of its own ("My wife is
-    driving me crazy" takes the disclosure pack), though the read may still call it play.
-    Rendered untraced: the trace names what the turn sends (``read.ordinary_prompt``,
-    ``read.play_prompt``)."""
-    if not may_be_ordinary(turn):
-        return None
-
-    def told(sections: Sequence[PromptSection], shown: PromptTurn) -> str:
-        return "\n\n".join(render_rules(sections, shown))
-
-    played, everyday = replace(turn, play=True), replace(turn, ordinary=True)
-    with untraced():
-        return OrdinaryPrompt(
-            built=(stable, rules, context),
-            everyday=(
-                EVERYDAY_RULES,
-                told((*EVERYDAY_USER_SECTIONS, *TURN_SECTIONS), everyday),
-                told(CONTEXT_SECTIONS, everyday),
-            )
-            if everyday_shape(turn)
-            else None,
-            play=(stable, told(TURN_SECTIONS, played), told(CONTEXT_SECTIONS, played)),
-        )
 
 
 async def _read_prompt_inputs(

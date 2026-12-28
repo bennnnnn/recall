@@ -43,7 +43,6 @@ from app.modules.chat.prompt.prompt_context_hints import (
 from app.modules.chat.prompt.prompt_format import (
     _layout_format_hint,
     _style_format_hints,
-    asks_no_shape,
     code_question_layout,
     layout_is_open,
 )
@@ -99,7 +98,6 @@ from app.modules.chat.prompt_constants.privacy import (
     PRIVACY_CONTEXT_HINT,
 )
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
-from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
 from app.modules.chat.turn_prep.saved_place import profile_place
 from app.modules.turn_reading.capabilities import is_capabilities_question, names_a_setting
 from app.modules.turn_reading.conversation import greeting_run, is_correction, is_social_opener
@@ -229,7 +227,7 @@ class PromptTurn:
     def steps_open(self) -> bool:
         """The turn's words give its reply no layout of their own, so the read may give it
         the ```steps card (``steps_turn``)."""
-        return not self.lightweight and layout_is_open(**_style_turn_args(self))
+        return not self.lightweight and layout_is_open(**style_turn_args(self))
 
     @property
     def length_hint(self) -> str:
@@ -275,7 +273,7 @@ def _profile(turn: PromptTurn) -> list[str]:
     ]
 
 
-def _style_turn_args(turn: PromptTurn) -> dict[str, Any]:
+def style_turn_args(turn: PromptTurn) -> dict[str, Any]:
     """What the style hints read about the turn (``prompt_format``)."""
     query = turn.query
     lesson = active_lesson_step(turn.exchange)
@@ -303,40 +301,11 @@ def _style_turn_args(turn: PromptTurn) -> dict[str, Any]:
 
 def _style_hints(turn: PromptTurn) -> list[str]:
     return _style_format_hints(
-        **_style_turn_args(turn),
+        **style_turn_args(turn),
         image_generation_enabled=turn.settings.image_generation_enabled,
         image_search_enabled=turn.settings.image_search_enabled,
         ordinary=turn.ordinary,
     )
-
-
-def may_be_ordinary(turn: PromptTurn) -> bool:
-    """The turn may take ordinary chat's rules when its read calls it everyday chat: a
-    question to answer, not small talk (already short), a reminder, a setting, a picture, a
-    subject's follow-up, several requests or a file or photo of its own, and not about the
-    user, their email or what they said before, whose privacy and memory rules it keeps
-    whole."""
-    query = turn.query
-    if not (turn.settings.ordinary_prompt_enabled and query) or turn.lightweight:
-        return False
-    if turn.followup is not None or turn.multi or turn.holds_attachment:
-        return False
-    if turn.recalls_shared_past or turn.minimal_personal_context:
-        return False
-    # A reminder or a setting is its own path's, as the plan reads it (``intents.part_kind``);
-    # a picture, a photo or a problem is the read's to name.
-    if asks_a_reminder(query) or asks_a_setting(query):
-        return False
-    return not (
-        is_profile_fact_question(query)
-        or is_profile_recall_pushback(query)
-        or should_include_profile_email(query)
-    )
-
-
-def everyday_shape(turn: PromptTurn) -> bool:
-    """The turn's words ask for no shape of their own (``prompt_format.asks_no_shape``)."""
-    return asks_no_shape(**_style_turn_args(turn))
 
 
 def _integrations(turn: PromptTurn) -> list[str]:
@@ -463,21 +432,6 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         _always, lambda t: _present(locale_service.locale_system_hint(t.user.locale)), name="locale"
     ),
-)
-
-
-# Ordinary chat's rules message, after ``EVERYDAY_RULES`` (``ordinary_prompt``): the user's own
-# lines, then what this message's words ask for (``TURN_SECTIONS`` below).
-EVERYDAY_USER_SECTIONS: tuple[PromptSection, ...] = (
-    PromptSection(
-        _always,
-        lambda t: [
-            response_tone_service.tone_hint(t.user.response_tone),
-            response_tone_service.emoji_hint(t.user.emoji_use),
-        ],
-        name="tone",
-    ),
-    *(s for s in STABLE_SECTIONS if s.name in {"custom_instructions", "locale"}),
 )
 
 

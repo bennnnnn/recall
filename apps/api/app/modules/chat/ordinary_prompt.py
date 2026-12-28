@@ -9,7 +9,7 @@ same text for every user, so a provider's cache serves it to the next one.
 
 The prompt is built before the read is in (``prompt_builder``). A turn that may be ordinary chat
 (no draft, code, lesson, chart, subject, reminder, setting or several requests, nothing about the
-user: ``prompt_sections.may_be_ordinary``, ``everyday_shape``) also gets its three system messages
+user: ``prompt.prompt_everyday``) also gets its three system messages
 rendered for it, held beside the prompt: the rules, the user's own lines and what the message's
 words ask for, and the context after the history. When the read says the message is everyday
 chat, with no result to work out, no picture to draw and no hard reasoning (``is_ordinary``),
