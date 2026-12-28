@@ -112,16 +112,17 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 )
 
 
-# Or a few words after a stop, once the draft and its recipient are named: "write an email to my
-# internet provider, the wifi keeps dropping", "… my landlord? Heater is broken". How it should
-# sound, or a word to the app, says nothing yet: "…, the tone should be formal".
-_SAYS_AFTER_A_STOP = re.compile(
-    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:?!]*[,.;:?!] "
-    r"(?!(?:please|pls|thanks|thank|make|keep|can|could|would|will|in|asap)\b)"
-    r"(?![^.;:?!]*\b(?:tone|style|short|shorter|brief|long|longer|formal|informal|casual|polite|"
-    r"professional|friendly|nice|words|lines|sentences|paragraphs?|it (?:to )?(?:sound|be))\b)"
-    r"[\w'-]+ [\w'-]+ [\w'-]+"
+# Words after a stop, once the draft and its recipient are named.
+_MORE_AFTER_A_STOP = re.compile(
+    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:?!]*[,.;:?!] [\w'-]+ [\w'-]+", re.IGNORECASE
 )
+
+
+def may_say_it_after_a_stop(text: str) -> bool:
+    """More follows the draft asked for: what it should say ("write an email to my internet
+    provider, the wifi keeps dropping"), or who, when and how ("…, it needs to go out today").
+    No word rule tells those apart (three were tried, review of #3288), so the reply's model does."""
+    return _MORE_AFTER_A_STOP.search(collapse_ws(text)) is not None
 
 
 def is_underspecified_writing_request(text: str) -> bool:
@@ -137,6 +138,6 @@ def is_underspecified_writing_request(text: str) -> bool:
     # In another language, a draft named with no more than a recipient is bare.
     if locale_draft_kind(text) is not None:
         return is_bare_locale_draft(text)
-    if _SAYS_AFTER_RECIPIENT.search(cleaned) or _SAYS_AFTER_A_STOP.search(cleaned):
+    if _SAYS_AFTER_RECIPIENT.search(cleaned):
         return False
     return not any(marker in cleaned for marker in _WRITING_PURPOSE_MARKERS)

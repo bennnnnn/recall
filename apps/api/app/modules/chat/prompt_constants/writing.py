@@ -15,7 +15,10 @@ from app.modules.turn_reading.writing_kind import (
     is_writing_deliverable_request,
     writing_request_kind,
 )
-from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
+from app.modules.turn_reading.writing_purpose import (
+    is_underspecified_writing_request,
+    may_say_it_after_a_stop,
+)
 from app.services.text.text_normalize import collapse_ws
 
 # Relative / subordinating leads that are not a complete question.
@@ -150,6 +153,14 @@ EMAIL_ASK_PURPOSE_HINT = (
     "tone, phone number, or email address. Do not create a draft fence yet."
 )
 
+DRAFT_OR_ASK_HINT = (
+    "First, does their message or the conversation say what the email or message should say: "
+    "news, a problem, a request ('the wifi keeps dropping')? If it does, write it as below. If it "
+    "gives only who it is to, their name, how it should sound or when it goes, there is nothing "
+    "to write yet: ask in one short question what it should say, with no draft.\n"
+    f"{EMAIL_DRAFT_HINT}"
+)
+
 SOCIAL_DRAFT_HINT = (
     "Social/caption writing:\n"
     "If the user supplied a topic, write the finished post now—do not interview for tone. "
@@ -213,9 +224,9 @@ def writing_format_hint(query_text: str | None) -> str | None:
         return None
     kind = writing_request_kind(query_text)
     if kind in {"email", "message"}:
-        if is_underspecified_writing_request(query_text):
-            return EMAIL_ASK_PURPOSE_HINT
-        return EMAIL_DRAFT_HINT
+        if not is_underspecified_writing_request(query_text):
+            return EMAIL_DRAFT_HINT
+        return DRAFT_OR_ASK_HINT if may_say_it_after_a_stop(query_text) else EMAIL_ASK_PURPOSE_HINT
     if kind == "social":
         if is_underspecified_writing_request(query_text):
             return EMAIL_ASK_PURPOSE_HINT
