@@ -256,11 +256,13 @@ def extract_math_intent(text: str) -> MathIntent | None:
         intent = _lone_equation_intent(text)
     if intent is None or _numeric_statement(text, intent):
         return None
+    if _stacked_row_lost(text, intent):
+        return declined_reading("operator_with_company")
     if functions_dropped(text, intent):
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _stacked_row_lost(text, intent) or _more_than_the_operator(text, intent):
+    if _more_than_the_operator(text, intent):
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
