@@ -15,6 +15,7 @@ from sympy import (
     Symbol,
     expand_complex,
     im,
+    linear_eq_to_matrix,
     log,
     nsimplify,
     simplify,
@@ -22,6 +23,7 @@ from sympy import (
     solveset,
 )
 from sympy.functions.elementary.trigonometric import TrigonometricFunction
+from sympy.solvers.solveset import NonlinearError
 
 from app.modules.math.solve.equations import known_realness
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
@@ -65,6 +67,8 @@ def solved_together(
         if same and not complex_solutions:
             _refuse_a_part(written, {})
         return Together("infinite" if same else "none")
+    if any(side.free_symbols - set(unknowns) for side in sides):
+        _refuse_special_values(pairs, unknowns)
     if any(value.count_ops() > _MAX_OPERATIONS for sol in found for value in sol.values()):
         raise SolveServiceError("A solution too long to show")
     # School algebra is over the reals: a curve and a line that never meet have no real
@@ -90,6 +94,17 @@ def solved_together(
     if any(simplify((lhs - rhs).subs(sol)) != 0 for lhs, rhs in pairs for sol in kept):
         raise SolveServiceError("A solution that does not fit the equations")
     return Together("finite", kept)
+
+
+def _refuse_special_values(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None:
+    """Raise unless one solution holds whatever the other letters are: ``a x = 0`` gives x = 0,
+    and any x where a = 0. ``x + y = a`` with ``x - y = b`` has the one, always."""
+    try:
+        coefficients, _ = linear_eq_to_matrix([lhs - rhs for lhs, rhs in pairs], unknowns)
+    except NonlinearError as exc:
+        raise SolveServiceError("Its solutions depend on another letter") from exc
+    if coefficients.free_symbols or coefficients.rank() < len(unknowns):
+        raise SolveServiceError("Its solutions depend on another letter")
 
 
 def _values(solutions: list[dict[Any, Any]]) -> list[Any]:
