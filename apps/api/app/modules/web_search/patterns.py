@@ -144,10 +144,10 @@ A_TIME = re.compile(
 # them: "what is the best country to live in?" got "I don't have your location yet", as "the
 # best player in the world?" would (live, 2026-12-28), and "in the NBA" names no place, nor
 # "to visit Japan in April".
-_IN_A_NAMED_PLACE = re.compile(rf"\b[Ii][Nn]\s+(?!{A_TIME.pattern})[A-ZÀ-ÖØ-Þ]")
+_IN_A_NAMED_PLACE = re.compile(rf"\b[Ii][Nn]\s+(?!(?:The|A|I)\b|{A_TIME.pattern})[A-Z]")
 _IN_THEIR_AREA = re.compile(
     r"\bin\s+(?:(?:down|mid|up)?town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|cent(?:er|re)|neighbou?rhood"
-    r"|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village)\b"
+    r"|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village|community|part\s+of\s+town)\b"
     r"|(?:this|my|our)\s+(?:state|county|province|country|hometown|street)\b"
     r"|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
     re.IGNORECASE,
