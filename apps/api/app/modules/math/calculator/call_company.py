@@ -21,7 +21,7 @@ _NUMBER = r"[+-]?\$?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?(?:/\d+(?:\.\d+)?)?"
 _LIST = rf"{_NUMBER}(?:(?:\s*(?:,\s*and|[,;]|and|&)\s*|\s+(?![+-])){_NUMBER})+"
 # ``mean of 2, 4 and 6``, ``gcd 12, 18``, ``mean of my scores: 2, 4``, ``5 choose 2``.
 _WORDED = (
-    rf"(?<![A-Za-z]){_LONG_NAMES}\b[^\d\n.?!+*/^\\]{{0,80}}?{_LIST}\s*[)\]}}$]?"
+    rf"(?<![A-Za-z]){_LONG_NAMES}\b[^\d\n.?!+*/^\\]{{0,80}}?{_LIST}(?:\s*[)\]}}$])?"
     r"|(?<![\w.])\d+\s+(?:choose|permute|permutations?|combinations?)\s+\d+"
     r"|(?<![\w.])\d+\s+factorial\b|\bfactorial\s+of\s+\d+"
 )
