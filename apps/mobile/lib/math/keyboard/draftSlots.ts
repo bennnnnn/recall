@@ -305,6 +305,8 @@ function snapCaretOffRaw(text: string, pos: number): number {
 const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
 /** The lim key's `\lim_{\to }` with neither side typed, the caret in it or just past it: one key, one delete. */
 const BARE_LIMIT = /\\lim_\{\\to \}/g;
+/** A delete from the box beside it took the arrow, the last thing in the limit: the key goes too. */
+const EMPTIED_LIMIT = /\\lim_\{\s*\}/;
 /** Just past a limit's arrow, or past its box with nothing typed after the arrow. */
 const AFTER_LIMIT_ARROW = /\\lim_\{((?:(?!\\to(?![A-Za-z]))[^{}$]|\{[^{}]*\})*)\\to \}?$/;
 /** In a limit's empty first side, before the arrow. */
@@ -315,8 +317,14 @@ function commitBackspace(result: { text: string; selection: TextSelection }): {
   text: string;
   selection: TextSelection;
 } {
-  const text = result.text.replace(SIDE_WITHOUT_POINT, "$1");
-  const start = snapCaretOffRaw(text, Math.min(result.selection.start, text.length));
+  let text = result.text.replace(SIDE_WITHOUT_POINT, "$1");
+  let caret = result.selection.start;
+  const lim = EMPTIED_LIMIT.exec(text);
+  if (lim) {
+    text = text.slice(0, lim.index) + text.slice(lim.index + lim[0].length);
+    caret = Math.max(Math.min(caret, lim.index), caret - lim[0].length);
+  }
+  const start = snapCaretOffRaw(text, Math.min(caret, text.length));
   return { text, selection: { start, end: start } };
 }
 
