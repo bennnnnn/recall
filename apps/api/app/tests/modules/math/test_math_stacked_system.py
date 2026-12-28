@@ -32,9 +32,15 @@ def test_two_systems_are_not_solved_as_one(between):
 
 
 @pytest.mark.parametrize(
-    "rows", [("{x+y=5}", "{x-y=1}", "{}"), ("{x+y=5}", "{}"), ("{2x+y=7}", "{x-y=}")]
+    "rows",
+    [
+        ("{x+y=5}", "{x-y=1}", "{}"),
+        ("{x+y=5}", "{}"),
+        ("{2x+y=7}", "{x-y=}"),
+        ("{x+1=2}", "{2x=6}"),
+    ],
 )
-def test_a_system_with_a_row_missing_is_not_answered(rows):
+def test_a_system_not_read_row_for_row_is_not_answered(rows):
     assert is_declined(extract_math_intent("solve " + _stacked(*rows)))
 
 

@@ -40,7 +40,6 @@ from app.modules.math.tools.keyboard_notation import (
     keyboard_bounds_read_first,
     keyboard_math_to_plain,
     stacked_in_a_line,
-    system_not_whole,
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
@@ -335,8 +334,6 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
 
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
-    if system_not_whole(text):
-        return declined_reading("operator_with_company")
     intent = _extract_math_intent_any(text)
     if is_declined(intent):
         # Recognised and declined: the turn's reading, which nothing else replaces.
@@ -347,6 +344,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         intent = _lone_equation_intent(text)
     if intent is None or _numeric_statement(text, intent):
         return None
+    if _stacked_row_lost(text, intent):
+        return declined_reading("operator_with_company")
     if functions_dropped(text, intent):
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
@@ -365,6 +364,16 @@ def extract_math_intent(text: str) -> MathIntent | None:
     if intent.kind == "point":
         intent.plot_point = literal_plot_point(text)
     return intent
+
+
+def _stacked_row_lost(text: str, intent: MathIntent) -> bool:
+    """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
+    answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
+    if r"\begin{cases}" not in text or "&" in text:  # with a ``&``, a function in pieces
+        return False
+    rows = text.count(r"\\") + 1
+    read = len(intent.system_equations or ()) if intent.kind == "system" else 0
+    return text.count(r"\begin{cases}") > 1 or read != rows
 
 
 def _letter_i_reading(text: str, intent: MathIntent) -> MathIntent | None:
