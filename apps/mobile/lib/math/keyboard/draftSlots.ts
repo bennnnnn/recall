@@ -200,17 +200,24 @@ function templateBackspace(
       if (deleted) return deleted;
     }
   }
-  if (slots.some((s) => text.slice(s.open + 1, s.close).trim())) {
-    return { text, selection: { start: node.start, end: node.start } };
-  }
-  return deleteRange(text, node.start, node.end);
+  return deleteEmptyTemplate(text, node);
 }
 
-/** Delete forward into a template: its first box's first token, or the template once that box is empty. */
+/** The template gone once every box is empty; until then it stays, the caret in front of it. */
+function deleteEmptyTemplate(text: string, node: DraftTemplate): { text: string; selection: TextSelection } {
+  const filled = nodeSlots(node).some((s) => text.slice(s.open + 1, s.close).trim());
+  return filled ? { text, selection: { start: node.start, end: node.start } } : deleteRange(text, node.start, node.end);
+}
+
+/**
+ * Delete forward into a template: its first box's first token, or the template once that box is
+ * empty; equations together stay while a row is filled.
+ */
 function templateForward(text: string, node: DraftTemplate): { text: string; selection: TextSelection } {
   const first = nodeSlots(node)[0]!;
   const forward = first.close - first.open > 1 ? deleteTokenAfter(text, first.open + 1, first.close) : null;
-  return forward ?? deleteRange(text, node.start, node.end);
+  if (forward) return forward;
+  return node.kind === "cases" ? deleteEmptyTemplate(text, node) : deleteRange(text, node.start, node.end);
 }
 
 function addTokenStops(text: string, from: number, to: number, stops: Set<number>): void {

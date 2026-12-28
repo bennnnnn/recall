@@ -46,7 +46,9 @@ describe("equations stacked in rows", () => {
 
   it("keeps the rows under an empty first one", () => {
     const { text, caret } = at(rows("▮", "x-y=1"));
-    expect(spliceMathBackspace(text, { start: caret, end: caret })).toEqual({ text, selection: { start: 1, end: 1 } });
+    const inFront = { text, selection: { start: 1, end: 1 } };
+    expect(spliceMathBackspace(text, { start: caret, end: caret })).toEqual(inFront);
+    expect(spliceMathBackspace(text, inFront.selection)).toEqual(inFront);
   });
 
   it.each([
