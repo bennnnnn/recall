@@ -251,17 +251,24 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
     # ``2^3!`` is 64; in words a closing ! is the sentence's.
     if intent.kind == "arithmetic" and not _WORD.search(text) and _LAST_FACTORIAL.search(text):
         return True
-    if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
+    formulas = _WRITTEN_MATHS.findall(text)
+    if any(map(_VALUE_FACTORIAL.search, formulas)):
         return True
+    if intent.kind != "combinatorics" and any(map(_FACTORIAL.search, formulas)):
+        return True  # "the totient of $5!$" was the totient of 5
     asked_in_words = _WORD.search(text) is not None
     return any(
-        _bracket_of_maths(text, closed.start(), said=asked_in_words and closed.end() == end)
-        for end in [len(text.rstrip())]
+        _bracket_of_maths(
+            text,
+            closed.start(),
+            said=asked_in_words and _SENTENCE_ENDS.match(text, closed.end()) is not None,
+        )
         for closed in _BRACKET_FACTORIAL.finditer(text)
     )
 
 
 _BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
+_SENTENCE_ENDS = re.compile(r"\s*$|\s+[A-Z][a-z]")
 _LONGEST_BRACKET = 200
 
 

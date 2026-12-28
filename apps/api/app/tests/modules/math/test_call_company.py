@@ -245,6 +245,9 @@ def test_company_in_words_is_company(call: str) -> None:
         r"$(17\bmod 5)\cdot 3$",
         "Find the prime factorization of 60+1.",
         "Find the prime factorization of 60-1.",
+        "Find the prime factorization of 12 x 5.",
+        "Find the totient of $5!$.",
+        r"Find the mean of $\frac{1}{2}, 3$.",
         r"$\operatorname{mean}(\frac{1}{2},3)$",
         r"$\operatorname{mean}(\sqrt{9},5)$",
         r"$\operatorname{median}(\sqrt{9},5,1)$",
@@ -337,7 +340,12 @@ def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
 
 @pytest.mark.parametrize(
     "message",
-    ["Find the derivative of sin(2x)!", "Expand (x+2)(x+3)!", "Solve 2(x-3) = 4(x+1)!"],
+    [
+        "Find the derivative of sin(2x)!",
+        "Expand (x+2)(x+3)!",
+        "Solve 2(x-3) = 4(x+1)!",
+        "Solve 2(x-3) = 4(x+1)! Show steps.",
+    ],
 )
 def test_a_sentence_may_end_on_a_bracket_and_a_bang(message: str) -> None:
     assert _checked(message) is not None

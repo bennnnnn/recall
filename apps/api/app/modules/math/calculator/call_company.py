@@ -104,7 +104,8 @@ _ANOTHER_KIND = re.compile(
     rf"|cumulative)\s+{_HOLE}",
     re.IGNORECASE,
 )
-_LESS = re.compile(r"\d-\d")
+# Signs that are arithmetic where no call was found: ``60-1``, ``12 x 5``, ``\\frac{1}{2}``.
+_BARE_SIGN = re.compile(r"\d(?:-| ?x ?)\d|\\(?:[dt]?frac|sqrt|times|cdot|div)(?![A-Za-z])")
 _SIGNED_NUMBER = re.compile(r"(?:[+*/^\u00d7\u00f7\u2212]|-(?=\s))\s*\d|\d\s*[*\u00d7]")
 # "2 gcd(4,6)", "2 x gcd(4,6)", "5 (gcd(4,6))": a factor, not the question's number, unless it
 # is called one ("Q3 gcd(4,6)").
@@ -199,7 +200,7 @@ def call_has_company(message: str) -> bool:
             _OPERATION.search(rest)
             or _TIMES.search(rest)
             or _SIGNED_NUMBER.search(rest)
-            or _LESS.search(rest)
+            or _BARE_SIGN.search(rest)
         )
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
