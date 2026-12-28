@@ -4,20 +4,15 @@
  * preview draws an empty box there; the draft's text is not changed by it.
  */
 import type { DraftNode } from "@/lib/math/keyboard/draftNodes";
+import { DERIVATIVE_SOURCE, OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/operatorSigns";
 import { endsOnValue } from "@/lib/math/keyboard/lastValue";
 
 /** An empty box drawn at `start`, with nothing of the draft under it. */
 export type HintNode = { kind: "hint"; start: number; end: number };
 export type DrawnNode = DraftNode | HintNode;
 
-/** ∫, ∬, ∭, ∮, lim, ∑ and ∏, before any bounds. */
-export const OPERATOR_SIGN_SOURCE = String.raw`\\(?:i{1,3}nt|oint|lim|sum|prod)(?![A-Za-z])`;
 const OPERATOR_SIGN = new RegExp(String.raw`${OPERATOR_SIGN_SOURCE}\s*`, "g");
-const POWER = String.raw`(?:\^(?:\{[^{}]*\}|\d))?`;
-/** `\frac{d}{dx}`, `\frac{d^{2}}{dx^{2}}`, `\frac{\partial}{\partial x}`, `\frac{d}{d{}}`: not yet of anything. */
-const DERIVATIVE_SIGN = new RegExp(
-  String.raw`^\\frac\{(d|\\partial)\s*${POWER}\}\{\1\s*(?:[A-Za-z]|\{[A-Za-z]?\})${POWER}\}$`,
-);
+const DERIVATIVE_SIGN = new RegExp(`^${DERIVATIVE_SOURCE}$`);
 const MARK_ALONE = /^\s*\\(?:circ|prime)\s*$/;
 const LIMIT_BOX = /\\lim\s*_\{$/;
 

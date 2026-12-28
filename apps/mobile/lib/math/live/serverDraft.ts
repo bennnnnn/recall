@@ -1,6 +1,6 @@
 /** Which calculator drafts are worth asking the server (whole, and more than a number), and which are not finished. */
 
-import { OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/inputHints";
+import { OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/operatorSigns";
 
 /** The server reads no longer one. */
 const MAX_DRAFT = 400;

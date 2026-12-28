@@ -1,4 +1,5 @@
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
+import { endsOnWaitingSign } from "@/lib/math/keyboard/operatorSigns";
 import { readGroup } from "@/lib/math/latexGroups";
 
 export type LatexGroup = { open: number; close: number };
@@ -312,6 +313,8 @@ function autoAdvancePair(
   // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
   if (afterPair && afterCaret < afterPair.first.close) return null;
   if (!afterPair || !slotFilled(afterPair.first) || !slotEmpty(afterPair.second)) return null;
+  // ∫ and d/dx have no box of their own to hold the caret: what they work on comes next.
+  if (endsOnWaitingSign(after.slice(afterPair.first.open + 1, afterPair.first.close))) return null;
   return afterPair.second.close;
 }
 

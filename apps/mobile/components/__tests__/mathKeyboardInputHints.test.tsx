@@ -65,6 +65,11 @@ describe("every Trig and Calc key", () => {
     expect(await drawn(typed(["digit-2", "plus", id]))).toEqual({ boxes, here: boxes ? 1 : 0, carets: 1 });
     if (boxes) {
       expect(await drawn(typed(["frac", id]))).toEqual({ boxes: boxes + 1, here: 1, carets: 1 });
+      // The caret waits in the numerator, where the input goes, not in the denominator.
+      for (const outer of ["frac", "nroot", "logn"]) {
+        const { text, caret } = typed([outer, id]);
+        expect(text.slice(caret)).toMatch(/(?:\{\}|\(\))\$$/);
+      }
       expect(await drawn(typed(["sqrt", id]))).toEqual({ boxes, here: 1, carets: 1 });
       expect(isUnfinished(typed([id]).text)).toBe(true);
     }
@@ -98,6 +103,13 @@ describe("the boxes in turn", () => {
     const draft = typed(["dint", "digit-0", "→", "sqrt", "frac", "digit-1", "frac", "digit-2", "→", "→", "→"]);
     expect(draft.text).toBe("$\\int_{0}^{\\sqrt{\\frac{1}{2}}}$");
     expect(await drawn(draft)).toEqual({ boxes: 1, here: 1, carets: 1 });
+  });
+
+  it("a sign in a numerator takes the next key, then → goes on to the denominator", () => {
+    expect(typed(["frac", "int", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\int x}{2}$");
+    expect(typed(["frac", "der", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\frac{d}{dx}x}{2}$");
+    // A whole value still goes straight on.
+    expect(typed(["frac", "pi", "digit-2"]).text).toBe("$\\frac{\\pi }{2}$");
   });
 
   it("the lim key goes with one delete, and a typed limit a piece at a time", () => {
