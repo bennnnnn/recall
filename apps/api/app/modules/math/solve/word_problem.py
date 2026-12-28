@@ -18,7 +18,7 @@ from sympy import Add, Eq, Symbol, latex, simplify, solve
 from app.modules.math.schemas.word_problem import WordProblemSetup
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.key_steps import KeyStep, equation_check_latex, equation_key_steps
-from app.modules.math.solve.traces import system_check_latex, system_key_steps
+from app.modules.math.solve.system_traces import system_check_latex, system_key_steps
 from app.modules.math.solve.work_lines import evaluated, exact, student_tex
 
 _RESERVED = frozenset("ei")
