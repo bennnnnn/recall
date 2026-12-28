@@ -23,6 +23,21 @@ from app.services.stem.school_rounding import asked_rounding
             "t = 1.53\\,\\mathrm{s}, R = 20\\,\\mathrm{m}",
         ),
         (
+            "Find the time of flight, and the range to the nearest metre.",
+            "t = 0.45\\,\\mathrm{s},\\;R = 13.55\\,\\mathrm{m}",
+            "t = 0.45\\,\\mathrm{s},\\;R = 14\\,\\mathrm{m}",
+        ),
+        (
+            "Find the time of flight, and the range to the nearest metre.",
+            "t = 0.45\\,\\mathrm{s},\\ R = 13.55\\,\\mathrm{m}",
+            "t = 0.45\\,\\mathrm{s},\\ R = 14\\,\\mathrm{m}",
+        ),
+        (
+            "Find the time of flight, and the range to the nearest metre.",
+            "t = 0.45\\,\\mathrm{s},~R = 13.55\\,\\mathrm{m}",
+            "t = 0.45\\,\\mathrm{s},~R = 14\\,\\mathrm{m}",
+        ),
+        (
             "Find the total resistance to the nearest ohm.",
             "R = 12.57\\,\\Omega",
             "R = 13\\,\\Omega",

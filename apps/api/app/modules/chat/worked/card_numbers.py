@@ -311,14 +311,14 @@ def card_numbers(
     return text
 
 
-# Between two values of a card: "t = 1.53 s, R = 19.86 m", never the comma of "\\," or 1,000.
-_BETWEEN_NAMED = re.compile(r"((?<!\\)[,;]\s*(?:\\q?quad\s*|(?=\\?[A-Za-z][^,;=]*=)))")
+# Two values of a card: "t = 1.53 s,\;R = 19.86 m", never the comma of "\\," or 1,000.
+_NEXT_ONE = re.compile(r"((?<!\\)[,;](?:\\[ ,;:]|[~\s])*(?:\\q?quad\s*|(?=\\?[A-Za-z][^,;=]*=)))")
 
 
 def _each_by_its_unit(body: str, above: str, asked: Precision) -> str | None:
     """Several values, each by its own unit: only the distance goes to the nearest metre."""
     _headers, value = answer_header_and_value(body)
-    pieces = _BETWEEN_NAMED.split(value)
+    pieces = _NEXT_ONE.split(value)
     if len(pieces) < 3 or "\n" in value:
         return None
     pieces[::2] = [_shown(p, above, for_card(asked, p), model=False) or p for p in pieces[::2]]
