@@ -107,7 +107,8 @@ _POWER = re.compile(r"[\^²³¹⁰⁴-⁹⁻]")
 def _written_in(value: str, unit: str) -> bool:
     """A card's ``value`` is in the unit the question names: by the same word ("students"),
     or as a unit's own symbol ("lb" is the pound), never in one built on it ("lb/ft")."""
-    written = re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", value.rpartition("=")[2]))
+    shown = re.sub(r"\\Omega|[ΩΩ]", " ohm ", value.rpartition("=")[2])
+    written = re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", shown))
     if len(written) != 1 or _POWER.search(value):
         return False
     word = written[0]

@@ -1,0 +1,40 @@
+"""Review of #3305: a nearest unit is each value's own, in any way the card writes the unit."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chat.worked.card_numbers import card_numbers
+from app.services.stem.rounding_rule import asked_precision
+from app.services.stem.school_rounding import asked_rounding
+
+
+@pytest.mark.parametrize(
+    ("question", "card", "shown"),
+    [
+        (
+            "Find the time of flight, and the range to the nearest metre.",
+            "t = 2.45\\,\\mathrm{s},\\quad R = 24.3\\,\\mathrm{m}",
+            "t = 2.45\\,\\mathrm{s},\\quad R = 24\\,\\mathrm{m}",
+        ),
+        (
+            "Find the total resistance to the nearest ohm.",
+            "R = 12.57\\,\\Omega",
+            "R = 13\\,\\Omega",
+        ),
+        (
+            "Keep 4 significant figures during the calculation and give the final answer to "
+            "the nearest metre.",
+            "R = 18.52\\,\\mathrm{m}",
+            "R = 19\\,\\mathrm{m}",
+        ),
+    ],
+)
+def test_a_nearest_unit_rounds_the_values_in_it(question: str, card: str, shown: str) -> None:
+    reply = f"**Answer**\n\n```answer\nverified: false\n{card}\n```"
+    assert shown in card_numbers(reply, asked_precision(question))
+
+
+def test_figures_asked_of_the_answer_still_win_over_a_nearest_unit() -> None:
+    text = "How far is it to the nearest metre mark? Give your answer to 3 significant figures."
+    assert asked_rounding(text)[:2] == (3, -1)

@@ -259,6 +259,9 @@ def card_numbers(
         above, body = text[card.since_card : fence.start], card.body(text)
         if writes_a_decimal_comma(body, comma):
             continue
+        if asked.unit and (each := _each_by_its_unit(body, above, asked)) is not None:
+            changes.append((fence.body_start, fence.body_end, each))
+            continue
         precision = for_card(asked, answer_header_and_value(body)[1])
         unasked = without_form(precision) in UNASKED
         mine = own if unasked else None
@@ -306,6 +309,17 @@ def card_numbers(
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]
     return text
+
+
+def _each_by_its_unit(body: str, above: str, asked: Precision) -> str | None:
+    """A card of several values, each by its own unit: beside a distance asked "to the
+    nearest metre", its time keeps the rule. None for a card of one value."""
+    _headers, value = answer_header_and_value(body)
+    pieces = re.split(r"([,;]\s*\\q?quad\s*)", value)
+    if len(pieces) < 3 or "\n" in value:
+        return None
+    pieces[::2] = [_shown(p, above, for_card(asked, p), model=False) or p for p in pieces[::2]]
+    return body.replace(value, "".join(pieces))
 
 
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:

@@ -142,6 +142,11 @@ def _clause(text: str, start: int, end: int) -> tuple[str, str]:
     return before, before + text[start : after.start() if after else len(text)]
 
 
+def said_of_working(text: str, asked: Asked) -> bool:
+    """The precision is the working's ("keep 4 s.f. during the calculation")."""
+    return _WORKING.search(_clause(text, *asked[2])[1]) is not None
+
+
 def answer_precision(text: str, found: list[Asked]) -> Asked | None:
     """Of the precisions ``text`` states (``found``), the answer's: the first said of the
     answer ("give the final answer to", "your answer"), else the first said of nothing
