@@ -171,15 +171,17 @@ def _in_a_line(match: re.Match[str]) -> str:
     rows = [row.strip() for row in match[1].split(r"\\")]
     if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
         return match[0]
-    if _GRAPH_ASK.search(match.string):  # two curves on one graph: "graph y = 2x + 1 and y = 4 - x"
-        return " and ".join(f"${_boxed(row)}$" for row in rows)
+    # Two curves on one graph: "graph y = 2x + 1 and y = 4 - x".
+    graphed = _GRAPH_ASK.search(match.string) is not None
     # "find x and y" or "(2)" just before them ran into the first row: ``y x+y = 5``.
     before = match.string[: match.start()].rstrip()
     # "x=? y=?" just after them ran into the last one: ``x-y = 1 x``.
     after = match.string[match.end() :].lstrip()
+    if graphed and after and after[0].isalnum():
+        return match[0]  # "x from 0 to 4" was read into the last curve: y = 2x
     return (
-        (": " if before and before[-1] not in ":,;" else "")
-        + ", ".join(f"${_boxed(row)}$" for row in rows)
+        (": " if before and before[-1] not in ":,;" and not graphed else "")
+        + (" and " if graphed else ", ").join(f"${_boxed(row)}$" for row in rows)
         + (". " if after and after[0] not in ".,;:?!" else "")
     )
 
