@@ -113,7 +113,8 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 
 
 _DRAFT_NOUN = re.compile(r"\b(?:e-?mail|message|text|sms|dm)\b", re.IGNORECASE)
-_MORE_AFTER_A_STOP = re.compile(r"[,.;:?!] \S+ \S")
+# A phone types a comma with no space after it; "." and ":" with none are inside an address.
+_MORE_AFTER_A_STOP = re.compile(r"(?:[,;?!] ?|[.:] )[^\s,;?!]+ \S")
 
 
 def may_say_it_after_a_stop(text: str) -> bool:

@@ -135,6 +135,8 @@ def test_only_a_bare_draft_ask_asks_what_to_say(text: str, bare: bool) -> None:
         ("Can you write an email to my landlord? Heater is broken", DRAFT_OR_ASK_HINT),
         ("write an email to my professor, his name is Dr Smith", DRAFT_OR_ASK_HINT),
         ("write an email to Dr. Smith in English", DRAFT_OR_ASK_HINT),
+        ("write an email to my landlord,it\u2019s leaking", DRAFT_OR_ASK_HINT),
+        ("write an email to help@example.com please", EMAIL_ASK_PURPOSE_HINT),
         ("write an email to Dr. Smith, the wifi keeps dropping", DRAFT_OR_ASK_HINT),
         ("write an email to my landlord, it\u2019s leaking", DRAFT_OR_ASK_HINT),
         ("write an email to support@example.com, the wifi keeps dropping", DRAFT_OR_ASK_HINT),
@@ -231,6 +233,7 @@ def test_a_change_to_the_previous_draft_returns_that_draft_revised(
         "write a nicer email, he is upset",
         "write an email to my internet provider, the wifi keeps dropping",
         "write an email to my landlord, it\u2019s leaking",
+        "write an email to my landlord,it\u2019s leaking",
         "write an email to Dr. Smith, the heater broke again",
     ],
 )
@@ -241,6 +244,16 @@ def test_after_a_draft_words_after_a_stop_get_both_contracts(text: str) -> None:
         part for part in _hints(text, ("draft it", _EMAIL_DRAFT)) if DRAFT_OR_ASK_HINT in part
     ]
     assert draft_followup_hint("email", drafted=True) in hint
+
+
+def test_a_new_draft_ask_after_an_unanswered_one_gets_both_contracts() -> None:
+    history = ("write a message to my mom", "What should it say?")
+    asked = "write an email to my internet provider, the wifi keeps dropping"
+    [hint] = [part for part in _hints(asked, history) if DRAFT_OR_ASK_HINT in part]
+    assert draft_followup_hint("message", drafted=False) in hint
+    # What it should say, and nothing else: the message to their mom.
+    answer = _hints("I'll be late, start without me", history)
+    assert draft_followup_hint("message", drafted=False) in answer
 
 
 @pytest.mark.parametrize(

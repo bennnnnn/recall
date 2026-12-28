@@ -223,13 +223,14 @@ def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) ->
     "write a nicer email, he is upset" changes the last one, "write an email to my landlord, the
     heater broke" is new. The reply's model tells them apart."""
     revise = draft_followup_hint(fence, drafted=drafted)
-    if not drafted or not query_text or not may_say_it_after_a_stop(query_text):
+    if not query_text or not is_underspecified_writing_request(query_text):
         return revise
-    if not is_underspecified_writing_request(query_text):
+    if not may_say_it_after_a_stop(query_text):
         return revise
     return (
-        "First, which draft does this message mean? It is the one you wrote earlier when the "
-        "message asks only for another tone, length or wording, or for it again. It is a new one "
+        "First, which draft does this message mean? It is the earlier one in this "
+        "conversation when the message asks only for another tone, length or wording, or for it "
+        "again. It is a new one "
         "when the message gives another recipient, or another thing to say.\n"
         f"The earlier one: {revise}\n"
         f"A new one: nothing from the earlier draft goes in it. {DRAFT_OR_ASK_HINT}"
