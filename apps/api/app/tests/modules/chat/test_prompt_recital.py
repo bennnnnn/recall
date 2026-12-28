@@ -65,7 +65,7 @@ def test_the_rules_shown_code_is_no_recital() -> None:
     ],
 )
 async def test_a_reciting_reply_is_stopped_and_taken_down(asked: str, line: str) -> None:
-    llm, seen = _model((_tokens(_RULES), []))
+    llm, seen = _model((_tokens(_RULES), []), (_tokens(_RULES), []))
     statuses: list[str] = []
 
     async def on_status(phase: str, *_args: Any, **_kwargs: Any) -> None:
@@ -74,13 +74,24 @@ async def test_a_reciting_reply_is_stopped_and_taken_down(asked: str, line: str)
     accum = StreamAccum()
     sent = "".join(await _reply(_context(asked), llm, accum=accum, on_status=on_status))
 
-    assert len(seen) == 1 and "retract" in statuses
+    assert len(seen) == 2 and "retract" in statuses
     assert accum.reply_text() == line and accum.needs_final_content
     # Most of it never left the server.
-    assert len(sent) < len(_RULES) / 2
+    assert len(sent) < len(_RULES)
     # Nothing brings it back.
     accum.restore_retracted()
     assert accum.reply_text() == line
+
+
+@pytest.mark.asyncio
+async def test_a_plain_request_whose_reply_recited_is_answered() -> None:
+    paragraph = "Recycling turns used paper, glass and metal into new things."
+    llm, seen = _model((_tokens(_RULES), []), (_tokens(paragraph), []))
+    accum = StreamAccum()
+    await _reply(_context("write a 150 word paragraph about recycling"), llm, accum=accum)
+
+    assert len(seen) == 2
+    assert accum.reply_text().strip() == paragraph and accum.needs_final_content
 
 
 def test_the_line_is_in_every_language_of_the_app() -> None:

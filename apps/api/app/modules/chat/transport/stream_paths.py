@@ -262,8 +262,8 @@ class _ReplyRound:
     # this reply is asked again for a quotation once more.
     again: bool = False
     repairing_worked: bool = False
-    # A provider's filter cut this call partway: the model it cut, then every other that
-    # failed this turn (``_after_a_filter``).
+    # A provider's filter cut this call partway, or it recited the prompt: its model, then
+    # every other that failed this turn (``_after_a_filter``).
     filtered: tuple[str, ...] | None = None
 
 
@@ -343,8 +343,10 @@ async def _asked_again(
 async def _in_place_of_the_prompt(
     ctx: StreamContext, accum: StreamAccum, written: int, shown_from: int, hooks: _RoundHooks
 ) -> str:
-    """The reply was reciting the prompt's rules (``prompt_recital``): what it wrote is taken
-    down for good, and one line stands in its place."""
+    """The reply written again recited the prompt's rules too (``prompt_recital``): what it
+    wrote is taken down for good, and one line stands in its place. The first time, only the
+    text goes: "write a 150 word paragraph about recycling" was told "I can't share my
+    instructions" (2026-12-28)."""
     logger.warning("reply recited the prompt; stopped", extra={"model": ctx.model})
     accum.retract(written, shown_from, restorable=False)
     accum.rewritten = True  # ``done`` carries the reply: a client may still show what went
@@ -377,7 +379,9 @@ async def _after_a_filter(
     others = [alias for alias in ctx.fallback_models if alias != cut and alias not in failed]
     # A model that failed this turn is never asked again (review, #2882).
     ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
-    logger.warning("reply cut by a filter or refused; asking again", extra={"model": ctx.model})
+    logger.warning(
+        "reply cut, refused or reciting the prompt; asking again", extra={"model": ctx.model}
+    )
     return _ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
@@ -646,6 +650,11 @@ async def _stream_round(
                 token, reply_round.lead = reply_round.lead + token, ""
             accum.parts.append(token)
             if recital.feed(token):
+                if not reply_round.again:
+                    # A model's slip on a plain request: written again once, by the next model.
+                    accum.retract(started, shown_from, restorable=False)
+                    accum.rewritten, reply_round.filtered = True, (ctx.model,)
+                    break
                 yield await _in_place_of_the_prompt(ctx, accum, started, shown_from, hooks)
                 break
             if ctx.answer_photo is not None and ctx.answer_photo.watching:
