@@ -417,6 +417,11 @@ async def test_sympy_adapter_dispatches_parity_actions():
             "x = 8, y = 2",
         ),
         ("sqrt((x+y)^2)=x+y, sqrt(x-y)=1", [["sqrt((x+y)^2)", "x+y"], ["sqrt(x-y)", "1"]], None),
+        # -8 solves it too, and an odd root of a negative is real.
+        ("x^(2/3)=4, y=x", [["x^(2/3)", "4"], ["y", "x"]], None),
+        ("(x+y)^(2/3)=4, x=y", [["(x+y)^(2/3)", "4"], ["x", "y"]], None),
+        ("x^(2/3)=4, 2x^(2/3)=8", [["x^(2/3)", "4"], ["2x^(2/3)+0y", "8"]], None),
+        ("cbrt(x)+y=3, y=1", [["cbrt(x)+y", "3"], ["y", "1"]], "x = 8, y = 1"),
         # Complex solutions at every 2 pi n i, not at 0 alone.
         ("all complex solutions of e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], None),
         ("solve e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], "x = 0"),
