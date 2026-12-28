@@ -3,22 +3,23 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
+import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
+import { parseSimpleLatex } from "@/lib/math/latexParse";
+import { layoutMath } from "@/lib/math/layout";
 import { Space } from "@/lib/theme/space";
 
-/** A character's width in drawn maths, of its size: `123x+456y+789z=1234` is 321 points at 28. */
-const CHARACTER = 0.64;
 /** The screen's width a row cannot use: the page's margins, the brace and the caret. */
 const BESIDE = 72;
-/** Points on the screen, whatever the phone's text size: 48 characters on the narrowest phone. */
+/** Points on the screen, whatever the phone's text size. */
 const SMALLEST = 8;
 
 /** Equations solved together, one to a row: a brace as tall as them beside it. A row does not wrap, so all are written smaller when one is wider than the screen. */
 export function DraftCases({ color, rows, children }: { color: string; rows: string[]; children: ReactNode }) {
   const { size } = useContext(MathDraftSize);
   const screen = useWindowDimensions();
-  const longest = Math.max(...rows.map((row) => row.replace(/\\[A-Za-z]+/g, "+").replace(/[{}\s]/g, "").length), 1);
+  const longest = Math.max(...rows.map((row) => layoutMath(parseSimpleLatex(spacedDraftMath(row)), size).width), 1);
   const room = (screen.width - BESIDE) / screen.fontScale;
-  const fitting = Math.min(size, Math.max(SMALLEST / screen.fontScale, room / (longest * CHARACTER)));
+  const fitting = Math.min(size, Math.max(SMALLEST / screen.fontScale, (size * room) / longest));
   return (
     <MathDraftSize.Provider value={{ base: fitting, size: fitting }}>
       <View style={styles.cases} testID="math-cases">

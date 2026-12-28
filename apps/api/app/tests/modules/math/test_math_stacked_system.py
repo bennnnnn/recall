@@ -273,3 +273,27 @@ def test_the_working_ends_on_the_cards_numbers(rows, answer, last):
     assert block is not None and block.canonical_answer == answer
     assert block.key_steps and block.key_steps[-1].formula.endswith(last)
     assert ".0" not in (block.check_latex or "").replace(".05", "")
+
+
+@pytest.mark.parametrize("rows", [("{x:y=2:3}", "{x+y=5}"), ("{x+y=5}", "{x:y=2:3}")])
+def test_a_row_read_in_part_is_not_solved(rows):
+    from app.modules.math.schemas.intent import is_declined
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is None or is_declined(intent) or not intent.system_equations
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        (r"{1\frac{1}{2}x+y=4}", "{x-y=1}"),
+        (r"{\sqrt[3]{x}+y=3}", "{y=1}"),
+        (r"{2\cdot x+\pi y=3}", "{x-y=0}"),
+        (r"{\left|x\right|+y=3}", "{y=1}"),
+    ],
+)
+def test_a_row_read_whole_in_other_signs_is_a_system(rows):
+    intent = extract_math_intent(_stacked(*rows))
+    assert (
+        intent is not None and intent.kind == "system" and len(intent.system_equations or ()) == 2
+    )

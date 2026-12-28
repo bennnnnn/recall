@@ -5,6 +5,7 @@ Such a reading is not answered: the model works the whole question instead."""
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.schemas import MathIntent
@@ -118,7 +119,19 @@ def stacked_row_lost(text: str, intent: MathIntent) -> bool:
     read = len(intent.system_equations or ()) if intent.kind == "system" else 0
     if intent.kind == "graph_pair" and "=" not in f"{intent.expr}{intent.expr2}":
         read = 2  # each a curve of x; ``x+y=5`` is not one
-    return text.count(r"\begin{cases}") > 1 or read != rows
+    if text.count(r"\begin{cases}") > 1 or read != rows:
+        return True
+    equations = intent.system_equations
+    return bool(equations) and bool(_characters(stacked) - _characters(repr(equations)))
+
+
+_NAMED = re.compile(r"\\[A-Za-z]+|" + "|".join((*sorted(MATH_FUNCTION_NAMES, key=len)[::-1], "pi")))
+
+
+def _characters(maths: str) -> Counter[str]:
+    """Each letter and digit but a function's name: ``x:y=2:3`` was read as ``y=2``, and the pair
+    solved with the rest of the row gone."""
+    return Counter(character for character in _NAMED.sub(" ", maths) if character.isalnum())
 
 
 # ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
