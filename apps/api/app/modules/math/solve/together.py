@@ -3,6 +3,7 @@ typed on the calculator page."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -23,7 +24,7 @@ from sympy import (
 
 from app.modules.math.solve.equations import known_realness
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
-from app.modules.math.solve.parse import SolveServiceError
+from app.services.solving import SolveServiceError
 
 SystemKind = Literal["finite", "none", "none_real", "infinite"]
 # Past it a value is roots of roots: too long to show, and many seconds to check.
@@ -55,6 +56,8 @@ def solved_together(
     if not found:
         _refuse_unproven(pairs, {str(unknown) for unknown in unknowns})
         same = all(simplify(lhs - rhs).is_zero for lhs, rhs in pairs)
+        if same and not complex_solutions:
+            _refuse_a_part(written, {})
         return Together("infinite" if same else "none")
     if any(value.count_ops() > _MAX_OPERATIONS for sol in found for value in sol.values()):
         raise SolveServiceError("A solution too long to show")
@@ -75,6 +78,8 @@ def solved_together(
     ):
         if not complex_solutions and not all(map(_is_real_family, _values(kept))):
             raise SolveServiceError("Solutions that may not be real")
+        for sol in () if complex_solutions else kept:
+            _refuse_a_part(written, sol)
         return Together("infinite", kept)
     if any(simplify((lhs - rhs).subs(sol)) != 0 for lhs, rhs in pairs for sol in kept):
         raise SolveServiceError("A solution that does not fit the equations")
@@ -98,20 +103,32 @@ def _may_be_real(value: Any) -> bool:
     return bool(imaginary.is_zero)
 
 
-def _defined_over_the_reals(written: tuple[Any, ...], solution: dict[Any, Any]) -> bool:
-    """No even root of a negative and no logarithm of nothing or less: ``sqrt(x-3) = sqrt(1-x)``
-    is i = i at 2."""
+def _insides(written: tuple[Any, ...]) -> Iterator[tuple[Any, bool]]:
+    """What stands under each even root (true) and in each logarithm (false)."""
     for side in written:
         for root in side.atoms(Pow):
             exponent = simplify(root.exp)
             if exponent.is_Rational and exponent.q % 2 == 0:
-                if simplify(root.base.subs(solution)).is_negative:
-                    return False
-        if any(
-            simplify(call.args[0].subs(solution)).is_positive is False for call in side.atoms(log)
-        ):
+                yield root.base, True
+        for call in side.atoms(log):
+            yield call.args[0], False
+
+
+def _defined_over_the_reals(written: tuple[Any, ...], solution: dict[Any, Any]) -> bool:
+    """No even root of a negative and no logarithm of nothing or less: ``sqrt(x-3) = sqrt(1-x)``
+    is i = i at 2."""
+    for inside, under_root in _insides(written):
+        value = simplify(inside.subs(solution))
+        if value.is_negative if under_root else value.is_positive is False:
             return False
     return True
+
+
+def _refuse_a_part(written: tuple[Any, ...], solution: dict[Any, Any]) -> None:
+    """Raise where a letter left free is under a root or in a logarithm: ``sqrt(x) + y =
+    sqrt(x) + 2`` with ``2y = 4`` is true for x >= 0 alone, not for any x."""
+    if any(inside.subs(solution).free_symbols for inside, _ in _insides(written)):
+        raise SolveServiceError("True only where its roots and logarithms are defined")
 
 
 def _is_real_family(value: Any) -> bool:
