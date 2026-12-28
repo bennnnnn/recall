@@ -56,6 +56,8 @@ function bracketsClose(math: string): boolean {
   return open === 0;
 }
 
+const ROW_ASKS = /(=(?:(?!\\\\)[^=])*[^=<>\s])\s*=(\}?\s*\\end\{cases\})/;
+
 /**
  * A draft that can have no answer as it stands, for the page to say so: an empty box, a sign with
  * nothing beside it (`4+`), a bracket or bar still open. A whole draft nobody can work is not one.
@@ -63,8 +65,8 @@ function bracketsClose(math: string): boolean {
 export function isUnfinished(input: string): boolean {
   const written = formula(input);
   if (!written) return false;
-  // `3+4=` asks for its value.
-  const math = plainBrackets(written).replace(/([^=<>\s])\s*=$/, "$1");
+  // `3+4=` asks for its value, and so does a second `=` at the end of a system's last row.
+  const math = plainBrackets(written.replace(ROW_ASKS, "$1$2")).replace(/([^=<>\s])\s*=$/, "$1");
   return (
     UNFINISHED.test(math) || /\.(?:\}|$)/.test(math) || NOTHING_BEFORE.test(math) ||
     NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || NOTHING_UNDER.test(math) ||

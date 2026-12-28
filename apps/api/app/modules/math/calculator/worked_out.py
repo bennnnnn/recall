@@ -12,6 +12,7 @@ from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
+from app.modules.math.solve.display import in_decimals
 from app.services.solving import SolveServiceError
 
 AnswerKind = Literal[
@@ -53,7 +54,7 @@ def worked_out(latex: str) -> CalculatorAnswer | None:
         text = _number(value)
         return CalculatorAnswer("value", text) if text else None
     for form in _forms(value):
-        text = _tex(_in_decimals(form) if "." in latex else form)
+        text = _tex(in_decimals(form) if "." in latex else form)
         if _readable(form) and not same(text, latex):
             return CalculatorAnswer("value", f"= {text}")
     return None
@@ -69,18 +70,6 @@ def _forms(value: Any) -> list[Any]:
         if factored.is_Mul or factored.is_Pow:
             forms.append(factored)
     return forms
-
-
-def _in_decimals(value: Any) -> Any:
-    """``0.75 x`` for a draft that wrote decimals; a root's or a power's fraction stays one, and
-    so does each where a decimal would round one (``x/3 + 0.5``)."""
-    if any(not power.exp.is_Integer for power in value.atoms(sp.Pow)):
-        return value
-    parts = [n for n in value.atoms(sp.Rational) if not n.is_Integer]
-    decimals = {n: sp.Float(str(sp.N(n, 10))) for n in parts}
-    if any(sp.Rational(str(decimal)) != n for n, decimal in decimals.items()):
-        return value
-    return value.xreplace(decimals)
 
 
 def _shortest(value: Any) -> Any:
@@ -151,7 +140,7 @@ def _tex(value: Any) -> str:
 def solution_tex(value: Any, *, decimals: bool) -> str:
     """An unknown's value: exact, or in decimals for a draft that wrote them."""
     shown = _shortest(value)
-    return _tex(_in_decimals(shown) if decimals else shown)
+    return _tex(in_decimals(shown) if decimals else shown)
 
 
 def _plain_calls(text: str) -> str:

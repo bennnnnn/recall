@@ -69,3 +69,11 @@ describe("equations stacked in rows", () => {
     expect(isUnfinished(text)).toBe(unfinished);
   });
 });
+
+test("an = pressed at the end of the last row asks for the answer", () => {
+  const rows = (last: string) => String.raw`$\begin{cases}{x+y=5}\\{${last}}\end{cases}$`;
+  expect(isUnfinished(rows("x-y=1="))).toBe(false);
+  expect(isUnfinished(rows("x-y="))).toBe(true);
+  expect(isUnfinished(rows("x-y=1+="))).toBe(true);
+  expect(isUnfinished(rows("=").replace("5", "5="))).toBe(true);
+});

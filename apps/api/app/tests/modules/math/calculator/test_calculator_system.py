@@ -81,6 +81,19 @@ def test_a_system_beside_something_else_shows_nothing():
     assert calculate(_cases("x+y=5", "x-y=1") + "+1") is None
 
 
+def test_the_equals_key_pressed_in_the_last_row_asks_for_the_answer():
+    answer = calculate(_cases("{x+y=5}", "{x-y=1=}"))
+    assert answer is not None
+    assert answer.latex == r"x = 3,\quad y = 2"
+    assert calculate(_cases("{x+y=5=}", "{x-y=1}")) is None
+
+
+def test_a_root_a_square_cancels_is_still_a_root():
+    """``sqrt(x)^2 + y = -2`` with ``x = y`` was -1, where the root is not real."""
+    for root in (r"\sqrt{x}^{2}", "{x^{0.5}}^{2}"):
+        assert calculate(_cases(root + "+y=-2", "x-y=0")) is None
+
+
 def test_the_keypads_boxed_rows_are_read():
     answer = calculate(_cases("{x+y=5}", "{x-y=1}"))
     assert answer is not None

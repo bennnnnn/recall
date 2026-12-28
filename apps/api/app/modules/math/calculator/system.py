@@ -41,6 +41,8 @@ def system(draft: str) -> CalculatorAnswer | None:
     rows = [_unboxed(as_keyed(row).strip()) for row in _ROW_END.split(cases[1])]
     if not 2 <= len(rows) <= _MAX_ROWS:
         return None
+    if rows[-1].count("=") == 2:  # ``x-y=1=``: the = key, pressed with the caret in the row
+        rows[-1] = rows[-1].removesuffix("=").rstrip()
     equations = [_equation(row) for row in rows]
     differences = [difference for difference, _ in equations]
     unknowns = sorted(set().union(*(d.free_symbols for d in differences)), key=str)

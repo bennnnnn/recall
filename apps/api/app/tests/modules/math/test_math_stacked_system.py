@@ -182,6 +182,7 @@ def test_send_says_what_the_calculator_page_says(rows, answer):
         "If 0.75x = 30 after 25% off, find x",
         "solve 0.8x = 40 after a 20% discount",
         "Solve 3x - 7 = 11. This is 20% of my homework",
+        "At a 25%-off sale, solve 0.75x = 30",
     ],
 )
 def test_a_percent_of_something_else_leaves_the_equation_answered(text):
@@ -197,6 +198,10 @@ def test_a_percent_of_something_else_leaves_the_equation_answered(text):
         r"$2x = 5 \cdot 50\%$",
         "solve 20% = 2x",
         "0.5x = 50%",
+        r"$\begin{cases}{50\%+x+y=1}\\{x-y=0}\end{cases}$",
+        "solve 50% + x = 1",
+        "solve (50%) + x = 1",
+        "20% of 50 + x = 30",
     ],
 )
 def test_a_percent_that_ends_a_side_is_not_left_out(text):
@@ -220,3 +225,23 @@ def test_a_family_true_for_part_of_the_numbers_is_not_called_endless(rows):
 
     intent = extract_math_intent(_stacked(*rows))
     assert intent is None or verified_block(intent, Settings()) is None
+
+
+@pytest.mark.parametrize(
+    ("rows", "answer", "last"),
+    [
+        (("{1.5x+2y=8}", "{x-y=0}"), r"x = \frac{16}{7}, y = \frac{16}{7}", r"= \frac{16}{7}"),
+        (("{x+y=20}", "{0.05x+0.1y=1.25}"), "x = 15, y = 5", "= 15"),
+        (("{0.5x+y=2.25}", "{x-y=0}"), "x = 1.5, y = 1.5", "= 1.5"),
+    ],
+)
+def test_the_working_ends_on_the_cards_numbers(rows, answer, last):
+    from app.core.config import Settings
+    from app.modules.math.tools.block import verified_block
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is not None
+    block = verified_block(intent, Settings())
+    assert block is not None and block.canonical_answer == answer
+    assert block.key_steps and block.key_steps[-1].formula.endswith(last)
+    assert ".0" not in (block.check_latex or "").replace(".05", "")

@@ -88,11 +88,15 @@ def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
     return False
 
 
-# The equation readers stop before a closing percent: ``x+y=50%`` was solved as ``x+y=50``.
-# No word stands between: "0.75x = 30 after 25% off" loses nothing.
-CLOSING_PERCENT = re.compile(
-    r"[=<>≤≥](?:\\[A-Za-z]++|(?![A-Za-z]{2}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){0,60}\d ?\\?%"
-    r"|\d ?\\?% ?[=<>≤≥]"
+# The equation readers drop a percent: ``x+y=50%`` was solved as ``x+y=50``, ``50% + x = 1`` as
+# x = 1 and "20% of 50 + x = 30" as x = -20. Only one that is part of the sum counts: "0.75x = 30
+# after 25% off" loses nothing.
+_PERCENT = r"\d ?\\?%"
+DROPPED_PERCENT = re.compile(
+    rf"[=<>≤≥](?:\\[A-Za-z]++|(?![A-Za-z]{{2}}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){{0,60}}{_PERCENT}"
+    rf"|{_PERCENT}[ )}}]{{0,3}}(?:[=<>≤≥]|[-+*/^\u2212\u00d7\u00f7\u00b7] ?(?![A-Za-z]{{2}})"
+    r"|\\(?:cdot|times|div))"
+    rf"|{_PERCENT} of \d[\d.]*+ ?[-+*/=]"
 )
 
 
