@@ -409,6 +409,11 @@ async def test_sympy_adapter_dispatches_parity_actions():
         ("solve sin(x)=0, y=x", [["sin(x)", "0"], ["y", "x"]], None),
         # Any x where a = 0, and no real x where a < 0; x + y = a has its one solution always.
         ("solve ax=0, y=1", [["a*x", "0"], ["y", "1"]], None),
+        ("solve ax=0, x=1, y=1", [["a*x", "0"], ["x", "1"], ["y", "1"]], None),
+        # Every x >= 0 with y = 2 too, not x = -1 alone.
+        ("solve", [["(x+1)*sqrt(x^2)", "(x+1)*x"], ["y", "2"]], None),
+        ("solve", [["sqrt(x)+sqrt(y)", "5"], ["sqrt(x)-sqrt(y)", "1"]], "x = 9, y = 4"),
+        ("solve", [["sqrt(x+1)+y", "5"], ["x-y", "0"]], "x = 3"),
         ("solve x^2=a, y=1", [["x^2", "a"], ["y", "1"]], None),
         ("solve ax=ay, x=y", [["a*x", "a*y"], ["x", "y"]], None),
         ("solve x+y=a, x-y=4", [["x+y", "a"], ["x-y", "4"]], "a"),

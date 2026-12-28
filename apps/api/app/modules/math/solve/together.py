@@ -62,6 +62,8 @@ def solved_together(
         # ``sin(x) = 0`` with ``y = x`` is true at every n pi; ``solve()`` gives 0 and pi. And
         # ``asin(x)`` on both sides of a row cancels, and is not real at x = 2.
         raise SolveServiceError("A function whose solutions are not all known, or not checked")
+    if any(side.free_symbols - set(unknowns) for side in sides):
+        _refuse_special_values(pairs, unknowns)
     try:
         found = solve([Eq(lhs, rhs) for lhs, rhs in pairs], unknowns, dict=True)
     except Exception as exc:
@@ -72,8 +74,6 @@ def solved_together(
         if same and not complex_solutions:
             _refuse_a_part(written, {})
         return Together("infinite" if same else "none")
-    if any(side.free_symbols - set(unknowns) for side in sides):
-        _refuse_special_values(pairs, unknowns)
     if any(value.count_ops() > _MAX_OPERATIONS for sol in found for value in sol.values()):
         raise SolveServiceError("A solution too long to show")
     # School algebra is over the reals: a curve and a line that never meet have no real
@@ -96,20 +96,60 @@ def solved_together(
         for sol in () if complex_solutions else kept:
             _refuse_a_part(written, sol)
         return Together("infinite", kept)
+    _refuse_a_stretch(pairs, unknowns)
     if any(simplify((lhs - rhs).subs(sol)) != 0 for lhs, rhs in pairs for sol in kept):
         raise SolveServiceError("A solution that does not fit the equations")
     return Together("finite", kept)
 
 
 def _refuse_special_values(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None:
-    """Raise unless one solution holds whatever the other letters are: ``a x = 0`` gives x = 0,
-    and any x where a = 0. ``x + y = a`` with ``x - y = b`` has the one, always."""
+    """Raise unless there is one solution whatever the other letters are: ``a x = 0`` gives x = 0,
+    and any x where a = 0; ``x = 1`` with ``x = a`` has none but at a = 1. ``x + y = a`` with
+    ``x - y = b`` has the one, always."""
     try:
         coefficients, _ = linear_eq_to_matrix([lhs - rhs for lhs, rhs in pairs], unknowns)
     except NonlinearError as exc:
         raise SolveServiceError("Its solutions depend on another letter") from exc
-    if coefficients.free_symbols or coefficients.rank() < len(unknowns):
+    always = not coefficients.free_symbols and coefficients.rank() == len(unknowns) == len(pairs)
+    if not always:
         raise SolveServiceError("Its solutions depend on another letter")
+
+
+def _refuse_a_stretch(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None:
+    """Raise unless the points ``solve()`` gives are shown to be all of them. Of
+    ``(x + 1) sqrt(x^2) = (x + 1) x`` with ``y = 2`` it gives x = -1 alone, though every x >= 0
+    solves it. The rows with no root, absolute value or logarithm settle it: they have a few
+    solutions of their own, or leave the others one unknown to be read along. The root or the
+    logarithm of a lone unknown is an unknown itself: ``sqrt(x) + sqrt(y) = 5`` hides nothing."""
+    differences = [simplify(lhs - rhs) for lhs, rhs in pairs]
+    bent = [difference for difference in differences if _hides_a_stretch(difference)]
+    plain = [d for d in differences if not _hides_a_stretch(d) and not d.is_zero]
+    if not bent:
+        return
+    alone = solve(plain, unknowns, dict=True) if plain else []
+    if alone and all(len(s) == len(unknowns) and not _free(s) for s in alone):
+        return
+    for left in unknowns:
+        others = [unknown for unknown in unknowns if unknown != left]
+        found = solve(plain, others, dict=True) if others and plain else [{}]
+        if len(found) != 1 or len(found[0]) != len(others) or _free(found[0]) - {left}:
+            continue
+        if all(holds_over_a_stretch(d.subs(found[0]), str(left)) is False for d in bent):
+            return
+    raise SolveServiceError("More solutions than were found")
+
+
+def _hides_a_stretch(difference: Any) -> bool:
+    calls = difference.atoms(log)
+    roots = {node for node in difference.atoms(Pow) if not node.exp.is_integer}
+    insides = [call.args[0] for call in calls] + [root.base for root in roots]
+    return difference.has(Abs) or any(
+        inside.free_symbols and not inside.is_Symbol for inside in insides
+    )
+
+
+def _free(solution: dict[Any, Any]) -> set[Any]:
+    return set().union(*(value.free_symbols for value in solution.values()))
 
 
 def _values(solutions: list[dict[Any, Any]]) -> list[Any]:
