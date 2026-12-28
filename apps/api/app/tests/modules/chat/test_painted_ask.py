@@ -146,6 +146,15 @@ async def test_with_no_written_prompt_the_message_is_painted() -> None:
     assert [call["subject"] for call in started] == [_SOFIA_128]
 
 
+@pytest.mark.asyncio
+async def test_a_message_that_names_nothing_to_paint_paints_nothing() -> None:
+    """ "can you make images?" used one of the day's pictures (live, 2026-12-28)."""
+    ctx = _ctx("can you make images?", _read("everyday", "image"))
+    before = list(ctx.prompt_messages)
+    assert await _paint(ctx, "") == []
+    assert ctx.reply_picture is None and ctx.prompt_messages == before
+
+
 async def test_the_line_under_a_missed_picture_names_it_in_the_user_s_words() -> None:
     """The refusal line names the picture, never the English prompt (review of #2875)."""
     started = await _paint(

@@ -41,6 +41,7 @@ from app.modules.chat.picture_talk import (
     without_picture_talk,
 )
 from app.modules.chat.reply_language import line_language
+from app.modules.turn_reading.chart import chart_of_public_facts, holds_data, is_chart_question
 from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.services.text.md_fence_scan import iter_fences
 
@@ -294,6 +295,8 @@ def held_to_the_ask(
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
+    if dropped is None and not took_out and _asks_what_to_draw(line, out):
+        return out
     note = not_drawn_line(kind, language)
     if owed_kind(decision, ctx) is not None:
         # The line says it was not drawn: the reply's own "I cannot animate this" beside it
@@ -307,6 +310,19 @@ def held_to_the_ask(
         placed = in_place_of_the_lead(out, note)
         return placed if placed is not None else f"{note}\n\n{out.strip()}\n"
     return with_the_line(out, note)
+
+
+_A_QUESTION_CHARS = 400
+
+
+def _asks_what_to_draw(line: str, reply: str) -> bool:
+    """The message asks for a chart and gives no numbers, and the reply is a short question
+    for them: "chart my expenses" got "What are the amounts?", then "I couldn't draw this
+    graph." (2026-12-28). A picture of anything else is owed its line whatever is asked."""
+    no_numbers = not holds_data(line) and re.search(r"[\d=]", line) is None
+    if not (is_chart_question(line) and no_numbers) or chart_of_public_facts(line):
+        return False
+    return len(reply) <= _A_QUESTION_CHARS and re.search(r"[?？؟፧]", reply) is not None
 
 
 def _without_code(text: str, line: str) -> str:
