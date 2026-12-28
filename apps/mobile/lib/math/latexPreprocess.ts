@@ -393,8 +393,9 @@ function preprocessUnmarkedLatex(latex: string): string {
     /\\[Bb]ig(?:gl|gr|l|r|g)?\\\}/g,
     NATIVE_LITERAL_RIGHT_BRACE_MARKER,
   );
-  s = s.replace(/\\\{/g, NATIVE_LITERAL_LEFT_BRACE_MARKER);
-  s = s.replace(/\\\}/g, NATIVE_LITERAL_RIGHT_BRACE_MARKER);
+  // Two backslashes end a row: the brace after them opens the next one's group.
+  s = s.replace(/\\([\\{}])/g, (escape, after: string) =>
+    after === "{" ? NATIVE_LITERAL_LEFT_BRACE_MARKER : after === "}" ? NATIVE_LITERAL_RIGHT_BRACE_MARKER : escape);
   // Undo lib/markdown/preprocess.ts's PROTECTED_ESCAPE_MARKER substitution first,
   // before any command table below runs — see the marker's own doc comment.
   s = rewriteSolutionSeparatorBars(s);
