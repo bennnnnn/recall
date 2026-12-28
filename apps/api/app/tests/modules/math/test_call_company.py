@@ -89,6 +89,9 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("Find the mean of 2, 4 and 6. State your final answer.", 4),
         ("Find the mean of 2, 4 and 6. Use two decimal places for the final answer.", 4),
         ("Find the inverse of 3 mod 7", 5),
+        ("What is 17 mod 5?", 2),
+        ("Find 2^10 mod 7", 2),
+        ("Find the totient of 10", 4),
         ("Find the mean of 2, 4 and 6 please", 4),
         ("What is the gcd of 12 and 18 please?", 6),
         ("What is the median of 3, 9, 4, 1 please", 3.5),
@@ -225,6 +228,11 @@ def test_company_in_words_is_company(call: str) -> None:
         "Find the mean of 2, 4. Show how to add 5 to the result to get the final answer.",
         r"Find the mean of 2, 4. Use $\bar{x}/2$ as the final answer.",
         "Find the totient of 10. Use its reciprocal.",
+        "What is 2 times the totient of 10?",
+        r"$(17\bmod 5)\cdot 3$",
+        "What is 2(17 mod 5)?",
+        "What is 2 times the number of ways to choose 2 people from 5?",
+        "How many ways can 2 people be chosen from 5? Double it.",
         "What is the mean of the numbers after adding five to each: 2, 4?",
         "mean(" + ",".join(["100"] * 150) + ")+5",
         "What is the mean of the squares of the scores 2, 4?",
@@ -282,7 +290,7 @@ def test_changed_data_or_a_changed_count_is_declined(message: str) -> None:
 
 @pytest.mark.parametrize(
     "message",
-    ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$", "5!!", "2^3!", "What is 2+3!?"],
+    ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$", "5!!", "2^3!"],
 )
 def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
     assert _checked(message) is None

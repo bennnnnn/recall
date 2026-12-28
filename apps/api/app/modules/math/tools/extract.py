@@ -244,8 +244,8 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         from app.modules.math.calculator.call_company import without_quoted_formula
 
         text = without_quoted_formula(text)
-    if intent.kind == "arithmetic" and _LAST_FACTORIAL.search(text):
-        return True  # ``2^3!`` is 64, or 8 said with feeling
+    if _LAST_FACTORIAL.search(text) and not _WORD.search(text) and intent.kind == "arithmetic":
+        return True  # ``2^3!`` is 64; in words the ! is a sentence's
     if _TWO_FACTORIALS.search(text) or any(
         map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))
     ):
