@@ -43,11 +43,13 @@ from app.modules.chat.prompt.prompt_context_hints import (
 from app.modules.chat.prompt.prompt_format import (
     _layout_format_hint,
     _style_format_hints,
+    asks_no_shape,
     code_question_layout,
     layout_is_open,
 )
 from app.modules.chat.prompt.prompt_memory import memory_notes, memory_status_note
 from app.modules.chat.prompt.prompt_profile import (
+    TRAVEL_WITHOUT_LOCATION,
     custom_instructions_block,
     format_user_name_only_block,
     format_user_profile_block,
@@ -332,6 +334,11 @@ def may_be_ordinary(turn: PromptTurn) -> bool:
     )
 
 
+def everyday_shape(turn: PromptTurn) -> bool:
+    """The turn's words ask for no shape of their own (``prompt_format.asks_no_shape``)."""
+    return asks_no_shape(**_style_turn_args(turn))
+
+
 def _integrations(turn: PromptTurn) -> list[str]:
     """The turn's context blocks. Play gets no to-do list: the read called the line no request,
     and an overdue list loaded for its nudge was brought into venting ("my dad says soccer
@@ -349,6 +356,13 @@ def _integrations(turn: PromptTurn) -> list[str]:
         todos_section=None if turn.play else turn.todos_section,
         chat_history_rag_block=turn.chat_history_rag_block,
     )
+
+
+def _slim_geo(turn: PromptTurn) -> list[str]:
+    """Where the user is, or how to answer a way there when nobody knows (ordinary chat's
+    rules say that themselves)."""
+    hints = slim_geo_hints(turn)
+    return [h for h in hints if not (turn.ordinary and h == TRAVEL_WITHOUT_LOCATION)]
 
 
 def _slim_memory(turn: PromptTurn) -> list[str]:
@@ -452,6 +466,21 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
 )
 
 
+# Ordinary chat's rules message, after ``EVERYDAY_RULES`` (``ordinary_prompt``): the user's own
+# lines, then what this message's words ask for (``TURN_SECTIONS`` below).
+EVERYDAY_USER_SECTIONS: tuple[PromptSection, ...] = (
+    PromptSection(
+        _always,
+        lambda t: [
+            response_tone_service.tone_hint(t.user.response_tone),
+            response_tone_service.emoji_hint(t.user.emoji_use),
+        ],
+        name="tone",
+    ),
+    *(s for s in STABLE_SECTIONS if s.name in {"custom_instructions", "locale"}),
+)
+
+
 def _social_hint(turn: PromptTurn) -> str:
     """A greeting after a greeting is noticed, not answered as the first one, and a short
     answer that is no greeting is never answered with one."""
@@ -505,10 +534,16 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(lambda t: not t.chat_only, lambda t: t.style_hints, name="style_hints"),
     # A fact that may have changed is looked up or offered, never guessed.
     PromptSection(
-        lambda t: not t.chat_only, lambda _t: [FACT_GROUNDING_HINT], name="fact_grounding"
+        lambda t: not (t.chat_only or t.ordinary),
+        lambda _t: [FACT_GROUNDING_HINT],
+        name="fact_grounding",
     ),
     # After the rules every turn of a kind shares: "in detail" changes this line alone.
-    PromptSection(lambda t: not t.plays, lambda t: [t.length_hint], name="length"),
+    PromptSection(
+        lambda t: not (t.plays or (t.ordinary and reply_length(t.query) != "detailed")),
+        lambda t: [t.length_hint],
+        name="length",
+    ),
     PromptSection(
         # Nothing to look up with this turn: say so, never offer (``search_off_hints``).
         lambda t: not t.chat_only,
@@ -553,14 +588,20 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
     ),
     PromptSection(lambda t: not t.slim, _integrations, name="integrations"),
     # A slim turn: "Coffee near me" needs the place and its layout, "Can I walk?" the place.
-    PromptSection(lambda t: t.slim, slim_geo_hints, name="slim_geo"),
+    PromptSection(lambda t: t.slim, _slim_geo, name="slim_geo"),
     PromptSection(lambda t: t.slim and t.recall_memory, _slim_memory, name="slim_memory"),
     PromptSection(_gives_advice, _advice, name="advice"),
     PromptSection(_always, memory_notes, name="memory_notes"),
     PromptSection(
         _always,
         lambda t: message_notes(
-            t.query, t.exchange, t.user, t.memory_block, light=t.lightweight, play=t.plays
+            t.query,
+            t.exchange,
+            t.user,
+            t.memory_block,
+            light=t.lightweight,
+            play=t.plays,
+            ordinary=t.ordinary,
         ),
         name="message_notes",
     ),

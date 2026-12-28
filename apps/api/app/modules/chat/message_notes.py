@@ -20,6 +20,7 @@ from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_repeats import without_part as _without
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.conversation import NO_RECAP_NOTE, OWN_MISTAKE_HINT
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.list_reference import list_reference_hint
 from app.modules.chat.prompt_constants.play import PLAY_HINT
@@ -46,13 +47,15 @@ def message_notes(
     *,
     light: bool = False,
     play: bool = False,
+    ordinary: bool = False,
 ) -> list[str]:
     """The notes that apply to this message, in order; its language last, nearest it. Small
     talk (``light``) is never laid out to scan; play (``chat.play_turn``) gets play's hint and
     only what any conversation needs: no recap, the distress rule, the Emoji line and the
     language. Play's hint rides here, after the history: before it, Claude Haiku held to the
     stiff register of its own earlier replies ("I'm an AI, so I don't get frightened") in 3 of
-    3 tries of the owner's chat, after it in none."""
+    3 tries of the owner's chat, after it in none. ``ordinary`` chat's own layout note
+    (``EVERYDAY_LAYOUT``) takes the place of the scan layout's and a factual question's."""
     pairs = exchange_pairs(exchange)
     if play:
         recap = NO_RECAP_NOTE if any(role == "assistant" for role, _ in pairs) else None
@@ -70,7 +73,7 @@ def message_notes(
     language = reply_language_hint(query, pairs, user.custom_instructions)
     # A lesson teaches its own way; a school exercise asked in it is still the lesson's.
     # Any other question gets a school exercise's note or a factual question's.
-    school = None if lesson_like else question_hint(query)
+    school = None if lesson_like or ordinary else question_hint(query)
     pointed = None if own_way else list_reference_hint(query, pairs)
     # A message about the problem the last reply worked: that reply's values.
     worked = None if own_way else worked_values_hint(query, pairs)
@@ -82,6 +85,8 @@ def message_notes(
     # A lesson lays out its own sections; every other reply is written to be scanned, the
     # answer after a clarify card too ("best laptop for me?", then the picks).
     reader = None if light or lays_out_its_own(query, exchange) else READER_NOTE
+    if reader and ordinary:
+        reader = EVERYDAY_LAYOUT
     notes = (
         shared_numbers_hint(query),
         # The problem's values, then what the message asks of them nearer it.

@@ -35,6 +35,7 @@ from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat.prompt.prompt_builder import PromptStats, build_prompt_messages
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.tests.behavior.cases import CASES, CATEGORIES
 from app.tests.behavior.sweep import frozen_clock
@@ -168,13 +169,14 @@ async def render(case: Case) -> tuple[list[dict[str, str]], dict[str, object]]:
     ordinary, stats.ordinary = stats.ordinary, None
     out = {name: value for name, value in asdict(stats).items() if value}
     if ordinary is not None:
-        assert ordinary.full == messages[1]["content"]
-        if ordinary.compact is not None:
-            out["ordinary"] = ordinary.compact
+        contents = [message["content"] for message in messages]
+        assert ordinary.built[:2] == tuple(contents[:2])
+        assert ordinary.built[2] in contents
+        if ordinary.everyday is not None:
+            assert ordinary.everyday[0] == EVERYDAY_RULES
+            _, out["ordinary"], out["ordinary_context"] = ordinary.everyday
         if ordinary.play is not None:
-            assert any(m["content"] == ordinary.play.context for m in messages)
-            out["play"] = ordinary.play.rules
-            out["play_context"] = ordinary.play.play_context
+            _, out["play"], out["play_context"] = ordinary.play
     return messages, json.loads(json.dumps(out))
 
 
@@ -208,7 +210,7 @@ def prompt_copy() -> dict[str, str]:
 
 
 # The messages ``out`` records, encoded like the prompt's own.
-_MESSAGES_OUT = ("ordinary", "play", "play_context")
+_MESSAGES_OUT = ("ordinary", "ordinary_context", "play", "play_context")
 
 
 def load_golden() -> tuple[Case, list[str], list[Case]]:

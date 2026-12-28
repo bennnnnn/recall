@@ -68,16 +68,10 @@ from app.modules.chat.prompt_constants.chart import with_chart_followup
 from app.modules.chat.prompt_constants.clarify import ranking_layout
 from app.modules.chat.prompt_constants.conversation import CONFIRMED_HINT
 from app.modules.chat.prompt_constants.format import (
-    ORDINARY_FORMAT_GUIDE,
     SUBJECT_FORMAT_CONTRACT,
     WORKED_SUBJECT_BASELINE,
 )
 from app.modules.chat.prompt_constants.lesson_flow import lesson_turn_hint
-from app.modules.chat.prompt_constants.privacy import (
-    NO_INVENTED_FACTS_RULE,
-    NO_SENDING_RULE,
-    PRIVACY_CONTEXT_HINT,
-)
 from app.modules.chat.prompt_constants.visuals import (
     IMAGE_GEN_HONESTY_HINT,
     IMAGE_GEN_UNAVAILABLE_HINT,
@@ -212,8 +206,8 @@ class StyleTurn:
     new_one: str | None = None
     # The last reply holds a send-ready draft: "Hindi" may change it (review of #2610).
     draft_in_play: bool = False
-    # Rendered for ordinary chat (``ordinary_prompt``): the short layout guide in place of the
-    # format packs, and no draft, clarification or maths-ink rules.
+    # Rendered for ordinary chat (``ordinary_prompt``): only what the message's own words ask
+    # for, the rest being in ``EVERYDAY_RULES``.
     ordinary: bool = False
 
 
@@ -323,7 +317,7 @@ def _format_pack(turn: StyleTurn) -> list[str]:
     if turn.ordinary:
         # An ordinary turn has no shape of its own (``_plain``): its layout, if any, is a
         # comparison, a checklist, steps, a quote, a callout or picks.
-        return [ORDINARY_FORMAT_GUIDE, *_present(_layout_format_hint(turn.query, picks=turn.picks))]
+        return _present(_layout_format_hint(turn.query, picks=turn.picks))
     if turn.is_day_plan:
         # Day-plan used to miss math guardrails. Keep a short fence-safety
         # line so incidental `$...$` still renders; keep FORMAT_CONTRACT so
@@ -438,13 +432,6 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
         _hints(CLARIFICATION_HINT, PRIVACY_HINT),
         name="clarify_and_privacy",
     ),
-    # Ordinary chat drafts nothing and asks nothing about the user (``_plain``): what every
-    # turn keeps of the privacy rules.
-    PromptRule(
-        lambda t: t.ordinary,
-        _hints(NO_INVENTED_FACTS_RULE, NO_SENDING_RULE, PRIVACY_CONTEXT_HINT),
-        name="ordinary_privacy",
-    ),
     # A proofread is a writing request too; it only has no draft fence.
     PromptRule(
         lambda t: (
@@ -484,7 +471,7 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
         ],
         name="image_generation_honesty",
     ),
-    # Ordinary chat has no subject; its guide says how money and any maths are written.
+    # Ordinary chat has no subject; its rules say how money and any maths are written.
     PromptRule(
         lambda t: not t.ordinary,
         lambda t: subject_presentation_hints(t.subject, short=t.compact),
@@ -616,8 +603,8 @@ def _style_format_hints(
     Writing deliverables replace compact / short / FORMAT_CONTRACT so a
     paragraph ask is not also told to use bullets or a compare table.
 
-    ``ordinary``: the hints for ordinary chat (``ordinary_prompt``) when the turn's words ask
-    for no shape of their own (``_plain``); any other turn gets its hints as without it.
+    ``ordinary``: only what the message's own words ask for, beside ordinary chat's rules; for
+    a turn whose words ask for no shape of their own (``asks_no_shape``).
     """
     pack = None if multi else _exclusive_pack(query_text, lesson, outline_pick=outline_pick)
     if pack is not None:
@@ -636,9 +623,21 @@ def _style_format_hints(
         multi=multi,
         resuming=resuming,
     )
-    if ordinary and _plain(turn):
+    if ordinary:
         turn = replace(turn, ordinary=True)
     return render_rules(HINT_RULES, turn, table="hints")
+
+
+def asks_no_shape(query_text: str | None, **turn: Any) -> bool:
+    """Whether the turn's words ask for no shape of their own (``_plain``), so the read may
+    give it ordinary chat's rules; ``turn`` is the rest of what ``_style_format_hints`` reads."""
+    if not turn["multi"] and _exclusive_pack(
+        query_text, turn["lesson"], outline_pick=turn["outline_pick"]
+    ):
+        return False
+    return _plain(
+        _style_turn(query_text, **turn, image_generation_enabled=False, image_search_enabled=False)
+    )
 
 
 def layout_is_open(

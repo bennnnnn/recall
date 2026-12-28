@@ -14,7 +14,7 @@ from app.core.readings import read_off_loop
 from app.models.orm import Chat, User
 from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
-from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
+from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks, _load_context_blocks
 from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
@@ -30,10 +30,13 @@ from app.modules.chat.prompt.prompt_repeats import last_policy_parts, policies_o
 from app.modules.chat.prompt.prompt_rules import render_rules
 from app.modules.chat.prompt.prompt_sections import (
     CONTEXT_SECTIONS,
+    EVERYDAY_USER_SECTIONS,
     NEARBY_CONTRACTS,
     STABLE_SECTIONS,
     TURN_SECTIONS,
+    PromptSection,
     PromptTurn,
+    everyday_shape,
     may_be_ordinary,
 )
 from app.modules.chat.prompt.prompt_window import (
@@ -41,6 +44,7 @@ from app.modules.chat.prompt.prompt_window import (
     history_messages,
     load_prompt_window,
 )
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
 from app.modules.chat.transport.stream_status import (
     StreamStatusFn,
     announced_if_slow,
@@ -375,7 +379,8 @@ def _assemble(
         render_rules(NEARBY_CONTRACTS, turn, table="nearby"),
     )
     if stats is not None:
-        stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules), "\n\n".join(context))
+        built = tuple("\n\n".join(parts) for parts in (stable, rules, context))
+        stats.ordinary = _ordinary_prompt(turn, *built)
         stats.steps_open = turn.steps_open
         stats.plays = turn.plays
         stats.self_note = late_self_note(turn)
@@ -390,25 +395,34 @@ def _assemble(
     return messages
 
 
-def _ordinary_prompt(turn: PromptTurn, rules: str, context: str) -> OrdinaryPrompt | None:
-    """The turn's rules message for ordinary chat beside ``rules``, the one built, and the
-    turn as play beside ``rules`` and ``context`` (``play_turn``); None when the turn may not
-    take them; its ordinary rendering is None when its words gave it a shape of its own
-    (``prompt_format._plain``). Rendered untraced: the trace names what the turn sends
-    (``read.ordinary_prompt``, ``read.play_prompt``)."""
+def _ordinary_prompt(
+    turn: PromptTurn, stable: str, rules: str, context: str
+) -> OrdinaryPrompt | None:
+    """The turn for ordinary chat (``ordinary_prompt``) and as play (``play_turn``), beside the
+    ``stable``, ``rules`` and ``context`` messages as built; None when it may take neither.
+    Its everyday rendering is None when its words gave it a shape of its own ("My wife is
+    driving me crazy" takes the disclosure pack), though the read may still call it play.
+    Rendered untraced: the trace names what the turn sends (``read.ordinary_prompt``,
+    ``read.play_prompt``)."""
     if not may_be_ordinary(turn):
         return None
-    played = replace(turn, play=True)
+
+    def told(sections: Sequence[PromptSection], shown: PromptTurn) -> str:
+        return "\n\n".join(render_rules(sections, shown))
+
+    played, everyday = replace(turn, play=True), replace(turn, ordinary=True)
     with untraced():
-        compact = "\n\n".join(render_rules(TURN_SECTIONS, replace(turn, ordinary=True)))
-        # A turn whose words shaped its rules ("My wife is driving me crazy" takes the
-        # disclosure pack) has no ordinary rendering, but the read may still call it play.
-        play = PlayPrompt(
-            rules="\n\n".join(render_rules(TURN_SECTIONS, played)),
-            context=context,
-            play_context="\n\n".join(render_rules(CONTEXT_SECTIONS, played)),
+        return OrdinaryPrompt(
+            built=(stable, rules, context),
+            everyday=(
+                EVERYDAY_RULES,
+                told((*EVERYDAY_USER_SECTIONS, *TURN_SECTIONS), everyday),
+                told(CONTEXT_SECTIONS, everyday),
+            )
+            if everyday_shape(turn)
+            else None,
+            play=(stable, told(TURN_SECTIONS, played), told(CONTEXT_SECTIONS, played)),
         )
-    return OrdinaryPrompt(full=rules, compact=None if compact == rules else compact, play=play)
 
 
 async def _read_prompt_inputs(
