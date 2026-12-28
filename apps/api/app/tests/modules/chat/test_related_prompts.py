@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.core.validation import LOCALE_NAMES
 from app.models.orm import User
 from app.modules.chat.follow_up_thread import subject_for_related, thread_problem
 from app.modules.chat.related import related_prompts, related_questions
@@ -1462,31 +1463,56 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
 
 
 @pytest.mark.parametrize(
-    "answer",
-    ["**Given**\n$v = 3$ m/s\n\n**Answer**\n\n$t = 2$ s", "A plain answer with no headings."],
-)
-def test_a_reply_with_no_foreign_headings_keeps_the_general_language_line(answer: str) -> None:
-    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
-
-
-@pytest.mark.parametrize(
-    ("answer", "language"),
+    ("question", "answer", "language"),
     [
-        ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
-        ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
+        ("3x=3", "**Given**\n$3x = 3$\n\n**Answer**\n\n$x = 1$", "en"),
+        (
+            "how do I set up a python virtual environment",
+            "Use `venv`: it is in Python, and you run it from the folder.",
+            "en",
+        ),
+        ("¿Cómo puedo dormir mejor cuando estoy muy cansado?", "Descansa.", "es"),
+        ("3x=3", "```answer\nx = 1\n```", None),
+        ("$m$?", "**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "pt"),
+        ("$m$?", "**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "es"),
+        # A word Spanish and Portuguese share names neither (review of #2873).
+        ("$m$?", "**Incógnita**\n$c$", None),
+        # A word list's "- **Найти** — to find" is no layout (review of #2873).
+        ("$m$?", "- **Найти** — to find\n\n```text\n**Datos**\n```", None),
+        # Languages the app has none of its own for stay the user's.
+        ("Wie kann ich für die Prüfung lernen und nicht müde werden?", "Mach Pausen.", None),
+        ("كيف أتعلم الرياضيات؟", "ابدأ بالأساسيات.", None),
     ],
 )
-def test_a_heading_two_languages_share_does_not_name_one(answer: str, language: str) -> None:
-    """Spanish and Portuguese both write "Incógnita": the givens name the language, and a
-    layout with only the shared word names none (review of #2873)."""
-    assert related_prompts._language_line(answer).startswith(f"Write every question in {language}")
-    assert related_prompts._language_line("**Incógnita**\n$c$") == related_prompts._SAME_LANGUAGE
+def test_the_chat_s_language_is_named(question: str, answer: str, language: str | None) -> None:
+    assert related_prompts._questions_language(question, answer) == language
 
 
-def test_only_a_heading_line_outside_fences_names_the_language() -> None:
-    """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
-    answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
-    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
+@pytest.mark.parametrize("language", [None, "en", "fr"])
+def test_the_language_line_names_no_language_but_the_chat_s(language: str | None) -> None:
+    """Told "Spanish questions in a Spanish chat" as the example, "3x=3" in an English chat got
+    Spanish suggestions (owner's phone, 2026-12-28)."""
+    line = related_prompts._language_line(language, "en")
+    named = {name for name in LOCALE_NAMES.values() if name in line}
+    assert named == {LOCALE_NAMES[language or "en"]}
+
+
+async def test_suggestions_in_another_language_are_asked_again() -> None:
+    spanish = [
+        "¿Por qué se divide entre 3?",
+        "¿Cómo se resuelve 3x + 2 = 3?",
+        "¿Qué pasa si x = 2?",
+    ]
+    english = ["Why divide both sides by 3?", "What if 3x + 2 = 3?", "How do I check that x = 1?"]
+    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
+        complete.side_effect = [
+            RelatedQuestions(questions=spanish),
+            RelatedQuestions(questions=english),
+        ]
+        shown = await generate_related_questions(
+            Settings(), "3x=3", "**Given**\n$3x = 3$\n\n**Answer**\n\nDivide by 3, so x = 1."
+        )
+    assert shown == english
 
 
 def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:

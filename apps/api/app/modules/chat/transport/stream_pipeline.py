@@ -133,6 +133,7 @@ async def register_and_enqueue_finalize(
                 completion=outcome.completion,
                 chat=(str(ctx.user_id), str(ctx.chat_id)),
                 followed=followed_for_questions(ctx),
+                locale=ctx.user.locale if ctx.user is not None else None,
             )
         )
     await mark_pending_finalize(redis, ctx.chat_id)

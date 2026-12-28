@@ -39,6 +39,7 @@ from app.modules.chat.related.related_questions import (
     reply_said,
     topic_anchors,
 )
+from app.modules.chat.reply_language import plain_language
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
@@ -46,6 +47,8 @@ from app.modules.chat.worked.worked_language import headings_language
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.quota import global_spend_exceeded
 from app.services.stem.problem_followup import follow_up_lines, message_role_content
+from app.services.text.locale import locale_display_name
+from app.services.text.text_language import one_script, script_of_language, text_language
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -85,22 +88,48 @@ class RelatedQuestions(BaseModel):
     told: list[Any] = Field(default_factory=list)
 
 
-# Told only "in the language they wrote in", a Spanish worked problem got English questions,
-# and a tapped one turned the next reply English (sofia#112-#114, 2026-12-06): the examples
-# above are English, and a worked reply is mostly maths. Said last, beside what it reads.
-_SAME_LANGUAGE = (
-    "Write every question in the language the user writes in this chat (Spanish questions "
-    "in a Spanish chat), whatever language these instructions and examples are in."
-)
+def _questions_language(question: str, answer: str) -> str | None:
+    """The app language this chat is plainly in: a worked reply's headings name it, else the
+    user's line, else the reply. None for another language, or too little to tell."""
+    headings = headings_language(answer)
+    if headings not in (None, "en"):
+        return headings
+    if any(_beyond_the_app(text) for text in (question, answer)):
+        return None
+    return (
+        plain_language(question)
+        or text_language(question)
+        or headings
+        or plain_language(answer)
+        or text_language(answer)
+    )
 
 
-def _language_line(answer: str) -> str:
-    """The language the questions are written in: a worked reply's headings name it ("**Datos**"
-    under a Spanish problem still got "What if $C_a$ was 0.2 M?" told only the line below)."""
-    code = headings_language(answer)
-    if code is None or code == "en":
-        return _SAME_LANGUAGE
-    return f"Write every question in {LOCALE_NAMES[code]}, the language of this chat."
+def _beyond_the_app(text: str) -> bool:
+    """Plainly in a language or a script the app has no language for (German, Arabic)."""
+    script, language = one_script(text), text_language(text)
+    if script is not None and script not in {script_of_language(code) for code in LOCALE_NAMES}:
+        return True
+    return language is not None and language not in LOCALE_NAMES
+
+
+def _language_line(language: str | None, locale: str | None) -> str:
+    """Said last, naming the language outright and no other. Told only "in the language they
+    wrote in", a Spanish problem got English questions (2026-12-06); told "Spanish questions in a
+    Spanish chat" as the example, "3x=3" in an English chat got Spanish ones (2026-12-28)."""
+    if language is not None:
+        return f"Write every question in {LOCALE_NAMES[language]}, the language of this chat."
+    return (
+        "Write every question in the language the user writes in this chat "
+        f"(their app is in {locale_display_name(locale)})."
+    )
+
+
+def _in_language(questions: list[str], language: str | None) -> list[str]:
+    """The questions without any plainly in another language than the chat's."""
+    if language is None:
+        return questions
+    return [each for each in questions if text_language(each) in (None, language)]
 
 
 async def generate_related_questions(
@@ -112,6 +141,7 @@ async def generate_related_questions(
     allow_general: bool = True,
     shown: Sequence[str] = (),
     followed: Followed | None = None,
+    locale: str | None = None,
 ) -> list[str]:
     """Up to three short follow-up questions about what the user asked.
 
@@ -157,7 +187,8 @@ async def generate_related_questions(
         lines.append(
             f"Already asked or suggested in this chat (never again, even reworded):\n{listed}"
         )
-    lines.append(_language_line(answer))
+    language = _questions_language(question, answer)
+    lines.append(_language_line(language, locale))
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(lines)},
@@ -165,7 +196,9 @@ async def generate_related_questions(
     raw = await _ask_for_questions(settings, messages)
     if raw is None:
         return []
-    kept = await _accepted(settings, question, raw, problem, anchors, earlier)
+    kept = await _accepted(
+        settings, question, _in_language(raw, language), problem, anchors, earlier
+    )
     if raw and len(kept) < MAX_QUESTIONS:
         # The filter dropped some (vague, off-topic, a repeat): one more ask, for others.
         have = "\n".join(f"- {q}" for q in kept) or "- (none)"
@@ -176,7 +209,7 @@ async def generate_related_questions(
                 "content": f"Kept so far:\n{have}\nWrite five different ones, same rules.",
             },
         ]
-        more = await _ask_for_questions(settings, retry) or []
+        more = _in_language(await _ask_for_questions(settings, retry) or [], language)
         kept = await _accepted(settings, question, [*kept, *more], problem, anchors, earlier)
     # Always three, or none: one or two lines read as a half-finished list.
     return kept if len(kept) == MAX_QUESTIONS else []
@@ -318,6 +351,7 @@ async def _related_prompts_event(
     allow_general: bool = True,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
+    locale: str | None = None,
 ) -> dict[str, Any] | None:
     if await global_spend_exceeded(redis, settings):
         return None
@@ -334,6 +368,7 @@ async def _related_prompts_event(
         allow_general=allow_general,
         shown=shown,
         followed=followed,
+        locale=locale,
     )
     if not prompts:
         return None
@@ -390,6 +425,7 @@ def schedule_related_prompts(
     completion: Completion | None = None,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
+    locale: str | None = None,
 ) -> asyncio.Task[dict[str, Any] | None] | None:
     """Start the model call without waiting. The transport sends the event after done.
 
@@ -399,6 +435,7 @@ def schedule_related_prompts(
     an instant reply); subject follow-ups do not depend on it. A reply that was
     stopped or cut off (``completion``) gets none. ``followed``: what the turn's reads say
     the line follows (``chat.follow_up_read``), which decides the questions' problem.
+    ``locale``: the app's language, for a chat with too few words to tell its own.
     """
     if completion not in (None, "complete") or not collapse_ws(answer):
         return None
@@ -424,6 +461,7 @@ def schedule_related_prompts(
                 allow_general=allow_general,
                 chat=chat,
                 followed=followed,
+                locale=locale,
             )
         ),
         name="related_prompts",
