@@ -410,9 +410,16 @@ def mixed_numbers_in_brackets(latex: str) -> str:
 _POWER_THEN_NUMBER = re.compile(r"((?:[\d)\]]|(?<![A-Za-z\\])[A-Za-z])\^\{[^{}\\]*\})\s*(?=\.?\d)")
 
 
+# The same of a root or a fraction: ``\\sqrt{3}^{2}2``, ``\\frac{2}{3}^{2}2``.
+_GROUP = r"\{(?:[^{}]|\{[^{}]*\})*\}"
+_BOX_POWER_THEN_NUMBER = re.compile(
+    rf"(\\(?:sqrt(?:\[[^\]]*\])?|[dt]?frac{_GROUP}){_GROUP}\^\{{[^{{}}\\]*\}})\s*(?=\.?\d)"
+)
+
+
 def power_times_number(tex: str) -> str:
     """``3^{2}2`` is 9 times 2: once the braces go it read 3 to the 22."""
-    return _POWER_THEN_NUMBER.sub(r"\1*", tex)
+    return _BOX_POWER_THEN_NUMBER.sub(r"\1*", _POWER_THEN_NUMBER.sub(r"\1*", tex))
 
 
 def normalize_latex_to_sympy(expr: str) -> str:

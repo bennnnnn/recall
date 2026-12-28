@@ -78,13 +78,15 @@ class Reading(NamedTuple):
         return bool(self.unknowns)
 
 
-def read_expression(latex: str) -> Reading:
-    return _Reader(latex).read()
+def read_expression(latex: str, *, radians: bool = False) -> Reading:
+    """``radians``: SymPy's own maths read back, whose bare angle is in radians."""
+    return _Reader(latex, radians=radians).read()
 
 
 class _Reader:
-    def __init__(self, latex: str) -> None:
+    def __init__(self, latex: str, *, radians: bool = False) -> None:
         self.symbols = symbols_of(latex)
+        self.radians = radians
         self.at = 0
         self.depth = 0
         # Open integrals: inside one a `d` before a letter closes it.
@@ -422,7 +424,7 @@ class _Reader:
         """A numeric angle as the phone and the chat read it: a bare number is degrees
         (``sin(30)`` is ½), one with ° , π, rad or an inverse function says its unit. A sum or a
         root of plain numbers (``sin(1+1)``), or degrees beside a plain number, says none."""
-        if not value.is_number or value == 0:
+        if self.radians or not value.is_number or value == 0:
             return value
         bare = [symbol for symbol in written if symbol not in {*"()[]{}+-"}]
         if len(bare) == 1 and _NUMBER.match(bare[0]):

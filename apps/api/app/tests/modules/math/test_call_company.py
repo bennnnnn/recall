@@ -458,6 +458,8 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
         ("Show your work .5+1", "1.5"),
         (".5*2 using long multiplication", "1"),
         ("$3^{2}2$", "18"),
+        (r"$\sqrt{3}^{2}2$", "6"),
+        (r"$\frac{2}{3}^{2}2$", r"\frac{8}{9}"),
         ("$2^{x}3=12$", "x = 2"),
         ("$1/107$", r"\frac{1}{107}\approx 0.00935"),
         ("$2/54$", r"\frac{1}{27}\approx 0.0370"),

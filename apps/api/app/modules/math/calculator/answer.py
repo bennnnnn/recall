@@ -151,7 +151,9 @@ def _as_plus_minus(first: str, second: str) -> str | None:
         return None
     if any(" = " not in each for each in (first, second)):
         return None  # the two ranges of an inequality
-    roots = [read_expression(each.partition(" = ")[2]).value for each in (first, second)]
+    roots = [
+        read_expression(each.partition(" = ")[2], radians=True).value for each in (first, second)
+    ]
     middle, away = sp.simplify(sum(roots) / 2), sp.simplify(sp.Abs(roots[1] - roots[0]) / 2)
     if not (middle.is_Rational and middle and (away**2).is_Rational):
         return None
@@ -167,7 +169,7 @@ def _with_decimals(solution: str, shown: Callable[[Any], str]) -> str:
     if not equals or not re.search(r"\\(?:sqrt|ln|log|pi)|\^", value):
         return solution
     both = [value.replace(r"\pm", sign, 1) for sign in "+-"] if r"\pm" in value else [value]
-    values = [read_expression(each).value for each in both]
+    values = [read_expression(each, radians=True).value for each in both]
     if any(each.free_symbols or not each.is_real for each in values):
         return solution
     if value.startswith(r"\pm"):

@@ -20,6 +20,8 @@ from app.modules.math.calculator.answer import calculate
         (r"7\frac{1}{3}", r"= \frac{22}{3} \approx 7.333333333"),
         (r"\sin^{2}(30^{\circ })", r"= \frac{1}{4} = 0.25"),
         (r"\sqrt{50}", r"= 5 \sqrt{2} \approx 7.071067812"),
+        # SymPy's root says sin 1 in radians, never sin 1°.
+        (r"x^{2}=\sin(1+2\pi)", r"x = \pm \sqrt{\sin{\left(1 \right)}} \approx \pm 0.917317276"),
         (r"(3+4\mathrm{i})^{2}", "= -7 + 24 i"),
         (r"e^{\mathrm{i}\pi }", "= -1"),
         (r"\sqrt[3]{-8}", "= -2"),
