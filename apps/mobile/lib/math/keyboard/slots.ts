@@ -1,5 +1,5 @@
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
-import { endsOnValue } from "@/lib/math/keyboard/lastValue";
+import { endsOnValue, endsOnWholeValue } from "@/lib/math/keyboard/lastValue";
 import { readGroup } from "@/lib/math/latexGroups";
 
 export type LatexGroup = { open: number; close: number };
@@ -300,7 +300,7 @@ function tapAdvancesPair(
   const pair = pairAtCaret(text, caret, findPairs);
   if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
   // With no value typed yet, in an empty `√▯` or after a sign (`3+`), the key types.
-  return endsOnValue(text, caret) ? pair.second.close : null;
+  return endsOnWholeValue(text, caret) ? pair.second.close : null;
 }
 
 /** Second tap on a two-box key (□/□, ⁿ√, logₙ, ∫□, ∑, ∏, nCr): first box → empty second box. */

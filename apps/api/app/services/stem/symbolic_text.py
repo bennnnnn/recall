@@ -93,7 +93,7 @@ def fold_braced_powers(text: str) -> str:
             close = text.find("}", index + 2)
             if close != -1:
                 inner = text[index + 2 : close]
-                before_number = text[close + 1 : close + 2].isdigit()
+                before_number = text[close + 1 : close + 2].isdecimal()  # never a ³
                 if inner.isdigit() and not before_number and (not out or out[-1] != "}"):
                     out.append("^" + inner)
                     index = close + 1

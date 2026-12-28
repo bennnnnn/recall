@@ -149,6 +149,8 @@ def _as_plus_minus(first: str, second: str) -> str | None:
     """``x = \\frac{3 \\pm \\sqrt{5}}{2}`` for its two roots, as a book writes them."""
     if any(r"\pm" in each or r"\sqrt" not in each for each in (first, second)):
         return None
+    if any(" = " not in each for each in (first, second)):
+        return None  # the two ranges of an inequality
     roots = [read_expression(each.partition(" = ")[2]).value for each in (first, second)]
     middle, away = sp.simplify(sum(roots) / 2), sp.simplify(sp.Abs(roots[1] - roots[0]) / 2)
     if not (middle.is_Rational and middle and (away**2).is_Rational):

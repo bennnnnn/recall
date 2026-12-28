@@ -161,6 +161,7 @@ from app.modules.math.calculator.answer import calculate
         (r"x+x\,=\,", "= 2 x"),
         ("2x<=6", r"x \le 3"),
         ("2x>=6", r"x \ge 3"),
+        ("x^{2}>3", r"x < - \sqrt{3},\quad x > \sqrt{3}"),
         (r"\lim_{x\to +1}x^{2}", "= 1"),
         (r"\lim_{x\to -1}x^{3}", "= -1"),
         (r"(\sum_{n=1}^{2}\frac{2}{n})+(\sum_{n=0}^{3}n)", "= 9"),

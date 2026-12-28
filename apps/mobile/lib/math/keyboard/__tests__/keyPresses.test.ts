@@ -34,6 +34,8 @@ it.each([
   ["frac minus 3 frac 4", "$\\frac{-3}{4‸}$"],
   ["frac pi 4", "$\\frac{\\pi }{4‸}$"],
   ["frac 3 frac 4", "$\\frac{3}{4‸}$"],
+  ["frac 5 fact frac 3", "$\\frac{5!}{3‸}$"],
+  ["frac 5 percent frac 3", "$\\frac{5\\%}{3‸}$"],
   // With no value typed yet, in an empty box or after a sign, the key types.
   ["frac cbrt frac 7", "$\\frac{\\sqrt[3]{\\frac{7‸}{}}}{}$"],
   ["frac 3 plus frac 1", "$\\frac{3+\\frac{1‸}{}}{}$"],
