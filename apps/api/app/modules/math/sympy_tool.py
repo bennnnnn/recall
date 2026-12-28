@@ -26,7 +26,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.solve.graph import GraphCall, sample_graph_call
 from app.modules.math.solve.restated import REWRITES, card_restates
-from app.modules.math.tools.block.algebra import equation_answer
+from app.modules.math.tools.block.algebra import equation_answer, names_complex_numbers
 from app.modules.math.tools.block.graph_area import integral_plot
 from app.modules.math.tools.calculus_outcome import infinite_integral_note, undefined_integral_note
 
@@ -285,6 +285,7 @@ class SympyAdapter:
         system_input = SystemOfEquationsInput(
             equations=equations,
             variables=list(args.get("variables") or ["x", "y"]),
+            complex_solutions=bool(args.get("complex_solutions")),
         )
         system_result = await self._required(math_solve.solve_system, system_input)
         answer = math_tools._format_system_answer(
@@ -632,6 +633,9 @@ class SympyAdapter:
         action = str(args.get("action") or "solve").strip().lower()
         try:
             handler = _ACTION_HANDLERS.get(action)
+            if action == "system":
+                # The user's own words decide it, not the model's call.
+                args = {**args, "complex_solutions": names_complex_numbers(ctx.user_query)}
             if handler is not None:
                 return await handler(self, args)
             # Read in the SymPy pool, as every chat-path read is (Golden Rule 7).

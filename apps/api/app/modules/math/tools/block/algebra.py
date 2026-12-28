@@ -100,6 +100,11 @@ _EXPLICIT_COMPLEX_ROOT_CUE = re.compile(
 _ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
 
 
+def names_complex_numbers(text: str) -> bool:
+    """ "complex solutions", "in \\mathbb{C}": a system's answers need not be real."""
+    return _EXPLICIT_COMPLEX_ROOT_CUE.search(text) is not None
+
+
 def wants_complex_roots(text: str) -> bool:
     """An explicit domain takes priority over a request for all roots."""
     return bool(
@@ -467,7 +472,7 @@ def _verified_block_system(
     sys_input = SystemOfEquationsInput(
         equations=capped_equations,
         variables=intent.system_variables or ["x", "y"],
-        complex_solutions=_EXPLICIT_COMPLEX_ROOT_CUE.search(intent._request_text or "") is not None,
+        complex_solutions=names_complex_numbers(intent._request_text or ""),
     )
     sys_result = math_solve.solve_system(sys_input)
     lines.extend(sys_result.steps)
