@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { prefetchGallery } from "@/features/attachments/model/galleryListCache";
+import { emitAppEvent } from "@/lib/appEvents";
 import { closeDrawer, openPlansGlobal, startNewChatGlobal } from "@/features/chat/drawer/drawer";
 
 /** Where the drawer's fixed buttons go: each closes the drawer first. */
@@ -20,6 +21,7 @@ export function useDrawerNavigation(token: string | null) {
   const newChat = useCallback(() => {
     closeDrawer();
     startNewChatGlobal();
+    emitAppEvent("newChatTapped", {});
   }, []);
 
   const openSettings = useCallback(() => visit("/settings"), [visit]);

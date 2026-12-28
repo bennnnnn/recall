@@ -8,7 +8,7 @@ type Crop = {
 
 /**
  * The live crop frame's reset, and whether the student has moved or resized it since. On the
- * Other tab a shot keeps the whole page unless the frame was moved: then the frame decides.
+ * General tab a shot keeps the whole page unless the frame was moved: then the frame decides.
  */
 export function useLiveFrame({ resetRegion, adjustments }: Crop) {
   const base = useRef(0);

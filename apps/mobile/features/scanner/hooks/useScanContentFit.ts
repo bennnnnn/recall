@@ -31,7 +31,7 @@ type Args = {
  * shot's live frame) or on the whole photo; once the phone has read the still's text, it
  * moves onto that text (`fitToContent`), unless the student has moved it in the meantime.
  * An Other still is any page (a diagram, a map, notes): its frame stays on the whole of it.
- * Nothing is sent until Solve.
+ * Nothing is sent until Send.
  */
 export function useScanContentFit({ preview, previewFrame, crop }: Args) {
   const { resetRegion, fitRegion, adjustments } = crop;

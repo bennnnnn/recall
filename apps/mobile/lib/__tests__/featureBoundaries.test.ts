@@ -46,7 +46,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/pastedText.ts",
     "model/pendingComposerAttachment.ts",
   ],
-  auth: [],
+  auth: ["model/aiConsent.ts"],
   billing: [
     "components/UpgradeSheet.tsx",
     "hooks/useWelcomePlans.ts",
@@ -84,11 +84,13 @@ const PUBLIC: Record<string, readonly string[]> = {
   ],
   memory: ["model/memoryListCache.ts"],
   notifications: [
+    "hooks/useSignUpNotificationAsk.ts",
     "model/notificationChannels.ts",
     "model/pushNotifications.ts",
     "model/pushRegistration.ts",
     "model/pushedQuestion.ts",
   ],
+  rating: [],
   scanner: ["components/LazyMathEquationScanner.tsx"],
   sharing: ["hooks/useShareChatLink.ts"],
   speech: [

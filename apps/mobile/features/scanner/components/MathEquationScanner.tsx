@@ -71,7 +71,7 @@ type ScanShot = PendingAttachment & {
   height: number;
   subject: ScannerSubject;
   aim?: ImageBox | null;
-  /** A camera shot's original photo, which Solve cuts the crop from (`cropInSource`). */
+  /** A camera shot's original photo, which Send cuts the crop from (`cropInSource`). */
   source?: ShotSource | null;
 };
 
@@ -84,7 +84,7 @@ type ShotSetters = {
 };
 
 /**
- * One shot's work at a time (a capture or a preview Solve, never two), told whether the
+ * One shot's work at a time (a capture or a preview Send, never two), told whether the
  * scanner is still the session it started in; when it ends the shutter is free again.
  */
 function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t: (key: string) => string) {
@@ -112,8 +112,8 @@ function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t:
  * focuses there. A camera shot is cut to that live region with room around it and shown
  * as a still with its own adjustable crop, opening on the live frame, as an imported
  * photo is; once the phone has read the still's text the frame moves onto it
- * (`useScanContentFit`). Nothing is sent until Solve. Solve sends the crop to the chat
- * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
+ * (`useScanContentFit`). Nothing is sent until Send. Send sends the crop to the chat
+ * with the subject, and the turn reads and solves it; on the General tab the button is Ask,
  * and the crop goes into the composer for the student to write what to ask.
  *
  * On a solving tab a problem the live reader holds steady is taken by itself, the shutter's
@@ -256,7 +256,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   });
 
   // A problem held steady in the frame on a solving tab is taken by itself; Other waits for the
-  // shutter, since any page there may be the one. Nothing is sent before Solve either way.
+  // shutter, since any page there may be the one. Nothing is sent before Send either way.
   const autoCapture = useAutoCapture({
     enabled: live && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
     steadyText, held: crop.gestureActive, capture,
@@ -280,7 +280,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     });
   }, [busy, crop, deliverCrop, preview, previewFrame, runShot]);
 
-  /** Back to the live camera, by Retake or Android Back (held while Solve cuts the shot); the last shot's files are deleted. */
+  /** Back to the live camera, by Retake or Android Back (held while Send cuts the shot); the last shot's files are deleted. */
   const retake = useCallback(() => {
     if (busy) return;
     files.discardAll();
@@ -360,7 +360,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
                 maskBottomStyle={crop.maskBottomStyle}
                 maskLeftStyle={crop.maskLeftStyle}
                 maskRightStyle={crop.maskRightStyle}
-                scanning={Boolean(preview) && !busy}
                 liveStatus={preview ? "idle" : liveStatus}
                 onGrow={crop.growRegion}
                 onShrink={crop.shrinkRegion}
@@ -389,7 +388,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           onOpenFiles={() => void openLibrary("files")}
           onCapture={autoCapture.shoot}
           onRetake={retake}
-          onSolve={confirmPreview}
+          onSend={confirmPreview}
         />
       </GestureHandlerRootView>
     </FullScreenModal>

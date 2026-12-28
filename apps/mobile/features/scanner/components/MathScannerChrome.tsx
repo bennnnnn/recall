@@ -63,8 +63,8 @@ type Props = {
   onOpenFiles: () => void;
   onCapture: () => void;
   onRetake: () => void;
-  /** The preview's primary button: Solve sends the crop, or for Other, Ask attaches it. */
-  onSolve: () => void;
+  /** The preview's primary button: Send sends the crop, or for General, Ask attaches it. */
+  onSend: () => void;
 };
 
 export function MathScannerChrome({
@@ -84,7 +84,7 @@ export function MathScannerChrome({
   onOpenFiles,
   onCapture,
   onRetake,
-  onSolve,
+  onSend,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -140,7 +140,7 @@ export function MathScannerChrome({
       ) : null}
 
       {preview ? (
-        <PreviewActions subject={subject} busy={busy} bottomPad={bottomPad} onRetake={onRetake} onSolve={onSolve} />
+        <PreviewActions subject={subject} busy={busy} bottomPad={bottomPad} onRetake={onRetake} onSend={onSend} />
       ) : granted ? (
         <View style={[s.bottom, { paddingBottom: bottomPad }]} onLayout={errorBanner.onControlsLayout} testID="math-scanner-controls">
           <View style={s.bottomScrim} pointerEvents="none" />
@@ -217,16 +217,16 @@ type PreviewActionsProps = {
   busy: boolean;
   bottomPad: number;
   onRetake: () => void;
-  onSolve: () => void;
+  onSend: () => void;
 };
 
-/** The crop screen's Retake, and Solve: on Other it reads Ask, and puts the crop in the composer. */
-function PreviewActions({ subject, busy, bottomPad, onRetake, onSolve }: PreviewActionsProps) {
+/** The crop screen's Retake, and Send: on General it reads Ask, and puts the crop in the composer. */
+function PreviewActions({ subject, busy, bottomPad, onRetake, onSend }: PreviewActionsProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const solves = isSolveSubject(subject);
-  const primaryLabel = solves ? t("chat.math_scan_solve") : t("chat.math_scan_ask");
+  const primaryLabel = solves ? t("chat.math_scan_send") : t("chat.math_scan_ask");
   return (
     <View style={[s.previewActions, { paddingBottom: bottomPad }]}>
       <GHPressable
@@ -242,11 +242,11 @@ function PreviewActions({ subject, busy, bottomPad, onRetake, onSolve }: Preview
       </GHPressable>
       <GHPressable
         style={s.previewPrimary}
-        onPress={onSolve}
+        onPress={onSend}
         disabled={busy}
         accessibilityRole="button"
         accessibilityState={{ disabled: busy, busy }}
-        testID="math-scanner-preview-solve"
+        testID="math-scanner-preview-send"
         accessibilityLabel={primaryLabel}
         accessibilityHint={solves ? undefined : t("chat.math_scan_ask_hint")}
       >

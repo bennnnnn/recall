@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 
 import { api } from "@/lib/api";
+import { emitAppEvent } from "@/lib/appEvents";
 import { isServerId } from "@/lib/serverId";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
@@ -35,6 +36,7 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options): R
         reportRecoverableError(feedback, t("chat.feedback_failed"));
         return false;
       }
+      if (next) emitAppEvent("replyRated", { up: next === "up" });
       const tap = (taps.current.get(messageId) ?? 0) + 1;
       taps.current.set(messageId, tap);
       editThread(

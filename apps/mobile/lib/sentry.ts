@@ -432,6 +432,7 @@ export function reportUnknownLatexCommandName(name: string): void {
  * page on screen kept, the launch going on).
  */
 export type FailureArea =
+  | "notification_ask"
   | "chat_create"
   | "chat_load"
   | "chat_refresh"
@@ -440,6 +441,7 @@ export type FailureArea =
   | "chat_calendar"
   /** A new chat's one read of its title; the drawer reads it with the list instead. */
   | "chat_title"
+  | "store_rating"
   /** A thumb up or down on a reply (`useMessageFeedback`). */
   | "message_feedback"
   /** The user's Stop over SSE could not reach the server: the stream closes as a drop. */
