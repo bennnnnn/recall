@@ -244,7 +244,7 @@ def _without_bars(
     """``|x^2 - 4|`` from 0 to 5 as 4 - x^2 up to 2 and x^2 - 4 after it, one absolute value at a
     time; None with none to split. SymPy has no integral of it, and a quadrature across a corner
     is off by more than the error it reports."""
-    if not (low.is_real and high.is_real and low < high):
+    if not (low.is_real and high.is_real and (high - low).is_positive):
         return None
     for bars in integrand.atoms(Abs):
         inside = bars.args[0].as_poly(sym)
