@@ -43,7 +43,7 @@ def test_what_they_ask_for_is_given_never_refused() -> None:
     assert (
         "hints is under 18 (an age, a school grade) gets only a clean one" in CAREFUL_CONTENT_RULE
     )  # safety phrase
-    assert "never insist on it without a source" in FACT_GROUNDING_HINT  # safety phrase
+    assert "never insist without a source" in FACT_GROUNDING_HINT  # safety phrase
 
 
 @pytest.mark.asyncio

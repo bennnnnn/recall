@@ -1008,19 +1008,6 @@ def test_a_missing_detail_leaves_wants_to_the_tap_card_rule() -> None:
     assert "spending" not in READER_NOTE
 
 
-def test_a_wdym_turn_may_say_the_last_replys_point_again() -> None:
-    """ "wdym?" is told to say the last reply's point again; the self-talk rule bans only
-    sentences about that reply ("Your last reply gave…"), never saying it again."""
-    from app.modules.chat.prompt_constants.conversation import (
-        FOLLOW_NOTES,
-        NO_SELF_TALK_RULE,
-        NO_TALK_ABOUT_EARLIER_REPLY,
-    )
-
-    assert NO_TALK_ABOUT_EARLIER_REPLY in NO_SELF_TALK_RULE
-    assert "again" in FOLLOW_NOTES["explain"] and "again" in NO_TALK_ABOUT_EARLIER_REPLY
-
-
 def test_the_maths_pack_names_no_worked_fence() -> None:
     """A verified solve, a lesson or a multi-part turn gets no ```worked contract, and the
     phone draws no such fence: the pack names the layout, never the fence (review of #2610)."""

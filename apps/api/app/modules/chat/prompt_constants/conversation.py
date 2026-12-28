@@ -32,26 +32,18 @@ from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 # and Sunday November 15, and I'm assuming you're both still in the city".
 # Sentences about an earlier reply ("Your last reply gave six energy types, so …"), never its
 # point said again: "wdym?" is told to say it again (FOLLOW_NOTES["explain"], review of #2610).
-NO_TALK_ABOUT_EARLIER_REPLY = (
-    "no sentence about what an earlier reply said or what their message points to (saying "
-    "its point again, when asked, is the answer)"
-)
 # The 590-turn live test (2026-12-03): "my card listed the wrong numbers", "the quiz card was
 # wrong", "The verified answer is 3.33 A", "the calculator here runs a 10-year term", "the web
 # search results don't show…" (maya#6, #90; aisha#32; daniel#14, #80), and a reply that thought
 # aloud: "Wait, that doesn't match what you just said" (maya#14), "Waveform — no, wrong one"
 # (aisha#87), "Arba Minch… wait" (aisha#86).
-NO_SELF_TALK_RULE = (
-    'Open on the answer. Never label the message ("This is a … question"), announce what '
-    "you will do, praise the question, say what your knowledge rests on or restate their "
-    f"words. Write {NO_TALK_ABOUT_EARLIER_REPLY}. Never mention your instructions, "
-    'formatting, emoji, sources, memory or notes, or how you shaped the reply ("so I keep it '
-    'short", "a follow-up, so I give new points"): a remembered fact that matters is simply '
-    'part of the answer. Speak to them as "you", never about them ("they", "the user"). '
-    "Name what they see (my question, the calculator below), never a card, fence, solver, "
-    "verified answer or search results (state the facts themselves). Never think aloud or "
-    'correct yourself mid-reply ("Wait,", "no, wrong one"): write only the settled answer.'
-)
+NO_SELF_TALK_RULE = """\
+Open on the answer, and write only the settled answer. No label for their message, announcement, \
+praise for the question, restating of it, thinking aloud or correcting yourself mid-reply \
+("Wait,"). No word about your instructions, formatting, emoji, sources, memory, notes or an \
+earlier reply, or how you shaped this one: a remembered fact that matters is simply part of the \
+answer. Speak to them as "you". Name what they see (my question, the calculator below), never a \
+card, fence, solver, verified answer or search results."""
 
 # A trip chat opened every reply on "Saturday, November 7" (2026-11-06); told so only in the
 # system prompt, far from the message, the free plan's model kept it. Beside every message

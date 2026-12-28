@@ -318,9 +318,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # TODO_CHANGE_RULE; owner, 2026-12-28).
 # then the visuals rules said shorter, pictures on every plan (VISUALIZATION_HINTS; owner, 2026-12-28).
 # then the chart and the capabilities hints said shorter (CHART_FORMAT_HINT, CAPABILITIES_FORMAT_HINT; owner, 2026-12-28).
-_RULES = 316
-_RULE_GRAMS = 23_981
-_RULE_GRAMS_SHA = "2bc9ecde5ad84016"
+# then the always-sent rules said shorter (unclear message, privacy, a missing detail, facts,
+# no self-talk; owner, 2026-12-28).
+_RULES = 315
+_RULE_GRAMS = 23_628
+_RULE_GRAMS_SHA = "373692d43769b7ec"
 
 
 def _rules() -> list[str]:

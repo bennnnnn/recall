@@ -9,11 +9,14 @@ import pytest
 from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.modules.chat.prompt_constants.conversation import NO_SELF_TALK_RULE
+from app.modules.chat.prompt_constants.unclear import UNCLEAR_MESSAGE_HINT
 from app.modules.chat.prompt_constants.worked import WORKED_COLUMN_VECTORS_NOTE
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.tests.modules.chat.test_reply_search_tool import _context, _model, _reply
 
-_RULES = f"Sure! Here it is:\n\n```\n{NO_SELF_TALK_RULE}\n```\n\nAnything else?"
+_RULES = (
+    f"Sure! Here it is:\n\n```\n{NO_SELF_TALK_RULE}\n{UNCLEAR_MESSAGE_HINT}\n```\n\nAnything else?"
+)
 
 
 def _tokens(text: str, size: int = 7) -> list[str]:
