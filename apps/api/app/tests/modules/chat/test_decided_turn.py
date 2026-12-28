@@ -247,12 +247,13 @@ async def test_an_amharic_photo_turn_keeps_the_photo_lane() -> None:
 @pytest.mark.asyncio
 async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() -> None:
     """Review of #2998: the rules sent "debug this crash" to DeepSeek and the read moved it to
-    the everyday lane; when that lane's model fails, Claude Haiku 5.5 answers, not DeepSeek."""
+    the everyday lane; when that lane's model fails, Claude Haiku 5.5 answers, and the
+    failed model's other name is no backup after it (review of #3286)."""
     ctx = _turn("debug this crash", _read("code", False), model="smart-chat")
     ctx.fallback_models = ["everyday-chat", "free-chat"]
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.everyday
-    assert ctx.fallback_models[:2] == [ROUTING.everyday_backup, "smart-chat"]
+    assert ctx.fallback_models == [ROUTING.everyday_backup]
 
 
 @pytest.mark.asyncio
@@ -260,7 +261,7 @@ async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
     ctx = _turn(RESISTORS, _read("physics", False), model="everyday-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.math
-    assert ctx.fallback_models == ["free-chat", "everyday-chat"]
+    assert ctx.fallback_models == ["free-chat"]
 
 
 def test_a_lane_never_goes_to_a_model_whose_breaker_is_open() -> None:
@@ -310,8 +311,8 @@ async def test_a_hard_everyday_question_moves_to_the_strong_lane_and_thinks_deep
     ctx = _turn("Should we hire two juniors or one senior?", _read("everyday", True, True))
     await decide_from_the_read(ctx, _SETTINGS)
     assert (ctx.model, ctx.thinking) == ("smart-chat", "deep")
-    # The lane it left is the first backup.
-    assert ctx.fallback_models == ["free-chat", "everyday-chat"]
+    # The lane it left runs the same model, so it is no backup.
+    assert ctx.fallback_models == ["free-chat"]
 
 
 _TWENTY_PARTS = "A probe orbits a Kerr black hole.\n" + "\n".join(

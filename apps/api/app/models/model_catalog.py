@@ -16,6 +16,7 @@ Product code uses ``id`` aliases only — never raw provider model strings outsi
 this file and ``litellm_gateway``.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TypedDict
 
@@ -463,6 +464,19 @@ def get(model_id: str) -> ChatModel:
         return _BY_ID[model_id]
     except KeyError as exc:
         raise KeyError(f"Unknown model alias: {model_id!r}") from exc
+
+
+def backups_after(model_id: str, aliases: Iterable[str]) -> list[str]:
+    """``aliases`` in order, one for each provider model, none running ``model_id``'s own: a
+    second name of a model that just failed is no backup, and it cut short the wait for the
+    real one (review of #3286)."""
+    tried = {get(model_id).model}
+    kept: list[str] = []
+    for alias in aliases:
+        if (model := get(alias).model) not in tried:
+            tried.add(model)
+            kept.append(alias)
+    return kept
 
 
 def openrouter_slug(model_id: str) -> str:

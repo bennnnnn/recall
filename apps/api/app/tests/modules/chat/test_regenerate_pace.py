@@ -149,7 +149,8 @@ async def test_an_everyday_regenerate_runs_quick_with_thinking_off(
     # Failing, it falls back to the escalation's model first, then the turn's backups.
     if _ESCALATED[plan] != _QUICK:
         assert ctx.fallback_models[0] == _ESCALATED[plan]
-    assert _QUICK not in ctx.fallback_models and _EVERYDAY in ctx.fallback_models
+    # The other DeepSeek name runs the same model, so one of the two is the backup.
+    assert len(ctx.fallback_models) == 1 and ctx.fallback_models[0] != ctx.model
 
 
 @pytest.mark.parametrize("plan", ["free", "pro"])
