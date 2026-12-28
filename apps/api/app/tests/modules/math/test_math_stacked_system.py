@@ -72,3 +72,9 @@ def test_a_family_of_solutions_that_a_row_divides_by_is_refused():
     halves = [("x/2+y/2", "1"), ("x+y", "2")]
     kept = solve_system(SystemOfEquationsInput(equations=halves, variables=["x", "y"]))
     assert kept.solution_kind == "infinite"
+
+
+def test_stacked_curves_are_graphed_when_a_graph_is_asked():
+    text = "graph " + _stacked("{y=2x+1}", "{y=-x+4}")
+    intent = extract_math_intent(text)
+    assert intent is not None and intent.kind == "graph"
