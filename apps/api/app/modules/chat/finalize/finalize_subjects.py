@@ -581,6 +581,9 @@ async def check_working(state: FinalizeState) -> str:
             checked_working,
             school=school,
             laid_out=getattr(ctx, "worked", None) is not None,
+            # A block the server laid out, not only one asked for: a reply in plain
+            # Markdown may write its working under Answer.
+            answers_only=bool(getattr(ctx, "worked_layouts", ())),
             decimal_comma=reply_writes_decimal_comma(ctx, text),
             by_question=bool(worksheet_parts(state)),
         )

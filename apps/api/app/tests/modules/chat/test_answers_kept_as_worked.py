@@ -3,8 +3,14 @@ problems (2026-12-28), where every raw reply below was right and the finishing s
 
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_subjects import check_working
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_answers import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter
@@ -20,7 +26,9 @@ def _streamed(reply: str) -> tuple[ReplyFilter, str]:
 
 def _saved(question: str, records: str) -> str:
     _, text = _streamed(f"```worked\n{records}\n```")
-    return checked_working(text, question, school=True, laid_out=True, decimal_comma=False)
+    return checked_working(
+        text, question, school=True, laid_out=True, answers_only=True, decimal_comma=False
+    )
 
 
 def _cards(text: str) -> list[str]:
@@ -83,6 +91,9 @@ answer: y | 4"""
         ("student", r"N = 116\,\mathrm{students}", 0),
         ("metre", r"h = 12\,\mathrm{m}", 0),
         ("pound", r"r = 3.25\,\mathrm{lb/ft}", -1),
+        ("cm", r"C = 13\,\mathrm{cm}", 0),
+        ("cm", r"A = 12.57\,\mathrm{cm²}", -1),
+        ("cm", r"A = 12.57\,\mathrm{cm}^{2}", -1),
         ("pound", r"p = 2.50\,\mathrm{dollars}", -1),
         ("hundred", r"N = 1234\,\mathrm{students}", -1),
     ],
@@ -112,3 +123,23 @@ def test_a_solution_that_stops_at_its_givens_is_asked_for_again() -> None:
     assert not _streamed(givens + "\n\nThe number is 35.")[0].malformed_worked_block
     solved = givens.replace("\n```", "\nanswer: n | 35\n```")
     assert not _streamed(solved)[0].malformed_worked_block
+
+
+def test_working_under_a_plain_answer_heading_stays_working() -> None:
+    """Asked for a worked block, the model wrote Markdown: its steps are no answers."""
+    reply = "**Answer**\n\n$x + 2 = 5$\n$x = 5 - 2$\n$x = 3$"
+    state = SimpleNamespace(
+        text=reply,
+        server_text=False,
+        was_cancelled=False,
+        settings=SimpleNamespace(stem_solve_timeout_seconds=10.0),
+        ctx=SimpleNamespace(
+            verified_subject=None,
+            solver_unverified=None,
+            user_message_content="Solve x + 2 = 5",
+            worked=WorkedLayout(),
+            worked_layouts=(),
+        ),
+    )
+    text = asyncio.run(check_working(cast(FinalizeState, state)))
+    assert _cards(text) == ["x = 3"]
