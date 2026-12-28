@@ -107,6 +107,9 @@ def _exact_decimal_block(
     exact = exact_value(written)
     if written.atoms(Float):
         answer = whole_decimal(exact) or latex(exact)
+    elif "." in answer:
+        # Rounded for reading: √2 + √3 + √5 + √7 is long, and 8.02808 is not exact.
+        answer = latex(exact)
     decimal = str(exact.evalf(6))
     if re.fullmatch(r"-?\d+\.\d*", decimal):
         decimal = decimal.rstrip("0").rstrip(".")

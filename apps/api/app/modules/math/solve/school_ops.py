@@ -74,7 +74,7 @@ def evaluate_arithmetic(expr: str) -> str:
         raise SolveServiceError("not a numeric arithmetic expression")
     if parsed.free_symbols:
         raise SolveServiceError("arithmetic expression still has variables")
-    from app.modules.math.solve.exact_decimals import exact_value
+    from app.modules.math.solve.exact_decimals import rational_value
     from app.modules.math.solve.real_reading import complex_without_cause, read_written
 
     # ∛(-27) is -3, as everywhere in school algebra; SymPy's principal root is complex.
@@ -83,10 +83,10 @@ def evaluate_arithmetic(expr: str) -> str:
     value = simplify(read_written(written))
     if complex_without_cause(written, value):
         raise SolveServiceError("could not verify: an odd root kept no real value")
-    if value.is_Float:
-        # "0.1 + 0.2 - 0.3" is 0, not what binary leaves of it.
-        exact = exact_value(written)
-        if exact.is_Rational:
+    if written.atoms(Float):
+        # "0.1 + 0.2 - 0.3" and "log(0.1) + 1" are 0, not what binary leaves of them.
+        exact = rational_value(written)
+        if exact is not None:
             value = exact if exact.is_Integer else exact.evalf(15)
     if value.is_real and not value.is_Float and value.atoms(Float):
         # "log(17.91)" is 1.2531, not 2.88536 over ln 10.
