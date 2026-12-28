@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import re
 
+from app.services.stem.school_rounding import asked_rounding
+from app.services.text.script_runs import fold_superscript_runs
+
 _NAMES = (
     r"mean|average|avg|median|mode|sum|min|max|count|range|stdev|stddev|std|sd|variance|var"
     r"|gcd|gcf|hcf|lcm"
@@ -60,6 +63,7 @@ _PAIRED = re.compile(
     re.IGNORECASE,
 )
 _BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
+_DOTS = str.maketrans({"\u00b7": "*", "\u22c5": "*"})
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -187,9 +191,16 @@ def call_has_company(message: str) -> bool:
     if _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", _GLOSS.sub(_name_alone, message)))
+    text = fold_superscript_runs(text).translate(_DOTS)
+    *_, rounding = asked_rounding(text)
+    if rounding is not None:
+        text = f"{text[: rounding[0]]} {text[rounding[1] :]}"
     left, at = "", 0
     calls = _calls(text)
-    if _PAIRED.search(text) and len(_BRACKETED_LIST.findall(text)) > 1:
+    lists = _BRACKETED_LIST.findall(text)
+    if _PAIRED.search(text) and len(lists) > 1:
+        if any(map(_COMMAND.search, lists)):
+            return True
         text = _BRACKETED_LIST.sub("", text)
         calls = [named.span() for named in _PAIRED.finditer(text)]
     if calls is None:
