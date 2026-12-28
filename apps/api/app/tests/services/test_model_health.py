@@ -42,12 +42,12 @@ class _CountingRedis:
 
 
 def _probe_key(alias: str) -> str:
-    return f"recall:model_health:probe:{model_health._model_of(alias)}"
+    return f"recall:model_health:probe:{model_health.model_of(alias)}"
 
 
 async def _store(redis: Any, alias: str, *samples: tuple[bool, int, float]) -> None:
     """Samples with their own timestamps: (ok, latency ms, recorded at)."""
-    key = f"recall:model_health:samples:{model_health._model_of(alias)}"
+    key = f"recall:model_health:samples:{model_health.model_of(alias)}"
     for ok, ms, at in samples:
         await redis.zadd(key, {f"{int(ok)}|{ms}|{int(at * 1e9)}": at})
 
@@ -111,12 +111,12 @@ async def test_one_rate_limit_opens_a_model_that_mostly_answers() -> None:
     redis = _redis()
     await _mostly_answering(
         redis,
-        "qwen-4",
-        HealthSample("qwen-4", 400, success=False, cause="rate_limit"),
+        "everyday-chat",
+        HealthSample("everyday-chat", 400, success=False, cause="rate_limit"),
     )
-    assert (await _health(redis, "qwen-4")).healthy is False
-    found = await model_health.read_breakers(redis, _SETTINGS, ["qwen-4"])
-    assert found == model_health.Breakers(cooling=frozenset({"qwen-4"}))
+    assert (await _health(redis, "everyday-chat")).healthy is False
+    found = await model_health.read_breakers(redis, _SETTINGS, ["everyday-chat"])
+    assert found == model_health.Breakers(cooling=frozenset({"everyday-chat"}))
 
 
 @pytest.mark.asyncio
@@ -125,21 +125,21 @@ async def test_one_slow_first_word_leaves_a_model_that_mostly_answers_closed() -
     later everyday turn to the fallback for about a minute. The turn fell back by itself."""
     redis = _redis()
     await _mostly_answering(
-        redis, "hy4-flash", HealthSample("hy4-flash", 3000, success=False, cause="cap")
+        redis, "everyday-chat", HealthSample("everyday-chat", 3000, success=False, cause="cap")
     )
-    assert (await _health(redis, "hy4-flash")).healthy is True
+    assert (await _health(redis, "everyday-chat")).healthy is True
 
 
 @pytest.mark.asyncio
 async def test_a_slow_first_word_after_another_failure_opens_the_breaker() -> None:
     redis = _redis()
     await _mostly_answering(
-        redis, "hy4-flash", HealthSample("hy4-flash", 3000, success=False, cause="cap")
+        redis, "everyday-chat", HealthSample("everyday-chat", 3000, success=False, cause="cap")
     )
     await model_health.record_samples(
-        redis, [HealthSample("hy4-flash", 3000, success=False, cause="cap")]
+        redis, [HealthSample("everyday-chat", 3000, success=False, cause="cap")]
     )
-    assert (await _health(redis, "hy4-flash")).healthy is False
+    assert (await _health(redis, "everyday-chat")).healthy is False
 
 
 @pytest.mark.asyncio
@@ -149,17 +149,19 @@ async def test_one_other_failure_leaves_a_model_that_mostly_answers_closed(
 ) -> None:
     redis = _redis()
     await _mostly_answering(
-        redis, "qwen-4", HealthSample("qwen-4", 400, success=False, cause=cause)
+        redis, "everyday-chat", HealthSample("everyday-chat", 400, success=False, cause=cause)
     )
-    assert (await _health(redis, "qwen-4")).healthy is True
+    assert (await _health(redis, "everyday-chat")).healthy is True
 
 
 @pytest.mark.asyncio
 async def test_an_answer_after_an_overloaded_failure_closes_the_breaker() -> None:
     redis = _redis()
-    await _mostly_answering(redis, "qwen-4", HealthSample("qwen-4", 400, False, cause="rate_limit"))
-    await model_health.record_samples(redis, [HealthSample("qwen-4", 800, success=True)])
-    assert (await _health(redis, "qwen-4")).healthy is True
+    await _mostly_answering(
+        redis, "everyday-chat", HealthSample("everyday-chat", 400, False, cause="rate_limit")
+    )
+    await model_health.record_samples(redis, [HealthSample("everyday-chat", 800, success=True)])
+    assert (await _health(redis, "everyday-chat")).healthy is True
 
 
 @pytest.mark.asyncio
@@ -167,9 +169,9 @@ async def test_a_provider_that_is_slow_to_start_counts_as_failing() -> None:
     redis = _redis()
     now = time.time()
     await _store(
-        redis, "hy4-flash", (True, 800, now - 3), (True, 31_000, now - 2), (True, 32_000, now)
+        redis, "everyday-chat", (True, 800, now - 3), (True, 31_000, now - 2), (True, 32_000, now)
     )
-    assert (await _health(redis, "hy4-flash")).healthy is False
+    assert (await _health(redis, "everyday-chat")).healthy is False
 
 
 @pytest.mark.asyncio
@@ -178,8 +180,8 @@ async def test_every_model_is_read_in_one_round_trip() -> None:
     aliases = [
         "free-chat",
         "smart-chat",
-        "hy4-flash",
-        "qwen-4",
+        "everyday-chat",
+        "everyday-chat",
         "vision-chat",
         "fallback-vision-model",
     ]
@@ -196,10 +198,10 @@ async def test_aliases_on_one_provider_model_share_its_breaker() -> None:
         redis, [HealthSample("vision-chat", latency_ms=900, success=False) for _ in range(3)]
     )
     found = await model_health.read_breakers(
-        redis, _SETTINGS, ["qwen-4", "vision-chat", "hy4-flash"]
+        redis, _SETTINGS, ["everyday-chat", "vision-chat", "everyday-chat"]
     )
-    assert found.cooling == {"qwen-4", "vision-chat"}
-    assert (await _health(redis, "qwen-4")).sample_count == 3
+    assert found.cooling == {"everyday-chat", "vision-chat"}
+    assert (await _health(redis, "everyday-chat")).sample_count == 3
 
 
 @pytest.mark.asyncio
@@ -209,13 +211,13 @@ async def test_a_turns_samples_are_written_in_one_round_trip() -> None:
         redis,  # type: ignore[arg-type]
         [
             HealthSample("smart-chat", latency_ms=4000, success=False),
-            HealthSample("hy4-flash", latency_ms=700, success=True),
+            HealthSample("free-chat", latency_ms=700, success=True),
         ],
     )
     assert redis.round_trips == 1
     failed = await _health(redis.inner, "smart-chat")
     assert (failed.sample_count, failed.healthy) == (1, False)
-    assert (await _health(redis.inner, "hy4-flash")).healthy is True
+    assert (await _health(redis.inner, "free-chat")).healthy is True
 
 
 @pytest.mark.asyncio
@@ -241,7 +243,7 @@ async def test_unreadable_health_is_all_healthy() -> None:
 async def test_an_open_model_cools_down_before_it_is_half_open() -> None:
     redis = _redis()
     await _store(redis, "smart-chat", (False, 50, time.time() - 5))
-    found = await model_health.read_breakers(redis, _SETTINGS, ["smart-chat", "hy4-flash"])
+    found = await model_health.read_breakers(redis, _SETTINGS, ["smart-chat", "free-chat"])
     assert found == model_health.Breakers(cooling=frozenset({"smart-chat"}))
 
 
@@ -249,7 +251,7 @@ async def test_an_open_model_cools_down_before_it_is_half_open() -> None:
 async def test_after_its_cool_down_an_open_model_is_half_open_and_reading_claims_nothing() -> None:
     redis = _redis()
     await _store(redis, "smart-chat", (False, 50, time.time() - 31))
-    aliases = ["smart-chat", "hy4-flash"]
+    aliases = ["smart-chat", "free-chat"]
     half_open = model_health.Breakers(half_open=frozenset({"smart-chat"}))
     # Every turn reads it half-open; none has used up its probe by reading.
     assert await model_health.read_breakers(redis, _SETTINGS, aliases) == half_open
@@ -263,7 +265,7 @@ async def test_one_turn_at_a_time_claims_the_probe() -> None:
     assert await model_health.claim_probe(redis, _SETTINGS, "smart-chat") is True
     assert await model_health.claim_probe(redis, _SETTINGS, "smart-chat") is False
     # Another model's probe is its own.
-    assert await model_health.claim_probe(redis, _SETTINGS, "hy4-flash") is True
+    assert await model_health.claim_probe(redis, _SETTINGS, "free-chat") is True
 
 
 @pytest.mark.asyncio
@@ -337,7 +339,7 @@ async def test_a_long_healthy_reply_is_not_slow() -> None:
 async def test_samples_written_in_one_second_keep_their_order() -> None:
     """Redis orders equal scores by member, failures first: the newest is the last written."""
     redis = _redis()
-    key = f"recall:model_health:samples:{model_health._model_of('smart-chat')}"
+    key = f"recall:model_health:samples:{model_health.model_of('smart-chat')}"
     now = time.time()
     for written_ns, ok in enumerate((True, False, False, False), start=1):
         await redis.zadd(key, {f"{int(ok)}|50|{written_ns}": now})

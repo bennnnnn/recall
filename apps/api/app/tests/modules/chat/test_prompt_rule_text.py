@@ -311,9 +311,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the shared words for asking a value, kept as text by the reader of questions (ask.py; 2026-12-25),
 # and the orders that ask for one beside an explanation (question_kinds.py; 2026-12-26),
 # and the roman numerals a heading may be labelled with (question_outline.py; 2026-12-26).
-_RULES = 311
-_RULE_GRAMS = 23_882
-_RULE_GRAMS_SHA = "36854c32911df9ab"
+# then ordinary chat's own short rules in place of its layout guide (EVERYDAY_RULES,
+# EVERYDAY_LAYOUT; the owner, 2026-12-28).
+_RULES = 316
+_RULE_GRAMS = 24_664
+_RULE_GRAMS_SHA = "3a78678ae11b87c8"
 
 
 def _rules() -> list[str]:

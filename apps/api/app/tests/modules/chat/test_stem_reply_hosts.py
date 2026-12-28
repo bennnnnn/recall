@@ -41,7 +41,7 @@ def _turn(content: str, read: TurnDecision | None) -> StreamContext:
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan="pro")
     ctx.auto_routed, ctx.thinking = True, "off"
-    ctx.fallback_models = ["smart-chat", "qwen-4"]
+    ctx.fallback_models = ["smart-chat", "everyday-chat"]
     if read is not None:  # a read only where a loop runs (``decide_from_the_read``)
         future: asyncio.Future[Any] = asyncio.get_event_loop().create_future()
         future.set_result(read)
@@ -258,7 +258,7 @@ async def test_the_reply_call_gets_the_turns_probe_and_rest_gate(
         max_output_tokens=100,
     )
     ctx.half_open_models = frozenset({"smart-chat"})
-    ctx.cooling_models = frozenset({"hy4-flash"})
+    ctx.cooling_models = frozenset({"everyday-chat"})
     llm = SimpleNamespace(stream_chat_completion=stream_chat_completion)
     tokens = [
         token
@@ -276,5 +276,5 @@ async def test_the_reply_call_gets_the_turns_probe_and_rest_gate(
     ]
     assert tokens == ["ok"]
     # The gate closes the cheap hosts of every model whose breaker is not closed.
-    assert built == [frozenset({"smart-chat", "hy4-flash"})]
+    assert built == [frozenset({"smart-chat", "everyday-chat"})]
     assert passed == [(probe, gate, rest)]

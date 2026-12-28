@@ -83,7 +83,9 @@ def thinking_level(
         lesson_active=lesson_active,
         settings=settings,
     )
-    return "hard" if hard else "off"
+    if hard:
+        return "hard"
+    return "off" if lesson_active else "light"  # a lesson under way keeps its steps quick
 
 
 def thinks_on_escalate(alias: str) -> bool:

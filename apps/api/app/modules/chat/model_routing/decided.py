@@ -20,8 +20,8 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 
 Effort = Literal["none", "low", "high"]
 _EFFORTS: tuple[Effort, ...] = ("none", "low", "high")
-# none answers at once; low takes the model's cheapest level that thinks; high its most.
-_LEVELS: dict[Effort, ThinkingLevel] = {"none": "off", "low": "hard", "high": "deep"}
+# none thinks lightly; low takes the model's cheapest level that thinks; high its most.
+_LEVELS: dict[Effort, ThinkingLevel] = {"none": "light", "low": "hard", "high": "deep"}
 # Maths, physics and chemistry think only when the read calls them hard. It called 43% of
 # easy textbook problems "low" (2026-11-10), and thinking on them took DeepSeek 11.7 s
 # (C17, atoms in 2 mol of glucose) and 15.5 s (C14) to the first word, live 2026-11-10;
@@ -36,7 +36,7 @@ def decided_level(subject: str | None, effort: Effort) -> ThinkingLevel:
     most: the answer is the solver's kind of work, laid out step by step. An easy textbook
     problem does not, however many parts it has (owner, 2026-12-03)."""
     if subject in _STEM:
-        return "hard" if effort == "high" else "off"
+        return "hard" if effort == "high" else "light"
     return _LEVELS[effort]
 
 

@@ -437,9 +437,10 @@ async def test_delete_if_empty_keeps_a_chat_with_messages(messages: bool, delete
         patch.object(chats_repo, "get_by_id", AsyncMock(return_value=chat)),
         patch.object(chats_repo, "forget_chat"),
         patch.object(messages_repo, "chat_has_messages", AsyncMock(return_value=messages)),
+        patch.object(chats_repo, "delete_many", AsyncMock(return_value=[])) as delete_many,
     ):
         await chats_service.delete_chat(session, user, uuid4(), settings=Settings(), if_empty=True)
-    assert session.delete.await_count == (1 if deleted else 0)
+    assert delete_many.await_count == (1 if deleted else 0)
 
 
 def test_router_passes_if_empty():
@@ -473,6 +474,7 @@ async def test_delete_chat_keeps_library_attachments():
 
     with (
         patch.object(chats_repo, "get_by_id", AsyncMock(return_value=chat)),
+        patch.object(chats_repo, "delete_many", AsyncMock(return_value=[chat.id])) as delete_many,
         patch(
             "app.modules.attachments.lifecycle.detach_attachments_for_messages",
             AsyncMock(return_value=["user/file"]),
@@ -489,7 +491,7 @@ async def test_delete_chat_keeps_library_attachments():
         await chats_service.delete_chat(session, user, chat.id, settings=settings)
 
     detach_mock.assert_not_awaited()
-    session.delete.assert_called_once_with(chat)
+    delete_many.assert_awaited_once_with(session, user.id, [chat.id])
     session.commit.assert_awaited_once()
     delete_keys.assert_not_awaited()
     enqueue.assert_not_awaited()

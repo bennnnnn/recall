@@ -291,7 +291,7 @@ async def delete_chat(
     # Do not detach rows or delete bytes — explicit Library delete owns that.
     # attachments.message_id SET NULLs when messages cascade.
     _ = settings
-    await session.delete(chat)
+    await conversation_service.delete_chats(session, user.id, [chat_id])
     await session.commit()
     conversation_service.forget_chat(chat_id)
     drop_late_photos(user.id, chat_id)

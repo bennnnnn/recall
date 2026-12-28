@@ -85,7 +85,7 @@ class Breakers:
 _NO_SAMPLES = ModelHealthSnapshot(healthy=True, latency_p50_ms=None, sample_count=0)
 
 
-def _model_of(alias: str) -> str:
+def model_of(alias: str) -> str:
     """The provider model whose breaker ``alias`` reads (an unknown alias is its own)."""
     if alias in model_catalog.known_ids():
         return model_catalog.get(alias).model
@@ -109,7 +109,7 @@ async def record_samples(redis: Redis, samples: Sequence[HealthSample]) -> None:
     try:
         pipe = redis.pipeline(transaction=False)
         for sample in samples:
-            model = _model_of(sample.alias)
+            model = model_of(sample.alias)
             key = _SAMPLES_KEY.format(model=model)
             # score = timestamp; member encodes success|latency|unique[|cause]
             member = f"{int(sample.success)}|{int(sample.latency_ms)}|{time.time_ns()}"
@@ -174,7 +174,7 @@ async def enrich_models_health(
     _ = settings
     if not aliases:
         return {}
-    models = list(dict.fromkeys(_model_of(alias) for alias in aliases))
+    models = list(dict.fromkeys(model_of(alias) for alias in aliases))
     try:
         pipe = redis.pipeline(transaction=False)
         for model in models:
@@ -184,7 +184,7 @@ async def enrich_models_health(
         logger.debug("model health read failed", exc_info=True)
         return dict.fromkeys(aliases, _NO_SAMPLES)
     by_model = {model: _snapshot(samples) for model, samples in zip(models, raw, strict=True)}
-    return {alias: by_model[_model_of(alias)] for alias in aliases}
+    return {alias: by_model[model_of(alias)] for alias in aliases}
 
 
 async def read_breakers(redis: Redis, settings: Settings, aliases: list[str]) -> Breakers:
@@ -216,7 +216,7 @@ async def claim_probe(redis: Redis, settings: Settings, alias: str) -> bool:
     as lost: without the record, every turn could pile onto a failing model.
     """
     try:
-        key = _PROBE_KEY.format(model=_model_of(alias))
+        key = _PROBE_KEY.format(model=model_of(alias))
         return bool(await redis.set(key, "1", nx=True, ex=probe_ttl_seconds(settings)))
     except REDIS_FAILURES:
         logger.debug("model health probe claim failed", exc_info=True)

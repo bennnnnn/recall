@@ -37,7 +37,7 @@ def _stand_in(**fields: object) -> Any:
 
 def _generated_cat() -> list[SimpleNamespace]:
     return [
-        SimpleNamespace(role="user", content="draw me a cat", model="qwen-4"),
+        SimpleNamespace(role="user", content="draw me a cat", model="everyday-chat"),
         SimpleNamespace(
             role="assistant", content=f"[Image: /attachments/{uuid4()}/file]", model=None
         ),
@@ -81,12 +81,12 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
 @pytest.mark.parametrize(
     "alias, expected",
     [
-        # Pro's everyday model (HY4 Flash, owner 2026-12-10) reads no photo: the photo lane.
-        (None, "vision-chat"),
-        ("auto", "vision-chat"),
+        # Pro's own lane reads the photo.
+        (None, "everyday-chat"),
+        ("auto", "everyday-chat"),
         ("free-chat", "free-chat"),
-        ("qwen-4", "qwen-4"),
-        ("smart-chat", "vision-chat"),
+        ("everyday-chat", "everyday-chat"),
+        ("smart-chat", "smart-chat"),
     ],
 )
 def test_a_photo_sent_now_runs_on_a_model_that_reads_it(alias: str | None, expected: str) -> None:
@@ -145,7 +145,7 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
     user = _pro_user()
     bundle = prompt_bundle(
         prompt_messages=[{"role": "user", "content": "and the colour?"}],
-        fallback_models=["hy4-flash"],
+        fallback_models=["everyday-chat"],
     )
     processed = _attachments()
     processed.user = user
@@ -167,8 +167,8 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
             unhealthy=frozenset(),
         )
         await await_user_message_persist(ctx)
-    # Auto's hard lane on a photo: an image reader that thinks, not the text-only model.
-    assert ctx.model == "free-chat"
+    # Auto's hard lane reads the photo and thinks.
+    assert ctx.model == "smart-chat"
     assert ctx.fallback_models
     assert all(model_catalog.reads_images(alias) for alias in ctx.fallback_models)
 

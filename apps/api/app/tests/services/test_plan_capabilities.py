@@ -27,19 +27,27 @@ def _only(monkeypatch: pytest.MonkeyPatch, *pool: str) -> None:
         monkeypatch.setattr(module, "model_pool", lambda *_: list(pool))
 
 
+def _blind(monkeypatch: pytest.MonkeyPatch, *aliases: str) -> None:
+    """Stand-ins that read no image, each on a model of its own."""
+    for alias in aliases:
+        entry = replace(
+            model_catalog.get(alias), supports_vision=False, model=f"openrouter/test/{alias}"
+        )
+        monkeypatch.setitem(model_catalog._BY_ID, alias, entry)
+
+
 def test_unhealthy_first_choice_is_skipped_for_a_healthy_strong_model() -> None:
-    """R4.10: smart-chat's provider is failing; Auto's hard lane takes the strongest model
-    left, Claude Haiku 5.5."""
+    """R4.10: DeepSeek is failing, under both its names (a breaker is its model's); Auto's
+    hard lane takes the strongest model left, Claude Haiku 5.5."""
     user = _User()
+    failing = frozenset({"smart-chat", "everyday-chat"})
     assert model_choice.resolve_user_model(user, _HARD, _SETTINGS) == "smart-chat"
-    resolved = model_choice.resolve_user_model(
-        user, _HARD, _SETTINGS, unhealthy=frozenset({"smart-chat"})
-    )
+    resolved = model_choice.resolve_user_model(user, _HARD, _SETTINGS, unhealthy=failing)
     assert resolved == "free-chat"
     everyday = model_choice.resolve_user_model(
-        user, "hi there", _SETTINGS, unhealthy=frozenset({"qwen-4"})
+        user, "hi there", _SETTINGS, unhealthy=frozenset({"everyday-chat"})
     )
-    assert everyday != "qwen-4"
+    assert everyday != "everyday-chat"
     assert model_catalog.get(everyday).tier in {"fast", "standard"}
 
 
@@ -61,24 +69,25 @@ def test_an_explicit_pick_is_kept_even_when_unhealthy() -> None:
 
 
 def test_photo_turn_backups_all_read_images() -> None:
-    """R4.13: a photo turn's backups can read the photo; qwen is vision-chat's own model."""
+    """R4.13: a photo turn's backups can read the photo; the everyday model is vision-chat's own."""
     fallbacks = plan_service.chat_fallback_models(_User(), _SETTINGS, "vision-chat")
     assert fallbacks
     assert all(model_catalog.reads_images(alias) for alias in fallbacks)
-    assert "qwen-4" not in fallbacks
+    assert "everyday-chat" not in fallbacks
 
 
 def test_photo_turn_with_no_image_reader_left_uses_the_photo_backup(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The audit's probe: a pool of only smart-chat and HY4 Flash."""
+    """The audit's probe: a pool with no other model that reads images."""
     user = _User()
-    _only(monkeypatch, "smart-chat", "hy4-flash")
+    _only(monkeypatch, "smart-chat", "everyday-chat")
+    _blind(monkeypatch, "smart-chat", "everyday-chat")
     assert plan_service.chat_fallback_models(user, _SETTINGS, "vision-chat") == [
         "fallback-vision-model"
     ]
     # A text turn keeps its usual backups.
-    assert plan_service.chat_fallback_models(user, _SETTINGS, "smart-chat") == ["hy4-flash"]
+    assert plan_service.chat_fallback_models(user, _SETTINGS, "smart-chat") == ["everyday-chat"]
 
 
 def test_an_image_turn_on_an_explicit_reader_backs_up_to_readers() -> None:
@@ -91,6 +100,7 @@ def test_an_image_turn_on_an_explicit_reader_backs_up_to_readers() -> None:
 
 def test_photo_backup_never_repeats_the_primary_model(monkeypatch: pytest.MonkeyPatch) -> None:
     _only(monkeypatch, "smart-chat")
+    _blind(monkeypatch, "smart-chat")
     fallbacks = plan_service.chat_fallback_models(
         _User(),
         _SETTINGS,
@@ -105,13 +115,13 @@ def test_photo_backup_never_repeats_the_primary_model(monkeypatch: pytest.Monkey
     [
         # An explicit pick that reads images keeps the photo turn.
         ("free-chat", True, "free-chat"),
-        ("qwen-4", True, "qwen-4"),
+        ("everyday-chat", True, "everyday-chat"),
+        ("smart-chat", True, "smart-chat"),
         # One that cannot goes to the photo lane.
-        ("smart-chat", True, "vision-chat"),
-        # Auto's everyday lane: the photo lane (the same model, thinking off).
-        ("qwen-4", False, "vision-chat"),
-        # Auto's hard lane: an image reader that thinks on a hard question.
-        ("smart-chat", False, "free-chat"),
+        ("tiebreak-model", True, "vision-chat"),
+        # Pro's lanes read the photo themselves, on the one model they share.
+        ("everyday-chat", False, "everyday-chat"),
+        ("smart-chat", False, "smart-chat"),
         # Already on the photo lane: stays.
         ("vision-chat", False, "vision-chat"),
     ],
@@ -127,9 +137,8 @@ def test_image_turn_model(routed: str, explicit: bool, expected: str) -> None:
         # and thinks (review of #2904: it is fast tier, and a tier gate sent it to the photo
         # lane, which does not think).
         ("free-chat", "free-chat"),
-        # Free's everyday and maths lanes do not think: the photo lane.
-        ("hy4-flash", "vision-chat"),
-        ("qwen-4", "vision-chat"),
+        # Free's everyday and maths lanes read the photo themselves, never moved to Haiku.
+        ("everyday-chat", "everyday-chat"),
     ],
 )
 def test_a_free_photo_turn_on_a_thinking_lane_keeps_a_model_that_thinks(
@@ -142,20 +151,20 @@ def test_a_free_photo_turn_on_a_thinking_lane_keeps_a_model_that_thinks(
 def test_image_turn_model_skips_an_unhealthy_reader() -> None:
     assert (
         plan_service.image_turn_model(
-            _User(), _SETTINGS, "smart-chat", explicit=False, unhealthy=frozenset({"free-chat"})
+            _User(), _SETTINGS, "smart-chat", explicit=False, unhealthy=frozenset({"smart-chat"})
         )
-        == "vision-chat"
+        == "free-chat"
     )
 
 
 @pytest.mark.parametrize(
     "routed, explicit",
-    [("qwen-4", False), ("vision-chat", False), ("smart-chat", True)],
+    [("everyday-chat", False), ("vision-chat", False), ("tiebreak-model", True)],
 )
 def test_a_photo_turn_skips_an_open_photo_lane(routed: str, explicit: bool) -> None:
     """The photo lane shares the everyday lane's model, and its breaker: while it is
     open, a photo goes straight to the backup it would have fallen back to."""
-    open_lane = frozenset({"qwen-4", "vision-chat"})
+    open_lane = frozenset({"everyday-chat", "smart-chat", "vision-chat"})
     backups = plan_service.chat_fallback_models(
         _User(), _SETTINGS, "vision-chat", unhealthy=open_lane, needs_vision=True
     )
@@ -198,5 +207,5 @@ def test_a_json_ask_keeps_the_pool_when_no_model_has_json_mode(
 ) -> None:
     no_json = {m.id: replace(m, json_mode=False) for m in model_catalog.CATALOG}
     monkeypatch.setattr("app.models.model_catalog._BY_ID", no_json)
-    pool = ["qwen-4", "smart-chat"]
+    pool = ["everyday-chat", "smart-chat"]
     assert routing.resolve_alias_in_pool("auto", "list the planets as JSON", pool) in pool

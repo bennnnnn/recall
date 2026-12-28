@@ -17,8 +17,8 @@ const PODS = [
   { name: "PurchasesHybridCommonUI", pkg: "react-native-purchases-ui", podspec: "RNPaywalls.podspec" },
 ];
 
-// From purchases-hybrid-common/21.12.0/{PurchasesHybridCommon,PurchasesHybridCommonUI}.podspec.
-const NATIVE_VERSION = new Map([["21.12.0", "5.112.0"]]);
+// From purchases-hybrid-common/22.2.1/{PurchasesHybridCommon,PurchasesHybridCommonUI}.podspec.
+const NATIVE_VERSION = new Map([["22.2.1", "5.114.0"]]);
 const NATIVE_PODS = ["RevenueCat", "RevenueCatUI"];
 
 function podOf(name) {

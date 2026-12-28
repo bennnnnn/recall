@@ -74,13 +74,13 @@ def test_the_charge_is_read_against_the_catalog_price() -> None:
 def test_a_line_from_before_the_charge_was_logged_has_no_ratio() -> None:
     """Main's line before #3146: ``est_cost_usd`` and no reply charge."""
     old = (
-        "turn_cost user_id=u model=hy4-flash input_tokens=4000 output_tokens=100 "
+        "turn_cost user_id=u model=everyday-chat input_tokens=4000 output_tokens=100 "
         "cached_input_tokens=0 cache_write_tokens=0 est_prompt_tokens=4100 "
         "est_cost_usd=0.000600 quota_multiplier=1.0"
     )
     by_model = read_logs([old])
-    assert by_model["hy4-flash"].charged == []
-    assert by_model["hy4-flash"].input == 4000
+    assert by_model["everyday-chat"].charged == []
+    assert by_model["everyday-chat"].input == 4000
 
 
 def test_a_cached_turn_has_no_ratio_its_discount_is_no_price_drift() -> None:

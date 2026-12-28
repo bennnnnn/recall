@@ -69,7 +69,7 @@ def translated_questions(subject: str) -> list[Question]:
 
 _CONCURRENCY = 6
 READERS = ("free-chat", "smart-chat")
-REPLIES = ("qwen-4", "smart-chat")
+REPLIES = ("everyday-chat", "smart-chat")
 
 
 class FinalAnswer(BaseModel):

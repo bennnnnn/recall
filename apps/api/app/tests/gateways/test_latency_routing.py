@@ -10,6 +10,7 @@ from app.gateways.llm_spend import billed_tokens
 from app.gateways.provider_call import ModelUnavailableError
 from app.gateways.stream_signals import CONTENT_FILTER, FILTER_ENDED, THOUGHT_OUT, StreamAttempt
 from app.gateways.stream_thinking import AttemptThinking, ThinkingPlan
+from app.services.model_health import model_of
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
@@ -19,6 +20,32 @@ def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
     kwargs = provider_call.litellm_kwargs(settings, route, latency_sensitive=True)
 
     assert kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
+
+
+_CAPPED = {
+    "sort": "latency",
+    "max_price": {"prompt": 0.11, "completion": 0.45},
+    "data_collection": "deny",
+}
+
+
+def test_a_capped_model_takes_its_fastest_host_under_the_cap() -> None:
+    """The fastest host of all asked eight times the usual price (2026-12-28)."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    for alias in ("everyday-chat", "title-model"):
+        route = provider_call.resolve_route(alias)
+        assert route.host_price_cap is not None
+        prompt, completion = route.host_price_cap
+        # A background call too: the turn waits on the title model's quick read.
+        for latency_sensitive in (True, False):
+            kwargs = provider_call.litellm_kwargs(
+                settings, route, latency_sensitive=latency_sensitive
+            )
+            assert kwargs["extra_body"]["provider"] == {
+                "sort": "latency",
+                "max_price": {"prompt": prompt, "completion": completion},
+                "data_collection": "deny",
+            }
 
 
 def test_background_openrouter_kwargs_keep_default_provider_routing() -> None:
@@ -79,9 +106,9 @@ async def test_visible_stream_passes_latency_routing_to_litellm() -> None:
 def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
-    qwen = provider_call.litellm_kwargs(
+    tiebreak = provider_call.litellm_kwargs(
         settings,
-        provider_call.resolve_route("qwen-4"),
+        provider_call.resolve_route("tiebreak-model"),
         latency_sensitive=True,
         thinking=False,
     )
@@ -97,10 +124,10 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
         latency_sensitive=True,
         thinking=False,
     )
-    assert qwen["extra_body"]["reasoning"] == {"enabled": False}
+    assert tiebreak["extra_body"]["reasoning"] == {"enabled": False}
     assert haiku["extra_body"]["reasoning"] == {"effort": "none"}
     assert deepseek["extra_body"]["reasoning"] == {"effort": "none"}
-    assert qwen["extra_body"]["provider"] == {"sort": "latency", "data_collection": "deny"}
+    assert tiebreak["extra_body"]["provider"] == {"sort": "latency", "data_collection": "deny"}
 
 
 def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
@@ -145,8 +172,9 @@ _CHEAPEST_FULL_PRECISION = {
         # DeepSeek's maths, physics or chemistry reply: its cheapest host at fp8 or better
         # (owner, 2026-12-19: "stem slow and chat fast").
         ("smart-chat", True, _CHEAPEST_FULL_PRECISION),
-        # Its chat reply keeps the fastest host.
-        ("smart-chat", False, {"sort": "latency", "data_collection": "deny"}),
+        ("everyday-chat", True, _CHEAPEST_FULL_PRECISION),
+        # Its chat reply keeps the fastest host under its price cap.
+        ("smart-chat", False, _CAPPED),
         # A model that does not allow it keeps the fastest host on a STEM turn too.
         ("free-chat", True, {"sort": "latency", "data_collection": "deny"}),
     ],
@@ -189,7 +217,7 @@ async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
     assert tokens == ["ok"]
     deepseek, backup = (provider_call.resolve_route(a).model for a in ("smart-chat", "free-chat"))
     usual = {"sort": "latency", "data_collection": "deny"}
-    assert sent == [(deepseek, _CHEAPEST_FULL_PRECISION), (deepseek, usual), (backup, usual)]
+    assert sent == [(deepseek, _CHEAPEST_FULL_PRECISION), (deepseek, _CAPPED), (backup, usual)]
 
 
 @pytest.mark.asyncio
@@ -226,7 +254,7 @@ async def test_stem_hosts_refused_ask_the_same_model_on_its_usual_hosts() -> Non
     deepseek = provider_call.resolve_route("smart-chat").model
     assert sent == [
         (deepseek, _CHEAPEST_FULL_PRECISION),
-        (deepseek, {"sort": "latency", "data_collection": "deny"}),
+        (deepseek, _CAPPED),
     ]
 
 
@@ -270,7 +298,7 @@ async def test_a_model_refused_on_both_host_pools_hands_on_to_the_backup() -> No
     assert await _stem_reply(completion, ["free-chat"]) == ["ok"]
     assert sent == [
         (deepseek, _CHEAPEST_FULL_PRECISION),
-        (deepseek, {"sort": "latency", "data_collection": "deny"}),
+        (deepseek, _CAPPED),
         (
             provider_call.resolve_route("free-chat").model,
             {"sort": "latency", "data_collection": "deny"},
@@ -294,8 +322,7 @@ async def test_a_stem_hosts_refusal_leaves_a_one_model_user_their_retry() -> Non
         return _one_chunk("ok")
 
     assert await _stem_reply(completion, []) == ["ok"]
-    usual = {"sort": "latency", "data_collection": "deny"}
-    assert sent == [_CHEAPEST_FULL_PRECISION, usual, usual]
+    assert sent == [_CHEAPEST_FULL_PRECISION, _CAPPED, _CAPPED]
 
 
 class _RateLimited(Exception):
@@ -335,7 +362,7 @@ async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_he
             )
         ]
     assert tokens == ["ok"]
-    assert sent == [_CHEAPEST_FULL_PRECISION, {"sort": "latency", "data_collection": "deny"}]
+    assert sent == [_CHEAPEST_FULL_PRECISION, _CAPPED]
     assert [(a.stem_hosts, a.failed, a.model_failed) for a in attempts] == [
         (True, True, False),
         (False, False, False),
@@ -666,7 +693,7 @@ async def test_a_resting_backup_skips_its_stem_hosts_whatever_model_leads() -> N
     deepseek = provider_call.resolve_route("smart-chat").model
     lead = provider_call.resolve_route("free-chat").model
     redis = fakeredis.aioredis.FakeRedis()
-    await redis.set("stem_hosts:resting:smart-chat", "1")
+    await redis.set(f"stem_hosts:resting:{model_of('smart-chat')}", "1")
     gate = stem_hosts_gate(redis, ReplyHealth())
     asked: list[str] = []
 

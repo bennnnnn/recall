@@ -54,7 +54,7 @@ describe("liveTalkEvents", () => {
       id: "a1",
       role: "assistant",
       content: "Hello",
-      model: "hy4-flash",
+      model: "everyday-chat",
       created_at: "2026-01-01T00:00:01Z",
     };
     let messages: Message[] = [];

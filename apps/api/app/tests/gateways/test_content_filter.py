@@ -359,7 +359,7 @@ async def test_a_stream_filtered_before_its_first_text_moves_to_the_next_model(
     attempts: list[StreamAttempt] = []
     with caplog.at_level(logging.INFO):
         reply = await _reply(
-            "qwen-4",
+            "everyday-chat",
             ["free-chat"],
             AsyncMock(side_effect=acompletion),
             _fast_caps(),
@@ -367,7 +367,7 @@ async def test_a_stream_filtered_before_its_first_text_moves_to_the_next_model(
         )
     assert reply == "free-chat: Hello there, friend."
     assert [(a.alias, a.failed, a.cause) for a in attempts] == [
-        ("qwen-4", True, CONTENT_FILTER),
+        ("everyday-chat", True, CONTENT_FILTER),
         ("free-chat", False, None),
     ]
     # No health fault for the filtered model: only the model that answered leaves a sample.
@@ -375,7 +375,7 @@ async def test_a_stream_filtered_before_its_first_text_moves_to_the_next_model(
     assert [(s.alias, s.success) for s in samples] == [("free-chat", True)]
     assert not _errors(caplog)
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-4 call=stream outcome=next model"
+        "provider_content_filter alias=everyday-chat call=stream outcome=next model"
     ]
 
 
@@ -393,7 +393,7 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
         with pytest.raises(litellm_gateway.ModelUnavailableError) as raised:
             async for token in litellm_gateway.stream_chat_completion(
                 settings=_fast_caps(),
-                model_alias="qwen-4",
+                model_alias="everyday-chat",
                 messages=[{"role": "user", "content": "hi"}],
                 max_tokens=50,
                 fallback_aliases=["free-chat"],
@@ -406,11 +406,11 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
     shown = "".join(tokens)
     assert shown and "The first half of it".startswith(shown)
     assert raised.value.cause == CONTENT_FILTER
-    assert [(a.alias, a.cause) for a in attempts] == [("qwen-4", CONTENT_FILTER)]
+    assert [(a.alias, a.cause) for a in attempts] == [("everyday-chat", CONTENT_FILTER)]
     assert not attempts[0].model_failed
     assert not _errors(caplog)
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-4 call=stream outcome=partway"
+        "provider_content_filter alias=everyday-chat call=stream outcome=partway"
     ]
 
 
@@ -423,19 +423,19 @@ async def test_the_last_model_filtered_is_not_asked_again(
         caplog.at_level(logging.INFO),
         pytest.raises(litellm_gateway.ModelUnavailableError) as raised,
     ):
-        await _reply("qwen-4", [], fake, _fast_caps())
+        await _reply("everyday-chat", [], fake, _fast_caps())
     assert raised.value.cause == CONTENT_FILTER
     assert fake.await_count == 1
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-4 call=stream outcome=no model left"
+        "provider_content_filter alias=everyday-chat call=stream outcome=no model left"
     ]
 
 
 def test_a_filtered_attempt_is_no_health_fault() -> None:
-    filtered = StreamAttempt("qwen-4", failed=True, cause=CONTENT_FILTER, elapsed_ms=300)
+    filtered = StreamAttempt("everyday-chat", failed=True, cause=CONTENT_FILTER, elapsed_ms=300)
     assert not filtered.model_failed
     end = StreamEnd(
-        model="qwen-4",
+        model="everyday-chat",
         answered=False,
         failed=True,
         stopped=False,

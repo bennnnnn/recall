@@ -17,6 +17,7 @@ from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.math import formal_read as math_reader
 from app.modules.physics import formal_read as physics_reader
+from app.services.formal import readers
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.solve import solve_formal
 from app.tests.modules.chat.test_formal_turn import _card, _finalized, _read, _settings
@@ -36,9 +37,9 @@ def _reading(question: str, setup: dict[str, Any]) -> FormalAnswer:
 
 
 def _ctx(*args: Any, **fields: Any) -> StreamContext:
-    """A turn whose reply a Free maths model wrote (qwen-4): the first reader is smart-chat's
-    company and the second free-chat's, a third (``formal.readers``)."""
-    return _turn_ctx(*args, **{"model": "qwen-4", **fields})
+    """A turn whose reply DeepSeek wrote (everyday-chat): the first reader is Claude Haiku's
+    company and the second Qwen's, a third (``formal.readers``)."""
+    return _turn_ctx(*args, **{"model": "everyday-chat", **fields})
 
 
 def _readers(
@@ -227,13 +228,16 @@ async def test_the_live_crowbar_is_worked_again_when_a_second_reading_agrees(
     assert text.startswith(_LINE)
     assert "9900" not in text and "81.82" in text
     assert "verified: true" not in text
-    assert asked == ["smart-chat", "free-chat"]  # three companies: qwen, deepseek, anthropic
+    # Three companies: DeepSeek wrote it, Anthropic and Qwen read it.
+    assert asked == ["free-chat", "tiebreak-model"]
 
 
 async def test_no_third_company_no_tiebreak(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A smart-chat reply (Pro's maths lane) is read first by free-chat: the lanes hold no
-    third company, so no second reading is asked and the server never replaces the reply's
+    """A smart-chat reply is read first by free-chat: with lanes that hold no
+    third company, no second reading is asked and the server never replaces the reply's
     working on a reading one of the two companies made twice (review of #3129)."""
+    two = replace(readers.ROUTING, physics_setup_third="free-chat")
+    monkeypatch.setattr(readers, "ROUTING", two)
     right = _reading(_CROWBAR, _CROWBAR_SETUP)
     asked = _readers(monkeypatch, right, right)
     ctx = _ctx(_CROWBAR, live_read=_read(), model="smart-chat")
@@ -626,5 +630,5 @@ async def test_both_readings_are_held_within_the_turn_s_wait(
         _ctx(_CROWBAR, live_read=_read()), _CROWBAR_REPLY, _settings(**settings)
     )
     assert time.monotonic() - started < most
-    assert asked == ["smart-chat", "free-chat"]
+    assert asked == ["free-chat", "tiebreak-model"]
     assert text == _CROWBAR_REPLY

@@ -14,7 +14,7 @@ from app.models.routing_lanes import ROUTING
 from app.tests.behavior import search_need_eval
 from app.tests.behavior.search_need_eval import Turn
 
-_AUTO = "hy4-flash"
+_AUTO = "everyday-chat"
 
 
 async def _calls(

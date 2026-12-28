@@ -14,7 +14,7 @@ from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.message_notes import message_notes
-from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
+from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.format import READER_NOTE
@@ -25,7 +25,9 @@ from app.tests.fakes import isolated_settings
 from app.tests.modules.chat.test_prompt_golden import _CASES, _DEFAULTS, render, resolve
 
 _SETTINGS = isolated_settings()
-_PLAY = PlayPrompt(rules="play rules", context="context", play_context="play context")
+_BUILT = ("stable", "full rules", "context")
+_EVERYDAY = ("everyday rules", "short rules", "short context")
+_PLAY = ("stable", "play rules", "play context")
 
 
 def _messages() -> list[dict[str, Any]]:
@@ -40,7 +42,7 @@ def _messages() -> list[dict[str, Any]]:
 
 
 def test_play_takes_the_place_of_the_rules_and_the_context() -> None:
-    swap = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    swap = OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY, play=_PLAY)
     played = swap.apply_play(_messages())
     assert played is not None
     assert [m["content"] for m in played] == [
@@ -56,15 +58,15 @@ def test_play_takes_the_place_of_the_rules_and_the_context() -> None:
 def test_a_context_changed_since_plays_nothing() -> None:
     """Half a play prompt (its rules without its hint) would lose the layout rules and gain
     nothing: the turn keeps the ordinary rules (review of #2859)."""
-    swap = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    swap = OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY, play=_PLAY)
     messages = _messages()
     messages[4] = {"role": "system", "content": f"a photo note\n\n{READER_NOTE}"}
     assert swap.apply_play(messages) is None
 
 
 def test_no_play_rendering_or_changed_rules_play_nothing() -> None:
-    assert OrdinaryPrompt(full="full rules", compact="short").apply_play(_messages()) is None
-    changed = OrdinaryPrompt(full="other rules", compact="short", play=_PLAY)
+    assert OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY).apply_play(_messages()) is None
+    changed = OrdinaryPrompt(built=("stable", "other rules", "context"), play=_PLAY)
     assert changed.apply_play(_messages()) is None
 
 
@@ -107,7 +109,7 @@ def _ctx(read: TurnDecision | None) -> StreamContext:
     ctx.auto_routed, ctx.thinking = True, "off"
     ctx.recent_messages = []
     ctx.live_read = _done(read)  # type: ignore[assignment]
-    ctx.ordinary_prompt = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    ctx.ordinary_prompt = OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY, play=_PLAY)
     ctx.steps_open = True
     return ctx
 

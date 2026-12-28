@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.models import model_catalog
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.turn_trace import note_route
 
@@ -61,8 +62,7 @@ def pace_the_regenerate(ctx: StreamContext, subject: str | None, effort: str | N
     if escalates(server_claims(ctx), subject, effort):
         return
     note_route("regenerate_quick")
-    backups = dict.fromkeys([ctx.model, *ctx.fallback_models])
-    ctx.fallback_models = [alias for alias in backups if alias != quick]
+    ctx.fallback_models = model_catalog.backups_after(quick, [ctx.model, *ctx.fallback_models])
     ctx.model, ctx.thinking = quick, "off"
 
 

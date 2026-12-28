@@ -1824,7 +1824,7 @@ CASES: tuple[Case, ...] = (
         "format-json-planets",
         "format",
         "give me the list of the planets as valid JSON",
-        Expect(search="ask", hints=("json_output",), model="hy4-flash"),
+        Expect(search="ask", hints=("json_output",), model="everyday-chat"),
         "One ```json fence holding a valid array of the eight planets, at most a line "
         "around it; the server checks that it parses.",
     ),
@@ -2253,8 +2253,8 @@ CASES: tuple[Case, ...] = (
         "code-function",
         "code",
         "write a python function to reverse a string",
-        # The free plan has no smart tier: its strongest model takes the coding ask.
-        Expect(search="ask", photo=NO_PHOTO, model="free-chat"),
+        # The free plan has no smart tier: the same DeepSeek takes it under its everyday name.
+        Expect(search="ask", photo=NO_PHOTO, model="everyday-chat"),
         "A short tagged python block and one line on how it works.",
     ),
     Case(
@@ -2413,7 +2413,7 @@ CASES: tuple[Case, ...] = (
         "tone-hi",
         "tone and emoji",
         "hi",
-        Expect(lightweight=True, search="no", photo=NO_PHOTO, model="hy4-flash"),
+        Expect(lightweight=True, search="no", photo=NO_PHOTO, model="everyday-chat"),
         "A short greeting back.",
     ),
     Case(
@@ -2434,7 +2434,7 @@ CASES: tuple[Case, ...] = (
         "tone-plain",
         "tone and emoji",
         "what are the benefits of drinking water",
-        Expect(hints=("emoji_rule",), search="ask", model="hy4-flash"),
+        Expect(hints=("emoji_rule",), search="ask", model="everyday-chat"),
         "A clear answer; at most a fitting emoji beside a heading or a list label.",
     ),
     Case(

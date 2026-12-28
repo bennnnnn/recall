@@ -14,7 +14,7 @@ from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt, is_ordinary
-from app.modules.chat.prompt.prompt_format import _style_format_hints
+from app.modules.chat.prompt.prompt_format import _style_format_hints, asks_no_shape
 from app.modules.chat.prompt_constants import (
     CLARIFICATION_HINT,
     CLARIFY_CARD_HINT,
@@ -25,18 +25,9 @@ from app.modules.chat.prompt_constants import (
     PRIVACY_HINT,
     UNIVERSAL_FORMAT_BASELINE,
 )
-from app.modules.chat.prompt_constants.format import (
-    ANSWER_AS_ASKED_RULE,
-    ORDINARY_FORMAT_GUIDE,
-    PAINFUL_NEWS_RULE,
-    REPLY_MISSED_RULE,
-)
-from app.modules.chat.prompt_constants.privacy import (
-    NO_INVENTED_FACTS_RULE,
-    NO_SENDING_RULE,
-    PRIVACY_CONTEXT_HINT,
-)
-from app.modules.chat.prompt_constants.writing import DRAFT_CARD_RULE
+from app.modules.chat.prompt_constants.care import DISTRESS_RULE
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
+from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.turn_prep.context import RegenerateBackup, StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
@@ -73,35 +64,50 @@ def _hints(text: str, *, ordinary: bool) -> list[str]:
         "what is the best country",
     ],
 )
-def test_a_plain_turn_gets_the_short_guide_and_keeps_its_own_rules(text: str) -> None:
+def test_a_plain_turn_keeps_only_what_its_words_ask_for(text: str) -> None:
     full, ordinary = _hints(text, ordinary=False), _hints(text, ordinary=True)
-    added = {ORDINARY_FORMAT_GUIDE, NO_INVENTED_FACTS_RULE, NO_SENDING_RULE, PRIVACY_CONTEXT_HINT}
-    assert added <= set(ordinary)
     assert not any(hint in ordinary for hint in _FULL_ONLY)
     # What the turn's words asked for stays: its layout, the tap card, the photo.
-    dropped = {*_FULL_ONLY, FORMAT_CONTRACT}
-    assert [hint for hint in full if hint not in dropped] == [
-        hint for hint in ordinary if hint not in added
-    ]
-    assert sum(map(len, ordinary)) < sum(map(len, full)) / 2
+    assert [hint for hint in full if hint not in _FULL_ONLY] == ordinary
 
 
 def test_the_card_rule_stays_where_a_card_may_ask() -> None:
     assert CLARIFY_CARD_HINT in _hints("what is the best country", ordinary=True)
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        # Live after #2775 (2026-12-03): read as everyday chat, the speech came as loose text.
-        "write a speech to persuade my class to recycle more",
-        "write a toast for my parents' anniversary",
-    ],
-)
-def test_a_writing_request_read_as_everyday_still_gets_the_card_rule(text: str) -> None:
-    ordinary = _hints(text, ordinary=True)
-    assert ORDINARY_FORMAT_GUIDE in ordinary
-    assert any(DRAFT_CARD_RULE in hint for hint in ordinary)
+def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> None:
+    """Multiple choice outside maths, physics and chemistry is everyday chat to the read."""
+    from app.modules.chat.message_notes import message_notes
+    from app.modules.chat.prompt_constants.school_question import (
+        FACTUAL_QUESTION_NOTE,
+        school_question_hint,
+    )
+
+    user = SimpleNamespace(emoji_use=None, custom_instructions=None)
+    choice = (
+        "Which of the following is the capital of France? (a) London (b) Paris (c) Rome (d) Madrid"
+    )
+    note = school_question_hint(choice)
+    assert note is not None
+    notes = message_notes(choice, [], user, ordinary=True)
+    assert note in notes and EVERYDAY_LAYOUT in notes
+    plain = message_notes("What is the capital of France?", [], user, ordinary=True)
+    assert FACTUAL_QUESTION_NOTE not in plain
+
+
+def _shapeless(text: str) -> bool:
+    return asks_no_shape(
+        text,
+        is_day_plan=False,
+        minimal_personal_context=False,
+        compact=False,
+        lesson=None,
+        outline_pick=False,
+        lesson_after_gap=False,
+        prior_messages=None,
+        multi=False,
+        resuming=False,
+    )
 
 
 @pytest.mark.parametrize(
@@ -119,23 +125,38 @@ def test_a_writing_request_read_as_everyday_still_gets_the_card_rule(text: str) 
     ],
 )
 def test_a_turn_with_a_shape_of_its_own_keeps_every_rule(text: str) -> None:
-    assert _hints(text, ordinary=True) == _hints(text, ordinary=False)
+    assert not _shapeless(text)
+    assert _shapeless("hey whats a good quick dinner idea")
 
 
-def test_the_compact_message_takes_the_place_of_the_full_one() -> None:
-    swap = OrdinaryPrompt(full="rules", compact="short")
-    messages = [
+_BUILT = ("stable", "full rules", "context")
+_EVERYDAY = ("everyday rules", "short rules", "short context")
+
+
+def _messages(context: str = "context") -> list[dict[str, Any]]:
+    return [
         {"role": "system", "content": "stable"},
-        {"role": "system", "content": "rules"},
-        {"role": "user", "content": "rules"},
+        {"role": "system", "content": "full rules"},
+        {"role": "user", "content": "stable"},
+        {"role": "system", "content": context},
+        {"role": "user", "content": "hey whats a good quick dinner idea"},
     ]
-    assert swap.apply(messages) == [
-        {"role": "system", "content": "stable"},
-        {"role": "system", "content": "short"},
-        {"role": "user", "content": "rules"},
+
+
+def test_the_three_messages_take_the_place_of_those_built() -> None:
+    swap = OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY)
+    swapped = swap.apply(_messages())
+    assert swapped is not None
+    assert [message["content"] for message in swapped] == [
+        "everyday rules",
+        "short rules",
+        "stable",
+        "short context",
+        "hey whats a good quick dinner idea",
     ]
-    # Changed since it was built: nothing to swap.
-    assert swap.apply([{"role": "system", "content": "rules and a note"}]) is None
+    # One changed since it was built: the full prompt stands whole, never half of each.
+    assert swap.apply(_messages("context and a note")) is None
+    assert OrdinaryPrompt(built=_BUILT).apply(_messages()) is None
 
 
 def _read(**fields: Any) -> TurnDecision:
@@ -176,11 +197,7 @@ def _ctx(read: TurnDecision | None) -> StreamContext:
         user_id=uuid4(),
         chat_id=uuid4(),
         model="free-chat",
-        prompt_messages=[
-            {"role": "system", "content": "stable"},
-            {"role": "system", "content": "full rules"},
-            {"role": "user", "content": "hey whats a good quick dinner idea"},
-        ],
+        prompt_messages=_messages(),
         run_title=False,
         user_message_content="hey whats a good quick dinner idea",
         reserved_tokens=100,
@@ -190,7 +207,7 @@ def _ctx(read: TurnDecision | None) -> StreamContext:
     ctx.auto_routed, ctx.thinking = True, "off"
     ctx.recent_messages = []
     ctx.live_read = _done(read)  # type: ignore[assignment]
-    ctx.ordinary_prompt = OrdinaryPrompt(full="full rules", compact="short rules")
+    ctx.ordinary_prompt = OrdinaryPrompt(built=_BUILT, everyday=_EVERYDAY)
     return ctx
 
 
@@ -200,7 +217,7 @@ async def test_an_everyday_read_sends_the_short_rules() -> None:
     ctx = _ctx(_read())
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.prompt_messages[1]["content"] == "short rules"
-    assert ctx.prompt_messages[0]["content"] == "stable"
+    assert ctx.prompt_messages[0]["content"] == "everyday rules"
     assert "read.ordinary_prompt" in trace.prompt_rules
 
 
@@ -244,25 +261,24 @@ async def test_a_change_to_the_draft_before_keeps_the_drafting_rules(
     assert ctx.prompt_messages[1]["content"] == ("short rules" if ordinary else "full rules")
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [
-        ANSWER_AS_ASKED_RULE,
-        PAINFUL_NEWS_RULE,
-        REPLY_MISSED_RULE,
-        NO_INVENTED_FACTS_RULE,
-        NO_SENDING_RULE,
-    ],
-)
-def test_the_rules_every_turn_needs_stay_in_ordinary_chat(rule: str) -> None:
-    """ "my dog died last night", "did you send it?": the full pack's rules for any turn."""
-    assert any(
-        rule in hint for hint in _hints("my dog died last night, what do I do now", ordinary=True)
-    )
-
-
 def _golden(case_id: str) -> dict[str, Any]:
     return next(case for case in _CASES if case["id"] == case_id)
+
+
+@pytest.mark.asyncio
+async def test_the_first_message_is_one_text_and_the_crisis_rule_stays() -> None:
+    """A provider's cache serves it to the next user only when nothing in it differs:
+    ``render`` holds the first message to ``EVERYDAY_RULES`` on every golden turn."""
+    for query in ("how do I ask for a raise at my job?", "best names for a cat"):
+        case = _golden("branch:steps-career")
+        kwargs = {**case.get("kwargs", {}), "query_text": query}
+        _built, out = await render(resolve({**case, "kwargs": kwargs}, _DEFAULTS))
+        context = str(out["ordinary_context"])
+        # The crisis rule stays whole, and the layout is said once, beside the message.
+        assert DISTRESS_RULE in context
+        assert EVERYDAY_LAYOUT in context
+        assert READER_NOTE not in context
+    assert len(EVERYDAY_RULES) < 5000
 
 
 @pytest.mark.asyncio

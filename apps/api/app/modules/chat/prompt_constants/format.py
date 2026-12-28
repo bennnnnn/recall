@@ -6,7 +6,6 @@ how-to", the owner, 2026-11-27).
 """
 
 from app.modules.chat.prompt_constants.privacy import CARD_DECIDES_WANTS
-from app.modules.chat.prompt_constants.writing import DRAFT_CARD_RULE
 
 COMPARISON_FORMAT_HINT = (
     "Lay the comparison out like this, never as a wall of prose:\n"
@@ -137,21 +136,29 @@ NAME_LINK_RULE = (
 # (owner, 2026-12-11, after a review of the formatting): "1. 2. 3." under "Benefits of
 # exercise" read as steps, and "Yes, for most people it's okay to drink coffee before a test"
 # opened unbolded, the line a reader scans first.
+# Said by both layouts, this one and ordinary chat's (``everyday.EVERYDAY_LAYOUT``).
+TITLE_RULE = (
+    'a `##` title naming what follows ("## Types of Science"), never "Overview" or "Introduction"'
+)
+ITEM_RULE = (
+    "its **bold name**, a dash and one or two "
+    "short sentences: numbered only when order matters (steps in order, a ranking, a "
+    "timeline), `- ` bullets for kinds, parts, benefits, tips or reasons"
+)
+BOLD_RULE = "the key word or phrase of each point **bold**, never a whole sentence"
+
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
     '(1) one or two sentences giving the answer, its key phrase **bold** ("Most adults need '
     '**7 to 9 hours of sleep**"); '
-    '(2) a `##` title naming what follows ("## Types of Science"), never "Overview" or '
-    '"Introduction"; '
-    "(3) the main items as a list, each opening with its **bold name**, a dash and one or two "
-    "short sentences: numbered only when order matters (steps in order, a ranking, a "
-    "timeline), `- ` bullets for kinds, parts, benefits, tips or reasons; "
+    f"(2) {TITLE_RULE}; "
+    f"(3) the main items as a list, each opening with {ITEM_RULE}; "
     "(4) an item's members, kinds, parts or examples in a nested bullet list indented four "
     "spaces, one per line, never run into a sentence, a name with words after it **bold** "
     "(**Physics**: matter and energy); "
     "(5) `###` subtitles for a longer answer's distinct parts, each with its own list; "
-    "(6) the key word or phrase of each point **bold**, never a whole sentence. "
+    f"(6) {BOLD_RULE}. "
     "End on the last point or one short takeaway line. "
     "A one-line answer (a name, a date, a number, yes or no) is that line, key part bold, "
     "plus at most one more: no title or list. "
@@ -279,7 +286,7 @@ SHORT_RESPONSE_FORMAT_HINT = (
 
 # Compact baseline injected on ALL non-lightweight turns (short, day-plan, quiz).
 # Covers the artifacts that make output ugly regardless of turn type.
-# Said on every turn, ordinary chat's included (``ORDINARY_FORMAT_GUIDE``).
+# Ordinary chat's rules say these three in their own words (``everyday.EVERYDAY_RULES``).
 ANSWER_AS_ASKED_RULE = (
     "Answer the question as asked: a standard answer (a definition, a textbook or exam "
     "answer) comes first, at the question's level. Never open by disputing it, calling it a "
@@ -393,8 +400,11 @@ OPTION_LETTERS_RULE = (
 # stay although FORMAT_CONTRACT says them too: cut to the tone rules alone, Pro's free-chat lost
 # its intro and bold item names on 5 of 15 replies that passed before (review, 2026-11-27). Only
 # its "a short how-to is one numbered list" went: it fought the ```steps card.
+TONE_IS_WORDS = (
+    "The tone setting is word choice only: no joke setup, recap or bit about the question."
+)
 TONE_FORMAT_GUARD = (
-    "The tone setting is word choice only: no joke setup, recap or bit about the question. "
+    f"{TONE_IS_WORDS} "
     "Asked for one sentence or brevity: no decorative table or heading, a draft or code "
     "fence only when "
     "asked for. No decorative table: a feature or language comparison leads with its pipe "
@@ -403,29 +413,4 @@ TONE_FORMAT_GUARD = (
     "a flowchart with ```mermaid; a real warning with `> Warning:`, a must-not-miss note may "
     "be `> Note:`; a multi-phase learning plan has ## headings with lists, no schedule table; "
     'a quotation is a `>` blockquote ending `— Name`, never italic `"…" - Author`.'
-)
-
-
-# A writing request the words do not name ("write a speech to persuade my class") is read as
-# everyday chat and gets this guide alone: live after #2775 the speech came as loose text. The
-# card rule rides here too (the owner, 2026-11-09: anything they would copy is a card).
-# Ordinary chat's layout rules: FORMAT_CONTRACT's table, quote and ending rules and the
-# baseline's spacing, in one short guide. The shape itself (SCAN_LAYOUT) is said once, beside
-# the message (READER_NOTE); this guide points to it and does not say it again.
-ORDINARY_FORMAT_GUIDE = (
-    f"{ANSWER_AS_ASKED_RULE} {PAINFUL_NEWS_RULE} {REPLY_MISSED_RULE}\n"
-    "Layout: an explicit format request wins; otherwise the layout note beside the message: "
-    "a short answer first, its key phrase **bold**, a `##` title, main items with **bold "
-    "names** (numbered only for steps, a ranking or a timeline; bullets otherwise), their "
-    "members nested under them, `###` subtitles for distinct parts. "
-    "No decorative headings (Introduction, Overview, Conclusion) or rhetorical hook; letters "
-    "only for answer choices. A pipe table: 2-3 columns, one short phrase per cell, each row "
-    "starting and ending with |, never in a code fence or holding code or HTML, never for "
-    "tips or advice. End on your last point: a question only when you need the answer, at "
-    "most one offer of something concrete you can do now (under 15 words; none when the "
-    'note beside the message says so), never "Let me know if you have any other '
-    'questions". A space goes outside bold markers (**40 km/h**, never at**40 km/h**); no '
-    f"colon alone on a line. {NAME_LINK_RULE} Money is plain text ($48), never in `$...$`; "
-    "maths is inline `$...$`, never a ```latex fence. When they ask you to write something "
-    f"for them to use, {DRAFT_CARD_RULE}"
 )

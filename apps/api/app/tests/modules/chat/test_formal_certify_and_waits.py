@@ -110,6 +110,6 @@ async def test_the_second_reading_waits_only_what_the_shared_deadline_leaves(
     state.beside_waits_from = time.monotonic() - 0.3  # the figure's wait
     started = time.monotonic()
     text = await formal_turn.attach_formal(state)
-    assert asked == ["smart-chat", "free-chat"]
+    assert asked == ["free-chat", "tiebreak-model"]
     assert time.monotonic() - started < 0.25
     assert text == _CROWBAR_REPLY
