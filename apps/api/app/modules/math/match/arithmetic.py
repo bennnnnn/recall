@@ -122,6 +122,10 @@ def _factorials_ok(compact: str) -> bool:
     return True
 
 
+# A closing ``!`` after a bracket, a box or bars is a factorial: ``(2^3)!``, ``\\sqrt{9}!``.
+_VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert))\s*!$")
+
+
 def _strip_arith_cues(lower: str) -> tuple[str, bool]:
     """Remove whole-word compute cues. Linear ``word_index``, no regex."""
     had = False
@@ -141,6 +145,8 @@ def _strip_arith_cues(lower: str) -> tuple[str, bool]:
     while s and s[-1] in "?.!":
         if s[-1] == "!" and "!" in s[:-1]:
             # ``6!/4!``: once factorials are written, a closing ``!`` is one too.
+            break
+        if _VALUE_FACTORIAL.search(s):
             break
         s = s[:-1].rstrip()
     return collapse_ws(s), had

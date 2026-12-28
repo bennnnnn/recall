@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import re
+
 from app.modules.math.match.scan import CALC_OP_SPELLINGS, ddx_cue_at, ddx_expr_after
 from app.services.stem.stated_pi import stated_pi
 from app.services.text.text_normalize import collapse_ws
+
+# What follows a ``!`` that ends what was said ("find f(3)! please"), and is no factorial's.
+CLOSING_BANG = re.compile(
+    r"!*(?:[\s.]*$|\s+(?!(?:over|times|plus|minus|divided|multiplied|mod|and|or|less|choose|to|is)\b)"
+    r"[A-Za-z]{2})",
+    re.IGNORECASE,
+)
 
 # Cap before any poly-time regex. CodeQL only treats a const length compare as a
 # ReDoS sanitizer — collapsing whitespace alone is not enough.

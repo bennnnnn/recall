@@ -22,7 +22,7 @@ OPERATOR_GLYPHS: dict[str, str] = {
     "\u2013": "-",  # en dash (phones, OCR)
     "\u2014": "-",  # em dash
 }
-_OPERATORS = str.maketrans(OPERATOR_GLYPHS)
+OPERATORS = str.maketrans(OPERATOR_GLYPHS)
 
 # A derivative's primes as typed: iOS smart punctuation curls them ("\u2019"), a book sets
 # prime, double and triple prime glyphs. Every reader of derivative notation folds these.
@@ -73,7 +73,7 @@ SUBSCRIPT_GLYPHS: dict[str, str] = dict(
 
 def fold_operator_glyphs(text: str) -> str:
     """Every operator glyph a reader meets, as ASCII: times, divide and minus signs."""
-    return text.translate(_OPERATORS)
+    return text.translate(OPERATORS)
 
 
 def fold_primes(text: str) -> str:
