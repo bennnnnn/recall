@@ -258,6 +258,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         return None
     if _stacked_row_lost(text, intent):
         return declined_reading("operator_with_company")
+    if (intent.lhs or intent.system_equations) and _CLOSING_PERCENT.search(text):
+        return None
     if functions_dropped(text, intent):
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
@@ -276,6 +278,10 @@ def extract_math_intent(text: str) -> MathIntent | None:
     if intent.kind == "point":
         intent.plot_point = literal_plot_point(text)
     return intent
+
+
+# The equation readers stop before a closing percent: ``x+y=50%`` was solved as ``x+y=50``.
+_CLOSING_PERCENT = re.compile(r"[=<>≤≥][^=<>≤≥,;$\n]{0,60}\d ?\\?%|\d ?\\?% ?[=<>≤≥]")
 
 
 def _stacked_row_lost(text: str, intent: MathIntent) -> bool:

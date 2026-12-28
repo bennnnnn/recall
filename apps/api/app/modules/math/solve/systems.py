@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from sympy import Eq, Pow, S, Symbol, latex, nan, simplify, solve, solveset, zoo
+from sympy import Eq, Poly, Pow, S, Symbol, latex, nan, simplify, solve, solveset, zoo
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
 from app.modules.math.solve.equations import _reject_high_degree, known_realness
@@ -81,6 +81,17 @@ def _is_complex(solution: dict[Any, Any]) -> bool:
     )
 
 
+def _is_real_family(value: Any) -> bool:
+    """Real at every value of the letters left free. ``x^2+y^2=0`` written twice is
+    ``x = ±iy``, real only at 0, and was given infinitely many solutions."""
+    letters = sorted(value.free_symbols, key=str)
+    if not letters:
+        return known_realness(value) is True
+    return bool(value.is_polynomial(*letters)) and all(
+        known_realness(number) is True for number in Poly(value, *letters).coeffs()
+    )
+
+
 def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     syms = [Symbol(v) for v in data.variables]
     equations = []
@@ -127,6 +138,8 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     elif is_parametrized:
         if any(base.free_symbols for _, under in _written_sides(data) for base in under):
             raise SolveServiceError("A letter it divides by may be 0 somewhere along the solutions")
+        if not all(_is_real_family(value) for sol in raw_solutions for value in sol.values()):
+            raise SolveServiceError("Solutions that may not be real")
         solution_kind = "infinite"
         for sol in solutions:
             parts = ", ".join(f"{k} = {v}" for k, v in sol.items())

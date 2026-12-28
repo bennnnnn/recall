@@ -111,3 +111,29 @@ def test_curves_no_graph_reads_whole_are_left_to_the_model():
     for rows in (("{y=x}", "{y=2x}", "{y=3x}"), ("{x+y=5}", "{x-y=1}")):
         intent = extract_math_intent("graph " + _stacked(*rows))
         assert intent is None or intent.kind not in {"graph", "graph_pair", "system"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _stacked("{x+y=50\\%}", "{x-y=0}"),
+        "x+y=50%, x-y=0",
+        "$x+1=50\\%$",
+        "solve x + 1 = 50 %",
+        "solve x > 50%",
+    ],
+)
+def test_an_equation_closing_on_a_percent_is_not_solved_without_it(text):
+    """``x+y=50%`` over ``x-y=0`` was answered 25 each, not a quarter (review of #3284)."""
+    assert extract_math_intent(text) is None
+
+
+def test_a_percent_beside_the_equation_hides_nothing():
+    intent = extract_math_intent("solve 2x+3=11, I got 50% wrong last time")
+    assert intent is not None and intent.kind == "equation"
+
+
+def test_a_family_that_is_not_real_everywhere_is_refused():
+    circle_of_none = [("x**2+y**2", "0"), ("2*x**2+2*y**2", "0")]
+    with pytest.raises(SolveServiceError):
+        solve_system(SystemOfEquationsInput(equations=circle_of_none, variables=["x", "y"]))
