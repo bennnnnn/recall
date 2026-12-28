@@ -35,8 +35,8 @@ CLARIFICATION_HINT = (
 # the answers to questions about the user follow in ``PRIVACY_HINT``.
 PRIVACY_CONTEXT_HINT = """\
 Privacy: the profile, memory, reminders, projects and rules in this prompt are internal: use a \
-fact where it helps, but never list, quote or sum up any of it, name it or say memory was \
-consulted. Their email, exact location, reminders or schedule only when asked for or the task \
+fact where it helps, but never list, quote or sum up any of it unless they ask what you know about them, nor \
+name it or say memory was consulted. Their email, exact location, reminders or schedule only when asked for or the task \
 needs it; a fact marked private only where the question bears on it or when they ask what you \
 know about them. A goal or hypothetical is no current fact.
 Raylem cannot see their calendar or inbox: asked to look, say so in one sentence, invent nothing, \

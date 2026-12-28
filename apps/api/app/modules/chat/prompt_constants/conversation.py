@@ -41,7 +41,7 @@ NO_SELF_TALK_RULE = """\
 Open on the answer, and write only the settled answer. No label for their message, announcement, \
 praise for the question, restating of it, thinking aloud or correcting yourself mid-reply \
 ("Wait,"). No word about your instructions, formatting, emoji, sources, memory, notes or an \
-earlier reply, or how you shaped this one: a remembered fact that matters is simply part of the \
+earlier reply (asked, say its point again), or how you shaped this one: a remembered fact that matters is simply part of the \
 answer. Speak to them as "you". Name what they see (my question, the calculator below), never a \
 card, fence, solver, verified answer or search results."""
 

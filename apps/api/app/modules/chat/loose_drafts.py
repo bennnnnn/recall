@@ -189,14 +189,18 @@ _CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": 
 def draft_in_its_card(text: str, asked: str, *, writes: bool | None = None) -> str:
     """``text`` with the boxes the model left without a label in the card its request asks
     for: a cover letter or a text to a friend came as a plain box in 8 of 56, and a reply's
-    Yes and No, or two versions, as two (2026-12-28)."""
+    Yes and No, or two versions, as two (2026-12-28). The read's no has the last word: "what
+    does this error message for my router mean?" has the words of a message."""
     kind = writing_request_kind(asked) or ("prose" if writes else None)
-    if kind is None or is_programming_turn(asked) or has_draft(text):
+    if kind is None or writes is False or is_programming_turn(asked) or has_draft(text):
         return text
     boxes = list(iter_fences(text))
-    if any(box.lang for box in boxes) or (len(boxes) > 1 and kind == "prose"):
+    # Several boxes are drafts only for a message: a correction's "Original" is theirs.
+    if any(box.lang for box in boxes) or (len(boxes) > 1 and kind != "message"):
         return text
-    card = _CARD_OF.get(kind, "copy")
+    card = _CARD_OF.get(kind) or ("copy" if writes else None)
+    if card is None:
+        return text
     for box in reversed(boxes):
         text = f"{text[: box.body_start].rstrip()}{card}\n{text[box.body_start :]}"
     return text
