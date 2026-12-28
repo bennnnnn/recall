@@ -66,7 +66,7 @@ export function isUnfinished(input: string): boolean {
   // `3+4=` asks for its value.
   const math = plainBrackets(written).replace(/([^=<>\s])\s*=$/, "$1");
   return (
-    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) ||
+    UNFINISHED.test(math) || /\.(?:\}|$)/.test(math) || NOTHING_BEFORE.test(math) ||
     NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || NOTHING_UNDER.test(math) ||
     !bracketsClose(math) || !barsClose(math)
   );

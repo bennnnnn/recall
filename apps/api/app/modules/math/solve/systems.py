@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from sympy import Eq, S, Symbol, latex, simplify, solve, solveset
+from sympy import Eq, S, Symbol, latex, nan, simplify, solve, solveset, zoo
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
 from app.modules.math.solve.equations import _reject_high_degree
@@ -51,6 +51,15 @@ def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None
             raise SolveServiceError("No solution was found, nor proven not to be there")
 
 
+def _refuse_undefined(data: SystemOfEquationsInput, solutions: list[dict[Any, Any]]) -> None:
+    """Raise where a side as written has no value at a solution: SymPy reads ``x/x`` as 1, and
+    ``x/x + y = 1`` with ``x - y = 0`` got x = 0."""
+    sides = [side for pair in data.equations for side in pair if "/" in side or "^" in side]
+    for written in (parse_expression(side, data.variables, evaluate=False) for side in sides):
+        if any(written.subs(solution).has(nan, zoo) for solution in solutions):
+            raise SolveServiceError("A solution the equations are not defined at")
+
+
 def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     syms = [Symbol(v) for v in data.variables]
     equations = []
@@ -92,6 +101,7 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
             parts = ", ".join(f"{k} = {v}" for k, v in sol.items())
             step_lines.append(f"Infinitely many solutions (one free variable): {parts}")
     elif solutions:
+        _refuse_undefined(data, raw_solutions)
         for sol in solutions:
             parts = ", ".join(f"{k} = {v}" for k, v in sol.items())
             step_lines.append(f"Solution: {parts}")

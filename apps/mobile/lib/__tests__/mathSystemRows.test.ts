@@ -54,6 +54,8 @@ describe("equations stacked in rows", () => {
     [rows("x+y=5", ""), true],
     [rows("x+y=", "x=1"), true],
     [rows("x+y=5", "x-"), true],
+    [rows("x+y=5", "x-y=1."), true],
+    [rows("x+y=5.", "x-y=1"), true],
   ])("%s left unfinished: %s", (text, unfinished) => {
     expect(isUnfinished(text)).toBe(unfinished);
   });

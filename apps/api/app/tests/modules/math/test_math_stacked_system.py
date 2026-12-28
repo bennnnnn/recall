@@ -2,8 +2,11 @@
 
 import pytest
 
+from app.modules.math.schemas import SystemOfEquationsInput
+from app.modules.math.solve.systems import solve_system
 from app.modules.math.tools.extract import extract_math_intent, is_declined
 from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
+from app.services.solving import SolveServiceError
 
 
 def _stacked(*rows: str) -> str:
@@ -26,6 +29,16 @@ def test_a_stacked_system_is_read_as_a_system(ask, rows):
 def test_two_systems_are_not_solved_as_one(between):
     two = _stacked("{x+2y=4}", "{3x-y=5}") + between + _stacked("{a+b=2}", "{a-b=0}")
     assert is_declined(extract_math_intent(two))
+
+
+def test_a_solution_the_equations_have_no_value_at_is_refused():
+    whole = SystemOfEquationsInput(equations=[("x/2+y", "4"), ("1/x", "1/2")], variables=["x", "y"])
+    assert solve_system(whole).solutions == [{"x": "2", "y": "3"}]
+    cancelled = SystemOfEquationsInput(
+        equations=[("x/x+y", "1"), ("x-y", "0")], variables=["x", "y"]
+    )
+    with pytest.raises(SolveServiceError):
+        solve_system(cancelled)
 
 
 def test_a_function_in_pieces_is_no_system():
