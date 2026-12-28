@@ -34,10 +34,13 @@ function radicalLayout(em: number, contentWidth: number, contentHeight: number, 
 export function DraftRadical({
   color,
   index,
+  indexEmpty = false,
   children,
 }: {
   color: string;
   index?: ReactNode;
+  /** The degree is still an empty box: the sign starts past it, never under it. */
+  indexEmpty?: boolean;
   children: ReactNode;
 }) {
   const [box, setBox] = useState({ width: 14, height: 18 });
@@ -45,7 +48,7 @@ export function DraftRadical({
   const [indexWidth, setIndexWidth] = useState(0);
   const { size: em } = useContext(MathDraftSize);
   const layout = radicalLayout(em, box.width, box.height, index != null);
-  const shift = index != null ? Math.max(0, indexWidth - em * 0.55) : 0;
+  const shift = index != null ? Math.max(0, indexWidth - (indexEmpty ? 0 : em * 0.55)) : 0;
   const stroke = radicalStroke(layout);
   const bodyLeft = shift + (layout.barStart ?? 0);
   const bodyTop = em * 0.08;

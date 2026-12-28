@@ -303,6 +303,8 @@ function snapCaretOffRaw(text: string, pos: number): number {
 
 /** The `^{+}` of a one-sided limit goes with the box of the number it stood on. */
 const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
+/** The lim key's `\lim_{\to }` with neither side typed, the caret in it or just past it: one key, one delete. */
+const BARE_LIMIT = /\\lim_\{\\to \}/g;
 const LIMIT_WITH_SIDE = /\}\^\{[+-]\}\}$/;
 
 function commitBackspace(result: { text: string; selection: TextSelection }): {
@@ -334,6 +336,10 @@ export function spliceMathBackspace(
     return collapseEmptyMath(text.slice(0, start) + text.slice(end), start);
   }
   if (start === 0) return { text, selection: { start, end: start } };
+  for (const bare of text.matchAll(BARE_LIMIT)) {
+    const bareEnd = bare.index + bare[0].length;
+    if (start > bare.index && start <= bareEnd) return deleteRange(text, bare.index, bareEnd);
+  }
   // Just past a one-sided limit: into the number's box, not into its `^{+}`.
   const side = LIMIT_WITH_SIDE.exec(text.slice(0, start).replace(/\$$/, ""));
   if (side) return spliceMathBackspace(text, { start: side.index, end: side.index });

@@ -1,5 +1,7 @@
 /** Which calculator drafts are worth asking the server (whole, and more than a number), and which are not finished. */
 
+import { OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/inputHints";
+
 /** The server reads no longer one. */
 const MAX_DRAFT = 400;
 /** A box still empty (`\frac{1}{}`, `\sin()`), or an operation with nothing after it yet. */
@@ -28,14 +30,14 @@ const formula = (input: string): string | undefined => /^\s*\$([^$]+)\$\s*$/.exe
 
 /** What needs a value before it, so none may open a draft or follow another sign (`\times 3`, `4+\div 2`). */
 const JOINS = String.raw`(?:[*/=<>^]|\\(?:times|div|cdot|bmod|leq?|geq?|neq?)(?![A-Za-z]))`;
-const NOTHING_BEFORE = new RegExp(String.raw`(?:^|[(\[{+\-*/]|\\(?:times|div|cdot|pm|mp|bmod)(?![A-Za-z]))\s*${JOINS}`);
+const NOTHING_BEFORE = new RegExp(String.raw`(?:^|[(\[{+\-*/]|\\(?:times|div|cdot|pm|mp|bmod)(?![A-Za-z]))\s*${JOINS}|\{\s*\\to(?![A-Za-z])`);
 /** Signs that need something after them, at a draft's end (`x\in`) or before a box or bracket closes (`(4+)`, `2^{-}`, `x\to }`). */
 const SIGN_WORDS = String.raw`\\(?:times|div|cdot|pm|mp|bmod|to|leq?|geq?|neq?|approx|equiv|cong|sim|in|notin|subseteq|subset|cup|cap|Rightarrow|Leftrightarrow)`;
 const NOTHING_AFTER = new RegExp(String.raw`(?:[+\-*/^_,<>=:]|${SIGN_WORDS})\s*[)\]}]|(?::|${SIGN_WORDS})\s*$`);
 const BOX = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
 /** ∫, lim, ∑, ∏ or d/dx with nothing to work on. */
 const NOTHING_UNDER = new RegExp(
-  String.raw`(?:\\(?:i{1,3}nt|oint|lim|sum|prod)(?:\s*[_^]${BOX})*|` +
+  String.raw`(?:${OPERATOR_SIGN_SOURCE}(?:\s*[_^]${BOX})*|` +
     String.raw`\\frac\{(?:d|\\partial)\s*(?:\^${BOX})?\}\{(?:d|\\partial)\s*(?:[A-Za-z]|\{[A-Za-z]\})(?:\^${BOX})?\})\s*$`,
 );
 /** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
