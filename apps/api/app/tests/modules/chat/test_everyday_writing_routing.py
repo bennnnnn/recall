@@ -206,6 +206,9 @@ def test_a_proofread_is_a_writing_request_without_a_draft_fence() -> None:
         ("now in French", _EMAIL_DRAFT, "email"),
         ("in French please", _TEXT_DRAFT, "message"),
         ("ok now make it shorter", _TEXT_DRAFT, "message"),
+        ("Write the email again, more polite", _EMAIL_DRAFT, "email"),
+        ("write the text again. Make it warmer", _TEXT_DRAFT, "message"),
+        ("can you write that email again, a bit shorter please", _EMAIL_DRAFT, "email"),
     ],
 )
 def test_a_change_to_the_previous_draft_returns_that_draft_revised(

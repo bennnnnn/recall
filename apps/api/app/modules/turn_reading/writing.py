@@ -117,8 +117,11 @@ def could_continue_draft(text: str | None) -> bool:
     if kind == "prose":
         return False
     if kind in _KIND_FENCE:
-        # "Write an email to my internet provider, the wifi keeps dropping" is a new one.
-        return is_underspecified_writing_request(cleaned) and not may_say_it_after_a_stop(cleaned)
+        # "Write an email to my internet provider, the wifi keeps dropping" is a new one;
+        # "write the email again, more polite" is the draft there is.
+        return is_underspecified_writing_request(cleaned) and (
+            _DRAFT_FOLLOWUP.search(cleaned) is not None or not may_say_it_after_a_stop(cleaned)
+        )
     return _DRAFT_FOLLOWUP.search(cleaned) is not None or is_locale_draft_change(cleaned)
 
 
