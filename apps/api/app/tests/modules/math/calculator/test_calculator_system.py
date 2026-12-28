@@ -19,6 +19,8 @@ def _cases(*rows: str) -> str:
         (("x+y+z=6", "x-y=0", "z=2"), r"x = 2,\quad y = 2,\quad z = 2"),
         (("x+y=5", "x-y=1", "x=3"), r"x = 3,\quad y = 2"),
         (("x²+y²=1", "x+y=1"), r"(x, y) = (0, 1),\quad (1, 0)"),
+        (("x_{1}+y_{1}=5", "x_{1}-y_{1}=1"), r"x_{1} = 3,\quad y_{1} = 2"),
+        ((r"\alpha+y=5", r"\alpha-y=1"), r"\alpha = 3,\quad y = 2"),
         (("xy=6", "x+y=5"), r"(x, y) = (2, 3),\quad (3, 2)"),
     ],
 )
@@ -54,6 +56,8 @@ def test_a_system_without_one_answer_says_so(rows, kind):
         ("x+a=2", "x-b=1"),  # four letters, two equations
         ("x-x+y=2", "y=2"),  # x can be anything
         (r"\sin(x)=1", "y=2"),
+        (r"\frac{x}{x}+y=1", "x-y=0"),  # its x is not 0
+        (r"\frac{1}{x}x+y=1", "x-y=0"),
         ("y=x^{2}", "2y=2x^{2}"),
         ("x=1", "y=2", "z=3", "x+y=3"),
     ],

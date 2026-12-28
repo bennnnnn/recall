@@ -63,12 +63,18 @@ class Reading(NamedTuple):
     value: Any
     # Shown with + C.
     antiderivative: bool
-    # A letter stands for an unknown, whether or not it is left in the value (``x - x``).
-    has_unknown: bool
+    # The letters that stand for an unknown, left in the value or not (``x - x``).
+    unknowns: frozenset[str]
     # ``sin(30)`` was read as 30°.
     bare_degrees: bool
     # Where each ∫, ∑, ∏, lim and d/dx starts and ends among the symbols, its body included.
     operators: tuple[tuple[int, int], ...]
+    # What SymPy may have cancelled: the x of ``x/x`` is still not 0.
+    needs: tuple[Needed, ...]
+
+    @property
+    def has_unknown(self) -> bool:
+        return bool(self.unknowns)
 
 
 def read_expression(latex: str) -> Reading:
@@ -101,9 +107,10 @@ class _Reader:
         return Reading(
             value,
             bool(self.antiderivatives),
-            bool(self.unknowns),
+            frozenset(self.unknowns),
             self.bare_degrees,
             tuple(self.operators),
+            tuple(self.needs),
         )
 
     # Tokens.
