@@ -13,7 +13,7 @@
     "test": "node --experimental-strip-types --test src/lib/*.test.ts"
   },
   "dependencies": {
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "marked": "^18.4.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -22,14 +22,14 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "pnpm": {
     "overrides": {

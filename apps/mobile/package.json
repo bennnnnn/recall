@@ -58,12 +58,12 @@
     "expo-web-browser": "58.1.0",
     "i18next": "^27.2.16",
     "katex": "^0.19.1",
-    "markdown-it": "^15.0.3",
+    "markdown-it": "^15.2.1",
     "markdown-it-task-lists": "^2.1.1",
     "mathjax-full": "^3.2.2",
     "prismjs": "^1.30.0",
     "react": "19.3.0",
-    "react-i18next": "^18.0.3",
+    "react-i18next": "^18.0.5",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "3.3.0",
     "react-native-markdown-display": "^7.0.2",
@@ -99,7 +99,7 @@
     "lucide-static": "1.94.0",
     "react-native-render-html": "6.3.4",
     "reassure": "1.6.1",
-    "test-renderer": "^1.3.3",
+    "test-renderer": "^1.3.4",
     "ts-jest": "29.4.15",
     "typescript": "~6.0.3"
   },
@@ -121,7 +121,7 @@
   },
   "pnpm": {
     "overrides": {
-      "markdown-it": "15.0.3",
+      "markdown-it": "15.2.1",
       "linkify-it": "6.1.0",
       "uuid": "11.1.1",
       "brace-expansion@1": "1.1.21",
