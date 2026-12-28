@@ -32,10 +32,12 @@ _NUMBER = r"(?:\d+(?:\.\d+)?|½)"
 _TERM = rf"(?:[(√]\s*)*{_NUMBER}(?:\s*[)²³])*"
 _OP = r"(?:[-+−×*÷/·⋅]|\s[x]\s)"
 # A sum in a sentence: terms joined by operators, "=" or "≈", one number after it. Never
-# the tail of a longer number or a word ("v2 − 3", "1,500 − 20"), nor of a date ("2026-11").
+# the tail of a longer number or a word ("v2 − 3", "1,500 − 20"), nor of a date ("2026-11"),
+# nor a piece of TeX's "1{,}700 + 340 = 2{,}040", which a price's "$" before it leaves in the
+# sentence: read as 700 + 340 = 2, its right total was written over (2026-12-28).
 _SUM = re.compile(
-    rf"(?<![\w.,/^\\-])(?P<left>{_TERM}(?:\s*{_OP}\s*{_TERM})+)\s*(?P<rel>=|≈)\s*"
-    rf"(?P<right>[-−]?\d+(?:\.\d+)?)(?![\d²³]|[.,]\d|[ \u00a0\u202f]\d{{3}}(?!\d)|\s*[-+−×*÷/^(√·⋅]|\s[x]\s)"
+    rf"(?<![\w.,/^\\{{}}-])(?P<left>{_TERM}(?:\s*{_OP}\s*{_TERM})+)\s*(?P<rel>=|≈)\s*"
+    rf"(?P<right>[-−]?\d+(?:\.\d+)?)(?![\d²³]|[.,]\d|\{{|[ \u00a0\u202f]\d{{3}}(?!\d)|\s*[-+−×*÷/^(√·⋅]|\s[x]\s)"
 )
 # What a sum in a sentence may not follow: another operator or number of the same sum
 # ("−8 + 16 + 1 = 9" is not "16 + 1 = 9").
