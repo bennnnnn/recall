@@ -43,7 +43,9 @@ _CALL = re.compile(
 _LONGEST_CALL = 600
 _CLOSES = {"(": ")", "{": "}"}
 _MARKS = re.compile(r"\\[()\[\]]|\$\$")
-_NO_VALUE = re.compile(r"\*\*|\\(?:left|right|quad|qquad|displaystyle)(?![A-Za-z])|\\[,;:! ]")
+_NO_VALUE = re.compile(
+    r"(?<![\w)])\*\*|\*\*(?![\w(])|\\(?:left|right|quad|qquad|displaystyle)(?![A-Za-z])|\\[,;:! ]"
+)
 # "the GCD (greatest common divisor) of": a name explained, no list of its own.
 _GLOSS = re.compile(rf"\b({_LONG_NAMES})\s*\([A-Za-z][A-Za-z \-]*\)", re.IGNORECASE)
 # "Find 5C2 using $\frac{n!}{r!(n-r)!}$": the formula the question quotes, in letters.
@@ -59,7 +61,8 @@ _LETTER = re.compile(r"(?<![A-Za-z\\])[A-Za-z](?![A-Za-z])")
 # "the correlation of [1, 2, 3] and [2, 4, 6]": its data are two lists, wherever they stand.
 _PAIRED = re.compile(
     r"\b(?:(?:sample|population)\s+)?(?:pearson(?:'s)?\s+)?(?:correlation(?:\s+coefficient)?|covariance)\b"
-    r"|\bpearson(?:'s)?(?:\s+r)?\b",
+    r"|\bpearson(?:'s)?(?:\s+r)?\b"
+    r"|\b(?:linear\s+)?regression(?:\s+line)?\b|\bbest\s+fit\s+line\b|\bline\s+of\s+best\s+fit\b",
     re.IGNORECASE,
 )
 _BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
@@ -154,6 +157,9 @@ _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|
 _FACTORIAL = re.compile(r"[ \t]*!")
 # "5 factorial": the operation is the call.
 _CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
+# "The remainder of 17 mod 5" is 17 mod 5.
+_REMAINDER_OF = re.compile(r"\bremainder\s+of\s+\$?$", re.IGNORECASE)
+_POWERED_INVERSE = re.compile(r"inverse[^^]*\^", re.IGNORECASE)  # its power alone was read
 _CALL_NAME = re.compile(r"(?:\\operatorname\{\w+\}|\\?[A-Za-z]+)\s*[({]")
 _COMMAND = re.compile(r"\\[A-Za-z]|[\u221a-\u221c]|\d\s*[\^\u00d7\u00f7]")
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
@@ -216,11 +222,14 @@ def call_has_company(message: str) -> bool:
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
             return True
-        if _worked_value(text[start:end]):
+        if _worked_value(text[start:end]) or _POWERED_INVERSE.match(text, start, end):
             return True
         if text[end - 1] in ")}" and _FACTORIAL.match(text, end):
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
-        left += text[at:start] + _HOLE
+        before = text[at:start]
+        if "mod" in text[start:end]:
+            before = _REMAINDER_OF.sub("", before)
+        left += before + _HOLE
         at = end
     left = _HOW_MANY.sub("", left + text[at:])
     if (
