@@ -136,7 +136,7 @@ def non_geographic_nearest(text: str) -> bool:
 _IN_A_NAMED_PLACE = re.compile(r"\b[Ii][Nn]\s+[A-ZÀ-ÖØ-Þ]")
 _IN_THEIR_AREA = re.compile(
     r"\bin\s+(?:town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|neighbou?rhood"
-    r"|region|vicinity|zip\s?code|postcode|suburb|village)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
+    r"|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
     re.IGNORECASE,
 )
 

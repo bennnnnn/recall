@@ -23,7 +23,7 @@ const BEST_NEAR_WORDS = ["near", "around", "by"];
 /** "best … in" a place by its name or the user's own area (server `_IN_A_NAMED_PLACE`, `_IN_THEIR_AREA`). */
 const IN_A_NAMED_PLACE = /\b[Ii][Nn]\s+[A-ZÀ-ÖØ-Þ]/;
 const IN_THEIR_AREA =
-  /\bin\s+(?:town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|neighbou?rhood|region|vicinity|zip\s?code|postcode|suburb|village)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)/i;
+  /\bin\s+(?:town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|neighbou?rhood|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)/i;
 
 /** How far past "nearest", "best" or "distance" the server's scans look (`_GEO_PHRASE_GAP`). */
 const GEO_PHRASE_GAP = 120;
