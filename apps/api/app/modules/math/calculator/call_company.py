@@ -67,15 +67,19 @@ _GROUPED = re.compile(rf"[({{\[]\s*({_HOLE})\s*[)}}\]](?!\s*!)")
 _ONLY_CALLS = re.compile(rf"\s*(?:[A-Za-z]\w*\s*=\s*)?{_HOLE}(?:\s*,\s*{_HOLE})*\s*[=?.,:]*\s*")
 
 # What may be done to a value or to each value of a list, by name: one list for the words beside
-# a call, inside it and in a sentence after it.
+# a call, inside it and in a sentence after it. Not what only describes the data: "the negative
+# numbers -2, -4", "the areas in square metres", "the floor areas".
 _FUNCTION_OF = (
-    r"(?:arc)?(?:sine|cosine|tangent|cosecant|secant|cotangent)s?|log(?:arithm)?s?|exponentials?"
-    r"|reciprocals?|inverses?|negatives?|opposites?|negations?|complements?|factorials|roots?"
-    r"|squares?|cubes?|(?:third|fourth|fifth|n-?th)\s+powers?|absolute|modul(?:us|i)|floors?|ceilings?"
+    r"(?:arc)?(?:sine|cosine|tangent|cosecant|secant|cotangent)s?|log(?:arithm)?s|log(?:arithm)?\s+of"
+    r"|exponentials?|reciprocals?|inverses?|negatives|opposites|(?:negative|opposite)\s+of|negations?"
+    r"|complements?|factorials|roots?(?!\s+lengths?\b)|(?:third|fourth|fifth|n-?th)\s+powers?"
+    r"|(?:square|cube)s?(?!\s+(?:numbers?|units?|feet|foot|ft|inch(?:es)?|yards?|miles?|[ckm]?m"
+    r"|(?:centi|milli|kilo)?met(?:re|er)s?)\b)"
+    r"|absolute|modul(?:us|i)|(?:floor|ceiling)s?\s+of"
 )
 _CHANGES = (
     r"plus|minus|twice|thrice|double[ds]?|triple[ds]?|quadruple[ds]?|treble[ds]?|halve[ds]?|squared|cubed"
-    r"|multipl(?:y|ied)|divided?|increased|decreased|reduced|scaled|added|subtracted|deducted|raised"
+    r"|multipl(?:y|ied)|divided?|increased|decreased|reduced|scaled|added|subtracted|deducted|raised\s+(?:to|by)"
 )
 # Arithmetic in words beside the call ("Double the …", "… squared"). "Lap times" and "half
 # marathon" are no arithmetic: those two words must act on something.
@@ -89,6 +93,16 @@ _ARITHMETIC = re.compile(
     rf"|\btimes\s+(?:the\s+)?(?:\w+\s+)?[\d({{$\\{_HOLE}]",
     re.IGNORECASE,
 )
+# A later sentence that works on the answer: "Use the result + 1".
+_THE_ANSWER = re.compile(rf"\b(?:it|its|result|answer|value|{_LONG_NAMES})\b", re.IGNORECASE)
+_WORKED_ON = re.compile(
+    rf"\b(?:{_CHANGES}|{_FUNCTION_OF}|percent(?:age)?\s+of|(?:more|less)\s+than\s+(?:it|this|that|the)"
+    r"|(?:difference|product|ratio|quotient|sum)\b[^\n]{0,60}?\d)",
+    re.IGNORECASE,
+)
+_SIGNED_NUMBER = re.compile(r"(?:[+*/^\u00d7\u00f7\u2212]|-(?=\s))\s*\d|\d\s*[*\u00d7]")
+# "5 (gcd(4,6))": a factor, not the question's number.
+_FACTOR = re.compile(rf"\d[ \t]*[({{\[]\s*{_HOLE}")
 # "Explain why we divide by the number of values" asks for words, not for a step.
 _EXPLAIN = re.compile(
     rf"\b(?:explain(?:ing)?|show(?:ing)?|describe|say|tell)\s+(?:me\s+)?(?:why|how|what|when)\b"
@@ -103,10 +117,18 @@ _THEN = re.compile(
     rf"|\b(?:twice|thrice|half|{_FUNCTION_OF})\s+(?:of\s+)?(?:it|this|that|the\s+(?:result|answer|value))\b",
     re.IGNORECASE,
 )
-# Inside a call only what changes its data counts: "the mean of the squares of 2, 4", not
-# "the mean of the lap times 61, 63" or "of the half marathon results".
+# Inside a call an operation works on the data ("the squares of 2, 4", "the roots of the numbers
+# 4, 9", "twice 2, 4", "the squared values 2, 4"); a description does not ("the reduced prices 20,
+# 30", "the roots of the plants 20, 30").
 _CHANGED_DATA = re.compile(
-    rf"\b(?:{_CHANGES}|half\s+of|(?:square|cube)\s+roots?|{_FUNCTION_OF})\b", re.IGNORECASE
+    rf"\b(?:{_FUNCTION_OF}|double|triple|half|(?:square|cube)\s+roots?|(?:squared|cubed|absolute|doubled"
+    r"|halved|tripled)\s+(?:values?|numbers?))(?:\s*\([^()\n]{0,40}\))?(?<!\bof)\s+(?:of|values\s+of|numbers\s+of)"
+    r"(?:\s+(?:the|these|all|following|given|first|data|set|list|numbers?|values?|integers?))*+\s*:?\s*[-+(\[{$]*\d"
+    r"|\b(?:squared|cubed|absolute|doubled|halved|tripled)\s+(?:values?|numbers?|data)\b"
+    r"|\b(?:plus|minus|twice|thrice|half\s+of|(?:multiplied|divided|increased|decreased|reduced|scaled)\s+by"
+    r"|added\s+to|subtracted\s+from|raised\s+(?:to|by))\b"
+    r"|\b(?:double|triple|half)\s+[-+]?\d",
+    re.IGNORECASE,
 )
 # With no call to take out ("How many ways can …"): the count itself is worked on.
 _COUNT_CHANGED = re.compile(
@@ -164,7 +186,7 @@ def without_quoted_formula(message: str) -> str:
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
     message = without_quoted_formula(message)
-    if any(_CHANGED_DATA.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
+    if any(_ARITHMETIC.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
         return True  # "the mean (of the squared values) of"
     message = _GLOSS.sub(r"\1", message)
     if _OF_ANOTHER.search(message):
@@ -185,6 +207,8 @@ def call_has_company(message: str) -> bool:
         left += text[at:start] + _HOLE
         at = end
     left = _EXPLAIN.sub("", left + text[at:])
+    if _FACTOR.search(left):
+        return True
     left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _LABEL.sub("", _GROUPED.sub(r"\1", left))))
     if any(
         _HOLE in formula and _ONLY_CALLS.fullmatch(formula) is None
@@ -194,9 +218,15 @@ def call_has_company(message: str) -> bool:
     return any(
         _VALUE_OR_SIGN.search(sentence) or _ARITHMETIC.search(sentence)
         if _HOLE in sentence
-        else _THEN.search(sentence)
+        else _THEN.search(sentence) or _works_on_the_answer(sentence)
         for sentence in _SENTENCE.split(left)
     )
+
+
+def _works_on_the_answer(sentence: str) -> bool:
+    if _THE_ANSWER.search(sentence) is None:
+        return False
+    return bool(_SIGNED_NUMBER.search(sentence) or _WORKED_ON.search(sentence))
 
 
 def _calls(text: str) -> list[tuple[int, int]]:
