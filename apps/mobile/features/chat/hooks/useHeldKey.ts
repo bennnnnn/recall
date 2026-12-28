@@ -42,7 +42,8 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
     onHold: (choices, row, col) => {
       keepTouchFromDrawer(); // a left-edge key's slide is no edge swipe
       hapticSelection();
-      padRef.current?.measureInWindow((x, y) => { pad.current = { x, y }; });
+      // The touch's own coordinates: in Android's window ones the pad sits a status bar higher.
+      padRef.current?.measure((_x, _y, _width, _height, x, y) => { pad.current = { x, y }; });
       const frame = choicesFrame({ row, col, count: choices.length, keyHeight, padWidth: padWidth.current });
       setHeld({ frame, choices, picked: null });
     },
