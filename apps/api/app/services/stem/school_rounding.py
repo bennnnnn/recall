@@ -161,8 +161,9 @@ _ROUNDING = re.compile(
     rf"|(?P<places>decimal{_H}+places?|d(?:{_STOP})?{_H}?p\.?))"
     rf"|the{_H}+nearest{_H}+(?P<nearest>whole{_H}+number|whole|integer|tenth|hundredth"
     rf"|thousandth|degrees?|kelvins?|percent(?:age{_H}+point)?|per{_H}+cent|unit"
-    # Any other word is the unit's own name ("pound", "metre", "student").
-    r"|(?P<named>[a-z]+)))"
+    # Any other word is the unit's own name ("pound", "metre", "student"), never the first
+    # of a longer unit: "cm²" is no centimetre, "m/s" no metre.
+    rf"|(?P<named>[a-z]+)(?!{_H}*[\^/²³⁻]|{_H}+(?:per|squared|cubed)\b)))"
     r"(?![a-z])",
     re.I,
 )

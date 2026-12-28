@@ -38,3 +38,9 @@ def test_a_nearest_unit_rounds_the_values_in_it(question: str, card: str, shown:
 def test_figures_asked_of_the_answer_still_win_over_a_nearest_unit() -> None:
     text = "How far is it to the nearest metre mark? Give your answer to 3 significant figures."
     assert asked_rounding(text)[:2] == (3, -1)
+
+
+@pytest.mark.parametrize("unit", ["cm²", "cm^2", "m/s", "metre per second", "cm squared"])
+def test_the_first_word_of_a_longer_unit_is_no_unit_asked(unit: str) -> None:
+    question = f"Find its circumference and the other value to the nearest {unit}."
+    assert asked_rounding(question) == (0, -1, None)
