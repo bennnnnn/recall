@@ -39,11 +39,8 @@ from app.modules.math.solve.step_rules import (
     substitution_check,
     with_powers_evaluated,
 )
-from app.modules.math.solve.traces import (
-    compound_inequality_trace,
-    inequality_trace,
-    system_trace,
-)
+from app.modules.math.solve.system_traces import system_trace
+from app.modules.math.solve.traces import compound_inequality_trace, inequality_trace
 from app.modules.math.tools.answer_text import (
     _format_equation_answer,
     _format_system_answer,

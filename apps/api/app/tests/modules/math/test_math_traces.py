@@ -9,15 +9,17 @@ from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.core.config import Settings
 from app.modules.math import tools as mt
-from app.modules.math.solve.traces import (
+from app.modules.math.solve.system_traces import (
     _elimination_steps,
     _linear_rows,
+    system_key_steps,
+    system_trace,
+)
+from app.modules.math.solve.traces import (
     compound_inequality_key_steps,
     compound_inequality_trace,
     inequality_key_steps,
     inequality_trace,
-    system_key_steps,
-    system_trace,
 )
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.extract import extract_math_intent
