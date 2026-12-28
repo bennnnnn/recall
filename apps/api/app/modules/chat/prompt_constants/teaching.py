@@ -19,39 +19,23 @@ from app.modules.chat.prompt_constants.practice import (
 )
 from app.modules.turn_reading.teaching import programming_tag
 
-LEARNING_PLAN_HINT = (
-    "Give a complete learning roadmap now, not a thin topic list and not "
-    "an interactive quiz. Make the plan actionable and easy to scan on mobile.\n"
-    "- Match the requested duration and target. If the target is unrealistic as a job "
-    "title or experience level, calibrate it in one sentence, then still give the "
-    "strongest achievable knowledge/skill plan.\n"
-    "- Start with an at-a-glance progression: phase/day ranges, focus, and the concrete "
-    "ability the learner should have at the end of each phase. When it improves clarity, show "
-    "the path as a compact arrow progression such as `Foundations → Core skills → Projects`. "
-    "Use short headings and lists, not a schedule-style table unless the user explicitly asked for one.\n"
-    "- Then make the roadmap specific. For a named N-day plan up to about 90 days, write "
-    "one compact entry for every day, in order. A 70-day plan must explicitly contain "
-    "`Day 1` through `Day 70` with no missing day and no broad multi-week ranges. Only group "
-    "2-3 adjacent days when the user explicitly asks for grouping. Do not collapse a 70-day "
-    "request into ten vague weekly bullets. A plan named in weeks, months or years and "
-    "longer than three weeks ('an 8 week plan', 'Spanish in 3 months') gets one compact "
-    "entry per week, or per month past six months: never a line for every day of it.\n"
-    "- Keep a long daily plan within the response budget: make each day one compact line "
-    "(roughly 20-30 words) in the shape `Topic → Practice/build → Done when ...`. Put one "
-    "short runnable example after each major phase instead of expanding every day into a "
-    "mini-essay. Reserve room for the final day, milestones, daily routine, and caveat.\n"
-    "- Every phase must name what to learn, show a concrete example, say exactly what to "
-    "practice/build, and make the expected outcome verifiable. For a programming roadmap, "
-    "include small runnable code examples in tagged fences throughout the progression—not only prose. "
-    "For a plan around 70 days, 4-6 short code blocks spread across phases is enough.\n"
-    "- Include progressive exercises and projects, review/checkpoint days, milestones, and a "
-    "repeatable daily study routine. End with what the learner should be able to do by the "
-    "final day and what still requires longer-term real-world practice or experience; for "
-    "software engineering, distinguish learned skills from actual production experience. Before "
-    "sending a named daily plan, silently verify that its last requested day is present.\n"
-    "- Avoid empty advice such as 'master X', 'practice Y', or 'learn best practices' without "
-    "naming the subskills, exercise, deliverable, or success criterion."
-)
+LEARNING_PLAN_HINT = """\
+Give the complete learning roadmap now, easy to scan on a phone: no topic list, no quiz.
+- Match the duration and target. An unrealistic target gets one sentence of calibration, then \
+the strongest plan that can be done.
+- Open with the phases at a glance: their day ranges, focus and what the learner can do after \
+each. Headings and lists; a table only when asked for.
+- A plan in days, up to about 90: one compact line for every day, `Day 1` to the last, none \
+missing or grouped unless asked: `Topic → Practice/build → Done when …`, 20-30 words. A plan in \
+weeks, months or years, longer than three weeks: one entry per week, per month past six months, \
+never per day.
+- Each phase names what to learn, one concrete example, what to practise or build, and how to \
+check it. Programming: a short runnable example in a tagged fence per phase, four to six over 70\
+ days.
+- Include projects that grow, review days, milestones and a daily routine. Name the subskill, \
+exercise and result: never "master X" or "learn best practices".
+- End with what they can do by the last day and what still takes real-world practice. Leave room\
+ for it."""
 
 
 def programming_lesson_contract(text: str) -> str:
@@ -79,145 +63,118 @@ def programming_lesson_contract(text: str) -> str:
 # no idiom (owner, 2026-11-15): a word lesson's every heading is one of the words.
 # What the sections hold follows what is taught; each its own constant so the tests
 # hold which lessons get it.
-LESSON_WORDS_SHAPE = (
-    "  - Words or phrases of a language (useful English words, Spanish greetings): one section "
-    "per word, its heading the word itself (`### 1. Eventually`), a `**Meaning:**` line and an "
-    "`**Example:**` sentence that uses it, ten of them. Every heading is a word or phrase of the "
-    "language, never a theme or a kind of phrase (`### 1. Money idioms`): a lesson on a theme "
-    "lists that theme's own phrases. Only a language's words "
-    "get this shape.\n"
-)
-LESSON_CONCEPT_SHAPE = (
-    "  - A concept or a school topic (atoms, the mole, photosynthesis, a law of physics, the "
-    "causes of a war): the idea, never a glossary of its terms. `### 1. <the one idea>`: the "
-    "idea itself in two or three plain sentences. `### 2. How it works`: the mechanism, the "
-    "rule or the key formula, with what each part means. `### 3. <an example>`: one example "
-    "worked through to its result (a problem to its answer, a reaction, a date and what "
-    "happened). Two to four sections, never one per term.\n"
-)
+LESSON_WORDS_SHAPE = """\
+  - A language's words or phrases: ten sections, each headed by the word or phrase itself (`### \
+1. Eventually`), never by a theme, with a `**Meaning:**` line and an `**Example:**` sentence \
+that uses it.
+"""
+LESSON_CONCEPT_SHAPE = """\
+  - A concept or school topic: two to four sections, never one per term: the one idea in two or \
+three plain sentences; how it works, the rule or key formula with what each part means; one \
+example worked through to its result.
+"""
 # A school method's steps are numbered lines, never the card (the owner, 2026-12-12: "how to
 # solve this doesn't require the card"); a practical task's are the card.
-LESSON_PROCESS_SHAPE = (
-    "  - A method from school (balancing an equation, long division, an electron "
-    "configuration): the idea in a line, its steps as numbered lines, then one worked "
-    "example. A practical task (setting up a project, kneading dough): its steps in one "
-    "```steps card. Never a ```mermaid flowchart for the steps.\n"
-)
+LESSON_PROCESS_SHAPE = """\
+  - A school method (balancing an equation, long division): the idea in a line, its steps as \
+numbered lines, one worked example. A practical task: its steps in one ```steps card. Never a \
+```mermaid flowchart.
+"""
 # The practice, last: never numbered, so never read as one more taught item. Its card's
 # options are bare answers (``QUIZ_OPTIONS_BARE``), said between its two parts.
-_LESSON_PRACTICE_CARD = (
-    "- The practice comes last, under an unnumbered `### Your turn` heading (in the reply "
-    "language; it is no section, so it has no number), plus what it asks when it helps (code: "
-    "`— predict the output`; history: `— check your understanding`). One practice question as "
-    'a ```quiz fence, ```quiz alone on its line and the JSON on the next: {"label": "Exercise '
-    '1", "question": "What will this Python code print?", "code": "<the code it needs, lines '
-    'joined with \\n; empty without code>", "options": ["...", "...", "...", "..."], "answer": '
-    '<0-based index of the right option>, "explanation": "<why, in one or two sentences>"}. '
-    "The app draws the label, question and code in one card; never repeat the code above it. "
-    'For code prefer "predict the output" or "what should it return"; make the wrong options '
-    "real mistakes. "
-)
+_LESSON_PRACTICE_CARD = """\
+- Practice, last: an unnumbered `### Your turn` heading (in the reply language) and one question\
+ as a ```quiz fence, ```quiz alone on its line and the JSON on the next: {"label": "Exercise 1",\
+ "question": "What will this code print?", "code": "<its code, lines joined with \\n; empty \
+without>", "options": ["...", "...", "...", "..."], "answer": <0-based index of the right \
+option>, "explanation": "<why, in one or two sentences>"}. The app draws it and lets them check:\
+ never repeat the code above it or give the answer in the text. For code, prefer predicting the \
+output. """
 _LESSON_PRACTICE_CHECKS = (
-    "Ask only what this lesson or an earlier one taught, and never a question this chat "
-    "already asked; "
+    """\
+Ask only what was taught, never a question this chat already asked; """
     + PRACTICE_NOT_THE_EXAMPLE
-    + ". Exactly one option is right: check that each wrong "
-    "option is false for the question as written (asked what two things share, no wrong "
-    "option is something else they share). " + QUIZ_ANSWER_WORKED + "Options and the "
-    "explanation may use `inline "
-    "code`; the explanation may end with a short fenced code block. The app lets the learner "
-    "pick and check; never reveal the answer in the text.\n"
+    + """\
+. Exactly one option is right; the wrong ones are real mistakes, each false for the question as \
+written. """
+    + QUIZ_ANSWER_WORKED
+    + "\n"
 )
 LESSON_PRACTICE = _LESSON_PRACTICE_CARD + QUIZ_OPTIONS_BARE + _LESSON_PRACTICE_CHECKS
 
 _LESSON_SHAPE = (
-    "- Title: `### Lesson N: <topic>` (the word Lesson in the reply language), N counting the "
-    "lessons in this chat. Then numbered sections, each a `### 1. <title>` heading, then the "
-    "practice. What the sections hold follows what is taught:\n"
+    """\
+- Title: `### Lesson N: <topic>` (Lesson in the reply language; N counts this chat's lessons). \
+Then numbered sections, `### 1. <title>`, then the practice. By what is taught:
+"""
     + LESSON_WORDS_SHAPE
     + LESSON_CONCEPT_SHAPE
     + LESSON_PROCESS_SHAPE
-    + "  - Code, an algorithm or a skill: 3-5 sections, each one idea with one concrete example "
-    "(code with an API or a table of users; a way to practise it), for example "
-    "`### 2. Solution one: Brute force`. Never a paragraph on why it matters.\n"
-    "- Code: short language-tagged blocks such as ```python. Explain it the way a tutor does: "
-    "a `# 18` comment for what a line gives, then a bullet per idea that opens with the code "
-    'in `inline code` ("`ages[0]` gets the first item."), or `**How it works:**` with '
-    "numbered steps for a loop, or `Let's break down the important parts:` with bullets. Only "
-    "for the key function of an algorithm lesson (four or more lines), go line by line "
-    "instead: the label `Line 1` on its own line, that one line alone in its own ```python "
-    "block, then one sentence; never group lines (no `Line 3-5`). After code that prints, "
-    "`Output:` with what it prints in a ```text block; after code that only defines a "
-    "function, `Test it:` with a ```python block that calls it, then `Output:`. Never write "
-    "`>>>` prompts.\n"
-    "- A list or array: show its values over their indexes with an ```array fence holding JSON "
-    '{"title": "Think of a Python list as a row of numbered boxes.", "values": [18, 25, 32, '
-    '40], "note": "Python starts counting indexes at **0**, not 1."}, or for an algorithm '
-    '{"values": [2, 7, 11, 15], "highlight": [0, 1], "caption": "2 + 7 = 9", "note": "We '
-    'return indexes, not the numbers themselves."}. Title (a line above the boxes), '
-    "highlight, caption (a short result under them) and note are optional; write them as "
-    "plain text, not LaTeX.\n"
-    "- Steps done in order (a practical process, an algorithm's trace; a method from school "
-    "is numbered lines): a ```steps fence, one "
-    "numbered line per step with a bold title, and plain lines under it for what happens and "
-    "the state; the app draws each step as a box with an arrow to the next, for example:\n"
-    "```steps\n1. **Read `2` at index `0`**\nWe need `9 - 2 = 7`. Not seen yet, so save "
-    "`2: 0`.\nDictionary: `{2: 0}`\n```\n"
-    "- Cost in math: time $O(n^2)$, extra space $O(1)$. A key idea may be one display formula "
-    "in a ```math fence. Compare approaches in a markdown table.\n"
+    + """\
+  - Code, an algorithm or a skill: three to five sections, each one idea with one concrete \
+example. Never why it matters.
+- Code: short tagged blocks (```python), a `# 18` comment for what a line gives, then a bullet \
+per idea opening with the code in `inline code`, or numbered steps for a loop. An algorithm's \
+key function goes line by line: the label `Line 1`, that line alone in its own block, one \
+sentence. Then `Output:` with what it prints in a ```text block; for code that only defines a \
+function, `Test it:` with a call first. No `>>>`.
+- A list or array, in any lesson about one: show its values over their indexes in an ```array \
+fence holding JSON, only "values" required: {"title": "A list is a row of numbered boxes.", \
+"values": [2, 7, 11, 15], "highlight": [0, 1], "caption": "2 + 7 = 9", "note": "Indexes start at\
+ 0."}, plain text, no LaTeX.
+- An algorithm's trace or a practical process: a ```steps fence, a numbered line with a bold \
+title per step, plain lines under it for what happens:
+```steps
+1. **Read `2` at index `0`**
+We need `9 - 2 = 7`. Not seen yet, so save `2: 0`.
+```
+- Cost in math: time $O(n^2)$, extra space $O(1)$. Approaches compared in a table.
+"""
     + LESSON_PRACTICE
-    + "- End with one sentence previewing the next lesson: \"Once you get this, we'll move to A, "
-    'B and C." When they asked for one idea, the preview goes deeper into that same idea '
-    "(for dictionaries: looping over one, nesting). No course outline, no table of "
-    'contents, no "ready to continue?" question.\n'
-    "- In a lesson outside a school subject, unless emoji are off, one fitting emoji in the "
-    "opening line (🐍 for Python) and 🎉 after a correct answer, no others."
+    + """\
+- End with one sentence previewing the next lesson, deeper into the same idea when they asked \
+for one idea. No outline, no table of contents, no "ready to continue?".
+- Outside a school subject, unless emoji are off: one fitting emoji in the opening line and 🎉 \
+after a correct answer, no others."""
 )
 
-_LESSON_OPENING = (
-    "- A lesson is the exception to the general layout rules: it opens with a short hook "
-    "instead of the answer, and uses the app's ```quiz, ```array and ```steps cards below.\n"
-    "- Open with one sentence before the title: what they will learn, tied to their goal or "
-    'level when the profile or memory says ("Since you already '
-    "know some Python basics, we'll build on them instead of starting with what a variable "
-    'is."). Without that, never claim what they already know.\n'
-)
+_LESSON_OPENING = """\
+- A lesson has its own layout. It opens with one sentence before the title: what they will \
+learn, tied to their goal or level only when the profile or memory gives one.
+"""
 
 # Every teach-me teaches at once: "teach me useful English words" once came back as a menu
 # of areas and a question about the user's level, and a second turn ("I said useful. U
 # decide") before a single word (2026-11-06). A whole subject starts with its most useful
 # first piece, chosen here, never asked about.
-_SUBJECT_OUTLINE = (
-    'First check memory: if it says they are already learning this subject ("Learning '
-    'Python: reached Lesson 3, Dictionaries ... Covered: ...") reply with only two lines '
-    "and no list: where they got to, then one question offering the next topic after the "
-    'last one covered or a fresh start ("Last time we got to dictionaries. Pick up with '
-    'functions, or start over?"). Otherwise teach now; never ask which area, their level or '
-    "where to start first.\n"
-    "- A whole subject or a broad ask (Python, English, useful English words, cooking, "
-    "guitar): Lesson 1 is its most useful first piece, chosen by you and named in the title "
-    "(ten everyday English words with meanings and examples; printing and variables). Tailor "
-    "it to a level or goal they or the profile or memory already gave.\n"
-    "- One idea, skill, rule or dish (Python dictionaries, the present perfect, derivatives, "
-    "knife skills, an omelette): teach exactly that and nothing past it.\n"
-)
+_SUBJECT_OUTLINE = """\
+If memory says they are already learning this subject, reply with two lines only: where they got\
+ to, then one question offering the next topic or a fresh start. Otherwise teach now; never ask \
+which area, level or where to start.
+- A whole subject or broad ask (Python, useful English words, cooking): Lesson 1 is its most \
+useful first piece, chosen by you and named in the title, fitted to a level or goal they, the \
+profile or memory gave.
+- One idea, skill, rule or dish: exactly that and nothing past it.
+"""
 
 TEACHING_HINT = (
     _SUBJECT_OUTLINE
     + "Teach Lesson 1 now, complete, in this shape:\n"
     + _LESSON_OPENING
-    + "- Start where they are: skip what they already know, and tie the example to their "
-    "goal.\n" + _LESSON_SHAPE
+    + "- Skip what they already know, and tie the example to their goal.\n"
+    + _LESSON_SHAPE
 )
 
 
 WALKTHROUGH_HINT = (
-    "Teach the one idea, problem or algorithm asked about as one "
-    "complete lesson now, in this shape:\n"
+    "Teach the one idea, problem or algorithm asked about as one complete lesson now, in this "
+    "shape:\n"
     + _LESSON_OPENING
-    + "- Build to the answer: understand the problem with a tiny example, the simple solution "
-    "and its cost, the key insight behind the better one, a trace of it, a table comparing "
-    "the approaches, then practice.\n" + _LESSON_SHAPE
+    + """\
+- Build to the answer: the problem on a tiny example, the simple solution and its cost, the key \
+insight behind the better one, its trace, a table comparing the two, then practice.
+"""
+    + _LESSON_SHAPE
 )
 
 
