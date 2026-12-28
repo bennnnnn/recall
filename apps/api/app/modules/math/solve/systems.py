@@ -8,7 +8,7 @@ from typing import Any, Literal
 from sympy import Eq, Pow, S, Symbol, latex, nan, simplify, solve, solveset, zoo
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
-from app.modules.math.solve.equations import _reject_high_degree
+from app.modules.math.solve.equations import _known_realness, _reject_high_degree
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.solved_functions import reject_unsolved_functions
@@ -75,6 +75,12 @@ def _refuse_undefined(data: SystemOfEquationsInput, solutions: list[dict[Any, An
             raise SolveServiceError("A solution the equations are not defined at")
 
 
+def _is_complex(solution: dict[Any, Any]) -> bool:
+    return any(
+        not value.free_symbols and _known_realness(value) is False for value in solution.values()
+    )
+
+
 def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     syms = [Symbol(v) for v in data.variables]
     equations = []
@@ -94,6 +100,11 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
     except Exception as exc:
         raise SolveServiceError("Could not solve system of equations") from exc
 
+    # School algebra is over the reals, as for one equation (``x^3 = 8`` is x = 2): a curve and
+    # a line that never meet have no real solution, not two complex ones.
+    real = [sol for sol in raw_solutions if not _is_complex(sol)]
+    none_real = bool(raw_solutions) and not real
+    raw_solutions = real
     solutions: list[dict[str, str]] = [
         {str(sym): latex(val) for sym, val in sol.items()} for sol in raw_solutions
     ]
@@ -109,8 +120,11 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
         for sol in raw_solutions
     )
 
-    solution_kind: Literal["finite", "none", "infinite"] = "finite"
-    if is_parametrized:
+    solution_kind: Literal["finite", "none", "none_real", "infinite"] = "finite"
+    if none_real:
+        solution_kind = "none_real"
+        step_lines.append("No real solution.")
+    elif is_parametrized:
         if any(base.free_symbols for _, under in _written_sides(data) for base in under):
             raise SolveServiceError("A letter it divides by may be 0 somewhere along the solutions")
         solution_kind = "infinite"

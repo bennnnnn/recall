@@ -224,7 +224,7 @@ class MathSystemSolveResult(BaseModel):
     # several (e.g. two intersection points).
     solutions: list[dict[str, str]] = Field(default_factory=list)
     steps: list[str] = Field(default_factory=list)
-    solution_kind: Literal["finite", "none", "infinite"] = "finite"
+    solution_kind: Literal["finite", "none", "none_real", "infinite"] = "finite"
 
 
 class NewtonMethodInput(BaseModel):

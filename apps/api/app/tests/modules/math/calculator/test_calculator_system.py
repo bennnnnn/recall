@@ -26,9 +26,12 @@ def _cases(*rows: str) -> str:
     ],
 )
 def test_a_system_is_solved(rows, expected):
-    answer = calculate(_cases(*rows))
-    assert answer is not None
-    assert (answer.kind, answer.latex) == ("value", expected)
+    draft = _cases(*rows)
+    # A closing = asks for the value, as a calculator's = key does.
+    for asked in (draft, draft + "=", draft[:-1] + "=$", draft[:-1] + r"=\ $"):
+        answer = calculate(asked)
+        assert answer is not None
+        assert (answer.kind, answer.latex) == ("value", expected)
 
 
 @pytest.mark.parametrize(

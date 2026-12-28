@@ -77,4 +77,4 @@ def _format_system_answer(
         return "; ".join(sets)
     if solution_kind == "infinite":
         return r"\text{infinitely many solutions}"
-    return r"\text{no solution}"
+    return r"\text{no real solution}" if solution_kind == "none_real" else r"\text{no solution}"

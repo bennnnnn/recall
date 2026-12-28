@@ -27,6 +27,28 @@ def test_a_stacked_system_is_read_as_a_system(ask, rows):
     assert len(intent.system_equations) == len(rows)
 
 
+@pytest.mark.parametrize("after", [" x=? y=?", " x and y", " y", " find x and y", ".", "\nthanks"])
+def test_words_after_a_system_are_no_part_of_its_last_row(after):
+    intent = extract_math_intent(_stacked("{x+y=5}", "{x-y=1}") + after)
+    if intent is not None and not is_declined(intent):
+        assert intent.system_equations == [("x+y", "5"), ("x-y", "1")]
+
+
+@pytest.mark.parametrize(
+    ("pairs", "kind", "count"),
+    [
+        ([("y", "x^2+1"), ("y", "0")], "none_real", 0),
+        ([("x^2+y^2", "1"), ("x+y", "5")], "none_real", 0),
+        ([("y", "x^3-1"), ("y", "0")], "finite", 1),
+        ([("x^2+y^2", "5"), ("x+y", "3")], "finite", 2),
+        ([("x+y", "5"), ("x+y", "6")], "none", 0),
+    ],
+)
+def test_a_system_is_solved_over_the_reals(pairs, kind, count):
+    found = solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"]))
+    assert (found.solution_kind, len(found.solutions)) == (kind, count)
+
+
 @pytest.mark.parametrize("between", ["\n", " ", " and ", ", "])
 def test_two_systems_are_not_solved_as_one(between):
     two = _stacked("{x+2y=4}", "{3x-y=5}") + between + _stacked("{a+b=2}", "{a-b=0}")

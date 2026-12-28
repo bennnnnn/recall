@@ -175,8 +175,12 @@ def _in_a_line(match: re.Match[str]) -> str:
         return " and ".join(f"${_boxed(row)}$" for row in rows)
     # "find x and y" or "(2)" just before them ran into the first row: ``y x+y = 5``.
     before = match.string[: match.start()].rstrip()
-    return (": " if before and before[-1] not in ":,;" else "") + ", ".join(
-        f"${_boxed(row)}$" for row in rows
+    # "x=? y=?" just after them ran into the last one: ``x-y = 1 x``.
+    after = match.string[match.end() :].lstrip()
+    return (
+        (": " if before and before[-1] not in ":,;" else "")
+        + ", ".join(f"${_boxed(row)}$" for row in rows)
+        + (". " if after and after[0] not in ".,;:?!" else "")
     )
 
 
