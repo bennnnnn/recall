@@ -557,21 +557,27 @@ def _elimination_steps(
 
 
 def system_check_latex(
-    pairs: list[tuple[Any, Any]], variables: list[str], solution: dict[Any, Any]
+    pairs: list[tuple[Any, Any]],
+    variables: list[str],
+    solution: dict[Any, Any],
+    typed: list[tuple[Any, Any]] | None = None,
 ) -> str | None:
-    """``2(3) + 3(2) = 12 and (3) - (2) = 1``: each original equation at the solution."""
+    """``2(3) + 3(2) = 12 and (3) - (2) = 1``: each original equation at the solution.
+
+    ``typed`` is the equations in the decimals they were written in, when ``pairs`` holds them as
+    exact fractions: the check is proven on those and shown on these, at the card's values."""
     shown: list[str] = []
-    for lhs, rhs in pairs:
+    for (lhs, rhs), (left, right) in zip(pairs, typed or pairs, strict=True):
         values: dict[Any, Any] = {}
         for name in variables:
             var = _symbol((lhs, rhs), name)
             if var in lhs.free_symbols or var in rhs.free_symbols:
                 if var not in solution:
                     return None
-                values[var] = solution[var]
+                values[var] = in_decimals(solution[var]) if typed else solution[var]
         if not _holds(lhs, rhs, solution):
             return None
-        shown.append(f"{_placeholder_tex(lhs, values)} = {_placeholder_tex(rhs, values)}")
+        shown.append(f"{_placeholder_tex(left, values)} = {_placeholder_tex(right, values)}")
     return r" \text{ and } ".join(shown)
 
 
@@ -635,8 +641,7 @@ def system_trace(
         exact = [
             (nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs
         ]
-        steps, _, check = _system_trace(exact, variables)
-        given = r", \quad ".join(equation_tex(lhs, rhs) for lhs, rhs in pairs) if steps else None
+        steps, given, check = _system_trace(exact, variables, typed=pairs)
         traced = [_to_the_cards_form(step) for step in steps], given, check
     return _without_point_zero(traced)
 
@@ -683,7 +688,11 @@ def _without_point_zero(traced: _SystemTrace) -> _SystemTrace:
     return whole, given, _POINT_ZERO.sub("", check) if check else check
 
 
-def _system_trace(pairs: list[tuple[Any, Any]], variables: list[str]) -> _SystemTrace:
+def _system_trace(
+    pairs: list[tuple[Any, Any]],
+    variables: list[str],
+    typed: list[tuple[Any, Any]] | None = None,
+) -> _SystemTrace:
     steps = system_key_steps(pairs, variables)
     if not steps:
         return [], None, None
@@ -693,5 +702,5 @@ def _system_trace(pairs: list[tuple[Any, Any]], variables: list[str]) -> _System
         solution = solve([Eq(lhs, rhs) for lhs, rhs in pairs], symbols, dict=True)[0]
     if declined:
         return [], None, None
-    given = r", \quad ".join(equation_tex(lhs, rhs) for lhs, rhs in pairs)
-    return steps, given, system_check_latex(pairs, variables, solution)
+    given = r", \quad ".join(equation_tex(lhs, rhs) for lhs, rhs in typed or pairs)
+    return steps, given, system_check_latex(pairs, variables, solution, typed)

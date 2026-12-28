@@ -275,6 +275,31 @@ def test_the_working_ends_on_the_cards_numbers(rows, answer, last):
     assert ".0" not in (block.check_latex or "").replace(".05", "")
 
 
+@pytest.mark.parametrize(
+    ("rows", "check"),
+    [
+        (
+            ("{0.2x+0.3y=1.3}", "{x-y=0.5}"),
+            r"0.2 \left(2.9\right) + 0.3 \left(2.4\right) = 1.3"
+            r" \text{ and } \left(2.9\right) - \left(2.4\right) = 0.5",
+        ),
+        (
+            ("{1.5x+2y=8}", "{x-y=0}"),
+            r"1.5 \left(\frac{16}{7}\right) + 2 \left(\frac{16}{7}\right) = 8"
+            r" \text{ and } \left(\frac{16}{7}\right) - \left(\frac{16}{7}\right) = 0",
+        ),
+    ],
+)
+def test_the_check_is_the_typed_equations_at_the_cards_numbers(rows, check):
+    from app.core.config import Settings
+    from app.modules.math.tools.block import verified_block
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is not None
+    block = verified_block(intent, Settings())
+    assert block is not None and block.check_latex == check
+
+
 @pytest.mark.parametrize("rows", [("{x:y=2:3}", "{x+y=5}"), ("{x+y=5}", "{x:y=2:3}")])
 def test_a_row_read_in_part_is_not_solved(rows):
     from app.modules.math.schemas.intent import is_declined
