@@ -95,10 +95,8 @@ def test_day_plan_style_hints_include_snapshot_and_override_format_contract_call
     assert DAY_PLANNING_ANSWER_HINT in parts
     joined = "\n".join(parts)
     assert "a blockquote starting with Tip:" not in joined
-    assert "A `>` quote card is only a cited quotation whose last line is " in joined
     assert "> Warning:" in joined
     assert DAY_PLANNING_ANSWER_HINT in joined
-    assert "quote card" in joined
 
 
 def test_reflection_style_hints_keep_reminders_and_loose_ends():

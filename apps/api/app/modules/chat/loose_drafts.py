@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from app.core.aio import settled_result
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.writing_turn import EMPHASIS, keeps_markdown, markdown_in_hand
+from app.modules.turn_reading.coding import is_programming_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
 from app.services.text.md_fence_scan import iter_fences
@@ -181,6 +182,23 @@ def emails_in_their_card(text: str) -> str:
     return "".join(out) + text[done:]
 
 
+# The card each request's draft goes in; a piece the read alone calls one takes ``copy``.
+_CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": "copy"}
+
+
+def draft_in_its_card(text: str, asked: str, *, writes: bool | None = None) -> str:
+    """``text`` with the one box the model left without a label in the card its request asks
+    for: a cover letter or a text to a friend came as a plain box in 8 of 56 (2026-12-28)."""
+    kind = writing_request_kind(asked) or ("prose" if writes else None)
+    if kind is None or is_programming_turn(asked) or has_draft(text):
+        return text
+    boxes = list(iter_fences(text))
+    if len(boxes) != 1 or boxes[0].lang:
+        return text
+    start = boxes[0].body_start
+    return f"{text[:start].rstrip()}{_CARD_OF.get(kind, 'copy')}\n{text[start:]}"
+
+
 def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (the read's
     ``writes``, or ``asked``'s words when it gave no answer) that paragraph is the piece's
@@ -197,6 +215,7 @@ def loose_draft_pass(state: FinalizeState) -> str:
     read = settled_result(ctx.live_read)
     # No card's note went in: the words say, unless the read said no writing was asked for.
     writes = True if ctx.writes_piece else (False if read and read.writes is False else None)
+    text = draft_in_its_card(text, ctx.user_message_content or "", writes=writes)
     if writes is None and markdown_in_hand(ctx):
         return without_bold_paragraphs(text)
     return settle_loose_draft(text, ctx.user_message_content or "", writes=writes)

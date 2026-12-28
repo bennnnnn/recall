@@ -321,9 +321,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the always-sent rules said shorter (unclear message, privacy, a missing detail, facts,
 # no self-talk; owner, 2026-12-28).
 # 2026-12-28: the lesson and learning-plan prompts said in 60% of the words.
+# 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
 _RULES = 315
-_RULE_GRAMS = 22_948
-_RULE_GRAMS_SHA = "aa26d3c2ec3cb387"
+_RULE_GRAMS = 22_694
+_RULE_GRAMS_SHA = "a18cd8aa509f9dd6"
 
 
 def _rules() -> list[str]:

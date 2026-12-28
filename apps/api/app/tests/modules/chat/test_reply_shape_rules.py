@@ -15,13 +15,11 @@ from app.modules.chat.prompt_constants.routing import LIGHTWEIGHT_REPLY_HINT
 
 def test_an_example_is_a_sentence_not_a_quote_or_a_fence() -> None:
     assert "*For example,*" in FORMAT_CONTRACT
-    assert "Never a `>`, a callout, or a code fence for an example" in FORMAT_CONTRACT
 
 
 def test_a_reply_ends_on_its_point_and_offers_only_a_concrete_next_step() -> None:
     # An 80-message chat ended 65 replies on a question or an offer (2026-11-19); the
     # wording that asked for one is gone (the golden test holds the new words).
-    assert "never bold" in FORMAT_CONTRACT
     assert "Let me know if you have any other questions" in FORMAT_CONTRACT
     assert "a question or an offer of one concrete next step" not in FORMAT_CONTRACT
 
@@ -54,7 +52,6 @@ def test_an_answer_that_rests_on_an_unstated_detail_names_its_assumption() -> No
     # said "ask instead of guessing" against the format contract's "state the assumption").
     assert "ask instead of guessing" not in CLARIFICATION_HINT
     assert "state the assumption" not in FORMAT_CONTRACT
-    assert "no stacked disclaimers" in FORMAT_CONTRACT
 
 
 def test_no_hint_asks_for_a_generic_offer_line() -> None:

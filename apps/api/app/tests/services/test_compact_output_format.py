@@ -546,12 +546,10 @@ def test_explicit_table_request_survives_short_and_compact_styles():
     from app.modules.chat.prompt_constants import (
         COMPACT_RESPONSE_FORMAT_HINT,
         SHORT_RESPONSE_FORMAT_HINT,
-        UNIVERSAL_FORMAT_BASELINE,
     )
 
     assert "unless the user explicitly requested one" in SHORT_RESPONSE_FORMAT_HINT
     assert "explicitly asked for a table" in COMPACT_RESPONSE_FORMAT_HINT
-    assert "Honor an explicit request for a table" in UNIVERSAL_FORMAT_BASELINE
 
 
 def test_translation_and_proofreading_do_not_load_private_rich_context():
@@ -567,11 +565,8 @@ def test_universal_baseline_bans_invented_tables_and_hooks():
 
     # Tables are the format contract's (Tables, Decision / compare), said once (review,
     # 2026-11-27: the baseline and the tone guard said them too).
-    assert "Do not choose one for tips, how-tos" in FORMAT_CONTRACT
     assert "timetables" in FORMAT_CONTRACT
-    assert "Casual preference (tea vs coffee)" in FORMAT_CONTRACT
     assert "Never invent a pipe table" not in UNIVERSAL_FORMAT_BASELINE
-    assert "Ah, the eternal question" in UNIVERSAL_FORMAT_BASELINE
     assert "word choice only" in TONE_FORMAT_GUARD
     assert "one sentence" in TONE_FORMAT_GUARD
     assert "decorative table" in TONE_FORMAT_GUARD

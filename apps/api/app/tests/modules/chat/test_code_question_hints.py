@@ -197,9 +197,7 @@ def test_code_contract_says_no_dollar_math_and_code_ink() -> None:
 
 
 def test_general_rules_keep_code_values_out_of_math() -> None:
-    assert "never `$...$` math" in FORMAT_CONTRACT
     assert "names in the same ink as the prose" not in FORMAT_CONTRACT
-    assert "never bold or backtick ordinary words" in FORMAT_CONTRACT
     assert "Code is not math" in MATH_FENCE_SAFETY_HINT
 
 

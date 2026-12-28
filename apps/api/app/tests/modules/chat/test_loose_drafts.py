@@ -12,6 +12,7 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.loose_drafts import (
+    draft_in_its_card,
     emails_in_their_card,
     plain_copy_cards,
     settle_loose_draft,
@@ -211,6 +212,24 @@ def test_a_title_after_a_blank_line_loses_its_mark() -> None:
 )
 def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
     assert emails_in_their_card(text) == (carded or text)
+
+
+@pytest.mark.parametrize(
+    ("asked", "writes", "text", "carded"),
+    [
+        ("write a cover letter for a barista job", None, "```\nDear Sir\n```", "copy"),
+        ("text my friend that i will be late", None, "Here:\n```\nRunning late\n```", "message"),
+        ("write an instagram caption for my photo", None, "```\nSalt air\n```", "social"),
+        ("escribe una carta a mi jefe", True, "```\nHola\n```", "copy"),
+        ("write a cover letter", None, "```copy\nDear Sir\n```\n```\nx\n```", None),
+        ("write a cover letter", None, "```\na\n```\n```\nb\n```", None),
+        ("write a python script that says hi", None, "```\nprint('hi')\n```", None),
+        ("draw ascii art of a cat", None, "```\n=^.^=\n```", None),
+    ],
+)
+def test_a_draft_in_a_box_with_no_label_gets_its_requests_card(asked, writes, text, carded):
+    expected = text.replace("```", f"```{carded}", 1) if carded else text
+    assert draft_in_its_card(text, asked, writes=writes) == expected
 
 
 def test_every_header_the_phone_reads_makes_the_card():

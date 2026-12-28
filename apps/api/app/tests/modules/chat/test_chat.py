@@ -517,8 +517,6 @@ def test_format_hints_discourage_tables_for_how_tos():
 
     blob = FORMAT_CONTRACT
     assert "roadmap" in blob.lower() or "how-to" in blob.lower()
-    assert "NEVER" in blob or "Never" in blob
-    assert "pipe table" in blob.lower() or "pipe tables" in blob.lower()
     # A draft with no purpose asks one question: the copy contract says it, once (review,
     # 2026-11-27: the format contract and the clarification hint said it too).
     assert "ask one question" in COPY_DELIVERABLE_HINT.lower()
@@ -538,9 +536,6 @@ def test_universal_format_baseline_pins_answer_first_and_no_decoration():
     )
     from app.modules.chat.prompt_constants.format import READER_NOTE
 
-    assert "Never use decorative headings" in UNIVERSAL_FORMAT_BASELINE
-    assert "Introduction, Background, Overview, Conclusion" in UNIVERSAL_FORMAT_BASELINE
-    assert "Let's dive in" in UNIVERSAL_FORMAT_BASELINE
     # Emoji follow the user's setting (``response_tone.emoji_hint``), not a baseline ban.
     assert "emoji" not in UNIVERSAL_FORMAT_BASELINE.lower()
     assert NAME_LINK_RULE in UNIVERSAL_FORMAT_BASELINE
@@ -565,20 +560,13 @@ def test_format_contract_is_markdown_not_ui_fences():
     assert "```comparison" not in FORMAT_CONTRACT
     assert "```details" not in FORMAT_CONTRACT
     assert "```answer" not in FORMAT_CONTRACT
-    assert "A `>` quote card is only a cited quotation whose last line is " in FORMAT_CONTRACT
     assert "`— Name`" in FORMAT_CONTRACT
     assert "> Warning:" in FORMAT_CONTRACT
     assert "> Note:" in FORMAT_CONTRACT
     assert "Tip:" not in FORMAT_CONTRACT
-    assert "quoted italic paragraph" in FORMAT_CONTRACT
     assert "```email" in FORMAT_CONTRACT
     assert "```python" in FORMAT_CONTRACT
-    assert 'name = "john"' in FORMAT_CONTRACT
-    assert "An untagged fence has no language label" in FORMAT_CONTRACT
-    assert "Do not backtick a phrase" in FORMAT_CONTRACT
     assert "$O(n)$" in FORMAT_CONTRACT
-    assert "roman numerals only when requested" in FORMAT_CONTRACT
-    assert "plain labels such as `A.` or `I.`" in FORMAT_CONTRACT
     # The owner's shape (2026-11-26): members nest under their item, never one level only.
     for gone in ("Nest at most one level", "No sub-bullets unless", "parent bullet whose"):
         assert gone not in FORMAT_CONTRACT
