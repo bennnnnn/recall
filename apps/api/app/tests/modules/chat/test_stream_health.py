@@ -268,7 +268,7 @@ _LIVE = Settings(
 
 
 async def _open_since_cool_down(redis: Any, alias: str) -> None:
-    key = f"recall:model_health:samples:{model_health._model_of(alias)}"
+    key = f"recall:model_health:samples:{model_health.model_of(alias)}"
     stale = time.time() - _LIVE.model_health_cooldown_seconds - 1
     await redis.zadd(key, {f"0|900|{int(stale * 1e9)}": stale})
 
@@ -406,13 +406,15 @@ async def test_a_failed_stem_pool_rests_for_this_reply_and_later_turns() -> None
     failed.end(failed=True, cause="timeout")
     health.attempts.append(failed)
     assert await gate("smart-chat") is False  # this reply's next call
-    assert await gate("everyday-chat") is True  # another model's pool did not fail
+    assert await gate("everyday-chat") is False  # the same model under its other name
+    assert await gate("free-chat") is True  # another model's pool did not fail
     await gate.rest("smart-chat")
-    ttl = await redis.ttl("stem_hosts:resting:smart-chat")
+    ttl = await redis.ttl(f"stem_hosts:resting:{model_health.model_of('smart-chat')}")
     assert 0 < ttl <= STEM_HOSTS_REST_SECONDS
     later = stem_hosts_gate(redis, ReplyHealth())
     assert await later("smart-chat") is False  # a later turn
-    assert await later("everyday-chat") is True
+    assert await later("everyday-chat") is False  # Free's homework, on the same hosts
+    assert await later("free-chat") is True
 
 
 @pytest.mark.asyncio
@@ -432,7 +434,8 @@ async def test_a_model_whose_breaker_is_not_closed_answers_on_its_usual_hosts(
     redis = fakeredis.aioredis.FakeRedis()
     gate = stem_hosts_gate(redis, ReplyHealth(), frozenset(half_open | cooling))
     assert await gate("smart-chat") is False
-    assert await gate("everyday-chat") is True
+    assert await gate("everyday-chat") is False  # the same model under its other name
+    assert await gate("free-chat") is True
 
 
 @pytest.mark.asyncio
@@ -447,7 +450,7 @@ async def test_a_rest_another_turn_starts_mid_reply_reaches_the_reply_s_next_cal
     assert await gate("smart-chat") is True  # the reply's first call
     await stem_hosts_gate(redis, ReplyHealth()).rest("smart-chat")  # another turn's stall
     assert await gate("smart-chat") is False  # the answer call after the tool
-    await redis.delete("stem_hosts:resting:smart-chat")
+    await redis.delete(f"stem_hosts:resting:{model_health.model_of('smart-chat')}")
     assert await gate("smart-chat") is False  # a rest seen stays for the reply
 
 
@@ -465,7 +468,9 @@ async def test_a_redis_that_fails_is_asked_once_a_model_for_the_reply() -> None:
     assert await gate("smart-chat") is True
     assert await gate("smart-chat") is True  # the reply's next call reads nothing
     assert redis.exists.await_count == 1
-    assert await gate("everyday-chat") is True  # another model is still read
+    assert await gate("everyday-chat") is True  # the same model: nothing more to read
+    assert redis.exists.await_count == 1
+    assert await gate("free-chat") is True  # another model is still read
     assert redis.exists.await_count == 2
 
 
