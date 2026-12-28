@@ -21,6 +21,7 @@ from app.modules.chat.prompt_constants.writing import (
     EMAIL_ASK_PURPOSE_HINT,
     EMAIL_DRAFT_HINT,
     PERSONAL_RECORD_HINT,
+    POST_ASK_PURPOSE_HINT,
     REWRITE_HINT,
     SOCIAL_DRAFT_HINT,
     TRANSLATION_FORMAT_HINT,
@@ -248,6 +249,17 @@ def test_after_a_draft_a_draft_ask_gets_both_contracts(text: str) -> None:
         part for part in _hints(text, ("draft it", _EMAIL_DRAFT)) if EMAIL_ASK_PURPOSE_HINT in part
     ]
     assert draft_followup_hint("email", drafted=True) in hint
+
+
+@pytest.mark.parametrize(
+    "text", ["My dog turned 5 today. Write an instagram caption", "write a tweet"]
+)
+def test_a_post_asked_for_after_an_email_gets_the_posts_own_rules(text: str) -> None:
+    [hint] = [
+        part for part in _hints(text, ("draft it", _EMAIL_DRAFT)) if POST_ASK_PURPOSE_HINT in part
+    ]
+    assert draft_followup_hint("email", drafted=True) in hint
+    assert EMAIL_ASK_PURPOSE_HINT not in hint
 
 
 @pytest.mark.parametrize(

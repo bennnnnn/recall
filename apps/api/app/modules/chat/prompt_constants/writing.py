@@ -222,13 +222,16 @@ def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) ->
         return revise
     if not is_underspecified_writing_request(query_text):
         return revise
+    # The new one's own rules: a caption asked for after an email is no email.
+    social = writing_request_kind(query_text) == "social"
+    new = POST_ASK_PURPOSE_HINT if social else EMAIL_ASK_PURPOSE_HINT
     return (
         "First, which draft does this message mean? It is the earlier one in this "
         "conversation when the message asks only for another tone, length or wording, or for it "
         "again. It is a new one "
         "when the message gives another recipient, or another thing to say.\n"
         f"The earlier one: {revise}\n"
-        f"A new one: nothing from the earlier draft goes in it. {EMAIL_ASK_PURPOSE_HINT}"
+        f"A new one: nothing from the earlier draft goes in it. {new}"
     )
 
 
