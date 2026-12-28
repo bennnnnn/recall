@@ -212,6 +212,10 @@ def test_a_side_named_in_words_is_the_side_worked(typed: str, answer: str) -> No
     [
         r"Find the one-sided limits of $\lim_{x\to 0}\frac{1}{x}$",
         r"Find the left- and right-hand limits: $\lim_{x\to 0}\frac{1}{x}$",
+        r"Find the limits from the left and right: $\lim_{x\to 0}\frac{1}{x}$",
+        r"Find the limits from the right and the left: $\lim_{x\to 0}\frac{1}{x}$",
+        r"Find the limits from the left and from the right: $\lim_{x\to 0}\frac{1}{x}$",
+        r"Find the limits from above and below: $\lim_{x\to 0}\frac{1}{x}$",
         r"Find the left/right limits: $\lim_{x\to 0}\frac{1}{x}$",
         r"Compare the left and right limits: $\lim_{x\to 0}\frac{1}{x}$",
         r"Find the left-hand and right-hand limits: $\lim_{x\to \pi}\frac{1}{x-\pi}$",

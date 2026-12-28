@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { View } from "react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
@@ -47,6 +48,20 @@ describe("a held key", () => {
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
     await fireEvent(key, "touchEnd");
     expect(inserted).toEqual(["system-3"]);
+  });
+
+  it("finds the finger where the pad stands on the page, not in the window", async () => {
+    type Measured = (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void;
+    const measure = jest.spyOn(View.prototype as unknown as { measure: (done: Measured) => void }, "measure")
+      .mockImplementation((done) => done(0, 0, WIDTH, 330, 12, 440));
+    await render(<Pad />);
+    await hold("eq");
+    const { left, top, width } = Object.assign({}, ...(screen.getByTestId("math-key-choices").props.style as object[])) as { left: number; top: number; width: number };
+    const key = screen.getByTestId("math-key-eq");
+    await fireEvent(key, "touchMove", { nativeEvent: { pageX: 12 + left + width - 10, pageY: 440 + top + 20 } });
+    await fireEvent(key, "touchEnd");
+    expect(inserted).toEqual(["approx"]);
+    measure.mockRestore();
   });
 
   it("types the choice a quick flick ended on, lifted before the pad drew it", async () => {
