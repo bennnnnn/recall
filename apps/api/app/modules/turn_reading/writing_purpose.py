@@ -103,9 +103,10 @@ _SOCIAL_SUBJECT_MARKERS = (
 )
 
 # "Text my landlord that the heater is broken", "message my wife we're out of
-# milk": what to say follows the recipient, with or without "that".
+# milk": what to say follows the recipient, with or without "that", or a comma or a stop
+# ("write an email to my internet provider, the wifi keeps dropping").
 _SAYS_AFTER_RECIPIENT = re.compile(
-    r"\bmy [a-z'-]+(?: (?!(?:and|or|in)\b)[a-z'-]+)? "
+    r"(?:\bmy [a-z'-]+(?: (?!(?:and|or|in)\b)[a-z'-]+)?|[a-z][,.;:]) "
     r"(?:that \w|(?:the|my|our|his|her|their|i|i'm|i'll|i've|i'd|we|we're|we'll|it|it's|"
     r"he|she|they|there)\b)",
     re.IGNORECASE,

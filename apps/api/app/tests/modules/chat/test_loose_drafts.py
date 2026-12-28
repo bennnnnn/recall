@@ -10,6 +10,7 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.loose_drafts import (
+    emails_in_their_card,
     plain_copy_cards,
     settle_loose_draft,
     without_bold_paragraphs,
@@ -188,3 +189,18 @@ def test_a_title_after_a_blank_line_loses_its_mark() -> None:
     assert "#" not in plain_copy_cards(sections)
     count = "```copy\n# of guests: 40\n```"
     assert plain_copy_cards(count) == count
+
+
+@pytest.mark.parametrize(
+    ("text", "carded"),
+    [
+        ("Here:\n\n```\nSubject: Hi\n\nBody\n```", "Here:\n\n```email\nSubject: Hi\n\nBody\n```"),
+        ("```\nObjet : Panne\n\nBonjour\n```", "```email\nObjet : Panne\n\nBonjour\n```"),
+        ("~~~\nТема: Интернет\n~~~", "~~~email\nТема: Интернет\n~~~"),
+        ("```\nsubject = 1\n```", None),
+        ("```yaml\nSubject: maths\n```", None),
+        ("```\nSubject: cut off", None),
+    ],
+)
+def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
+    assert emails_in_their_card(text) == (carded or text)

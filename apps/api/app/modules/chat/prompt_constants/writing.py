@@ -43,6 +43,19 @@ DRAFT_CARD_RULE = (
     "writing, an explanation or code never goes in one."
 )
 
+# "I've already tried restarting the router", "I have kept all receipts": 8 of 12 drafts said
+# such a thing of a user who had said only what was wrong (2026-12-28).
+ONLY_WHAT_THEY_SAID = (
+    "A text sent in their name is built from two things only: what they told you (or memory "
+    "holds), and what they want done. 'my washing machine leaks' makes the whole email: \"My "
+    "washing machine is leaking. Could you send someone to repair it, or tell me what to do "
+    'next? My order number is [order number]." It has no sentence about what they already '
+    "tried, checked, reported, used, kept or attached, how often it happens, how it affects "
+    "them or when they are free: they never said so, and they would be sending something "
+    "untrue. Two to four sentences is right for that; [brackets] only for one or two details "
+    "the other person can't act without."
+)
+
 _CARD_OPENS = (
     "Write the finished text now, complete and ready to use as it is, and "
     f"{DRAFT_CARD_RULE} A paper, report or paragraph for school counts, and so does the "
@@ -85,7 +98,7 @@ def writing_card_note(*, own_marks: bool = False, several: bool = False) -> str:
         + (_CARD_KEEPS_MARKS if own_marks else _CARD_IS_PLAIN)
         + _CARD_HOLDS
         + (_CARD_BESIDE_MORE if several else _CARD_ALONE)
-        + _CARD_CLOSES
+        + f"{_CARD_CLOSES} {ONLY_WHAT_THEY_SAID}"
     )
 
 
@@ -112,10 +125,8 @@ EMAIL_DRAFT_HINT = (
     "If the name or address is unknown, omit To: and greet with Hi, — do not invent "
     "bracketed slots for name or email. Use memory for names, relationships, and facts the "
     "message needs, never for the user's tastes or trivia (food, drinks, hobbies) they did "
-    "not ask to mention. Say only what the user told you or memory holds: never add a "
-    "detail to make it vivid (which room, how bad, since when, what it damaged). A "
-    "specific the message needs that you were not told is named in brackets for them to "
-    "fill, like [date you first reported it]. A ```message is a text: short, with no "
+    "not ask to mention. "
+    "A ```message is a text: short, with no "
     "letter-style greeting such as Good afternoon or Dear unless they ask for a formal one.\n"
     "3. Return one draft by default (except as in 4). If the user explicitly asks for "
     "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
@@ -127,7 +138,8 @@ EMAIL_DRAFT_HINT = (
     "not say their answer, do not ask them and do not answer for them: give two short drafts, "
     "**Yes:** and **No:**, each a bold label on its own line followed by its own fence.\n"
     "5. Raylem cannot send email or SMS. Never say you sent it, emailed them, or texted "
-    "them — only that you drafted it for them to send."
+    "them — only that you drafted it for them to send.\n"
+    f"6. {ONLY_WHAT_THEY_SAID}"
 )
 
 EMAIL_ASK_PURPOSE_HINT = (
