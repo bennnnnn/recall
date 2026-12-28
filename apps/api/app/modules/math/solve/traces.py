@@ -18,6 +18,7 @@ from sympy import (
     Eq,
     Expr,
     Poly,
+    Rational,
     S,
     Symbol,
     expand,
@@ -32,6 +33,7 @@ from sympy import (
 from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.modules.math.solve.declines import declines, sympy_decline
+from app.modules.math.solve.display import in_decimals
 from app.modules.math.solve.key_step import label_tex
 from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex
 
@@ -626,14 +628,32 @@ def system_trace(
         return [], None, None
     pairs = [(parsed[0], parsed[1]), (parsed[2], parsed[3])]
     traced = _system_trace(pairs, variables)
-    if any(_ENDLESS_DECIMAL.search(text) for text in _texts(traced)):
-        # 2.28571428571429 is 16/7, as the answer's card says.
+    decimals = any("." in side for pair in equations for side in pair)
+    if decimals and (not traced[0] or any(map(_ENDLESS_DECIMAL.search, _texts(traced)))):
+        # 2.28571428571429 is 16/7, as the answer's card says; and a decimal's rounding made a
+        # step look false (``x = -13.8`` in ``-x + 5y = -1.2``), so no working was shown.
         exact = [
             (nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs
         ]
         steps, _, check = _system_trace(exact, variables)
-        traced = steps, traced[1], check
+        given = r", \quad ".join(equation_tex(lhs, rhs) for lhs, rhs in pairs) if steps else None
+        traced = [_to_the_cards_form(step) for step in steps], given, check
     return _without_point_zero(traced)
+
+
+_FRACTION_FOUND = re.compile(r"[A-Za-z]\w* (?:= .* )?= (-? ?)\\frac\{(\d+)\}\{(\d+)\}")
+
+
+def _to_the_cards_form(step: KeyStep) -> KeyStep:
+    """``x = 3/2 = 1.5`` where the card writes that value as a decimal."""
+    found = _FRACTION_FOUND.fullmatch(step.formula)
+    if found is None:
+        return step
+    value = Rational(int(found[2]), int(found[3])) * (-1 if found[1] else 1)
+    ended = in_decimals(value)
+    if not ended.is_Float:
+        return step
+    return replace(step, formula=f"{step.formula} = {latex(ended)}")
 
 
 _SystemTrace = tuple[list[KeyStep], str | None, str | None]
