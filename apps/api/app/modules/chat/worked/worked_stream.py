@@ -67,6 +67,10 @@ class WorkedFilter:
         self._shown: tuple[int, str] = (0, "")
         # A block closed at the length cap: its own closer line is dropped when it comes.
         self._cut_off: FenceMarker | None = None
+        # A fence opened with no label: the block when its first line is one of its records.
+        self._unnamed: tuple[FenceMarker, str] | None = None
+        # Any other block, open: its closer is no opener.
+        self._in_code: FenceMarker | None = None
         self.blocks = 0
         self.malformed = False
         # A block of givens alone, nothing worked and nothing answered: the model stopped.
@@ -83,7 +87,8 @@ class WorkedFilter:
             if self._shown[0] != len(self._records):
                 self._shown = (len(self._records), self._render(streaming=True))
             return self._done + self._shown[1]
-        return self._done if _may_open(self._line) else self._done + self._line
+        held = self._unnamed is not None or _may_open(self._line)
+        return self._done if held else self._done + self._line
 
     def feed(self, chunk: str) -> None:
         self._line += chunk
@@ -99,10 +104,13 @@ class WorkedFilter:
         """The stream ended: a line left open is read, and an open block closes."""
         if self._line:
             line, self._line = self._line, ""
-            if self._fence is not None or not _may_open(line):
+            if self._fence is not None or self._unnamed is not None or not _may_open(line):
                 self._take(line, last=True)
             else:
                 self._done += line
+        if self._unnamed is not None:
+            self._done += self._unnamed[1]
+            self._unnamed = None
         if self._fence is not None:
             self._close()
 
@@ -113,15 +121,32 @@ class WorkedFilter:
             if marker.closes(self._cut_off):
                 self._cut_off = None
                 return
-        if self._fence is None:
-            if marker is None or marker.lang != _LANG or marker.info.strip().lower() != _LANG:
-                self._done += line + end
+        if self._unnamed is not None:
+            # "```" then "language: en", "given: d_1 | 100 | m | …": the block without its
+            # label, shown to the student as raw records (prompt round, 2026-12-28).
+            opener, written = self._unnamed
+            self._unnamed = None
+            if read_language(line) is None and read_record(line) is None:
+                self._done += written + line + end
+                self._in_code = None if marker is not None and marker.closes(opener) else opener
                 return
-            self._fence = marker
-            if self._done.strip() and not self._done.endswith("\n\n"):
-                self._done += "\n" if self._done.endswith("\n") else "\n\n"
+            self._open(opener)
+        elif self._fence is None:
+            if marker is not None and marker.info.strip().lower() == _LANG:
+                self._in_code = None
+                self._open(marker)
+                return
+            if self._in_code is not None:
+                if marker is not None and marker.closes(self._in_code):
+                    self._in_code = None
+            elif marker is not None and not marker.info.strip():
+                self._unnamed = (marker, line + end)
+                return
+            elif marker is not None:
+                self._in_code = marker
+            self._done += line + end
             return
-        if marker is not None and marker.closes(self._fence):
+        if self._fence is not None and marker is not None and marker.closes(self._fence):
             self._close()
             return
         language = read_language(line)
@@ -134,6 +159,11 @@ class WorkedFilter:
         record = read_record(line)
         if record is not None:
             self._records.append(record)
+
+    def _open(self, fence: FenceMarker) -> None:
+        self._fence = fence
+        if self._done.strip() and not self._done.endswith("\n\n"):
+            self._done += "\n" if self._done.endswith("\n") else "\n\n"
 
     def _render(self, *, streaming: bool) -> str:
         if not self._records:
