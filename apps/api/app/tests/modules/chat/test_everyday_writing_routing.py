@@ -131,6 +131,7 @@ def test_only_a_bare_draft_ask_asks_what_to_say(text: str, bare: bool) -> None:
         ("write a message to my mom", EMAIL_ASK_PURPOSE_HINT),
         # The model tells what to say from who, how and when, wherever it stands.
         ("My heater broke. Write an email to my landlord", EMAIL_ASK_PURPOSE_HINT),
+        ("write a reply to my landlord, the heater is broken", EMAIL_ASK_PURPOSE_HINT),
         ("write an email to my internet provider, the wifi keeps dropping", EMAIL_ASK_PURPOSE_HINT),
         ("Can you write an email to my landlord? Heater is broken", EMAIL_ASK_PURPOSE_HINT),
         ("write an email to my professor, his name is Dr Smith", EMAIL_ASK_PURPOSE_HINT),
@@ -232,6 +233,8 @@ def test_a_change_to_the_previous_draft_returns_that_draft_revised(
         "write a more formal email, it's for my boss",
         "write a nicer email, he is upset",
         "My heater broke. Write an email to my landlord",
+        "write a reply to my landlord, the heater is broken",
+        "write an email to my dentist",
         "write an email to my internet provider, the wifi keeps dropping",
         "write an email to my landlord, it\u2019s leaking",
         "write an email to my landlord,it\u2019s leaking",
@@ -247,9 +250,15 @@ def test_after_a_draft_a_draft_ask_gets_both_contracts(text: str) -> None:
     assert draft_followup_hint("email", drafted=True) in hint
 
 
-def test_a_new_draft_ask_after_an_unanswered_one_gets_both_contracts() -> None:
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "write an email to my internet provider, the wifi keeps dropping",
+        "write an email to my dentist",
+    ],
+)
+def test_a_new_draft_ask_after_an_unanswered_one_gets_both_contracts(asked: str) -> None:
     history = ("write a message to my mom", "What should it say?")
-    asked = "write an email to my internet provider, the wifi keeps dropping"
     [hint] = [part for part in _hints(asked, history) if EMAIL_ASK_PURPOSE_HINT in part]
     assert draft_followup_hint("message", drafted=False) in hint
     # What it should say, and nothing else: the message to their mom.
