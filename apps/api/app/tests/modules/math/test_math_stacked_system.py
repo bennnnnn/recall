@@ -183,6 +183,9 @@ def test_send_says_what_the_calculator_page_says(rows, answer):
         "solve 0.8x = 40 after a 20% discount",
         "Solve 3x - 7 = 11. This is 20% of my homework",
         "At a 25%-off sale, solve 0.75x = 30",
+        "At 20% a year, solve 1.2x = 60",
+        "The tax is 20%. Solve 1.2x = 60",
+        "With 15% (tax) added, solve 1.15x = 23",
     ],
 )
 def test_a_percent_of_something_else_leaves_the_equation_answered(text):
@@ -201,6 +204,10 @@ def test_a_percent_of_something_else_leaves_the_equation_answered(text):
         r"$\begin{cases}{50\%+x+y=1}\\{x-y=0}\end{cases}$",
         "solve 50% + x = 1",
         "solve (50%) + x = 1",
+        r"$\begin{cases}{50\%x+y=1}\\{x-y=0}\end{cases}$",
+        r"$\begin{cases}{x+50\%y=1}\\{x-y=0}\end{cases}$",
+        r"$\begin{cases}{50\%(x+1)=1}\\{x-y=0}\end{cases}$",
+        "solve (20%)x = 5",
         "20% of 50 + x = 30",
     ],
 )
