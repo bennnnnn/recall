@@ -18,6 +18,11 @@ from app.services.stem.school_rounding import asked_rounding
             "t = 2.45\\,\\mathrm{s},\\quad R = 24\\,\\mathrm{m}",
         ),
         (
+            "Find the time of flight, and the range to the nearest metre.",
+            "t = 1.53\\,\\mathrm{s}, R = 19.86\\,\\mathrm{m}",
+            "t = 1.53\\,\\mathrm{s}, R = 20\\,\\mathrm{m}",
+        ),
+        (
             "Find the total resistance to the nearest ohm.",
             "R = 12.57\\,\\Omega",
             "R = 13\\,\\Omega",
