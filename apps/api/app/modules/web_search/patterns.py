@@ -130,8 +130,17 @@ def non_geographic_nearest(text: str) -> bool:
     return False
 
 
+# "best … in": a place by its name, or the user's own. Any other "in" says where in lower
+# case, or is no place: "what is the best country to live in?" got "I don't have your
+# location yet", as "the best player in the world?" would (live, 2026-12-28).
+_IN_A_PLACE = re.compile(
+    r"\s+(?:(?:the\s+)?[A-Z]"
+    r"|(?i:town|(?:the|this|my|our)\s+(?:\w+\s+)?(?:area|city|town|neighbou?rhood|region))\b)"
+)
+
+
 def best_near_phrase(text: str) -> bool:
-    """True for 'best … in/near/around/by …' without ``best.+near`` ReDoS."""
+    """True for 'best … near/around/by …' or 'best … in <a place>' without ``best.+near`` ReDoS."""
     low = text.lower()
     start = 0
     while True:
@@ -139,8 +148,13 @@ def best_near_phrase(text: str) -> bool:
         if i == -1:
             return False
         rest = low[i + 4 : i + 4 + _GEO_PHRASE_GAP]
-        if any(_find_word(rest, w) != -1 for w in ("in", "near", "around", "by")):
+        if any(_find_word(rest, w) != -1 for w in ("near", "around", "by")):
             return True
+        inside = _find_word(rest, "in")
+        while inside != -1:
+            if _IN_A_PLACE.match(text, i + 4 + inside + 2):
+                return True
+            inside = _find_word(rest, "in", inside + 1)
         start = i + 1
 
 
