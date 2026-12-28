@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, NamedTuple
 
 import sympy as sp
+from sympy.functions.elementary.hyperbolic import HyperbolicFunction
 
 from app.modules.math.calculator.operators import MAX_TERMS
 from app.modules.math.calculator.symbols import Unreadable
@@ -167,7 +168,11 @@ def simplified(value: Any) -> Any:
     without_logs = value.xreplace({log: sp.Dummy() for log in value.atoms(sp.log)})
     factors = without_logs.atoms(sp.Rational) if value.has(sp.log) else set()
     if all(max(abs(n.p), n.q) <= _MAX_LOG_FACTOR for n in factors):
-        return sp.simplify(value)
+        # sinh(32/5) by a letter for its 32/5: SymPy writes out all 32 fifths of the angle.
+        angles = {call.args[0] for call in value.atoms(HyperbolicFunction)}
+        letters = {a: sp.Dummy(real=True) for a in angles if a.is_Rational and not a.is_Integer}
+        simple = sp.simplify(value.xreplace(letters))
+        return simple.xreplace({letter: angle for angle, letter in letters.items()})
     primes = sp.expand_log(value)  # ln 1000 as 3 ln 2 + 3 ln 5, so a ratio of logs still cancels
     ratio = sp.cancel(primes.xreplace({log: sp.Dummy() for log in primes.atoms(sp.log)}))
     return ratio if ratio.is_Rational else value

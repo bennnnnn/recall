@@ -39,6 +39,13 @@ from app.modules.math.calculator.answer import calculate
         (r"\int \frac{1}{x}\,dx", r"= \ln\left|x\right| + C"),
         (r"\int_{0}^{2}\int_{0}^{x}y\,dy\,dx", r"= \frac{4}{3} \approx 1.333333333"),
         (r"\int_{1}^{\infty }\frac{1}{x^{2}}\,dx", "= 1"),
+        # Split where the absolute value turns, one inside another too.
+        (r"\int_{0}^{6}|x-1|\,dx", "= 13"),
+        (r"\int_{0}^{5}|x^{2}-4|\,dx", r"= \frac{97}{3} \approx 32.33333333"),
+        (r"\int_{0}^{4}||x-2|-1|\,dx", "= 2"),
+        # SymPy wrote out all 32 fifths of the angle, for seconds.
+        (r"(\sinh(6\frac{2}{5}))^{3}", r"= \sinh^{3}(\frac{32}{5}) \approx 27249621.14"),
+        (r"(\cosh(1.3))^{2}-(\sinh(1.3))^{2}", "= 1"),
         (r"\sum_{n=0}^{\infty }\frac{1}{2^{n}}", "= 2"),
         (r"\sum_{i=1}^{n}i", r"= \frac{n \left(n + 1\right)}{2}"),
         (r"\sum_{n=1}^{3}n^{2}+n", "= 20"),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import cmath
+from itertools import pairwise
 from typing import Any
 
 from sympy import (
@@ -21,6 +22,8 @@ from sympy import (
     log,
     nan,
     oo,
+    real_roots,
+    sign,
     simplify,
     sympify,
     zoo,
@@ -217,6 +220,9 @@ def definite_integral(integrand: Any, sym: Any, low: Any, high: Any, *, quick: b
     then comes back with its ``Integral`` unworked.
     """
     low, high = sympify(low), sympify(high)
+    pieces = _without_bars(integrand, sym, low, high)
+    if pieces is not None:
+        return sum(definite_integral(piece, sym, a, b, quick=quick) for piece, a, b in pieces)
     fast = {"risch": False, "meijerg": False, "heurisch": False} if quick else {}
     value = integrate(integrand, (sym, low, high), **fast)
     if quick and value.has(Integral):
@@ -230,6 +236,27 @@ def definite_integral(integrand: Any, sym: Any, low: Any, high: Any, *, quick: b
         if _agrees(rebuilt, numeric):
             return rebuilt
     raise SolveServiceError("the integral's closed form disagrees with a numeric check")
+
+
+def _without_bars(
+    integrand: Any, sym: Any, low: Any, high: Any
+) -> list[tuple[Any, Any, Any]] | None:
+    """``|x^2 - 4|`` from 0 to 5 as 4 - x^2 up to 2 and x^2 - 4 after it, one absolute value at a
+    time; None with none to split. SymPy has no integral of it, and a quadrature across a corner
+    is off by more than the error it reports."""
+    if not (low.is_real and high.is_real and low < high):
+        return None
+    for bars in integrand.atoms(Abs):
+        inside = bars.args[0].as_poly(sym)
+        if inside is None or inside.free_symbols_in_domain or inside.degree() > 2:
+            continue
+        turns = sorted(turn for turn in set(real_roots(inside)) if low < turn < high)
+        edges = [low, *turns, high]
+        return [
+            (integrand.xreplace({bars: inside.as_expr() * sign(inside.eval((a + b) / 2))}), a, b)
+            for a, b in pairwise(edges)
+        ]
+    return None
 
 
 def quadrature(integrand: Any, sym: Any, low: Any, high: Any) -> complex | None:
