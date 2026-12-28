@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from sympy import Float, Pow, Rational, evaluate, expand_log, log, simplify
+from sympy import Float, Integer, Pow, Rational, evaluate, expand_log, log, simplify
 
 from app.modules.math.solve.real_reading import read_written
 
@@ -17,6 +17,8 @@ _PLACES = 12
 _MAX_POWER = 400
 _MAX_DENOMINATOR = 10**6
 _SAME = Rational(1, 10**30)
+# Forty digits hold a number to thirty places only below this.
+_LARGEST = 10**9
 
 
 def _written_fraction(value: Any) -> Any:
@@ -41,14 +43,27 @@ def _rational(value: Any) -> Any:
     digits, as simplifying ``log(0.373) + 900`` builds the number 0.373 x 10^900."""
     if value.is_Rational:
         return value
-    if not value.is_finite or value.is_real is False or value.free_symbols:
+    if not value.is_finite or value.is_real is False or value.free_symbols or value.has(Float):
         return None
+    if _cancels(value):
+        return Integer(0)
     digits = value.evalf(40, maxn=200)
     if not digits.is_Float:
         return None
     exact = Rational(digits)
     near = exact.limit_denominator(_MAX_DENOMINATOR)
-    return near if abs(exact - near) < _SAME else None
+    # Not zero: it is only small (e^{-80.5}), as nothing in it cancels.
+    return near if near and abs(exact) < _LARGEST and abs(exact - near) < _SAME else None
+
+
+def _cancels(value: Any) -> bool:
+    """A sum that comes to nothing beside its own terms, or a product with one in it."""
+    if value.is_Mul:
+        return any(_cancels(part) for part in value.args)
+    if not value.is_Add:
+        return bool(value.is_zero)
+    largest = max(abs(term.evalf(15)) for term in value.args)
+    return bool(abs(value.evalf(40, maxn=200)) < _SAME * largest)
 
 
 def rational_value(written: Any) -> Any:

@@ -142,7 +142,9 @@ def _one_line(answer: str) -> str:
     if len(solutions) == 2 and (both := _as_plus_minus(*solutions)):
         solutions = [both]
     shown = decimal if len(solutions) == 1 else number_latex
-    return _BETWEEN.join(_with_decimals(solution, shown) for solution in solutions)
+    line = _BETWEEN.join(_with_decimals(solution, shown) for solution in solutions)
+    # Three long roots do not fit with their decimals: the roots alone, never an empty row.
+    return line if len(line) <= MAX_ANSWER_CHARS else _BETWEEN.join(solutions)
 
 
 def _as_plus_minus(first: str, second: str) -> str | None:
