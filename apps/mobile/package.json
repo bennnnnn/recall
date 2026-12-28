@@ -137,7 +137,7 @@
       "compression": "1.8.2",
       "handlebars": "4.7.10",
       "browserslist": "4.28.7",
-      "node-forge": "1.4.4",
+      "node-forge": "1.5.0",
       "zod": "4.6.7",
       "deepmerge": "file:vendor/deepmerge",
       "glob@>=9.0.0 <14.0.6": "14.0.6",
