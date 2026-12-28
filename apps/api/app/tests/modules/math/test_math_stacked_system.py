@@ -204,3 +204,19 @@ def test_a_percent_that_ends_a_side_is_not_left_out(text):
 
     intent = extract_math_intent(text)
     assert intent is None or is_declined(intent)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        (r"{\sqrt{x}+y=\sqrt{x}+2}", "{2y=4}"),  # true for x >= 0 alone (review of #3284)
+        (r"{\ln(x)+y=\ln(x)+2}", "{2y=4}"),
+        (r"{\sqrt{x}=\sqrt{x}}", "{y=y}"),
+    ],
+)
+def test_a_family_true_for_part_of_the_numbers_is_not_called_endless(rows):
+    from app.core.config import Settings
+    from app.modules.math.tools.block import verified_block
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is None or verified_block(intent, Settings()) is None
