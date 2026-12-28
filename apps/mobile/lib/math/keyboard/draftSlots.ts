@@ -306,7 +306,7 @@ const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
 /** The lim key's `\lim_{\to }` with neither side typed, the caret in it or just past it: one key, one delete. */
 const BARE_LIMIT = /\\lim_\{\\to \}/g;
 /** Just past a limit's arrow, or past its box with nothing typed after the arrow. */
-const AFTER_LIMIT_ARROW = /\\lim_\{((?:[^{}$]|\{[^{}]*\})*)\\to \}?$/;
+const AFTER_LIMIT_ARROW = /\\lim_\{((?:(?!\\to(?![A-Za-z]))[^{}$]|\{[^{}]*\})*)\\to \}?$/;
 /** In a limit's empty first side, before the arrow. */
 const BEFORE_LIMIT_ARROW = /\\lim_\{$/;
 const LIMIT_WITH_SIDE = /\}\^\{[+-]\}\}$/;

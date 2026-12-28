@@ -129,6 +129,14 @@ describe("the boxes in turn", () => {
     expect(typed(["lim", "→", "digit-0", "←", "←", "⌫"]).text).toBe("$\\lim_{\\to 0}$");
   });
 
+  it("a limit has one arrow however often → is tapped, and a stray one can be deleted", () => {
+    for (const again of [["to", "to"], ["→", "to"], ["to", "digit-0", "to"]]) {
+      expect(typed(["lim", "var-x", ...again]).text.match(/\\to/g)).toHaveLength(1);
+    }
+    const end = "$\\lim_{x\\to \\to ".length;
+    expect(press({ text: "$\\lim_{x\\to \\to }$", caret: end }, "⌫").text).toBe("$\\lim_{x\\to }$");
+  });
+
   it("no arrow is lost outside a limit", () => {
     expect(typed(["var-x", "to", "digit-0"]).text).toBe("$x\\to 0$");
   });
