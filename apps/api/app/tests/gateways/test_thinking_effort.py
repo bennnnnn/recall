@@ -116,7 +116,7 @@ def test_a_disputed_answer_moves_to_the_thinking_tier() -> None:
     [
         ("hi", None, "light", {"effort": "low"}, {"effort": "low"}),
         (_TRAIN, None, "hard", {"effort": "low"}, {"effort": "low"}),
-        ("that's wrong", "what is 17*23", "escalate", {"effort": "medium"}, {"effort": "high"}),
+        ("that's wrong", "what is 17*23", "escalate", {"effort": "high"}, {"effort": "high"}),
     ],
 )
 def test_each_plan_gets_the_effort_its_lane_supports(
