@@ -79,8 +79,9 @@ it.each([
   );
   mockScreen.fontScale = 1;
   const drawn = Number(screen.getByTestId("size").children[0]);
+  const brace = drawn * 0.6;
   expect(drawn).toBeLessThanOrEqual(size);
-  expect(fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(320 - 72 + 0.01);
+  expect(fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width + brace + 6).toBeLessThanOrEqual(320 - 82 + 0.01);
   expect(drawn * fontScale).toBeGreaterThanOrEqual(8);
 });
 
@@ -100,7 +101,7 @@ it.each([
   const drawn = Number(screen.getByTestId("size").children[0]);
   const brace = drawn * 0.6;
   // 82% of the row between the screen's 16-point margins, less the bubble's own 12 each side.
-  expect(brace + fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(212.17);
+  expect(brace + 6 + fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(212.17);
   expect(drawn * fontScale).toBeGreaterThanOrEqual(8);
 });
 
