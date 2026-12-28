@@ -89,7 +89,10 @@ def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
 
 
 # The equation readers stop before a closing percent: ``x+y=50%`` was solved as ``x+y=50``.
-CLOSING_PERCENT = re.compile(r"[=<>≤≥][^=<>≤≥,;$\n]{0,60}\d ?\\?%|\d ?\\?% ?[=<>≤≥]")
+# No word stands between: "0.75x = 30 after 25% off" loses nothing.
+CLOSING_PERCENT = re.compile(
+    r"[=<>≤≥](?:(?![A-Za-z]{2}|\. )[^=<>≤≥,;$\n]){0,60}\d ?\\?%|\d ?\\?% ?[=<>≤≥]"
+)
 
 
 def stacked_row_lost(text: str, intent: MathIntent) -> bool:

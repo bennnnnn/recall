@@ -69,11 +69,7 @@ def _format_system_answer(
     if solutions:
         sets = [", ".join(f"{k} = {v}" for k, v in sol.items()) for sol in solutions]
         if solution_kind == "infinite":
-            return (
-                r"\text{infinitely many solutions},\quad "
-                + "; ".join(sets)
-                + r"\quad\text{(one free variable)}"
-            )
+            return r"\text{infinitely many solutions},\quad " + "; ".join(sets)
         return "; ".join(sets)
     if solution_kind == "infinite":
         return r"\text{infinitely many solutions}"

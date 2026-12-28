@@ -150,3 +150,40 @@ def test_complex_solutions_are_given_when_asked_for(ask, real):
     assert intent is not None
     block = _verified_block_system(intent, Settings(), [])
     assert block is not None and ("no real solution" in str(block.canonical_answer)) is real
+
+
+@pytest.mark.parametrize(
+    ("rows", "answer"),
+    [
+        # Neither root is real at 2 (review of #3284).
+        (("{\\sqrt{x-3}=\\sqrt{1-x}}", "{y=x}"), r"\text{no real solution}"),
+        (("{0.1x+0.2y=0.3}", "{x-y=1}"), r"x = \frac{5}{3}, y = \frac{2}{3}"),
+        # y can be anything.
+        (("{x=0}", "{xy=0}"), r"\text{infinitely many solutions},\quad x = 0"),
+        (
+            ("{x+y+z=6}", "{2x+2y+2z=12}", "{3x+3y+3z=18}"),
+            r"\text{infinitely many solutions},\quad x = - y - z + 6",
+        ),
+    ],
+)
+def test_send_says_what_the_calculator_page_says(rows, answer):
+    from app.core.config import Settings
+    from app.modules.math.tools.block.algebra import _verified_block_system
+
+    intent = extract_math_intent(_stacked(*rows))
+    assert intent is not None
+    block = _verified_block_system(intent, Settings(), [])
+    assert block is not None and block.canonical_answer == answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If 0.75x = 30 after 25% off, find x",
+        "solve 0.8x = 40 after a 20% discount",
+        "Solve 3x - 7 = 11. This is 20% of my homework",
+    ],
+)
+def test_a_percent_of_something_else_leaves_the_equation_answered(text):
+    intent = extract_math_intent(text)
+    assert intent is not None and intent.kind == "equation"
