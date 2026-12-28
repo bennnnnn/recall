@@ -134,6 +134,7 @@ def test_only_a_bare_draft_ask_asks_what_to_say(text: str, bare: bool) -> None:
         ("write an email to my internet provider, the wifi keeps dropping", DRAFT_OR_ASK_HINT),
         ("Can you write an email to my landlord? Heater is broken", DRAFT_OR_ASK_HINT),
         ("write an email to my professor, his name is Dr Smith", DRAFT_OR_ASK_HINT),
+        ("write an email to Dr. Smith in English", DRAFT_OR_ASK_HINT),
         ("hi, I need an email to my landlord", EMAIL_ASK_PURPOSE_HINT),
         ("write a post for facebook about my daughter's graduation", SOCIAL_DRAFT_HINT),
         ("make this more polite: Send me the money you owe me now.", REWRITE_HINT),
