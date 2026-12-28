@@ -1,7 +1,7 @@
 """A right practice card on fractions stands; a wrong one still goes (``quiz_hold``).
 
 STEM round, 2026-12-06 (persona ravi): "teach me fractions" gave a lesson whose "Your turn" was
-empty on hy4-flash (n77) and smart-chat (n103), and "ok give me one" (n78), "another one pls"
+empty on everyday-chat (n77) and smart-chat (n103), and "ok give me one" (n78), "another one pls"
 (n79) and "give me one" (n104) got only "I left out a practice question here because its
 answer didn't check out." The card's working wrote its answer as a fraction ("so 3/8",
 "$\\frac{4}{6}$"), read as the numbers 3 and 8, so no working reached the key and the card

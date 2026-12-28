@@ -17,30 +17,20 @@ from types import MappingProxyType
 class RoutingLanes:
     """One product alias per job (Auto's three lanes, photos, tools, background calls)."""
 
-    # HY4 Flash (2026-11-20): judged blind on 54 battery prompts it wrote better everyday
-    # replies than Qwen3.7 Flash (6.6 of 10 against 5.3) at about 1.4x its cost a reply,
-    # its first word about 1.2s in with thinking off. Auto's everyday lane carries most
-    # turns; hard and maths turns route stronger.
+    # DeepSeek V4.1 Flash 1214, the one model of chat and homework on every plan (owner,
+    # 2026-12-28; the measurements are at its catalog entry). HY4 Flash held this lane before: it
+    # could not think and stay quick, and without thinking it told a user to walk to a car wash.
     everyday: str
-    # Auto's everyday lane on a plan that includes the stronger one (Pro:
-    # ``entitlements.has_strong_everyday_model``). A 60-turn live chat on Qwen3.7 Flash
-    # (2026-10-25) named the wrong author for a book, called a 2026 TV season
-    # unaired, told the user they had a game result wrong against its own sources,
-    # and wrote a web_search fence as text instead of searching. Claude Haiku 5.5
-    # answers everyday turns carefully at a few times Qwen's price per token.
+    # Auto's everyday lane on a plan with a stronger one
+    # (``entitlements.has_strong_everyday_model``; off on every plan since 2026-12-10).
     everyday_strong: str
-    # Auto's everyday lane for a message plainly written in one of these languages (an ISO
-    # 639-1 code, ``services/text/text_language``): a language the everyday model writes badly. In
-    # Amharic HY4 Flash was judged 4.9 of 10 on 21 messages, with Burmese and Chinese letters
-    # in its Ge'ez and 20 s replies; Claude Haiku 5.5 7.6, the cleanest script, at about a
-    # sixth of Gemini 3.8 Flash's cost (the owner's pick, 2026-12-14). Russian and Turkish
-    # followed (2026-12-18): of 6 Russian replies HY4 Flash broke 2 with English fragments
-    # mid-sentence ("наблюдать за biologistlife"), and its Turkish misspelt words; Claude
-    # Haiku 5.5's 12 held their language.
+    # Auto's everyday lane for a message plainly written in one of these languages (an ISO 639-1
+    # code, ``services/text/text_language``). Amharic stays on Claude Haiku 5.5 (owner, 2026-12-14):
+    # DeepSeek 1214 took 5 to 9 s for a short Amharic reply, Haiku 2 to 4 s (2026-12-28). Russian
+    # and Turkish came back to the lane with it.
     everyday_by_language: Mapping[str, str]
-    # The everyday lane's first backup when its model fails, from another company: Claude
-    # Haiku 5.5 behind HY4 Flash (owner, 2026-12-10). Ordered by tier and price alone, HY4's
-    # first backup was Qwen3.7 Flash, which an upstream rate limit refuses at busy hours.
+    # The everyday lane's first backup when its model fails, from another company: Claude Haiku
+    # 5.5 (owner, 2026-12-10 and 2026-12-28).
     everyday_backup: str
     hard: str
     # An everyday "Try again" (a regenerate the turn's read calls neither hard nor maths,
@@ -51,33 +41,19 @@ class RoutingLanes:
     # 1.3 to 1.8 s, another model's answer to the same question. Hard and STEM regenerates
     # still escalate (``model_routing.choice.resolve_regenerate_model``).
     regenerate_everyday: str
-    # Maths, physics and chemistry no solver verified, written as a ```worked block. GLM 5.2
-    # held the block on the harness's prompt but answered the owner's "How many solutions
-    # does $4X^2 + 4 = 6$ have?" with no working (2026-11-10), at four times DeepSeek's cost
-    # a turn; DeepSeek kept the block on 100% of 17 unverified questions at 0.4 s to the
-    # first word with thinking off and 1.9 s at low. Its thinking follows the turn's read,
-    # question by question; a hard STEM question stays on this lane and thinks there.
+    # Maths, physics and chemistry: 45 of 45 homework questions right with light thinking
+    # (2026-12-28). A hard one thinks more on the same lane.
     math: str
-    # The maths lane on a plan without ``math`` (Free): Qwen3.7 Flash kept the owner's
-    # Given/Required layout and solved "How many solutions does $4X^2 + 4 = 6$ have?"
-    # (2026-11-10), at the lowest price of the pool (the owner's call, 2026-11-11); Qwen4 in
-    # its place since 2026-12-10 (81% of 458 physics questions right alone, against 79%). It
-    # sends no reasoning at any level, so a hard question here does not think; its regenerate
-    # moves to its backup below, which does (``model_routing.thinking.escalation_model``).
+    # The maths lane on a plan without ``math`` (Free): the same model, under its everyday name.
     math_free: str
-    # Each maths lane's first backup, from another company: Claude Haiku 5.5 behind both
-    # DeepSeek and Qwen4 (an upstream rate limit refused Qwen3.7 at busy hours). It took
-    # the place of Qwen3.8 Flash and GLM 5.3 Flash when the owner removed them (2026-12-06):
-    # on the owner's test it answered 17 of 17 everyday-format and 9 of 10 hard physics
-    # questions (GLM 13/17 and 9/10, Qwen3.8 9/17 and 9/10), and it thinks, so a regenerate on
-    # Free still moves to a model that does.
+    # Each maths lane's first backup, from another company: Claude Haiku 5.5, which thinks too.
     math_backups: Mapping[str, str]
     # A turn that shows the model a photo, when its own model cannot read one,
     # and the second photo reader (another company) when the first fails.
     vision: str
     vision_backup: str
     # The tool-selection round, in order: one fast tool-capable model, then one
-    # from another company when the first fails (Qwen4 behind Claude Haiku 5.5).
+    # from another company when the first fails (DeepSeek behind Claude Haiku 5.5).
     tool_selectors: tuple[str, ...]
     # A background structured call (memory, titles, word problems) asks this once when
     # its own model fails or answers out of shape. It must do JSON mode. A lane on this
@@ -112,6 +88,9 @@ class RoutingLanes:
     # model's own arithmetic disagrees (5 of 279 checked answers, 2026-11-23), and of a worked
     # maths or physics card the first reading contests (``chat.formal_tiebreak``).
     physics_setup_second: str
+    # A third company's reader, for the tie-break alone: DeepSeek writes the reply and Claude
+    # Haiku 5.5 contests it, so neither can settle it (``services.formal.readers``).
+    physics_setup_third: str
     # The one compound a chemistry question is about, read beside the reply when no one asked
     # to see it (``chemistry.figure``): a name only, held to the user's words, its structure
     # PubChem's. JSON mode, fast: the reply waits for it at most two seconds.
@@ -120,9 +99,8 @@ class RoutingLanes:
     # the prompt waits on it, so a fast JSON-mode model; every value is held to the chat.
     money_read: str
     # How to handle a message (``chat.decision.turn_decision``): live facts, subject, effort,
-    # picture and follow-up. The reply waits on it, so the fastest JSON-mode model (Qwen3.7 Flash
-    # read 8 of 8 search questions right in about 0.7s; GPT-6 Luna took over 2s; Qwen4, its
-    # successor, answers JSON in about 0.3 s).
+    # picture and follow-up. The reply waits on it, so a fast JSON-mode model (DeepSeek
+    # 1017 answers JSON in about 0.4 s on its fastest hosts, 2026-12-28).
     live_read: str
     # The read again when its model refuses at once (an upstream rate limit, 15-40% of calls
     # at busy hours on 2026-11-10), inside the same wait. Claude Haiku 5.5 read the decider
@@ -141,8 +119,8 @@ class RoutingLanes:
     # A subject not here (money: its calculator card holds the numbers) keeps the word
     # rules' lane. Only a hard question goes to the strong lane on a plan that has it (the
     # owner's call, 2026-11-10): a low one, code too, stays on the everyday lane (a git how-to
-    # read as low code waited 7.8 s on DeepSeek), which thinks only where its model can: HY4
-    # Flash, the everyday model on every plan since 2026-12-10, sends no reasoning. STEM nothing
+    # read as low code waited 7.8 s on DeepSeek), which thinks a
+    # little. STEM nothing
     # verified goes to the maths lane, hard or not (the owner's call, 2026-11-11).
     decided: Mapping[str, tuple[str, str, str]]
     # The voice model that reads a clip when another fails it (Listen and live talk): the
@@ -152,20 +130,18 @@ class RoutingLanes:
 
 
 ROUTING = RoutingLanes(
-    everyday="hy4-flash",
+    everyday="everyday-chat",
     everyday_strong="free-chat",
     everyday_backup="free-chat",
-    everyday_by_language=MappingProxyType(
-        {"am": "free-chat", "ru": "free-chat", "tr": "free-chat"}
-    ),
+    everyday_by_language=MappingProxyType({"am": "free-chat"}),
     hard="smart-chat",
     regenerate_everyday="free-chat",
     math="smart-chat",
-    math_free="qwen-4",
-    math_backups=MappingProxyType({"smart-chat": "free-chat", "qwen-4": "free-chat"}),
+    math_free="everyday-chat",
+    math_backups=MappingProxyType({"smart-chat": "free-chat", "everyday-chat": "free-chat"}),
     vision="vision-chat",
     vision_backup="fallback-vision-model",
-    tool_selectors=("free-chat", "qwen-4"),
+    tool_selectors=("free-chat", "everyday-chat"),
     structured_fallback="fallback-memory-model",
     background="memory-model",
     titles="title-model",
@@ -174,6 +150,7 @@ ROUTING = RoutingLanes(
     chart_read="free-chat",
     physics_setup="smart-chat",
     physics_setup_second="free-chat",
+    physics_setup_third="tiebreak-model",
     compound_read="free-chat",
     money_read="free-chat",
     live_read="title-model",

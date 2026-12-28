@@ -24,12 +24,12 @@ _MATH = model_catalog.auto_math_alias()
     "content,expected",
     [
         # Simple messages → the fast auto alias (Gemini Flash).
-        ("hi", "hy4-flash"),
-        ("hello world", "hy4-flash"),
-        ("what's for lunch", "hy4-flash"),
-        ("explain quantum computing", "hy4-flash"),
-        ("why is the sky blue", "hy4-flash"),
-        ("compare two options", "hy4-flash"),
+        ("hi", "everyday-chat"),
+        ("hello world", "everyday-chat"),
+        ("what's for lunch", "everyday-chat"),
+        ("explain quantum computing", "everyday-chat"),
+        ("why is the sky blue", "everyday-chat"),
+        ("compare two options", "everyday-chat"),
         # Smart triggers → smart-chat
         ("prove p = np", "smart-chat"),
         ("debug the memory leak", "smart-chat"),
@@ -43,23 +43,23 @@ _MATH = model_catalog.auto_math_alias()
         ("what is the complexity of this", "smart-chat"),
         # Tutoring has a strict format/state contract and uses the low-latency
         # teaching lane; live QA showed the reasoning tier added 10-20s TTFT.
-        ("Teach me python dictionaries", "hy4-flash"),
-        ("Teach me python dictionaries step by step", "hy4-flash"),
-        ("Help me learn SQL joins", "hy4-flash"),
-        ("Give me a 70-day Python mastery plan", "hy4-flash"),
-        ("70 days mastering python from beginner to senior level plan", "hy4-flash"),
-        ("Create a 70-day Python plan", "hy4-flash"),
-        ("70-day roadmap for Python", "hy4-flash"),
-        ("Give me a daily Python curriculum for 70 days", "hy4-flash"),
-        ("Teach me Python over the next 70 days", "hy4-flash"),
+        ("Teach me python dictionaries", "everyday-chat"),
+        ("Teach me python dictionaries step by step", "everyday-chat"),
+        ("Help me learn SQL joins", "everyday-chat"),
+        ("Give me a 70-day Python mastery plan", "everyday-chat"),
+        ("70 days mastering python from beginner to senior level plan", "everyday-chat"),
+        ("Create a 70-day Python plan", "everyday-chat"),
+        ("70-day roadmap for Python", "everyday-chat"),
+        ("Give me a daily Python curriculum for 70 days", "everyday-chat"),
+        ("Teach me Python over the next 70 days", "everyday-chat"),
         # Ordinary non-learning plans stay fast.
-        ("Give me a 30-day workout plan", "hy4-flash"),
-        ("Create a 12-week business plan", "hy4-flash"),
+        ("Give me a 30-day workout plan", "everyday-chat"),
+        ("Create a 12-week business plan", "everyday-chat"),
         (
             "Create a 4-column markdown table with a Main tradeoff column, then show a code block",
-            "hy4-flash",
+            "everyday-chat",
         ),
-        ("I studied Python for 70 days and now plan to apply for jobs", "hy4-flash"),
+        ("I studied Python for 70 days and now plan to apply for jobs", "everyday-chat"),
         # Comparison cues → smart-chat (previously classifier-only web search
         # with no model upgrade; a weak model answered "X vs Y" questions).
         ("kenya vs ethiopia", "smart-chat"),
@@ -73,7 +73,7 @@ _MATH = model_catalog.auto_math_alias()
         ("solve this leetcode problem", "smart-chat"),
         # Long message (>=800 chars → smart-chat)
         ("a" * 801, "smart-chat"),
-        ("a" * 799, "hy4-flash"),
+        ("a" * 799, "everyday-chat"),
         # Any code fence → smart-chat, regardless of language tag (or lack of
         # one). BUG FIX: this used to only match a fixed language allowlist,
         # so a bare fence or an unlisted language (bash, shell, C, HTML, ...)
@@ -92,34 +92,34 @@ _MATH = model_catalog.auto_math_alias()
         ("standard deviation of 1, 2, 3, 4, 5", _MATH),
         # Verified closed-form arithmetic stays free-chat — R1 used to dump a
         # live Reasoning essay ("the user just wrote 4!") on these.
-        ("4!", "hy4-flash"),
-        ("what is 1+1", "hy4-flash"),
-        ("3+0", "hy4-flash"),
-        ("3 + 0", "hy4-flash"),
-        ("7*8", "hy4-flash"),
-        ("8-8*2", "hy4-flash"),
+        ("4!", "everyday-chat"),
+        ("what is 1+1", "everyday-chat"),
+        ("3+0", "everyday-chat"),
+        ("3 + 0", "everyday-chat"),
+        ("7*8", "everyday-chat"),
+        ("8-8*2", "everyday-chat"),
         # Arithmetic next to a hard question is not a fast-path whole message.
         ("what is 1+1 and also graph y = x^2", _MATH),
         # A recognized physics template stays on the fast model; the verifier
         # owns the number. Homework the templates miss still goes to smart-chat.
         (
             "a 2kg block slides down a 30° frictionless incline, find its acceleration",
-            "hy4-flash",
+            "everyday-chat",
         ),
-        ("calculate the momentum of a 5kg object moving at 12 m/s", "hy4-flash"),
-        ("what is the escape velocity of earth", "hy4-flash"),
-        ("a ball is dropped from 20 m, how long to hit the ground", "hy4-flash"),
+        ("calculate the momentum of a 5kg object moving at 12 m/s", "everyday-chat"),
+        ("what is the escape velocity of earth", "everyday-chat"),
+        ("a ball is dropped from 20 m, how long to hit the ground", "everyday-chat"),
         ("equations of motion for a pendulum", "smart-chat"),
         (
             "a block slides down a 90° frictionless incline, find its acceleration",
             "smart-chat",
         ),
-        ("physics", "hy4-flash"),
-        ("the project has momentum now", "hy4-flash"),
+        ("physics", "everyday-chat"),
+        ("the project has momentum now", "everyday-chat"),
         # Plain prose with no math cue stays on the fast alias.
-        ("what's for dinner tonight", "hy4-flash"),
-        ("What is a Python list?", "hy4-flash"),
-        ("thanks, that helped", "hy4-flash"),
+        ("what's for dinner tonight", "everyday-chat"),
+        ("What is a Python list?", "everyday-chat"),
+        ("thanks, that helped", "everyday-chat"),
         # Hard reasoning with no trigger word (R4.3).
         (
             "plan a zero-downtime migration of a monolith Postgres schema to sharded tables",
@@ -130,16 +130,16 @@ _MATH = model_catalog.auto_math_alias()
             "are black? Explain carefully.",
             "smart-chat",
         ),
-        ("plan my week", "hy4-flash"),
-        ("drive carefully, it's icy", "hy4-flash"),
+        ("plan my week", "everyday-chat"),
+        ("drive carefully, it's icy", "everyday-chat"),
         # Code review and code writing with no fence (R4.6).
         (
             "can you review my function that reverses a linked list, it keeps looping forever",
             "smart-chat",
         ),
         ("write a python function to reverse a string", "smart-chat"),
-        ("can you review my cover letter", "hy4-flash"),
-        ("my promo code doesn't work", "hy4-flash"),
+        ("can you review my cover letter", "everyday-chat"),
+        ("my promo code doesn't work", "everyday-chat"),
         # Pasted data under 800 characters (R4.8).
         (
             'find the duplicate ids: [{"id": 4, "name": "Ana"}, {"id": 9, "name": "Ben"}, '
@@ -147,13 +147,13 @@ _MATH = model_catalog.auto_math_alias()
             '{"id": 15, "name": "Flo"}, {"id": 21, "name": "Gus"}, {"id": 15, "name": "Hal"}]',
             "smart-chat",
         ),
-        ("my scores were [90, 85, 77], is that good?", "hy4-flash"),
+        ("my scores were [90, 85, 77], is that good?", "everyday-chat"),
         # A matrix stays on the maths lane; writing about a migration stays everyday.
         ("determinant of [[1,2,3],[0,1,4],[5,6,0]]", _MATH),
         (
             "write a tweet announcing that we finished migrating our whole backend to "
             "postgres, zero downtime",
-            "hy4-flash",
+            "everyday-chat",
         ),
     ],
 )
@@ -193,20 +193,20 @@ def test_verified_physics_stays_smart_when_physics_is_off() -> None:
 @pytest.mark.parametrize(
     "content,prior_user,expected",
     [
-        ("Now fix it", None, "hy4-flash"),
+        ("Now fix it", None, "everyday-chat"),
         ("Now fix it", "debug this algorithm", "smart-chat"),
         ("add tests", "debug this algorithm", "smart-chat"),
         ("check if it is fixed", "debug this algorithm", "smart-chat"),
         ("Handle the edge cases", "debug this algorithm", "smart-chat"),
         ("Can you verify the patch?", "debug this algorithm", "smart-chat"),
         ("please review this", "debug this algorithm", "smart-chat"),
-        ("check the weather", "debug this algorithm", "hy4-flash"),
-        ("handle dinner tonight", "debug this algorithm", "hy4-flash"),
-        ("thanks", "debug this algorithm", "hy4-flash"),
-        ("what's for dinner tonight", "debug this algorithm", "hy4-flash"),
-        ("explain photosynthesis", "debug this algorithm", "hy4-flash"),
-        ("fix dinner", "debug this algorithm", "hy4-flash"),
-        ("add milk to my grocery list", "debug this algorithm", "hy4-flash"),
+        ("check the weather", "debug this algorithm", "everyday-chat"),
+        ("handle dinner tonight", "debug this algorithm", "everyday-chat"),
+        ("thanks", "debug this algorithm", "everyday-chat"),
+        ("what's for dinner tonight", "debug this algorithm", "everyday-chat"),
+        ("explain photosynthesis", "debug this algorithm", "everyday-chat"),
+        ("fix dinner", "debug this algorithm", "everyday-chat"),
+        ("add milk to my grocery list", "debug this algorithm", "everyday-chat"),
     ],
 )
 def test_route_chat_model_inherits_smart_on_short_followup(
@@ -224,7 +224,7 @@ def test_route_chat_model_inherits_smart_from_prior_turn_model() -> None:
     assert (
         route_chat_model("fix it", prior_user="add tests", prior_model="smart-chat") == "smart-chat"
     )
-    assert route_chat_model("fix it", prior_user="add tests") == "hy4-flash"
+    assert route_chat_model("fix it", prior_user="add tests") == "everyday-chat"
 
 
 def test_route_chat_model_keeps_math_followup_on_low_latency_strong_model() -> None:
@@ -253,11 +253,11 @@ def test_a_follow_up_of_a_hard_turn_on_the_strong_model_is_no_maths() -> None:
     ["A", "red", "I'm confused", "why?", "next", "Bad bdbd head hdjjd jdjdd"],
 )
 def test_route_chat_model_keeps_active_tutor_turns_on_low_latency_lane(reaction: str) -> None:
-    assert route_chat_model(reaction, lesson_active=True) == "hy4-flash"
+    assert route_chat_model(reaction, lesson_active=True) == "everyday-chat"
 
 
 def test_route_chat_model_does_not_treat_short_text_as_a_lesson_without_state() -> None:
-    assert route_chat_model("red") == "hy4-flash"
+    assert route_chat_model("red") == "everyday-chat"
 
 
 def test_last_user_turn_returns_newest_user_line() -> None:
@@ -308,7 +308,7 @@ def test_is_reasoning_alias() -> None:
 
     assert is_reasoning_alias("smart-chat") is True
     assert is_reasoning_alias("free-chat") is False
-    assert is_reasoning_alias("hy4-flash") is False
+    assert is_reasoning_alias("everyday-chat") is False
     assert quota_multiplier("free-chat") == 1.0
     assert quota_multiplier("smart-chat") == 3.5
 
@@ -364,13 +364,13 @@ def test_prompt_weighted_reserve_tokens_uses_full_prompt() -> None:
     "alias,content,expected",
     [
         # auto resolves via route_chat_model
-        ("auto", "hello", "hy4-flash"),
-        ("auto", "explain gravity", "hy4-flash"),
+        ("auto", "hello", "everyday-chat"),
+        ("auto", "explain gravity", "everyday-chat"),
         ("auto", "debug this crash", "smart-chat"),
         # explicit aliases pass through
         ("free-chat", "explain gravity", "free-chat"),
         ("smart-chat", "hi", "smart-chat"),
-        ("qwen-4", "anything", "qwen-4"),
+        ("everyday-chat", "anything", "everyday-chat"),
     ],
 )
 def test_resolve_alias(alias: str, content: str, expected: str) -> None:
@@ -379,9 +379,8 @@ def test_resolve_alias(alias: str, content: str, expected: str) -> None:
 
 
 def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
-    """Free pool has no smart/max model. Auto used to throw away the
-    escalation signal and pick the cheapest fast alias. Pick the strongest
-    remaining model instead (every Free model is fast: the dearest, Claude Haiku 5.5)."""
+    """Free pool has no smart/max alias: a hard question runs on the strong lane's own model,
+    which Free has under its everyday name; without it, on the strongest left."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     pool = plan_service.free_pool(settings)
     resolved = resolve_alias_in_pool("auto", "prove p = np", pool, settings)
@@ -389,8 +388,9 @@ def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
     assert model_catalog.tier_rank(model_catalog.get(resolved)) == max(
         model_catalog.tier_rank(model_catalog.get(mid)) for mid in pool
     )
-    assert resolved == "free-chat"
-    assert resolved != plan.pick_cheapest_from_pool(pool)
+    assert resolved == "everyday-chat"
+    left = [alias for alias in pool if alias != "everyday-chat"]
+    assert resolve_alias_in_pool("auto", "prove p = np", left, settings) == "free-chat"
 
 
 def test_pick_smart_from_pool_prefers_strongest_not_cheapest(
@@ -403,8 +403,8 @@ def test_pick_smart_from_pool_prefers_strongest_not_cheapest(
     cheaper = replace(
         model_catalog.get("smart-chat"),
         id="cheaper-smart",
-        input_price_per_m=0.10,
-        output_price_per_m=0.40,
+        input_price_per_m=0.05,
+        output_price_per_m=0.20,
     )
     monkeypatch.setitem(model_catalog._BY_ID, cheaper.id, cheaper)
     pool = [cheaper.id, "smart-chat"]
@@ -462,7 +462,7 @@ def test_physics_route_solves_each_line_once(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(physics_prompt, "solve_physics_request", counting)
     begin_turn()
     for _ in range(3):
-        assert route_chat_model(_VERIFIED_PHYSICS) == "hy4-flash"
+        assert route_chat_model(_VERIFIED_PHYSICS) == "everyday-chat"
         assert (
             route_chat_model(
                 "and its kinetic energy?",
@@ -512,7 +512,7 @@ def test_physics_the_subject_order_reads_keeps_the_strong_lane(question: str) ->
     ],
 )
 def test_a_line_physics_only_claims_by_its_words_keeps_the_everyday_lane(line: str) -> None:
-    assert routed_chat_model(line) == ("hy4-flash", "everyday")
+    assert routed_chat_model(line) == ("everyday-chat", "everyday")
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.gateways.reasoning import thinks
 from app.models import model_catalog
 from app.models.routing_lanes import ROUTING
-from app.modules.billing.entitlements import can_use, has_strong_everyday_model, is_paid
+from app.modules.billing.entitlements import can_use, is_paid
 from app.services import model_health
 
 if TYPE_CHECKING:
@@ -141,13 +141,8 @@ def image_turn_model(
         return routed if model_catalog.reads_images(routed) else lane
     if routed == vision or routed not in model_catalog.known_ids():
         return lane
-    # Pro's everyday model reads photos itself: its turns keep it.
-    if (
-        routed == ROUTING.everyday_strong
-        and has_strong_everyday_model(user, settings)
-        and routed not in unhealthy
-        and model_catalog.reads_images(routed)
-    ):
+    # A lane whose model reads photos itself keeps its turns.
+    if routed not in unhealthy and model_catalog.reads_images(routed):
         return routed
     # A lane that does not think (the everyday one, Free's maths lane) takes the photo lane.
     if not _thinks_when_hard(routed):
@@ -224,6 +219,9 @@ def chat_fallback_models(
     if primary == ROUTING.everyday and ROUTING.everyday_backup in candidates:
         candidates.remove(ROUTING.everyday_backup)
         candidates.insert(0, ROUTING.everyday_backup)
+    if primary_model is not None:
+        # One provider model has two names: failing on one, the other is no backup.
+        candidates = model_catalog.backups_after(primary, candidates)
     if needs_vision:
         backup = model_catalog.get(model_catalog.vision_backup_alias())
         used = {model_catalog.get(model_id).model for model_id in candidates}
@@ -295,6 +293,10 @@ def pick_preferred_tier(preferred: str, pool: list[str]) -> str:
     if preferred == ROUTING.everyday and ROUTING.everyday_backup in pool:
         return ROUTING.everyday_backup
     preferred_model = model_catalog.get(preferred)
+    # Free has the strong lane's model under its everyday name.
+    same = [model.id for model in _models_in_pool(pool) if model.model == preferred_model.model]
+    if same:
+        return same[0]
     if preferred_model.tier in {"smart", "max"}:
         return pick_smart_from_pool(pool)
     return pick_fast_from_pool(pool)

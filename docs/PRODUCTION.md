@@ -65,19 +65,14 @@ account's **Settings → Privacy**, also set:
 - [ ] **Input/output logging: off** (OpenRouter's own prompt logging, its discount
       included). The privacy policy does not say OpenRouter keeps prompts.
 - [ ] **ZDR endpoints only: off.** Measured 2026-11-30: with `data_collection: "deny"`
-      every catalog route still answered (Haiku, DeepSeek, HY4 Flash, Qwen3.7 Flash (Qwen4
-      since 2026-12-10, answered by Makora under `deny`),
-      text-embedding-3-small, FLUX.2 Klein (FLUX 3 Image Klein since 2026-12-26,
-      answered under `deny`), Kokoro, Whisper Large V3 Turbo, the Decider;
-      GLM 5.3 Flash, Qwen3.8 Flash and GPT-6 Luna too, removed since). With `zdr: true`,
-      FLUX (`image-gen-model`) has no ZDR endpoint and Haiku keeps only Google and
-      Bedrock; Qwen4 (`qwen-4`, `title-model`, `memory-model`, `vision-chat`) still answers,
-      on Makora (2026-12-10; Qwen3.7 Flash before it had no ZDR host). So the code does not
-      send `zdr`, and the account must not require it while a FLUX model is in the catalog.
-- [ ] **Guardrails / allowed providers:** none that excludes Makora, Perplexity, Black
-      Forest Labs, DeepInfra or Together (the only hosts of some catalog models: Makora is
-      Qwen4's only host under `deny`, so excluding it leaves titles, memory, the text read,
-      photos and Free's maths lane with no endpoint).
+      every catalog route answered; the chat and background models were asked again on
+      2026-12-28 (DeepSeek V4.1 Flash 1214 and 1017, Claude Haiku 5.5, Qwen4). With `zdr: true`,
+      FLUX (`image-gen-model`) had no ZDR endpoint and Haiku kept only Google and Bedrock. So
+      the code does not send `zdr`, and the account must not require it while a FLUX model is
+      in the catalog.
+- [ ] **Guardrails / allowed providers:** none that excludes Perplexity, Black Forest Labs,
+      DeepInfra or Together (the only hosts of some catalog models). DeepSeek runs on dozens of
+      hosts; the app takes only those under its price cap.
 
 Re-run the probe after a catalog change: one tiny request per OpenRouter model with
 `"provider": {"data_collection": "deny"}`; a 404 "No endpoints found matching your data

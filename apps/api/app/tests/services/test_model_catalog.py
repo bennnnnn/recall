@@ -9,26 +9,28 @@ from app.services import model_health
 def test_selectable_models_count():
     models = model_catalog.selectable_models()
     ids = {m.id for m in models}
-    # Four chat models: three on the free plan, DeepSeek paid.
-    assert ids == {"hy4-flash", "qwen-4", "free-chat", "smart-chat"}
-    assert {m.id for m in models if m.plan_access == "free"} == {
-        "hy4-flash",
-        "qwen-4",
-        "free-chat",
-    }
+    # DeepSeek under its everyday name and its paid one, and its backup, Claude Haiku 5.5.
+    assert ids == {"everyday-chat", "free-chat", "smart-chat"}
+    assert {m.id for m in models if m.plan_access == "free"} == {"everyday-chat", "free-chat"}
     # GPT-6 Luna, GLM 5.3 Flash and Qwen3.8 Flash left the catalog (the owner's call,
     # 2026-12-06), as GLM 5.2 did for Qwen3.8 Flash on 2026-11-11.
-    for removed in ("gpt-6-luna", "glm-5.3-flash", "qwen-3.8-flash", "glm-5.2"):
+    for removed in (
+        "gpt-6-luna",
+        "glm-5.3-flash",
+        "qwen-3.8-flash",
+        "glm-5.2",
+        "hy4-flash",
+        "qwen-4",
+    ):
         assert removed not in model_catalog.known_ids()
     assert model_catalog.get("smart-chat").thinking_off == "none"
     assert model_catalog.get("smart-chat").thinking_on == "low"
     assert model_catalog.is_reasoning_alias("smart-chat") is True
-    qwen = model_catalog.get("qwen-4")
-    assert qwen.tier == "fast"
-    assert qwen.plan_access == "free"
-    assert qwen.model == "openrouter/qwen/qwen4-35b-a3b"
-    assert qwen.thinking_off == "off"
-    assert model_catalog.auto_fast_alias() == "hy4-flash"
+    everyday = model_catalog.get("everyday-chat")
+    assert everyday.tier == "fast"
+    assert everyday.model == model_catalog.get("smart-chat").model
+    assert everyday.thinking_light == "low"
+    assert model_catalog.auto_fast_alias() == "everyday-chat"
     # Recall is not a coding assistant: the coding and frontier models are gone.
     for removed in ("gpt-6-sol", "kimi-k3", "qwen-3.8-max", "minimax-m3", "glm-5.3", "llama-70b"):
         assert removed not in ids
@@ -38,9 +40,8 @@ def test_selectable_models_count():
 @pytest.mark.parametrize(
     "alias, slug, input_price, output_price, tier, plan",
     [
-        ("qwen-4", "qwen/qwen4-35b-a3b", 0.06, 0.36, "fast", "free"),
-        ("hy4-flash", "tencent/hy4-flash", 0.035, 0.1405, "fast", "free"),
-        ("smart-chat", "deepseek/deepseek-v4.1-flash-1017", 0.15, 0.60, "smart", "pro"),
+        ("everyday-chat", "deepseek/deepseek-v4.1-flash-1214", 0.075, 0.30, "fast", "free"),
+        ("smart-chat", "deepseek/deepseek-v4.1-flash-1214", 0.075, 0.30, "smart", "pro"),
         ("free-chat", "anthropic/claude-haiku-5.5", 0.10, 0.50, "fast", "free"),
     ],
 )
@@ -78,13 +79,13 @@ def test_estimate_cost_usd_for_known_model():
     )
     assert cost == pytest.approx(0.10 + 0.50)
 
-    # smart-chat: $0.15 / 1M in, $0.60 / 1M out — 1k/2k tokens
+    # smart-chat: $0.075 / 1M in, $0.30 / 1M out — 1k/2k tokens
     cost_small = model_catalog.estimate_cost_usd(
         "smart-chat",
         input_tokens=1_000,
         output_tokens=2_000,
     )
-    assert cost_small == pytest.approx((1000 / 1_000_000) * 0.15 + (2000 / 1_000_000) * 0.60)
+    assert cost_small == pytest.approx((1000 / 1_000_000) * 0.075 + (2000 / 1_000_000) * 0.30)
 
 
 def test_estimate_cost_usd_unknown_or_unpriced():
@@ -101,9 +102,9 @@ def test_estimate_cost_usd_unknown_or_unpriced():
 @pytest.mark.parametrize(
     "alias, same_model_as",
     [
-        ("title-model", "qwen-4"),
-        ("memory-model", "qwen-4"),
-        ("vision-chat", "qwen-4"),
+        ("smart-chat", "everyday-chat"),
+        ("title-model", "memory-model"),
+        ("vision-chat", "everyday-chat"),
         ("fallback-memory-model", "free-chat"),
         ("fallback-vision-model", "free-chat"),
     ],
@@ -254,12 +255,11 @@ def test_every_chat_model_fits_the_prompt_budget_and_a_full_reply() -> None:
 
 def test_capability_flags_are_honest_about_what_is_known() -> None:
     # The photo readers the catalog already relies on.
-    for alias in ("qwen-4", "vision-chat", "free-chat", "fallback-vision-model"):
+    readers = ("everyday-chat", "smart-chat", "vision-chat", "free-chat", "fallback-vision-model")
+    for alias in readers:
         assert model_catalog.reads_images(alias), alias
-    # Text-only models.
-    assert not model_catalog.reads_images("smart-chat")
-    # It reads photos, but none was measured: photo turns stay on vision-chat (2026-11-20).
-    assert not model_catalog.reads_images("hy4-flash")
+    # A background model, never shown a photo.
+    assert not model_catalog.reads_images("memory-model")
     assert not model_catalog.reads_images("no-such-model")
     # The background JSON jobs call these with response_format json_object.
     for alias in ("memory-model", "title-model", "fallback-memory-model", "free-chat"):
@@ -308,6 +308,7 @@ def test_routing_lanes_point_at_models_that_can_do_their_job() -> None:
         lanes.live_read_backup,
         lanes.physics_setup,
         lanes.physics_setup_second,
+        lanes.physics_setup_third,
     ):
         assert model_catalog.get(structured).json_mode, structured
     # The physics cross-check's second reader is another company's: one model's misreading
@@ -316,7 +317,9 @@ def test_routing_lanes_point_at_models_that_can_do_their_job() -> None:
         model_catalog.get(lanes.physics_setup),
         model_catalog.get(lanes.physics_setup_second),
     )
-    assert first.provider != second.provider
+    # Nor is the tie-break's third reader either one's.
+    third = model_catalog.get(lanes.physics_setup_third)
+    assert len({first.provider, second.provider, third.provider}) == 3
     assert model_catalog.get(lanes.titles).context_tokens > 0
 
 

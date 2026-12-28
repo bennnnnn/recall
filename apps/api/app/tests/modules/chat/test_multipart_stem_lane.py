@@ -63,7 +63,7 @@ async def _decided(content: str, read: TurnDecision, plan: str = "pro") -> Strea
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan=plan)
     ctx.auto_routed, ctx.thinking = True, "off"
-    ctx.fallback_models = ["smart-chat", "qwen-4"]
+    ctx.fallback_models = ["smart-chat", "everyday-chat"]
     ctx.live_read = future  # type: ignore[assignment]
     await decide_from_the_read(ctx, _SETTINGS)
     return ctx
@@ -103,7 +103,7 @@ async def test_stem_work_among_other_requests_routes_to_the_maths_lane(plan: str
 
 async def test_an_easy_solve_beside_a_reminder_answers_without_thinking() -> None:
     ctx = await _decided(MATHS_AND_REMINDER, _read("everyday", hard_odds=0.21))
-    assert (ctx.model, ctx.thinking) == (ROUTING.math, "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.math, "light")
 
 
 async def test_the_text_reads_effort_stands_when_it_gives_no_odds() -> None:
@@ -128,7 +128,7 @@ async def test_everyday_stays_everyday_without_a_solve_among_several(
     content: str, read: TurnDecision
 ) -> None:
     ctx = await _decided(content, read)
-    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "light")
 
 
 async def test_money_keeps_the_rules_lane() -> None:

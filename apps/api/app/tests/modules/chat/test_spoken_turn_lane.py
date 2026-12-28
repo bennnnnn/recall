@@ -45,7 +45,7 @@ def _turn(content: str, read: TurnDecision | None, *, thinking: str = "off") -> 
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan="pro")
     ctx.auto_routed, ctx.thinking = True, thinking
-    ctx.fallback_models = ["smart-chat", "qwen-4"]
+    ctx.fallback_models = ["smart-chat", "everyday-chat"]
     future: asyncio.Future[Any] = asyncio.get_event_loop().create_future()
     future.set_result(read)
     ctx.live_read = future  # type: ignore[assignment]
@@ -107,6 +107,7 @@ async def test_fast_turn_a_hard_everyday_question_stays_on_the_everyday_lane_unt
     await decide_from_the_read(calm, _TYPED)
     # The lane an everyday question with no effort gets typed, and no thinking.
     assert (spoken.model, spoken.thinking) == (calm.model, "off")
+    assert calm.thinking == "light"
 
 
 @pytest.mark.asyncio
@@ -118,6 +119,18 @@ async def test_fast_turn_a_stem_question_keeps_the_typed_lane_and_thinking() -> 
     await decide_from_the_read(spoken, _SPOKEN)
     assert (spoken.model, spoken.thinking) == (typed.model, typed.thinking)
     assert spoken.model == ROUTING.math
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("subject", ["everyday", "physics"])
+async def test_an_ordinary_turn_thinks_a_little_typed_and_not_at_all_spoken(subject: str) -> None:
+    question = "A 2 kg block slides at 3 m/s; find its kinetic energy."
+    typed = _turn(question, _read(subject, False, False))
+    await decide_from_the_read(typed, _TYPED)
+    spoken = _turn(question, _read(subject, False, False))
+    await decide_from_the_read(spoken, _SPOKEN)
+    assert (typed.thinking, spoken.thinking) == ("light", "off")
+    assert spoken.model == typed.model
 
 
 @pytest.mark.asyncio
@@ -141,6 +154,10 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")
     await decide_from_the_read(stem, _SPOKEN)
     assert (stem.model, stem.thinking) == ("free-chat", "hard")
+    # Light thinking is silence before the voice, there too (review of #3286).
+    light = _turn("what's 12 times 8", None, thinking="light")
+    await decide_from_the_read(light, _SPOKEN)
+    assert light.thinking == "off"
 
 
 @pytest.mark.asyncio

@@ -944,34 +944,23 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - 🔜 **Collaborative cursors / shared docs** — multi-user editing not in scope for v1 personal app.
 
 ## 5. Models & routing
-- ✅ **Multiple tiers** — four chat models, none of them coding models. Free: HY4 Flash
-  (Tencent; everyday, Auto's fast lane on Free since 2026-11-20, `ROUTING.everyday`),
-  Qwen4 (Qwen4 35B A3B, `qwen-4`; Qwen3.7 Flash until 2026-12-10; Free's maths lane since
-  2026-11-11, `ROUTING.math_free`) and
-  Claude Haiku 5.5 (`free-chat`: backup, and each maths lane's first backup,
-  `ROUTING.math_backups`). Paid adds DeepSeek V4.1 Flash (`smart-chat`, its October 17 version `deepseek-v4.1-flash-1017`
-  since 2026-11-11, the owner's call; the hard lane and, since 2026-11-10, Auto's maths
-  lane). GPT-6 Luna, GLM 5.3 Flash and Qwen3.8 Flash were removed on 2026-12-06 (the owner's
-  call, after his 17 everyday-format and 10 hard physics questions per model); a saved
-  switch of one reads as off and a request naming one is Auto (`models/model_removal.py`).
-  Maths, physics and chemistry no solver verified go to the maths lane, hard
-  ones too. Auto's everyday turns run on HY4 Flash on every plan, Pro included since 2026-12-10
-  (the owner's call: on the banter eval Pro passed 55.3% and 61.2% on HY4 Flash, two runs,
-  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`).
-  A message plainly written in Amharic goes to Claude Haiku 5.5 instead (`ROUTING.everyday_by_language`,
-  `model_routing.choice.everyday_for_language`, the owner's pick, 2026-12-14): on 21 Amharic messages HY4 Flash
-  was judged 4.9 of 10, with Burmese and Chinese letters in its Ge'ez, and Haiku 7.6 with the cleanest script.
-  Russian and Turkish followed on 2026-12-18: HY4 Flash broke 2 of 6 Russian replies with English fragments
-  mid-sentence and misspelt Turkish words; Haiku's 12 held their language. The
-  stronger-everyday switch (`ROUTING.everyday_strong`, `entitlements.has_strong_everyday_model`,
-  one per plan in `core/settings/plans.py`) is off on both plans. No OpenRouter-auto “Max” chip.
+- ✅ **One chat model** — DeepSeek V4.1 Flash 1214 answers everyday chat, homework, code and
+  photos on every plan (owner, 2026-12-28), under two aliases: `everyday-chat` (every plan's
+  everyday lane, Free's maths lane) and `smart-chat` (Pro's hard and maths lanes). It thinks a
+  little before an ordinary answer (`thinking_light`: first word about 1 s) and more before a
+  hard one; with no thinking it told a user to walk to a car wash. Every call takes the fastest
+  host under a price cap (`host_price_cap`), a STEM reply the cheapest at fp8 or better. Claude
+  Haiku 5.5 (`free-chat`) is every lane's first backup, and answers everyday messages written in
+  Amharic (`ROUTING.everyday_by_language`: DeepSeek took 5 to 9 s there). HY4 Flash and Qwen4 left
+  chat that day; a request naming a removed model is Auto (`models/model_removal.py`). Titles,
+  memory, summaries and the text read run on DeepSeek V4.1 Flash 1017. Qwen4 stays only as the
+  third reader of a contested homework answer (`ROUTING.physics_setup_third`).
 - ✅ **The decider** — Perplexity's Decider (`modules/chat/decision/decider_read.py`, through
   `gateways/decider_gateway.py`) answers, as probabilities, each message's subject, effort
   (none, low, high), the picture it asks to see, how it follows the turn before, whether it
-  needs live facts and whether it asks for a result worked out (the worked layout); the text read beside it (`modules/chat/decision/turn_decision.py`, Qwen4
+  needs live facts and whether it asks for a result worked out (the worked layout); the text read beside it (`modules/chat/decision/turn_decision.py`, DeepSeek 1017
   with Haiku when it is refused) writes the search query and decides when the Decider fails.
-  Maths, physics and chemistry think only when the read calls them hard
-  (measured 2026-11-10). Auto's lane and the thinking level come from it through catalog data
+  Maths, physics and chemistry think lightly unless the read calls them hard. Auto's lane and the thinking level come from it through catalog data
   (`ROUTING.decided`, `model_routing/decided.py`, applied in `chat/decision/decided_turn.py`): a hard
   everyday question goes to the strong lane, STEM no solver verified to the maths lane with the
   worked layout, and each model thinks at the level its catalog entry names for the effort. A
@@ -1318,12 +1307,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   automatic (`modules/chat/model_routing/thinking.py`): the turn's live read says whether the
   answer must be reasoned out first (`think`), the word rules decide when it gives no answer
   in time, and a disputed answer, or a regenerate of a hard or school-science question,
-  thinks one level more (an everyday regenerate runs quick, below). Thinking needs a
-  model that can: the everyday model on every plan (HY4 Flash) and Free's maths lane (Qwen4)
-  send no reasoning at any level, so their first replies never think, by the owner's call.
-  On Auto a regenerate of a hard question, or of a maths, physics or chemistry one, moves off a
-  model like that to the plan's maths lane or its backup, whichever thinks (Claude Haiku 5.5 on
-  Free, DeepSeek on Pro when HY4 Flash answered there), at its escalate level
+  thinks one level more (an everyday regenerate runs quick, below). An ordinary question gets
+  light thinking; live talk's ordinary turns, a reply cut off and a long worksheet get none.
+  On Auto a regenerate of a hard question, or of a maths, physics or chemistry one, runs at its escalate level
   (`model_routing/thinking.escalation_model`; MODEL-02, owner, 2026-11-13). Since the owner's
   2026-12-14 call that holds only there, or for a line a server path claimed (a verified or
   unverified solve, a worked layout, a money card), whatever the read says: any other
@@ -1996,7 +1982,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | Capability | Status |
 |------------|--------|
 | Presigned upload + confirm + orphan reaper | ✅ Shipped (local default; R2 when `STORAGE_BACKEND=r2` + secrets). Unconfirmed original uploads reap after `attachment_pending_orphan_hours` (default **1h**) so a killed-app image slot can refund the same UTC day. Hidden clones stay until `attachment_orphan_grace_hours` (default **24h**) — that billed window is intentional, not a leak. |
-| Image upload → vision-chat routing (Qwen4, Claude Haiku 5.5 backup, via OpenRouter) | ✅ Shipped |
+| Image upload → the chat model reads it (DeepSeek V4.1 Flash, Claude Haiku 5.5 backup, via OpenRouter) | ✅ Shipped |
 | Image generation (composer send, daily cap per plan: 3 / 10 / 15) | ✅ Shipped |
 | Reference-photo lookup (`show me an ear` / what-X-looks-like / "can you show me…" / "send me a photo of X"; "show me her image" reads who from the chat; Tavily + mirrored attachment; not listed in Library) | ✅ Shipped (free+Pro; Free's follow its messages, Pro 30 a day; flag `image_search_enabled`) |
 | Answer photos (one real photo above an answer about something worth seeing, no "show me"; the model's hidden ```photo query, searched while the text streams) | ✅ Shipped (free+Pro; same daily cap and flag) |

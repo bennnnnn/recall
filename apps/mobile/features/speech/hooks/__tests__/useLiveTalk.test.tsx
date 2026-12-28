@@ -80,7 +80,7 @@ function Harness({ chatId = "chat-1" }: { chatId?: string }) {
   const value = useLiveTalk({
     token: "tok",
     chatId,
-    model: "hy4-flash",
+    model: "everyday-chat",
     ensureChatId: mockEnsureChatId,
     viewNow: () => { const opened = mockView; return () => opened === mockView; },
     editThread: (update, _source, belongsTo) => {
@@ -162,7 +162,7 @@ describe("useLiveTalk", () => {
     expect(live.visible).toBe(true);
     expect(mockCue).toHaveBeenCalledWith("start");
     const options = mockStart.mock.calls[0]?.[0] as CallOptions & { chatId: string };
-    expect(options).toMatchObject({ chatId: "chat-1", model: "hy4-flash", language: "en" });
+    expect(options).toMatchObject({ chatId: "chat-1", model: "everyday-chat", language: "en" });
     // The call's view drives the face.
     await act(async () => options.onView({ phase: "speaking", voicePlaying: true }));
     expect(live.phase).toBe("speaking");
