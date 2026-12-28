@@ -141,7 +141,9 @@ _REAL_DOMAIN_CUE = re.compile(
     rf"|\b[a-z]\s*(?:\u2208|\\in\b)\s*{_REAL_SET}"
     r"|\b(?:for\s+(?:all\s+|every\s+|any\s+)?|all\s+|every\s+|any\s+)"
     r"real\s+(?:numbers?\s+|values?\s+(?:of\s+)?)?[a-z]\b"
-    r"|(?<![\w-])real(?:[-\s]+number)?\s+(?:roots?|solutions?|zeros?|zeroes?|values?)\b"
+    # "not only (the) real roots" asks for every root.
+    r"|(?<![\w-])(?<!not only )(?<!not just )(?<!not only the )(?<!not just the )"
+    r"real(?:[-\s]+number)?\s+(?:roots?|solutions?|zeros?|zeroes?|values?)\b"
     r"|\b[a-z]\s+(?:is|be|must\s+be)\s+(?:an?\s+)?real(?:\s+numbers?)?\b",
     re.IGNORECASE,
 )

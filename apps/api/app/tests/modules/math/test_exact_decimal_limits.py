@@ -1,10 +1,13 @@
 """Three answers the exact-decimal and wrapper changes lost, found in review (2026-12-28)."""
 
 import pytest
+import sympy as sp
 
 from app.modules.math.calculator.answer import calculate
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.solve.school_ops import evaluate_arithmetic
+from app.modules.math.tools.block.algebra import wants_complex_roots, wants_real_roots
+from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
 from app.modules.math.tools.prompt import read_math_request
 
 
@@ -52,6 +55,26 @@ def test_a_capitalised_function_is_no_unknown(claim):
         prior_user_messages=None,
     )
     assert request.intent is None or request.intent.kind not in ("equation", "inequality")
+
+
+@pytest.mark.parametrize(
+    ("ask", "every"),
+    [
+        ("Solve x^4=16. Give all solutions, not only real roots.", True),
+        ("Find all roots of x^4=16, not just the real roots.", True),
+        ("Find all solutions of x^4=16, just the real solutions.", False),
+        ("Find only the real roots of x^4=16.", False),
+    ],
+)
+def test_not_only_the_real_roots_asks_for_every_root(ask: str, every: bool) -> None:
+    assert (wants_complex_roots(ask), wants_real_roots(ask)) == (every, not every)
+
+
+@pytest.mark.parametrize(
+    ("drawn", "value"), [("3 ^{2}2", 18), ("3^{2} 2", 18), ("\\sqrt{9} ^{2}2", 18)]
+)
+def test_a_power_with_a_space_before_it_ends_at_its_box(drawn: str, value: int) -> None:
+    assert sp.sympify(keyboard_math_to_plain(f"${drawn}$").strip("$").replace("^", "**")) == value
 
 
 def test_three_long_roots_are_shown_without_their_decimals():

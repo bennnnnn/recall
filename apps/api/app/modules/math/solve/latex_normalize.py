@@ -407,7 +407,9 @@ def mixed_numbers_in_brackets(latex: str) -> str:
 
 
 # A power's box closed before a number; not a function's (``\\sin^{2}30``).
-_POWER_THEN_NUMBER = re.compile(r"((?:[\d)\]]|(?<![A-Za-z\\])[A-Za-z])\^\{[^{}\\]*\})\s*(?=\.?\d)")
+_POWER_THEN_NUMBER = re.compile(
+    r"((?:[\d)\]]|(?<![A-Za-z\\])[A-Za-z])\s*\^\{[^{}\\]*\})\s*(?=\.?\d)"
+)
 
 
 # The same of a root, a fraction, a Greek letter, bars or a factorial: ``\\sqrt{3}^{2}2``,
@@ -419,7 +421,7 @@ _GREEK = (
 )
 _BOX_POWER_THEN_NUMBER = re.compile(
     rf"((?:\\(?:sqrt(?:\[[^\]]*\])?|[dt]?frac{_GROUP}){_GROUP}|\\(?:{_GREEK})\s*|\\mathrm\{{[a-z]\}}|[|!])"
-    r"\^\{[^{}\\]*\})\s*(?=\.?\d)"
+    r"\s*\^\{[^{}\\]*\})\s*(?=\.?\d)"
 )
 
 
