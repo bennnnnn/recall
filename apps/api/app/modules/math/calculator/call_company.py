@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.tools.request_text import CLOSING_BANG
 from app.services.stem.school_rounding import asked_rounding
 from app.services.text.script_runs import fold_superscript_runs
 
@@ -135,9 +136,15 @@ _EXPLAIN = re.compile(
     r"(?:\s+with\s+factorials)?",
     re.IGNORECASE,
 )
-# "For these 3 scores": how many there are, no part of the sum.
+# "For these 3 scores", "(2 marks)", "[2]", "in 3 steps", "page 45", "Exercise 5.2 #4": a number
+# that is no part of the sum.
 _HOW_MANY = re.compile(
-    r"\b(?:these|those|the\s+following|all)\s+\d+\s+(?!times\b)[A-Za-z]+s\b", re.IGNORECASE
+    r"\b\d+\s*(?:marks?|points?|pts?|mks|lines?|steps?|words|sentences|minutes?|mins?|years?\s+old|[ap]m)\b"
+    r"|\[\d\](?=[\s.?]*$)"
+    r"|\b(?:page|pg?\.|grade|year|class|chapter|section|unit|lesson|form|day|week|exercise|ex\.?|worksheet"
+    r"|homework|test|quiz|set|task|question|problem|part|no\.?)\s*#?\d+(?:\.\d+)*(?:\s*#\d+)?(?![\d(])\b"
+    r"|\b(?:these|those|the\s+following|all)\s+\d+\s+(?!times\b)[A-Za-z]+s\b",
+    re.IGNORECASE,
 )
 # "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
 _OF_ANOTHER = re.compile(
@@ -162,7 +169,7 @@ _LABEL = re.compile(
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _FACTORIAL = re.compile(r"[ \t]*!")
 # "Find gcd(12,18)!" ends a sentence; ``$gcd(12,18)!$`` is a factorial.
-_SAID = re.compile(r"\s*!+(?:[\s.]*$|\s+[A-Z][a-z])")
+_SAID = re.compile(rf"\s*!{CLOSING_BANG.pattern}", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z]{2}")
 # "5 factorial": the operation is the call.
 _CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
