@@ -32,11 +32,28 @@ def test_a_closing_equals_asks_for_the_same_values():
     assert asked == keyboard_math_to_plain(_stacked("{x+y=5}", "{x-y=1}"))
 
 
-@pytest.mark.parametrize("after", [" x=? y=?", " x and y", " y", " find x and y", ".", "\nthanks"])
+@pytest.mark.parametrize(
+    "after",
+    [
+        " x=? y=?",
+        " x and y",
+        " y",
+        " find x and y",
+        ".",
+        "\nthanks",
+        " I need to graph this",
+        " i have to graph them",
+    ],
+)
 def test_words_after_a_system_are_no_part_of_its_last_row(after):
     intent = extract_math_intent(_stacked("{x+y=5}", "{x-y=1}") + after)
     if intent is not None and not is_declined(intent):
         assert intent.system_equations == [("x+y", "5"), ("x-y", "1")]
+
+
+def test_words_after_two_curves_are_no_part_of_the_last():
+    intent = extract_math_intent("graph " + _stacked("{y=x}", "{y=2}") + " x from 0 to 4")
+    assert intent is None or intent.kind != "graph_pair" or intent.expr2 == "2"
 
 
 @pytest.mark.parametrize(

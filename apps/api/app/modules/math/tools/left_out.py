@@ -109,6 +109,9 @@ DROPPED_PERCENT = re.compile(
 )
 
 
+_ALONE = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
+
+
 def stacked_row_lost(text: str, intent: MathIntent) -> bool:
     """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
     answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
@@ -122,7 +125,12 @@ def stacked_row_lost(text: str, intent: MathIntent) -> bool:
     if text.count(r"\begin{cases}") > 1 or read != rows:
         return True
     equations = intent.system_equations
-    return bool(equations) and bool(_characters(stacked) - _characters(repr(equations)))
+    # Nor may it hold more: "I need to graph this" after it was read as ``x-y = 1 I``.
+    taken = repr(equations)
+    typed = _characters(stacked)
+    return bool(equations) and bool(
+        typed - _characters(taken) or set(_ALONE.findall(taken)) - typed.keys()
+    )
 
 
 # ``\\alpha`` is an unknown, by the name the reader gives it.
