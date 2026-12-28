@@ -90,13 +90,16 @@ def solved_together(
         if complex_solutions
         or (all(map(_may_be_real, sol.values())) and _defined_over_the_reals(written, sol))
     ]
-    if not kept:
-        return Together("none_real")
     # An unknown left out of a solution (``x = 0`` with ``xy = 0``) can be anything.
-    if any(
+    family = any(
         len(sol) < len(unknowns) or any(v.free_symbols & set(unknowns) for v in sol.values())
         for sol in kept
-    ):
+    )
+    if (family or not kept) and any(_has_an_odd_root(lhs - rhs) for lhs, rhs in pairs):
+        raise SolveServiceError("An odd root's real solutions may be missing")
+    if not kept:
+        return Together("none_real")
+    if family:
         if not complex_solutions and not all(map(_is_real_family, _values(kept))):
             raise SolveServiceError("Solutions that may not be real")
         for sol in () if complex_solutions else kept:
@@ -130,6 +133,10 @@ def _refuse_a_stretch(
     solutions of their own, or leave the others one unknown to be read along. The root or the
     logarithm of a lone unknown is an unknown itself: ``sqrt(x) + sqrt(y) = 5`` hides nothing."""
     differences = [simplify(lhs - rhs) for lhs, rhs in pairs]
+    if any(map(_has_an_odd_root, differences)):
+        if not _all_without_roots(differences, unknowns, kept):
+            raise SolveServiceError("More solutions than were found")
+        return
     bent = [difference for difference in differences if _hides_a_stretch(difference)]
     plain = [d for d in differences if not _hides_a_stretch(d) and not d.is_zero]
     if not bent:
@@ -151,21 +158,20 @@ def _refuse_a_stretch(
 def _all_without_roots(
     differences: list[Any], unknowns: list[Any], kept: list[dict[Any, Any]]
 ) -> bool:
-    """Whether ``kept`` is every solution, by the polynomials the rows are once each root has a
-    letter of its own: ``sqrt(x+y) = 3`` is ``r = 3`` with ``r^2 = x+y``. Every solution of the
-    rows solves those, so when they have only a few, the ones that fit the rows are all."""
+    """Whether ``kept`` is every real solution, by the polynomials the rows are once each root has
+    a letter of its own: ``sqrt(x+y) = 3`` is ``r = 3`` with ``r^2 = x+y``. When those have only a
+    few solutions, the real ones with no even root below 0 are the rows' own."""
     named: dict[Any, Any] = {}
+    even: list[Any] = []
     rows: list[Any] = []
-    for difference in differences:
-        for node in difference.atoms(Pow, Abs):
-            if node in named or (isinstance(node, Pow) and node.exp.is_integer):
-                continue
-            base, exponent = (node.args[0], S.One) if isinstance(node, Abs) else node.args
-            if not exponent.is_Rational or not base.is_polynomial(*unknowns):
-                return False
-            named[node] = root = Dummy()
-            whole = 2 if isinstance(node, Abs) else exponent.q
-            rows.append(root**whole - base ** (whole * exponent))
+    for node in {node for difference in differences for node in _roots(difference)}:
+        base, exponent = (node.args[0] ** 2, S.Half) if isinstance(node, Abs) else node.args
+        if not exponent.is_Rational or not base.is_polynomial(*unknowns):
+            return False
+        named[node] = root = Dummy()
+        rows.append(root**exponent.q - base**exponent.p)
+        if exponent.q % 2 == 0:
+            even.append(root)
     rows += [difference.xreplace(named) for difference in differences]
     rows = [together(row).as_numer_denom()[0] for row in rows if not row.is_zero]
     letters = [*named.values(), *unknowns]
@@ -174,21 +180,35 @@ def _all_without_roots(
     if not groebner(rows, *letters, order="grevlex").is_zero_dimensional:
         return False
     for point in solve(rows, letters, dict=True):
-        found = {unknown: point.get(unknown) for unknown in unknowns}
-        if None in found.values() or not all(map(_may_be_real, found.values())):
-            continue
-        fits = all(simplify(difference.subs(found)) == 0 for difference in differences)
-        if fits and not any(
-            all(simplify(sol[u] - found[u]) == 0 for u in unknowns) for sol in kept
+        if len(point) < len(letters):
+            return False
+        if not all(map(_may_be_real, point.values())) or any(
+            simplify(point[root]).is_negative for root in even
         ):
+            continue
+        if not any(all(simplify(sol[u] - point[u]) == 0 for u in unknowns) for sol in kept):
             return False
     return True
 
 
+def _roots(difference: Any) -> set[Any]:
+    """Each root and absolute value in it."""
+    return {n for n in difference.atoms(Pow, Abs) if isinstance(n, Abs) or not n.exp.is_integer}
+
+
+def _has_an_odd_root(difference: Any) -> bool:
+    """``x^(2/3) = 4`` is true at -8 too, where ``solve()`` takes a complex root and gives 8."""
+    return any(
+        root.base.free_symbols and root.exp.is_Rational and root.exp.q % 2
+        for root in _roots(difference)
+        if isinstance(root, Pow)
+    )
+
+
 def _hides_a_stretch(difference: Any) -> bool:
     calls = difference.atoms(log)
-    roots = {node for node in difference.atoms(Pow) if not node.exp.is_integer}
-    insides = [call.args[0] for call in calls] + [root.base for root in roots]
+    roots = _roots(difference)
+    insides = [call.args[0] for call in calls] + [root.args[0] for root in roots]
     return difference.has(Abs) or any(
         inside.free_symbols and not inside.is_Symbol for inside in insides
     )
