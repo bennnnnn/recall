@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { SettingsProposalCard } from "@/features/chat/components/SettingsProposalCard";
 import { TodoLinkButton } from "@/features/todos/components/TodoLinkButton";
+import { USER_COLUMN } from "@/features/chat/components/userColumn";
 import { UserMessageContent } from "@/features/chat/components/UserMessageContent";
 import { ChatMessageImageStrip } from "@/features/attachments/components/ChatMessageImageStrip";
 import { AnswerPhotoPlaceholder } from "@/features/images/components/AnswerPhotoPlaceholder";
@@ -303,7 +304,7 @@ function makeStyles(t: Theme) {
     },
     userRow: { alignItems: "flex-end" },
     // The one width cap on a sent message (its content no longer caps again).
-    userColumn: { alignItems: "flex-end", maxWidth: "82%" },
+    userColumn: { alignItems: "flex-end", maxWidth: `${USER_COLUMN * 100}%` },
     sendingStatus: {
       marginTop: Space.xxs,
       marginRight: Space.xxs,

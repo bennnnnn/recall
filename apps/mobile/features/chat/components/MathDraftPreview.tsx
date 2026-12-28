@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
-import { MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
+import { InSentBubble, MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
 import { useDraftStyles, type DraftStyles } from "@/features/chat/components/mathDraftStyles";
 import { DraftCases } from "@/features/chat/components/DraftCases";
 import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/DraftRadical";
@@ -99,7 +99,9 @@ export const MathDraftPreview = memo(function MathDraftPreview(props: Props) {
       report={reportMathDraftCrash}
       fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} size={props.size} />}
     >
-      <DrawnDraft {...props} />
+      <InSentBubble.Provider value={props.sent ?? false}>
+        <DrawnDraft {...props} />
+      </InSentBubble.Provider>
     </ResettableErrorBoundary>
   );
 });

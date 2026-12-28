@@ -2,7 +2,8 @@ import { useContext, useState, type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
+import { InSentBubble, MathDraftSize } from "@/features/chat/components/mathDraftSize";
+import { userBubbleRoom } from "@/features/chat/components/userColumn";
 import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { parseSimpleLatex } from "@/lib/math/latexParse";
 import { layoutMath } from "@/lib/math/layout";
@@ -10,15 +11,19 @@ import { Space } from "@/lib/theme/space";
 
 /** The screen's width a row cannot use: the page's margins, the brace and the caret. */
 const BESIDE = 72;
+/** The brace's width and the gap after it, of the text's size. */
+const [BRACE_WIDTH, BRACE_GAP] = [0.45, 0.15];
+const BRACE = BRACE_WIDTH + BRACE_GAP;
 /** Points on the screen, whatever the phone's text size. */
 const SMALLEST = 8;
 
-/** Equations solved together, one to a row: a brace as tall as them beside it. A row does not wrap, so all are written smaller when one is wider than the screen. */
+/** Equations solved together, one to a row: a brace as tall as them beside it. A row does not wrap, so all are written smaller when one is wider than its room. */
 export function DraftCases({ color, rows, children }: { color: string; rows: string[]; children: ReactNode }) {
   const { size } = useContext(MathDraftSize);
+  const sent = useContext(InSentBubble);
   const screen = useWindowDimensions();
   const longest = Math.max(...rows.map((row) => layoutMath(parseSimpleLatex(spacedDraftMath(row)), size).width), 1);
-  const room = (screen.width - BESIDE) / screen.fontScale;
+  const room = (sent ? userBubbleRoom(screen.width) - BRACE * size : screen.width - BESIDE) / screen.fontScale;
   const fitting = Math.min(size, Math.max(SMALLEST / screen.fontScale, (size * room) / longest));
   return (
     <MathDraftSize.Provider value={{ base: fitting, size: fitting }}>
@@ -33,12 +38,12 @@ export function DraftCases({ color, rows, children }: { color: string; rows: str
 function Brace({ color }: { color: string }) {
   const { size: em } = useContext(MathDraftSize);
   const [height, setHeight] = useState(em * 2);
-  const width = em * 0.45;
+  const width = em * BRACE_WIDTH;
   const [mid, bend] = [height / 2, Math.min(width, height / 4)];
   const spine = width / 2;
   return (
     <View
-      style={{ width, alignSelf: "stretch", marginRight: em * 0.15 }}
+      style={{ width, alignSelf: "stretch", marginRight: em * BRACE_GAP }}
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       testID="math-cases-brace"
     >

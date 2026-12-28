@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import { DraftCases } from "@/features/chat/components/DraftCases";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
-import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
+import { InSentBubble, MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { caretStepRight } from "@/lib/math/keyboard/caretStops";
 import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { parseSimpleLatex } from "@/lib/math/latexParse";
@@ -82,4 +82,35 @@ it.each([
   expect(drawn).toBeLessThanOrEqual(size);
   expect(fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(320 - 72 + 0.01);
   expect(drawn * fontScale).toBeGreaterThanOrEqual(8);
+});
+
+it.each([
+  ["x+y+x+y+x+y+x+y=10", 1],
+  ["123x+456y+789z=1234", 1.5],
+])("fits the row %s in a sent bubble on a small phone, text at %d", async (row, fontScale) => {
+  mockScreen.fontScale = fontScale;
+  await render(
+    <InSentBubble.Provider value>
+      <DraftCases color="black" rows={[row, "x-y=1"]}>
+        <MathDraftSize.Consumer>{(at) => <Text testID="size">{at.size}</Text>}</MathDraftSize.Consumer>
+      </DraftCases>
+    </InSentBubble.Provider>,
+  );
+  mockScreen.fontScale = 1;
+  const drawn = Number(screen.getByTestId("size").children[0]);
+  const brace = drawn * 0.6;
+  // 82% of the row between the screen's 16-point margins, less the bubble's own 12 each side.
+  expect(brace + fontScale * layoutMath(parseSimpleLatex(spacedDraftMath(row)), drawn).width).toBeLessThanOrEqual(212.17);
+  expect(drawn * fontScale).toBeGreaterThanOrEqual(8);
+});
+
+it("a sent message's rows are sized to its bubble, the composer's to the page", async () => {
+  const input = "$\\begin{cases}{x+y+x+y+x+y+x+y=10}\\\\{x-y=1}\\end{cases}$";
+  const braceOf = async (sent: boolean) => {
+    const view = await render(<MathDraftPreview input={input} showCaret={false} sent={sent} />);
+    const width = StyleSheet.flatten(screen.getByTestId("math-cases-brace", hidden).props.style).width as number;
+    await view.unmount();
+    return width;
+  };
+  expect(await braceOf(true)).toBeLessThan(await braceOf(false));
 });

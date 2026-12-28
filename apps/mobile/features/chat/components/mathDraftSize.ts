@@ -13,5 +13,8 @@ export type MathDraftSizes = { base: number; size: number };
 
 export const MathDraftSize = createContext<MathDraftSizes>({ base: DRAFT_TEXT_SIZE, size: DRAFT_TEXT_SIZE });
 
+/** Drawn in the user's sent bubble, which is narrower than the composer. */
+export const InSentBubble = createContext(false);
+
 /** Told where the drawn caret now stands, so a page that scrolls keeps it in view. */
 export const CaretPlaced = createContext<((caret: ViewInstance) => void) | null>(null);
