@@ -316,9 +316,16 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a draft built from what the user said alone (ONLY_WHAT_THEY_SAID, 2026-12-28).
 # then no setting changed from chat, and the to-do rule said shorter (SETTINGS_IN_APP_HINT,
 # TODO_CHANGE_RULE; owner, 2026-12-28).
-_RULES = 317
-_RULE_GRAMS = 24_638
-_RULE_GRAMS_SHA = "86efbf22463b5b49"
+# then the visuals rules said shorter, pictures on every plan (VISUALIZATION_HINTS; owner, 2026-12-28).
+# then the chart and the capabilities hints said shorter (CHART_FORMAT_HINT, CAPABILITIES_FORMAT_HINT; owner, 2026-12-28).
+# then the always-sent rules said shorter (unclear message, privacy, a missing detail, facts,
+# no self-talk; owner, 2026-12-28).
+# 2026-12-28: the lesson and learning-plan prompts said in 60% of the words.
+# 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
+# 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
+_RULES = 313
+_RULE_GRAMS = 22_416
+_RULE_GRAMS_SHA = "003378b08c8d0cb0"
 
 
 def _rules() -> list[str]:

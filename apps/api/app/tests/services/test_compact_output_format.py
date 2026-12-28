@@ -61,15 +61,6 @@ def test_compact_chart_turn_uses_vega_fence_not_plain_prose():
     )
     assert CHART_FORMAT_HINT in parts
     assert COMPACT_RESPONSE_FORMAT_HINT not in parts
-    joined = "\n".join(parts)
-    assert CHART_FORMAT_HINT in joined
-    assert "NEVER substitute a markdown table" in joined
-    assert CHART_FORMAT_HINT in joined
-    assert "no leftover" in joined.lower() or "leftover bare numbers" in joined
-    assert CHART_FORMAT_HINT in joined
-    assert "sample data" in joined
-    assert "ask ONE question for the values" in joined
-    assert "No ## headings" not in joined
 
 
 def test_compact_mermaid_turn_uses_flowchart_fence_not_plain_prose():
@@ -233,10 +224,6 @@ def test_clarification_hint_asks_once_when_purpose_or_data_missing():
     assert "ask one question" in COPY_DELIVERABLE_HINT
     assert "LinkedIn" in EMAIL_ASK_PURPOSE_HINT
     assert "escribeme un correo" not in CLARIFICATION_HINT
-    assert "ask ONE question for the values" in CLARIFICATION_HINT
-    assert "Do not interview for steps" in CLARIFICATION_HINT
-    assert "Graph of y=f(x)" in CLARIFICATION_HINT
-    assert "Python" in CLARIFICATION_HINT
     assert is_underspecified_writing_request("write me an email")
     assert is_underspecified_writing_request("escribeme un correo")
     assert not is_underspecified_writing_request("email my boss about PTO")
@@ -559,12 +546,10 @@ def test_explicit_table_request_survives_short_and_compact_styles():
     from app.modules.chat.prompt_constants import (
         COMPACT_RESPONSE_FORMAT_HINT,
         SHORT_RESPONSE_FORMAT_HINT,
-        UNIVERSAL_FORMAT_BASELINE,
     )
 
     assert "unless the user explicitly requested one" in SHORT_RESPONSE_FORMAT_HINT
     assert "explicitly asked for a table" in COMPACT_RESPONSE_FORMAT_HINT
-    assert "Honor an explicit request for a table" in UNIVERSAL_FORMAT_BASELINE
 
 
 def test_translation_and_proofreading_do_not_load_private_rich_context():
@@ -580,11 +565,8 @@ def test_universal_baseline_bans_invented_tables_and_hooks():
 
     # Tables are the format contract's (Tables, Decision / compare), said once (review,
     # 2026-11-27: the baseline and the tone guard said them too).
-    assert "Do not choose one for tips, how-tos" in FORMAT_CONTRACT
     assert "timetables" in FORMAT_CONTRACT
-    assert "Casual preference (tea vs coffee)" in FORMAT_CONTRACT
     assert "Never invent a pipe table" not in UNIVERSAL_FORMAT_BASELINE
-    assert "Ah, the eternal question" in UNIVERSAL_FORMAT_BASELINE
     assert "word choice only" in TONE_FORMAT_GUARD
     assert "one sentence" in TONE_FORMAT_GUARD
     assert "decorative table" in TONE_FORMAT_GUARD
@@ -671,10 +653,6 @@ def test_capabilities_overview_skips_email_draft_contract():
     assert COPY_DELIVERABLE_HINT not in parts
     assert EMAIL_DRAFT_HINT not in parts
     assert CLARIFICATION_HINT not in parts
-    joined = "\n".join(parts)
-    assert CAPABILITIES_FORMAT_HINT in joined
-    assert "No ## headings" in joined
-    assert FORMAT_CONTRACT not in joined
 
 
 @pytest.mark.parametrize(

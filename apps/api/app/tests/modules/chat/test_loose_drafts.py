@@ -12,6 +12,7 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.loose_drafts import (
+    draft_in_its_card,
     emails_in_their_card,
     plain_copy_cards,
     settle_loose_draft,
@@ -213,6 +214,33 @@ def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
     assert emails_in_their_card(text) == (carded or text)
 
 
+@pytest.mark.parametrize(
+    ("asked", "writes", "text", "carded"),
+    [
+        ("write a cover letter for a barista job", None, "```\nDear Sir\n```", "copy"),
+        ("text my friend that i will be late", None, "Here:\n```\nRunning late\n```", "message"),
+        ("write an instagram caption for my photo", None, "```\nSalt air\n```", "social"),
+        ("write an email to my landlord", None, "```\nTo: a@b.co\n\nHi\n```", "email"),
+        ("escribe una carta a mi jefe", True, "```\nHola\n```", "copy"),
+        ("write a cover letter", None, "```copy\nDear Sir\n```\n```\nx\n```", None),
+        ("write a cover letter", None, "```\na\n```\n```\nb\n```", None),
+        ("write a python script that says hi", None, "```\nprint('hi')\n```", None),
+        ("draw ascii art of a cat", None, "```\n=^.^=\n```", None),
+        ("what does this error message for my router mean?", False, "```\nNXDOMAIN\n```", None),
+        ("convert this text to binary: hi", False, "```\n01101000\n```", None),
+        (
+            "correct this: I has a dog",
+            True,
+            "Original:\n```\nI has a dog\n```\nCorrected:\n```\nI have a dog\n```",
+            None,
+        ),
+    ],
+)
+def test_a_draft_in_a_box_with_no_label_gets_its_requests_card(asked, writes, text, carded):
+    expected = text.replace("```", f"```{carded}", 1) if carded else text
+    assert draft_in_its_card(text, asked, writes=writes) == expected
+
+
 def test_every_header_the_phone_reads_makes_the_card():
     fixture = Path(__file__).parents[6] / "docs/fixtures/email_header_labels.json"
     labels = json.loads(fixture.read_text())
@@ -221,3 +249,11 @@ def test_every_header_the_phone_reads_makes_the_card():
     for label in labels["to"]:
         email = f"\n{label}: a@b.co\nSubject: x\n```"
         assert emails_in_their_card(f"```{email}") == f"```email{email}"
+
+
+def test_a_yes_and_a_no_without_labels_are_two_message_cards() -> None:
+    from app.modules.chat.loose_drafts import draft_in_its_card
+
+    reply = "**Yes:**\n```\nSure!\n```\n\n**No:**\n```\nSorry.\n```"
+    asked = "reply to this: 'Hey, are you free for dinner on Saturday at 7?'"
+    assert draft_in_its_card(reply, asked) == reply.replace(":**\n```", ":**\n```message")

@@ -1,6 +1,6 @@
 /**
  * The chart contract, drawn: every shape the server's chart hint shows the model
- * (apps/api/app/modules/chat/prompt_constants/chart_shapes.json) goes through the
+ * (docs/fixtures/chart_shapes.json) goes through the
  * card's reading, the page's layout and the page's own script, with the vendored
  * Vega and Vega-Lite doing the drawing, and puts data marks on the plot. Bodies models
  * wrote that once drew a blank card are in docs/fixtures/chart_bodies.json
@@ -20,7 +20,7 @@ const { join } = jest.requireActual<{ join(...parts: string[]): string }>("node:
 
 const SHAPES: Record<string, Record<string, unknown>> = JSON.parse(
   readFileSync(
-    join(__dirname, "../../../api/app/modules/chat/prompt_constants/chart_shapes.json"),
+    join(__dirname, "../../../../docs/fixtures/chart_shapes.json"),
     "utf8",
   ),
 );

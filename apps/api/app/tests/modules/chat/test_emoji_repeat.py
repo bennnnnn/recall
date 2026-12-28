@@ -248,3 +248,22 @@ def test_every_emoji_level_says_never_to_send_their_face_back(level: str) -> Non
     assert EMOJI_NOT_THEIRS in EMOJI_HINTS[level]
     if level == "more":
         assert EMOJI_NOT_THEIRS in str(emoji_note(level, ""))
+
+
+@pytest.mark.parametrize("memory", ["", "Prefers replies without emojis"])
+def test_a_school_question_loses_the_emoji_settings_note(
+    monkeypatch: pytest.MonkeyPatch, memory: str
+) -> None:
+    """Told "plenty" beside the message, a quiz talked itself out of it aloud (2026-12-28)."""
+    from app.modules.chat.response_tone import emoji_note
+
+    monkeypatch.setattr(emoji_repeat, "reply_takes_no_emoji", lambda _ctx, _settings: True)
+    note = emoji_note("more", memory)
+    ctx = SimpleNamespace(
+        prompt_messages=[
+            {"role": "system", "content": f"No recap.\n\n{note}\n\nReply in English."},
+            {"role": "user", "content": "quiz me on derivatives"},
+        ]
+    )
+    drop_on_school_turn(ctx, None)  # type: ignore[arg-type]
+    assert ctx.prompt_messages[0]["content"] == "No recap.\n\nReply in English."

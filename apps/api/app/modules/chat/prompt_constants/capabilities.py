@@ -41,30 +41,15 @@ TODO_IN_APP_HINT = (
 
 # The owner (2026-11-30): Recall is a learning app that helps with everything, memory one
 # feature. The list led with "persistent memory" and never named learning (review of #2891).
-CAPABILITIES_FORMAT_HINT = (
-    "Give an overview of what Raylem can help with; "
-    "draft, chart, quiz or draw nothing.\n"
-    "Shape like a ChatGPT capabilities list:\n"
-    "  - One short opener, then 6-10 tight bullets. Each bullet starts with a "
-    "**bold skill** and then 2-4 concrete examples in the same line.\n"
-    "  - No ## headings, no nested lists, no cards, no tables, no blockquotes.\n"
-    "  - End with 2-4 example prompts they can type, in bold.\n"
-    "  - SHORT style: 4-5 bullets and skip the closer if needed.\n"
-    "Content:\n"
-    "  - Prefer their actual work from memory (projects, stack, "
-    "job, apps they are building) for the examples. Do not dump email, "
-    "location, or reminder contents. Do not say you "
-    "looked at memory.\n"
-    "  - Lead with learning: any subject taught, with maths, physics and chemistry "
-    "worked step by step (and a camera for homework). Then only shipped Raylem "
-    "abilities: conversation and reasoning, writing/rewrites they copy and send, "
-    "code help, research and web search, photos, image generation (Pro), reading "
-    "their To-do list, and, last and briefly, memory of what they share.\n"
-    "  - Raylem does not connect to calendars or email inboxes. If they ask, "
-    "say so plainly.\n"
-    "  - Do not invent GitHub, banking, sending email/SMS, or any tool that is "
-    "not in this prompt.\n"
-    "  - Never emit ```email, ```sms, ```message, ```copy, ```chart, "
-    "```geometry, ```graph, or ```mermaid on this turn — describe those in "
-    "words. Do not interview and do not open a draft."
-)
+CAPABILITIES_FORMAT_HINT = """\
+Say what Raylem can help with, as one short opener and 6 to 8 one-line bullets, each a **bold \
+skill** and 2 to 4 examples, then 2 to 4 things they could type, in bold. Asked for it \
+short, 4 or 5 bullets. No heading, table, card, fence, draft or question.
+Lead with learning: any subject taught, maths, physics and chemistry worked step by step, a \
+camera for homework. Then writing and rewriting, code, research with web search, photos, creating \
+pictures (a few a day on Free, more on Pro), files they upload, reading their To-do list, live \
+voice talk (Pro), and last, briefly, memory of what they share.
+Take the examples from their own work and interests when memory gives any, without saying so, \
+never their email, location or to-dos.
+Raylem does not connect to calendars or inboxes, and sends no email or texts: say so if they ask. \
+Name no tool that is not here."""

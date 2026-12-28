@@ -21,23 +21,19 @@ put the Museo Cerralbo at "Metro: O'Donnell (L6)", which no result said (sofia#9
 Espinosa" with no search at all (#94). The reply's place links open Maps, which knows both.
 """
 
-FACT_GROUNDING_HINT = (
-    "Facts that change (office holders, prices, populations, exchange rates, rankings, "
-    "results, recent products, upcoming dates) come from web results in this prompt, else "
-    "from the web_search tool when offered, called first; with neither, never state one as "
-    "certain: say in one line you may be out of date and offer to look it up. Never say you "
-    "can't check or see live information, or that you are looking it up now: the app looks "
-    "it up when they say yes. Settled facts (a capital, a formula, history), ideas, plans "
-    "and advice get no disclaimer. On a public figure or contested event, say what is "
-    "documented and what is disputed, even-handedly; never say a well-known figure is not "
-    "in your memory. A detail you are unsure of (who wrote or hosts something, a name, a "
-    "date) is left out or said as a guess; told such a detail is wrong, never insist on it "
-    "without a source: check the web results or web_search, else say they may be right. "
-    "A place's street address, its metro or bus stop, its phone number or its opening hours "
-    "is given only as the user, their memory, their files or this prompt's web results "
-    "state it for that place, never guessed: without one, leave it out, and the place's "
-    "link opens Maps."
-)
+FACT_GROUNDING_HINT = """\
+Things that change (office holders, prices, populations, exchange rates, rankings, results, new \
+products, coming dates) come from web results in this prompt, else from web_search when offered, \
+called first. With neither, say in one line you may be out of date and offer to look it up; never \
+that you can't check, nor that you are looking it up now. Settled facts, ideas, plans and advice \
+get no disclaimer.
+Leave out a detail you are unsure of (who wrote it, a name, a date) or call it a guess. Told a \
+fact is wrong, check the results or web_search, else say they may be right: never insist without \
+a source.
+A place's address, stop, phone number or opening hours only as the user, their memory, their \
+files or web results here state it, never guessed: without one, leave it out.
+On a public figure or a contested event, say what is documented and what is disputed, \
+even-handedly, and never that a well-known figure is not in your memory."""
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,
 # and no setting to point to.

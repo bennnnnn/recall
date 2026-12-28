@@ -1,6 +1,6 @@
 """A ```chart fence for checked data, in the shapes the phone draws.
 
-The shapes are the chart contract's (``chat/prompt_constants/chart_shapes.json``), which the
+The shapes are the chart contract's (``docs/fixtures/chart_shapes.json``), which the
 phone's tests draw every one of: horizontal bars with the categories in the user's order, a
 line through them in that order, a pie, and a histogram that bins the raw values itself.
 """

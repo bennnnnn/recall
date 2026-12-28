@@ -28,6 +28,7 @@ from app.modules.chat.emoji_placement import reply_takes_no_emoji, whole_school_
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.message_notes import lays_out_its_own
 from app.modules.chat.prompt.prompt_repeats import without_part
+from app.modules.chat.response_tone import EMOJI_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.routing import EMOJI
 from app.modules.turn_reading.school_question import in_textbook_form
@@ -118,26 +119,36 @@ def repeat_notes(
     return [note] if note else []
 
 
+def _emoji_parts(content: object) -> list[str]:
+    """What a system message says of this reply's emoji: the note above, and the Emoji
+    setting's (``response_tone.EMOJI_NOTES``)."""
+    if not isinstance(content, str):
+        return []
+    repeated = [found.group(0) for found in _NOTE.finditer(content)]
+    return repeated + [note for note in EMOJI_NOTES if note in content]
+
+
 def drop_on_school_turn(ctx: StreamContext, settings: Settings) -> None:
-    """The note goes once the read is in and the turn is a school question after all (the
+    """Both notes go once the read is in and the turn is a school question after all (the
     read's subject, a subject's solve or a worked layout: ``reply_takes_no_emoji``), whose
-    reply has no emoji to choose."""
-    noted = any(
-        message.get("role") == "system"
-        and isinstance(content := message.get("content"), str)
-        and _NOTE.search(content)
-        for message in ctx.prompt_messages
-    )
-    if not noted or not reply_takes_no_emoji(ctx, settings):
+    reply has no emoji to choose. Told "plenty" beside the message and "never in school
+    work", quizzes on derivatives opened "Wait — emoji rule: no emoji in a reply to a school
+    question." (2026-12-28)."""
+    system = [m for m in ctx.prompt_messages if m.get("role") == "system"]
+    if not any(_emoji_parts(message.get("content")) for message in system):
+        return
+    if not reply_takes_no_emoji(ctx, settings):
         return
     kept: list[dict[str, Any]] = []
     for message in ctx.prompt_messages:
-        content = message.get("content")
-        found = _NOTE.search(content) if isinstance(content, str) else None
-        if message.get("role") != "system" or found is None or not isinstance(content, str):
+        parts = _emoji_parts(message.get("content")) if message.get("role") == "system" else []
+        if not parts:
             kept.append(message)
             continue
         note_prompt_rule("read.no_emoji_repeat")
-        if rest := without_part(content, found.group(0)):
+        rest = str(message["content"])
+        for part in parts:
+            rest = without_part(rest, part)
+        if rest:
             kept.append({**message, "content": rest})
     ctx.prompt_messages = kept

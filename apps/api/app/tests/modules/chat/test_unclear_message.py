@@ -22,16 +22,6 @@ from app.modules.conversation import chats_repository, messages_repository
 from app.tests.modules.chat.chat_test_support import system_prompt
 
 
-def test_unclear_message_hint_guesses_instead_of_greeting() -> None:
-    assert "do not guess silently or treat it as a greeting" in UNCLEAR_MESSAGE_HINT
-    assert "a language they may speak" in UNCLEAR_MESSAGE_HINT
-    assert "still typing" in UNCLEAR_MESSAGE_HINT
-    # "Lk" got a greeting, a bold bullet list of guesses and a sign-off.
-    assert "no greeting, name, list, bold or sign-off" in UNCLEAR_MESSAGE_HINT
-    # "gd" after "How's it going?" is "good": context wins, no question back.
-    assert "take that reading and reply; do not ask" in UNCLEAR_MESSAGE_HINT
-
-
 def _user() -> User:
     user = MagicMock()
     user.id = uuid4()
