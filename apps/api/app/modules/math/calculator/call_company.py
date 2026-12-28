@@ -155,6 +155,9 @@ _LABEL = re.compile(
 )
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _FACTORIAL = re.compile(r"[ \t]*!")
+# "Find gcd(12,18)!" ends a sentence; ``$gcd(12,18)!$`` is a factorial.
+_SAID = re.compile(r"\s*!+(?:\s*$|\s+[A-Z][a-z])")
+_WORD = re.compile(r"[A-Za-z]{2}")
 # "5 factorial": the operation is the call.
 _CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
 # "The remainder of 17 mod 5" is 17 mod 5.
@@ -224,7 +227,8 @@ def call_has_company(message: str) -> bool:
             return True
         if _worked_value(text[start:end]) or _POWERED_INVERSE.match(text, start, end):
             return True
-        if text[end - 1] in ")}" and _FACTORIAL.match(text, end):
+        said = "$" not in text and _WORD.search(text[:start]) and _SAID.match(text, end)
+        if text[end - 1] in ")}" and not said and _FACTORIAL.match(text, end):
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         before = text[at:start]
         if "mod" in text[start:end]:

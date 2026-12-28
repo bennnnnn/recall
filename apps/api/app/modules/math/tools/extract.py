@@ -271,21 +271,26 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
 
 
 _BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
-_SENTENCE_ENDS = re.compile(r"\s*$|\s+[A-Z][a-z]")
+_SENTENCE_ENDS = re.compile(r"!*(?:\s*$|\s+[A-Z][a-z])")
+_WORKED_OUT = re.compile(r"[\d)]\s*[-+*/^\u00d7\u00f7]")
 _LONGEST_BRACKET = 200
 
 
 def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
     """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
-    "Solve x + 2 = 5 (question 3)!" is said with feeling. So is "Expand (x+2)(x+3)!", where the
-    ``!`` ends what was ``said`` and the bracket holds a letter."""
+    "Solve x + 2 = 5 (question 3)!" is said with feeling. Where the ``!`` ends what was
+    ``said``, only a sum of numbers has a factorial: (2+3)!, not f(3)!, (x+2)(x+3)! or /(2)!"""
     depth = 0
     for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
         depth += (text[index] == ")") - (text[index] == "(")
         if depth == 0:
             inside = text[index + 1 : at]
             words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
-            if words or (said and _LONE_LETTER.search(inside)):
+            if words or "," in inside:  # a point or a list has no factorial
+                return False
+            if said and (text[index - 1 : index].isalpha() or _LONE_LETTER.search(inside)):
+                return False
+            if said and not _WORKED_OUT.search(inside):
                 return False
             return any(character.isdigit() for character in inside)
     return False

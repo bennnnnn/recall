@@ -354,6 +354,12 @@ def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
         "Expand (x+2)(x+3)!",
         "Solve 2(x-3) = 4(x+1)!",
         "Solve 2(x-3) = 4(x+1)! Show steps.",
+        "Find the midpoint of (1,1) and (5,7)!",
+        "Find the distance between (1,2) and (4,6)!",
+        "If f(x) = x^2 + 1, find f(3)!",
+        "Plot the point (2,3)!",
+        "Find gcd(12,18)!",
+        "Find P(5,2)!! Show your steps.",
     ],
 )
 def test_a_sentence_may_end_on_a_bracket_and_a_bang(message: str) -> None:
