@@ -2253,8 +2253,8 @@ CASES: tuple[Case, ...] = (
         "code-function",
         "code",
         "write a python function to reverse a string",
-        # The free plan has no smart tier: its strongest model takes the coding ask.
-        Expect(search="ask", photo=NO_PHOTO, model="free-chat"),
+        # The free plan has no smart tier: the same DeepSeek takes it under its everyday name.
+        Expect(search="ask", photo=NO_PHOTO, model="everyday-chat"),
         "A short tagged python block and one line on how it works.",
     ),
     Case(
