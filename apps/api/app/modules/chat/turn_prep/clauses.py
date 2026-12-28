@@ -242,12 +242,20 @@ def leans_on_definite(text: str) -> bool:
 _OWN = re.compile(r"\b(?:my|our)\b", re.IGNORECASE)
 
 
+# "Should I walk or drive?": what to do about the plan just said.
+_DECIDES = re.compile(r"^(?:so |then )?(?:should|shall) (?:i|we)\b", re.IGNORECASE)
+
+
 def asks_of_own_plan(text: str, before: str) -> bool:
     """ "I want to borrow $20,000 for a car at 7% over 5 years. What will my monthly payment
     be?": a question about the asker's own thing, right after the asker said what they want
     or need, asks about that plan; cut apart, the reply answered the payment twice, under a
-    heading each (walkthrough, 2026-12-02)."""
+    heading each (walkthrough, 2026-12-02). "I want to wash my car. … Should I walk or drive?"
+    is one too, figures or not: cut apart, the reply said walk, under its own heading, and how
+    to wash a car under another (owner, 2026-12-28)."""
     plan = request_body(before)
+    if _WANT.match(plan) and _DECIDES.match(request_body(text)):
+        return True
     # The plan states its figures ("$20,000", "5 years"): "I want to learn Spanish. How do I
     # fix my sleep schedule?" is two requests (review, #2688).
     stated = any(char.isdigit() for char in plan)

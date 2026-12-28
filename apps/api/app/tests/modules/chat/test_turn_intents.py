@@ -52,6 +52,23 @@ def web_search_tool() -> Iterator[None]:
 @pytest.mark.parametrize(
     "text",
     [
+        # Cut in two, the reply said walk under one heading and how to wash it under another.
+        "I want to wash my car. The car wash is 50 meters away. Should I walk or drive?",
+        "I want to paint my room. Should I use a roller or a brush?",
+        "We want to visit Japan. Should we go in spring or autumn?",
+    ],
+)
+def test_a_decision_about_the_plan_just_said_is_one_request(text: str) -> None:
+    assert not plan_turn(text).multi
+
+
+def test_a_decision_about_something_else_stays_apart() -> None:
+    assert plan_turn("I want to wash my car. Also, should I repaint my kitchen?").multi
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         # A want with no figures of its own, and a question about something else that is
         # the asker's own: two requests (review, #2688).
         "I want to learn Spanish. How do I fix my sleep schedule?",
