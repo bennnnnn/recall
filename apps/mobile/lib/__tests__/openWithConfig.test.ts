@@ -118,13 +118,19 @@ describe("Android", () => {
     }));
   }
 
-  /** What the attach button takes, and the name older Android gives a CSV. */
-  const ACCEPTED = ["image/*", ...DOCUMENT_MIME_TYPES, "text/comma-separated-values"].sort();
+  /** What the attach button takes, and other names Android apps give a CSV or Markdown file. */
+  const ALIASES = ["text/comma-separated-values", "application/csv", "text/x-markdown"];
+  const ACCEPTED = ["image/*", ...DOCUMENT_MIME_TYPES, ...ALIASES];
   const typesOf = (action: string) => renderedFilters().filter((filter) => filter.action?.includes(action))
     .flatMap((filter) => (filter.data ?? []).map((entry) => entry["android:mimeType"])).filter(Boolean).sort();
 
-  it.each(["android.intent.action.VIEW", "android.intent.action.SEND"])("%s takes every type the attach button does", (action) => {
-    expect(typesOf(action)).toEqual(ACCEPTED);
+  it("offers Open with for every type the attach button takes", () => {
+    expect(typesOf("android.intent.action.VIEW")).toEqual([...ACCEPTED].sort());
+  });
+
+  it("offers Share for them too, but not for plain text", () => {
+    // A link or a selection is shared as text/plain with no file: Raylem would open on nothing.
+    expect(typesOf("android.intent.action.SEND")).toEqual(ACCEPTED.filter((type) => type !== "text/plain").sort());
   });
 
   it("offers Raylem in Open with for a file another app serves", () => {

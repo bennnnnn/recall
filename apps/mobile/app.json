@@ -228,6 +228,14 @@
             },
             {
               "scheme": "content",
+              "mimeType": "application/csv"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/x-markdown"
+            },
+            {
+              "scheme": "content",
               "mimeType": "application/json"
             },
             {
@@ -257,9 +265,6 @@
               "mimeType": "application/pdf"
             },
             {
-              "mimeType": "text/plain"
-            },
-            {
               "mimeType": "text/markdown"
             },
             {
@@ -267,6 +272,12 @@
             },
             {
               "mimeType": "text/comma-separated-values"
+            },
+            {
+              "mimeType": "application/csv"
+            },
+            {
+              "mimeType": "text/x-markdown"
             },
             {
               "mimeType": "application/json"
