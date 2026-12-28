@@ -6,13 +6,14 @@ import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { heldKeys } from "@/lib/math/keyboard/holds";
 import { mathKeySpec, padRows } from "@/lib/math/keyboard/pages";
-import { autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot } from "@/lib/math/keyboard/symbols";
+import { autoAdvanceNextEmptySlot, caretStepLeft, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot } from "@/lib/math/keyboard/symbols";
 import { isUnfinished } from "@/lib/math/live/serverDraft";
 
 type Draft = { text: string; caret: number };
 
 function press({ text, caret }: Draft, id: string): Draft {
   if (id === "→") return { text, caret: caretStepRight(text, caret) };
+  if (id === "←") return { text, caret: caretStepLeft(text, caret) };
   if (id === "⌫") {
     const cut = spliceMathBackspace(text, { start: caret, end: caret });
     return { text: cut.text, caret: cut.selection.start };
@@ -103,6 +104,17 @@ describe("the boxes in turn", () => {
     expect(typed(["digit-2", "plus", "lim", "⌫"])).toEqual(typed(["digit-2", "plus"]));
     expect(typed(["lim", "→", "→", "⌫"]).text).toBe("");
     expect(typed(["lim", "var-x", "→", "digit-0", "⌫"]).text).toBe("$\\lim_{x\\to }$");
+  });
+
+  it("a delete too many steps over lim's own arrow, never takes it", () => {
+    const limit = ["lim", "var-x", "→", "digit-1", "digit-0"];
+    expect(typed([...limit, "⌫", "⌫"]).text).toBe("$\\lim_{x\\to }$");
+    expect(typed([...limit, "⌫", "⌫", "⌫", "var-t", "→", "digit-2"]).text).toBe("$\\lim_{t\\to 2}$");
+    expect(typed([...limit, "⌫", "⌫", "⌫", "⌫"]).text).toBe("");
+    expect(typed([...limit, "←", "←", "⌫"]).text).toBe("$\\lim_{\\to 10}$");
+    // Past the whole limit it is the same, and an empty first side keeps the number after it.
+    expect(typed([...limit, "⌫", "⌫", "→", "⌫"]).text).toBe("$\\lim_{\\to }$");
+    expect(typed(["lim", "→", "digit-0", "←", "←", "⌫"]).text).toBe("$\\lim_{\\to 0}$");
   });
 
   it("no arrow is lost outside a limit", () => {
