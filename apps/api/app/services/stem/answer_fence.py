@@ -630,11 +630,9 @@ def land_answer_card(
         else:
             # Both roots, or each value a part asks for, on one line: a card draws one line
             # of maths, each value with its own note ("$f_{max} = 15$ (at x = 3)"). Values
-            # that are all maths are one formula, set apart by a space: "$r = 7$, $R = 32.5$"
-            # was drawn as a sentence of maths pieces (hard geometry round, 2026-11-21).
+            # that are all maths, named or not, are one formula set apart by a space, never a
+            # sentence of maths pieces ("$r = 7$, $R = 32.5$"; "(4; -3) m/s" over "5 m/s").
             wholes = [whole_maths(part) for part in parts]
-            # Values each all maths are maths, named or not: a column and its size ("(4; -3)
-            # m/s" over "5 m/s") lost their card for want of an "=" (vector corpus, 2026-11-25).
             maths = all(wholes)
             if maths:
                 value = ",\\quad ".join(" ".join(str(tex).split()) for tex in wholes)
