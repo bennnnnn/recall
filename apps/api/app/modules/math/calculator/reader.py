@@ -44,6 +44,7 @@ from app.modules.math.calculator.symbols import (
     names_a_letter,
     order_of,
     symbols_of,
+    unboxed,
 )
 
 MAX_DEPTH = 24
@@ -340,8 +341,8 @@ class _Reader:
 
     def fraction(self) -> Any:
         start = self.at
-        top, bottom = self.raw_group(), self.raw_group()
-        # ``\frac{d}{dx}``, ``\frac{dy}{dx}``; the d of ``\frac{d}{2}`` is a letter.
+        top, bottom = self.raw_group(), unboxed(self.raw_group())
+        # ``\frac{d}{dx}``, ``\frac{d}{d{t}}``, ``\frac{dy}{dx}``; in ``\frac{d}{2}`` d is a letter.
         if top[:1] == bottom[:1] and top[0] in ("d", r"\partial") and names_a_letter(bottom[1:2]):
             self.at = start + len(top) + 2
             value = self.differentiated(top)
@@ -682,7 +683,7 @@ class _Reader:
     def differentiated(self, top: list[str]) -> Any:
         """``\\frac{d}{dx}``, ``\\frac{d^{2}}{dx^{2}}``, ``\\frac{\\partial}{\\partial x}``."""
         order = order_of(top[1:])
-        bottom = [symbol for symbol in self.raw_group() if symbol not in ("{", "}")]
+        bottom = unboxed(self.raw_group())
         if len(bottom) < 2 or bottom[0] != top[0] or order_of(bottom[2:]) != order:
             raise Unreadable("a derivative")
         name = bottom[1].removeprefix("\\")

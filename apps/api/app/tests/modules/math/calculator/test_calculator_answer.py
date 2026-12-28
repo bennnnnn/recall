@@ -92,6 +92,12 @@ from app.modules.math.calculator.answer import calculate
         (r"\frac{d}{2}=3", "d = 6"),
         (r"\frac{d+d}{2}=6", "d = 6"),
         (r"\frac{d}{dx}(x^{2})", "= 2 x"),
+        # The d/d□ key's letter is in a box of its own.
+        (r"\frac{d}{d{t}}t^{2}", "= 2 t"),
+        (r"2+\frac{d}{d{t}}t^{2}", "= 2 t + 2"),
+        (r"\frac{d}{d{\theta }}\theta ^{2}", r"= 2 \theta"),
+        (r"\frac{d^{2}}{d{x}^{2}}x^{3}", "= 6 x"),
+        (r"\frac{\partial}{\partial {x}}x^{2}", "= 2 x"),
         (r"\sum_{n=1}^{3}\frac{n}{n}", "= 3"),
         (r"\sum_{n=0}^{1}(\sum_{n=1}^{2}\frac{1}{n})", "= 3"),
         (r"\sum_{n=1}^{2}\frac{x-n}{x-n}", "= 2"),
