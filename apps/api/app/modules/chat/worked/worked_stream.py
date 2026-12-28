@@ -211,12 +211,13 @@ class ReplyFilter:
     def malformed_worked_block(self) -> bool:
         """No block of the reply can be shown as a solution: none was read, or the only one
         stops at its givens with nothing after it (a riddle's reply ended on "q_7 = 5";
-        homework round, 2026-12-28)."""
+        homework round, 2026-12-28) and no value said before it."""
         worked = self._worked
         if worked is None:
             return False
         if worked.blocks == 1 and worked.unworked:
-            return worked.text.strip() == worked.laid_out[0].strip()
+            before, _, after = worked.text.partition(worked.laid_out[0].strip())
+            return not after.strip() and not any(char.isdigit() for char in before)
         return worked.malformed and not worked.blocks
 
     def flush(self) -> str:

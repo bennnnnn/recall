@@ -104,9 +104,13 @@ _CARD_UNITS = {
 _POWER = re.compile(r"[\^²³¹⁰⁴-⁹⁻]")
 
 
+_TIMES_TEN = re.compile(r"(?:\\times|\\cdot|×|·)\s*10\s*(?:\^\s*\{?-?\d+\}?|[⁻⁰¹²³⁴-⁹]+)")
+
+
 def _written_in(value: str, unit: str) -> bool:
     """A card's ``value`` is in the unit the question names: by the same word ("students"),
     or as a unit's own symbol ("lb" is the pound), never in one built on it ("lb/ft")."""
+    value = _TIMES_TEN.sub(" ", value)  # the number's power, not the unit's
     shown = re.sub(r"\\Omega|[ΩΩ]", " ohm ", value.rpartition("=")[2])
     written = re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", shown))
     if len(written) != 1 or _POWER.search(value):

@@ -28,6 +28,21 @@ from app.services.stem.school_rounding import asked_rounding
             "R = 18.52\\,\\mathrm{m}",
             "R = 19\\,\\mathrm{m}",
         ),
+        (
+            "Use g = 9.81 m/s² (3 s.f.). Give the height to the nearest metre.",
+            "h = 18.52\\,\\mathrm{m}",
+            "h = 19\\,\\mathrm{m}",
+        ),
+        (
+            "A ruler reads to 2 decimal places. Give the length to the nearest metre.",
+            "L = 18.52\\,\\mathrm{m}",
+            "L = 19\\,\\mathrm{m}",
+        ),
+        (
+            "Find the length to the nearest metre.",
+            "L = 1.852 \\times 10^{1}\\,\\mathrm{m}",
+            "L = 19\\,\\mathrm{m}",
+        ),
     ],
 )
 def test_a_nearest_unit_rounds_the_values_in_it(question: str, card: str, shown: str) -> None:

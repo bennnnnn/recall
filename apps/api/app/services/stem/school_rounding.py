@@ -17,8 +17,8 @@ from pint.errors import PintError
 from app.services.stem.rounding_asks import (
     OTHER_ROUNDING,
     answer_precision,
+    may_be_the_answers,
     other_roundings,
-    said_of_working,
 )
 from app.services.text.number_text import count_word_pattern, number_word_value
 from app.services.units import get_unit_registry
@@ -184,9 +184,9 @@ def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     ``rounding_rule.for_card`` (h = 4.625 m beside the angle was carded 5 m; review of #3109)."""
     found = [*_english_roundings(text), *other_roundings(text)]
     # Figures or places said outright are the answer's, whatever else is "the nearest",
-    # unless they are the working's.
+    # unless they are the working's, a constant's or an instrument's.
     outright = [ask for ask in found if not _named(text[slice(*ask[2])])]
-    if any(not said_of_working(text, ask) for ask in outright):
+    if any(may_be_the_answers(text, ask) for ask in outright):
         found = outright
     chosen = answer_precision(text, found)
     if chosen is None:

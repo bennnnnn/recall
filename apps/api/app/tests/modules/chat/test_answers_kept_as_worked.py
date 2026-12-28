@@ -124,6 +124,7 @@ answer: n | 2718 | students"""
 def test_a_solution_that_stops_at_its_givens_is_asked_for_again() -> None:
     givens = "```worked\ngiven: N | 100 | | upper limit\ngiven: q_7 | 5 | | quotient\n```"
     assert _streamed(givens)[0].malformed_worked_block
+    assert _streamed("Let us solve it step by step.\n\n" + givens)[0].malformed_worked_block
     assert not _streamed(givens + "\n\nThe number is 35.")[0].malformed_worked_block
     solved = givens.replace("\n```", "\nanswer: n | 35\n```")
     assert not _streamed(solved)[0].malformed_worked_block
