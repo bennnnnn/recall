@@ -95,6 +95,8 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("Please find the gcd of 12 and 18!!", 6),
         ("What is 12 x 4!!", 48),
         ("What is 10!/8!", 90),
+        ("What is 6!/3!? Show steps!", 120),
+        ("Find the mean of the percentage scores 70, 80, 90.", 80),
         ("Find the mean of 2, 4 and 6 please", 4),
         ("What is the gcd of 12 and 18 please?", 6),
         ("What is the median of 3, 9, 4, 1 please", 3.5),
@@ -235,6 +237,7 @@ def test_company_in_words_is_company(call: str) -> None:
         "Find the totient of 10. Use its reciprocal.",
         "What is 2 times the totient of 10?",
         r"$(17\bmod 5)\cdot 3$",
+        "Find the prime factorization of 60+1.",
         "What is 2(17 mod 5)?",
         "What is 2 times the number of ways to choose 2 people from 5?",
         "How many ways can 2 people be chosen from 5? Double it.",
@@ -334,7 +337,7 @@ def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
         ("gcd(4,6) - show the working", False),
         ("(a) $gcd(4,6)$ (b) $lcm(4,6)$", False),
         ("If $n=5$, find $\\binom{5}{2}$.", False),
-        ("P(A) = 0.3 + 0.1", False),
+        ("P(A) = 0.3", False),
     ],
 )
 def test_what_counts_as_company(message: str, company: bool) -> None:

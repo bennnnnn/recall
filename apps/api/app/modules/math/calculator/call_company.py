@@ -70,6 +70,7 @@ _ONLY_CALLS = re.compile(rf"\s*(?:[A-Za-z]\w*\s*=\s*)?{_HOLE}(?:\s*,\s*{_HOLE})*
 _UNIT = (
     r"(?:square|cubic)\s+(?:units?|feet|foot(?:ages?)?|inch(?:es)?|yards?|miles?"
     r"|(?:centi|milli|kilo)?met(?:re|er)s?|[ckm]?m)\b"
+    r"|percentage\s+(?:scores?|marks?|grades?|points?)\b"
 )
 # A word of arithmetic, whatever it is said of: one outside the call, or in its data ("the squares
 # of 2, 4"), may change the answer, so the reader leaves the message to the model.
@@ -184,7 +185,7 @@ def call_has_company(message: str) -> bool:
         return True
     if not calls:  # "How many ways can …", "the remainder of 17 divided by 5"
         rest = _DIVISION.sub("", text)
-        return bool(_OPERATION.search(rest) or _TIMES.search(rest))
+        return bool(_OPERATION.search(rest) or _TIMES.search(rest) or _SIGNED_NUMBER.search(rest))
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
             return True
