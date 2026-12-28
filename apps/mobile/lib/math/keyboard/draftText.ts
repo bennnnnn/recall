@@ -136,9 +136,19 @@ export function textRuns(input: string, start: number, end: number): { math: boo
   return runs;
 }
 
+const STACKED = /\\begin\{cases\}([^$]*?)\\end\{cases\}/g;
+
+/** Equations stacked in rows, one after another with a comma between, to be read aloud. */
+function rowsInALine(input: string): string {
+  return input.replace(STACKED, (_, rows: string) =>
+    rows.split("\\\\").map((row) => row.trim().replace(/^\{(.*)\}$/, "$1")).join(", "),
+  );
+}
+
 /** What a screen reader says for a sent math message: its prose, and its maths as words. */
 export function spokenDraft(input: string): string {
-  return textRuns(input, 0, input.length)
+  const line = rowsInALine(input);
+  return textRuns(line, 0, line.length)
     .map((run) => (run.math ? spokenFormula(run.text) : run.text))
     .join("")
     .replace(/\s+/g, " ")

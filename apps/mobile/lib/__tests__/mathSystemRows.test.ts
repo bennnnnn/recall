@@ -1,7 +1,7 @@
 import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
-import { draftShowsMathPreview } from "@/lib/math/keyboard/draftText";
+import { draftShowsMathPreview, spokenDraft } from "@/lib/math/keyboard/draftText";
 import { isUnfinished } from "@/lib/math/live/serverDraft";
 
 const rows = (...of: string[]) => `$\\begin{cases}${of.map((row) => `{${row}}`).join("\\\\")}\\end{cases}$`;
@@ -42,6 +42,13 @@ describe("equations stacked in rows", () => {
 
   it("shows drawn after a sentence that asks for it", () => {
     expect(draftShowsMathPreview(`Solve this system of equations ${rows("", "")}`)).toBe(true);
+  });
+
+  it.each([
+    [["x+y=5", "x-y=1"], "x+y=5, x-y=1"],
+    [["\\frac{x}{2}+y=4", "x-y=1", "z=\\frac{1}{2}"], "x over 2+y=4, x-y=1, z=1 over 2"],
+  ])("is read aloud row by row: %s", (of, said) => {
+    expect(spokenDraft(rows(...of))).toBe(said);
   });
 
   it("keeps the rows under an empty first one", () => {
