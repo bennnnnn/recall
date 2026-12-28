@@ -89,7 +89,7 @@ def _exact_decimal_block(
     intent: MathIntent, expr: str, answer: str, lines: list[str]
 ) -> VerifiedMathBlock | None:
     """The exact value and its decimal to six figures; declines an expression with a letter."""
-    from sympy import Float, latex, nsimplify
+    from sympy import Float, latex, nsimplify, simplify
 
     from app.modules.math import solve as math_solve
 
@@ -97,9 +97,12 @@ def _exact_decimal_block(
     if isinstance(parsed, tuple) or parsed.free_symbols:
         return None
     decimal = str(parsed.evalf(6))
-    if parsed.atoms(Float) and not parsed.is_Float:
-        # "0.5*pi" is π/2 exactly, never its twelve figures.
-        answer = latex(nsimplify(parsed, rational=True))
+    written = math_solve.parse_expression(expr, [intent.variable], evaluate=False)
+    if written.atoms(Float):
+        # "0.5*pi" is π/2 and "log(0.5)" is -ln 2/ln 10, never their twelve figures: each
+        # decimal is a fraction before anything is worked out.
+        exact = simplify(nsimplify(written, rational=True).doit())
+        answer = answer if exact.is_Rational else latex(exact)
     direct = render_workout(
         Workout(
             given=(math_line(expr),),

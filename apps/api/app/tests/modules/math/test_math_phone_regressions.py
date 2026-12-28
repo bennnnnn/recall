@@ -158,13 +158,24 @@ def test_radical_returns_requested_exact_and_decimal_forms_directly() -> None:
     assert r"\approx 1.44225" in reply
 
 
-def test_the_exact_form_of_a_decimal_times_pi_is_not_its_decimal() -> None:
-    query = "What is 0.5*pi? Give exact form and a decimal approximation."
+@pytest.mark.parametrize(
+    ("asked", "exact", "decimal"),
+    [
+        ("0.5*pi", r"\frac{\pi}{2}", "1.5708"),
+        ("log(0.5)", r"- \log_{10} 2", "-0.30103"),
+        ("sqrt(0.5)", r"\frac{\sqrt{2}}{2}", "0.707107"),
+        ("0.1+0.2", "0.3", "0.3"),
+    ],
+)
+def test_the_exact_form_of_a_decimal_is_not_its_rounding(
+    asked: str, exact: str, decimal: str
+) -> None:
+    query = f"What is {asked}? Give exact form and a decimal approximation."
     _intent, block = _verified(query)
     reply = maybe_direct_math_reply(block, query)
 
-    assert block.canonical_answer == r"\frac{\pi}{2}"
-    assert reply is not None and r"\approx 1.5708" in reply
+    assert block.canonical_answer == exact
+    assert reply is not None and f"\\approx {decimal}" in reply
 
 
 def test_z_score_uses_all_labeled_values_and_does_not_search_for_meaning() -> None:
