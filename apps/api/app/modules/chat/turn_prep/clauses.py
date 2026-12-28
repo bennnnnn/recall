@@ -242,8 +242,11 @@ def leans_on_definite(text: str) -> bool:
 _OWN = re.compile(r"\b(?:my|our)\b", re.IGNORECASE)
 
 
-# "Should I walk or drive?": what to do about the plan just said.
-_DECIDES = re.compile(r"^(?:so |then )?(?:should|shall) (?:i|we)\b", re.IGNORECASE)
+# "Should I walk or drive?": a choice about the plan just said. "Should I see a doctor about my
+# headache?" may be about anything.
+_DECIDES = re.compile(
+    r"^(?:so |then )?(?:should|shall) (?:i|we)\b[^.?!]{0,120}\bor\b", re.IGNORECASE
+)
 
 
 def asks_of_own_plan(text: str, before: str) -> bool:

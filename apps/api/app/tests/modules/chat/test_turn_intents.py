@@ -62,8 +62,16 @@ def test_a_decision_about_the_plan_just_said_is_one_request(text: str) -> None:
     assert not plan_turn(text).multi
 
 
-def test_a_decision_about_something_else_stays_apart() -> None:
-    assert plan_turn("I want to wash my car. Also, should I repaint my kitchen?").multi
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I want to wash my car. Should I repaint my kitchen?",
+        "I need a recipe for chicken curry. Should I see a doctor about my headache?",
+        "I want to wash my car. Also, should I walk or drive to work?",
+    ],
+)
+def test_a_decision_about_something_else_stays_apart(text: str) -> None:
+    assert plan_turn(text).multi
 
 
 @pytest.mark.parametrize(
