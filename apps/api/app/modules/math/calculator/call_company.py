@@ -11,6 +11,7 @@ import re
 
 from app.modules.math.tools.request_text import CLOSING_BANG
 from app.services.stem.school_rounding import asked_rounding
+from app.services.text.glyphs import OPERATORS
 from app.services.text.script_runs import fold_superscript_runs
 
 _NAMES = (
@@ -67,7 +68,8 @@ _PAIRED = re.compile(
     re.IGNORECASE,
 )
 _BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
-_DOTS = str.maketrans({"\u00b7": "*", "\u22c5": "*"})
+# "1 1/2, 2 1/2" and "\u00bd, 1" are read as other values than they write.
+_MIXED = re.compile(r"\d\s+\d+\s*/\s*\d|[\u00bc-\u00be\u2150-\u215e]")
 _BLANKS = re.compile(r"\s+")
 # Stands where a call was.
 _HOLE = "\ue000"
@@ -101,6 +103,7 @@ _DIVISION = re.compile(
     r"\b(?:mod(?:ulo|ulus)?|remainder|quotient|divided?)\b",
     re.IGNORECASE,
 )
+_REMAINDER = re.compile(r"\b(?:mod(?:ulo|ulus)?|remainder|quotient)\b", re.IGNORECASE)
 # "Lap times" are no arithmetic: the word must act on something.
 _TIMES = re.compile(
     rf"(?:[\d)$}}{_HOLE}]|\b(?:two|three|four|five|six|seven|eight|nine|ten))\s*times\b"
@@ -214,7 +217,7 @@ def call_has_company(message: str) -> bool:
     if _OF_ANOTHER.search(message):
         return True
     text = _NO_VALUE.sub("", _MARKS.sub("$", _GLOSS.sub(_name_alone, message)))
-    text = fold_superscript_runs(text).translate(_DOTS)
+    text = fold_superscript_runs(text).translate(OPERATORS)
     *_, rounding = asked_rounding(text)
     if rounding is not None:
         text = f"{text[: rounding[0]]} {text[rounding[1] :]}"
@@ -226,10 +229,13 @@ def call_has_company(message: str) -> bool:
             return True
         text = _BRACKETED_LIST.sub("", text)
         calls = [named.span() for named in _PAIRED.finditer(text)]
-    if calls is None:
+    if calls is None or _MIXED.search(text):
         return True
+    asked = [text[start:end] for start, end in calls]
+    if len(asked) > 1 and not (len(asked) == 2 and sum("lcm" in call for call in asked) == 1):
+        return True  # "5C2 and 5C3": one was answered; a gcd and an lcm both are
     if not calls:  # "How many ways can …", "the remainder of 17 divided by 5"
-        rest = _DIVISION.sub("", text)
+        rest = _DIVISION.sub("", text) if _REMAINDER.search(text) else text
         return bool(
             _OPERATION.search(rest)
             or _TIMES.search(rest)
