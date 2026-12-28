@@ -313,9 +313,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # and the roman numerals a heading may be labelled with (question_outline.py; 2026-12-26).
 # then ordinary chat's own short rules in place of its layout guide (EVERYDAY_RULES,
 # EVERYDAY_LAYOUT; the owner, 2026-12-28).
-_RULES = 312
-_RULE_GRAMS = 24_614
-_RULE_GRAMS_SHA = "cd9231aaa1b51597"
+_RULES = 316
+_RULE_GRAMS = 24_668
+_RULE_GRAMS_SHA = ""
 
 
 def _rules() -> list[str]:

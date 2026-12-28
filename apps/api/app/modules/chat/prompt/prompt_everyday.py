@@ -20,6 +20,7 @@ from app.modules.chat.prompt.prompt_sections import (
     style_turn_args,
 )
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
+from app.modules.chat.prompt_constants.format import TONE_IS_WORDS
 from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
 from app.modules.chat.turn_trace import untraced
 from app.modules.turn_reading.profile_ask import (
@@ -34,6 +35,7 @@ _USER_SECTIONS: tuple[PromptSection, ...] = (
         lambda _t: True,
         lambda t: [
             response_tone_service.tone_hint(t.user.response_tone),
+            TONE_IS_WORDS,
             response_tone_service.emoji_hint(t.user.emoji_use),
         ],
         name="tone",

@@ -136,21 +136,29 @@ NAME_LINK_RULE = (
 # (owner, 2026-12-11, after a review of the formatting): "1. 2. 3." under "Benefits of
 # exercise" read as steps, and "Yes, for most people it's okay to drink coffee before a test"
 # opened unbolded, the line a reader scans first.
+# Said by both layouts, this one and ordinary chat's (``everyday.EVERYDAY_LAYOUT``).
+TITLE_RULE = (
+    'a `##` title naming what follows ("## Types of Science"), never "Overview" or "Introduction"'
+)
+ITEM_RULE = (
+    "its **bold name**, a dash and one or two "
+    "short sentences: numbered only when order matters (steps in order, a ranking, a "
+    "timeline), `- ` bullets for kinds, parts, benefits, tips or reasons"
+)
+BOLD_RULE = "the key word or phrase of each point **bold**, never a whole sentence"
+
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
     '(1) one or two sentences giving the answer, its key phrase **bold** ("Most adults need '
     '**7 to 9 hours of sleep**"); '
-    '(2) a `##` title naming what follows ("## Types of Science"), never "Overview" or '
-    '"Introduction"; '
-    "(3) the main items as a list, each opening with its **bold name**, a dash and one or two "
-    "short sentences: numbered only when order matters (steps in order, a ranking, a "
-    "timeline), `- ` bullets for kinds, parts, benefits, tips or reasons; "
+    f"(2) {TITLE_RULE}; "
+    f"(3) the main items as a list, each opening with {ITEM_RULE}; "
     "(4) an item's members, kinds, parts or examples in a nested bullet list indented four "
     "spaces, one per line, never run into a sentence, a name with words after it **bold** "
     "(**Physics**: matter and energy); "
     "(5) `###` subtitles for a longer answer's distinct parts, each with its own list; "
-    "(6) the key word or phrase of each point **bold**, never a whole sentence. "
+    f"(6) {BOLD_RULE}. "
     "End on the last point or one short takeaway line. "
     "A one-line answer (a name, a date, a number, yes or no) is that line, key part bold, "
     "plus at most one more: no title or list. "
@@ -392,8 +400,11 @@ OPTION_LETTERS_RULE = (
 # stay although FORMAT_CONTRACT says them too: cut to the tone rules alone, Pro's free-chat lost
 # its intro and bold item names on 5 of 15 replies that passed before (review, 2026-11-27). Only
 # its "a short how-to is one numbered list" went: it fought the ```steps card.
+TONE_IS_WORDS = (
+    "The tone setting is word choice only: no joke setup, recap or bit about the question."
+)
 TONE_FORMAT_GUARD = (
-    "The tone setting is word choice only: no joke setup, recap or bit about the question. "
+    f"{TONE_IS_WORDS} "
     "Asked for one sentence or brevity: no decorative table or heading, a draft or code "
     "fence only when "
     "asked for. No decorative table: a feature or language comparison leads with its pipe "

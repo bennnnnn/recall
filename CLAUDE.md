@@ -297,7 +297,7 @@ sends the same prompts to the running API and writes the replies to `tmp/battery
 (`--category teaching`, `--only map-where-is`).
 
 **Reply layout:** every informational reply, on every plan and model, has one layout
-(`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message): a short
+(`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message; everyday chat says it shorter, `EVERYDAY_LAYOUT` in `prompt_constants/everyday.py`, on the same title, item and bold rules): a short
 answer first, its key phrase **bold**, a `##` title, items with **bold** names (numbered only when
 order matters: steps, a ranking, a timeline; bullets for kinds, benefits, tips; owner,
 2026-12-11), each item's members as a nested list, `###` subtitles for distinct parts. A steps card or a comparison table takes the list's
