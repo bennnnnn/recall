@@ -245,7 +245,16 @@ _OWN = re.compile(r"\b(?:my|our)\b", re.IGNORECASE)
 # "Should I walk or drive?": a choice about the plan just said. "Should I see a doctor about my
 # headache?" may be about anything.
 _DECIDES = re.compile(
-    r"^(?:so |then )?(?:should|shall) (?:i|we)\b[^.?!]{0,120}\bor\b", re.IGNORECASE
+    r"^(?:so |then )?(?:(?:do|don't) you (?:think|reckon) |would you say )?"
+    r"(?:(?:should|shall|can) (?:i|we)|(?:i|we) should|is it (?:better|best) to)\b[^.?!]{0,120}\bor\b",
+    re.IGNORECASE,
+)
+# "I want an explanation of photosynthesis" asks for a piece of writing; it is no plan of theirs.
+_WANTS_WRITTEN = re.compile(
+    r"\b(?:want|need|like) (?:you to|(?:an?|the|some|your) (?:\w+ )?"
+    r"(?:explanation|summary|recipe|list|definition|translation|essay|paragraph|email|letter|message"
+    r"|poem|story|speech|examples?|overview|answer|code|script))\b",
+    re.IGNORECASE,
 )
 
 
@@ -257,7 +266,8 @@ def asks_of_own_plan(text: str, before: str) -> bool:
     is one too, figures or not: cut apart, the reply said walk, under its own heading, and how
     to wash a car under another (owner, 2026-12-28)."""
     plan = request_body(before)
-    if _WANT.match(plan) and _DECIDES.match(request_body(text)):
+    chooses = _DECIDES.match(request_body(text)) and not _WANTS_WRITTEN.search(plan)
+    if chooses and _WANT.match(plan):
         return True
     # The plan states its figures ("$20,000", "5 years"): "I want to learn Spanish. How do I
     # fix my sleep schedule?" is two requests (review, #2688).
