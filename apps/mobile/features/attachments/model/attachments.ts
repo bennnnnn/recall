@@ -118,11 +118,19 @@ function guessKind(contentType: string): AttachmentKind {
   return contentType.startsWith("image/") ? "image" : "file";
 }
 
-function normalizeContentType(mimeType: string | null | undefined, uri: string): string {
+/** What some Android apps call the types the API takes. */
+const TYPE_ALIASES: Readonly<Record<string, string>> = {
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "text/comma-separated-values": "text/csv",
+  "application/csv": "text/csv",
+  "text/x-markdown": "text/markdown",
+};
+
+export function normalizeContentType(mimeType: string | null | undefined, uri: string): string {
   const base = (mimeType ?? "").split(";")[0].trim().toLowerCase();
   if (base && base !== "application/octet-stream") {
-    if (base === "image/jpg" || base === "image/pjpeg") return "image/jpeg";
-    return base;
+    return TYPE_ALIASES[base] ?? base;
   }
   const ext = uri.split("?")[0]?.split(".").pop()?.toLowerCase();
   const documentTypes: Record<string, string> = {
