@@ -8,7 +8,7 @@ from typing import Any, Literal
 from sympy import Eq, Pow, S, Symbol, latex, nan, simplify, solve, solveset, zoo
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
-from app.modules.math.solve.equations import _known_realness, _reject_high_degree
+from app.modules.math.solve.equations import _reject_high_degree, known_realness
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.solved_functions import reject_unsolved_functions
@@ -77,7 +77,7 @@ def _refuse_undefined(data: SystemOfEquationsInput, solutions: list[dict[Any, An
 
 def _is_complex(solution: dict[Any, Any]) -> bool:
     return any(
-        not value.free_symbols and _known_realness(value) is False for value in solution.values()
+        not value.free_symbols and known_realness(value) is False for value in solution.values()
     )
 
 
