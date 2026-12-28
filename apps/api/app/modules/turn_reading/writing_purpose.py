@@ -112,13 +112,15 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 )
 
 
-# Or a stop after the draft and its recipient: "write an email to my internet provider, the wifi
-# keeps dropping". How it should sound says nothing yet: "…, the tone should be formal".
+# Or a few words after a stop, once the draft and its recipient are named: "write an email to my
+# internet provider, the wifi keeps dropping", "… my landlord? Heater is broken". How it should
+# sound, or a word to the app, says nothing yet: "…, the tone should be formal".
 _SAYS_AFTER_A_STOP = re.compile(
-    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:]*[,.;:] "
-    r"(?!it (?:should|must|needs?|has|can)\b|i (?:want|need|would like) (?:it|this|that)\b|"
-    r"i'd like (?:it|this|that)\b|the (?:tone|style|length|language|wording|email|message|text)\b)"
-    r"(?:the|my|our|his|her|their|i|i'm|i'll|i've|i'd|we|we're|we'll|it|it's|he|she|they|there)\b"
+    r"\b(?:e-?mail|message|text|sms|dm)\b[^,.;:?!]*[,.;:?!] "
+    r"(?!(?:please|pls|thanks|thank|make|keep|can|could|would|will|in|asap)\b)"
+    r"(?![^.;:?!]*\b(?:tone|style|short|shorter|brief|long|longer|formal|informal|casual|polite|"
+    r"professional|friendly|nice|words|lines|sentences|paragraphs?|it (?:to )?(?:sound|be))\b)"
+    r"[\w'-]+ [\w'-]+ [\w'-]+"
 )
 
 
