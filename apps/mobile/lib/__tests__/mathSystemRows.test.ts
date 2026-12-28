@@ -1,6 +1,7 @@
 import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { draftShowsMathPreview } from "@/lib/math/keyboard/draftText";
 import { isUnfinished } from "@/lib/math/live/serverDraft";
 
 const rows = (...of: string[]) => `$\\begin{cases}${of.map((row) => `{${row}}`).join("\\\\")}\\end{cases}$`;
@@ -37,6 +38,10 @@ describe("equations stacked in rows", () => {
       seen.push(text);
     }
     expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
+  });
+
+  it("shows drawn after a sentence that asks for it", () => {
+    expect(draftShowsMathPreview(`Solve this system of equations ${rows("", "")}`)).toBe(true);
   });
 
   it("keeps the rows under an empty first one", () => {
