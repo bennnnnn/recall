@@ -41,7 +41,7 @@ from app.modules.math.tools.keyboard_notation import (
     keyboard_math_to_plain,
     stacked_in_a_line,
 )
-from app.modules.math.tools.request_text import _split_response_instruction_sentence
+from app.modules.math.tools.request_text import CLOSING_BANG, _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
 from app.services.solving import SolveServiceError
@@ -265,14 +265,13 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         _bracket_of_maths(
             text,
             closed.start(),
-            said=asked_in_words and _SENTENCE_ENDS.match(text, closed.end()) is not None,
+            said=asked_in_words and CLOSING_BANG.match(text, closed.end()) is not None,
         )
         for closed in _BRACKET_FACTORIAL.finditer(text)
     )
 
 
 _BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
-_SENTENCE_ENDS = re.compile(r"!*(?:\s*$|\s+[A-Z][a-z])")
 _WORKED_OUT = re.compile(r"[\d)]\s*[-+*/^\u00d7\u00f7]")
 _LONGEST_BRACKET = 200
 
