@@ -490,6 +490,12 @@ _MAYBE_A_SIDE = re.compile(
 )
 
 
+_OTHER_SIDE = {
+    "-": re.compile(r"\b(?:right|above)\b", re.IGNORECASE),
+    "+": re.compile(r"\b(?:left|below)\b", re.IGNORECASE),
+}
+
+
 def limit_side_in_words(text: str) -> Literal["+", "-", "+-"] | None:
     """The side a limit's words name ("the left-hand limit"), ``+-`` when they name none, and
     ``None`` when they name both, leave it open ("one-sided") or may mean no side at all."""
@@ -501,7 +507,9 @@ def limit_side_in_words(text: str) -> Literal["+", "-", "+-"] | None:
         sides.add("-" if word in ("left", "below") else "+")
     if not sides:
         return None if _MAYBE_A_SIDE.search(text) else "+-"
-    return sides.pop() if len(sides) == 1 else None
+    side = sides.pop()
+    # The other side named too, however far off: "from the left, then from the right".
+    return None if sides or _OTHER_SIDE[side].search(text) else side
 
 
 def parse_limit(text: str) -> LimitHit | None:
