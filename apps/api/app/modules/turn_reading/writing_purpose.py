@@ -112,22 +112,10 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 )
 
 
-_DRAFT_NOUN = re.compile(r"\b(?:e-?mail|message|text|sms|dm)\b", re.IGNORECASE)
-# A phone types a comma with no space after it; "." and ":" with none are inside an address.
-_MORE_AFTER_A_STOP = re.compile(r"(?:[,;?!] ?|[.:] )[^\s,;?!]+ \S")
-
-
-def may_say_it_after_a_stop(text: str) -> bool:
-    """More follows the draft asked for: what it should say ("write an email to my internet
-    provider, the wifi keeps dropping"), or who, when and how ("…, it needs to go out today").
-    No word rule tells those apart (three were tried, review of #3288), so the reply's model does."""
-    cleaned = collapse_ws(text)
-    draft = _DRAFT_NOUN.search(cleaned)
-    return draft is not None and _MORE_AFTER_A_STOP.search(cleaned, draft.end()) is not None
-
-
 def is_underspecified_writing_request(text: str) -> bool:
-    """True for a bare sendable draft ask, not a supplied writing task."""
+    """True for a draft ask whose words do not plainly say what it should say. It may still:
+    "my heater broke. Write an email to my landlord". Five word rules tried to tell those apart
+    (review of #3288), so the reply's model does."""
     kind = writing_request_kind(text)
     if kind not in {"email", "message", "social"}:
         return False

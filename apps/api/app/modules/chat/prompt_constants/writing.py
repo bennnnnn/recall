@@ -11,14 +11,12 @@ import re
 
 from app.modules.turn_reading.format import is_comparison_question
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
+from app.modules.turn_reading.writing import is_format_switch
 from app.modules.turn_reading.writing_kind import (
     is_writing_deliverable_request,
     writing_request_kind,
 )
-from app.modules.turn_reading.writing_purpose import (
-    is_underspecified_writing_request,
-    may_say_it_after_a_stop,
-)
+from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
 from app.services.text.text_normalize import collapse_ws
 
 # Relative / subordinating leads that are not a complete question.
@@ -49,7 +47,8 @@ DRAFT_CARD_RULE = (
 # "I've already tried restarting the router", "I have kept all receipts": 8 of 12 drafts said
 # such a thing of a user who had said only what was wrong (2026-12-28).
 ONLY_WHAT_THEY_SAID = (
-    "A text sent in their name is built from two things only: what they told you (or memory "
+    "An email or message sent in their name (not an essay, a cover letter or a speech) is built "
+    "from two things only: what they told you (or memory "
     "holds), and what they want done. 'my washing machine leaks' makes the whole email: \"My "
     "washing machine is leaking. Could you send someone to repair it, or tell me what to do "
     'next? My order number is [order number]." It has no sentence about what they already '
@@ -145,22 +144,6 @@ EMAIL_DRAFT_HINT = (
     f"6. {ONLY_WHAT_THEY_SAID}"
 )
 
-EMAIL_ASK_PURPOSE_HINT = (
-    "For an email, message, or social post asked for with nothing about what it should say "
-    "(bare 'write me an email' / 'escribeme un correo' / 'message to my friend' / "
-    "'write a LinkedIn post'), ask exactly ONE short question: what should it say? A generic relationship such as "
-    "friend, boss, or mom is enough recipient context. Do not ask separately for a name, "
-    "tone, phone number, or email address. Do not create a draft fence yet."
-)
-
-DRAFT_OR_ASK_HINT = (
-    "First, does their message or the conversation say what the email or message should say: "
-    "news, a problem, a request ('the wifi keeps dropping')? If it does, write it as below. If it "
-    "gives only who it is to, their name, how it should sound or when it goes, there is nothing "
-    "to write yet: ask in one short question what it should say, with no draft.\n"
-    f"{EMAIL_DRAFT_HINT}"
-)
-
 SOCIAL_DRAFT_HINT = (
     "Social/caption writing:\n"
     "If the user supplied a topic, write the finished post now—do not interview for tone. "
@@ -172,6 +155,18 @@ SOCIAL_DRAFT_HINT = (
     "for the user's own style. Return one version by default; if they explicitly request "
     "multiple versions, return exactly that many clearly labelled fences."
 )
+
+_WRITE_OR_ASK = (
+    "First, does their message or the conversation say what it should say: news, a problem, a "
+    "request, a subject ('the wifi keeps dropping')? If it does, write it as below. If it does "
+    "not (bare 'write me an email' / 'escribeme un correo' / 'message to my friend' / 'write a "
+    "LinkedIn post', or only who it is to, their name, how it should sound or when it goes), "
+    "there is nothing to write yet: ask exactly ONE short question, what should it say? Do not "
+    "ask separately for a name, tone, phone number, or email address, and put no draft yet.\n"
+)
+EMAIL_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{EMAIL_DRAFT_HINT}"
+
+POST_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{SOCIAL_DRAFT_HINT}"
 
 TRANSLATION_FORMAT_HINT = (
     "Translation:\n"
@@ -219,13 +214,13 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
 
 
 def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) -> str:
-    """``draft_followup_hint``, or both contracts where the words do not say which draft is meant:
-    "write a nicer email, he is upset" changes the last one, "write an email to my landlord, the
-    heater broke" is new. The reply's model tells them apart."""
+    """``draft_followup_hint``, or both contracts where the words ask for a draft and do not say
+    which: "write a nicer email, he is upset" changes the last one, "write an email to my
+    landlord, the heater broke" is new. The reply's model tells them apart."""
     revise = draft_followup_hint(fence, drafted=drafted)
-    if not query_text or not is_underspecified_writing_request(query_text):
+    if not query_text or is_format_switch(query_text):
         return revise
-    if not may_say_it_after_a_stop(query_text):
+    if not is_underspecified_writing_request(query_text):
         return revise
     return (
         "First, which draft does this message mean? It is the earlier one in this "
@@ -233,7 +228,7 @@ def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) ->
         "again. It is a new one "
         "when the message gives another recipient, or another thing to say.\n"
         f"The earlier one: {revise}\n"
-        f"A new one: nothing from the earlier draft goes in it. {DRAFT_OR_ASK_HINT}"
+        f"A new one: nothing from the earlier draft goes in it. {EMAIL_ASK_PURPOSE_HINT}"
     )
 
 
@@ -243,12 +238,12 @@ def writing_format_hint(query_text: str | None) -> str | None:
         return None
     kind = writing_request_kind(query_text)
     if kind in {"email", "message"}:
-        if not is_underspecified_writing_request(query_text):
-            return EMAIL_DRAFT_HINT
-        return DRAFT_OR_ASK_HINT if may_say_it_after_a_stop(query_text) else EMAIL_ASK_PURPOSE_HINT
-    if kind == "social":
         if is_underspecified_writing_request(query_text):
             return EMAIL_ASK_PURPOSE_HINT
+        return EMAIL_DRAFT_HINT
+    if kind == "social":
+        if is_underspecified_writing_request(query_text):
+            return POST_ASK_PURPOSE_HINT
         return SOCIAL_DRAFT_HINT
     if kind == "translation":
         return TRANSLATION_FORMAT_HINT

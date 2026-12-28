@@ -98,6 +98,11 @@ _NEW_TOPIC_WORDS = 7
 _NEW_TOPIC_ANSWER_CHARS = 400
 
 
+def is_format_switch(text: str) -> bool:
+    """ "Email" or "as a text" after a draft: that draft in another form."""
+    return _FORMAT_SWITCH.match(collapse_ws(text)) is not None
+
+
 def could_continue_draft(text: str | None) -> bool:
     """True when *text* reads like a change to a draft ("Email", "make it shorter").
 
