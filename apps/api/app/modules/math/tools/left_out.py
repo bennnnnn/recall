@@ -89,6 +89,31 @@ def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
     return False
 
 
+# The equation readers drop a percent: ``x+y=50%`` was solved as ``x+y=50``, ``50%x = 1`` as
+# x = 1 and "20% of 50 + x = 30" as x = -20. One is part of the sum unless words go on after it
+# ("0.75x = 30 after 25% off", "20% a year") or its sentence ends there.
+_PERCENT = r"\d ?\\?%"
+_WORDS_GO_ON = r"[-(]?[A-Za-z]{2}|[A-Za-z] [A-Za-z]{2}|[.,;:?!\"'\n]|\Z"
+DROPPED_PERCENT = re.compile(
+    rf"[=<>≤≥](?:\\[A-Za-z]++|(?![A-Za-z]{{2}}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){{0,60}}{_PERCENT}"
+    rf"|{_PERCENT}[ )}}$]{{0,3}}(?![ )}}$]|{_WORDS_GO_ON})"
+    rf"|{_PERCENT} of \d[\d.]*+ ?[-+*/=]"
+)
+
+
+def stacked_row_lost(text: str, intent: MathIntent) -> bool:
+    """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
+    answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
+    stacked = text.partition(r"\begin{cases}")[2].partition(r"\end{cases}")[0]
+    if not stacked or "&" in stacked:  # with a ``&``, a function in pieces
+        return False
+    rows = text.count(r"\\") + 1
+    read = len(intent.system_equations or ()) if intent.kind == "system" else 0
+    if intent.kind == "graph_pair" and "=" not in f"{intent.expr}{intent.expr2}":
+        read = 2  # each a curve of x; ``x+y=5`` is not one
+    return text.count(r"\begin{cases}") > 1 or read != rows
+
+
 # ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
 _CONGRUENCE = re.compile(
     r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))"
@@ -115,28 +140,3 @@ def more_than_the_remainder(text: str, intent: MathIntent) -> bool:
             return False
         return bool(value.is_number and value != remainder)
     return False
-
-
-# The equation readers drop a percent: ``x+y=50%`` was solved as ``x+y=50``, ``50% + x = 1`` as
-# x = 1 and "20% of 50 + x = 30" as x = -20. Only one that is part of the sum counts: "0.75x = 30
-# after 25% off" loses nothing.
-_PERCENT = r"\d ?\\?%"
-DROPPED_PERCENT = re.compile(
-    rf"[=<>≤≥](?:\\[A-Za-z]++|(?![A-Za-z]{{2}}|\. |\\[A-Za-z])[^=<>≤≥,;$\n]){{0,60}}{_PERCENT}"
-    rf"|{_PERCENT}[ )}}]{{0,3}}(?:[=<>≤≥]|[-+*/^\u2212\u00d7\u00f7\u00b7] ?(?![A-Za-z]{{2}})"
-    r"|\\(?:cdot|times|div))"
-    rf"|{_PERCENT} of \d[\d.]*+ ?[-+*/=]"
-)
-
-
-def stacked_row_lost(text: str, intent: MathIntent) -> bool:
-    """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
-    answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
-    stacked = text.partition(r"\begin{cases}")[2].partition(r"\end{cases}")[0]
-    if not stacked or "&" in stacked:  # with a ``&``, a function in pieces
-        return False
-    rows = text.count(r"\\") + 1
-    read = len(intent.system_equations or ()) if intent.kind == "system" else 0
-    if intent.kind == "graph_pair" and "=" not in f"{intent.expr}{intent.expr2}":
-        read = 2  # each a curve of x; ``x+y=5`` is not one
-    return text.count(r"\begin{cases}") > 1 or read != rows
