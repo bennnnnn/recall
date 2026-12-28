@@ -30,7 +30,14 @@ def removed() -> str:
 
 
 @pytest.mark.parametrize(
-    ("value", "choice"), [("auto", "auto"), ("free-chat", "free-chat"), (REMOVED, "auto")]
+    ("value", "choice"),
+    [
+        ("auto", "auto"),
+        ("free-chat", "free-chat"),
+        (REMOVED, "auto"),
+        ("hy4-flash", "auto"),
+        ("qwen-4", "auto"),
+    ],
 )
 def test_a_request_naming_a_removed_model_is_auto(removed: str, value: str, choice: str) -> None:
     assert requested_choice(value) == choice

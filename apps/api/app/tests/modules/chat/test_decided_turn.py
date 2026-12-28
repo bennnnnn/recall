@@ -87,8 +87,8 @@ RESISTORS = (
     "Find the equivalent resistance of 10 ohm and 20 ohm in series, then that combination in "
     "parallel with 30 ohm"
 )
-_POOL = ["free-chat", "smart-chat", "everyday-chat", "everyday-chat"]
-_FREE_POOL = ["everyday-chat", "everyday-chat", "free-chat"]
+_POOL = ["free-chat", "smart-chat", "everyday-chat"]
+_FREE_POOL = ["everyday-chat", "free-chat"]
 _FREE_MATHS = (ROUTING.math_free, "free-chat")
 _PAID_MATHS = (ROUTING.math, "free-chat")
 
@@ -130,16 +130,16 @@ def _turn(content: str, read: TurnDecision | None, **fields: Any) -> StreamConte
 @pytest.mark.parametrize(
     ("subject", "effort", "level"),
     [
-        ("everyday", "none", "off"),
+        ("everyday", "none", "light"),
         ("everyday", "low", "hard"),
         ("everyday", "high", "deep"),
         ("code", "low", "hard"),
-        # STEM thinks only when hard: C17 and C14 waited 11.7 s and 15.5 s at "low".
-        ("maths", "low", "off"),
-        ("physics", "low", "off"),
-        ("chemistry", "low", "off"),
+        # STEM thinks at length only when hard: C17 and C14 waited 11.7 s and 15.5 s at "low".
+        ("maths", "low", "light"),
+        ("physics", "low", "light"),
+        ("chemistry", "low", "light"),
         ("maths", "high", "hard"),
-        ("physics", "none", "off"),
+        ("physics", "none", "light"),
     ],
 )
 def test_the_level_comes_from_the_subject_and_effort(subject: str, effort: Any, level: str) -> None:
@@ -172,8 +172,8 @@ def test_the_lane_comes_from_the_catalogs_table(subject: str, effort: Any, lane:
 
 
 def test_a_plan_without_the_strong_models_gets_its_pools_best() -> None:
-    """Free's pool has no smart model: its STEM questions go to its own maths lane (Qwen3.7
-    Flash, the owner's call, 2026-11-11), hard ones too; its hard everyday questions to Claude
+    """Free's pool has no smart model: its STEM questions go to its own maths lane,
+    hard ones too; its hard everyday questions to Claude
     Haiku 5.5 (the strongest it has), its everyday ones to its everyday model."""
     stem: list[tuple[str, Effort]] = [("maths", "low"), ("physics", "none"), ("chemistry", "high")]
     for subject, effort in stem:
@@ -184,8 +184,8 @@ def test_a_plan_without_the_strong_models_gets_its_pools_best() -> None:
 
 @pytest.mark.parametrize(("pool", "chain"), [(_POOL, _PAID_MATHS), (_FREE_POOL, _FREE_MATHS)])
 def test_a_stem_lane_falls_back_to_its_backup(pool: list[str], chain: tuple[str, str]) -> None:
-    """DeepSeek on a paid plan and Qwen3.7 Flash on Free fall back to Claude Haiku 5.5; while the lane's breaker is open, or the user switched it off, the turn starts on
-    the backup."""
+    """DeepSeek falls back to Claude Haiku 5.5 on every plan; while the lane's breaker is open,
+    or the model is gone, the turn starts on the backup."""
     lane, backup = chain
     assert decided_lane("physics", "none", pool, math_lane=chain) == lane
     assert math_backups("physics", lane, pool) == [backup]
@@ -199,29 +199,21 @@ def test_a_stem_lane_falls_back_to_its_backup(pool: list[str], chain: tuple[str,
 
 
 def test_a_paid_hard_turn_with_its_lanes_off_gets_the_strongest_model_left() -> None:
-    """Review of #2999: with DeepSeek and Claude Haiku both off, a hard turn takes the
-    strongest model left, by price Qwen4 (built for code, ahead of HY4 Flash on physics).
-    Only maths keeps off Free's maths lane, so that lane is never a paid plan's lane."""
+    """Review of #2999: with the hard lane and Claude Haiku both off, a hard turn takes the
+    strongest model left."""
     pool = [alias for alias in _POOL if alias not in _PAID_MATHS]
-    assert decided_lane("code", "high", pool) == ROUTING.math_free
-
-
-def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
-    """With DeepSeek and Claude Haiku 5.5 both switched off, a paid STEM turn goes to the
-    strongest model left, not to Free's Qwen lane."""
-    pool = [alias for alias in _POOL if alias not in _PAID_MATHS]
+    assert decided_lane("code", "high", pool) == "everyday-chat"
     assert decided_lane("maths", "none", pool, math_lane=_PAID_MATHS) == "everyday-chat"
 
 
 @pytest.mark.asyncio
 async def test_an_amharic_everyday_turn_the_read_decided_goes_to_haiku() -> None:
-    """The read's everyday lane moves for Amharic too (the owner's pick, 2026-12-14): HY4
-    Flash wrote it with Burmese and Chinese letters in it."""
+    """The read's everyday lane moves for Amharic too (the owner's pick, 2026-12-14)."""
     trace = begin_turn_trace("new")
     ctx = _turn("ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረኝ።", _read("everyday", False), model="smart-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.everyday_by_language["am"]
-    # The trace says why (review of #3044), and the first reply never thinks (review 2).
+    # The trace says why (review of #3044), and it stays as quick as the lane it left (review 2).
     assert (trace.route or "").endswith(".language")
     assert ctx.thinking == "off"
 
@@ -242,7 +234,7 @@ async def test_an_amharic_photo_turn_keeps_the_photo_lane() -> None:
 @pytest.mark.asyncio
 async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() -> None:
     """Review of #2998: the rules sent "debug this crash" to DeepSeek and the read moved it to
-    the everyday lane; when HY4 Flash fails, Claude Haiku 5.5 answers, not DeepSeek."""
+    the everyday lane; when that lane's model fails, Claude Haiku 5.5 answers, not DeepSeek."""
     ctx = _turn("debug this crash", _read("code", False), model="smart-chat")
     ctx.fallback_models = ["everyday-chat", "free-chat"]
     await decide_from_the_read(ctx, _SETTINGS)
@@ -255,7 +247,7 @@ async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
     ctx = _turn(RESISTORS, _read("physics", False), model="everyday-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.math
-    assert ctx.fallback_models == ["free-chat", "everyday-chat", "everyday-chat"]
+    assert ctx.fallback_models == ["free-chat", "everyday-chat"]
 
 
 def test_a_lane_never_goes_to_a_model_whose_breaker_is_open() -> None:
@@ -287,16 +279,16 @@ async def test_a_recovering_model_is_tried_again_by_the_read_s_lane(
 
 
 def test_with_no_read_the_word_rules_decide() -> None:
-    # The word rules give an easy problem in parts no thinking, as the read now does.
-    assert thinking_level(RUNNERS) == "off"
+    # The word rules give an easy problem in parts light thinking, as the read does.
+    assert thinking_level(RUNNERS) == "light"
     assert thinking_level("```python\nprint(1)\n```\nwhy does this fail?") == "hard"
 
 
 def test_the_maths_lane_is_no_reason_to_think() -> None:
-    """With the maths lane on the strong model, the word rules still give an equation no
-    thinking: the solver checks it."""
-    assert thinking_level("solve 2x + 5 = 17") == "off"
-    assert thinking_level("integrate x e^x dx") == "off"
+    """With the maths lane on the strong model, the word rules still give an equation light
+    thinking only: the solver checks it."""
+    assert thinking_level("solve 2x + 5 = 17") == "light"
+    assert thinking_level("integrate x e^x dx") == "light"
 
 
 @pytest.mark.asyncio
@@ -408,7 +400,7 @@ async def test_an_easy_question_answers_at_once() -> None:
     """E21, a packing list: the check-up thought 4.5 s on it."""
     ctx = _turn("What should I pack for Iceland?", _read("everyday", False), thinking="hard")
     await decide_from_the_read(ctx, _SETTINGS)
-    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "light")
 
 
 @pytest.mark.asyncio
@@ -417,7 +409,7 @@ async def test_stem_the_readers_missed_gets_its_lane_and_the_worked_layout() -> 
     the everyday prompt (28 s to the first word)."""
     ctx = _turn(RESISTORS, _read("physics", True), thinking="hard")
     await decide_from_the_read(ctx, _SETTINGS)
-    assert (ctx.model, ctx.thinking) == (ROUTING.math, "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.math, "light")
     assert ctx.worked is not None
     assert any("```worked" in str(m.get("content")) for m in ctx.prompt_messages)
 
@@ -543,7 +535,6 @@ async def test_a_hard_stem_problem_still_thinks() -> None:
 async def test_a_low_everyday_question_thinks_on_the_everyday_model() -> None:
     ctx = _turn("How do I fix git push rejected non-fast-forward?", _read("code", True))
     await decide_from_the_read(ctx, _SETTINGS)
-    # Pro's everyday model is HY4 Flash (owner, 2026-12-10), which sends no reasoning.
     assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "hard")
 
 

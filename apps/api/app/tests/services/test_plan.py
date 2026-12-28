@@ -203,6 +203,21 @@ def _only(monkeypatch: pytest.MonkeyPatch, *pool: str) -> None:
         monkeypatch.setattr(module, "model_pool", lambda *_: list(pool))
 
 
+@pytest.fixture
+def unthinking_everyday(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An everyday lane on a model that never thinks, as before 2026-12-28."""
+    from dataclasses import replace
+
+    quick = replace(
+        model_catalog.get(ROUTING.everyday),
+        thinking_off="off",
+        thinking_light=None,
+        thinking_on="off",
+        thinking_escalate="off",
+    )
+    monkeypatch.setitem(model_catalog._BY_ID, quick.id, quick)
+
+
 _EVERYDAY = "hi, how is your day?"
 # The stronger everyday model's switch on for Pro: off on every plan since 2026-12-10 (owner),
 # the mechanism kept behind its setting.
@@ -213,7 +228,7 @@ _STRONG = Settings(mock_llm_enabled=True, openrouter_api_key="", strong_everyday
     ("plan", "everyday"),
     [
         ("free", model_catalog.auto_fast_alias()),
-        # Pro's everyday turns run on HY4 Flash too (owner, 2026-12-10: banter eval).
+        # Pro's everyday turns run on it too (owner, 2026-12-10: banter eval).
         ("pro", model_catalog.auto_fast_alias()),
     ],
 )
@@ -222,26 +237,28 @@ def test_auto_everyday_lane_follows_the_plan(plan: str, everyday: str) -> None:
     assert model_choice.resolve_user_model(_plan(plan), _EVERYDAY, settings) == everyday
 
 
-def test_the_stronger_everyday_switch_still_routes_pro_to_it() -> None:
+def test_the_stronger_everyday_switch_still_routes_pro_to_it(unthinking_everyday: None) -> None:
     assert model_choice.resolve_user_model(_plan("pro"), _EVERYDAY, _STRONG) == (
         ROUTING.everyday_strong
     )
 
 
-def test_with_no_hy4_the_everyday_lanes_backup_answers_not_the_cheapest(
+def test_with_no_everyday_model_the_everyday_lanes_backup_answers_not_the_cheapest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Review of #2998: with no everyday-chat in the pool, the everyday lane fell to the cheapest
-    fast model (Qwen3.7 Flash); it goes to the lane's own backup."""
+    fast model; it goes to the lane's own backup."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     user = _plan("pro")
-    _only(monkeypatch, "everyday-chat", "free-chat", "smart-chat")
+    _only(monkeypatch, "free-chat", "smart-chat")
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == (ROUTING.everyday_backup)
 
 
-def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() -> None:
-    """A Qwen3.7 Flash reply from before 2026-11-20 (or a fallback) is an everyday reply."""
+def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model(
+    unthinking_everyday: None,
+) -> None:
+    """The everyday model's reply (an older chat, or a fallback) is an everyday reply."""
     settings = _STRONG
     resolved = model_choice.resolve_regenerate_model(
         _plan("pro"), None, _EVERYDAY, "everyday-chat", settings
@@ -250,6 +267,7 @@ def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() 
 
 
 def test_a_fast_model_that_thinks_is_not_the_everyday_tier(
+    unthinking_everyday: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Review, 2026-11-20: a fast model that thinks is never the everyday lane, so a turn
@@ -285,8 +303,8 @@ def test_pro_hard_and_maths_turns_keep_their_lanes() -> None:
     ],
 )
 def test_free_stem_turns_go_to_free_maths_lane(content: str) -> None:
-    """With no read, the word rules send Free's maths and unsolved physics to Qwen3.7 Flash
-    (the owner's call, 2026-11-11)."""
+    """With no read, the word rules send Free's maths and unsolved physics to
+    Free's maths lane."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     assert model_choice.resolve_user_model(_plan("free"), content, settings) == ROUTING.math_free
 
@@ -295,7 +313,7 @@ def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With no DeepSeek a Pro user gets its backup, Claude Haiku 5.5, never Free's
-    Qwen3.7."""
+    maths lane."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     user = _plan("pro")
     _only(monkeypatch, "everyday-chat", "free-chat")
@@ -330,13 +348,15 @@ def test_pro_everyday_keeps_a_photo_turn() -> None:
 @pytest.mark.parametrize(
     ("plan", "expected"),
     [
-        # Pro's everyday model never thinks either: "try again" moves to its maths lane.
+        # "Try again" moves to Pro's maths lane.
         ("pro", ROUTING.math),
-        # Free's maths lane is the everyday model, which never thinks: its backup does.
+        # Free's maths lane is the everyday model itself: its backup thinks.
         ("free", ROUTING.math_backups[ROUTING.math_free]),
     ],
 )
-def test_regenerating_a_cheap_everyday_reply_follows_the_plan(plan: str, expected: str) -> None:
+def test_regenerating_an_unthinking_everyday_reply_follows_the_plan(
+    plan: str, expected: str, unthinking_everyday: None
+) -> None:
     """Review: "try again" on Pro reused the Qwen reply's model; on Free it repeated the same
     call with no thinking (MODEL-02, 2026-11-13)."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
@@ -347,7 +367,20 @@ def test_regenerating_a_cheap_everyday_reply_follows_the_plan(plan: str, expecte
     assert thinks_on_escalate(resolved)
 
 
-def test_pro_try_again_without_its_stronger_everyday_model_moves_to_deepseek() -> None:
+@pytest.mark.parametrize("plan", ["free", "pro"])
+def test_an_everyday_model_that_thinks_keeps_its_regenerate(plan: str) -> None:
+    """DeepSeek thinks harder at the escalate level itself."""
+    everyday = ROUTING.everyday
+    assert thinks_on_escalate(everyday)
+    resolved = model_choice.resolve_regenerate_model(
+        _plan(plan), None, _EVERYDAY, everyday, _SETTINGS
+    )
+    assert resolved == everyday
+
+
+def test_pro_try_again_without_its_stronger_everyday_model_moves_to_deepseek(
+    unthinking_everyday: None,
+) -> None:
     """Pro's stronger everyday model is off: the everyday reply came from the model
     that never thinks, so "try again" moves to the plan's maths lane, which does."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
@@ -376,7 +409,7 @@ def test_a_first_reply_keeps_its_everyday_lane(plan: str) -> None:
     )
 
 
-def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:
+def test_a_regenerate_passes_over_a_failing_thinking_model(unthinking_everyday: None) -> None:
     """Pro's maths lane is cooling: the next of its lane that thinks answers, its backup."""
     from app.modules.chat.model_routing.thinking import escalation_model
 
@@ -391,6 +424,7 @@ def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:
 
 
 def test_a_regenerate_with_only_non_thinking_models_keeps_its_model(
+    unthinking_everyday: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Nothing in the pool thinks: the turn keeps its model."""
@@ -414,14 +448,14 @@ _AMHARIC = "ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረ�
 
 
 def test_an_amharic_everyday_lane_moves_to_haiku() -> None:
-    """HY4 Flash wrote Amharic with Burmese and Chinese letters in it (judged 4.9 of 10):
-    Amharic everyday turns go to Claude Haiku 5.5 (the owner's pick, 2026-12-14)."""
+    """Amharic everyday turns go to Claude Haiku 5.5 (the owner's pick, 2026-12-14)."""
     haiku = ROUTING.everyday_by_language["am"]
     fast = model_catalog.auto_fast_alias()
     assert model_catalog.get(haiku).label == "Claude Haiku 5.5"
     assert model_choice.everyday_for_language(fast, _AMHARIC, [fast, haiku]) == haiku
-    # Any other language stays on the everyday model.
-    assert model_choice.everyday_for_language(fast, _EVERYDAY, [fast, haiku]) == fast
+    # Any other language stays on the everyday model, Russian and Turkish since 2026-12-28.
+    for text in (_EVERYDAY, "Привет! Что приготовить на ужин сегодня?", "Bu akşam ne pişirsem?"):
+        assert model_choice.everyday_for_language(fast, text, [fast, haiku]) == fast
 
 
 def test_the_word_rules_never_move_a_turn_for_its_language() -> None:

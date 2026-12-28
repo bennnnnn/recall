@@ -403,8 +403,8 @@ def test_pick_smart_from_pool_prefers_strongest_not_cheapest(
     cheaper = replace(
         model_catalog.get("smart-chat"),
         id="cheaper-smart",
-        input_price_per_m=0.10,
-        output_price_per_m=0.40,
+        input_price_per_m=0.05,
+        output_price_per_m=0.20,
     )
     monkeypatch.setitem(model_catalog._BY_ID, cheaper.id, cheaper)
     pool = [cheaper.id, "smart-chat"]

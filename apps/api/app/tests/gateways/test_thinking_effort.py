@@ -16,13 +16,10 @@ from app.modules.chat.model_routing.thinking import thinking_level
 # no efforts listed takes only a disable or a token budget.
 SUPPORTED: dict[str, frozenset[str]] = {
     "anthropic/claude-haiku-5.5": frozenset({"max", "xhigh", "high", "medium", "low", "none"}),
+    "deepseek/deepseek-v4.1-flash-1214": frozenset({"max", "high", "low", "none"}),
     "deepseek/deepseek-v4.1-flash-1017": frozenset({"max", "high", "low", "none"}),
-    # Only a disable is sent (thinking off at every level), as for Qwen3.7 Flash before it.
+    # Only a disable is sent.
     "qwen/qwen4-35b-a3b": frozenset(),
-    # Probed 2026-11-20: each answered, none through max (low and high thought alike).
-    "tencent/everyday-chat": frozenset(
-        {"max", "xhigh", "high", "medium", "low", "minimal", "none"}
-    ),
 }
 
 _SETTINGS = Settings(mock_llm_enabled=True, openrouter_api_key="")
@@ -35,6 +32,7 @@ _TRAIN = (
 def _levels(model: model_catalog.ChatModel) -> dict[str, str | None]:
     return {
         "off": model.thinking_off,
+        "light": model.thinking_light,
         "hard": model.thinking_on,
         "escalate": model.thinking_escalate,
     }
@@ -57,22 +55,32 @@ def test_every_thinking_level_is_one_the_model_lists(model: model_catalog.ChatMo
         assert value != "max"
 
 
-def test_qwen_never_thinks_on_any_level() -> None:
-    # Its thinking took 500-1500 tokens and 11 s to first text in live calls.
-    # HY4 Flash too (2026-11-20): at low effort three live hard turns thought past their
-    # budget without a word.
-    for alias in ("everyday-chat", "everyday-chat", "title-model", "memory-model", "vision-chat"):
+def test_a_background_model_never_thinks_on_any_level() -> None:
+    no_thought = (None, {"enabled": False}, {"effort": "none"})
+    for alias in ("title-model", "memory-model", "tiebreak-model"):
         model = model_catalog.get(alias)
-        for level in ("off", "hard", "escalate"):
-            body = reasoning_body(model, level)
-            assert body in (None, {"enabled": False}), (alias, level)
+        for level in ("off", "light", "hard", "escalate"):
+            assert reasoning_body(model, level) in no_thought, (alias, level)
+
+
+@pytest.mark.parametrize("alias", ["everyday-chat", "smart-chat", "vision-chat", "free-chat"])
+def test_an_ordinary_question_thinks_a_little_on_a_chat_model(alias: str) -> None:
+    model = model_catalog.get(alias)
+    assert reasoning_body(model, "light") == {"effort": "low"}
+    assert reasoning_body(model, "off") == {"effort": "none"}
+
+
+def test_a_model_with_no_light_level_sends_its_off_value() -> None:
+    model = model_catalog.get("tiebreak-model")
+    assert model.thinking_light is None
+    assert reasoning_body(model, "light") == reasoning_body(model, "off") == {"enabled": False}
 
 
 @pytest.mark.parametrize(
     ("text", "prior", "level"),
     [
-        ("hi", None, "off"),
-        ("why is the sky blue", None, "off"),
+        ("hi", None, "light"),
+        ("why is the sky blue", None, "light"),
         (_TRAIN, None, "hard"),
         ("that's wrong", "what is 17 * 23", "escalate"),
         ("are you sure?", "what is 17 * 23", "escalate"),
@@ -80,10 +88,10 @@ def test_qwen_never_thinks_on_any_level() -> None:
         ("you made a mistake", "what is 17 * 23", "escalate"),
         ("wrong", "what is 17 * 23", "escalate"),
         # No answer before it: nothing to dispute.
-        ("that's wrong", None, "off"),
+        ("that's wrong", None, "light"),
         # A bare "no" answers an offer; "what's wrong with" asks for help.
-        ("no", "want me to add a menu section?", "off"),
-        ("what's wrong with my code?", None, "off"),
+        ("no", "want me to add a menu section?", "light"),
+        ("what's wrong with my code?", None, "light"),
     ],
 )
 def test_thinking_level_escalates_only_on_a_disputed_answer(
@@ -106,7 +114,7 @@ def test_a_disputed_answer_moves_to_the_thinking_tier() -> None:
 @pytest.mark.parametrize(
     ("text", "prior", "level", "free_body", "paid_body"),
     [
-        ("hi", None, "off", {"enabled": False}, {"enabled": False}),
+        ("hi", None, "light", {"effort": "low"}, {"effort": "low"}),
         (_TRAIN, None, "hard", {"effort": "low"}, {"effort": "low"}),
         ("that's wrong", "what is 17*23", "escalate", {"effort": "medium"}, {"effort": "high"}),
     ],

@@ -107,6 +107,7 @@ async def test_fast_turn_a_hard_everyday_question_stays_on_the_everyday_lane_unt
     await decide_from_the_read(calm, _TYPED)
     # The lane an everyday question with no effort gets typed, and no thinking.
     assert (spoken.model, spoken.thinking) == (calm.model, "off")
+    assert calm.thinking == "light"
 
 
 @pytest.mark.asyncio
@@ -118,6 +119,18 @@ async def test_fast_turn_a_stem_question_keeps_the_typed_lane_and_thinking() -> 
     await decide_from_the_read(spoken, _SPOKEN)
     assert (spoken.model, spoken.thinking) == (typed.model, typed.thinking)
     assert spoken.model == ROUTING.math
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("subject", ["everyday", "physics"])
+async def test_an_ordinary_turn_thinks_a_little_typed_and_not_at_all_spoken(subject: str) -> None:
+    question = "A 2 kg block slides at 3 m/s; find its kinetic energy."
+    typed = _turn(question, _read(subject, False, False))
+    await decide_from_the_read(typed, _TYPED)
+    spoken = _turn(question, _read(subject, False, False))
+    await decide_from_the_read(spoken, _SPOKEN)
+    assert (typed.thinking, spoken.thinking) == ("light", "off")
+    assert spoken.model == typed.model
 
 
 @pytest.mark.asyncio

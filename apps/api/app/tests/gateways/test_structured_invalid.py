@@ -79,7 +79,10 @@ async def test_memory_model_bad_output_twice_is_logged_counted_and_dropped(
     )
     await drain_background_tasks()
     assert result is None
-    assert [model.rsplit("/", 1)[-1] for model in models] == ["qwen4-35b-a3b", "claude-haiku-5.5"]
+    assert [model.rsplit("/", 1)[-1] for model in models] == [
+        "deepseek-v4.1-flash-1017",
+        "claude-haiku-5.5",
+    ]
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any(
         "alias=memory-model" in line and "schema=MemoryFactUpdateResult" in line
@@ -96,12 +99,15 @@ async def test_memory_model_bad_output_twice_is_logged_counted_and_dropped(
 @pytest.mark.asyncio
 async def test_a_read_on_the_fallbacks_own_model_falls_back_to_another_provider() -> None:
     """The fast reads (money, charts, word problems) run on Claude Haiku 5.5, the structured
-    fallback's model: their outage retry goes to Qwen3.7 Flash, not to Haiku again."""
+    fallback's model: their outage retry goes to DeepSeek, not to Haiku again."""
     result, models = await _ask(
         [RuntimeError("provider down"), _TODO], schema=_ActionList, alias="free-chat"
     )
     assert result is not None
-    assert models == ["openrouter/anthropic/claude-haiku-5.5", "openrouter/qwen/qwen4-35b-a3b"]
+    assert models == [
+        "openrouter/anthropic/claude-haiku-5.5",
+        "openrouter/deepseek/deepseek-v4.1-flash-1017",
+    ]
 
 
 @pytest.mark.asyncio

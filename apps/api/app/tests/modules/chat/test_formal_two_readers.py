@@ -50,8 +50,9 @@ def _reads_as(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> list[str
     ("reply", "reader"),
     [
         ("smart-chat", "free-chat"),  # the setup lane's company wrote the reply
-        ("everyday-chat", "smart-chat"),
+        ("everyday-chat", "free-chat"),
         ("free-chat", "smart-chat"),
+        ("tiebreak-model", "smart-chat"),
         (None, "smart-chat"),
         ("no-such-model", "smart-chat"),
     ],
@@ -63,10 +64,11 @@ def test_the_reader_is_of_another_company_than_the_reply(reply: str | None, read
 @pytest.mark.parametrize(
     ("reply", "first", "second"),
     [
-        ("everyday-chat", "smart-chat", "free-chat"),
-        ("everyday-chat", "smart-chat", "free-chat"),
-        ("smart-chat", "free-chat", None),  # Pro's maths lane: no third company on the lanes
-        ("free-chat", "smart-chat", None),
+        # DeepSeek's reply, read first by Claude Haiku: the third company's reader.
+        ("everyday-chat", "free-chat", "tiebreak-model"),
+        ("smart-chat", "free-chat", "tiebreak-model"),
+        ("free-chat", "smart-chat", "tiebreak-model"),
+        ("tiebreak-model", "smart-chat", "free-chat"),
         (None, "smart-chat", None),  # an unknown reply's company is no other company
         ("everyday-chat", "image-gen-model", None),  # a reader with no company is none
     ],
@@ -85,7 +87,7 @@ def test_every_model_lane_that_reads_or_replies_names_its_company() -> None:
         for _where, alias in lane_aliases(ROUTING)
         if model_catalog.get(alias).context_tokens > 0
     }
-    assert {"smart-chat", "free-chat", "everyday-chat", "everyday-chat"} <= text_lanes
+    assert {"smart-chat", "free-chat", "everyday-chat", "tiebreak-model"} <= text_lanes
     assert all(model_catalog.company(alias) for alias in text_lanes)
     assert model_catalog.company("image-gen-model") is None  # served only by the router
 

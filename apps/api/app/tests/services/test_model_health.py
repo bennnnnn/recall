@@ -211,13 +211,13 @@ async def test_a_turns_samples_are_written_in_one_round_trip() -> None:
         redis,  # type: ignore[arg-type]
         [
             HealthSample("smart-chat", latency_ms=4000, success=False),
-            HealthSample("everyday-chat", latency_ms=700, success=True),
+            HealthSample("free-chat", latency_ms=700, success=True),
         ],
     )
     assert redis.round_trips == 1
     failed = await _health(redis.inner, "smart-chat")
     assert (failed.sample_count, failed.healthy) == (1, False)
-    assert (await _health(redis.inner, "everyday-chat")).healthy is True
+    assert (await _health(redis.inner, "free-chat")).healthy is True
 
 
 @pytest.mark.asyncio
@@ -243,7 +243,7 @@ async def test_unreadable_health_is_all_healthy() -> None:
 async def test_an_open_model_cools_down_before_it_is_half_open() -> None:
     redis = _redis()
     await _store(redis, "smart-chat", (False, 50, time.time() - 5))
-    found = await model_health.read_breakers(redis, _SETTINGS, ["smart-chat", "everyday-chat"])
+    found = await model_health.read_breakers(redis, _SETTINGS, ["smart-chat", "free-chat"])
     assert found == model_health.Breakers(cooling=frozenset({"smart-chat"}))
 
 
@@ -251,7 +251,7 @@ async def test_an_open_model_cools_down_before_it_is_half_open() -> None:
 async def test_after_its_cool_down_an_open_model_is_half_open_and_reading_claims_nothing() -> None:
     redis = _redis()
     await _store(redis, "smart-chat", (False, 50, time.time() - 31))
-    aliases = ["smart-chat", "everyday-chat"]
+    aliases = ["smart-chat", "free-chat"]
     half_open = model_health.Breakers(half_open=frozenset({"smart-chat"}))
     # Every turn reads it half-open; none has used up its probe by reading.
     assert await model_health.read_breakers(redis, _SETTINGS, aliases) == half_open
@@ -265,7 +265,7 @@ async def test_one_turn_at_a_time_claims_the_probe() -> None:
     assert await model_health.claim_probe(redis, _SETTINGS, "smart-chat") is True
     assert await model_health.claim_probe(redis, _SETTINGS, "smart-chat") is False
     # Another model's probe is its own.
-    assert await model_health.claim_probe(redis, _SETTINGS, "everyday-chat") is True
+    assert await model_health.claim_probe(redis, _SETTINGS, "free-chat") is True
 
 
 @pytest.mark.asyncio

@@ -66,7 +66,7 @@ def test_identical_runs_have_no_regression() -> None:
             _case(route="searched (3 sources); model everyday-chat"),
             "hi: routing 'model everyday-chat' -> 'searched (3 sources); model everyday-chat'",
         ),
-        (_case(model="everyday-chat"), "hi: model everyday-chat -> everyday-chat"),
+        (_case(model="free-chat"), "hi: model everyday-chat -> free-chat"),
         (_case(first_token_s=4.0), "hi: first token 0.8s -> 4.0s"),
     ],
 )
@@ -106,7 +106,7 @@ def test_cases_in_only_one_run_are_noted() -> None:
 def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     base, new, bad = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "c.json"
     base.write_text(json.dumps(_run(hi=_case())))
-    new.write_text(json.dumps(_run(hi=_case(model="everyday-chat"))))
+    new.write_text(json.dumps(_run(hi=_case(model="free-chat"))))
     bad.write_text("[]")
     assert compare_script.main([str(base), str(base)]) == 0
     assert compare_script.main([str(base), str(new)]) == 1
@@ -130,7 +130,7 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     assert row["model"] == "everyday-chat"
     assert row["first_token_s"] == 0.81
     assert row["reply_chars"] == len(turn.reply)
-    assert row["catalog_cost_usd"] == pytest.approx((1_000 * 0.06 + 200 * 0.36) / 1_000_000)
+    assert row["catalog_cost_usd"] == pytest.approx((1_000 * 0.075 + 200 * 0.30) / 1_000_000)
     assert row["misses"] == []
     assert record["meta"]["sha"] == "abc1234"
     assert not compare_script.compare(record, record).failed

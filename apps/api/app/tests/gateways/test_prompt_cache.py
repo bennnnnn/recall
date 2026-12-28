@@ -45,7 +45,7 @@ def test_only_a_model_that_needs_the_mark_gets_it() -> None:
     # The turn's own context and the user turn go as they were, after the mark.
     assert marked[1:] == _PROMPT[1:]
     # A provider that reuses an identical prefix by itself gets the prompt untouched.
-    for alias in ("everyday-chat", "smart-chat", "everyday-chat"):
+    for alias in ("everyday-chat", "smart-chat", "tiebreak-model"):
         assert with_cache_breakpoint(_PROMPT, model_catalog.get(alias)) is _PROMPT
 
 
@@ -494,7 +494,7 @@ def test_a_reads_fixed_instructions_are_marked_for_a_model_that_needs_the_mark()
         {"type": "text", "text": _READ[0]["content"], "cache_control": EPHEMERAL}
     ]
     assert marked[1:] == _READ[1:]
-    for alias in ("everyday-chat", "smart-chat", "everyday-chat"):
+    for alias in ("everyday-chat", "smart-chat", "tiebreak-model"):
         assert with_instructions_breakpoint(_READ, model_catalog.get(alias)) is _READ
     assert (
         with_instructions_breakpoint(_READ, model_catalog.get("free-chat"), enabled=False) is _READ

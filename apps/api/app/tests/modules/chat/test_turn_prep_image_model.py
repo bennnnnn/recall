@@ -81,12 +81,12 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
 @pytest.mark.parametrize(
     "alias, expected",
     [
-        # Pro's everyday model (HY4 Flash, owner 2026-12-10) reads no photo: the photo lane.
-        (None, "vision-chat"),
-        ("auto", "vision-chat"),
+        # Pro's own lane reads the photo.
+        (None, "smart-chat"),
+        ("auto", "smart-chat"),
         ("free-chat", "free-chat"),
         ("everyday-chat", "everyday-chat"),
-        ("smart-chat", "vision-chat"),
+        ("smart-chat", "smart-chat"),
     ],
 )
 def test_a_photo_sent_now_runs_on_a_model_that_reads_it(alias: str | None, expected: str) -> None:
@@ -167,8 +167,8 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
             unhealthy=frozenset(),
         )
         await await_user_message_persist(ctx)
-    # Auto's hard lane on a photo: an image reader that thinks, not the text-only model.
-    assert ctx.model == "free-chat"
+    # Auto's hard lane reads the photo and thinks.
+    assert ctx.model == "smart-chat"
     assert ctx.fallback_models
     assert all(model_catalog.reads_images(alias) for alias in ctx.fallback_models)
 

@@ -82,7 +82,8 @@ def test_without_a_hold_nothing_is_a_held_thought() -> None:
 @pytest.mark.parametrize(
     "alias, thinking, has_next, cap",
     [
-        # Auto's everyday lane: no thinking, first text in about a second.
+        # Auto's everyday lane: light thinking or none, a first sign in about a second.
+        ("everyday-chat", "light", True, 3.0),
         ("everyday-chat", "off", True, 3.0),
         ("free-chat", False, True, 3.0),
         # A fast model asked to think gets no cap: it may think silently.

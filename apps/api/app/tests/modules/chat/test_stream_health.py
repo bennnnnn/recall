@@ -337,10 +337,10 @@ async def test_a_turn_passes_by_a_model_another_turn_is_trying(stream_offline_io
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     await _open_since_cool_down(redis, "smart-chat")
     assert await model_health.claim_probe(redis, _LIVE, "smart-chat")
-    asked = await _live_turn(redis, "smart-chat", ["everyday-chat"], {"smart-chat"})
-    assert asked == [_model("everyday-chat")]
+    asked = await _live_turn(redis, "smart-chat", ["free-chat"], {"smart-chat"})
+    assert asked == [_model("free-chat")]
     # Untried, so no sample: it stays half-open for the probe in flight.
-    found = await model_health.read_breakers(redis, _LIVE, ["smart-chat", "everyday-chat"])
+    found = await model_health.read_breakers(redis, _LIVE, ["smart-chat", "free-chat"])
     assert found == Breakers(half_open=frozenset({"smart-chat"}))
 
 

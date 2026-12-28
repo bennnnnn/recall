@@ -69,8 +69,8 @@ def test_a_closing_tag_split_across_chunks_does_not_leak() -> None:
 @pytest.mark.parametrize(
     "alias, reasoning",
     [
-        ("memory-model", {"enabled": False}),
-        ("title-model", {"enabled": False}),
+        ("memory-model", {"effort": "none"}),
+        ("title-model", {"effort": "none"}),
         ("fallback-memory-model", {"effort": "none"}),
         ("fallback-vision-model", {"effort": "none"}),
     ],
@@ -88,7 +88,7 @@ def test_vision_chat_reads_a_photo_without_a_thinking_pass() -> None:
     kwargs = provider_call.litellm_kwargs(
         _SETTINGS, provider_call.resolve_route("vision-chat"), thinking=False
     )
-    assert kwargs["extra_body"]["reasoning"] == {"enabled": False}
+    assert kwargs["extra_body"]["reasoning"] == {"effort": "none"}
 
 
 @pytest.mark.asyncio
@@ -106,8 +106,8 @@ async def test_structured_background_call_turns_thinking_off() -> None:
             messages=[{"role": "user", "content": "x"}],
             schema=MemoryFactUpdateResult,
         )
-    assert seen[0]["model"] == "openrouter/qwen/qwen4-35b-a3b"
-    assert seen[0]["extra_body"]["reasoning"] == {"enabled": False}
+    assert seen[0]["model"] == "openrouter/deepseek/deepseek-v4.1-flash-1017"
+    assert seen[0]["extra_body"]["reasoning"] == {"effort": "none"}
 
 
 @pytest.mark.asyncio
@@ -125,7 +125,7 @@ async def test_text_background_call_turns_thinking_off() -> None:
             messages=[{"role": "user", "content": "x"}],
         )
     assert text == "A title"
-    assert seen[0]["extra_body"]["reasoning"] == {"enabled": False}
+    assert seen[0]["extra_body"]["reasoning"] == {"effort": "none"}
 
 
 # ── photo fallback ─────────────────────────────────────────────────────────────
@@ -155,7 +155,7 @@ async def test_a_failed_photo_read_retries_on_the_fallback_model() -> None:
     response = await _vision(fake)
     assert response.choices[0].message.content == "x = 3"
     assert models == [
-        "openrouter/qwen/qwen4-35b-a3b",
+        "openrouter/deepseek/deepseek-v4.1-flash-1214",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 
@@ -170,7 +170,7 @@ async def test_a_timed_out_photo_read_does_not_retry() -> None:
         return _response("late")
 
     assert await _vision(fake) is None
-    assert models == ["openrouter/qwen/qwen4-35b-a3b"]
+    assert models == ["openrouter/deepseek/deepseek-v4.1-flash-1214"]
 
 
 @pytest.mark.asyncio
@@ -183,7 +183,7 @@ async def test_both_photo_readers_failing_returns_none() -> None:
 
     assert await _vision(fake) is None
     assert models == [
-        "openrouter/qwen/qwen4-35b-a3b",
+        "openrouter/deepseek/deepseek-v4.1-flash-1214",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 
@@ -298,10 +298,10 @@ def test_a_stored_qwen_37_becomes_qwen_4_in_its_place() -> None:
     m = _migration("0149_qwen4_replaces_qwen37.py")
     assert m.replaced(["auto", "qwen-3.7-flash", "free-chat"]) == [
         "auto",
-        "everyday-chat",
+        "qwen-4",
         "free-chat",
     ]
     # Both switched on: one Qwen4, where the first stood.
-    assert m.replaced(["auto", "qwen-3.7-flash", "everyday-chat"]) == ["auto", "everyday-chat"]
-    assert m.OLD in REMOVED_ALIASES
-    assert m.NEW in model_catalog.known_ids()
+    assert m.replaced(["auto", "qwen-3.7-flash", "qwen-4"]) == ["auto", "qwen-4"]
+    # Qwen4 left the catalog too (2026-12-28).
+    assert {m.OLD, m.NEW} <= REMOVED_ALIASES
