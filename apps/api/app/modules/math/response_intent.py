@@ -415,15 +415,24 @@ def strip_ask_frame(text: str) -> str:
     """The question without its frame: openers, actors, answer format and presentation."""
     result = _ACTOR.sub("", text)
     for pattern in _ASK_FRAME_PATTERNS:
-        result = pattern.sub(" ", result)
+        result = pattern.sub(_removed, result)
+    # "Show your work.2x+3=7": the stop of the sentence taken out is no decimal point.
+    result = re.sub(r"\0\.?", " ", result)
     return strip_math_response_wrappers(result)
+
+
+def _removed(match: re.Match[str]) -> str:
+    """A mark where words were taken out, a space where a space ended them."""
+    return " " if match[0][-1:].isspace() else "\0"
 
 
 def strip_math_response_wrappers(text: str) -> str:
     """Remove presentation metadata without changing the mathematical task."""
     result = text
     for pattern in _PRESENTATION_PATTERNS:
-        result = pattern.sub(" ", result)
+        result = pattern.sub(_removed, result)
+    # "Show your work.2x+3=7": the stop of the sentence taken out is no decimal point.
+    result = re.sub(r"\0\.?", " ", result)
     result = " ".join(result.split())
     result = re.sub(r"^\s*(?:and|then)\b", "", result, flags=re.IGNORECASE)
     # Wrapper removal can leave punctuation around a now-orphaned conjunction

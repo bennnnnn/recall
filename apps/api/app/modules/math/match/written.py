@@ -89,7 +89,9 @@ def _strip_written_method_cues(value: str) -> tuple[str, frozenset[str] | None]:
             if word_index(stripped[index + len(phrase) :], phrase) != -1:
                 return value, frozenset()
             stripped = trim_marks(
-                collapse_ws(f"{stripped[:index]} {stripped[index + len(phrase) :]}")
+                collapse_ws(
+                    f"{stripped[:index]} {stripped[index + len(phrase) :].removeprefix('.')}"
+                )
             )
             compatible = allowed if compatible is None else compatible & allowed
     return stripped, compatible
@@ -283,7 +285,7 @@ def written_arithmetic_request(text: str) -> tuple[str, str, str, str] | None:
         value = value[5:].lstrip()
         had_cue = True
     for phrase, _mode in _DIVISION_MODE_PHRASES:
-        value = trim_marks(collapse_ws(value.replace(phrase, " ")))
+        value = trim_marks(collapse_ws(value.replace(f"{phrase}.", " ").replace(phrase, " ")))
     value = times_between_numbers(value)
     had_long_division_cue = "long division" in value
     for phrase in (
@@ -294,7 +296,7 @@ def written_arithmetic_request(text: str) -> tuple[str, str, str, str] | None:
         "use long division",
         "with long division",
     ):
-        value = trim_marks(collapse_ws(value.replace(phrase, " ")))
+        value = trim_marks(collapse_ws(value.replace(f"{phrase}.", " ").replace(phrase, " ")))
     found: tuple[str, str] | None = None
     for alias, operator in _WRITTEN_OPERATOR_ALIASES:
         index = value.find(alias)

@@ -248,7 +248,10 @@ def _without_bars(
         return None
     for bars in integrand.atoms(Abs):
         inside = bars.args[0].as_poly(sym)
-        if inside is None or inside.free_symbols_in_domain or inside.degree() > 2:
+        # real_roots reads rational coefficients only: |x - pi/2| is SymPy's own to integrate.
+        if inside is None or not (inside.domain.is_ZZ or inside.domain.is_QQ):
+            continue
+        if inside.degree() > 2:
             continue
         turns = sorted(turn for turn in set(real_roots(inside)) if low < turn < high)
         edges = [low, *turns, high]

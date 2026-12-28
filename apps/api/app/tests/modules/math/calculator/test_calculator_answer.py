@@ -179,6 +179,10 @@ from app.modules.math.calculator.answer import calculate
         (r"2/7\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
         (r"2/7 \%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
         (r"2/7\,\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (
+            r"\int_{0}^{\pi}\left|x-\frac{\pi}{2}\right|\,dx",
+            r"= \frac{\pi^{2}}{4} \approx 2.4674011",
+        ),
         (r"e^{x}=2", r"x = \ln 2 \approx 0.6931471806"),
         # Logs beside large numbers, and a power SymPy never returns from.
         (r"\ln(4)\div 10^{-5}", r"= 100000 \ln 4 \approx 138629.4361"),
