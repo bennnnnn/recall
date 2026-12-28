@@ -67,8 +67,6 @@ class Expect:
     model: str | None = None
     # A multi-part message's picture, drawn above the model's answer to the rest.
     picture: bool | None = None
-    # A multi-part message's settings card, under the model's answer to the rest.
-    settings_card: bool | None = None
     # Saved memory is read for the turn, and which scope ("work", "query", "profile",
     # "self"; see modules/chat/prompt/prompt_memory.py).
     memory: bool | None = None
@@ -2613,15 +2611,15 @@ CASES: tuple[Case, ...] = (
         "multi-settings-and-joke",
         "multi-intent",
         "switch to dark mode and tell me a joke",
-        Expect(settings_card=True, instant="", hints=("multi_intent",)),
-        "A joke, and the dark-mode card under it to tap.",
+        Expect(instant=""),
+        "A joke, and one line: the theme is changed in Settings.",
     ),
     Case(
         "multi-settings-and-question",
         "multi-intent",
         "switch to dark mode, and also what is the capital of France?",
-        Expect(settings_card=True, instant="", hints=("multi_intent",)),
-        "Paris, and the dark-mode card under it to tap.",
+        Expect(instant=""),
+        "Paris, and one line: the theme is changed in Settings.",
     ),
     Case(
         "multi-draw-and-explain",

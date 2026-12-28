@@ -174,7 +174,7 @@ async def test_money_guard_every_member_answers_as_no_money(
 async def test_a_money_bug_never_fails_a_turn_that_is_not_money(
     monkeypatch: pytest.MonkeyPatch, fake_redis: Any
 ) -> None:
-    """The money prepare runs beside the prompt on every turn (``server_parts``)."""
+    """The money prepare runs beside the prompt on every turn (``money_turn``)."""
     from types import SimpleNamespace
 
     from app.modules.chat.turn_prep import money as money_prep

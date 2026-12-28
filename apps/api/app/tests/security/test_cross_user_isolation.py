@@ -199,18 +199,6 @@ async def test_todo_routes_never_touch_another_users_items(world: World) -> None
     assert data.secret_word in (await c.get("/todos/page", headers=a.headers)).text
 
 
-@pytest.mark.asyncio
-async def test_settings_card_of_another_user_cannot_be_confirmed(world: World) -> None:
-    c, b, data = world.client, world.b, world.a_data
-    pid = data.settings_proposal_id
-    path = "/auth/me/settings-proposals/{}/confirm"
-    theirs = await c.post(path.format(pid), headers=b.headers)
-    nothing = await c.post(path.format(uuid4()), headers=b.headers)
-    assert theirs.status_code == nothing.status_code
-    assert theirs.json() == nothing.json()
-    assert await world.redis.exists(f"settings:proposal:{world.a.id}:{pid}") == 1
-
-
 # ── attachments ──────────────────────────────────────────────────────────────
 
 

@@ -65,7 +65,6 @@ from app.modules.chat.finalize.finalize_contracts import (
 )
 from app.modules.chat.finalize.finalize_money import attach_money_card
 from app.modules.chat.finalize.finalize_parts import (
-    add_settings_card,
     attach_reply_picture,
     divide_request_sections,
     place_pictures_by_part,
@@ -270,7 +269,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         prepare_model_reply,
         closed=drop_check_lines,
         kind=TEXT,
-        before=CARD_PASSES | {"server_answer_cards", "settings_card", "money_card"},
+        before=CARD_PASSES | {"server_answer_cards", "money_card"},
     ),
     # Working the model wrote again outside its laid-out ```worked block, while the block
     # reads exactly as it was laid out: before a recap's own "**Answer:**" can take the
@@ -437,7 +436,6 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=TEXT,
         after=frozenset({"formal_answer", "worked_lead", "data_chart", CHEMISTRY_ENRICH}),
     ),
-    FinalizePass("settings_card", add_settings_card, kind=EFFECT),
     FinalizePass("money_card", attach_money_card, kind=EFFECT),
     FinalizePass("request_sections", divide_request_sections, kind=TEXT),
     FinalizePass("search_sources", add_search_sources, kind=EFFECT),
@@ -490,7 +488,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         "prose",
         normalize_prose,
         kind=TEXT,
-        after=FENCE_READERS | SERVER_MEDIA | {"close_fences", "settings_card", "money_card"},
+        after=FENCE_READERS | SERVER_MEDIA | {"close_fences", "money_card"},
     ),
     FinalizePass("chart_and_mermaid", sanitize_fences, kind=TEXT),
     # Every card written (the reply's, a fresh practice's, a lesson's), each repaired: right

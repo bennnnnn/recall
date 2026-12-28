@@ -314,9 +314,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then ordinary chat's own short rules in place of its layout guide (EVERYDAY_RULES,
 # EVERYDAY_LAYOUT; the owner, 2026-12-28).
 # then a draft built from what the user said alone (ONLY_WHAT_THEY_SAID, 2026-12-28).
-_RULES = 319
-_RULE_GRAMS = 24_774
-_RULE_GRAMS_SHA = "3c9687efcc154e57"
+# then no setting changed from chat, and the to-do rule said shorter (SETTINGS_IN_APP_HINT,
+# TODO_CHANGE_RULE; owner, 2026-12-28).
+_RULES = 317
+_RULE_GRAMS = 24_638
+_RULE_GRAMS_SHA = "86efbf22463b5b49"
 
 
 def _rules() -> list[str]:

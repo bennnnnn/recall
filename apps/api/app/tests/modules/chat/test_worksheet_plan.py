@@ -442,21 +442,14 @@ def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
 @pytest.mark.parametrize(
     ("message", "kinds"),
     [
-        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, switch to dark mode.", "ask ask settings"),
-        ("A car travels 300 m in 10 s.\n1. Find its speed.\n2. Switch to dark mode.", "solve settings"),
         ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.", "solve solve solve"),
-        ("1. What is osmosis?\n2. Who wrote Hamlet?\nUse dark mode please.", "ask settings"),
-        ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
         ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
-        ("Calculate the mean of the following:\n1. 2\n2. 4\n3. 6\n4. Switch to dark mode.", "solve settings"),
         ("Due at 5 pm.\n1. Solve 2x=8.\n2. Solve 3y=9.", "solve solve"),
         ("Maths quiz, 20 marks.\n1. What is 2+2?\n2. What is 3+3?", "solve solve"),
         ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nGive me a recipe for pasta.", "solve solve ask"),
         ("Answer these:\n1. 2x + 1 = 7\n2. 3x = 9", "solve solve"),
         ("Solve:\n(a) e^x = 5\n(b) e^(2x) = 7", "solve solve"),
-        ("1. Solve 2x=4\n2. Switch to dark mode\nMy teacher gave this today.", "solve settings"),
         ("Remind me at 6pm to study. Here is my homework:\n1. Solve 2x+1=7\n2. What is x squared?", "reminder solve"),
-        ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
     ],
 )  # fmt: skip
@@ -1350,11 +1343,6 @@ async def test_facts_ending_in_a_colon_are_no_heading(thread_sympy_executor: Non
     reply = (await route_case(Case("colon", "physics", message, Expect(), ""))).instant_text or ""
 
     assert "### 1. What is its final speed?" in reply and "### 2. How far does it travel?" in reply
-
-
-def test_a_setting_among_a_problems_parts_is_still_a_setting() -> None:
-    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. Can you switch to dark mode?")
-    assert plan.parts[1].kind == "settings" and _BALL not in plan.parts[1].text
 
 
 def test_the_weather_among_a_problems_parts_is_searched_for() -> None:

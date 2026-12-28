@@ -902,10 +902,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`comparison`, `keyvalue`, `quote`, `clock`, `callout`)
   still render for history; the prompt must not choose them. A `>` quote card is
   only a citation whose last line is `— Name`. `details` / `collapse` / `summary`
-  and HTML `<details>` unwrap to a bold title plus markdown. The settings
-  (`settings_proposal`) control fence stays outside the registry; a leftover
-  `calendar_proposal` or `reminder_proposal` (chat no longer offers one) in an old message
-  is stripped for display.
+  and HTML `<details>` unwrap to a bold title plus markdown. A leftover
+  `calendar_proposal`, `reminder_proposal` or `settings_proposal` (chat no longer offers one)
+  in an old message is stripped for display.
   Leftover `vocab_quiz` fences in old messages are stripped for display.
 - ✅ **Answer photos** — an answer mainly about something worth seeing (a place,
   landmark, animal, plant, person, food, product) gets one real photo above the text,
@@ -1043,7 +1042,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   out. A deleted fact's past-chat snippets go, and so do the replies that name it by two of
   its whole names (`modules/memory/erase.py`). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
+  pointing to Settings → Memory: chat changes no setting. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
   server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
   and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing

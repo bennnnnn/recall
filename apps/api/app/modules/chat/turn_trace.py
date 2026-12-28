@@ -272,7 +272,6 @@ def turn_record(
             recalled=ctx.recalled_count,
             summarized=ctx.context_summarized,
             prior_messages=ctx.prior_count,
-            settings_card=ctx.settings_card is not None,
             answer_photos=len(ctx.answer_photo_ids),
             reply_tools=len(ctx.reply_tools),
         )

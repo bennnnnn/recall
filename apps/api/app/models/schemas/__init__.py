@@ -15,7 +15,6 @@ from app.models.schemas.auth import (
     GoogleAuthRequest,
     LogoutRequest,
     RefreshRequest,
-    SettingsConfirmOut,
     UserOut,
     UserUpdate,
 )
@@ -77,7 +76,6 @@ __all__ = [
     "PushTokenDeleteIn",
     "PushTokenIn",
     "RefreshRequest",
-    "SettingsConfirmOut",
     "StreamStopRequest",
     "UsageOut",
     "UserOut",

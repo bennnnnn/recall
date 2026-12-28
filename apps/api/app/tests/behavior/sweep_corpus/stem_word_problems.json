@@ -691,8 +691,8 @@
   "area": "study",
   "prompt": "switch to dark mode, studying late tonight",
   "history": [],
-  "reply": "Done — switched to dark mode. 🌙 Good luck studying tonight!",
-  "expect": "settings"
+  "reply": "You can change the theme in Settings → Appearance. I can't change it here.",
+  "expect": "answer"
  },
  {
   "id": "s2-069",

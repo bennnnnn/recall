@@ -153,8 +153,6 @@ def test_account_runtime_code_has_one_owner() -> None:
         "lifecycle.py",
         "profile.py",
         "service.py",
-        "settings_intent.py",
-        "settings_proposal.py",
         "tokens.py",
         "web_session.py",
     }

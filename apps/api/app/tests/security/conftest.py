@@ -59,7 +59,6 @@ class OwnerData:
     attachment_key: str
     pending_attachment_id: UUID
     push_token: str
-    settings_proposal_id: str
     secret_word: str
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -179,7 +178,6 @@ async def _seed(settings: Settings, storage_root: Path) -> tuple[UUID, UUID, Own
             attachment_key=att_key,
             pending_attachment_id=pending_id,
             push_token=push_token,
-            settings_proposal_id="",
             secret_word=secret,
         )
         return a.id, b.id, data, b_chat.id
@@ -231,7 +229,6 @@ def reset_process_caches() -> None:
 async def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[World]:
     from app.core.db import engine
     from app.main import create_app
-    from app.modules.account import settings_proposal
 
     storage_root = tmp_path / "attachments"
     storage_root.mkdir()
@@ -242,15 +239,6 @@ async def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterato
 
     a_id, b_id, a_data, b_chat_id = await _seed(settings, storage_root)
     try:
-        # Owner A has a settings card waiting for a tap.
-        a_data.settings_proposal_id = str(uuid4())
-        await settings_proposal.store_proposal(
-            fake,
-            a_id,
-            a_data.settings_proposal_id,
-            [settings_proposal.SettingsChange(field="appearance", value="dark")],
-        )
-
         a = Account(
             id=a_id,
             email="",
