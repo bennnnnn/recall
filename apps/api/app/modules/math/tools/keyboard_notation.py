@@ -168,7 +168,9 @@ def _in_a_line(match: re.Match[str]) -> str:
     rows = [row.strip() for row in match[1].split(r"\\")]
     if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
         return match[0]
-    return ", ".join(f"${_boxed(row)}$" for row in rows)
+    # "find x and y" just before them read as a row of its own: ``y x+y = 5``.
+    said = match.string[: match.start()].rstrip()[-1:].isalnum()
+    return (": " if said else "") + ", ".join(f"${_boxed(row)}$" for row in rows)
 
 
 def _boxed(row: str) -> str:
