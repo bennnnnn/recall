@@ -19,7 +19,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.gateways.content_filter import is_content_filter
-from app.gateways.reasoning import NO_THOUGHT, thinking_value
+from app.gateways.reasoning import NO_THOUGHT, thinking_value, thinks
 from app.models import model_catalog
 
 # A cap shorter than this would end an attempt before its request is sent.
@@ -106,8 +106,10 @@ def first_reply_cap(
     if route.tier == "fast" and quick:
         # Auto's everyday lane: light thinking or none, first sign of life in about a second.
         seconds = settings.chat_stream_first_text_timeout_seconds
-    elif model_catalog.is_reasoning_alias(alias):
-        # A paid reasoning lane: its first text, or the reasoning ahead of it.
+    elif model_catalog.is_reasoning_alias(alias) or (
+        route.tier == "fast" and thinks(route, thinking)
+    ):
+        # A model that thinks: its first text, or the reasoning ahead of it.
         seconds = settings.chat_stream_first_content_timeout_seconds
     else:
         return None

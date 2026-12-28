@@ -196,6 +196,7 @@ async def _apply_the_read(
         if fast_by_the_rules(ctx, settings):
             ctx.thinking = "off"
             _follow_the_lane(ctx, settings, "everyday", "none", note="rules.fast.everyday.none")
+        ctx.thinking = _heard(settings, ctx.thinking)
         return
     note_decision(
         "read",
@@ -209,8 +210,7 @@ async def _apply_the_read(
     ctx.routed_subject = subject
     effort = fast_effort(subject, effort, fast=settings.spoken_turn)
     level = _level(ctx, read, subject, effort)
-    # Live talk is heard: an ordinary turn there goes without even light thinking.
-    ctx.thinking = "off" if settings.spoken_turn and level == "light" else level
+    ctx.thinking = _heard(settings, level)
     parts = "parts." if subject != read.subject else ""
     _follow_the_lane(ctx, settings, subject, effort, note=f"read.{parts}{subject}.{effort}")
     pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off
@@ -434,6 +434,11 @@ def _level(
     ):
         return "off"
     return decided_level(subject, effort)
+
+
+def _heard(settings: Settings, level: bool | str) -> bool | str:
+    """Live talk is heard: an ordinary turn there goes without even light thinking."""
+    return "off" if settings.spoken_turn and level == "light" else level
 
 
 def _follow_the_lane(

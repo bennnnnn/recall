@@ -86,9 +86,10 @@ def test_without_a_hold_nothing_is_a_held_thought() -> None:
         ("everyday-chat", "light", True, 3.0),
         ("everyday-chat", "off", True, 3.0),
         ("free-chat", False, True, 3.0),
-        # A fast model asked to think gets no cap: it may think silently.
-        ("free-chat", "hard", True, None),
-        # Paid reasoning lanes: their first text, or the reasoning ahead of it.
+        # A model that thinks, on either lane: its first text, or the reasoning ahead of it.
+        ("free-chat", "hard", True, 8.0),
+        ("everyday-chat", "hard", True, 8.0),
+        ("everyday-chat", "deep", True, 8.0),
         ("smart-chat", "hard", True, 8.0),
         # The photo lane reads an image first; it is not the everyday lane.
         ("vision-chat", "off", True, None),
