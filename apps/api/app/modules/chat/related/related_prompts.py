@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -88,6 +89,11 @@ class RelatedQuestions(BaseModel):
     told: list[Any] = Field(default_factory=list)
 
 
+# A line this short names no language of its own ("why?", "how so?").
+_SHORT_LINE_WORDS = 3
+_CODE = re.compile(r"`[^`]*`")
+
+
 def _questions_language(question: str, answer: str) -> str | None:
     """The app language this chat is plainly in: a worked reply's headings name it, else the
     user's line, else the reply. None for another language, or too little to tell."""
@@ -96,13 +102,12 @@ def _questions_language(question: str, answer: str) -> str | None:
         return headings
     if any(_beyond_the_app(text) for text in (question, answer)):
         return None
-    return (
-        plain_language(question)
-        or text_language(question)
-        or headings
-        or plain_language(answer)
-        or text_language(answer)
-    )
+    asked = plain_language(question) or text_language(question)
+    told = headings or plain_language(answer) or text_language(answer)
+    # "why?" is typed in any chat: the reply above the questions says which language it is in.
+    if len(question.split()) <= _SHORT_LINE_WORDS:
+        return told or asked
+    return asked or told
 
 
 def _beyond_the_app(text: str) -> bool:
@@ -129,7 +134,8 @@ def _in_language(questions: list[str], language: str | None) -> list[str]:
     """The questions without any plainly in another language than the chat's."""
     if language is None:
         return questions
-    return [each for each in questions if text_language(each) in (None, language)]
+    # Code is in no language: "Comment combiner `if` et `not` ?" is French.
+    return [each for each in questions if text_language(_CODE.sub(" ", each)) in (None, language)]
 
 
 async def generate_related_questions(

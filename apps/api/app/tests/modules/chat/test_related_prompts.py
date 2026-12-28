@@ -1473,6 +1473,9 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
         ),
         ("¿Cómo puedo dormir mejor cuando estoy muy cansado?", "Descansa.", "es"),
         ("3x=3", "```answer\nx = 1\n```", None),
+        # "why?" is typed in a Spanish chat too: the reply it got says so.
+        ("why?", "Porque los dos lados tienen que quedar iguales, y entonces puedes ver x.", "es"),
+        ("why?", "Because both sides have to stay the same, so that you can see x.", "en"),
         ("$m$?", "**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "pt"),
         ("$m$?", "**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "es"),
         # A word Spanish and Portuguese share names neither (review of #2873).
@@ -1495,6 +1498,11 @@ def test_the_language_line_names_no_language_but_the_chat_s(language: str | None
     line = related_prompts._language_line(language, "en")
     named = {name for name in LOCALE_NAMES.values() if name in line}
     assert named == {LOCALE_NAMES[language or "en"]}
+
+
+def test_code_in_a_suggestion_is_no_language() -> None:
+    french = ["Comment combiner `if` et `not` en Python ?", "Comment tester `is not` en Python ?"]
+    assert related_prompts._in_language([*french, "How do I combine if and not?"], "fr") == french
 
 
 async def test_suggestions_in_another_language_are_asked_again() -> None:
