@@ -9,7 +9,7 @@
  * the panel itself moves it (vertical list scroll still wins).
  */
 /* eslint-disable react-hooks/immutability -- Reanimated shared values are mutated on the UI thread by design */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   AccessibilityInfo,
   findNodeHandle,
@@ -33,6 +33,7 @@ import Animated, {
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import { DrawerProvider } from "@/contexts/DrawerContext";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
+import { onTouchHeld } from "@/features/chat/drawer/heldTouch";
 import { cappedDrawerWidth } from "@/features/chat/drawer/drawerPan";
 import { tap } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
@@ -58,6 +59,25 @@ const SPRING = {
   overshootClamping: true,
 } as const;
 
+/** 1 while the touch now down holds a key: its slide is the key's, until the next touch. */
+function useTouchHeld() {
+  const touchHeld = useSharedValue(0);
+  useEffect(() => onTouchHeld(() => { touchHeld.value = 1; }), [touchHeld]);
+  return touchHeld;
+}
+
+/** A screen reader moves into the panel when it opens, as it does into a Sheet. */
+function usePanelFocus(open: boolean, panelRef: RefObject<HostInstance | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const tag = findNodeHandle(panelRef.current);
+      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, panelRef]);
+}
+
 export function DrawerShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
@@ -73,6 +93,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   const isOpenSV = useSharedValue(0);
   const touchStartX = useSharedValue(0);
   const touchStartY = useSharedValue(0);
+  const touchHeld = useTouchHeld();
   const didActivate = useSharedValue(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenRef = useLatestRef(drawerOpen);
@@ -116,15 +137,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   // the full-height editor it covers.
   useAndroidBack(drawerOpen, close);
 
-  // A screen reader moves into the panel when it opens, as it does into a Sheet.
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const frame = requestAnimationFrame(() => {
-      const tag = findNodeHandle(panelRef.current);
-      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [drawerOpen]);
+  usePanelFocus(drawerOpen, panelRef);
 
   // The builder runs in render, but its callbacks run on touch events; React's compiler
   // cannot tell them apart, so it reads their ref use as a render read.
@@ -139,6 +152,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           // the panel on screen with React still "closed" (taps fall through).
           touchStartX.value = e.absoluteX;
           touchStartY.value = e.absoluteY;
+          touchHeld.value = 0;
           didActivate.value = 0;
         })
         .onTouchesMove((e, manager) => {
@@ -162,7 +176,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           const onPanel = openNow && touchStartX.value < w && dx < 0;
           if (onPanel && -dx < PANEL_DRAG) return;
           const onScrimClose = openNow && touchStartX.value >= w && dx < 0;
-          const onEdgeOpen = !openNow && touchStartX.value <= EDGE_WIDTH && dx > 0;
+          const onEdgeOpen = !openNow && touchHeld.value === 0 && touchStartX.value <= EDGE_WIDTH && dx > 0;
           if (onPanel || onScrimClose || onEdgeOpen) {
             didActivate.value = 1;
             manager.activate();
@@ -217,6 +231,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
       animateTo,
       overlayOpacity,
       syncDrawer,
+      touchHeld,
       touchStartX,
       touchStartY,
       translateX,

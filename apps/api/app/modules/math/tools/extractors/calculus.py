@@ -433,7 +433,9 @@ def _extract_limit_intent(cleaned: str) -> MathIntent | None:
     if limit_hit is None:
         return None
     expr = _normalize_latex_expr(strip_trailing_filler(limit_hit.expr)).replace("^", "**")
-    limit_point = limit_hit.point.lstrip("\\")
+    limit_point = limit_hit.point
+    if limit_point.startswith("\\inf"):
+        limit_point = limit_point.lstrip("\\")
     guarded = math_expr_or_none(expr)
     if guarded is None:
         return None

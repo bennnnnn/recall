@@ -497,13 +497,24 @@ async def _llm_extract_preserving(user_content: str, settings: Settings) -> Math
     return intent
 
 
+# ``\\lim_{x\\to 0^{+}}``: a limit from one side.
+_ONE_SIDED = re.compile(r"\^\s*(?:\{\s*[+-]\s*\}|[+-](?![\w(\\]))|[⁺⁻](?![\d¹²³⁰⁴-⁹])")
+
+
 def _model_intent_is_users(user_content: str, intent: MathIntent) -> bool:
     """A model's reading may be solved and certified only when it is the user's own maths:
     the whole request, an equation or expression the user wrote (``tool_check``), and the
     operation asked (f'(x) is no answer to a limit, a maximum or a second derivative)."""
     from app.modules.math.intent_check import intent_in_user_text as written
     from app.modules.math.match.asked_operations import reading_computes_the_ask as asked
+    from app.modules.math.match.calculus import limit_side_in_words
 
+    if (
+        intent.kind == "limit"
+        and intent.limit_direction == "+-"
+        and (_ONE_SIDED.search(user_content) or limit_side_in_words(user_content) != "+-")
+    ):
+        return False  # tan x at π/2 from the left was "does not exist"
     whole = _intent_preserves_request(user_content, intent)
     return whole and written(intent, user_content) and asked(user_content, intent)
 

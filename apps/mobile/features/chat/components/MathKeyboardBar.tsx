@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,9 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadingHorizontalScroll } from "@/components/markdown/FadingHorizontalScroll";
 import { MathConverterPad } from "@/features/chat/components/MathConverterPad";
 import type { UnitConverter } from "@/features/chat/hooks/useUnitConverter";
-import { MathKey } from "@/features/chat/components/MathKey";
+import { MathKey, type KeyHold } from "@/features/chat/components/MathKey";
+import { MathKeyChoices } from "@/features/chat/components/MathKeyChoices";
+import { useHeldKey, type HoldHandlers } from "@/features/chat/hooks/useHeldKey";
 import { CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { selection as hapticSelection } from "@/lib/haptics";
+import { heldKeys } from "@/lib/math/keyboard/holds";
 import { PAD_GAP, TAB_ROW_HEIGHT, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import {
   MATH_KEYBOARD_GROUPS,
@@ -38,9 +41,30 @@ type Props = {
   converter: UnitConverter;
 };
 
-function PadKey({ cell, keyHeight, onInsert, onBackspace, onCaret }: {
+type Place = { page: SymbolPage; row: number; col: number };
+
+/** What the key opens when held, for a key that holds more. */
+function keyHold(spec: MathKeyboardSymbol, { page, row, col }: Place, handlers: HoldHandlers, onInsert: Props["onInsert"]): KeyHold | undefined {
+  const choices = heldKeys(page, spec.id);
+  if (choices.length === 0) return undefined;
+  return {
+    onHold: () => handlers.onHold(choices, row, col),
+    onSlide: handlers.onSlide,
+    onRelease: handlers.onRelease,
+    onCancel: handlers.onCancel,
+    choices: choices.map((choice) => ({ name: choice.id, label: symbolA11yLabel(choice) })),
+    onChoice: (name) => {
+      const choice = choices.find((one) => one.id === name);
+      if (choice) onInsert(choice);
+    },
+  };
+}
+
+function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onCaret }: {
   cell: PadCell;
   keyHeight: number;
+  place: Place;
+  handlers: HoldHandlers;
 } & Pick<Props, "onInsert" | "onBackspace" | "onCaret">) {
   const { t } = useTranslation();
   if (cell.kind === "insert") {
@@ -55,6 +79,7 @@ function PadKey({ cell, keyHeight, onInsert, onBackspace, onCaret }: {
           hapticSelection();
           onInsert(cell.spec);
         }}
+        hold={keyHold(cell.spec, place, handlers, onInsert)}
         height={keyHeight}
       />
     );
@@ -104,8 +129,12 @@ function usePadLayout(height: number): { keyHeight: number; frame: ViewStyle } {
   };
 }
 
-export const MathKeyboardBar = memo(function MathKeyboardBar({
-  open,
+/** The pad exists only while open, so a held key's choices never outlive it. */
+export const MathKeyboardBar = memo(function MathKeyboardBar({ open, ...props }: Props) {
+  return open ? <MathPad {...props} /> : null;
+});
+
+function MathPad({
   height,
   onInsert,
   onCaret,
@@ -117,7 +146,7 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   group,
   onGroupChange,
   converter,
-}: Props) {
+}: Omit<Props, "open">) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -125,16 +154,25 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   const page: SymbolPage = group === "converter" || group === "pad" ? "basics" : group;
   const rows = useMemo(() => padRows(page), [page]);
 
-  if (!open) return null;
+  const { padRef, onPadWidth, held, handlers, choose, close } = useHeldKey(keyHeight, onInsert);
+  const changeGroup = (next: MathKeyboardGroup) => {
+    close();
+    onGroupChange(next);
+  };
+  const choices: ReactNode = held && (
+    <MathKeyChoices frame={held.frame} choices={held.choices} picked={held.picked} onChoose={choose} onClose={close} />
+  );
 
   return (
     <View
+      ref={padRef}
+      onLayout={(event) => onPadWidth(event.nativeEvent.layout.width)}
       style={[s.pad, frame]}
       accessibilityLabel={t("chat.math_keyboard_a11y")}
       testID="math-keyboard-pad"
     >
       <View style={s.tabs}>
-        <GroupTabs group={group} onGroupChange={onGroupChange} style={s.tabScroll} contentStyle={s.tabRow} />
+        <GroupTabs group={group} onGroupChange={changeGroup} style={s.tabScroll} contentStyle={s.tabRow} />
       </View>
       <View style={s.keys}>
         {group === "converter" ? (
@@ -148,14 +186,26 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
         ) : (
           rows.map((row, r) => (
             <View key={r} style={s.row}>
-              {row.map((cell, c) => <PadKey key={`${r}-${c}`} cell={cell} keyHeight={keyHeight} onInsert={onInsert} onBackspace={onBackspace} onCaret={onCaret} />)}
+              {row.map((cell, c) => (
+                <PadKey
+                  key={`${r}-${c}`}
+                  cell={cell}
+                  keyHeight={keyHeight}
+                  place={{ page, row: r, col: c }}
+                  handlers={handlers}
+                  onInsert={onInsert}
+                  onBackspace={onBackspace}
+                  onCaret={onCaret}
+                />
+              ))}
             </View>
           ))
         )}
       </View>
+      {choices}
     </View>
   );
-});
+}
 
 /** How much of the tab before the open one shows: past the row's fade. */
 const TAB_PEEK = Space.minTouch;

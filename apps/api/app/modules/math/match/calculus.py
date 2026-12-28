@@ -298,8 +298,56 @@ def _read_operator_subscript(text: str, cmd: str) -> tuple[str, str] | None:
     return rest[0], rest[1:].lstrip(" ")
 
 
+# ``x\\to {\\frac{\\pi }{2}}^{-}``: a whole subscript, its point and its side.
+_LIMIT_SUBSCRIPT = re.compile(r"\s*([A-Za-z])\s*(?:\\to(?![A-Za-z])|->|→)(.*)", re.DOTALL)
+_LIMIT_SIDE = re.compile(r"\^\s*(?:\{\s*([+-])\s*\}|([+-]))$")
+# A number the solver reads, in LaTeX: ``\\frac{\\pi}{2}``, ``2\\pi``, ``-\\sqrt{2}``.
+_CONSTANT_POINT = re.compile(
+    r"(?=.*[\d}ieπ]$)(?:e(?![A-Za-z])|[\d\s+\-*/.(){}π]|\\pi(?![A-Za-z])|\\[dt]?frac(?![A-Za-z])|\\sqrt(?![A-Za-z]))+"
+)
+
+
+def _closing_brace(text: str, at: int) -> int:
+    """Where the brace opened at ``at`` closes, or -1."""
+    depth = 0
+    for index in range(at, len(text)):
+        depth += (text[index] == "{") - (text[index] == "}")
+        if depth == 0:
+            return index
+    return -1
+
+
+def _parse_constant_point_limit(text: str) -> LimitHit | None:
+    """A limit at a point that is more than one number: its subscript is read to its own brace."""
+    opened = re.search(r"\\lim\s*_\s*\{", text)
+    end = _closing_brace(text, opened.end() - 1) if opened else -1
+    if opened is None or end == -1:
+        return None
+    subscript = _LIMIT_SUBSCRIPT.fullmatch(text[opened.end() : end])
+    if subscript is None:
+        return None
+    point = subscript[2].strip()
+    side = _LIMIT_SIDE.search(point)
+    if side is not None:
+        point = point[: side.start()].rstrip()
+    if point.startswith("{") and _closing_brace(point, 0) == len(point) - 1:
+        point = point[1:-1].strip()
+    number = _match_limit_point(point)
+    if (number and number[1] == len(point)) or _CONSTANT_POINT.fullmatch(point) is None:
+        return None  # a plain number, or a letter: the reader below
+    expr = text[end + 1 :].strip()
+    if not expr:
+        return None
+    sign = side[1] or side[2] if side is not None else ""
+    direction: Literal["+", "-", "+-"] = "+" if sign == "+" else "-" if sign == "-" else "+-"
+    return LimitHit(expr=expr, var=subscript[1], point=point, direction=direction)
+
+
 def _parse_latex_limit(text: str) -> LimitHit | None:
     """Parse ``\\lim_{x \\to 0} expr`` without optional-space regex pumps."""
+    constant = _parse_constant_point_limit(text)
+    if constant is not None:
+        return constant
     subscript = _read_operator_subscript(text, "\\lim")
     if subscript is None:
         return None
@@ -312,6 +360,9 @@ def _parse_latex_limit(text: str) -> LimitHit | None:
     if arrow is None:
         return None
     rest = rest[len(arrow) :].lstrip(" ")
+    if rest.startswith("{"):  # the keypad's ``{0}^{+}``: its point is a box of its own
+        point_box, _, after = rest[1:].partition("}")
+        rest = point_box.strip() + after
     point_hit = _match_limit_point(rest)
     if point_hit is not None:
         point, plen = point_hit
@@ -417,6 +468,48 @@ def _parse_prose_limit(text: str, lower: str) -> LimitHit | None:
     if tail.strip(" .?!"):
         return None
     return LimitHit(expr=before, var=var, point=point_hit[0], direction=direction)
+
+
+# "left- and right-hand", "from the left and the right", "above or below": both sides.
+_BOTH_SIDES = re.compile(
+    r"\b(?:left|right|below|above)(?:[-\s]?(?:hand(?:ed)?|sided?))?"
+    r"(?:-?\s+(?:and|or|&)\s+|,\s*|\s?/\s?)(?:(?:from|on)\s+)?(?:the\s+)?(?:left|right|below|above)\b",
+    re.IGNORECASE,
+)
+# "the left-hand limit", "as x approaches 0 from the left": a side and nothing else.
+_SIDE_IN_WORDS = re.compile(
+    r"\b(?P<hand>left|right)[-\s]?(?:hand(?:ed)?|sided?)\b(?!\s+sides?\b)|\b(?P<limit>left)\s+limits?\b"
+    r"|(?:\b(?:limits?|approach(?:es|ing)?|coming|pi|infinity|[a-z])|[\d$)}\u03c0\u221e])\s*,?\s*from\s+(?:the\s+)?"
+    r"(?P<came>left|right|below|above)\b",
+    re.IGNORECASE,
+)
+# "Did I get the right limit?", "the function from above", "one-sided": perhaps a side.
+_MAYBE_A_SIDE = re.compile(
+    r"\bright\s+limits?\b|\bfrom\s+(?:the\s+)?(?:left|right|below|above)\b|\bone[-\s]sided\b",
+    re.IGNORECASE,
+)
+
+
+_OTHER_SIDE = {
+    "-": re.compile(r"\b(?:right|above)\b", re.IGNORECASE),
+    "+": re.compile(r"\b(?:left|below)\b", re.IGNORECASE),
+}
+
+
+def limit_side_in_words(text: str) -> Literal["+", "-", "+-"] | None:
+    """The side a limit's words name ("the left-hand limit"), ``+-`` when they name none, and
+    ``None`` when they name both, leave it open ("one-sided") or may mean no side at all."""
+    if _BOTH_SIDES.search(text):
+        return None
+    sides: set[Literal["+", "-", "+-"]] = set()
+    for named in _SIDE_IN_WORDS.finditer(text):
+        word = (named["hand"] or named["limit"] or named["came"]).lower()
+        sides.add("-" if word in ("left", "below") else "+")
+    if not sides:
+        return None if _MAYBE_A_SIDE.search(text) else "+-"
+    side = sides.pop()
+    # The other side named too, however far off: "from the left, then from the right".
+    return None if sides or _OTHER_SIDE[side].search(text) else side
 
 
 def parse_limit(text: str) -> LimitHit | None:

@@ -1168,14 +1168,15 @@ describe("ChatComposer math keyboard", () => {
       expect(getByTestId("math-key-left")).toBeTruthy();
       expect(getByTestId("math-key-right")).toBeTruthy();
       expect(getByTestId("math-key-backspace")).toBeTruthy();
-      expect(queryByTestId("math-key-digit-7")).toBeNull();
+      const digits = tab === "trig" || tab === "calc";
+      expect(queryByTestId("math-key-digit-7") !== null).toBe(digits);
     }
     await fireEvent.press(getByTestId("math-keyboard-tab-trig"));
-    for (const id of ["arccot", "sech", "theta", "deg", "pi-over-2", "two-pi"]) {
+    for (const id of ["cot", "sec", "theta", "deg", "pi-over-4", "digit-7", "plus"]) {
       expect(getByTestId(`math-key-${id}`)).toBeTruthy();
     }
     await fireEvent.press(getByTestId("math-keyboard-tab-calc"));
-    for (const id of ["der", "oint", "binom", "perm", "e-const", "prime"]) {
+    for (const id of ["der", "int", "lim", "euler", "prime", "digit-7", "plus"]) {
       expect(getByTestId(`math-key-${id}`)).toBeTruthy();
     }
   });

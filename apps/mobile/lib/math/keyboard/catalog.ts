@@ -1,3 +1,4 @@
+import { endsOnValue, markedValueStart, poweredValueStart } from "@/lib/math/keyboard/lastValue";
 import { joinsCommandName } from "@/lib/math/commandName";
 import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
@@ -53,7 +54,10 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "frac", label: "□/□", insert: "\\frac{}{}", group: "basics" }),
   key({ id: "sqrt", label: "√", insert: "\\sqrt{}", group: "basics" }),
   key({ id: "nroot", label: "^{n}√", insert: "\\sqrt[]{}", cursorOffset: 6, group: "basics" }),
+  key({ id: "cbrt", label: "^{3}√", insert: "\\sqrt[3]{}", group: "basics" }),
   key({ id: "sq", label: "x^{2}", insert: "x^{2}", group: "basics" }),
+  key({ id: "cube", label: "x^{3}", insert: "x^{3}", group: "basics" }),
+  key({ id: "inverse", label: "x^{−1}", insert: "x^{-1}", group: "basics" }),
   key({ id: "sup", label: "x^{n}", insert: "x^{}", group: "basics" }),
   key({ id: "sub", label: "x_{n}", insert: "x_{}", group: "basics" }),
   key({ id: "abs", label: "|x|", insert: "||", group: "basics" }),
@@ -143,6 +147,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "oint", label: "∮", insert: "\\oint ", group: "calc" }),
   key({ id: "dx", label: "dx", insert: "\\,dx", group: "calc" }),
   key({ id: "dy", label: "dy", insert: "\\,dy", group: "calc" }),
+  key({ id: "dt", label: "dt", insert: "\\,dt", group: "calc" }),
   key({ id: "der", label: "d/dx", insert: "\\frac{d}{dx}", group: "calc" }),
   key({ id: "der2", label: "d^{2}/dx^{2}", insert: "\\frac{d^{2}}{dx^{2}}", group: "calc" }),
   key({ id: "ddv", label: "d/d□", insert: "\\frac{d}{d{}}", group: "calc" }),
@@ -150,6 +155,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "prime", label: "f′", insert: "^{\\prime}", cursorOffset: 0, group: "calc" }),
   key({ id: "partial", label: "∂", insert: "\\partial ", group: "calc" }),
   key({ id: "partial-x", label: "∂/∂x", insert: "\\frac{\\partial}{\\partial x}", group: "calc" }),
+  key({ id: "partial-y", label: "∂/∂y", insert: "\\frac{\\partial}{\\partial y}", group: "calc" }),
   key({ id: "nabla", label: "∇", insert: "\\nabla ", group: "calc" }),
   key({ id: "vec", label: "vec", insert: "\\vec{}", group: "calc" }),
   key({ id: "cdot", label: "·", insert: "\\cdot ", group: "calc" }),
@@ -157,6 +163,8 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "sum", label: "∑", insert: "\\sum_{}^{}", group: "calc" }),
   key({ id: "prod", label: "∏", insert: "\\prod_{}^{}", group: "calc" }),
   key({ id: "lim", label: "lim", insert: "\\lim_{}", group: "calc" }),
+  key({ id: "lim-right", label: "lim^{+}", insert: "\\lim_{x\\to {}^{+}}", group: "calc" }),
+  key({ id: "lim-left", label: "lim^{−}", insert: "\\lim_{x\\to {}^{-}}", group: "calc" }),
   key({ id: "to", label: "→", insert: "\\to ", group: "calc" }),
   key({ id: "binom", label: "nCr", insert: "\\binom{}{}", group: "calc" }),
   key({ id: "perm", label: "nPr", insert: "P()", group: "calc" }),
@@ -212,7 +220,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "Omega", label: "Ω", insert: "\\Omega ", group: "greek" }),
 ];
 
-/** Digits, the decimal point, the comma and the variables x, y, z. */
+/** Digits, the decimal point, the comma and the letters. */
 export const MATH_PAD_KEYS: readonly MathKeyboardSymbol[] = [
   key({ id: "digit-1", label: "1", insert: "1", group: "pad" }),
   key({ id: "digit-2", label: "2", insert: "2", group: "pad" }),
@@ -229,6 +237,11 @@ export const MATH_PAD_KEYS: readonly MathKeyboardSymbol[] = [
   key({ id: "var-x", label: "x", insert: "x", group: "pad" }),
   key({ id: "var-y", label: "y", insert: "y", group: "pad" }),
   key({ id: "var-z", label: "z", insert: "z", group: "pad" }),
+  key({ id: "var-a", label: "a", insert: "a", group: "pad" }),
+  key({ id: "var-b", label: "b", insert: "b", group: "pad" }),
+  key({ id: "var-c", label: "c", insert: "c", group: "pad" }),
+  key({ id: "var-n", label: "n", insert: "n", group: "pad" }),
+  key({ id: "var-t", label: "t", insert: "t", group: "pad" }),
 ];
 
 /** Descriptive VoiceOver labels for math keyboard symbols (KB-005). */
@@ -236,6 +249,9 @@ export const SYMBOL_A11Y: Record<string, string> = {
   frac: "Fraction",
   sqrt: "Square root",
   nroot: "Nth root",
+  cbrt: "Cube root",
+  cube: "Cube",
+  inverse: "To the power of minus one",
   sup: "Superscript",
   sq: "Square",
   sub: "Subscript",
@@ -314,6 +330,10 @@ export const SYMBOL_A11Y: Record<string, string> = {
   ddv: "Derivative with respect to",
   "partial-x": "Partial with respect to x",
   dy: "Differential dy",
+  dt: "Differential dt",
+  "partial-y": "Partial with respect to y",
+  "lim-right": "Limit from the right",
+  "lim-left": "Limit from the left",
   ddt: "Derivative with respect to t",
   prime: "Prime",
   alpha: "Alpha",
@@ -349,6 +369,11 @@ export const SYMBOL_A11Y: Record<string, string> = {
   "var-x": "Variable x",
   "var-y": "Variable y",
   "var-z": "Variable z",
+  "var-a": "Variable a",
+  "var-b": "Variable b",
+  "var-c": "Variable c",
+  "var-n": "Variable n",
+  "var-t": "Variable t",
   equiv: "Identical to",
   ratio: "Ratio",
   floor: "Floor",
@@ -402,12 +427,6 @@ export function symbolA11yLabel(spec: MathKeyboardSymbol): string {
   return SYMBOL_A11Y[spec.id] ?? spec.label;
 }
 
-function lastNonSpaceChar(text: string, pos: number): string {
-  let k = Math.min(Math.max(pos, 0), text.length) - 1;
-  while (k >= 0 && /\s/.test(text[k]!)) k -= 1;
-  return text[k] ?? "";
-}
-
 /**
  * n!: attach `!` to an existing base. Alone, insert the label `n!` and select
  * the n so the next digit replaces it (`5!`). A `{…}` slot is painted as `{}`.
@@ -416,20 +435,33 @@ function factAttachInsert(
   text: string,
   start: number,
 ): { insert: string; cursorOffset: number; select?: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: "!", cursorOffset: 1 };
   }
   return { insert: "n!", cursorOffset: 0, select: 1 };
 }
 
-/** x²: attach `^{2}` to an existing base, otherwise insert `x^{2}`. */
-function squareAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
-    return { insert: "^{2}", cursorOffset: 4 };
-  }
-  return { insert: "x^{2}", cursorOffset: 5 };
+/** x², x³, x⁻¹: attach the power to an existing base, otherwise insert it on `x`. */
+const POWER_KEYS: Readonly<Record<string, string>> = { sq: "^{2}", cube: "^{3}", inverse: "^{-1}" };
+
+/** Where the value this key marks starts, when the mark goes on it only in brackets. */
+function valueToBracket(text: string, start: number, id: string): number | null {
+  if (id === "percent" || id === "deg" || id === "rad") return poweredValueStart(text, start);
+  return id === "sup" || id === "fact" || POWER_KEYS[id] ? markedValueStart(text, start) : null;
+}
+
+/** `\partial^{2}`, `\nabla^{2}`: a power of the sign itself. `\iint_{D}`, `\oint_{C}`: its region. */
+const POWERED_SIGN = /\\(?:partial|nabla)\s*$/;
+const REGION_SIGN = /\\(?:i*int|oint|partial|nabla)\s*$/;
+
+function takesMark(text: string, start: number, mark: "^" | "_"): boolean {
+  const sign = mark === "^" ? POWERED_SIGN : REGION_SIGN;
+  return sign.test(text.slice(0, start)) || endsOnValue(text, start);
+}
+
+function powerAttachInsert(text: string, start: number, power: string): { insert: string; cursorOffset: number } {
+  const insert = takesMark(text, start, "^") ? power : `x${power}`;
+  return { insert, cursorOffset: insert.length };
 }
 
 /** xⁿ / xₙ: attach the script to an existing base, otherwise insert `x`. */
@@ -438,8 +470,7 @@ function scriptAttachInsert(
   start: number,
   mark: "^" | "_",
 ): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (takesMark(text, start, mark)) {
     return { insert: `${mark}{}`, cursorOffset: 2 };
   }
   return { insert: `x${mark}{}`, cursorOffset: 3 };
@@ -453,8 +484,7 @@ const DEG_CIRC = "^{\\circ}";
  * would paint as literal braces.
  */
 function degAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: DEG_CIRC, cursorOffset: DEG_CIRC.length };
   }
   return { insert: DEG_CIRC, cursorOffset: 0 };
@@ -465,19 +495,26 @@ function resolveInsert(
   start: number,
   spec: MathKeyboardSymbol,
 ): { insert: string; cursorOffset: number; select?: number } {
-  if (spec.id === "sq") return squareAttachInsert(text, start);
+  const power = POWER_KEYS[spec.id];
+  if (power) return powerAttachInsert(text, start, power);
   if (spec.id === "sup") return scriptAttachInsert(text, start, "^");
   if (spec.id === "sub") return scriptAttachInsert(text, start, "_");
   if (spec.id === "fact") return factAttachInsert(text, start);
   if (spec.id === "deg") return degAttachInsert(text, start);
   if (spec.id === "prime") return primeAttachInsert(text, start);
-  return spec;
+  return timesAfterDigit(text, start, spec);
+}
+
+/** 10ⁿ after `6.02` is `6.02\times 10^{}`, and 2π after `3` is `3\times 2\pi`: never `6.0210^{}`. */
+function timesAfterDigit(text: string, start: number, spec: MathKeyboardSymbol): { insert: string; cursorOffset: number } {
+  if (spec.group === "pad" || !/^\d/.test(spec.insert) || !/[\d.]$/.test(text.slice(0, start))) return spec;
+  const times = "\\times ";
+  return { insert: times + spec.insert, cursorOffset: times.length + spec.cursorOffset };
 }
 
 /** f′: attach `'` to an existing base. Alone, leave the caret in front of the prime. */
 function primeAttachInsert(text: string, start: number): { insert: string; cursorOffset: number } {
-  const prev = lastNonSpaceChar(text, start);
-  if (/[0-9a-zA-Z.)\]}|]/.test(prev)) {
+  if (endsOnValue(text, start)) {
     return { insert: "'", cursorOffset: 1 };
   }
   return { insert: "^{\\prime}", cursorOffset: 0 };
@@ -542,6 +579,13 @@ export function spliceMathInsert(
     const next = text.slice(0, from) + snippet + text.slice(to);
     const caret = from + cursorOffset;
     return { text: next, selection: { start: caret, end: caret } };
+  }
+  // Only in maths: words outside it ("Hello!", "80%") are no value.
+  const marked = isCursorInsideInlineMath(text, start) ? valueToBracket(text, start, spec.id) : null;
+  if (marked !== null) {
+    const value = text.slice(marked, start).trimEnd();
+    const grouped = `${text.slice(0, marked)}(${value})`;
+    return spliceMathInsert(grouped + text.slice(end), { start: grouped.length, end: grouped.length }, spec);
   }
   const resolved = resolveInsert(text, start, spec);
   const wrap = !isCursorInsideInlineMath(text, start) && !looksLikeUnitConvertDraft(text);

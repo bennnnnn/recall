@@ -8,7 +8,8 @@
 import { act, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
-import { openDrawer, isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
+import { isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
+import { keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 
 type Handlers = {
@@ -68,6 +69,22 @@ it("keeps a claimed edge swipe active when the next move sees the drawer it just
   handlers.onTouchesMove(move(60), manager);
 
   expect(manager.fail).not.toHaveBeenCalled();
+});
+
+// Review of #3276: holding a left-edge maths key and sliding to a choice opened the drawer.
+it("leaves the slide of a held key to the key, and only that touch", async () => {
+  await render(<DrawerShell>{null}</DrawerShell>);
+  const handlers = captured.gesture!.handlers;
+  const manager = { activate: jest.fn(), fail: jest.fn() };
+  handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+  keepTouchFromDrawer();
+  handlers.onTouchesMove(move(40), manager);
+  expect(manager.activate).not.toHaveBeenCalled();
+  expect(manager.fail).toHaveBeenCalledTimes(1);
+  // The next swipe opens it, however long it took to start.
+  handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+  handlers.onTouchesMove(move(40), manager);
+  expect(manager.activate).toHaveBeenCalledTimes(1);
 });
 
 it("still lets a tap or a vertical scroll go to what is under it", async () => {

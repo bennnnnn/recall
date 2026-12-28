@@ -13,7 +13,7 @@
 
 import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
 
-type TokenKind = "command" | "open" | "close" | "atom";
+type TokenKind = "command" | "open" | "close" | "atom" | "side";
 
 const COMMAND_ARGUMENT = String.raw`\\[A-Za-z]+(?![A-Za-z{]) ?`;
 /**
@@ -28,6 +28,8 @@ export const UNBRACED_SYMBOL_SOURCE = [
   String.raw`\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`,
 ].join("|");
 const UNBRACED_SYMBOL = new RegExp(UNBRACED_SYMBOL_SOURCE, "y");
+/** A one-sided limit's `^{+}`, after the number it approaches: a mark the caret passes with its box. */
+const SIDE = /\^\{[+-]\}(?=\})/y;
 type Token = { start: number; end: number; kind: TokenKind; text: string };
 
 /** Just after the `}` that closes the `{` at `open`, or -1. */
@@ -51,6 +53,11 @@ function tokenize(text: string, from: number, to: number): Token[] {
   while (i < to) {
     const ch = text[i]!;
     const next = text[i + 1];
+    SIDE.lastIndex = i;
+    if (SIDE.test(text) && SIDE.lastIndex <= to) {
+      push(SIDE.lastIndex, "side");
+      continue;
+    }
     UNBRACED_SYMBOL.lastIndex = i;
     if (UNBRACED_SYMBOL.test(text) && UNBRACED_SYMBOL.lastIndex <= to) {
       push(UNBRACED_SYMBOL.lastIndex, "atom");
@@ -106,6 +113,7 @@ function tokenize(text: string, from: number, to: number): Token[] {
  * A symbol keeps its trailing space (`\pi `), so `π|(x)` stays a stop.
  */
 function hiddenGap(left: Token, right: Token): boolean {
+  if (left.kind === "side" || right.kind === "side") return true;
   if (right.kind !== "open") return false;
   if (left.kind === "command") return right.text !== "(" || !left.text.endsWith(" ");
   return left.kind === "close" && (left.text === "}" || left.text === "]");

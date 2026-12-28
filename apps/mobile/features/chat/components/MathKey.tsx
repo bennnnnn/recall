@@ -1,5 +1,8 @@
 import { memo, useMemo } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
+import {
+  Platform, Pressable, StyleSheet, Text, View,
+  type AccessibilityActionEvent, type GestureResponderEvent, type TextStyle,
+} from "react-native";
 
 import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
 import { AMS_ONLY_CHARS, BLACKBOARD_LATIN, MATH_NOT_GLYPH } from "@/lib/math/glyphs";
@@ -96,10 +99,10 @@ export function keyLabelSize(segments: Segment[]): number {
   return 14;
 }
 
-/** x, y, z are variables, set in math italic; e and i are constants and stay upright. */
-const VARIABLE_LABEL = /^[xyz]$/;
+/** Letters for unknowns are set in math italic; e and i are constants and stay upright. */
+const VARIABLE_LABEL = /^[abcntxyz]$/;
 
-function KeyLabel({ label, color }: { label: string; color: string }) {
+export function KeyLabel({ label, color }: { label: string; color: string }) {
   const segments = useMemo(() => keyLabelSegments(label), [label]);
   const size = keyLabelSize(segments);
   const variable = VARIABLE_LABEL.test(label);
@@ -173,7 +176,21 @@ type Props = {
   accent?: boolean;
   /** Greyed as the composer's held Send. */
   disabled?: boolean;
+  hold?: KeyHold;
 };
+
+/** What a key that holds more needs: a dot marks it, and a screen reader lists the choices. */
+export type KeyHold = {
+  onHold: () => void;
+  onSlide: (event: GestureResponderEvent) => void;
+  onRelease: () => void;
+  onCancel: () => void;
+  choices: readonly { name: string; label: string }[];
+  onChoice: (name: string) => void;
+};
+
+/** How long a key is held before its choices open: the system's own long press, so a slow tap still types the key. */
+const HOLD_MS = 500;
 
 /** One key for every page of the math pad, the converter included. */
 export const MathKey = memo(function MathKey({
@@ -186,6 +203,7 @@ export const MathKey = memo(function MathKey({
   span = 1,
   accent = false,
   disabled = false,
+  hold,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -206,7 +224,17 @@ export const MathKey = memo(function MathKey({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       testID={testID}
+      {...(hold && {
+        onLongPress: hold.onHold,
+        delayLongPress: HOLD_MS,
+        onTouchMove: hold.onSlide,
+        onTouchEnd: hold.onRelease,
+        onTouchCancel: hold.onCancel,
+        accessibilityActions: [...hold.choices],
+        onAccessibilityAction: (event: AccessibilityActionEvent) => hold.onChoice(event.nativeEvent.actionName),
+      })}
     >
+      {hold ? <View style={s.more} testID={`${testID}-more`} /> : null}
       {icon ? (
         <Icon name={icon} size={IconSize.sm} color={ink} testID={`${testID}-icon`} />
       ) : label ? (
@@ -215,6 +243,9 @@ export const MathKey = memo(function MathKey({
     </Pressable>
   );
 });
+
+/** The corner dot of a key that holds more. */
+const MORE_DOT = Space.xxs;
 
 const styles = StyleSheet.create({
   labelRow: {
@@ -246,6 +277,15 @@ const makeStyles = (theme: Theme) =>
     },
     pressed: { backgroundColor: theme.control },
     accent: { backgroundColor: theme.primary, borderColor: theme.primary },
+    more: {
+      position: "absolute",
+      top: MORE_DOT,
+      right: MORE_DOT,
+      width: MORE_DOT,
+      height: MORE_DOT,
+      borderRadius: MORE_DOT / 2,
+      backgroundColor: theme.textTertiary,
+    },
     accentPressed: { opacity: 0.8 },
     disabled: { backgroundColor: theme.border, borderColor: theme.border },
   });
