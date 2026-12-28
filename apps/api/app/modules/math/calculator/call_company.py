@@ -59,7 +59,7 @@ _PAIRED = re.compile(
     r"|\bpearson(?:'s)?(?:\s+r)?\b",
     re.IGNORECASE,
 )
-_BRACKETED_LIST = re.compile(r"\[[\d\s.,;+\-]*+\]")
+_BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -68,12 +68,11 @@ _GROUPED = re.compile(rf"[({{\[]\s*({_HOLE})\s*[)}}\]](?!\s*!)")
 _ONLY_CALLS = re.compile(rf"\s*(?:[A-Za-z]\w*\s*=\s*)?{_HOLE}(?:\s*,\s*{_HOLE})*\s*[=?.,:]*\s*")
 
 _UNIT = (
-    r"(?:square|cubic)\s+(?:units?|feet|foot|inch(?:es)?|yards?|miles?"
+    r"(?:square|cubic)\s+(?:units?|feet|foot(?:ages?)?|inch(?:es)?|yards?|miles?"
     r"|(?:centi|milli|kilo)?met(?:re|er)s?|[ckm]?m)\b"
 )
 # A word of arithmetic, whatever it is said of: one outside the call, or in its data ("the squares
-# of 2, 4"), may change the answer, so the reader leaves the message to the model. "The mean of
-# the square footages" goes with them.
+# of 2, 4"), may change the answer, so the reader leaves the message to the model.
 _OPERATION = re.compile(
     rf"\b(?!{_UNIT})(?:plus|minus|twice|thrice|half|halve[ds]?|halving|(?:doubl|tripl|quadrupl|trebl|squar|cub)(?:es?|ed|ing)"
     r"|multipl(?:y|ied|ying)|divid(?:e[ds]?|ing)|(?:increas|decreas|reduc|scal|rais)(?:es?|ed|ing)"
