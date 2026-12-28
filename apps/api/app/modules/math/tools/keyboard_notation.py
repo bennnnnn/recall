@@ -162,12 +162,17 @@ def stacked_in_a_line(text: str) -> str:
     return _STACKED_RE.sub(_in_a_line, text) if r"\begin" in text else text
 
 
+_GRAPH_ASK = re.compile(r"\b(?:graph|plot|sketch|draw)\b", re.IGNORECASE)
+
+
 def _in_a_line(match: re.Match[str]) -> str:
     """The keypad's equations to solve together, one to a row, as ``$x+y=5$, $x-y=1$``. Rows
     that are not all equations stay as they are: a function in pieces is no system."""
     rows = [row.strip() for row in match[1].split(r"\\")]
     if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
         return match[0]
+    if _GRAPH_ASK.search(match.string):  # two curves on one graph: "graph y = 2x + 1 and y = 4 - x"
+        return " and ".join(f"${_boxed(row)}$" for row in rows)
     # "find x and y" or "(2)" just before them ran into the first row: ``y x+y = 5``.
     before = match.string[: match.start()].rstrip()
     return (": " if before and before[-1] not in ":,;" else "") + ", ".join(

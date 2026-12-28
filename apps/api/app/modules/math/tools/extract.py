@@ -282,10 +282,12 @@ def _stacked_row_lost(text: str, intent: MathIntent) -> bool:
     """Equations stacked on the keypad and not read row for row: ``x+1=2`` over ``2x=6`` was
     answered x = 1, a row left empty dropped the rest, and two systems were solved as one."""
     stacked = text.partition(r"\begin{cases}")[2].partition(r"\end{cases}")[0]
-    if not stacked or "&" in stacked or intent.kind == "graph":  # ``&``: a function in pieces
+    if not stacked or "&" in stacked:  # with a ``&``, a function in pieces
         return False
     rows = text.count(r"\\") + 1
     read = len(intent.system_equations or ()) if intent.kind == "system" else 0
+    if intent.kind == "graph_pair" and "=" not in f"{intent.expr}{intent.expr2}":
+        read = 2  # each a curve of x; ``x+y=5`` is not one
     return text.count(r"\begin{cases}") > 1 or read != rows
 
 

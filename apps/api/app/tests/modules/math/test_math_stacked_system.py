@@ -75,6 +75,12 @@ def test_a_family_of_solutions_that_a_row_divides_by_is_refused():
 
 
 def test_stacked_curves_are_graphed_when_a_graph_is_asked():
-    text = "graph " + _stacked("{y=2x+1}", "{y=-x+4}")
-    intent = extract_math_intent(text)
-    assert intent is not None and intent.kind == "graph"
+    intent = extract_math_intent("graph " + _stacked("{y=2x+1}", "{y=-x+4}"))
+    assert intent is not None and intent.kind == "graph_pair"
+    assert (intent.expr, intent.expr2) == ("2x+1", "-x+4")
+
+
+def test_curves_no_graph_reads_whole_are_left_to_the_model():
+    for rows in (("{y=x}", "{y=2x}", "{y=3x}"), ("{x+y=5}", "{x-y=1}")):
+        intent = extract_math_intent("graph " + _stacked(*rows))
+        assert intent is None or intent.kind not in {"graph", "graph_pair", "system"}
