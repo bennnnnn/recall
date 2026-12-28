@@ -42,7 +42,7 @@ object, e.g. {"request": "Recommend the best country for me.", "questions": [{"i
  "🌿 Quality of life", "🛡️ Safety"]}], "closing": "Compare the strongest options with practical \
 pros and cons.", "submit": "Find my best country"}. 1 to 3 questions, 2 to 8 short options each,\
  one pick per question, the likeliest first, led by a fitting emoji when it helps, whatever the \
-emoji rule; no Other or Skip. Tapping sends "request" (their ask as one first-person sentence), \
+emoji rule unless they asked for none; no Other or Skip. Tapping sends "request" (their ask as one first-person sentence), \
 each "label" (2 to 4 words) with its pick, then "closing" (what the answer should cover) as \
 their next message; "submit" is the button, 2 to 4 words. A question with no fixed choices (an \
 email's purpose, their own numbers) is one short prose question instead."""
@@ -56,7 +56,7 @@ CLARIFY_PICKS_HINT = (
     "one or two sentences: the best fit for them and why, tied to their picks and to what "
     "memory says about them when it fits. Then the complete answer the message asks for, "
     "strongest options first; a flag or fitting emoji may lead each option, an exception to "
-    "the emoji rule. Ask nothing more: no card, no questions, no 'tell me more'. Where "
+    "the emoji rule unless they asked for none. Ask nothing more: no card, no questions, no 'tell me more'. Where "
     "something is still unknown, assume a sensible default and say it in one short line. "
     "Do not list their picks back."
 )

@@ -324,8 +324,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
 _RULES = 313
-_RULE_GRAMS = 22_408
-_RULE_GRAMS_SHA = "b3701a36c59e6f8a"
+_RULE_GRAMS = 22_416
+_RULE_GRAMS_SHA = "003378b08c8d0cb0"
 
 
 def _rules() -> list[str]:
