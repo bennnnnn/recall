@@ -206,7 +206,7 @@ def test_a_title_after_a_blank_line_loses_its_mark() -> None:
         ("```\nCourse: 101\nSubject: maths\n```", None),
         ("```\nsubject = 1\n```", None),
         ("```yaml\nSubject: maths\n```", None),
-        ("```\nSubject: cut off", None),
+        ("```\nSubject: Hi\n\nHello", "```email\nSubject: Hi\n\nHello"),
     ],
 )
 def test_an_email_fenced_without_its_label_gets_its_card(text, carded):

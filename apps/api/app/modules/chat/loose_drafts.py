@@ -168,11 +168,12 @@ _EMAIL_HEADERS = re.compile(
 
 def emails_in_their_card(text: str) -> str:
     """``text`` with an email the model fenced without its label in the email card: 3 of 13
-    came as a plain box, with no Copy as an email or To line (2026-12-28)."""
+    came as a plain box, with no Copy as an email or To line (2026-12-28). One left open is
+    closed after this pass (``close_fences``)."""
     out: list[str] = []
     done = 0
     for fence in iter_fences(text):
-        if fence.lang or not fence.closed or not _EMAIL_HEADERS.match(text, fence.body_start):
+        if fence.lang or not _EMAIL_HEADERS.match(text, fence.body_start):
             continue
         opened = text[done : fence.body_start].rstrip()
         out += (opened, "email\n")
