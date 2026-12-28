@@ -168,7 +168,8 @@ function deleteTokenAfter(
 
 /**
  * Backspace at `pos` in a template: the token before the caret in its box (or the
- * box's first token), else the last token of an earlier box; an empty template goes whole.
+ * box's first token), else the last token of an earlier box; an empty template goes whole,
+ * and one with only later boxes filled keeps them: the caret steps out in front of it.
  */
 function templateBackspace(
   text: string,
@@ -198,6 +199,9 @@ function templateBackspace(
       const deleted = deleteTokenBefore(text, prev.close, prev.open + 1);
       if (deleted) return deleted;
     }
+  }
+  if (slots.some((s) => text.slice(s.open + 1, s.close).trim())) {
+    return { text, selection: { start: node.start, end: node.start } };
   }
   return deleteRange(text, node.start, node.end);
 }

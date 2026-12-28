@@ -39,6 +39,11 @@ describe("equations stacked in rows", () => {
     expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
   });
 
+  it("keeps the rows under an empty first one", () => {
+    const { text, caret } = at(rows("▮", "x-y=1"));
+    expect(spliceMathBackspace(text, { start: caret, end: caret })).toEqual({ text, selection: { start: 1, end: 1 } });
+  });
+
   it.each([
     [rows("x+y=5", "x-y=1"), false],
     [rows("x+y=5", ""), true],

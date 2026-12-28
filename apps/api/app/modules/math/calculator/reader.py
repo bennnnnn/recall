@@ -63,12 +63,18 @@ class Reading(NamedTuple):
     value: Any
     # Shown with + C.
     antiderivative: bool
-    # A letter stands for an unknown, whether or not it is left in the value (``x - x``).
-    has_unknown: bool
+    # The letters that stand for an unknown, left in the value or not (``x - x``).
+    unknowns: frozenset[str]
     # ``sin(30)`` was read as 30°.
     bare_degrees: bool
     # Where each ∫, ∑, ∏, lim and d/dx starts and ends among the symbols, its body included.
     operators: tuple[tuple[int, int], ...]
+    # What SymPy may have cancelled: the x of ``x/x`` is still not 0.
+    needs: tuple[Needed, ...]
+
+    @property
+    def has_unknown(self) -> bool:
+        return bool(self.unknowns)
 
 
 def read_expression(latex: str) -> Reading:
@@ -87,7 +93,7 @@ class _Reader:
         self.antiderivatives = 0
         self.operators: list[tuple[int, int]] = []
         self.needs: list[Needed] = []
-        self.has_unknown = False
+        self.unknowns: set[str] = set()
         self.bare_degrees = False
         self.last_fraction = (-1, -1)  # where it starts and ends
 
@@ -101,9 +107,10 @@ class _Reader:
         return Reading(
             value,
             bool(self.antiderivatives),
-            self.has_unknown,
+            frozenset(self.unknowns),
             self.bare_degrees,
             tuple(self.operators),
+            tuple(self.needs),
         )
 
     # Tokens.
@@ -500,7 +507,7 @@ class _Reader:
             return self.bound[name]
         if name == "e":
             return sp.E
-        self.has_unknown = True
+        self.unknowns.add(name)
         return sp.Symbol(name, real=True)
 
     # ∫ ∑ ∏ lim and d/dx.
@@ -645,6 +652,7 @@ class _Reader:
         if (low is None) != (high is None):
             raise Unreadable("half a bound")
         start, inside, needed = self.at, self.antiderivatives, len(self.needs)
+        unknowns = set(self.unknowns)
         body, name = self.integrand()
         var = sp.Symbol(name, real=True)
         outer = self.bound.get(name)
@@ -657,6 +665,8 @@ class _Reader:
                 body, name = self.integrand()
             finally:
                 self.bound[name] = outer
+        # ``∫₀¹ x dx`` has no unknown: its x is its own.
+        self.unknowns -= {name} - unknowns
         if low is None:
             self.antiderivatives += 1
             return indefinite(body, var)

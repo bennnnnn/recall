@@ -10,7 +10,7 @@ import sympy as sp
 
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.calculator.statement import split_sides
-from app.modules.math.calculator.symbols import as_keyed, symbols_of
+from app.modules.math.calculator.symbols import as_keyed
 from app.modules.math.calculator.worked_out import CalculatorAnswer, solution_tex
 from app.services.solving import SolveServiceError
 
@@ -35,10 +35,11 @@ def system(draft: str) -> CalculatorAnswer | None:
     rows = [_unboxed(as_keyed(row).strip()) for row in _ROW_END.split(found[1])]
     if not 2 <= len(rows) <= _MAX_ROWS:
         return None
-    differences = [_difference(row) for row in rows]
+    equations = [_equation(row) for row in rows]
+    differences = [difference for difference, _ in equations]
     unknowns = sorted(set().union(*(d.free_symbols for d in differences)), key=str)
-    written = {s for row in rows for s in symbols_of(row) if len(s) == 1 and s.isalpha()}
-    if not written - {"e", "i"} <= {str(unknown) for unknown in unknowns}:
+    written = frozenset().union(*(letters for _, letters in equations))
+    if not written <= {str(unknown) for unknown in unknowns}:
         return None  # a letter that cancels out (``x - x + y = 2``) can still be anything
     if not unknowns or len(unknowns) > len(rows):
         return None  # letters left over are no unknowns to give a value
@@ -55,17 +56,20 @@ def _unboxed(row: str) -> str:
     return boxed[1].strip() if boxed else row
 
 
-def _difference(row: str) -> Any:
+def _equation(row: str) -> tuple[Any, frozenset[str]]:
+    """Left side less right side, and the letters the row is written in."""
     sides, signs = split_sides(row)
     if signs != ["="]:
         raise SolveServiceError("a row of a system is one equation")
     left, right = (read_expression(side) for side in sides)
     if any(side.antiderivative or side.bare_degrees for side in (left, right)):
         raise SolveServiceError("no equation to solve with another")
+    if any(needed.value.free_symbols for side in (left, right) for needed in side.needs):
+        raise SolveServiceError("a letter that divides")  # ``x/x`` is no 1 at 0
     difference = sp.expand(left.value - right.value)
     if not difference.is_polynomial(*difference.free_symbols):
         raise SolveServiceError("not a polynomial equation")
-    return difference
+    return difference, left.unknowns | right.unknowns
 
 
 def _lines(differences: list[Any], unknowns: list[Any], *, decimals: bool) -> CalculatorAnswer:
