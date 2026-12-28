@@ -310,6 +310,11 @@ export function tapAdvancesToNextSlot(text: string, caret: number, specId: strin
   return tapAdvancesPair(text, caret, find);
 }
 
+/** `−` alone in a box: the π after it fills the box, as π alone does. */
+function holdsOnlyASign(text: string, group: LatexGroup): boolean {
+  return /^\s*[-+−]\s*$/.test(text.slice(group.open + 1, group.close));
+}
+
 function autoAdvancePair(
   before: string,
   beforeCaret: number,
@@ -318,7 +323,7 @@ function autoAdvancePair(
   findPairs: (text: string) => SlotPair[],
 ): number | null {
   const beforePair = pairAtCaret(before, beforeCaret, findPairs);
-  if (!beforePair || !slotEmpty(beforePair.first)) return null;
+  if (!beforePair || !(slotEmpty(beforePair.first) || holdsOnlyASign(before, beforePair.first))) return null;
   const afterPair = pairAtCaret(after, afterCaret, findPairs);
   // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
   if (afterPair && afterCaret < afterPair.first.close) return null;

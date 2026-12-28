@@ -115,6 +115,9 @@ def test_a_stated_real_domain_keeps_no_non_real_root(
         ("solve x^2 + 1 = 0, no imaginary roots please", True),
         ("Find all solutions of x^2+1=0 without complex numbers", True),
         ("if x^2 + 1 = 0 has no real solution, give the complex ones", False),
+        ("Find all solutions of x^4 = 16. Do not ignore complex roots.", False),
+        ("solve x^4 = 16 and don't leave out the complex roots", False),
+        ("solve x^4 = 16, don't forget the imaginary roots", False),
         # Look-alikes: no real domain stated.
         ("solve x^2 + 1 = 0", False),
         ("find the non-real roots of x^2 + 1 = 0", False),

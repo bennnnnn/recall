@@ -32,6 +32,7 @@ function press(keys: string): string {
 it.each([
   // A sign starts a box, and only a whole value moves on from it.
   ["frac minus 3 frac 4", "$\\frac{-3}{4‸}$"],
+  ["frac minus pi 4", "$\\frac{-\\pi }{4‸}$"],
   ["frac pi 4", "$\\frac{\\pi }{4‸}$"],
   ["frac 3 frac 4", "$\\frac{3}{4‸}$"],
   ["frac 5 fact frac 3", "$\\frac{5!}{3‸}$"],

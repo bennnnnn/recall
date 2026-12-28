@@ -102,12 +102,22 @@ _COMPLEX_LEFT_OUT = re.compile(
     r"|(?<!not )\bonly\s+(?:the\s+)?real\b|\breal\s+(?:\w+\s+)?only\b",
     re.IGNORECASE,
 )
+# "Do not ignore complex roots" asks for them.
+_KEPT_IN = re.compile(
+    r"(?:\b(?:not|never)|n['\u2019]t)\s+(?:exclud|ignor|omit|skip|avoid|discard|reject|forget"
+    r"|neglect|leav|miss)\w*",
+    re.IGNORECASE,
+)
 _ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
+
+
+def _leaves_complex_out(text: str) -> bool:
+    return _COMPLEX_LEFT_OUT.search(_KEPT_IN.sub("", text)) is not None
 
 
 def names_complex_numbers(text: str) -> bool:
     """ "complex solutions", "in \\mathbb{C}": the answers need not be real."""
-    return bool(_EXPLICIT_COMPLEX_ROOT_CUE.search(text) and not _COMPLEX_LEFT_OUT.search(text))
+    return bool(_EXPLICIT_COMPLEX_ROOT_CUE.search(text) and not _leaves_complex_out(text))
 
 
 def wants_complex_roots(text: str) -> bool:
@@ -117,7 +127,7 @@ def wants_complex_roots(text: str) -> bool:
         or (
             _ALL_ROOTS_CUE.search(text)
             and not _REAL_DOMAIN_CUE.search(text)
-            and not _COMPLEX_LEFT_OUT.search(text)
+            and not _leaves_complex_out(text)
         )
     )
 
@@ -143,7 +153,7 @@ def wants_real_roots(text: str) -> bool:
     A question that also asks for complex roots keeps them; one that names them to leave
     them out has only the real ones.
     """
-    if _COMPLEX_LEFT_OUT.search(text):
+    if _leaves_complex_out(text):
         return True
     return _REAL_DOMAIN_CUE.search(text) is not None and not names_complex_numbers(text)
 
