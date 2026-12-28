@@ -75,6 +75,26 @@ def test_the_card_rule_stays_where_a_card_may_ask() -> None:
     assert CLARIFY_CARD_HINT in _hints("what is the best country", ordinary=True)
 
 
+def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> None:
+    """Multiple choice outside maths, physics and chemistry is everyday chat to the read."""
+    from app.modules.chat.message_notes import message_notes
+    from app.modules.chat.prompt_constants.school_question import (
+        FACTUAL_QUESTION_NOTE,
+        school_question_hint,
+    )
+
+    user = SimpleNamespace(emoji_use=None, custom_instructions=None)
+    choice = (
+        "Which of the following is the capital of France? (a) London (b) Paris (c) Rome (d) Madrid"
+    )
+    note = school_question_hint(choice)
+    assert note is not None and "the one correct option" in note
+    notes = message_notes(choice, [], user, ordinary=True)
+    assert note in notes and EVERYDAY_LAYOUT in notes
+    plain = message_notes("What is the capital of France?", [], user, ordinary=True)
+    assert FACTUAL_QUESTION_NOTE not in plain
+
+
 def _shapeless(text: str) -> bool:
     return asks_no_shape(
         text,

@@ -25,7 +25,7 @@ from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.list_reference import list_reference_hint
 from app.modules.chat.prompt_constants.play import PLAY_HINT
 from app.modules.chat.prompt_constants.reply_missed import reply_how_hint, reply_missed_hint
-from app.modules.chat.prompt_constants.school_question import question_hint
+from app.modules.chat.prompt_constants.school_question import question_hint, school_question_hint
 from app.modules.chat.prompt_constants.shared_numbers import shared_numbers_hint
 from app.modules.chat.prompt_constants.worked_values import worked_values_hint
 from app.modules.chat.reply_language import reply_language_hint
@@ -73,7 +73,8 @@ def message_notes(
     language = reply_language_hint(query, pairs, user.custom_instructions)
     # A lesson teaches its own way; a school exercise asked in it is still the lesson's.
     # Any other question gets a school exercise's note or a factual question's.
-    school = None if lesson_like or ordinary else question_hint(query)
+    exercise_note = school_question_hint if ordinary else question_hint
+    school = None if lesson_like else exercise_note(query)
     pointed = None if own_way else list_reference_hint(query, pairs)
     # A message about the problem the last reply worked: that reply's values.
     worked = None if own_way else worked_values_hint(query, pairs)
