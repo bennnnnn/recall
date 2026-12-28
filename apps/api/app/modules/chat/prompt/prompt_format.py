@@ -57,7 +57,6 @@ from app.modules.chat.prompt_constants import (
     WALKTHROUGH_HINT,
     WRITING_LINE_HINT,
     code_question_hint,
-    draft_followup_hint,
     is_bare_writing_line,
     learning_plan_contract,
     mermaid_format_hint,
@@ -76,6 +75,7 @@ from app.modules.chat.prompt_constants.visuals import (
     IMAGE_GEN_HONESTY_HINT,
     IMAGE_GEN_UNAVAILABLE_HINT,
 )
+from app.modules.chat.prompt_constants.writing import followed_draft_hint
 from app.modules.chat.turn_prep.reading import subject_of
 from app.modules.turn_reading.capabilities import is_capabilities_question
 from app.modules.turn_reading.chart import chart_followup_data, is_chart_question
@@ -230,7 +230,9 @@ def _style_turn(
     # "make it more polite" or "asking money" goes on with the draft asked for a
     # few turns ago: the same fence, the whole draft.
     followup = None if multi else draft_followup(query_text, prior_messages)
-    writing = draft_followup_hint(followup[0], drafted=followup[1]) if followup else None
+    writing = (
+        followed_draft_hint(query_text, followup[0], drafted=followup[1]) if followup else None
+    )
     writing = writing or (None if multi else writing_format_hint(query_text))
     # Pasted code to explain or fix: its own shape, ahead of any lesson.
     code_hint = code_question_layout(query_text) if writing is None and not multi else None

@@ -113,7 +113,9 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 
 
 def is_underspecified_writing_request(text: str) -> bool:
-    """True for a bare sendable draft ask, not a supplied writing task."""
+    """True for a draft ask whose words do not plainly say what it should say. It may still:
+    "my heater broke. Write an email to my landlord". Five word rules tried to tell those apart
+    (review of #3288), so the reply's model does."""
     kind = writing_request_kind(text)
     if kind not in {"email", "message", "social"}:
         return False

@@ -1,3 +1,4 @@
+import headerLabels from "../../../../docs/fixtures/email_header_labels.json";
 import {
   citationAuthor,
   detectJsonRichFenceKind,
@@ -103,6 +104,15 @@ describe("citationAuthor", () => {
 });
 
 describe("parseEmailDraft", () => {
+  it.each(headerLabels.to)("reads the address after %s", (label) => {
+    const draft = parseEmailDraft(`${label}: help@example.com\nSubject: Heater\n\nIt is broken.`);
+    expect(draft).toEqual({ to: "help@example.com", subject: "Heater", body: "It is broken." });
+  });
+
+  it.each(headerLabels.subject)("reads the subject after %s", (label) => {
+    expect(parseEmailDraft(`${label}: Heater\n\nIt is broken.`)).toEqual({ subject: "Heater", body: "It is broken." });
+  });
+
   it("drops an unsafe placeholder To field but preserves intentional template slots", () => {
     const draft = parseEmailDraft(
       [

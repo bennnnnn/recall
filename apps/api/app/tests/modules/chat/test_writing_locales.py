@@ -15,6 +15,7 @@ from app.modules.chat.prompt_constants import NON_DRAFT_TURN_HINT, draft_followu
 from app.modules.chat.prompt_constants.writing import (
     EMAIL_ASK_PURPOSE_HINT,
     EMAIL_DRAFT_HINT,
+    POST_ASK_PURPOSE_HINT,
     SOCIAL_DRAFT_HINT,
 )
 from app.modules.turn_reading.writing import draft_followup
@@ -83,7 +84,8 @@ def test_a_draft_ask_in_another_language_is_that_draft(text: str, kind: str, bar
     assert is_underspecified_writing_request(text) is bare
     parts = _hints(text)
     contract = {"email": EMAIL_DRAFT_HINT, "message": EMAIL_DRAFT_HINT}.get(kind, SOCIAL_DRAFT_HINT)
-    assert (EMAIL_ASK_PURPOSE_HINT if bare else contract) in parts
+    ask = POST_ASK_PURPOSE_HINT if kind == "social" else EMAIL_ASK_PURPOSE_HINT
+    assert (ask if bare else contract) in parts
     assert NON_DRAFT_TURN_HINT not in parts
 
 

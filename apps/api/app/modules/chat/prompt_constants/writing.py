@@ -11,6 +11,7 @@ import re
 
 from app.modules.turn_reading.format import is_comparison_question
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
+from app.modules.turn_reading.writing import is_format_switch
 from app.modules.turn_reading.writing_kind import (
     is_writing_deliverable_request,
     writing_request_kind,
@@ -41,6 +42,20 @@ DRAFT_CARD_RULE = (
     "put the finished piece whole in one card: ```email for an email, ```message for a text "
     "or message, ```copy for anything else (a speech, an essay, a letter); text about "
     "writing, an explanation or code never goes in one."
+)
+
+# "I've already tried restarting the router", "I have kept all receipts": 8 of 12 drafts said
+# such a thing of a user who had said only what was wrong (2026-12-28).
+ONLY_WHAT_THEY_SAID = (
+    "An email or message sent in their name (not an essay, a cover letter or a speech) is built "
+    "from two things only: what they told you (or memory "
+    "holds), and what they want done. 'my washing machine leaks' makes the whole email: \"My "
+    "washing machine is leaking. Could you send someone to repair it, or tell me what to do "
+    'next? My order number is [order number]." It has no sentence about what they already '
+    "tried, checked, reported, used, kept or attached, how often it happens, how it affects "
+    "them or when they are free: they never said so, and they would be sending something "
+    "untrue. Two to four sentences is right for that; [brackets] only for one or two details "
+    "the other person can't act without."
 )
 
 _CARD_OPENS = (
@@ -85,7 +100,7 @@ def writing_card_note(*, own_marks: bool = False, several: bool = False) -> str:
         + (_CARD_KEEPS_MARKS if own_marks else _CARD_IS_PLAIN)
         + _CARD_HOLDS
         + (_CARD_BESIDE_MORE if several else _CARD_ALONE)
-        + _CARD_CLOSES
+        + f"{_CARD_CLOSES} {ONLY_WHAT_THEY_SAID}"
     )
 
 
@@ -112,10 +127,8 @@ EMAIL_DRAFT_HINT = (
     "If the name or address is unknown, omit To: and greet with Hi, — do not invent "
     "bracketed slots for name or email. Use memory for names, relationships, and facts the "
     "message needs, never for the user's tastes or trivia (food, drinks, hobbies) they did "
-    "not ask to mention. Say only what the user told you or memory holds: never add a "
-    "detail to make it vivid (which room, how bad, since when, what it damaged). A "
-    "specific the message needs that you were not told is named in brackets for them to "
-    "fill, like [date you first reported it]. A ```message is a text: short, with no "
+    "not ask to mention. "
+    "A ```message is a text: short, with no "
     "letter-style greeting such as Good afternoon or Dear unless they ask for a formal one.\n"
     "3. Return one draft by default (except as in 4). If the user explicitly asks for "
     "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
@@ -127,15 +140,8 @@ EMAIL_DRAFT_HINT = (
     "not say their answer, do not ask them and do not answer for them: give two short drafts, "
     "**Yes:** and **No:**, each a bold label on its own line followed by its own fence.\n"
     "5. Raylem cannot send email or SMS. Never say you sent it, emailed them, or texted "
-    "them — only that you drafted it for them to send."
-)
-
-EMAIL_ASK_PURPOSE_HINT = (
-    "For an email, message, or social post asked for with nothing about what it should say "
-    "(bare 'write me an email' / 'escribeme un correo' / 'message to my friend' / "
-    "'write a LinkedIn post'), ask exactly ONE short question: what should it say? A generic relationship such as "
-    "friend, boss, or mom is enough recipient context. Do not ask separately for a name, "
-    "tone, phone number, or email address. Do not create a draft fence yet."
+    "them — only that you drafted it for them to send.\n"
+    f"6. {ONLY_WHAT_THEY_SAID}"
 )
 
 SOCIAL_DRAFT_HINT = (
@@ -149,6 +155,18 @@ SOCIAL_DRAFT_HINT = (
     "for the user's own style. Return one version by default; if they explicitly request "
     "multiple versions, return exactly that many clearly labelled fences."
 )
+
+_WRITE_OR_ASK = (
+    "First, does their message or the conversation say what it should say: news, a problem, a "
+    "request, a subject ('the wifi keeps dropping')? If it does, write it as below. If it does "
+    "not (bare 'write me an email' / 'escribeme un correo' / 'message to my friend' / 'write a "
+    "LinkedIn post', or only who it is to, their name, how it should sound or when it goes), "
+    "there is nothing to write yet: ask exactly ONE short question, what should it say? Do not "
+    "ask separately for a name, tone, phone number, or email address, and put no draft yet.\n"
+)
+EMAIL_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{EMAIL_DRAFT_HINT}"
+
+POST_ASK_PURPOSE_HINT = f"{_WRITE_OR_ASK}{SOCIAL_DRAFT_HINT}"
 
 TRANSLATION_FORMAT_HINT = (
     "Translation:\n"
@@ -195,6 +213,36 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
     )
 
 
+_A_TEXT = re.compile(r"\b(?:text|sms)\b", re.IGNORECASE)
+
+
+def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) -> str:
+    """``draft_followup_hint``, or both contracts where the words ask for a draft and do not say
+    which: "write a nicer email, he is upset" changes the last one, "write an email to my
+    landlord, the heater broke" is new. The reply's model tells them apart."""
+    revise = draft_followup_hint(fence, drafted=drafted)
+    if not query_text or is_format_switch(query_text):
+        return revise
+    if not is_underspecified_writing_request(query_text):
+        return revise
+    kind = writing_request_kind(query_text)
+    # "write an email instead" after a text; "message" is what people call an email too.
+    asked = "email" if kind == "email" else "message" if _A_TEXT.search(query_text) else fence
+    if drafted and kind != "social":
+        revise = draft_followup_hint(asked, drafted=True)
+    # The new one's own rules: a caption asked for after an email is no email.
+    social = kind == "social"
+    new = POST_ASK_PURPOSE_HINT if social else EMAIL_ASK_PURPOSE_HINT
+    return (
+        "First, which draft does this message mean? It is the earlier one in this "
+        "conversation when the message asks for it again, or for another tone, length or wording, "
+        "or adds a point about the same matter. It is a new one when the message names another "
+        "recipient or another matter.\n"
+        f"The earlier one: {revise}\n"
+        f"A new one: nothing from the earlier draft goes in it. {new}"
+    )
+
+
 def writing_format_hint(query_text: str | None) -> str | None:
     """Email / message / social / translation / prose shape. Edit stays compact."""
     if not query_text:
@@ -206,7 +254,7 @@ def writing_format_hint(query_text: str | None) -> str | None:
         return EMAIL_DRAFT_HINT
     if kind == "social":
         if is_underspecified_writing_request(query_text):
-            return EMAIL_ASK_PURPOSE_HINT
+            return POST_ASK_PURPOSE_HINT
         return SOCIAL_DRAFT_HINT
     if kind == "translation":
         return TRANSLATION_FORMAT_HINT

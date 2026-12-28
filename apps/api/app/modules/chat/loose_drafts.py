@@ -158,6 +158,29 @@ def plain_copy_cards(text: str) -> str:
     return "".join(out) + text[done:]
 
 
+# An email's first lines, in the words the phone's card reads (docs/fixtures/email_header_labels.json).
+_EMAIL_HEADERS = re.compile(
+    r"\s*(?:(?:To|Para|À|An|A|Кому|Kime|प्रति|सेवा में|ለ|Gara|收件人|致|宛先|받는 사람)[ \u00a0]?:[^\n]*\n)?"
+    r"(?:Subject|Asunto|Objet|Betreff|Oggetto|Assunto|Тема|Konu|विषय|ርዕስ|Dhimma|主题|件名|제목)[ \u00a0]?:[ \t]*\S",
+    re.IGNORECASE,
+)
+
+
+def emails_in_their_card(text: str) -> str:
+    """``text`` with an email the model fenced without its label in the email card: 3 of 13
+    came as a plain box, with no Copy as an email or To line (2026-12-28). One left open is
+    closed after this pass (``close_fences``)."""
+    out: list[str] = []
+    done = 0
+    for fence in iter_fences(text):
+        if fence.lang or not _EMAIL_HEADERS.match(text, fence.body_start):
+            continue
+        opened = text[done : fence.body_start].rstrip()
+        out += (opened, "email\n")
+        done = fence.body_start
+    return "".join(out) + text[done:]
+
+
 def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (the read's
     ``writes``, or ``asked``'s words when it gave no answer) that paragraph is the piece's
@@ -170,9 +193,10 @@ def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> 
 
 def loose_draft_pass(state: FinalizeState) -> str:
     ctx = state.ctx
+    text = emails_in_their_card(state.text)
     read = settled_result(ctx.live_read)
     # No card's note went in: the words say, unless the read said no writing was asked for.
     writes = True if ctx.writes_piece else (False if read and read.writes is False else None)
     if writes is None and markdown_in_hand(ctx):
-        return without_bold_paragraphs(state.text)
-    return settle_loose_draft(state.text, ctx.user_message_content or "", writes=writes)
+        return without_bold_paragraphs(text)
+    return settle_loose_draft(text, ctx.user_message_content or "", writes=writes)

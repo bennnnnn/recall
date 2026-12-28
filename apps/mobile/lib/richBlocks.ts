@@ -36,10 +36,11 @@ const SOCIAL_LANGS: Record<string, SocialPlatform> = {
   social: "generic",
 };
 
+// The server cards an email by the same words: docs/fixtures/email_header_labels.json.
 const EMAIL_TO_LABEL =
-  /^(?:to|para|à|an|a|кому|kime|ለ|gara|收件人|致|宛先|받는 사람)\s*:\s*(.+)$/i;
+  /^(?:to|para|à|an|a|кому|kime|प्रति|सेवा में|ለ|gara|收件人|致|宛先|받는 사람)\s*:\s*(.+)$/i;
 const EMAIL_SUBJECT_LABEL =
-  /^(?:subject|asunto|objet|betreff|oggetto|assunto|тема|konu|ርዕስ|dhimma|主题|件名|제목)\s*:\s*(.+)$/i;
+  /^(?:subject|asunto|objet|betreff|oggetto|assunto|тема|konu|विषय|ርዕስ|dhimma|主题|件名|제목)\s*:\s*(.+)$/i;
 
 // Which langs are structured now lives in lib/fence/registry.ts, alongside the
 // other per-fence behaviour flags, so the lists cannot drift apart again.
