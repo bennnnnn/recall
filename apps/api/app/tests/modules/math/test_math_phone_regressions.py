@@ -165,6 +165,8 @@ def test_radical_returns_requested_exact_and_decimal_forms_directly() -> None:
         ("log(0.5)", r"- \log_{10} 2", "-0.30103"),
         ("sqrt(0.5)", r"\frac{\sqrt{2}}{2}", "0.707107"),
         ("0.1+0.2", "0.3", "0.3"),
+        ("0.1/0.3", r"\frac{1}{3}", "0.333333"),
+        ("(-0.125)^(1/3)", "-0.5", "-0.5"),
     ],
 )
 def test_the_exact_form_of_a_decimal_is_not_its_rounding(
