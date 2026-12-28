@@ -133,7 +133,6 @@ const mockChatActions = {
   actionBanner: null,
   dismissActionBanner: mockNoop,
   handleFeedback: mockNoop,
-  handleSaveEmailDraft: async () => true,
   confirmRename: mockAsyncNoop,
   loadTranscriptMessages: async () => [],
   onShareFromMenu: mockNoop,

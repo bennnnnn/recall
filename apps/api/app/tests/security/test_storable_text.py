@@ -18,7 +18,6 @@ from app.models.schemas import (
     AppleAuthRequest,
     ChatMessageRequest,
     ChatRename,
-    EmailDraftUpdate,
     PushTokenIn,
     UserUpdate,
 )
@@ -36,8 +35,6 @@ PERSISTED_TEXT_FIELDS: list[tuple[type[BaseModel], str, dict[str, Any]]] = [
     (ChatMessageRequest, "content", {}),
     (ChatMessageRequest, "client_location", {"content": "hi"}),
     (ChatRename, "title", {}),
-    (EmailDraftUpdate, "body", {}),
-    (EmailDraftUpdate, "subject", {}),
     (UserUpdate, "custom_instructions", {}),
     (UserUpdate, "job", {}),
     (UserUpdate, "location", {}),

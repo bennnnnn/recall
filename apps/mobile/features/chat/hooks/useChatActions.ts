@@ -1,20 +1,12 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { IconName } from "@/ui/icons/names";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
-import { api, type Message } from "@/lib/api";
-import { patchCachedChatMessage } from "@/features/chat/model/messageCache";
+import type { Message } from "@/lib/api";
 import { useChatManagementActions } from "@/features/chat/hooks/useChatManagementActions";
 import { useChatShareMenu } from "@/features/chat/hooks/useChatShareMenu";
 import { useMessageFeedback } from "@/features/chat/hooks/useMessageFeedback";
-import { fullEmailText } from "@/features/drafts/model/emailCompose";
-import { replaceFirstClosedFenceBody } from "@/lib/fence/scan";
-import type { EmailDraft } from "@/lib/richBlocks";
-import { isServerId } from "@/lib/serverId";
-import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { useLatestRef } from "@/lib/latestRef";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import type { Translate } from "@/lib/i18n/translate";
 
@@ -49,9 +41,6 @@ export function useChatActions({
   editThread,
   t,
 }: Options) {
-  const feedback = useActionFeedbackOptional();
-  const messagesRef = useLatestRef(messages);
-  const emailSavesRef = useRef(new Map<string, Promise<boolean>>());
   const [menuVisible, setMenuVisible] = useState(false);
   const [actionBanner, setActionBanner] = useState<ChatActionBanner | null>(null);
 
@@ -67,47 +56,6 @@ export function useChatActions({
   const closeMenu = useCallback(() => setMenuVisible(false), []);
 
   const handleFeedback = useMessageFeedback({ token, chatId, editThread, t });
-
-  const handleSaveEmailDraft = useCallback(
-    (messageId: string, draft: EmailDraft): Promise<boolean> => {
-      if (!token || !chatId || !isServerId(messageId)) return Promise.resolve(false);
-      const fenceBody = fullEmailText(draft);
-      const message = messagesRef.current.find((m) => m.id === messageId);
-      if (!message || message.role !== "assistant" ||
-          replaceFirstClosedFenceBody(message.content, "email", fenceBody) == null) {
-        return Promise.resolve(false);
-      }
-      // The card owns its unsaved fields. Never infer success from a React
-      // state updater (which can run later or twice), or cache an unsaved edit.
-      // Serialize writes so a slow earlier request cannot win on the server.
-      const key = `${chatId}:${messageId}`;
-      const pending = emailSavesRef.current.get(key) ?? Promise.resolve(true);
-      const saving = pending.then(async () => {
-        try {
-        const updated = await api.updateMessageEmail(token, chatId, messageId, {
-          to: draft.to,
-          subject: draft.subject,
-          body: draft.body,
-        });
-        editThread(
-          (prev) => prev.map((mm) => (mm.id === messageId ? { ...mm, content: updated.content } : mm)),
-          "email_draft_saved",
-        );
-        void patchCachedChatMessage(chatId, messageId, { content: updated.content });
-        return true;
-      } catch {
-        reportRecoverableError(feedback, t("chat.email_card_save_failed"));
-        return false;
-      }
-      });
-      emailSavesRef.current.set(key, saving);
-      void saving.then(() => {
-        if (emailSavesRef.current.get(key) === saving) emailSavesRef.current.delete(key);
-      });
-      return saving;
-    },
-    [token, chatId, editThread, feedback, t, messagesRef],
-  );
 
   const { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportPdfFromMenu } =
     useChatShareMenu({ token, chatId, chatTitle, messages, closeMenu, showActionBanner, dismissActionBanner, t });
@@ -153,7 +101,6 @@ export function useChatActions({
     dismissActionBanner,
     closeMenu,
     handleFeedback,
-    handleSaveEmailDraft,
     loadTranscriptMessages,
     handleExportPdf,
     openRename,

@@ -24,7 +24,7 @@ import { COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { composerAttachmentExtra } from "@/features/attachments/components/ComposerAttachmentPreview";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 import { ComposerDraftProvider, useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
-import { ChatReplyProviders } from "@/features/chat/components/ChatReplyProviders";
+import { ClarifyActionsProvider } from "@/components/rich/clarifyContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChat } from "@/features/chat/hooks/useChat";
 import { useChatActions } from "@/features/chat/hooks/useChatActions";
@@ -220,7 +220,7 @@ function ChatScreen() {
 
   const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { streaming: streamActive, callUp: liveTalk.visible, historyPending, sendPhase, attachPicking: composerWiring.attachments.attachPicking, voiceRecording: composerWiring.voice.voiceRecording, voiceTranscribing: composerWiring.voice.voiceTranscribing, offline: isOffline });
   return (
-    <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
+    <ClarifyActionsProvider send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>
         <ChatScreenBody {...bodyProps} />
         <LazyLiveTalkOverlay
@@ -232,7 +232,7 @@ function ChatScreen() {
 
         <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, metadata, menuLiveTalk)} />
       </View>
-    </ChatReplyProviders>
+    </ClarifyActionsProvider>
   );
 }
 

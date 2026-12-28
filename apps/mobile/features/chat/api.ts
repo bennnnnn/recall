@@ -195,18 +195,4 @@ export const chatsApi = {
       body: JSON.stringify({ feedback, ...(reasons && { reasons }), ...(note && { note }) }),
     });
   },
-  updateMessageEmail: (
-    token: string,
-    chatId: string,
-    messageId: string,
-    draft: { to?: string; subject?: string; body: string },
-  ) =>
-    request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/email`, token, {
-      method: "PATCH",
-      body: JSON.stringify({
-        to: draft.to ?? "",
-        subject: draft.subject ?? "",
-        body: draft.body,
-      }),
-    }),
 };

@@ -114,7 +114,7 @@ plain prose. JSON, one object; this is what the server keeps:
 | The card in history, and the turn after a card | `apps/api/app/modules/chat/clarify_turn.py` (read by `prompt_window.py`, `prompt_sections.py`, `turn_prep/mode.py`) |
 | The card | `apps/mobile/components/rich/ClarifyCard.tsx` (button: `ui/controls/Button` `contrast`) |
 | The first picks, the sent message, and a sent message read back onto its card | `apps/mobile/lib/clarify/clarifyCard.ts` |
-| What the card reads from the chat: the send path, busy, newest reply, the answer | `apps/mobile/components/rich/clarifyContext.tsx`, provided by `features/chat/components/ChatReplyProviders.tsx` and `MessageBubble.tsx` |
+| What the card reads from the chat: the send path, busy, newest reply, the answer | `apps/mobile/components/rich/clarifyContext.tsx`, provided by `features/chat/screens/ChatScreen.tsx` and `MessageBubble.tsx` |
 
 On the phone a card can be answered only on the newest reply while nothing streams (while a
 reply streams or saves, the button shows but does nothing). A send the chat refuses before it
