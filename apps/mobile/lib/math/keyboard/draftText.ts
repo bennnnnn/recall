@@ -29,8 +29,9 @@ export function draftShowsMathPreview(input: string): boolean {
   if (s.length === 0) return false;
   // Commands between `$`s (`\partial`, `\nabla`) are math, not words: a row of
   // calculus keys read as prose, and the preview (and a sent bubble) went blank.
-  if (s.includes("$") && !/[A-Za-z]{2,}/.test(proseOutsideMath(s))) return true;
-  if (isMostlyProsePaste(s)) return false;
+  const prose = proseOutsideMath(s);
+  if (s.includes("$") && !/[A-Za-z]{2,}/.test(prose)) return true;
+  if (isMostlyProsePaste(prose)) return false;
   if (input.includes("$")) return true;
   return textLooksLikeMath(input);
 }
