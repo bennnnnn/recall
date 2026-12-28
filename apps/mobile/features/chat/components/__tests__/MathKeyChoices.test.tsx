@@ -45,7 +45,7 @@ describe("a held key", () => {
     await hold("sq");
     const back = listen.mock.calls.at(-1)?.[1];
     let taken: boolean | null | undefined;
-    await act(async () => { taken = back?.(); });
+    await act(async () => { taken = back?.({} as never); });
     expect(taken).toBe(true);
     expect(screen.queryByTestId("math-key-choices")).toBeNull();
     listen.mockRestore();

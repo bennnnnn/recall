@@ -7,6 +7,7 @@ import {
   caretInGroup,
   readBraceGroup,
   readCommandPair,
+  readBarGroup,
   readDelimGroup,
   type LatexGroup,
 } from "@/lib/math/keyboard/symbols";
@@ -126,10 +127,8 @@ function tryBrace(text: string, i: number): Extract<DraftNode, { kind: "brace" }
 }
 
 function tryAbs(text: string, i: number): Extract<DraftNode, { kind: "abs" }> | null {
-  if (text[i] !== "|" || text[i - 1] === "\\") return null;
-  const close = text.indexOf("|", i + 1);
-  if (close === -1) return null;
-  return { kind: "abs", start: i, end: close + 1, body: { open: i, close } };
+  const body = readBarGroup(text, i);
+  return body && { kind: "abs", start: i, end: body.close + 1, body };
 }
 
 function tryCommandPair(text: string, i: number): Extract<DraftNode, { kind: "group" }> | null {

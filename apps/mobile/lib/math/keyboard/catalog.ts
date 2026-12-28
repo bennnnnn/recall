@@ -595,7 +595,9 @@ export function spliceMathInsert(
   const resolved = resolveInsert(text, start, spec);
   const wrap = !isCursorInsideInlineMath(text, start) && !looksLikeUnitConvertDraft(text);
   const gap = !wrap && joinsCommandName(text.slice(0, start), resolved.insert) ? " " : "";
-  const snippet = wrap ? `$${resolved.insert}$` : gap + resolved.insert;
+  // `\rfloor` before an x: the space keeps the letter out of its name.
+  const after = !wrap && joinsCommandName(resolved.insert, text.slice(end)) ? " " : "";
+  const snippet = wrap ? `$${resolved.insert}$` : gap + resolved.insert + after;
   const next = text.slice(0, start) + snippet + text.slice(end);
   const caret = start + resolved.cursorOffset + (wrap ? 1 : gap.length);
   const select = resolved.select ?? 0;
