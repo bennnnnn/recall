@@ -238,6 +238,8 @@
       {"text": "What is the best restaurant in my current location?", "reads": ["proximity", "places_near_user"]},
       {"text": "best cafe in my district?", "reads": ["proximity", "places_near_user"]},
       {"text": "best schools in my county?", "reads": ["proximity", "places_near_user"]},
+      {"text": "best restaurants in downtown?", "reads": ["proximity", "places_near_user"]},
+      {"text": "best bar in the city centre?", "reads": ["proximity", "places_near_user"]},
       {"text": "What's the best health insurance in my state?", "reads": ["proximity", "places_near_user"]},
       {"text": "What is the best time to visit Japan in April?", "reads": []},
       {"text": "best stocks to buy in January?", "reads": []},

@@ -146,7 +146,7 @@ A_TIME = re.compile(
 # "to visit Japan in April".
 _IN_A_NAMED_PLACE = re.compile(rf"\b[Ii][Nn]\s+(?!{A_TIME.pattern})[A-ZÀ-ÖØ-Þ]")
 _IN_THEIR_AREA = re.compile(
-    r"\bin\s+(?:town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|neighbou?rhood"
+    r"\bin\s+(?:(?:down|mid|up)?town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|cent(?:er|re)|neighbou?rhood"
     r"|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village)\b"
     r"|(?:this|my|our)\s+(?:state|county|province|country|hometown|street)\b"
     r"|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
