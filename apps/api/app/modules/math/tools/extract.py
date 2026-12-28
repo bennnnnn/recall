@@ -271,7 +271,8 @@ def _bracket_of_maths(text: str, at: int) -> bool:
 
 # ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
 _CONGRUENCE = re.compile(
-    r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))[ \t]*(?:=|\u2261|\\equiv)"
+    r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))"
+    r"[ \t]*(?:=|\u2261|\\equiv)"
 )
 
 
