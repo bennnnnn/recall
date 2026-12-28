@@ -1,5 +1,5 @@
 /**
- * "Open with Recall" for PDFs: what the phone must be told before it offers Recall for a PDF
+ * "Open with Raylem": what the phone must be told before it offers Raylem for a file it can attach
  * (iOS: Open in, and the share sheet's app row; Android: Open with, and Share), and where the
  * file then arrives (features/attachments/model/openedDocumentRoute.ts, modules/opened-document).
  * Each of these is native: a change needs a new build.
@@ -9,6 +9,7 @@ import { AndroidConfig } from "expo/config-plugins";
 
 import appConfig from "../../app.config";
 import appJson from "../../app.json";
+import { DOCUMENT_MIME_TYPES } from "@/features/attachments/model/attachmentLimits";
 import { readSource, ROOT } from "@/lib/__tests__/support/sourceFiles";
 
 type DocumentType = {
@@ -60,13 +61,23 @@ function resolvedConfig(): ExpoConfig {
 describe("iOS", () => {
   const infoPlist = resolvedConfig().ios?.infoPlist ?? {};
 
-  it("declares Recall a viewer of PDFs, never their default app", () => {
+  it("declares Raylem a viewer of what the composer attaches, never its default app", () => {
     expect(infoPlist.CFBundleDocumentTypes).toEqual([
       {
-        CFBundleTypeName: "PDF document",
+        CFBundleTypeName: "Document or photo",
         CFBundleTypeRole: "Viewer",
         LSHandlerRank: "Alternate",
-        LSItemContentTypes: ["com.adobe.pdf"],
+        LSItemContentTypes: [
+          "com.adobe.pdf",
+          "public.image",
+          "public.plain-text",
+          "net.daringfireball.markdown",
+          "public.comma-separated-values-text",
+          "public.json",
+          "org.openxmlformats.wordprocessingml.document",
+          "org.openxmlformats.spreadsheetml.sheet",
+          "org.openxmlformats.presentationml.presentation",
+        ],
       } satisfies DocumentType,
     ]);
   });
@@ -107,20 +118,29 @@ describe("Android", () => {
     }));
   }
 
-  it("offers Recall in Open with for a PDF another app serves", () => {
+  /** What the attach button takes, and the name older Android gives a CSV. */
+  const ACCEPTED = ["image/*", ...DOCUMENT_MIME_TYPES, "text/comma-separated-values"].sort();
+  const typesOf = (action: string) => renderedFilters().filter((filter) => filter.action?.includes(action))
+    .flatMap((filter) => (filter.data ?? []).map((entry) => entry["android:mimeType"])).filter(Boolean).sort();
+
+  it.each(["android.intent.action.VIEW", "android.intent.action.SEND"])("%s takes every type the attach button does", (action) => {
+    expect(typesOf(action)).toEqual(ACCEPTED);
+  });
+
+  it("offers Raylem in Open with for a file another app serves", () => {
     expect(renderedFilters()).toContainEqual({
       action: ["android.intent.action.VIEW"],
       category: ["android.intent.category.DEFAULT"],
       // content: only. A file: path would let another app have Recall read its own files.
-      data: [{ "android:scheme": "content", "android:mimeType": "application/pdf" }],
+      data: expect.arrayContaining([{ "android:scheme": "content", "android:mimeType": "application/pdf" }]),
     });
   });
 
-  it("offers Recall in the share sheet for a PDF", () => {
+  it("offers Recall in the share sheet for a file", () => {
     expect(renderedFilters()).toContainEqual({
       action: ["android.intent.action.SEND"],
       category: ["android.intent.category.DEFAULT"],
-      data: [{ "android:mimeType": "application/pdf" }],
+      data: expect.arrayContaining([{ "android:mimeType": "application/pdf" }]),
     });
   });
 
