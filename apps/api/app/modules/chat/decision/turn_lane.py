@@ -85,10 +85,11 @@ def move_the_lane(
     )
     if lane is None:
         return
-    # A school question keeps its lane in any language: Free's maths lane is its everyday one.
+    # A school question or a hard one keeps its lane in any language: on Free both run under
+    # the everyday lane's name.
     spoken = (
         lane
-        if subject in READ_SUBJECTS
+        if subject in READ_SUBJECTS or effort == "high"
         else everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
     )
     moved = ".language" if spoken != lane else ""

@@ -232,6 +232,17 @@ async def test_an_amharic_school_question_keeps_free_s_maths_lane() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_hard_amharic_question_keeps_its_thinking_on_free() -> None:
+    """Free's hard lane runs under the everyday name: moved for its language, a hard question
+    lost its thinking (review of #3286)."""
+    ctx = _turn("ሁለት ጀማሪ ወይስ አንድ ልምድ ያለው ልቅጠር?", _read("everyday", True, True))
+    assert ctx.user is not None
+    ctx.user.plan = "free"
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "deep")
+
+
+@pytest.mark.asyncio
 async def test_an_amharic_photo_turn_keeps_the_photo_lane() -> None:
     """An Amharic caption under a photo stays on the photo lane (review 2 of #3044)."""
     picture = [
