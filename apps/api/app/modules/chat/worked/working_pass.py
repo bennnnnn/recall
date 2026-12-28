@@ -78,7 +78,7 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = _carded(text, school)
+    text = _carded(text, school, laid_out)
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -112,9 +112,16 @@ def _bare_answer(section: str) -> bool:
     return any(answer_heading(line) is not None for line in section.split("\n"))
 
 
-def _carded(text: str, school: bool) -> str:
+def _carded(text: str, school: bool, laid_out: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
     numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
+
+    def landed(part: str) -> str:
+        # The layout writes every answer record under its heading, and nothing else.
+        return land_part_answer_cards(part, answers_only=laid_out) or land_answer_card(
+            part, None, school=school, answers_only=laid_out
+        )
+
     # What stands above the first heading answers no question of its own.
     lead, *headed = _NUMBERED_HEADING.split(text)
     sections: list[str] = []
@@ -135,11 +142,9 @@ def _carded(text: str, school: bool) -> str:
         "**Answer (" in section for section, holds in zip(sections, answered, strict=True) if holds
     )
     if sum(answered) < 2 or parts:
-        return land_part_answer_cards(text) or land_answer_card(text, None, school=school)
+        return landed(text)
     return lead + "".join(
-        land_part_answer_cards(section) or land_answer_card(section, None, school=school)
-        if holds
-        else section
+        landed(section) if holds else section
         for section, holds in zip(sections, answered, strict=True)
     )
 

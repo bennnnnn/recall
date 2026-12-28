@@ -97,13 +97,32 @@ _CARD_UNITS = {
 }
 
 
+def _written_in(value: str, unit: str) -> bool:
+    """A card's ``value`` is in the unit the question names: by the same word ("students"),
+    or as a unit's own symbol ("lb" is the pound), never in one built on it ("lb/ft")."""
+    written = re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", value.rpartition("=")[2]))
+    if len(written) != 1 or "^" in value:
+        return False
+    word = written[0]
+    if word.lower().removesuffix("s") == unit.removesuffix("s"):
+        return True
+    from app.services.formal.maths import as_quantity
+
+    try:
+        return bool(as_quantity(1.0, word) == as_quantity(1.0, unit))
+    except Exception:  # a word Pint reads as no unit names no unit of this card
+        return False
+
+
 def for_card(precision: Precision, value: str) -> Precision:
     """The precision a card writing ``value`` takes: one asked of a unit ("to the nearest
     degree") is that unit's whole number for a card in it, and the rule's for a card in
     another (a height of 4.583 m beside the angle asked was carded 5 m; review of #3109)."""
     if not precision.unit:
         return precision
-    places = 0 if _CARD_UNITS[precision.unit].search(value) else -1
+    known = _CARD_UNITS.get(precision.unit)
+    in_it = known.search(value) if known else _written_in(value, precision.unit)
+    places = 0 if in_it else -1
     return replace(RULE, places=places, power=precision.power)
 
 

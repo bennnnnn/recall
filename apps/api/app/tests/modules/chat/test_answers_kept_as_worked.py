@@ -1,0 +1,112 @@
+"""What the model worked out reaches the student unchanged: from asking 100 algebra word
+problems (2026-12-28), where every raw reply below was right and the finishing steps were not."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.worked.chain_cards import held_to_chains
+from app.modules.chat.worked.worked_answers import WorkedLayout
+from app.modules.chat.worked.worked_stream import ReplyFilter
+from app.modules.chat.worked.working_pass import checked_working
+from app.services.stem.answer_check import read_verified_value
+from app.services.stem.rounding_rule import asked_precision, for_card
+
+
+def _streamed(reply: str) -> tuple[ReplyFilter, str]:
+    reply_filter = ReplyFilter(StreamAccum(), WorkedLayout())
+    return reply_filter, reply_filter.feed(reply) + reply_filter.flush()
+
+
+def _saved(question: str, records: str) -> str:
+    _, text = _streamed(f"```worked\n{records}\n```")
+    return checked_working(text, question, school=True, laid_out=True, decimal_comma=False)
+
+
+def _cards(text: str) -> list[str]:
+    parts = text.split("```answer\nverified: false\n")[1:]
+    return [part.split("\n```", 1)[0] for part in parts]
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        r"a_1 = 23,\quad a_2 = 25,\quad a_3 = 27,\quad a_4 = 29",
+        r"n = 25,\quad n+1 = 26",
+        r"(n, n+1) = (10, 11),\quad (n, n+1) = (11, 12)",
+    ],
+)
+def test_a_card_of_several_values_is_never_read_as_one(card: str) -> None:
+    """Read as a_1 = 29 and n = 26, the server wrote its own first value over the last."""
+    assert read_verified_value(f"verified: false\n{card}") is None
+
+
+@pytest.mark.parametrize("card", [r"x = \frac{1}{2} = 0.5", "x = 1,234 = 1234", "x = 2, x = -2"])
+def test_one_unknowns_values_are_still_read(card: str) -> None:
+    read = read_verified_value(f"verified: false\n{card}")
+    assert read is not None and read.label == "x"
+
+
+def test_every_answer_of_the_layout_stays_on_the_card() -> None:
+    question = "Two consecutive page numbers have a product of 650. Find the page numbers."
+    records = """ask: n | smaller page number
+step: n(n+1) = 650
+step: n = 25 | take the positive root
+answer: n | 25
+answer: n+1 | 26"""
+    [card] = _cards(_saved(question, records))
+    assert "n = 25" in card and "n+1 = 26" in card
+
+
+def test_unknowns_solved_together_keep_the_order_they_were_worked_in() -> None:
+    question = "A teller has 160 bills in tens and fifties worth 1760 dollars. How many of each?"
+    records = """ask: x | number of 10-dollar bills
+ask: y | number of 50-dollar bills
+step: x + y = 160
+step: 10x + 50y = 1760
+step: y = 4
+step: x = 160 - 4
+step: x = 156
+answer: x | 156
+answer: y | 4"""
+    text = _saved(question, records)
+    assert text.index("$y = 4$") < text.index("x = 160 - 4")
+    [card] = _cards(text)
+    assert "x = 156" in card and "y = 4" in card
+
+
+@pytest.mark.parametrize(
+    ("unit", "value", "places"),
+    [
+        ("pound", r"a = 31\,\mathrm{lb}", 0),
+        ("pound", r"a = 31\,\mathrm{pounds}", 0),
+        ("student", r"N = 116\,\mathrm{students}", 0),
+        ("metre", r"h = 12\,\mathrm{m}", 0),
+        ("pound", r"r = 3.25\,\mathrm{lb/ft}", -1),
+        ("pound", r"p = 2.50\,\mathrm{dollars}", -1),
+        ("hundred", r"N = 1234\,\mathrm{students}", -1),
+    ],
+)
+def test_the_nearest_unit_rounds_the_cards_in_that_unit(unit: str, value: str, places: int) -> None:
+    asked = asked_precision(f"Round your answers to the nearest {unit}.")
+    assert for_card(asked, value).places == places
+
+
+def test_a_value_worked_from_rounded_ones_is_no_slip() -> None:
+    working = (
+        "**Substitution**  \n"
+        "$P = 0.97725 - 0.841345 = 0.135905$  \n"
+        "$n = 20000 \\times 0.135905 = 2718.1$  \n"
+        "$n = 2718.104$  \n"
+        "$n = 2718.10$\n\n**Answer**\n\n```answer\nverified: false\nn = 2718\n```"
+    )
+    assert "Check this step" not in held_to_chains(working)
+
+
+def test_a_solution_that_stops_at_its_givens_is_asked_for_again() -> None:
+    givens = "```worked\ngiven: N | 100 | | upper limit\ngiven: q_7 | 5 | | quotient\n```"
+    assert _streamed(givens)[0].malformed_worked_block
+    assert not _streamed(givens + "\n\nThe number is 35.")[0].malformed_worked_block
+    solved = givens.replace("\n```", "\nanswer: n | 35\n```")
+    assert not _streamed(solved)[0].malformed_worked_block

@@ -24,7 +24,10 @@ from app.modules.chat.transport.stream_scaffold import ScaffoldFilter
 from app.modules.chat.worked.worked_asks import fitted, plain_notes, worked_givens
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import (
+    Answer,
+    Formula,
     RecordModel,
+    Step,
     assemble,
     read_language,
     read_record,
@@ -66,6 +69,8 @@ class WorkedFilter:
         self._cut_off: FenceMarker | None = None
         self.blocks = 0
         self.malformed = False
+        # A block of givens alone, nothing worked and nothing answered: the model stopped.
+        self.unworked = False
         # The app language a block's ``language`` record named (``worked_language``).
         self.language: str | None = None
         # Every block as laid out, in order: what lies outside them is the model's own
@@ -153,6 +158,7 @@ class WorkedFilter:
         self._done += f"{rendered}\n\n" if rendered else ""
         if self._records:
             self.blocks += 1
+            self.unworked = not any(isinstance(r, Formula | Step | Answer) for r in self._records)
             self.laid_out.append(rendered)
             logger.info("worked block laid out records=%d", len(self._records))
         else:
@@ -203,7 +209,15 @@ class ReplyFilter:
 
     @property
     def malformed_worked_block(self) -> bool:
-        return self._worked is not None and self._worked.malformed and not self._worked.blocks
+        """No block of the reply can be shown as a solution: none was read, or the only one
+        stops at its givens with nothing after it (a riddle's reply ended on "q_7 = 5";
+        homework round, 2026-12-28)."""
+        worked = self._worked
+        if worked is None:
+            return False
+        if worked.blocks == 1 and worked.unworked:
+            return worked.text.strip() == worked.laid_out[0].strip()
+        return worked.malformed and not worked.blocks
 
     def flush(self) -> str:
         scaffold = self._scaffold.flush()

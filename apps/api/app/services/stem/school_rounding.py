@@ -152,7 +152,9 @@ _ROUNDING = re.compile(
     rf"(?:(?P<figures>significant{_H}+(?:figures?|digits?)|sig\.?{_H}*figs?|s(?:{_STOP})?{_H}?f\.?)"
     rf"|(?P<places>decimal{_H}+places?|d(?:{_STOP})?{_H}?p\.?))"
     rf"|the{_H}+nearest{_H}+(?P<nearest>whole{_H}+number|whole|integer|tenth|hundredth"
-    rf"|thousandth|degrees?|kelvins?|percent(?:age{_H}+point)?|per{_H}+cent|unit))"
+    rf"|thousandth|degrees?|kelvins?|percent(?:age{_H}+point)?|per{_H}+cent|unit"
+    # Any other word is the unit's own name ("pound", "metre", "student").
+    r"|(?P<named>[a-z]+)))"
     r"(?![a-z])",
     re.I,
 )
@@ -203,8 +205,13 @@ _NEAREST_UNITS = {
 
 def nearest_unit(said: str) -> str:
     """The unit an asked nearest (``said``, the words that ask it) names: "degree",
-    "kelvin", "percent", or "" for a place of any value (a tenth, a whole number)."""
-    return next((unit for unit, names in _NEAREST_UNITS.items() if names.search(said)), "")
+    "kelvin", "percent", any other in the question's own word ("pound"), or "" for a place
+    of any value (a tenth, a whole number)."""
+    known = next((unit for unit, names in _NEAREST_UNITS.items() if names.search(said)), "")
+    if known:
+        return known
+    match = _ROUNDING.search(said)
+    return (match.group("named") or "").lower() if match is not None else ""
 
 
 def without_asked_rounding(text: str) -> str:
