@@ -8,6 +8,7 @@ import { emailDraftPlace } from "@/features/drafts/model/emailCompose";
 import { api, type Message } from "@/lib/api";
 import type { Translate } from "@/lib/i18n/translate";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { reportFailure } from "@/lib/sentry";
 import { isServerId } from "@/lib/serverId";
 
 type Options = {
@@ -53,7 +54,8 @@ export function useSaveEmailDraft({ token, chatId, messages, editThread, t }: Op
           editThread((prev) => prev.map((row) => (row.id === messageId ? { ...row, content } : row)), "email_draft_saved");
           void patchCachedChatMessage(chatId, messageId, { content });
           return true;
-        } catch {
+        } catch (error) {
+          reportFailure("email_draft", error);
           reportRecoverableError(feedback, t("chat.email_card_save_failed"));
           return false;
         }

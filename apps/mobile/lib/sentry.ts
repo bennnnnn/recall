@@ -444,6 +444,8 @@ export type FailureArea =
   | "store_rating"
   /** A thumb up or down on a reply (`useMessageFeedback`). */
   | "message_feedback"
+  /** An edited email card's save (`useSaveEmailDraft`). */
+  | "email_draft"
   /** The user's Stop over SSE could not reach the server: the stream closes as a drop. */
   | "chat_stop"
   | "attachment_upload"
