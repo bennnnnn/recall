@@ -171,3 +171,10 @@ def test_a_misread_question_or_an_ignored_correction_thinks_again(text: str) -> 
 )
 def test_a_plain_correction_does_not_escalate(text: str) -> None:
     assert not is_answer_dispute(text)
+
+
+def test_a_lesson_under_way_keeps_its_steps_quick() -> None:
+    from app.modules.chat.model_routing.thinking import thinking_level
+
+    assert thinking_level("next", prior_user="teach me fractions", lesson_active=True) == "off"
+    assert thinking_level("next", prior_user="teach me fractions") == "light"

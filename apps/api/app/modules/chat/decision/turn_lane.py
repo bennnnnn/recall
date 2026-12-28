@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.models import model_catalog
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.decision.decider_read import READ_SUBJECTS, stem_effort
@@ -84,10 +85,11 @@ def move_the_lane(
     )
     if lane is None:
         return
-    # A school question keeps its lane in any language: Free's maths lane is its everyday one.
+    # A school question or a hard one keeps its lane in any language: on Free both run under
+    # the everyday lane's name.
     spoken = (
         lane
-        if subject in READ_SUBJECTS
+        if subject in READ_SUBJECTS or effort == "high"
         else everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
     )
     moved = ".language" if spoken != lane else ""
@@ -98,7 +100,7 @@ def move_the_lane(
     note_route(f"{note}{moved}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
     own = lane_backups(subject, lane, pool, ctx.cooling_models)
-    backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]
+    backups = model_catalog.backups_after(lane, [*own, ctx.model, *ctx.fallback_models])
     ctx.model, ctx.fallback_models = lane, backups
 
 

@@ -191,6 +191,10 @@ def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
     for plan in ("free", "pro"):
         backups = plan_service.chat_fallback_models(_plan(plan), settings, ROUTING.everyday)
         assert backups[0] == ROUTING.everyday_backup
+        # Behind Haiku, DeepSeek once and not again under its other name (review of #3286).
+        after_haiku = plan_service.chat_fallback_models(_plan(plan), settings, "free-chat")
+        models = [model_catalog.get(alias).model for alias in after_haiku]
+        assert models and len(models) == len(set(models))
 
 
 def _plan(plan: str) -> Any:

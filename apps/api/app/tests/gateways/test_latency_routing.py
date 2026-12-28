@@ -10,6 +10,7 @@ from app.gateways.llm_spend import billed_tokens
 from app.gateways.provider_call import ModelUnavailableError
 from app.gateways.stream_signals import CONTENT_FILTER, FILTER_ENDED, THOUGHT_OUT, StreamAttempt
 from app.gateways.stream_thinking import AttemptThinking, ThinkingPlan
+from app.services.model_health import model_of
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
@@ -692,7 +693,7 @@ async def test_a_resting_backup_skips_its_stem_hosts_whatever_model_leads() -> N
     deepseek = provider_call.resolve_route("smart-chat").model
     lead = provider_call.resolve_route("free-chat").model
     redis = fakeredis.aioredis.FakeRedis()
-    await redis.set("stem_hosts:resting:smart-chat", "1")
+    await redis.set(f"stem_hosts:resting:{model_of('smart-chat')}", "1")
     gate = stem_hosts_gate(redis, ReplyHealth())
     asked: list[str] = []
 

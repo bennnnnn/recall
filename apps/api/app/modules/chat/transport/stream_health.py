@@ -16,7 +16,7 @@ from app.core.config import Settings
 from app.core.redis import REDIS_FAILURES
 from app.gateways.stream_signals import StreamAttempt
 from app.services import model_health as model_health_service
-from app.services.model_health import HealthSample
+from app.services.model_health import HealthSample, model_of
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # call of the same reply) waits out the first-reply cap on a stalled pool first (review of
 # #3147). The rest starts when the gateway sees the fault, not when that reply ends.
 STEM_HOSTS_REST_SECONDS = 180
-_STEM_HOSTS_RESTING = "stem_hosts:resting:{alias}"
+_STEM_HOSTS_RESTING = "stem_hosts:resting:{model}"
 
 
 @dataclass(frozen=True)
@@ -140,7 +140,8 @@ class StemHostsGate:
     claimed for among them: its next sample, the one that closes or keeps the breaker, must
     come from the usual hosts it goes by), not once they failed this reply (its next call, a
     tool round or a repair, goes to the usual hosts at once), nor while they rest after failing another turn
-    (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
+    (``STEM_HOSTS_REST_SECONDS``). Each provider model is asked about on its own, by
+    whichever alias. Redis down asks them,
     as before. ``rest`` starts a model's rest the moment the gateway finds its cheapest hosts
     at fault (``litellm_gateway._StemHosts``), not when the reply ends. Only a rest, or Redis
     failing to say, is kept for the reply: one another turn starts while this reply runs a
@@ -153,28 +154,30 @@ class StemHostsGate:
     _unread: set[str] = field(default_factory=set)
 
     async def __call__(self, alias: str) -> bool:
-        if alias in self.recovering:
+        model = model_of(alias)
+        if any(model_of(other) == model for other in self.recovering):
             return False
-        if any(a.alias == alias and a.stem_hosts_failed for a in self.health.attempts):
+        if any(model_of(a.alias) == model and a.stem_hosts_failed for a in self.health.attempts):
             return False
-        if alias in self._resting:
+        if model in self._resting:
             return False
-        if alias in self._unread:
+        if model in self._unread:
             return True
         try:
-            resting = bool(await self.redis.exists(_STEM_HOSTS_RESTING.format(alias=alias)))
+            resting = bool(await self.redis.exists(_STEM_HOSTS_RESTING.format(model=model)))
         except REDIS_FAILURES:
             logger.debug("STEM hosts rest not read", exc_info=True)
-            self._unread.add(alias)
+            self._unread.add(model)
             return True
         if resting:
-            self._resting.add(alias)
+            self._resting.add(model)
         return not resting
 
     async def rest(self, alias: str) -> None:
-        self._resting.add(alias)
+        model = model_of(alias)
+        self._resting.add(model)
         try:
-            key = _STEM_HOSTS_RESTING.format(alias=alias)
+            key = _STEM_HOSTS_RESTING.format(model=model)
             await self.redis.set(key, "1", ex=STEM_HOSTS_REST_SECONDS)
         except REDIS_FAILURES:
             logger.debug("STEM hosts rest not recorded", exc_info=True)

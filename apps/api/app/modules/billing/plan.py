@@ -219,6 +219,9 @@ def chat_fallback_models(
     if primary == ROUTING.everyday and ROUTING.everyday_backup in candidates:
         candidates.remove(ROUTING.everyday_backup)
         candidates.insert(0, ROUTING.everyday_backup)
+    if primary_model is not None:
+        # One provider model has two names: failing on one, the other is no backup.
+        candidates = model_catalog.backups_after(primary, candidates)
     if needs_vision:
         backup = model_catalog.get(model_catalog.vision_backup_alias())
         used = {model_catalog.get(model_id).model for model_id in candidates}

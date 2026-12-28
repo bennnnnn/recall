@@ -154,6 +154,10 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")
     await decide_from_the_read(stem, _SPOKEN)
     assert (stem.model, stem.thinking) == ("free-chat", "hard")
+    # Light thinking is silence before the voice, there too (review of #3286).
+    light = _turn("what's 12 times 8", None, thinking="light")
+    await decide_from_the_read(light, _SPOKEN)
+    assert light.thinking == "off"
 
 
 @pytest.mark.asyncio
