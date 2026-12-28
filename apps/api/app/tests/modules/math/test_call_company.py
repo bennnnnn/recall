@@ -436,3 +436,33 @@ def test_a_sentence_may_end_on_a_bracket_and_a_bang(message: str) -> None:
 )
 def test_what_counts_as_company(message: str, company: bool) -> None:
     assert call_has_company(message) is company
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Solve 2x = 3! + 1",
+        "solve x + 1 = 4!*2",
+        "Find the Spearman rank correlation of [1,2,3] and [2,4,5].",
+        "Find Kendall's rank correlation of [1,2,3] and [2,4,5].",
+        "Find the prime factorization of 60 over 2.",
+    ],
+)
+def test_what_a_reader_would_leave_out_is_not_answered(text: str) -> None:
+    """``2x = 3! + 1`` was solved as ``2x = 3``, Spearman's got Pearson's, and 60 over 2 the
+    factors of 60 (review of #3282)."""
+    intent = extract_math_intent(text)
+    assert intent is None or is_declined(intent)
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Solve 2x + 1 = 7", "equation"),
+        ("Find the correlation of [1,2,3] and [2,4,5].", "statistics"),
+        ("Find the prime factorization of 60.", "number_theory"),
+    ],
+)
+def test_the_plain_question_still_is(text: str, kind: str) -> None:
+    intent = extract_math_intent(text)
+    assert intent is not None and intent.kind == kind

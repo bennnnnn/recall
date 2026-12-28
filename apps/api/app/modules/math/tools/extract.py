@@ -227,8 +227,8 @@ def _bare_formula(text: str) -> list[str]:
 
 # ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
 _FACTORIAL = re.compile(r"(?:[\d)}\]]|(?<![A-Za-z])[A-Za-z])[ \t]*!(?!=)")
-# ``mean(2,4!)``, ``\\(5!\\)``: more of the maths follows it, so it ends no sentence.
-_INNER_FACTORIAL = re.compile(r"\d[ \t]*![ \t]*[,)\]}\\]")
+# ``mean(2,4!)``, ``2x = 3! + 1``: more of the maths follows it, so it ends no sentence.
+_INNER_FACTORIAL = re.compile(r"\d[ \t]*![ \t]*[-,)\]}\\+*/^<>\u2212\u00d7\u00f7\u00b7]|\d![ \t]*=")
 _LAST_FACTORIAL = re.compile(r"\d[ \t]*!\s*[?.]?\s*$")
 # 5!! is 15, or (5!)!; "chosen from 5!!" is said with feeling.
 _TWO_FACTORIALS = re.compile(
