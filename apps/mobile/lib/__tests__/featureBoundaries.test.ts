@@ -67,7 +67,6 @@ const PUBLIC: Record<string, readonly string[]> = {
   ],
   drafts: [
     "components/EmailCard.tsx",
-    "model/emailCompose.ts",
     "model/emailDraftSanitize.ts",
   ],
   home: ["components/HomeContent.tsx", "components/HomeStarters.tsx", "model/homeOnScreen.ts"],
