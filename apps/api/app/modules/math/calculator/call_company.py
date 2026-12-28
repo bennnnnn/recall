@@ -128,6 +128,12 @@ _NUMBERED = re.compile(
     r"|\b\d+(?:st|nd|rd|th)\b",
     re.IGNORECASE | re.MULTILINE,
 )
+# "Task 2:", "3b)", "Page 12, #4:", "Section 2.1 Q3:": a label that opens the line.
+_LABEL = re.compile(
+    r"^[ \t]*+\(?(?!(?:add|subtract|multiply|divide|times|plus|minus|take|double|half)\b)"
+    r"(?:[A-Za-z]{0,12}+\.?[ \t]?#?\d{1,3}(?:\.\d{1,2})*+[a-z]?(?![A-Za-z]),?[ \t]*+){1,3}[:)]",
+    re.IGNORECASE | re.MULTILINE,
+)
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _FACTORIAL = re.compile(r"[ \t]*!")
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
@@ -179,7 +185,7 @@ def call_has_company(message: str) -> bool:
         left += text[at:start] + _HOLE
         at = end
     left = _EXPLAIN.sub("", left + text[at:])
-    left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _GROUPED.sub(r"\1", left)))
+    left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _LABEL.sub("", _GROUPED.sub(r"\1", left))))
     if any(
         _HOLE in formula and _ONLY_CALLS.fullmatch(formula) is None
         for formula in _SPAN.findall(left)
