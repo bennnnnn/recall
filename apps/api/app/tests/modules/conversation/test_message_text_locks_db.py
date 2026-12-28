@@ -96,6 +96,7 @@ async def test_an_email_draft_edited_as_the_photo_lands_keeps_the_photo(
             make_user(id=user_id),
             chat_id,
             message_id,
+            place=0,
             to="b@c.com",
             subject="Bye",
             body="Shorter",

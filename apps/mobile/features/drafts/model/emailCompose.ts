@@ -1,4 +1,5 @@
-import type { EmailDraft } from "@/lib/richBlocks";
+import { collectClosedFenceBodies } from "@/lib/fence/scan";
+import { parseEmailDraft, type EmailDraft } from "@/lib/richBlocks";
 
 export function fullEmailText(draft: EmailDraft): string {
   const parts: string[] = [];
@@ -7,6 +8,24 @@ export function fullEmailText(draft: EmailDraft): string {
   if (parts.length) parts.push("");
   parts.push(draft.body);
   return parts.join("\n");
+}
+
+/** The draft as its card saves it, with no spaces around a field. */
+export function trimmedDraft(draft: EmailDraft): EmailDraft {
+  const to = draft.to?.trim();
+  const subject = draft.subject?.trim();
+  return { ...(to ? { to } : {}), ...(subject ? { subject } : {}), body: draft.body.trim() || draft.body };
+}
+
+/** A draft's text as its card would show it once saved. */
+function readBack(body: string): string {
+  return fullEmailText(trimmedDraft(parseEmailDraft(body) ?? { body }));
+}
+
+/** Which of a reply's email drafts says `text` (a Yes and a No are two), or -1. */
+export function emailDraftPlace(reply: string, text: string): number {
+  const wanted = readBack(text);
+  return collectClosedFenceBodies(reply, "email").findIndex((body) => readBack(body) === wanted);
 }
 
 /**

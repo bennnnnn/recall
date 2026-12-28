@@ -8,7 +8,7 @@ from app.services.text.md_fence_scan import (
     iter_fences,
     line_fences,
     map_closed_fences,
-    replace_first_closed_fence_body,
+    replace_closed_fence_body,
     strip_closed_fences,
     strip_gfm_pipe_tables,
     strip_hand_sketch_filler,
@@ -28,11 +28,9 @@ def test_close_unclosed_fences_adds_closer() -> None:
     assert close_unclosed_fences("plain prose") == "plain prose"
 
 
-def test_replace_first_closed_fence_body_keeps_surrounding_prose() -> None:
+def test_replace_closed_fence_body_keeps_surrounding_prose() -> None:
     text = "Intro\n```email\nTo: a@b.com\nSubject: Hi\n\nHello\n```\nOutro\n"
-    next_text = replace_first_closed_fence_body(
-        text, "email", "To: b@c.com\nSubject: Bye\n\nShorter"
-    )
+    next_text = replace_closed_fence_body(text, "email", "To: b@c.com\nSubject: Bye\n\nShorter")
     assert next_text is not None
     assert next_text.startswith("Intro\n```email\n")
     assert "To: b@c.com" in next_text
@@ -54,7 +52,7 @@ def test_a_body_holding_fence_lines_gets_a_longer_fence(draft: str, run: int) ->
     """An email draft that quotes code closed its own ```email fence at the first ``` line,
     and the rest spilled into the reply as markdown. The fence grows past every run."""
     text = "Intro\n```email\nTo: a@b.com\n\nHello\n```\nOutro\n"
-    rewritten = replace_first_closed_fence_body(text, "email", f"To: a@b.com\n\n{draft}")
+    rewritten = replace_closed_fence_body(text, "email", f"To: a@b.com\n\n{draft}")
     assert rewritten is not None
     fences = [fence for fence in iter_fences(rewritten) if fence.lang == "email"]
     assert len(fences) == 1 and fences[0].closed
@@ -73,14 +71,11 @@ _REWRITES = json.loads(
 def test_the_rewrite_is_the_one_the_phone_reads_back(case: dict[str, str]) -> None:
     """The phone's twin and its card reading hold to the same file
     (apps/mobile lib/__tests__/fenceBodyRewrites.test.ts)."""
-    assert (
-        replace_first_closed_fence_body(case["text"], case["lang"], case["body"])
-        == case["expected"]
-    )
+    assert replace_closed_fence_body(case["text"], case["lang"], case["body"]) == case["expected"]
 
 
-def test_replace_first_closed_fence_body_returns_none_without_fence() -> None:
-    assert replace_first_closed_fence_body("plain", "email", "Hi") is None
+def test_replace_closed_fence_body_returns_none_without_fence() -> None:
+    assert replace_closed_fence_body("plain", "email", "Hi") is None
 
 
 def test_map_closed_fences_leftover_rewrites_past_cap() -> None:

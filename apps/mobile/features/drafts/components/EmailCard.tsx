@@ -8,7 +8,7 @@ import { CardShell } from "@/components/rich/CardShell";
 import { BrandMark } from "@/ui/icons/brand";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useEmailCardPersist } from "@/features/drafts/hooks/useEmailCardPersist";
-import { fullEmailText } from "@/features/drafts/model/emailCompose";
+import { fullEmailText, trimmedDraft } from "@/features/drafts/model/emailCompose";
 import { openGmailCompose } from "@/features/drafts/model/openGmailCompose";
 import { notifySuccess, tap } from "@/lib/haptics";
 import { IconSize } from "@/ui/icons/sizes";
@@ -26,17 +26,6 @@ function draftFields(draft: EmailDraft) {
     to: draft.to ?? "",
     subject: draft.subject ?? "",
     body: draft.body,
-  };
-}
-
-function toDraft(fields: { to: string; subject: string; body: string }): EmailDraft {
-  const to = fields.to.trim();
-  const subject = fields.subject.trim();
-  const body = fields.body.trim();
-  return {
-    ...(to ? { to } : {}),
-    ...(subject ? { subject } : {}),
-    body: body || fields.body,
   };
 }
 
@@ -61,8 +50,8 @@ export function EmailCard({ draft }: Props) {
     setFields(draftFields({ to: draftTo, subject: draftSubject, body: draftBody }));
   }, [draftTo, draftSubject, draftBody, editingRef]);
 
-  const currentDraft = useMemo(() => toDraft(fields), [fields]);
-  const persistNow = useEmailCardPersist(currentDraft, editing);
+  const currentDraft = useMemo(() => trimmedDraft(fields), [fields]);
+  const persistNow = useEmailCardPersist(draft, currentDraft, editing);
   const copyPayload = fullEmailText(currentDraft);
 
   const onGmail = async () => {
@@ -94,7 +83,7 @@ export function EmailCard({ draft }: Props) {
       setFields(next);
       setSaving(true);
       try {
-        if (await persistNow(toDraft(next))) setEditing(false);
+        if (await persistNow(trimmedDraft(next))) setEditing(false);
       } finally {
         setSaving(false);
       }

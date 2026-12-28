@@ -8,8 +8,7 @@ import { patchCachedChatMessage } from "@/features/chat/model/messageCache";
 import { useChatManagementActions } from "@/features/chat/hooks/useChatManagementActions";
 import { useChatShareMenu } from "@/features/chat/hooks/useChatShareMenu";
 import { useMessageFeedback } from "@/features/chat/hooks/useMessageFeedback";
-import { fullEmailText } from "@/features/drafts/model/emailCompose";
-import { replaceFirstClosedFenceBody } from "@/lib/fence/scan";
+import { emailDraftPlace } from "@/features/drafts/model/emailCompose";
 import type { EmailDraft } from "@/lib/richBlocks";
 import { isServerId } from "@/lib/serverId";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
@@ -52,6 +51,8 @@ export function useChatActions({
   const feedback = useActionFeedbackOptional();
   const messagesRef = useLatestRef(messages);
   const emailSavesRef = useRef(new Map<string, Promise<boolean>>());
+  /** Each edited reply as the server last saved it: the thread shows it a render later. */
+  const savedRepliesRef = useRef(new Map<string, string>());
   const [menuVisible, setMenuVisible] = useState(false);
   const [actionBanner, setActionBanner] = useState<ChatActionBanner | null>(null);
 
@@ -69,26 +70,26 @@ export function useChatActions({
   const handleFeedback = useMessageFeedback({ token, chatId, editThread, t });
 
   const handleSaveEmailDraft = useCallback(
-    (messageId: string, draft: EmailDraft): Promise<boolean> => {
+    (messageId: string, draft: EmailDraft, was: string): Promise<boolean> => {
       if (!token || !chatId || !isServerId(messageId)) return Promise.resolve(false);
-      const fenceBody = fullEmailText(draft);
       const message = messagesRef.current.find((m) => m.id === messageId);
-      if (!message || message.role !== "assistant" ||
-          replaceFirstClosedFenceBody(message.content, "email", fenceBody) == null) {
-        return Promise.resolve(false);
-      }
+      if (message?.role !== "assistant") return Promise.resolve(false);
       // The card owns its unsaved fields. Never infer success from a React
       // state updater (which can run later or twice), or cache an unsaved edit.
       // Serialize writes so a slow earlier request cannot win on the server.
       const key = `${chatId}:${messageId}`;
       const pending = emailSavesRef.current.get(key) ?? Promise.resolve(true);
       const saving = pending.then(async () => {
+        const place = emailDraftPlace(savedRepliesRef.current.get(key) ?? message.content, was);
         try {
+          if (place < 0) throw new Error("no such draft in the reply");
         const updated = await api.updateMessageEmail(token, chatId, messageId, {
+          place,
           to: draft.to,
           subject: draft.subject,
           body: draft.body,
         });
+        savedRepliesRef.current.set(key, updated.content);
         editThread(
           (prev) => prev.map((mm) => (mm.id === messageId ? { ...mm, content: updated.content } : mm)),
           "email_draft_saved",

@@ -266,6 +266,8 @@ describe("useChatActions", () => {
 const EMAIL_MESSAGE_ID = "11111111-1111-1111-1111-111111111111";
 const EMAIL_CONTENT = "Here.\n```email\nTo: a@b.com\nSubject: Hi\n\nHello\n```\n";
 
+const EMAIL_WAS = "To: a@b.com\nSubject: Hi\n\nHello";
+
 describe("useChatActions email draft", () => {
   it("saves with a queued state updater and serializes overlapping writes", async () => {
     const updaters: React.SetStateAction<Message[]>[] = [];
@@ -285,12 +287,12 @@ describe("useChatActions email draft", () => {
       return <Text>deferred</Text>;
     }
     await render(<DeferredProbe />);
-    const first = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "First", body: "One" });
-    const second = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "Second", body: "Two" });
+    const first = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "First", body: "One" }, EMAIL_WAS);
+    const second = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "Second", body: "Two" }, "Subject: First\n\nOne");
     await act(async () => { await Promise.resolve(); });
     expect(api.updateMessageEmail).toHaveBeenCalledTimes(1);
     expect(updaters).toHaveLength(0);
-    resolvers[0]({ ...original, content: "First saved" });
+    resolvers[0]({ ...original, content: "Here.\n```email\nSubject: First\n\nOne\n```\n" });
     expect(await first).toBe(true);
     await act(async () => { await Promise.resolve(); });
     expect(api.updateMessageEmail).toHaveBeenCalledTimes(2);
@@ -349,10 +351,11 @@ describe("useChatActions email draft", () => {
         to: "a@b.com",
         subject: "Bye",
         body: "Hello",
-      });
+      }, EMAIL_WAS);
     });
 
     expect(api.updateMessageEmail).toHaveBeenCalledWith("tok", "chat-1", EMAIL_MESSAGE_ID, {
+      place: 0,
       to: "a@b.com",
       subject: "Bye",
       body: "Hello",

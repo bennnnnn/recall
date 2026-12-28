@@ -26,7 +26,7 @@ from app.models.schemas.page import Page
 from app.modules.analytics import service as analytics_service
 from app.modules.chat import title_placeholder
 from app.modules.chat.client_message import claim_key
-from app.modules.chat.email_fence import rewrite_first_email_fence
+from app.modules.chat.email_fence import rewrite_email_fence
 from app.modules.chat.finalize import finalize_registry
 from app.modules.chat.late_photo import drop_late_photos
 from app.modules.chat.related.related_prompts import (
@@ -559,11 +559,12 @@ async def update_message_email(
     chat_id: UUID,
     message_id: UUID,
     *,
+    place: int,
     to: str | None,
     subject: str | None,
     body: str,
 ) -> Message:
-    """Rewrite the first ```email fence on an assistant message. Not arbitrary content PATCH."""
+    """Rewrite one ```email fence of an assistant message. Not arbitrary content PATCH."""
     await get_chat(session, user, chat_id)
     message = await conversation_history.message_to_rewrite(session, message_id, chat_id)
     if message is None:
@@ -574,7 +575,7 @@ async def update_message_email(
         raise ChatsError("Message not found", status_code=404)
     if message.role != "assistant":
         raise ChatsError("Only assistant email drafts can be updated", status_code=400)
-    rewritten = rewrite_first_email_fence(message.content, to=to, subject=subject, body=body)
+    rewritten = rewrite_email_fence(message.content, place=place, to=to, subject=subject, body=body)
     if rewritten is None:
         raise ChatsError("No email draft on this message", status_code=400)
     if rewritten == message.content:

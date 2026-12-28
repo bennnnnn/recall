@@ -199,11 +199,12 @@ export const chatsApi = {
     token: string,
     chatId: string,
     messageId: string,
-    draft: { to?: string; subject?: string; body: string },
+    draft: { place: number; to?: string; subject?: string; body: string },
   ) =>
     request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/email`, token, {
       method: "PATCH",
       body: JSON.stringify({
+        place: draft.place,
         to: draft.to ?? "",
         subject: draft.subject ?? "",
         body: draft.body,

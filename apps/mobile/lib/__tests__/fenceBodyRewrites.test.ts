@@ -1,15 +1,15 @@
 /**
  * A fence body rewrite (the email card's save) as the server writes it and the phone reads it
  * back (docs/fixtures/fence_body_rewrites.json, which the API's test_md_fence_scan.py holds to
- * `replace_first_closed_fence_body`). A draft quoting code gets a fence longer than every run
+ * `replace_closed_fence_body`). A draft quoting code gets a fence longer than every run
  * it holds; the phone must still draw that fence as the same card, not as prose.
  */
 import cases from "../../../../docs/fixtures/fence_body_rewrites.json";
 import { classifyFence } from "@/lib/fence/dispatch";
-import { openerBacktickRun, parseFenceLang, replaceFirstClosedFenceBody } from "@/lib/fence/scan";
+import { openerBacktickRun, parseFenceLang } from "@/lib/fence/scan";
 import { markdownItInstance } from "@/lib/markdown/parser";
 
-type Rewrite = { name: string; text: string; lang: string; body: string; expected: string };
+type Rewrite = { name: string; lang: string; body: string; expected: string };
 
 function emailFence(text: string) {
   const token = markdownItInstance.parse(text, {}).find((t) => t.type === "fence");
@@ -17,11 +17,7 @@ function emailFence(text: string) {
   return { lang: parseFenceLang(token.info.trim()), content: token.content, markup: token.markup };
 }
 
-describe.each(cases as Rewrite[])("$name", ({ text, lang, body, expected }) => {
-  it("is rewritten as the server writes it", () => {
-    expect(replaceFirstClosedFenceBody(text, lang, body)).toBe(expected);
-  });
-
+describe.each(cases as Rewrite[])("$name", ({ lang, body, expected }) => {
   it("reads back as one fence holding the whole draft, drawn as its card", () => {
     const fence = emailFence(expected);
     expect(fence.lang).toBe(lang);

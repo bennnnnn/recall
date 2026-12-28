@@ -278,6 +278,7 @@ async def update_message_email(
         user,
         chat_id,
         message_id,
+        place=body.place,
         to=body.to,
         subject=body.subject,
         body=body.body,

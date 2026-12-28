@@ -222,19 +222,19 @@ def iter_closed_fences(text: str, lang: str) -> Iterator[tuple[int, int, str]]:
             yield fence.start, fence.end, text[fence.body_start : fence.body_end]
 
 
-def replace_first_closed_fence_body(text: str, lang: str, new_body: str) -> str | None:
-    """Replace the inner body of the first closed ```lang fence, or None with none.
+def replace_closed_fence_body(text: str, lang: str, new_body: str, place: int = 0) -> str | None:
+    """Replace the inner body of the closed ```lang fence at ``place``, or None with none there.
 
     The opener and closer stay, made longer than any run of their character in the new
     body: a body holding a ``` line (an email draft quoting code) closed the fence there,
-    and the rest of it spilled out as the reply's own markdown. The phone's twin is
-    ``replaceFirstClosedFenceBody`` (lib/fence/scan.ts); both read
-    docs/fixtures/fence_body_rewrites.json.
+    and the rest of it spilled out as the reply's own markdown. The phone reads
+    each rewrite back (docs/fixtures/fence_body_rewrites.json).
     """
     wanted = lang.lower()
-    hit = next((f for f in iter_fences(text) if f.closed and f.lang == wanted), None)
-    if hit is None:
+    hits = [fence for fence in iter_fences(text) if fence.closed and fence.lang == wanted]
+    if place >= len(hits):
         return None
+    hit = hits[place]
     body = new_body.rstrip("\n") + "\n"
     run = _fence_run_for(body, hit.opener)
     opener = _with_run(text[hit.start : hit.body_start], run)

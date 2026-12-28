@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { useAssistantMessageId } from "@/components/rich/messageScope";
 import { useEmailDraftSave } from "@/features/drafts/context/emailDraftPersist";
-import { fullEmailText } from "@/features/drafts/model/emailCompose";
+import { fullEmailText, trimmedDraft } from "@/features/drafts/model/emailCompose";
 import { registerEmailDraftFlusher } from "@/features/drafts/model/emailDraftFlush";
 import type { EmailDraft } from "@/lib/richBlocks";
 import { isServerId } from "@/lib/serverId";
@@ -10,11 +10,13 @@ import { useLatestRef } from "@/lib/latestRef";
 
 const EMAIL_DRAFT_PERSIST_DEBOUNCE_MS = 600;
 
-export function useEmailCardPersist(currentDraft: EmailDraft, editing: boolean) {
+/** `stored` is the draft as the reply holds it, `currentDraft` as the card does. */
+export function useEmailCardPersist(stored: EmailDraft, currentDraft: EmailDraft, editing: boolean) {
   const save = useEmailDraftSave();
   const messageId = useAssistantMessageId();
   const draftRef = useLatestRef(currentDraft);
-  const lastSentRef = useRef(fullEmailText(currentDraft));
+  const storedText = fullEmailText(trimmedDraft(stored));
+  const lastSentRef = useRef(storedText);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
 
   const persistNow = useCallback(
@@ -29,7 +31,7 @@ export function useEmailCardPersist(currentDraft: EmailDraft, editing: boolean) 
           const next = draftRef.current;
           const text = fullEmailText(next);
           try {
-            if (!await save(messageId, next)) return false;
+            if (!await save(messageId, next, lastSentRef.current)) return false;
           } catch {
             return false;
           }
@@ -43,6 +45,11 @@ export function useEmailCardPersist(currentDraft: EmailDraft, editing: boolean) 
     },
     [save, messageId, draftRef],
   );
+
+  // A card first drawn mid-stream held half its draft: unedited, it is not a change to save.
+  useEffect(() => {
+    if (!inFlightRef.current) lastSentRef.current = storedText;
+  }, [storedText]);
 
   useEffect(() => {
     if (!editing) return;

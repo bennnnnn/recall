@@ -275,12 +275,13 @@ def test_patch_message_email_rewrites_via_service():
         r = client.patch(
             f"/chats/{chat_id}/messages/{message_id}/email",
             headers={"Authorization": "Bearer tok"},
-            json={"to": "a@b.com", "subject": "Hi", "body": "Shorter"},
+            json={"place": 1, "to": "a@b.com", "subject": "Hi", "body": "Shorter"},
         )
 
     assert r.status_code == 200
     assert r.json()["content"].startswith("```email")
     update.assert_awaited_once()
+    assert update.await_args is not None and update.await_args.kwargs["place"] == 1
 
 
 def test_rename_chat_rejects_blank_title():

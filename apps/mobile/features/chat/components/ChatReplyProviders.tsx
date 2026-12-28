@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 
 import { ClarifyActionsProvider } from "@/components/rich/clarifyContext";
-import { EmailDraftPersistProvider } from "@/features/drafts/context/emailDraftPersist";
-import type { EmailDraft } from "@/lib/richBlocks";
+import { EmailDraftPersistProvider, type SaveEmailDraft } from "@/features/drafts/context/emailDraftPersist";
 
 type Props = {
   /** Saves an edited email card on its message. */
-  saveEmailDraft: (messageId: string, draft: EmailDraft) => Promise<boolean>;
+  saveEmailDraft: SaveEmailDraft;
   /** Sends a user message through the chat's send path (a clarify card's picks); false when refused. */
   send: (text: string) => Promise<boolean>;
   /** A reply is streaming or saving: cards that send wait. */

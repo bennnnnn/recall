@@ -4,13 +4,13 @@ from uuid import uuid4
 import pytest
 
 from app.models.schemas import EmailDraftUpdate
-from app.modules.chat.email_fence import format_email_fence_body, rewrite_first_email_fence
+from app.modules.chat.email_fence import format_email_fence_body, rewrite_email_fence
 from app.modules.chat.service import ChatsError, update_message_email
 from app.tests.fakes import redis_mock
 
 
 def test_email_draft_update_treats_blank_to_as_missing() -> None:
-    parsed = EmailDraftUpdate(to="  ", subject="Hi", body="Hello")
+    parsed = EmailDraftUpdate(place=0, to="  ", subject="Hi", body="Hello")
     assert parsed.to is None
     assert parsed.subject == "Hi"
 
@@ -24,18 +24,22 @@ def test_format_email_fence_body_matches_mobile_full_text() -> None:
     assert format_email_fence_body(to=None, subject=None, body="Hello") == "Hello"
 
 
-def test_rewrite_first_email_fence_leaves_later_fences() -> None:
-    content = (
-        "Draft:\n```email\nTo: a@b.com\nSubject: One\n\nFirst\n```\n"
-        "```email\nTo: b@c.com\nSubject: Two\n\nSecond\n```\n"
-    )
-    rewritten = rewrite_first_email_fence(content, to="z@z.com", subject="Short", body="Done")
+_YES_AND_NO = (
+    "**Yes:**\n```email\nSubject: One\n\nFirst\n```\n"
+    "**No:**\n```email\nSubject: Two\n\nSecond\n```\n"
+)
+
+
+@pytest.mark.parametrize("place, edited, kept", [(0, "First", "Second"), (1, "Second", "First")])
+def test_an_edited_draft_leaves_the_others_as_they_were(place: int, edited: str, kept: str) -> None:
+    rewritten = rewrite_email_fence(_YES_AND_NO, place=place, to=None, subject="Mine", body="Done")
     assert rewritten is not None
-    assert "To: z@z.com" in rewritten
-    assert "Subject: Short" in rewritten
-    assert "First" not in rewritten
-    assert "Subject: Two" in rewritten
-    assert "Second" in rewritten
+    assert edited not in rewritten and kept in rewritten
+    assert rewritten.count("Subject: Mine\n\nDone\n") == 1
+
+
+def test_a_draft_that_is_not_there_is_not_rewritten() -> None:
+    assert rewrite_email_fence(_YES_AND_NO, place=2, to=None, subject=None, body="Done") is None
 
 
 @pytest.mark.asyncio
@@ -72,6 +76,7 @@ async def test_update_message_email_rewrites_assistant_fence() -> None:
             user,
             chat_id,
             message_id,
+            place=0,
             to="b@c.com",
             subject="Bye",
             body="Shorter",
@@ -103,6 +108,7 @@ async def test_update_message_email_rejects_user_role() -> None:
             MagicMock(),
             uuid4(),
             uuid4(),
+            place=0,
             to="a@b.com",
             subject="Hi",
             body="Hello",
@@ -129,6 +135,7 @@ async def test_update_message_email_requires_email_fence() -> None:
             MagicMock(),
             uuid4(),
             uuid4(),
+            place=0,
             to="a@b.com",
             subject="Hi",
             body="Hello",
@@ -156,6 +163,7 @@ async def test_update_message_email_404_when_missing() -> None:
             MagicMock(),
             uuid4(),
             uuid4(),
+            place=0,
             to="a@b.com",
             subject="Hi",
             body="Hello",

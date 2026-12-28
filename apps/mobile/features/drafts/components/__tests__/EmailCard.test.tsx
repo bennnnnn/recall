@@ -50,6 +50,22 @@ describe("EmailCard persist", () => {
     expect(ui.getByLabelText("chat.email_card_done")).toBeTruthy();
   });
 
+  it("a card drawn as its reply streamed in, and never edited, saves nothing", async () => {
+    const save = jest.fn().mockResolvedValue(true);
+    const card = (body: string) => (
+      <EmailDraftPersistProvider save={save}>
+        <AssistantMessageScope messageId={MESSAGE_ID}>
+          <EmailCard draft={{ subject: "Friday", body }} />
+        </AssistantMessageScope>
+      </EmailDraftPersistProvider>
+    );
+    const ui = await render(card("Sorry, I"));
+    await ui.rerender(card("Sorry, I can't make it."));
+    expect(await flushEmailDrafts()).toBe(true);
+    await ui.unmount();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("saves the current draft when Done is pressed", async () => {
     const save = jest.fn().mockResolvedValue(true);
     const { getByLabelText, getByPlaceholderText } = await render(
@@ -71,7 +87,7 @@ describe("EmailCard persist", () => {
         to: "a@b.com",
         subject: "Shorter",
         body: "Hello",
-      });
+      }, "To: a@b.com\nSubject: Hi\n\nHello");
     });
   });
 

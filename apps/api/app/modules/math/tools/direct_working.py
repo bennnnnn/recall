@@ -13,7 +13,7 @@ import re
 from app.services.part.answer_cards import ANSWER_BOLD
 from app.services.stem.answer_fence import answer_header_and_value
 from app.services.stem.card_value import split_working
-from app.services.text.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
+from app.services.text.md_fence_scan import iter_closed_fences, replace_closed_fence_body
 
 _ANSWER_HEADING = re.compile(rf"^{ANSWER_BOLD}\b", re.MULTILINE)
 _OPERATORS = (("\u00d7", "\\times"), ("\u00f7", "\\div"), ("\u00b7", "\\cdot"), ("\u2212", "-"))
@@ -29,7 +29,7 @@ def working_above_card(reply: str, user_text: str) -> str:
         return reply
     headers, value = answer_header_and_value(body)
     working, answer = split_working(value)
-    carded = replace_first_closed_fence_body(reply, "answer", "\n".join([*headers, answer]))
+    carded = replace_closed_fence_body(reply, "answer", "\n".join([*headers, answer]))
     if working is None or carded is None:
         return reply
     before = carded[:start].rstrip("\n")

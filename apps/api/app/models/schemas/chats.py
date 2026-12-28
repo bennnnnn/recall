@@ -91,8 +91,10 @@ class FeedbackUpdate(BaseModel):
 
 
 class EmailDraftUpdate(BaseModel):
-    """Structured EmailCard fields — rewritten into the first ```email fence only."""
+    """Structured EmailCard fields — rewritten into one ```email fence of the message."""
 
+    # Which of the message's email drafts, counted from 0 (a Yes and a No are two).
+    place: int = Field(ge=0, le=100)
     to: UserText | None = Field(default=None, max_length=320)
     subject: UserText | None = Field(default=None, max_length=300)
     body: UserText = Field(default="", max_length=20_000)
