@@ -558,6 +558,7 @@ function EditSlot({
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
   const nested = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
+  // Text in the box draws the caret at its own ends; a fraction there leaves it to the box.
   const structured = nested.some((node) => node.kind !== "text");
   const parts = eachSideOf(caret, text, group.open + 1, group.close).map((part) => text.slice(part.start, part.end));
   const focus = innermostSlot(text, caret);
@@ -589,17 +590,21 @@ function EditSlot({
     >
       <View style={s.slotRow}>
         {structured ? (
-          clusterDraftNodes(nested).map((piece, i) => (
-            <DraftAtom
-              key={`${piece.node.kind}-${piece.node.start}-${i}`}
-              piece={piece}
-              input={text}
-              caret={caret}
-              before={before}
-              after={after}
-              onMoveCaret={onMoveCaret}
-            />
-          ))
+          <>
+            {atStart && nested[0]!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
+            {clusterDraftNodes(nested).map((piece, i) => (
+              <DraftAtom
+                key={`${piece.node.kind}-${piece.node.start}-${i}`}
+                piece={piece}
+                input={text}
+                caret={caret}
+                before={before}
+                after={after}
+                onMoveCaret={onMoveCaret}
+              />
+            ))}
+            {atEnd && nested.at(-1)!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
+          </>
         ) : (
           <>
             {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
