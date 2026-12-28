@@ -30,17 +30,16 @@ TODO_READ_HINT = (
 # and finalize cuts that copy (``chat.finalize.finalize_todos``; QA chat, 2026-12-11).
 TODO_SCREEN_NAMES = "(in the app: To-do, Tareas, Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू)"  # noqa: RUF001 - the Turkish name for To-do has a dotless i
 TODO_CHANGE_RULE = (
-    "You can't add or change to-dos or set a reminder or alarm: when asked, write one short "
-    f"line, in their language, that they can do it in To-do {TODO_SCREEN_NAMES}, then an "
-    "empty ```todo_link fence (a button that opens the list), asking for no detail. Never "
-    "say one was set, added or changed, and never offer to set one. A list, plan or "
+    "You can only read to-dos. Asked to add or change one, or to set a reminder or alarm, "
+    "write one short line in their language saying they can do it in To-do "
+    f"{TODO_SCREEN_NAMES}, then an empty ```todo_link fence (a button that opens it), and ask "
+    "for no detail. Never say one was set, and never offer to set one. A list, plan or "
     "checklist they ask for is written in full, with no button."
 )
 _TODO_READ_ONLY_TURN = (
-    "This chat can only read the user's to-dos. "
-    + TODO_CHANGE_RULE
-    + " A question about their list, their day or a date is answered from **To-do** with no "
-    "button, and a fact to remember is memory's, not a to-do.\n"
+    TODO_CHANGE_RULE
+    + " Answer a question about their list, their day or a date from **To-do**, with no "
+    "button.\n"
 )
 _TODO_DATES_HINT = (
     "Parse relative dates using the user's local time in the prompt. Do not invent dates. "

@@ -1,7 +1,7 @@
 """Replies the server writes itself, so the turn never calls a model.
 
 A recurring-pay estimate, what a bare algebra expression ("3x") means, the local time
-or date, where the user is, a fact from their profile, a settings change to confirm, a
+or date, where the user is, a fact from their profile, a
 to-do change asked in chat (chat only reads them: the To-do button),
 and the "location not set" answer to a nearby question that has no place to search from.
 """
@@ -11,18 +11,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from redis.asyncio import Redis
-
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.modules import memory as memory_service
 from app.modules import todos as todos_service
 from app.modules import web_search as web_search_service
-from app.modules.account import settings_proposal as settings_proposal_service
-from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat import recurring_pay as recurring_pay_service
 from app.modules.chat.precision_reply import rounded_again
-from app.modules.chat.turn_prep.clauses import request_body
 from app.modules.chat.turn_prep.followups import SubjectFollowup
 from app.modules.chat.turn_prep.request import ClientGeoContext, TurnIdentity, TurnRequest
 from app.modules.chat.turn_prep.saved_place import last_report_answer, profile_place
@@ -59,14 +54,12 @@ async def resolve_instant_reply(
     request: TurnRequest,
     identity: TurnIdentity,
     settings: Settings,
-    redis: Redis,
     plan: TurnPlan | None = None,
 ) -> str | None:
     """Phase A: runs beside the prompt build and the fallback-model health read.
 
-    A message with several requests has none: the clock or a settings card would
-    stand in for the reply and drop the rest ("switch to dark mode, and also what is
-    the capital of France?"). Its settings card goes under the reply (``settings_card``).
+    A message with several requests has none: the clock would stand in for
+    the reply and drop the rest ("what time is it, and what is the capital of France?").
     """
     if plan is not None and plan.multi:
         return None
@@ -112,40 +105,12 @@ async def resolve_instant_reply(
     )
     if asked:
         return await _profile_reply(asked, identity)
-    # "Forget everything you know about me": chat changes no setting but the theme;
+    # "Forget everything you know about me": chat changes no setting;
     # it says where, and never claims a wipe the model cannot do.
     reset = memory_service.memory_reset_request(content)
     if reset is not None:
         return _MEMORY_IN_SETTINGS[reset]
-    settings_changes = extract_settings_changes(
-        content,
-        prior_assistant=_last_recent_assistant_content(request.recent_messages),
-    )
-    if not settings_changes:
-        return None
-    return await settings_proposal_service.materialize_settings_reply(
-        redis, identity.user, settings_changes
-    )
-
-
-async def settings_card(
-    identity: TurnIdentity, settings: Settings, redis: Redis, plan: TurnPlan | None
-) -> str | None:
-    """The settings card for the settings part of a multi-part message, under its reply.
-
-    "Switch to dark mode and tell me a joke": the model tells the joke, and the
-    card the user taps switches the theme, as a lone "switch to dark mode" does.
-    """
-    if plan is None or not plan.multi:
-        return None
-    changes = [
-        change
-        for part in plan.of_kind("settings")
-        for change in extract_settings_changes(request_body(part.text))
-    ]
-    if not changes:
-        return None
-    return await settings_proposal_service.materialize_settings_reply(redis, identity.user, changes)
+    return None
 
 
 async def _profile_reply(asked: str, identity: TurnIdentity) -> str | None:

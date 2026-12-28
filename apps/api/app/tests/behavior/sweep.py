@@ -13,13 +13,13 @@ in front raises the programming errors a decline would hide (``math/solve/declin
 
 ``expect`` per entry: "answer" (an ordinary reply that must reach the user),
 "instant" (the server answers without the model: the date, the time),
-"photo", "search", "image_gen", "read" (the reminder list), "settings", "memory",
+"photo", "search", "image_gen", "read" (the reminder list), "memory",
 "todo" (either to-do outcome), "todo_screen" (a reminder or to-do change asked in chat, in
 any language: nothing saved or changed, no claim that it was, the Open To-do button
 instead; chat only reads to-dos, owner 2026-11-27). A list asks
 for every outcome on the one turn: ``["search", "answer"]`` is a message with a live part
 and another
-answered beside it ("image_gen" and "settings" there are the picture or card a
+answered beside it ("image_gen" there is the picture a
 multi-part reply carries). Area "multi" must be read as more than one request and
 "multi lookalike" as one.
 
@@ -46,7 +46,6 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from app.models.orm import User
-from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.chart_sanitize import chart_is_drawable
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ask_for_a_drawing
@@ -93,7 +92,6 @@ EXPECTS = {
     "photo",
     "search",
     "image_gen",
-    "settings",
     "memory",
     *TODO_EXPECTS,
     *PICTURE_EXPECTS,
@@ -285,7 +283,6 @@ class Outcome:
     route: Any = None
     saved: list[dict[str, Any]] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
-    settings_changes: Any = None
     memory_command: bool = False
     problems: list[str] = field(default_factory=list)
 
@@ -455,10 +452,8 @@ async def _run_entry(entry: Entry) -> Outcome:
         ),
         settings,
     )
-    prior = entry.history[-1][1] if entry.history and entry.history[-1][0] == "assistant" else None
     # The user's words as production's readers take them: a photo's text is its content.
     said = memory_extract_user_text(entry.prompt)
-    outcome.settings_changes = extract_settings_changes(said, prior_assistant=prior)
     outcome.memory_command = bool(is_explicit_memory_command(said))
 
     user = _user(pro=entry.pro)
@@ -482,8 +477,6 @@ async def _run_entry(entry: Entry) -> Outcome:
         max_output_tokens=0,
         user_timezone=USER_TIMEZONE,
         user=user,
-        # A multi-part message's settings card, as the turn's prompt build made it.
-        settings_card=outcome.route.settings_card or None,
         after_card=outcome.route.after_card,
     )
     await _apply_the_read(ctx, entry, settings)
@@ -632,7 +625,7 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
     expects = set(entry.expects)
     canned = next((text for text in CANNED if final.strip().startswith(text)), None)
 
-    if expect in {"answer", "photo", "search", "image_gen", "settings", "memory"}:
+    if expect in {"answer", "photo", "search", "image_gen", "memory"}:
         if canned:
             problems.append(f"reply replaced by {canned!r}")
         elif (
@@ -657,8 +650,6 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
         # "3 cups of flour for 12 cookies…" is a problem to solve, not a pick to personalise.
         if entry.area in STEM_AREAS and "advice" in route.hints:
             problems.append("given the personal-recommendation hint")
-        if (outcome.settings_changes or route.settings_card) and "settings" not in expects:
-            problems.append(f"read as a settings change: {outcome.settings_changes}")
         if outcome.memory_command:
             problems.append("read as a memory command")
         # Whether to search is the model's call (``web_search``'s description says when):
@@ -724,8 +715,6 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
         problems.append("no web search")
     elif expect == "image_gen" and not (route.image_gen or route.picture):
         problems.append("no image generation")
-    elif expect == "settings" and not (outcome.settings_changes or route.settings_card):
-        problems.append("not read as a settings change")
     elif expect == "memory" and not outcome.memory_command:
         problems.append("not read as a memory command")
     elif expect == "todo_screen":

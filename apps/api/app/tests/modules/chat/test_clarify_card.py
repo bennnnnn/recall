@@ -281,7 +281,6 @@ _ASKED = f"{_ASK}\n\n{_fence({'questions': [_PRIORITY, _GOAL]})}"
         {"verified_subject": MagicMock()},
         {"solver_unverified": True},
         {"instant_reply": "It's 9:00."},
-        {"settings_card": "```settings_proposal\n{}\n```"},
         {"reply_picture": MagicMock()},
         {"answer_photo_ids": [uuid4()]},
         # Play is answered in kind: "Come" opening a chat got a card (2026-12-05).

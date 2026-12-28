@@ -80,7 +80,6 @@ _ALLOWED_KEYS = {
     "recalled",
     "summarized",
     "prior_messages",
-    "settings_card",
     "answer_photos",
     "reply_tools",
     "prep_ms",

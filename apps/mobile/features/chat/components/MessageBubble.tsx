@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { SettingsProposalCard } from "@/features/chat/components/SettingsProposalCard";
 import { TodoLinkButton } from "@/features/todos/components/TodoLinkButton";
 import { USER_COLUMN } from "@/features/chat/components/userColumn";
 import { UserMessageContent } from "@/features/chat/components/UserMessageContent";
@@ -130,8 +129,6 @@ export const MessageBubble = React.memo(function MessageBubble({
     actionsReady,
     showLiveClock,
     clockTimezone,
-    settingsProposals,
-    showSettingsProposals,
     showTodoLink,
     images,
     showImages,
@@ -153,7 +150,7 @@ export const MessageBubble = React.memo(function MessageBubble({
     streamStatusDetail,
   );
   // Generated image with no prose — copy, read aloud and regenerate are noise.
-  const imageOnlyActions = showImages && !hasMarkdown && !showLiveClock && !showSettingsProposals;
+  const imageOnlyActions = showImages && !hasMarkdown && !showLiveClock;
 
   return (
     <View style={[b.row, isUser ? b.userRow : b.assistantRow, highlighted && b.rowHighlighted]}>
@@ -259,15 +256,6 @@ export const MessageBubble = React.memo(function MessageBubble({
               />
             ) : null}
             <ReplyStoppedNote key={message.id} message={message} latest={isLastAssistant} after={nextUserText} />
-            {showSettingsProposals
-              ? settingsProposals.map((proposal, index) => (
-                  <SettingsProposalCard
-                    key={`${proposal.proposal_id}-${index}`}
-                    proposal={proposal}
-                    disabled={!isLastAssistant}
-                  />
-                ))
-              : null}
             {showTodoLink ? <TodoLinkButton /> : null}
             {showSearchSources ? <SearchSourcesStack sources={searchSources} /> : null}
         </View>

@@ -265,10 +265,6 @@ async def test_fetches_run_concurrently_not_serially():
             "app.modules.chat.turn_prep.augment.fetch_subject",
             AsyncMock(side_effect=slow_subject),
         ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
-        ),
     ):
         bundle = await build_stream_prompt_context(
             TurnRequest(
@@ -321,10 +317,6 @@ async def test_injects_the_subject_block_before_the_last_user_message():
             "app.modules.chat.turn_prep.augment.fetch_subject",
             AsyncMock(return_value=SubjectFetch("MATH_BLOCK", None, False, None, None)),
         ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
-        ),
     ):
         bundle = await build_stream_prompt_context(
             TurnRequest(
@@ -375,10 +367,6 @@ async def test_slim_coaching_turn_skips_phase_b_fetches():
             "app.modules.chat.turn_prep.augment.fetch_subject",
             fetch_subject_mock,
         ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
-        ),
     ):
         await build_stream_prompt_context(
             TurnRequest(
@@ -426,10 +414,6 @@ async def test_web_augment_takes_priors_from_the_prompt():
             AsyncMock(return_value=list(base_messages)),
         ),
         patch("app.modules.chat.turn_prep.augment.fetch_subject", fetch_subject_mock),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
-        ),
     ):
         await build_stream_prompt_context(
             TurnRequest(
@@ -489,10 +473,6 @@ async def test_verified_closed_math_sets_instant_reply(fake_redis, graph) -> Non
         patch(
             "app.modules.chat.turn_prep.augment.fetch_subject",
             AsyncMock(return_value=SubjectFetch("MATH_BLOCK", verified, False, None, None)),
-        ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
         ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
         patch(
@@ -593,10 +573,6 @@ async def test_verified_chemistry_owns_turn_over_incidental_math(fake_redis) -> 
                 )
             ),
         ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
-        ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
         patch(
             "app.modules.chat.turn_prep.context.plan_service.chat_fallback_models",
@@ -656,10 +632,6 @@ async def test_verified_math_keeps_llm_when_user_wants_steps(fake_redis) -> None
         patch(
             "app.modules.chat.turn_prep.augment.fetch_subject",
             AsyncMock(return_value=SubjectFetch("MATH_BLOCK", verified, False, None, None)),
-        ),
-        patch(
-            "app.modules.chat.turn_prep.instant.extract_settings_changes",
-            return_value=[],
         ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
         patch(

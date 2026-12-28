@@ -240,9 +240,8 @@ class Route:
     # The verified result handed to the model when it writes the reply itself.
     verified_answer: str = ""
     verified_text: str = ""
-    # A multi-part message's picture and settings card (the server's part of its reply).
+    # A multi-part message's picture (the server's part of its reply).
     picture: bool = False
-    settings_card: str = ""
     # The last reply asked with a clarify card: this reply may not ask again.
     after_card: bool = False
     # Saved memory was read for this turn, and with which scope; earlier chats searched.
@@ -270,8 +269,6 @@ class Route:
             parts.append("image_gen")
         if self.picture:
             parts.append("picture")
-        if self.settings_card:
-            parts.append("settings_card")
         if self.subject:
             parts.append(f"subject={self.subject}{'+solved' if self.solved else ''}")
         if self.instant:
@@ -671,7 +668,6 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             and settings.image_generation_enabled
             and can_use(user, "image_generation", settings)
         ),
-        settings_card=bundle.settings_card or "",
         after_card=bundle.after_card,
         memory=bool(loaded.get("load_memory")),
         memory_scope=str(loaded.get("memory_scope") or "") if loaded.get("load_memory") else "",
@@ -825,7 +821,6 @@ def mismatches(expect: Expect, route: Route) -> list[str]:
                 out.append(f"photo: {route.photo!r} still says {word!r}")
     check("image_gen", expect.image_gen, route.image_gen)
     check("picture", expect.picture, route.picture)
-    check("settings_card", expect.settings_card, bool(route.settings_card))
     # An intercepted turn (photo or generated image) never reaches the rest.
     if route.photo or route.image_gen:
         return out

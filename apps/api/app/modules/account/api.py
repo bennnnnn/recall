@@ -35,7 +35,6 @@ from app.models.schemas import (
     GoogleAuthRequest,
     LogoutRequest,
     RefreshRequest,
-    SettingsConfirmOut,
     UserOut,
     UserUpdate,
 )
@@ -50,7 +49,6 @@ from app.modules.account import export as export_service
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.account import profile as profile_service
 from app.modules.account import service as auth_service
-from app.modules.account import settings_proposal as settings_proposal_service
 from app.modules.account import tokens as tokens_service
 from app.modules.account import web_session as web_session
 from app.modules.billing import subscription as subscription_service
@@ -487,20 +485,6 @@ async def update_me(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return UserOut.model_validate(updated)
-
-
-@router.post("/me/settings-proposals/{proposal_id}/confirm", response_model=SettingsConfirmOut)
-async def confirm_settings_proposal(
-    proposal_id: str,
-    user: User = Depends(get_current_user),
-    redis: Redis = Depends(get_redis),
-) -> SettingsConfirmOut:
-    result = await settings_proposal_service.confirm_proposal(redis, user, proposal_id)
-    return SettingsConfirmOut(
-        user=UserOut.model_validate(result["user"]),
-        appearance=result.get("appearance"),
-        applied=result["applied"],
-    )
 
 
 @router.post("/me/pro-dev", response_model=UserOut)

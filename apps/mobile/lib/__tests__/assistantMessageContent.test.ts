@@ -311,7 +311,7 @@ describe("deriveAssistantMessageContent", () => {
     expect(result.showTodoLink).toBe(true);
   });
 
-  it("strips settings_proposal fences and exposes the card payload", () => {
+  it("strips an old theme card from a stored reply", () => {
     const result = deriveAssistantMessageContent({
       ...base,
       content: [
@@ -322,8 +322,6 @@ describe("deriveAssistantMessageContent", () => {
       ].join("\n"),
     });
 
-    expect(result.showSettingsProposals).toBe(true);
-    expect(result.settingsProposals[0]?.proposal_id).toBe("abc");
     expect(result.markdownContent).toBe("I can switch that for you: Appearance → Dark.");
   });
 

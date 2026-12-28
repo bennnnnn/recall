@@ -25,7 +25,7 @@ from app.modules.chat.transport.stream_status import announced_if_slow
 from app.modules.chat.turn_prep.augment import Augmentation, augment_after_prompt
 from app.modules.chat.turn_prep.instant import recurring_pay_reply, resolve_instant_reply
 from app.modules.chat.turn_prep.mode import classify_turn_mode, with_photo
-from app.modules.chat.turn_prep.money import server_parts, with_money_block
+from app.modules.chat.turn_prep.money import money_turn, with_money_block
 from app.modules.chat.turn_prep.reading import read_turn, read_turn_message
 from app.modules.chat.turn_prep.request import (
     ClientGeoContext,
@@ -185,8 +185,7 @@ class StreamContext:
     # the picture a multi-part message asked for, or a painting the read asked for in words
     # the intercept does not read (``reply_picture``, ``painted_ask``).
     answer_photo_ids: list[UUID] = field(default_factory=list)
-    # A multi-part message's settings card and picture: the server's part of the reply.
-    settings_card: str | None = None
+    # A multi-part message's picture: the server's part of the reply.
     reply_picture: ReplyPicture | None = None
     # The turn's one search budget, shared by its read's search and the reply's own calls
     # (``tool_loop.reply_calls``); made by the first of them.
@@ -259,8 +258,6 @@ class TurnPromptBundle:
     verified_subject: VerifiedSolveBlock | None = None
     solver_unverified: bool = False
     unverified_subject: str | None = None
-    # A multi-part message's settings card, added under the model's reply.
-    settings_card: str | None = None
     # Open models past their cool-down (``StreamContext.probe_models``).
     half_open_models: frozenset[str] = frozenset()
     solve_timed_out: bool = False
@@ -341,7 +338,6 @@ def stream_context_from_bundle(
         # prior assistant would mark "yes"/"go" as greetings again.
         lightweight_turn=bundle.lightweight,
         rich_context_turn=bundle.rich_context,
-        settings_card=bundle.settings_card,
         money=bundle.money,
         after_card=bundle.after_card,
         worked=bundle.worked,
@@ -554,9 +550,9 @@ async def build_stream_prompt_context(
         turn_plan=plan if plan.several_requests else None,
         holds_attachment=request.holds_attachment,
     )
-    prompt_messages, instant_reply, (fallback_models, half_open), extras = await gather_or_cancel(
+    prompt_messages, instant_reply, (fallback_models, half_open), money = await gather_or_cancel(
         _waits_on_memory(request, prompt_build),
-        resolve_instant_reply(request, identity, settings, redis, plan),
+        resolve_instant_reply(request, identity, settings, plan),
         _fallback_models(
             user,
             settings,
@@ -566,11 +562,10 @@ async def build_stream_prompt_context(
             unhealthy=request.unhealthy_models,
             half_open=request.half_open_models,
         ),
-        server_parts(request, identity, settings, redis, plan),
+        money_turn(request, identity, settings, redis, plan),
     )
     if timing is not None:
         timing.mark_phase("prompt_assembled")
-    card, money = extras
     if instant_reply is not None:
         money = None
     augmented, instant_reply = await augment_after_prompt(
@@ -591,7 +586,6 @@ async def build_stream_prompt_context(
         instant_reply=instant_reply,
         fallback_models=fallback_models,
     )
-    bundle.settings_card = card
     bundle.half_open_models = half_open
     bundle.money = money
     bundle.recent_messages = request.recent_messages

@@ -15,6 +15,4 @@ _MODULE_EXPORTS = (
     "consent",
     "deletion_ledger",
     "profile",
-    "settings_intent",
-    "settings_proposal",
 )

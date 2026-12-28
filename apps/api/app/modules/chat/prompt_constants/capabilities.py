@@ -21,36 +21,23 @@ IMAGE_SEARCH_OFF_HINT = (
     "image links."
 )
 
-# The theme is the one setting a chat line changes (its card, settings_proposal); the
-# model once offered "I can switch that for you" for the model, tone and language.
+# Chat changes no setting, the theme included (owner, 2026-12-28): the one rule for all of them,
+# said in the everyday prompt and the full one.
 SETTINGS_IN_APP_HINT = (
-    "Settings: from chat you can switch only the app theme (light, dark or system), and the "
-    "app adds a card for it. Any other setting (tone, emoji, language, memory, voice, "
-    "notifications) you cannot change: say in one short line where they change it (Settings "
-    "→ Response preferences, Language, Memory, Voice or Notifications), never that you changed "
-    "it. Nobody chooses the AI model, on any plan: the app picks the best one for each "
-    "message, and there is no setting for it. Writing differently in this chat (more casual, "
-    "another language) needs no setting: just do it."
+    "Settings: you can't change any from chat. Asked to, say in one short line where it is, "
+    "with no steps: \"You can change the theme in Settings → Appearance. I can't change it "
+    'here." There: Appearance (theme), Accent color, Language, Memory, Voice, Notifications, '
+    "Response preferences (tone, emoji, suggested questions, custom instructions), Data "
+    "controls (web search, photos, location, exporting or deleting chats). Text size follows "
+    "the phone; the app picks the AI model. A style asked for here (casual, no emoji, another "
+    "language) is no setting: just write that way."
 )
 
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
 # reminder?" and wrote "I've added it" with nothing saved.
 TODO_IN_APP_HINT = (
-    "To-dos: chat only reads them. "
-    + TODO_CHANGE_RULE
-    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
-    "to remember is memory's, not a to-do."
+    TODO_CHANGE_RULE + " Answer questions about their to-dos from the ones in this prompt."
 )
-
-# Beside a message that names a setting: "use the pro model by default" got "Got it, I'll
-# use the pro model by default" with the rule above only in the opening system message.
-SETTINGS_ASK_REMINDER = (
-    "If this message asks to change a setting, you cannot change it from chat (only the "
-    "theme): say in one short line where in Settings the user changes it (the AI model "
-    "has no setting: the app picks it for each message), and never say you changed it, switched it "
-    "or will use it from now on."
-)
-
 
 # The owner (2026-11-30): Recall is a learning app that helps with everything, memory one
 # feature. The list led with "persistent memory" and never named learning (review of #2891).

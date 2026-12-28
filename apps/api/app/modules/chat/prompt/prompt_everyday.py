@@ -21,7 +21,7 @@ from app.modules.chat.prompt.prompt_sections import (
 )
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import TONE_IS_WORDS
-from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
+from app.modules.chat.turn_prep.intents import asks_a_reminder
 from app.modules.chat.turn_trace import untraced
 from app.modules.turn_reading.profile_ask import (
     is_profile_fact_question,
@@ -57,9 +57,9 @@ def _may_be_ordinary(turn: PromptTurn) -> bool:
         return False
     if turn.recalls_shared_past or turn.minimal_personal_context:
         return False
-    # A reminder or a setting is its own path's, as the plan reads it (``intents.part_kind``);
+    # A reminder is its own path's, as the plan reads it (``intents.part_kind``);
     # a picture, a photo or a problem is the read's to name.
-    if asks_a_reminder(query) or asks_a_setting(query):
+    if asks_a_reminder(query):
         return False
     return not (
         is_profile_fact_question(query)

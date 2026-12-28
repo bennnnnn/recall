@@ -31,7 +31,6 @@ jest.mock("@/features/suggestions/components/RelatedPromptLines", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return { RelatedPromptLines: () => <View testID="related-prompts" /> };
 });
-jest.mock("@/features/chat/components/SettingsProposalCard", () => ({ SettingsProposalCard: () => null }));
 jest.mock("@/features/attachments/components/ChatMessageImageStrip", () => ({ ChatMessageImageStrip: () => null }));
 jest.mock("@/features/images/components/ImageGenPlaceholder", () => ({ ImageGenPlaceholder: () => null }));
 jest.mock("@/ui/feedback/ActionShimmer", () => ({ ActionShimmer: () => null }));

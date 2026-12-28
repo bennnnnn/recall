@@ -1,5 +1,3 @@
-import { hasSettingsProposalFence } from "@/lib/settingsProposal";
-
 // Note: no estimatedItemSize / size hints here — FlashList v2 measures items
 // itself and `overrideItemLayout` only supports span. Recycling quality comes
 // from `getItemType` (messageListItemType below).
@@ -46,18 +44,8 @@ export function isFreshStreamRenderKey(renderKey?: string): boolean {
   return Boolean(renderKey?.startsWith("stream-"));
 }
 
-export function messageListItemType(item: {
-  id: string;
-  role: string;
-  content?: string;
-}): string {
-  if (item.role !== "assistant") return item.role;
-  const content = item.content ?? "";
-  // Cheap gate: proposal cards always carry a fenced block, and most messages
-  // have none — skip the full-content regex scans for them.
-  if (!content.includes("```")) return "assistant";
-  if (hasSettingsProposalFence(content)) return "assistant-settings";
-  return "assistant";
+export function messageListItemType(item: { role: string }): string {
+  return item.role;
 }
 
 /**

@@ -75,7 +75,6 @@ from app.modules.chat.prompt_constants import (
     NO_SELF_TALK_RULE,
     PERSONAL_DISCLOSURE_HINT,
     PROFILE_FACT_HINT,
-    SETTINGS_ASK_REMINDER,
     SETTINGS_IN_APP_HINT,
     SHORT_RESPONSE_FORMAT_HINT,
     STYLE_HINTS,
@@ -99,7 +98,7 @@ from app.modules.chat.prompt_constants.privacy import (
 )
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
 from app.modules.chat.turn_prep.saved_place import profile_place
-from app.modules.turn_reading.capabilities import is_capabilities_question, names_a_setting
+from app.modules.turn_reading.capabilities import is_capabilities_question
 from app.modules.turn_reading.conversation import greeting_run, is_correction, is_social_opener
 from app.modules.turn_reading.length import (
     MANY_PARTS,
@@ -677,12 +676,6 @@ NEARBY_CONTRACTS: tuple[PromptSection, ...] = (
         lambda t: bool(t.query) and _replied(t) and is_correction(t.query),
         lambda _t: [CORRECTION_HINT],
         name="correction",
-    ),
-    # "Use the pro model by default": no card; the reply says where, not "done".
-    PromptSection(
-        lambda t: names_a_setting(t.query_text),
-        lambda _t: [SETTINGS_ASK_REMINDER],
-        name="settings_ask",
     ),
     # Asked-for JSON is checked at finalize (``json_output``); say the shape up front.
     PromptSection(
