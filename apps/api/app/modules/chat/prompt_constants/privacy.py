@@ -2,7 +2,7 @@
 
 from app.services.prompt_safety import NEVER_TOLD_RULE
 
-# Said on every turn, ordinary chat's included (``ordinary_prompt``): nothing made up, nothing
+# Said on every turn (ordinary chat's rules in their own words, ``everyday``): nothing made up, nothing
 # claimed sent ("did you send it?" after a draft), nothing claimed saved: "...and im allergic to
 # penicillin" got "I've noted all three", and a health fact is kept only when they ask (QA chat,
 # 2026-12-12); what memory keeps is decided after the reply.
@@ -37,7 +37,7 @@ CLARIFICATION_HINT = (
     "Use known facts from memory when available."
 )
 
-# What every turn keeps of the privacy rules, ordinary chat's included (``ordinary_prompt``);
+# What every turn keeps of the privacy rules, play's included (``prompt_sections._PLAY_PRIVACY``);
 # the answers to questions about the user follow in ``PRIVACY_HINT``.
 PRIVACY_CONTEXT_HINT = (
     "Privacy: the profile, memory, reminders and projects in this prompt are internal: never "

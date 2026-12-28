@@ -48,6 +48,7 @@ from app.modules.chat.prompt.prompt_format import (
 )
 from app.modules.chat.prompt.prompt_memory import memory_notes, memory_status_note
 from app.modules.chat.prompt.prompt_profile import (
+    TRAVEL_WITHOUT_LOCATION,
     custom_instructions_block,
     format_user_name_only_block,
     format_user_profile_block,
@@ -97,7 +98,6 @@ from app.modules.chat.prompt_constants.privacy import (
     PRIVACY_CONTEXT_HINT,
 )
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
-from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
 from app.modules.chat.turn_prep.saved_place import profile_place
 from app.modules.turn_reading.capabilities import is_capabilities_question, names_a_setting
 from app.modules.turn_reading.conversation import greeting_run, is_correction, is_social_opener
@@ -227,7 +227,7 @@ class PromptTurn:
     def steps_open(self) -> bool:
         """The turn's words give its reply no layout of their own, so the read may give it
         the ```steps card (``steps_turn``)."""
-        return not self.lightweight and layout_is_open(**_style_turn_args(self))
+        return not self.lightweight and layout_is_open(**style_turn_args(self))
 
     @property
     def length_hint(self) -> str:
@@ -273,7 +273,7 @@ def _profile(turn: PromptTurn) -> list[str]:
     ]
 
 
-def _style_turn_args(turn: PromptTurn) -> dict[str, Any]:
+def style_turn_args(turn: PromptTurn) -> dict[str, Any]:
     """What the style hints read about the turn (``prompt_format``)."""
     query = turn.query
     lesson = active_lesson_step(turn.exchange)
@@ -301,34 +301,10 @@ def _style_turn_args(turn: PromptTurn) -> dict[str, Any]:
 
 def _style_hints(turn: PromptTurn) -> list[str]:
     return _style_format_hints(
-        **_style_turn_args(turn),
+        **style_turn_args(turn),
         image_generation_enabled=turn.settings.image_generation_enabled,
         image_search_enabled=turn.settings.image_search_enabled,
         ordinary=turn.ordinary,
-    )
-
-
-def may_be_ordinary(turn: PromptTurn) -> bool:
-    """The turn may take ordinary chat's rules when its read calls it everyday chat: a
-    question to answer, not small talk (already short), a reminder, a setting, a picture, a
-    subject's follow-up, several requests or a file or photo of its own, and not about the
-    user, their email or what they said before, whose privacy and memory rules it keeps
-    whole."""
-    query = turn.query
-    if not (turn.settings.ordinary_prompt_enabled and query) or turn.lightweight:
-        return False
-    if turn.followup is not None or turn.multi or turn.holds_attachment:
-        return False
-    if turn.recalls_shared_past or turn.minimal_personal_context:
-        return False
-    # A reminder or a setting is its own path's, as the plan reads it (``intents.part_kind``);
-    # a picture, a photo or a problem is the read's to name.
-    if asks_a_reminder(query) or asks_a_setting(query):
-        return False
-    return not (
-        is_profile_fact_question(query)
-        or is_profile_recall_pushback(query)
-        or should_include_profile_email(query)
     )
 
 
@@ -349,6 +325,13 @@ def _integrations(turn: PromptTurn) -> list[str]:
         todos_section=None if turn.play else turn.todos_section,
         chat_history_rag_block=turn.chat_history_rag_block,
     )
+
+
+def _slim_geo(turn: PromptTurn) -> list[str]:
+    """Where the user is, or how to answer a way there when nobody knows (ordinary chat's
+    rules say that themselves)."""
+    hints = slim_geo_hints(turn)
+    return [h for h in hints if not (turn.ordinary and h == TRAVEL_WITHOUT_LOCATION)]
 
 
 def _slim_memory(turn: PromptTurn) -> list[str]:
@@ -505,10 +488,16 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(lambda t: not t.chat_only, lambda t: t.style_hints, name="style_hints"),
     # A fact that may have changed is looked up or offered, never guessed.
     PromptSection(
-        lambda t: not t.chat_only, lambda _t: [FACT_GROUNDING_HINT], name="fact_grounding"
+        lambda t: not (t.chat_only or t.ordinary),
+        lambda _t: [FACT_GROUNDING_HINT],
+        name="fact_grounding",
     ),
     # After the rules every turn of a kind shares: "in detail" changes this line alone.
-    PromptSection(lambda t: not t.plays, lambda t: [t.length_hint], name="length"),
+    PromptSection(
+        lambda t: not (t.plays or (t.ordinary and reply_length(t.query) != "detailed")),
+        lambda t: [t.length_hint],
+        name="length",
+    ),
     PromptSection(
         # Nothing to look up with this turn: say so, never offer (``search_off_hints``).
         lambda t: not t.chat_only,
@@ -553,14 +542,20 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
     ),
     PromptSection(lambda t: not t.slim, _integrations, name="integrations"),
     # A slim turn: "Coffee near me" needs the place and its layout, "Can I walk?" the place.
-    PromptSection(lambda t: t.slim, slim_geo_hints, name="slim_geo"),
+    PromptSection(lambda t: t.slim, _slim_geo, name="slim_geo"),
     PromptSection(lambda t: t.slim and t.recall_memory, _slim_memory, name="slim_memory"),
     PromptSection(_gives_advice, _advice, name="advice"),
     PromptSection(_always, memory_notes, name="memory_notes"),
     PromptSection(
         _always,
         lambda t: message_notes(
-            t.query, t.exchange, t.user, t.memory_block, light=t.lightweight, play=t.plays
+            t.query,
+            t.exchange,
+            t.user,
+            t.memory_block,
+            light=t.lightweight,
+            play=t.plays,
+            ordinary=t.ordinary,
         ),
         name="message_notes",
     ),

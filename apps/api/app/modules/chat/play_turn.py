@@ -9,7 +9,7 @@ the turn's rules message drops the layout, lookup and fact rules, and the contex
 history becomes play's one hint (``prompt_constants.play.PLAY_HINT``) and only what a
 conversation needs (``message_notes``): no recap, the distress rule, the Emoji line, the
 language. It is rendered beside the ordinary
-rules when the prompt is built (``ordinary_prompt.PlayPrompt``) and taken where they would
+rules when the prompt is built (``ordinary_prompt.OrdinaryPrompt``) and taken where they would
 be, so a turn that keeps every rule (numbers worked, a regenerate) keeps them here too
 (``decided_turn._take_the_ordinary_prompt``). A play read after a draft is no change to it
 and takes play's prompt; only a draft change this prompt cannot take keeps every rule.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, NamedTuple
 from uuid import UUID
 
@@ -14,9 +14,10 @@ from app.core.readings import read_off_loop
 from app.models.orm import Chat, User
 from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
-from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
+from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks, _load_context_blocks
+from app.modules.chat.prompt.prompt_everyday import ordinary_prompt_for
 from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
 from app.modules.chat.prompt.prompt_memory import (
     apply_memory_command,
@@ -34,7 +35,6 @@ from app.modules.chat.prompt.prompt_sections import (
     STABLE_SECTIONS,
     TURN_SECTIONS,
     PromptTurn,
-    may_be_ordinary,
 )
 from app.modules.chat.prompt.prompt_window import (
     PromptWindow,
@@ -47,7 +47,6 @@ from app.modules.chat.transport.stream_status import (
     status_phase_for_subject,
 )
 from app.modules.chat.turn_prep.followups import read_prompt_inputs, role_content_dicts
-from app.modules.chat.turn_trace import untraced
 from app.modules.conversation import history_rag as chat_history_rag_service
 from app.modules.memory.switch import memory_switch_on
 from app.modules.turn_reading.plan import TurnPlan
@@ -375,7 +374,8 @@ def _assemble(
         render_rules(NEARBY_CONTRACTS, turn, table="nearby"),
     )
     if stats is not None:
-        stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules), "\n\n".join(context))
+        built = tuple("\n\n".join(parts) for parts in (stable, rules, context))
+        stats.ordinary = ordinary_prompt_for(turn, *built)
         stats.steps_open = turn.steps_open
         stats.plays = turn.plays
         stats.self_note = late_self_note(turn)
@@ -388,27 +388,6 @@ def _assemble(
         if block:
             messages = append_after_history(messages, "\n\n".join(block))
     return messages
-
-
-def _ordinary_prompt(turn: PromptTurn, rules: str, context: str) -> OrdinaryPrompt | None:
-    """The turn's rules message for ordinary chat beside ``rules``, the one built, and the
-    turn as play beside ``rules`` and ``context`` (``play_turn``); None when the turn may not
-    take them; its ordinary rendering is None when its words gave it a shape of its own
-    (``prompt_format._plain``). Rendered untraced: the trace names what the turn sends
-    (``read.ordinary_prompt``, ``read.play_prompt``)."""
-    if not may_be_ordinary(turn):
-        return None
-    played = replace(turn, play=True)
-    with untraced():
-        compact = "\n\n".join(render_rules(TURN_SECTIONS, replace(turn, ordinary=True)))
-        # A turn whose words shaped its rules ("My wife is driving me crazy" takes the
-        # disclosure pack) has no ordinary rendering, but the read may still call it play.
-        play = PlayPrompt(
-            rules="\n\n".join(render_rules(TURN_SECTIONS, played)),
-            context=context,
-            play_context="\n\n".join(render_rules(CONTEXT_SECTIONS, played)),
-        )
-    return OrdinaryPrompt(full=rules, compact=None if compact == rules else compact, play=play)
 
 
 async def _read_prompt_inputs(
