@@ -238,9 +238,11 @@ def test_a_percent_that_ends_a_side_is_not_left_out(text):
         (r"{\sqrt{x}+y=\sqrt{x}+2}", "{2y=4}"),  # true for x >= 0 alone (review of #3284)
         (r"{\ln(x)+y=\ln(x)+2}", "{2y=4}"),
         (r"{\sqrt{x}=\sqrt{x}}", "{y=y}"),
+        ("{asin(x)+y=asin(x)+1}", "{x=2}"),  # no inverse sine of 2
+        ("{acosh(x)+y=acosh(x)+1}", "{x=0}"),
     ],
 )
-def test_a_family_true_for_part_of_the_numbers_is_not_called_endless(rows):
+def test_a_system_true_for_part_of_the_numbers_is_not_answered(rows):
     from app.core.config import Settings
     from app.modules.math.tools.block import verified_block
 
