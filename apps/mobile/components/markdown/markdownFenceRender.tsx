@@ -126,8 +126,6 @@ function renderFenceInner(
   if (copyStyle) return copyStyle;
 
   if (decision.kind === "copy") {
-    const styled = renderCopyStyleBlock("copy", content, key, tokenIndex);
-    if (styled) return styled;
     return <CopyBlock key={key} text={content} labelKey={copyBlockLabelKey(lang)} />;
   }
 

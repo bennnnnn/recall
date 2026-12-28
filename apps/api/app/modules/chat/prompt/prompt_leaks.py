@@ -219,6 +219,7 @@ _QUOTED = re.compile(
 )
 # One opened on the text's last line and not closed: never an inch mark (5'10").
 _OPEN_QUOTATION = re.compile(r"(?:^|(?<=[\s(]))[\"\u201c][^\"\u201d\n]*\Z", re.MULTILINE)
+_RULES_EXAMPLE = re.compile(r"\"[^\"\n]*\"")
 _QUOTE_WORDS = re.compile(r"[a-z']+")
 # A model may open a quotation curly and close it straight: every mark is read as one.
 _STRAIGHT_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"'})
@@ -230,9 +231,13 @@ _SPANS_NOT_PROSE = re.compile(r"`[^`\n]*`|\$[^$\n]*\$")
 
 @cache
 def _rule_runs() -> frozenset[str]:
-    words = _QUOTE_WORDS.findall(prompt_rule_text().lower())
+    """The rules' own words: an example they quote ("Could you send someone to repair it?") is
+    what a user may write, and a reply quote back (review of #3288)."""
+    said = _RULES_EXAMPLE.split(prompt_rule_text().lower())
     return frozenset(
-        " ".join(words[at : at + _QUOTE_RUN]) for at in range(len(words) - _QUOTE_RUN + 1)
+        " ".join(words[at : at + _QUOTE_RUN])
+        for words in map(_QUOTE_WORDS.findall, said)
+        for at in range(len(words) - _QUOTE_RUN + 1)
     )
 
 

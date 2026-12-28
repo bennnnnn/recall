@@ -166,7 +166,8 @@ export function renderCopyStyleBlock(
   if (social) {
     return <SocialPostCard key={key} platform={social} text={content} />;
   }
-  const draft = parseEmailDraft(content);
+  // An essay's card may open on "Subject:" too, and only an email's fence takes an edit.
+  const draft = l === "copy" ? null : parseEmailDraft(content);
   if (draft) {
     return <EmailCard key={emailKey} draft={draft} />;
   }

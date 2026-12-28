@@ -227,9 +227,9 @@ def followed_draft_hint(query_text: str | None, fence: str, *, drafted: bool) ->
     new = POST_ASK_PURPOSE_HINT if social else EMAIL_ASK_PURPOSE_HINT
     return (
         "First, which draft does this message mean? It is the earlier one in this "
-        "conversation when the message asks only for another tone, length or wording, or for it "
-        "again. It is a new one "
-        "when the message gives another recipient, or another thing to say.\n"
+        "conversation when the message asks for it again, or for another tone, length or wording, "
+        "or adds a point about the same matter. It is a new one when the message names another "
+        "recipient or another matter.\n"
         f"The earlier one: {revise}\n"
         f"A new one: nothing from the earlier draft goes in it. {new}"
     )
