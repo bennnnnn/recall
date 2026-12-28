@@ -98,3 +98,17 @@ def _exact_integer(value: Any) -> int | None:
     except (BasePolynomialError, NotImplementedError, ArithmeticError):
         # Not algebraic (π, sin 4) or past SymPy's reach: the decimal stands.
         return None
+
+
+def in_decimals(value: Any) -> Any:
+    """``0.75 x`` for a draft that wrote decimals; a root's or a power's fraction stays one, and
+    so does each where a decimal would round one (``x/3 + 0.5``)."""
+    import sympy
+
+    if any(not power.exp.is_Integer for power in value.atoms(sympy.Pow)):
+        return value
+    parts = [n for n in value.atoms(sympy.Rational) if not n.is_Integer]
+    decimals = {n: sympy.Float(str(sympy.N(n, 10))) for n in parts}
+    if any(sympy.Rational(str(decimal)) != n for n, decimal in decimals.items()):
+        return value
+    return value.xreplace(decimals)

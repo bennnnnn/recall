@@ -21,10 +21,10 @@ import {
 } from "@/lib/math/keyboard/symbols";
 import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { caretAfterMathBarClose, nativeEditRange } from "@/lib/math/keyboard/composerChange";
+import { draftShowsMathPreview } from "@/lib/math/keyboard/draftText";
 import { applyPinnedTextChange } from "@/lib/math/keyboard/pinnedChange";
 import {
   extractInsertedDelta,
-  isMostlyProsePaste,
   shouldProbeClipboardForImagePaste,
 } from "@/lib/math/keyboard/pasteNormalize";
 import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
@@ -37,8 +37,9 @@ import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
+/** The drawing's own rule: a command's name (`\begin{cases}`) is no word of prose. */
 function hasEditableMath(text: string): boolean {
-  return text.includes("$") && !isMostlyProsePaste(text);
+  return text.includes("$") && draftShowsMathPreview(text);
 }
 
 /**

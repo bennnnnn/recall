@@ -1,6 +1,7 @@
 """MCP adapter tests."""
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -396,6 +397,64 @@ async def test_sympy_adapter_dispatches_parity_actions():
     # x = 2, y = 1.
     assert "2" in system_res.content
     assert "1" in system_res.content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asked", "equations", "answer"),
+    [
+        ("solve x^2+y^2=1, x+y=5", [["x^2+y^2", "1"], ["x+y", "5"]], "no real solution"),
+        ("the complex solutions of x^2+y^2=1, x+y=5", [["x^2+y^2", "1"], ["x+y", "5"]], "i"),
+        # True at every n pi, not at 0 and pi alone.
+        ("solve sin(x)=0, y=x", [["sin(x)", "0"], ["y", "x"]], None),
+        # Any x where a = 0, and no real x where a < 0; x + y = a has its one solution always.
+        ("solve ax=0, y=1", [["a*x", "0"], ["y", "1"]], None),
+        # Roots in every row: each named as a letter, few solutions are left, and these are all.
+        ("sqrt(x+y)=3, sqrt(x-y)=1", [["sqrt(x+y)", "3"], ["sqrt(x-y)", "1"]], "x = 5, y = 4"),
+        (
+            "sqrt(x+1)+y=5, sqrt(x+1)-y=1",
+            [["sqrt(x+1)+y", "5"], ["sqrt(x+1)-y", "1"]],
+            "x = 8, y = 2",
+        ),
+        ("sqrt((x+y)^2)=x+y, sqrt(x-y)=1", [["sqrt((x+y)^2)", "x+y"], ["sqrt(x-y)", "1"]], None),
+        # -8 solves it too, and an odd root of a negative is real.
+        ("x^(2/3)=4, y=x", [["x^(2/3)", "4"], ["y", "x"]], None),
+        ("(x+y)^(2/3)=4, x=y", [["(x+y)^(2/3)", "4"], ["x", "y"]], None),
+        ("x^(2/3)=4, 2x^(2/3)=8", [["x^(2/3)", "4"], ["2x^(2/3)+0y", "8"]], None),
+        ("cbrt(x)+y=3, y=1", [["cbrt(x)+y", "3"], ["y", "1"]], "x = 8, y = 1"),
+        # Each meets twice, and one was given. An unknown in an exponent alone, or a row undone
+        # by a logarithm, has no second.
+        ("y=2^x, y=x+1", [["y", "2^x"], ["y", "x+1"]], None),
+        ("y=4^x, y=2x+1", [["y", "4^x"], ["y", "2x+1"]], None),
+        ("y=e^x, y=x+2", [["y", "exp(x)"], ["y", "x+2"]], None),
+        ("y=ln(x), y=x-2", [["y", "ln(x)"], ["y", "x-2"]], None),
+        ("y=2^x, y=8", [["y", "2^x"], ["y", "8"]], "x = 3, y = 8"),
+        ("2^(x+y)=32, x-y=1", [["2^(x+y)", "32"], ["x-y", "1"]], "x = 3, y = 2"),
+        ("ln(x)+y=3, y=3", [["ln(x)+y", "3"], ["y", "3"]], "x = 1, y = 3"),
+        # Complex solutions at every 2 pi n i, not at 0 alone.
+        ("all complex solutions of e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], None),
+        ("solve e^x=1, y=x", [["exp(x)", "1"], ["y", "x"]], "x = 0"),
+        ("solve ax=0, x=1, y=1", [["a*x", "0"], ["x", "1"], ["y", "1"]], None),
+        # Every x >= 0 with y = 2 too, not x = -1 alone.
+        ("solve", [["(x+1)*sqrt(x^2)", "(x+1)*x"], ["y", "2"]], None),
+        ("solve", [["sqrt(x)+sqrt(y)", "5"], ["sqrt(x)-sqrt(y)", "1"]], "x = 9, y = 4"),
+        ("solve", [["sqrt(x+1)+y", "5"], ["x-y", "0"]], "x = 3"),
+        ("solve x^2=a, y=1", [["x^2", "a"], ["y", "1"]], None),
+        ("solve ax=ay, x=y", [["a*x", "a*y"], ["x", "y"]], None),
+        ("solve x+y=a, x-y=4", [["x+y", "a"], ["x-y", "4"]], "a"),
+    ],
+)
+async def test_sympy_adapter_system_answers_what_was_asked(asked, equations, answer):
+    ctx = replace(tool_context(), user_query=asked)
+    result = await SympyAdapter(Settings()).invoke(
+        {"action": "system", "equations": equations, "variables": ["x", "y"]}, ctx
+    )
+    if answer is None:
+        assert result.data is None
+        return
+    assert result.data is not None
+    card = result.data["canonical_answer"]
+    assert answer in card and ("x = " in card) == (answer != "no real solution")
 
 
 @pytest.mark.asyncio

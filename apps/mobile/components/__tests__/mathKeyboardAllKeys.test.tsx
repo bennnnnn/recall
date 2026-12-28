@@ -302,6 +302,7 @@ describe("math keyboard keys", () => {
     ["π/2 over 3", ["frac", "frac", "pi", "digit-2", "→", "→", "digit-3"], "$\\frac{\\frac{\\pi }{2}}{3}$"],
     ["1 over ½", ["frac", "digit-1", "frac", "frac", "digit-1", "frac", "digit-2"], "$\\frac{1}{\\frac{1}{2}}$"],
     ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
+    ["two equations", ["system-2", "var-x", "plus", "var-y", "eq", "digit-5", "→", "var-x", "eq", "digit-1", "→"], "$\\begin{cases}{x+y=5}\\\\{x=1}\\end{cases}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
     ["1/x from the right of 0", ["lim-right", "digit-0", "→", "frac", "digit-1", "frac", "var-x"], "$\\lim_{x\\to {0}^{+}}\\frac{1}{x}$"],

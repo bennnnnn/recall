@@ -182,6 +182,7 @@
   "chat.math_live_no_solution": "መፍትሔ የለውም",
   "chat.math_live_no_real_solution": "እውነተኛ ቁጥር መፍትሔ የለውም",
   "chat.math_live_all_real": "ሁሉም እውነተኛ ቁጥሮች",
+  "chat.math_live_infinite": "ማለቂያ የሌላቸው መፍትሔዎች",
   "chat.math_live_true": "እውነት",
   "chat.math_live_false": "ሐሰት",
   "chat.math_live_unfinished": "ያልተጠናቀቀ",

@@ -326,6 +326,7 @@ def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) 
         ("P(5,2)=20", "true"),
         (r"\mathrm{i}^{2}=-1", "true"),
         (r"\mathrm{i}\ne 1", "true"),
+        (r"\int_{0}^{1}x\,dx=\frac{1}{2}", "true"),
     ],
 )
 def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None:
@@ -346,8 +347,6 @@ def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None
         "2<3,4<5",
         r"2\approx 3",
         r"x\ne 3",
-        # The integral's own x is read as a letter to solve for.
-        r"\int_{0}^{1}x\,dx=\frac{1}{2}",
     ],
 )
 def test_a_comparison_nobody_can_judge_shows_nothing(draft: str) -> None:

@@ -47,7 +47,7 @@ describe("a held key", () => {
     const { left, top, width } = Object.assign({}, ...place) as { left: number; top: number; width: number };
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
     await fireEvent(key, "touchEnd");
-    expect(inserted).toEqual(["approx"]);
+    expect(inserted).toEqual(["system-3"]);
   });
 
   it("finds the finger where the pad stands on the page, not in the window", async () => {
@@ -60,8 +60,8 @@ describe("a held key", () => {
     const key = screen.getByTestId("math-key-eq");
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: 12 + left + width - 10, pageY: 440 + top + 20 } });
     await fireEvent(key, "touchEnd");
-    expect(inserted).toEqual(["approx"]);
     measure.mockRestore();
+    expect(inserted).toEqual(["system-3"]);
   });
 
   it("types the choice a quick flick ended on, lifted before the pad drew it", async () => {
@@ -73,7 +73,7 @@ describe("a held key", () => {
       for (const pageX of [left + 10, left + width - 10]) touch.onTouchMove({ nativeEvent: { pageX, pageY: top + 20 } });
       touch.onTouchEnd({ nativeEvent: {} });
     });
-    expect(inserted).toEqual(["approx"]);
+    expect(inserted).toEqual(["system-3"]);
     expect(screen.queryByTestId("math-key-choices")).toBeNull();
   });
 

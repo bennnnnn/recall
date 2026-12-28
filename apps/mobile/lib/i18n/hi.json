@@ -182,6 +182,7 @@
   "chat.math_live_no_solution": "कोई हल नहीं",
   "chat.math_live_no_real_solution": "कोई वास्तविक हल नहीं",
   "chat.math_live_all_real": "सभी वास्तविक संख्याएँ",
+  "chat.math_live_infinite": "अनंत हल",
   "chat.math_live_true": "सत्य",
   "chat.math_live_false": "असत्य",
   "chat.math_live_unfinished": "अधूरा",

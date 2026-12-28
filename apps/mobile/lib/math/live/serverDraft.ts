@@ -41,9 +41,9 @@ const NOTHING_UNDER = new RegExp(
 /** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
 const LIMIT_SIDE = /(\\to(?:[^{}^]|\{(?:[^{}]|\{[^{}]*\})*\})*)\^\{\s*[+\-]\s*\}/g;
 
-/** Floor, ceiling and set braces as plain brackets, so one check reads them all; `\right.` closes a brace with no mark. */
+/** The rows of a system as boxes alone; floor, ceiling and set braces as plain brackets, so one check reads them all; `\right.` closes a brace with no mark. */
 const plainBrackets = (math: string) =>
-  math.replace(/\\(?:lfloor|lceil)(?![A-Za-z])|\\\{/g, "(").replace(/\\(?:rfloor|rceil)(?![A-Za-z])|\\\}|\\right\s*\./g, ")");
+  math.replace(/\\(?:begin|end)\{cases\}|\\\\/g, "").replace(/\\(?:lfloor|lceil)(?![A-Za-z])|\\\{/g, "(").replace(/\\(?:rfloor|rceil)(?![A-Za-z])|\\\}|\\right\s*\./g, ")");
 
 /** As many brackets close as open, and none before it opens (`[0,1)` counts as one pair). */
 function bracketsClose(math: string): boolean {
@@ -56,6 +56,8 @@ function bracketsClose(math: string): boolean {
   return open === 0;
 }
 
+const ROW_ASKS = /(=(?:(?!\\\\)[^=])*[^=<>\s])\s*=(\}?\s*\\end\{cases\})/;
+
 /**
  * A draft that can have no answer as it stands, for the page to say so: an empty box, a sign with
  * nothing beside it (`4+`), a bracket or bar still open. A whole draft nobody can work is not one.
@@ -63,10 +65,10 @@ function bracketsClose(math: string): boolean {
 export function isUnfinished(input: string): boolean {
   const written = formula(input);
   if (!written) return false;
-  // `3+4=` asks for its value.
-  const math = plainBrackets(written).replace(/([^=<>\s])\s*=$/, "$1");
+  // `3+4=` asks for its value, and so does a second `=` at the end of a system's last row.
+  const math = plainBrackets(written.replace(ROW_ASKS, "$1$2")).replace(/([^=<>\s])\s*=$/, "$1");
   return (
-    UNFINISHED.test(math) || /\.$/.test(math) || NOTHING_BEFORE.test(math) ||
+    UNFINISHED.test(math) || /\.(?:\}|$)/.test(math) || NOTHING_BEFORE.test(math) ||
     NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || NOTHING_UNDER.test(math) ||
     !bracketsClose(math) || !barsClose(math)
   );

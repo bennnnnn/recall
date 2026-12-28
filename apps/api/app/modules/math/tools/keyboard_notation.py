@@ -154,11 +154,49 @@ def keyboard_bounds_read_first(text: str) -> bool:
 _BARE_LATEX_START = re.compile(r"^\s*\\(?:frac|dfrac|int|lim|sum|prod|binom|sqrt)(?![A-Za-z])")
 
 
+_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*=?\s*\$")
+
+
+def stacked_in_a_line(text: str) -> str:
+    """The message with each stacked system written along the line."""
+    return _STACKED_RE.sub(_in_a_line, text) if r"\begin" in text else text
+
+
+_GRAPH_ASK = re.compile(r"\b(?:graph|plot|sketch|draw)\b", re.IGNORECASE)
+
+
+def _in_a_line(match: re.Match[str]) -> str:
+    """The keypad's equations to solve together, one to a row, as ``$x+y=5$, $x-y=1$``. Rows
+    that are not all equations stay as they are: a function in pieces is no system."""
+    rows = [row.strip() for row in match[1].split(r"\\")]
+    if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
+        return match[0]
+    # Two curves on one graph: "graph y = 2x + 1 and y = 4 - x".
+    graphed = _GRAPH_ASK.search(match.string) is not None
+    # "find x and y" or "(2)" just before them ran into the first row: ``y x+y = 5``.
+    before = match.string[: match.start()].rstrip()
+    # "x=? y=?" just after them ran into the last one: ``x-y = 1 x``.
+    after = match.string[match.end() :].lstrip()
+    if graphed and after and after[0].isalnum():
+        return match[0]  # "x from 0 to 4" was read into the last curve: y = 2x
+    return (
+        (": " if before and before[-1] not in ":,;" and not graphed else "")
+        + (" and " if graphed else ", ").join(f"${_boxed(row)}$" for row in rows)
+        + (". " if after and after[0] not in ".,;:?!" else "")
+    )
+
+
+def _boxed(row: str) -> str:
+    """A row without the box round the whole of it (``{x+y=5}``)."""
+    return row[1:-1] if row.startswith("{") and row.endswith("}") else row
+
+
 def keyboard_math_to_plain(text: str) -> str:
     """Each ``$…$`` span in the plain notation the extractors read."""
     from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
     from app.services.stem.symbolic_text import pin_closing_factorial
 
+    text = stacked_in_a_line(text)
     if "$" not in text and _BARE_LATEX_START.match(text):
         return normalize_latex_to_sympy(_template_to_words(text)).strip()
     if "$" not in text or ("\\" not in text and "{" not in text):

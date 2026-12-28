@@ -1,9 +1,8 @@
-"""Verified step traces beyond one equation: linear inequalities and 2x2 systems.
+"""Verified step traces of linear inequalities (2x2 systems: ``system_traces``).
 
 A trace is a list of ``KeyStep``: the rule applied, the line it produces, and
 why the rule is allowed. Every produced line is checked with SymPy against the
-original problem (the same solution set for an inequality, satisfied by the
-unique solution for a system). A trace with a line that fails its check is
+original problem: the same solution set. A trace with a line that fails its check is
 dropped whole, so a lesson never shows a step SymPy did not confirm.
 """
 
@@ -11,12 +10,24 @@ from __future__ import annotations
 
 from typing import Any
 
-from sympy import Eq, Expr, Poly, S, Symbol, expand, factor, ilcm, latex, simplify, solve, solveset
+from sympy import (
+    Eq,
+    Expr,
+    Poly,
+    S,
+    Symbol,
+    expand,
+    factor,
+    latex,
+    simplify,
+    solve,
+    solveset,
+)
 from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.modules.math.solve.declines import declines, sympy_decline
 from app.modules.math.solve.key_step import label_tex
-from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex
+from app.modules.math.solve.key_steps import KeyStep
 
 _RELATIONS = {"<": Lt, ">": Gt, "<=": Le, ">=": Ge}
 _COMPARATOR_TEX = {"<": "<", ">": ">", "<=": r"\le", ">=": r"\ge"}
@@ -26,7 +37,7 @@ _SAME_AMOUNT_REASON = "the same amount on both sides keeps the inequality true"
 _NEGATIVE_DIVISOR_REASON = "dividing by a negative number reverses the inequality"
 
 
-def _symbol(exprs: tuple[Any, ...], name: str) -> Any:
+def symbol_named(exprs: tuple[Any, ...], name: str) -> Any:
     """The expression's own symbol for ``name`` (it may carry assumptions)."""
     for expr in exprs:
         for symbol in getattr(expr, "free_symbols", set()):
@@ -42,7 +53,7 @@ def _split(expr: Any, var: Any) -> tuple[Any, Any]:
     return expr.as_independent(var, as_Add=True)
 
 
-def _move_label(term: Any, where: str = "both sides") -> str:
+def move_label(term: Any, where: str = "both sides") -> str:
     if term.could_extract_minus_sign():
         return f"Add {label_tex(-term)} to {where}"
     return f"Subtract {label_tex(term)} from {where}"
@@ -68,7 +79,7 @@ def inequality_key_steps(lhs: Any, rhs: Any, variable: str, comparator: str) -> 
     """
     if comparator not in _RELATIONS:
         return []
-    var = _symbol((lhs, rhs), variable)
+    var = symbol_named((lhs, rhs), variable)
     with sympy_decline() as declined:
         degree = Poly(expand(lhs - rhs), var).degree()
     if declined:
@@ -109,7 +120,7 @@ def inequality_key_steps(lhs: Any, rhs: Any, variable: str, comparator: str) -> 
     _, variable_terms = _split(right, var)
     if variable_terms != 0:
         if not record(
-            _move_label(variable_terms),
+            move_label(variable_terms),
             simplify(left - variable_terms),
             simplify(right - variable_terms),
             op,
@@ -120,7 +131,7 @@ def inequality_key_steps(lhs: Any, rhs: Any, variable: str, comparator: str) -> 
     constant, _ = _split(left, var)
     if constant != 0:
         if not record(
-            _move_label(constant),
+            move_label(constant),
             simplify(left - constant),
             simplify(right - constant),
             op,
@@ -198,7 +209,7 @@ def compound_inequality_key_steps(
     """``low < ax + b < high``: undo ``b`` and ``a`` on all three parts."""
     if low_op not in ("<", "<=") or high_op not in ("<", "<="):
         return []
-    var = _symbol((low, middle, high), variable)
+    var = symbol_named((low, middle, high), variable)
     if var in getattr(low, "free_symbols", set()) or var in getattr(high, "free_symbols", set()):
         return []
     with sympy_decline() as declined:
@@ -230,7 +241,7 @@ def compound_inequality_key_steps(
     constant, _ = _split(mid, var)
     if constant != 0:
         if not record(
-            _move_label(constant, "all three parts"),
+            move_label(constant, "all three parts"),
             [simplify(lo - constant), op1, simplify(mid - constant), op2, simplify(hi - constant)],
             "the same amount on every part keeps both inequalities true",
         ):
@@ -266,297 +277,7 @@ def compound_inequality_key_steps(
     return steps
 
 
-def _substituted_tex(expr: Any, var: Any, value: Any) -> str:
-    """``expr`` with ``var`` shown as ``(value)``, e.g. ``2 \\left(y + 1\\right) + 3 y``."""
-    return _placeholder_tex(expr, {var: value})
-
-
-def _placeholder_tex(expr: Any, values: dict[Any, Any]) -> str:
-    """LaTeX of ``expr`` with each unknown shown as its parenthesized value."""
-    replaced = expr
-    shown: dict[str, Any] = {}
-    for index, (var, value) in enumerate(values.items()):
-        if var not in getattr(expr, "free_symbols", set()):
-            continue
-        name = f"QSUB{'ABCDEFGH'[index]}Q"
-        replaced = replaced.subs(var, Symbol(name))
-        shown[name] = value
-    tex = str(latex(replaced))
-    for name, value in shown.items():
-        tex = tex.replace(name, rf"\left({latex(value)}\right)")
-    return tex
-
-
-def _linear_rows(pairs: list[tuple[Any, Any]], x: Any, y: Any) -> list[tuple[Any, Any, Any]] | None:
-    """``a x + b y = c`` coefficients per equation; None if not linear with numbers."""
-    rows: list[tuple[Any, Any, Any]] = []
-    for lhs, rhs in pairs:
-        with sympy_decline() as declined:
-            poly = Poly(expand(lhs - rhs), x, y)
-        if declined:
-            return None
-        if poly.total_degree() != 1:
-            return None
-        if any(sum(monomial) > 1 for monomial in poly.monoms()):
-            return None
-        a = poly.coeff_monomial(x)
-        b = poly.coeff_monomial(y)
-        k = poly.coeff_monomial(1)
-        if not all(getattr(value, "is_number", False) for value in (a, b, k)):
-            return None
-        rows.append((a, b, -k))
-    return rows
-
-
-def _solved_for(lhs: Any, rhs: Any, candidates: tuple[Any, ...]) -> tuple[Any, Any] | None:
-    """``y = 2x + 1`` → (y, 2x + 1) when one side is exactly one unknown."""
-    for side, other in ((lhs, rhs), (rhs, lhs)):
-        for var in candidates:
-            if side == var and var not in other.free_symbols:
-                return var, other
-    return None
-
-
-def _finish_single_variable(lhs: Any, rhs: Any, var: Any, value: Any, steps: list[KeyStep]) -> None:
-    """Solve a one-unknown linear equation, ending on ``var = value``."""
-    inner = equation_key_steps(lhs, rhs, str(var))
-    steps.extend(inner)
-    final = f"{latex(var)} = {latex(value)}"
-    if not inner or inner[-1].formula != final:
-        steps.append(KeyStep(label="Simplify", formula=final))
-
-
-def system_key_steps(pairs: list[tuple[Any, Any]], variables: list[str]) -> list[KeyStep]:
-    """Two linear equations in two unknowns: substitution or elimination.
-
-    Substitution when one equation is already solved for an unknown or an
-    unknown has coefficient ±1; otherwise elimination with integer multipliers.
-    Every derived equation must hold at SymPy's unique solution.
-    """
-    if len(pairs) != 2 or len(variables) != 2:
-        return []
-    x = _symbol(tuple(side for pair in pairs for side in pair), variables[0])
-    y = _symbol(tuple(side for pair in pairs for side in pair), variables[1])
-    rows = _linear_rows(pairs, x, y)
-    if rows is None:
-        return []
-    (a1, b1, _), (a2, b2, _) = rows
-    if simplify(a1 * b2 - a2 * b1) == 0:
-        return []
-    with sympy_decline() as declined:
-        solutions = solve([Eq(lhs, rhs) for lhs, rhs in pairs], [x, y], dict=True)
-    if declined:
-        return []
-    if len(solutions) != 1 or x not in solutions[0] or y not in solutions[0]:
-        return []
-    solution = solutions[0]
-    steps = _substitution_steps(pairs, rows, x, y, solution)
-    if steps is None:
-        steps = _elimination_steps(pairs, rows, x, y, solution)
-    return steps or []
-
-
-@declines(False)
-def _holds(lhs: Any, rhs: Any, solution: dict[Any, Any]) -> bool:
-    return bool(simplify(lhs.subs(solution) - rhs.subs(solution)) == 0)
-
-
-def _substitution_steps(
-    pairs: list[tuple[Any, Any]],
-    rows: list[tuple[Any, Any, Any]],
-    x: Any,
-    y: Any,
-    solution: dict[Any, Any],
-) -> list[KeyStep] | None:
-    isolated: tuple[int, Any, Any] | None = None
-    steps: list[KeyStep] = []
-    # An equation in one unknown ("4x = 8") gives that unknown's value first.
-    for index, (a, b, _) in enumerate(rows):
-        if (a == 0) != (b == 0):
-            isolated = _isolate(pairs, index, y if a == 0 else x, steps)
-            if isolated is None:
-                return None
-            break
-    if isolated is None:
-        for index, (lhs, rhs) in enumerate(pairs):
-            found = _solved_for(lhs, rhs, (x, y))
-            if found is not None:
-                isolated = (index, found[0], found[1])
-                break
-    if isolated is None:
-        for index, (a, b, _) in enumerate(rows):
-            for var, coefficient in ((x, a), (y, b)):
-                if coefficient in (1, -1):
-                    isolated = _isolate(pairs, index, var, steps)
-                    if isolated is None:
-                        return None
-                    break
-            if isolated is not None:
-                break
-    if isolated is None:
-        return None
-    index, var, expression = isolated
-    other = y if var == x else x
-    lhs, rhs = pairs[1 - index]
-    substituted_lhs = lhs.subs(var, expression)
-    substituted_rhs = rhs.subs(var, expression)
-    if not _holds(substituted_lhs, substituted_rhs, solution):
-        return None
-    steps.append(
-        KeyStep(
-            label=f"Substitute into equation ({2 - index})",
-            formula=(
-                f"{_substituted_tex(lhs, var, expression)} = "
-                f"{_substituted_tex(rhs, var, expression)}"
-            ),
-            reason=f"both equations share the same {latex(var)}",
-        )
-    )
-    _finish_single_variable(substituted_lhs, substituted_rhs, other, solution[other], steps)
-    back = expression.subs(other, solution[other])
-    if not _holds(var, back, solution):
-        return None
-    if other in expression.free_symbols:
-        steps.append(
-            KeyStep(
-                label=f"Substitute {latex(other)} = {label_tex(solution[other])} back",
-                formula=(
-                    f"{latex(var)} = {_substituted_tex(expression, other, solution[other])}"
-                    f" = {latex(simplify(back))}"
-                ),
-            )
-        )
-    return steps
-
-
-def _isolate(
-    pairs: list[tuple[Any, Any]], index: int, var: Any, steps: list[KeyStep]
-) -> tuple[int, Any, Any] | None:
-    """Solve equation ``index`` for ``var``; no step when it already reads ``var = …``."""
-    found = _solved_for(*pairs[index], (var,))
-    if found is not None:
-        return index, var, found[1]
-    expression = solve(Eq(*pairs[index]), var)
-    if len(expression) != 1:
-        return None
-    steps.append(
-        KeyStep(
-            label=f"Solve equation ({index + 1}) for {latex(var)}",
-            formula=equation_tex(var, expression[0]),
-        )
-    )
-    return index, var, expression[0]
-
-
-def _elimination_steps(
-    pairs: list[tuple[Any, Any]],
-    rows: list[tuple[Any, Any, Any]],
-    x: Any,
-    y: Any,
-    solution: dict[Any, Any],
-) -> list[KeyStep] | None:
-    (a1, b1, c1), (a2, b2, c2) = rows
-    if not all(getattr(value, "is_integer", False) for value in (a1, b1, c1, a2, b2, c2)):
-        return None
-    steps: list[KeyStep] = []
-    standard = [(a * x + b * y, c) for a, b, c in rows]
-    if any(
-        expand(lhs) != expand(s_lhs) or rhs != s_rhs
-        for (lhs, rhs), (s_lhs, s_rhs) in zip(pairs, standard, strict=True)
-    ):
-        steps.append(
-            KeyStep(
-                label="Write both equations as ax + by = c",
-                formula=(f"{equation_tex(*standard[0])}, \\quad {equation_tex(*standard[1])}"),
-            )
-        )
-    # Eliminate the unknown whose coefficients need the smaller common multiple;
-    # a column with a zero has nothing to cancel.
-    x_column = a1 != 0 and a2 != 0
-    y_column = b1 != 0 and b2 != 0
-    if not (x_column or y_column):
-        return None
-    eliminate_y = y_column and (
-        not x_column or ilcm(int(abs(b1)), int(abs(b2))) <= ilcm(int(abs(a1)), int(abs(a2)))
-    )
-    first, second = (b1, b2) if eliminate_y else (a1, a2)
-    common = ilcm(int(abs(first)), int(abs(second)))
-    multipliers = (common // int(abs(first)), common // int(abs(second)))
-    scaled: list[tuple[Any, Any, Any]] = []
-    for index, ((a, b, c), multiplier) in enumerate(zip(rows, multipliers, strict=True)):
-        scaled.append((a * multiplier, b * multiplier, c * multiplier))
-        if multiplier != 1:
-            steps.append(
-                KeyStep(
-                    label=f"Multiply equation ({index + 1}) by {multiplier}",
-                    formula=equation_tex(a * multiplier * x + b * multiplier * y, c * multiplier),
-                    reason=f"so the {latex(y if eliminate_y else x)} terms cancel",
-                )
-            )
-    (sa1, sb1, sc1), (sa2, sb2, sc2) = scaled
-    add = (sb1 if eliminate_y else sa1) == -(sb2 if eliminate_y else sa2)
-    sign = 1 if add else -1
-    kept = x if eliminate_y else y
-    kept_coefficient = (sa1 + sign * sa2) if eliminate_y else (sb1 + sign * sb2)
-    kept_constant = sc1 + sign * sc2
-    if kept_coefficient == 0:
-        return None
-    combined = (kept_coefficient * kept, kept_constant)
-    if not _holds(*combined, solution):
-        return None
-    steps.append(
-        KeyStep(
-            label="Add the equations" if add else "Subtract equation (2) from equation (1)",
-            formula=equation_tex(*combined),
-            reason=f"the {latex(y if eliminate_y else x)} terms cancel",
-        )
-    )
-    value = solution[kept]
-    if kept_coefficient != 1:
-        steps.append(
-            KeyStep(
-                label=f"Divide both sides by {label_tex(kept_coefficient)}",
-                formula=f"{latex(kept)} = {latex(value)}",
-            )
-        )
-    other = y if eliminate_y else x
-    lhs, rhs = pairs[0]
-    substituted_lhs = lhs.subs(kept, value)
-    substituted_rhs = rhs.subs(kept, value)
-    if not _holds(substituted_lhs, substituted_rhs, solution):
-        return None
-    steps.append(
-        KeyStep(
-            label=f"Substitute {latex(kept)} = {label_tex(value)} into equation (1)",
-            formula=(
-                f"{_substituted_tex(lhs, kept, value)} = {_substituted_tex(rhs, kept, value)}"
-            ),
-        )
-    )
-    _finish_single_variable(substituted_lhs, substituted_rhs, other, solution[other], steps)
-    return steps
-
-
-def system_check_latex(
-    pairs: list[tuple[Any, Any]], variables: list[str], solution: dict[Any, Any]
-) -> str | None:
-    """``2(3) + 3(2) = 12 and (3) - (2) = 1``: each original equation at the solution."""
-    shown: list[str] = []
-    for lhs, rhs in pairs:
-        values: dict[Any, Any] = {}
-        for name in variables:
-            var = _symbol((lhs, rhs), name)
-            if var in lhs.free_symbols or var in rhs.free_symbols:
-                if var not in solution:
-                    return None
-                values[var] = solution[var]
-        if not _holds(lhs, rhs, solution):
-            return None
-        shown.append(f"{_placeholder_tex(lhs, values)} = {_placeholder_tex(rhs, values)}")
-    return r" \text{ and } ".join(shown)
-
-
-def _parse_sides(sides: list[str], variables: list[str]) -> list[Any] | None:
+def parse_sides(sides: list[str], variables: list[str]) -> list[Any] | None:
     """Each side as an expression; a bare SymPy name parses to its object (``limit``, ``CC``)."""
     from app.modules.math.solve.parse import _expr_needs_real_domain, parse_expression
 
@@ -572,7 +293,7 @@ def inequality_trace(
     lhs: str, rhs: str, variable: str, comparator: str
 ) -> tuple[list[KeyStep], str | None]:
     """Parse, then trace. Returns (steps, given LaTeX); ([], None) when unsupported."""
-    parsed = _parse_sides([lhs, rhs], [variable])
+    parsed = parse_sides([lhs, rhs], [variable])
     if parsed is None or comparator not in _RELATIONS:
         return [], None
     left, right = parsed
@@ -585,7 +306,7 @@ def inequality_trace(
 def compound_inequality_trace(
     low: str, low_op: str, middle: str, high_op: str, high: str, variable: str
 ) -> tuple[list[KeyStep], str | None]:
-    parsed = _parse_sides([low, middle, high], [variable])
+    parsed = parse_sides([low, middle, high], [variable])
     if parsed is None or low_op not in _RELATIONS or high_op not in _RELATIONS:
         return [], None
     lo, mid, hi = parsed
@@ -596,26 +317,3 @@ def compound_inequality_trace(
         f"{latex(lo)} {_COMPARATOR_TEX[low_op]} {latex(mid)} {_COMPARATOR_TEX[high_op]} {latex(hi)}"
     )
     return steps, given
-
-
-def system_trace(
-    equations: list[tuple[str, str]], variables: list[str]
-) -> tuple[list[KeyStep], str | None, str | None]:
-    """Parse, then trace a 2x2 linear system: (steps, given LaTeX, check LaTeX)."""
-    if len(equations) != 2 or len(variables) != 2:
-        return [], None, None
-    parsed = _parse_sides([side for pair in equations for side in pair], variables)
-    if parsed is None:
-        return [], None, None
-    pairs = [(parsed[0], parsed[1]), (parsed[2], parsed[3])]
-    steps = system_key_steps(pairs, variables)
-    if not steps:
-        return [], None, None
-    everything = tuple(side for pair in pairs for side in pair)
-    symbols = [_symbol(everything, name) for name in variables]
-    with sympy_decline() as declined:
-        solution = solve([Eq(lhs, rhs) for lhs, rhs in pairs], symbols, dict=True)[0]
-    if declined:
-        return [], None, None
-    given = r", \quad ".join(equation_tex(lhs, rhs) for lhs, rhs in pairs)
-    return steps, given, system_check_latex(pairs, variables, solution)

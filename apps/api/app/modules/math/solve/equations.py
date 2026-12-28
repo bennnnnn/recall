@@ -324,7 +324,7 @@ def _in_real_domain(
             rejected.append(RejectedRoot(root=f"{latex(sym)} = {latex(value)}", why=why))
     if not data.real_only:
         return kept, rejected
-    unreal = [item for item in kept if _known_realness(item.get(sym)) is False]
+    unreal = [item for item in kept if known_realness(item.get(sym)) is False]
     if len(unreal) < len(kept):
         return [item for item in kept if item not in unreal], rejected
     return [], [*rejected, *(not_real(str(sym), item[sym]) for item in unreal)]
@@ -336,14 +336,14 @@ def _real_roots_when_any(solutions: list[dict[Any, Any]], sym: Any) -> list[dict
     A root whose realness SymPy cannot decide (it depends on a parameter) is
     kept. With no real root, every root stays, so ``x^2 + 1 = 0`` keeps ``±i``.
     """
-    real = [solution for solution in solutions if _known_realness(solution.get(sym)) is True]
+    real = [solution for solution in solutions if known_realness(solution.get(sym)) is True]
     if not real:
         return solutions
-    return [solution for solution in solutions if _known_realness(solution.get(sym)) is not False]
+    return [solution for solution in solutions if known_realness(solution.get(sym)) is not False]
 
 
 @declines(None)
-def _known_realness(value: Any) -> bool | None:
+def known_realness(value: Any) -> bool | None:
     if value is None:
         return None
     return value.is_real

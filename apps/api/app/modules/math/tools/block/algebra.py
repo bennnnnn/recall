@@ -39,11 +39,8 @@ from app.modules.math.solve.step_rules import (
     substitution_check,
     with_powers_evaluated,
 )
-from app.modules.math.solve.traces import (
-    compound_inequality_trace,
-    inequality_trace,
-    system_trace,
-)
+from app.modules.math.solve.system_traces import system_trace
+from app.modules.math.solve.traces import compound_inequality_trace, inequality_trace
 from app.modules.math.tools.answer_text import (
     _format_equation_answer,
     _format_system_answer,
@@ -97,13 +94,26 @@ _EXPLICIT_COMPLEX_ROOT_CUE = re.compile(
     r"\b(?:complex|imaginary)\b|\\mathbb\{C\}|\u2102",
     re.IGNORECASE,
 )
+# "do not include complex solutions", "only real ones, not complex"; "if no real solution exists,
+# give the complex ones" and "not only real but complex" ask for them.
+_COMPLEX_LEFT_OUT = re.compile(
+    r"(?:\b(?:no|not|non|never|without|except|exclud\w*|ignor\w*|omit\w*|skip\w*|avoid\w*"
+    r"|discard\w*|reject\w*)|n['\u2019]t)(?:[\s-]+(?!real\b)\w+){0,4}[\s-]+(?:complex|imaginary)\b"
+    r"|(?<!not )\bonly\s+(?:the\s+)?real\b|\breal\s+(?:\w+\s+)?only\b",
+    re.IGNORECASE,
+)
 _ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
+
+
+def names_complex_numbers(text: str) -> bool:
+    """ "complex solutions", "in \\mathbb{C}": the answers need not be real."""
+    return bool(_EXPLICIT_COMPLEX_ROOT_CUE.search(text) and not _COMPLEX_LEFT_OUT.search(text))
 
 
 def wants_complex_roots(text: str) -> bool:
     """An explicit domain takes priority over a request for all roots."""
     return bool(
-        _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+        names_complex_numbers(text)
         or (_ALL_ROOTS_CUE.search(text) and not _REAL_DOMAIN_CUE.search(text))
     )
 
@@ -126,9 +136,12 @@ _REAL_DOMAIN_CUE = re.compile(
 def wants_real_roots(text: str) -> bool:
     """``x^2 + 1 = 0 over the reals`` has no solution; ``solve x^2 + 1 = 0`` is ±i.
 
-    A question that also asks for complex roots keeps them.
+    A question that also asks for complex roots keeps them; one that names them to leave
+    them out has only the real ones.
     """
-    return _REAL_DOMAIN_CUE.search(text) is not None and not _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+    if _COMPLEX_LEFT_OUT.search(text):
+        return True
+    return _REAL_DOMAIN_CUE.search(text) is not None and not names_complex_numbers(text)
 
 
 def _written_given(
@@ -467,6 +480,7 @@ def _verified_block_system(
     sys_input = SystemOfEquationsInput(
         equations=capped_equations,
         variables=intent.system_variables or ["x", "y"],
+        complex_solutions=names_complex_numbers(intent._request_text or ""),
     )
     sys_result = math_solve.solve_system(sys_input)
     lines.extend(sys_result.steps)

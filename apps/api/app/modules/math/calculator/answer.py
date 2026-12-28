@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.calculator.statement import statement
 from app.modules.math.calculator.symbols import as_keyed, symbols_of
+from app.modules.math.calculator.system import is_system, system
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
@@ -42,8 +43,9 @@ def _for_the_chat(latex: str) -> str:
 def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
-    latex = _CLOSING_SPACE.sub("", as_keyed(draft).replace("$", "").strip())
-    latex = _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
+    if is_system(draft):
+        return _system(_without_closing_equals(draft))
+    latex = _without_closing_equals(as_keyed(draft))
     if not latex:
         return None
     found: CalculatorAnswer | None = None
@@ -55,6 +57,18 @@ def calculate(draft: str) -> CalculatorAnswer | None:
     if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS:
         return None
     return found
+
+
+def _without_closing_equals(draft: str) -> str:
+    """The draft without the ``=`` that asks for its value, as a calculator's = key does."""
+    latex = _CLOSING_SPACE.sub("", draft.replace("$", "").lstrip())
+    return _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
+
+
+def _system(draft: str) -> CalculatorAnswer | None:
+    with sympy_decline() as declined:
+        found = system(draft)
+    return None if declined or found is None or len(found.latex) > MAX_ANSWER_CHARS else found
 
 
 def _without_limits(latex: str) -> str:

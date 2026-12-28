@@ -29,8 +29,10 @@ export function draftShowsMathPreview(input: string): boolean {
   if (s.length === 0) return false;
   // Commands between `$`s (`\partial`, `\nabla`) are math, not words: a row of
   // calculus keys read as prose, and the preview (and a sent bubble) went blank.
-  if (s.includes("$") && !/[A-Za-z]{2,}/.test(proseOutsideMath(s))) return true;
-  if (isMostlyProsePaste(s)) return false;
+  const prose = proseOutsideMath(s);
+  if (s.includes("$") && !/[A-Za-z]{2,}/.test(prose)) return true;
+  // Two prices hold a `$` pair with words between: only the commands, and a system's `{cases}`, are not counted.
+  if (isMostlyProsePaste(s.replace(/\\(?:(?:begin|end)\{[A-Za-z]+\}|[A-Za-z]+)/g, " "))) return false;
   if (input.includes("$")) return true;
   return textLooksLikeMath(input);
 }
@@ -135,9 +137,19 @@ export function textRuns(input: string, start: number, end: number): { math: boo
   return runs;
 }
 
+const STACKED = /\\begin\{cases\}([^$]*?)\\end\{cases\}/g;
+
+/** Equations stacked in rows, one after another with a comma between, to be read aloud. */
+function rowsInALine(input: string): string {
+  return input.replace(STACKED, (_, rows: string) =>
+    rows.split("\\\\").map((row) => row.trim().replace(/^\{(.*)\}$/, "$1")).join(", "),
+  );
+}
+
 /** What a screen reader says for a sent math message: its prose, and its maths as words. */
 export function spokenDraft(input: string): string {
-  return textRuns(input, 0, input.length)
+  const line = rowsInALine(input);
+  return textRuns(line, 0, line.length)
     .map((run) => (run.math ? spokenFormula(run.text) : run.text))
     .join("")
     .replace(/\s+/g, " ")

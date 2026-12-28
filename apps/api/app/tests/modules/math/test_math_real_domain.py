@@ -110,6 +110,10 @@ def test_a_stated_real_domain_keeps_no_non_real_root(
         ("solve x^2 + 1 = 0 for x \\in \\mathbb{R}", True),
         ("solve x^2 + 1 = 0, x ∈ ℝ", True),
         ("solve x^2 + 1 = 0 in the reals", True),
+        # Complex roots named to leave them out (review of #3284).
+        ("Find only real solutions of x^2+1=0; do not include complex solutions", True),
+        ("solve x^2 + 1 = 0, no imaginary roots please", True),
+        ("if x^2 + 1 = 0 has no real solution, give the complex ones", False),
         # Look-alikes: no real domain stated.
         ("solve x^2 + 1 = 0", False),
         ("find the non-real roots of x^2 + 1 = 0", False),

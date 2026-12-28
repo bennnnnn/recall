@@ -31,7 +31,7 @@ _WRITTEN = {"<=": r"\le", ">=": r"\ge", r"\leq": r"\le", r"\geq": r"\ge", r"\neq
 def statement(latex: str) -> CalculatorAnswer | None:
     """True or false for numbers compared, each with the next (``1 < 2 < 3``); None for a draft
     that compares nothing, or has a letter to solve for."""
-    sides, signs = _split(latex)
+    sides, signs = split_sides(latex)
     if not signs:
         return None
     readings = [read_expression(side) for side in sides]
@@ -45,7 +45,7 @@ def statement(latex: str) -> CalculatorAnswer | None:
     return CalculatorAnswer("true" if all(holds) else "false")
 
 
-def _split(latex: str) -> tuple[list[str], list[str]]:
+def split_sides(latex: str) -> tuple[list[str], list[str]]:
     """The sides and the signs between them; the ``n = 1`` under a sum is inside its braces."""
     sides, signs, start = [], [], 0
     for found in _COMPARES.finditer(latex):

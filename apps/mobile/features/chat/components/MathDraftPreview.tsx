@@ -3,8 +3,9 @@ import { Pressable, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
-import { MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
+import { InSentBubble, MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
 import { useDraftStyles, type DraftStyles } from "@/features/chat/components/mathDraftStyles";
+import { DraftCases } from "@/features/chat/components/DraftCases";
 import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
@@ -59,6 +60,13 @@ function clusterDraftNodes(nodes: DraftNode[]): { node: DraftNode; scripts: Scri
   return groups;
 }
 
+/** The caret stands between two drawn pieces, with no text on either side to draw it. */
+function caretBetween(pieces: ReturnType<typeof clusterDraftNodes>, i: number, caret: number): boolean {
+  const last = i > 0 ? (pieces[i - 1]!.scripts.at(-1) ?? pieces[i - 1]!.node) : null;
+  const { node } = pieces[i]!;
+  return last != null && last.kind !== "text" && node.kind !== "text" && caret === node.start;
+}
+
 /** The composer's text field reads the draft; its caret targets are for sight. */
 const READER_SKIPS = { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const;
 
@@ -91,7 +99,9 @@ export const MathDraftPreview = memo(function MathDraftPreview(props: Props) {
       report={reportMathDraftCrash}
       fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} size={props.size} />}
     >
-      <DrawnDraft {...props} />
+      <InSentBubble.Provider value={props.sent ?? false}>
+        <DrawnDraft {...props} />
+      </InSentBubble.Provider>
     </ResettableErrorBoundary>
   );
 });
@@ -164,17 +174,19 @@ function DrawnDraft({
           {showBeforeCaret ? <MathComposerCaret testID="math-slot-before-caret" /> : null}
         </Pressable>
       )}
-      {pieces.map((piece) => (
-        <DraftAtom
-          key={`${piece.node.kind}-${piece.node.start}`}
-          piece={piece}
-          input={mathInput}
-          caret={pieceCaret}
-          before={before}
-          after={after}
-          onMoveCaret={onMoveCaret}
-          top
-        />
+      {pieces.map((piece, i) => (
+        <Fragment key={`${piece.node.kind}-${piece.node.start}`}>
+          {caretBetween(pieces, i, pieceCaret) ? <MathComposerCaret testID="math-slot-between-caret" between /> : null}
+          <DraftAtom
+            piece={piece}
+            input={mathInput}
+            caret={pieceCaret}
+            before={before}
+            after={after}
+            onMoveCaret={onMoveCaret}
+            top
+          />
+        </Fragment>
       ))}
       {sent ? null : (
         <Pressable
@@ -481,6 +493,15 @@ const binomPiece: PieceRenderer<"binom"> = (node, { s, slot, size }) => (
   </View>
 );
 
+/** Equations to solve together, one to a row. */
+const casesPiece: PieceRenderer<"cases"> = (node, { input, slot, theme }) => (
+  <DraftCases color={theme.text} rows={node.rows.map((row) => input.slice(row.open + 1, row.close))}>
+    {node.rows.map((row, i) => (
+      <EditSlot key={i} {...slot} group={row} testID={`math-slot-row-${i + 1}`} />
+    ))}
+  </DraftCases>
+);
+
 const vecPiece: PieceRenderer<"vec"> = (node, { s, slot, base, size }) => (
   <View style={s.vec} testID="math-vec">
     <Text style={[s.vecArrow, inScript(s.vecArrow, base, size)]}>→</Text>
@@ -506,6 +527,7 @@ const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
   brace: bracePiece,
   abs: absPiece,
   binom: binomPiece,
+  cases: casesPiece,
   vec: vecPiece,
   group: groupPiece,
 };
@@ -547,6 +569,7 @@ function EditSlot({
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
   const nested = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
+  // Text in the box draws the caret at its own ends; a fraction there leaves it to the box.
   const structured = nested.some((node) => node.kind !== "text");
   const parts = eachSideOf(caret, text, group.open + 1, group.close).map((part) => text.slice(part.start, part.end));
   const focus = innermostSlot(text, caret);
@@ -578,17 +601,23 @@ function EditSlot({
     >
       <View style={s.slotRow}>
         {structured ? (
-          clusterDraftNodes(nested).map((piece, i) => (
-            <DraftAtom
-              key={`${piece.node.kind}-${piece.node.start}-${i}`}
-              piece={piece}
-              input={text}
-              caret={caret}
-              before={before}
-              after={after}
-              onMoveCaret={onMoveCaret}
-            />
-          ))
+          <>
+            {atStart && nested[0]!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
+            {clusterDraftNodes(nested).map((piece, i, pieces) => (
+              <Fragment key={`${piece.node.kind}-${piece.node.start}-${i}`}>
+                {caretBetween(pieces, i, caret) ? <MathComposerCaret testID={`${testID}-caret-between`} between /> : null}
+                <DraftAtom
+                  piece={piece}
+                  input={text}
+                  caret={caret}
+                  before={before}
+                  after={after}
+                  onMoveCaret={onMoveCaret}
+                />
+              </Fragment>
+            ))}
+            {atEnd && nested.at(-1)!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
+          </>
         ) : (
           <>
             {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}

@@ -1,0 +1,92 @@
+import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
+import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { draftShowsMathPreview, spokenDraft } from "@/lib/math/keyboard/draftText";
+import { isUnfinished } from "@/lib/math/live/serverDraft";
+
+const rows = (...of: string[]) => `$\\begin{cases}${of.map((row) => `{${row}}`).join("\\\\")}\\end{cases}$`;
+/** A draft with `▮` where the caret stands. */
+const at = (marked: string) => ({ text: marked.replace("▮", ""), caret: marked.indexOf("▮") });
+const shown = (text: string, caret: number) => `${text.slice(0, caret)}▮${text.slice(caret)}`;
+
+describe("equations stacked in rows", () => {
+  it("reads each row as a box, templates inside them included", () => {
+    const text = rows("\\frac{x}{2}=1", "y=2", "");
+    const node = findDraftNodes(text).find((n) => n.kind === "cases");
+    expect(node?.kind === "cases" && node.rows.map((row) => text.slice(row.open + 1, row.close))).toEqual(["\\frac{x}{2}=1", "y=2", ""]);
+  });
+
+  it("steps from the end of a row to the start of the next, and out after the last", () => {
+    const { text, caret: start } = at(rows("x▮", "y"));
+    let caret = caretStepRight(text, start);
+    expect(shown(text, caret)).toBe(rows("x", "▮y"));
+    caret = caretStepRight(text, caretStepRight(text, caret));
+    expect(caret).toBe(text.length - 1);
+    caret = caretStepLeft(text, caret);
+    expect(shown(text, caret)).toBe(rows("x", "y▮"));
+    caret = caretStepLeft(text, caretStepLeft(text, caret));
+    expect(shown(text, caret)).toBe(rows("x▮", "y"));
+  });
+
+  it("deletes through the rows, last first, then the brace", () => {
+    const seen: string[] = [];
+    let { text, caret } = at(rows("x", "y▮"));
+    for (let i = 0; i < 3; i += 1) {
+      const next = spliceMathBackspace(text, { start: caret, end: caret });
+      text = next.text;
+      caret = next.selection.start;
+      seen.push(text);
+    }
+    expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
+  });
+
+  it.each([
+    [["x+y=5", "x-y=1", "▮"], ["x+y=5", "x-y=1▮"]],
+    [["x+y=5", "▮", "x-y=1"], ["x+y=5▮", "x-y=1"]],
+    [["▮", "x+y=5", "x-y=1"], ["▮x+y=5", "x-y=1"]],
+  ])("drops an empty third row: %s", (before, after) => {
+    const { text, caret } = at(rows(...before));
+    const next = spliceMathBackspace(text, { start: caret, end: caret });
+    expect(shown(next.text, next.selection.start)).toBe(rows(...after));
+    expect(isUnfinished(next.text)).toBe(false);
+  });
+
+  it("deletes three empty rows whole", () => {
+    const { text, caret } = at(rows("", "", "▮"));
+    expect(spliceMathBackspace(text, { start: caret, end: caret }).text).toBe("");
+  });
+
+  it("shows drawn after a sentence that asks for it", () => {
+    expect(draftShowsMathPreview(`Solve this system of equations ${rows("", "")}`)).toBe(true);
+  });
+
+  it.each([
+    [["x+y=5", "x-y=1"], "x+y=5, x-y=1"],
+    [["\\frac{x}{2}+y=4", "x-y=1", "z=\\frac{1}{2}"], "x over 2+y=4, x-y=1, z=1 over 2"],
+  ])("is read aloud row by row: %s", (of, said) => {
+    expect(spokenDraft(rows(...of))).toBe(said);
+  });
+
+  it("keeps the rows under an empty first one", () => {
+    const { text, caret } = at(rows("▮", "x-y=1"));
+    const inFront = { text, selection: { start: 1, end: 1 } };
+    expect(spliceMathBackspace(text, { start: caret, end: caret })).toEqual(inFront);
+    expect(spliceMathBackspace(text, inFront.selection)).toEqual(inFront);
+  });
+
+  it.each([
+    [rows("x+y=5", "x-y=1"), false],
+    [rows("x+y=5", ""), true],
+    [rows("x+y=", "x=1"), true],
+    [rows("x+y=5", "x-"), true],
+    [rows("x+y=5", "x-y=1."), true],
+    [rows("x+y=5.", "x-y=1"), true],
+    // The = key pressed at the end of the last row asks for the answer.
+    [rows("x+y=5", "x-y=1="), false],
+    [rows("x+y=5", "x-y="), true],
+    [rows("x+y=5", "x-y=1+="), true],
+    [rows("x+y=5=", "x-y=1"), true],
+  ])("%s left unfinished: %s", (text, unfinished) => {
+    expect(isUnfinished(text)).toBe(unfinished);
+  });
+});
