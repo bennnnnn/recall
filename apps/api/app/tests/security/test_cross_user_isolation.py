@@ -57,7 +57,7 @@ async def test_chat_routes_answer_404_for_another_users_chat(world: World) -> No
     c, a, b, data = world.client, world.a, world.b, world.a_data
     chat = data.chat_id
     msg = data.assistant_message_id
-    email = {"to": "evil@example.com", "subject": "pwned", "body": "pwned"}
+    email = {"place": 0, "to": "evil@example.com", "subject": "pwned", "body": "pwned"}
 
     attempts = [
         ("GET", f"/chats/{chat}", None),
