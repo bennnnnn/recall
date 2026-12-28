@@ -21,6 +21,7 @@ from sympy import (
     solve,
     solveset,
 )
+from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.solve.equations import known_realness
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
@@ -49,6 +50,11 @@ def solved_together(
     Raises where that is not proven."""
     # Decimals as the fractions they are: ``0.1x + 0.2y = 0.3`` gives 5/3, not 1.66666666666667.
     pairs = [(nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs]
+    sides = [side for pair in pairs for side in pair]
+    repeats = [call for side in sides for call in side.atoms(TrigonometricFunction)]
+    if any(call.free_symbols & set(unknowns) for call in repeats):
+        # ``sin(x) = 0`` with ``y = x`` is true at every n pi; ``solve()`` gives 0 and pi.
+        raise SolveServiceError("A function that repeats may have more solutions than were found")
     try:
         found = solve([Eq(lhs, rhs) for lhs, rhs in pairs], unknowns, dict=True)
     except Exception as exc:

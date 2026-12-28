@@ -1,6 +1,7 @@
 """MCP adapter tests."""
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -396,6 +397,29 @@ async def test_sympy_adapter_dispatches_parity_actions():
     # x = 2, y = 1.
     assert "2" in system_res.content
     assert "1" in system_res.content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asked", "equations", "answer"),
+    [
+        ("solve x^2+y^2=1, x+y=5", [["x^2+y^2", "1"], ["x+y", "5"]], "no real solution"),
+        ("the complex solutions of x^2+y^2=1, x+y=5", [["x^2+y^2", "1"], ["x+y", "5"]], "i"),
+        # True at every n pi, not at 0 and pi alone.
+        ("solve sin(x)=0, y=x", [["sin(x)", "0"], ["y", "x"]], None),
+    ],
+)
+async def test_sympy_adapter_system_answers_what_was_asked(asked, equations, answer):
+    ctx = replace(tool_context(), user_query=asked)
+    result = await SympyAdapter(Settings()).invoke(
+        {"action": "system", "equations": equations, "variables": ["x", "y"]}, ctx
+    )
+    if answer is None:
+        assert result.data is None
+        return
+    assert result.data is not None
+    card = result.data["canonical_answer"]
+    assert answer in card and ("x = " in card) == (answer == "i")
 
 
 @pytest.mark.asyncio
