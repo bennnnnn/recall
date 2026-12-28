@@ -23,7 +23,7 @@ from sympy import (
 
 from app.modules.math.solve.equations import known_realness
 from app.modules.math.solve.holds import bends, holds_over_a_stretch
-from app.modules.math.solve.parse import SolveServiceError
+from app.services.solving import SolveServiceError
 
 SystemKind = Literal["finite", "none", "none_real", "infinite"]
 # Past it a value is roots of roots: too long to show, and many seconds to check.
