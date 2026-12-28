@@ -130,12 +130,14 @@ def non_geographic_nearest(text: str) -> bool:
     return False
 
 
-# "best … in": a place by its name, or the user's own. Any other "in" says where in lower
-# case, or is no place: "what is the best country to live in?" got "I don't have your
-# location yet", as "the best player in the world?" would (live, 2026-12-28).
-_IN_A_PLACE = re.compile(
-    r"\s+(?:(?:the\s+)?[A-Z]"
-    r"|(?i:town|(?:the|this|my|our)\s+(?:\w+\s+)?(?:area|city|town|neighbou?rhood|region))\b)"
+# "best … in": a place by its name, or the user's own area. Any other "in" is no place near
+# them: "what is the best country to live in?" got "I don't have your location yet", as "the
+# best player in the world?" would (live, 2026-12-28), and "in the NBA" names no place.
+_IN_A_NAMED_PLACE = re.compile(r"\b[Ii][Nn]\s+[A-ZÀ-ÖØ-Þ]")
+_IN_THEIR_AREA = re.compile(
+    r"\bin\s+(?:town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|neighbou?rhood"
+    r"|region|vicinity|zip\s?code|postcode|suburb|village)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
+    re.IGNORECASE,
 )
 
 
@@ -147,14 +149,11 @@ def best_near_phrase(text: str) -> bool:
         i = _find_word(low, "best", start)
         if i == -1:
             return False
-        rest = low[i + 4 : i + 4 + _GEO_PHRASE_GAP]
-        if any(_find_word(rest, w) != -1 for w in ("near", "around", "by")):
+        rest = text[i + 4 : i + 4 + _GEO_PHRASE_GAP]
+        if any(_find_word(rest.lower(), w) != -1 for w in ("near", "around", "by")):
             return True
-        inside = _find_word(rest, "in")
-        while inside != -1:
-            if _IN_A_PLACE.match(text, i + 4 + inside + 2):
-                return True
-            inside = _find_word(rest, "in", inside + 1)
+        if _IN_A_NAMED_PLACE.search(rest) or _IN_THEIR_AREA.search(rest):
+            return True
         start = i + 1
 
 

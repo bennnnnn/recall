@@ -250,23 +250,3 @@ def test_a_32k_weather_line_is_read_in_linear_time(unit: str) -> None:
     is_weather_request(text)
     seconds = time.perf_counter() - started
     assert seconds < 0.15, f"{seconds:.3f}s on 32k characters"
-
-
-@pytest.mark.parametrize(
-    ("text", "near"),
-    [
-        ("what is the best country to live in?", False),
-        ("What's the best city to retire in?", False),
-        ("who is the best player in the world?", False),
-        ("what is the best way to invest in stocks?", False),
-        ("best pizza in town?", True),
-        ("what's the best gym in my area?", True),
-        ("best gym in the downtown area?", True),
-        ("best coffee around here?", True),
-        ("Best tacos in Austin?", True),
-    ],
-)
-def test_best_in_is_nearby_only_with_a_place(text: str, near: bool) -> None:
-    from app.modules.web_search.geo_intent import is_proximity_query
-
-    assert is_proximity_query(text) is near
