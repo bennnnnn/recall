@@ -300,7 +300,16 @@ def test_the_check_is_the_typed_equations_at_the_cards_numbers(rows, check):
     assert block is not None and block.check_latex == check
 
 
-@pytest.mark.parametrize("rows", [("{x:y=2:3}", "{x+y=5}"), ("{x+y=5}", "{x:y=2:3}")])
+@pytest.mark.parametrize(
+    "rows",
+    [
+        ("{x:y=2:3}", "{x+y=5}"),
+        ("{x+y=5}", "{x:y=2:3}"),
+        (r"{\alpha +x+y=5}", "{x-y=1}"),
+        (r"{x-y=1}", r"{\varphi +x+y=5}"),
+        ("{\u03b1+x+y=5}", "{x-y=1}"),
+    ],
+)
 def test_a_row_read_in_part_is_not_solved(rows):
     from app.modules.math.schemas.intent import is_declined
 
