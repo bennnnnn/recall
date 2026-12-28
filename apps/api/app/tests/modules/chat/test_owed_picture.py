@@ -361,3 +361,19 @@ async def test_a_reply_that_was_only_its_dropped_lead_says_it_was_not_drawn() ->
     ctx = _ctx("Rectangle", read, drawing=ReplyDrawing(asked="read", subject="math"))
     text = held_to_the_ask("Here is a sketch of the rectangle:\n", ctx, "en")
     assert text == "I couldn't draw this diagram.\n"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "reply", "says_so"),
+    [
+        ("chart my expenses", "What are the amounts, and what is each for?", False),
+        ("chart my expenses: rent 900, food 400", "Want it by month?", True),
+        ("sketch a graph of the tide", "The tide rises and falls twice a day.", True),
+    ],
+)
+async def test_a_reply_that_asks_for_the_numbers_owes_no_line(
+    line: str, reply: str, says_so: bool
+) -> None:
+    text = held_to_the_ask(reply, _ctx(line, _decision("maths", "graph")), "en")
+    assert (not_drawn_line("graph", "en") in text) is says_so

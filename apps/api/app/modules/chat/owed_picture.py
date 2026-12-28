@@ -294,6 +294,8 @@ def held_to_the_ask(
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
+    if dropped is None and not took_out and _asks_what_to_draw(line, out):
+        return out
     note = not_drawn_line(kind, language)
     if owed_kind(decision, ctx) is not None:
         # The line says it was not drawn: the reply's own "I cannot animate this" beside it
@@ -307,6 +309,12 @@ def held_to_the_ask(
         placed = in_place_of_the_lead(out, note)
         return placed if placed is not None else f"{note}\n\n{out.strip()}\n"
     return with_the_line(out, note)
+
+
+def _asks_what_to_draw(line: str, reply: str) -> bool:
+    """The message gave no number or formula to draw and the reply asks for them: "chart my
+    expenses" got "What are the amounts?", then "I couldn't draw this graph." (2026-12-28)."""
+    return re.search(r"[\d=]", line) is None and re.search(r"[?？؟፧]", reply) is not None
 
 
 def _without_code(text: str, line: str) -> str:
