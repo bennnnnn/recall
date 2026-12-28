@@ -337,6 +337,7 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
         ("$2/54$", r"\frac{1}{27}\approx 0.0370"),
         (r"$3<9\pi $", None),
         (r"$5<\sinh(6)$", None),
+        (r"$|2\pi |<21$", None),
         (r"$\sum_{n=1}^{4}n!$", "33"),
         (r"$\lim_{x\to 3}x!$", "6"),
         (r"$2^{10}\bmod 7$", "2"),

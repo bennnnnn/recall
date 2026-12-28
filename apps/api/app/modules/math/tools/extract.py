@@ -181,7 +181,7 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     if intent.kind not in {"equation", "inequality"} or intent.system_equations:
         return False
     sides = f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}"
-    if variable_letters(sides) - {"e"}:  # Euler's number, never the unknown
+    if variable_letters(sides.replace("Abs(", "(")) - {"e"}:  # Euler's number, never the unknown
         return False
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
