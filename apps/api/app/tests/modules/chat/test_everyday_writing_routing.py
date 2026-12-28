@@ -210,6 +210,8 @@ def test_a_proofread_is_a_writing_request_without_a_draft_fence() -> None:
         ("ok now make it shorter", _TEXT_DRAFT, "message"),
         ("Write the email again, more polite", _EMAIL_DRAFT, "email"),
         ("write the text again. Make it warmer", _TEXT_DRAFT, "message"),
+        ("write an email again, more polite", _EMAIL_DRAFT, "email"),
+        ("draft an email again, a bit shorter", _EMAIL_DRAFT, "email"),
         ("can you write that email again, a bit shorter please", _EMAIL_DRAFT, "email"),
     ],
 )
@@ -231,6 +233,7 @@ def test_a_change_to_the_previous_draft_returns_that_draft_revised(
         ("now write a message to my mom saying I'll call her tonight", _TEXT_DRAFT),
         ("write an email to my internet provider, the wifi keeps dropping", _TEXT_DRAFT),
         ("write an email to my landlord, it\u2019s leaking", _TEXT_DRAFT),
+        ("write an email to my landlord, the heater broke again", _TEXT_DRAFT),
         ("write an email to Dr. Smith, the wifi keeps dropping", _TEXT_DRAFT),
         ("is it too long?", _TEXT_DRAFT),
         ("who won the world cup in 2022", _TEXT_DRAFT),

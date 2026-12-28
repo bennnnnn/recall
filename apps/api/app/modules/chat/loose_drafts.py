@@ -158,9 +158,10 @@ def plain_copy_cards(text: str) -> str:
     return "".join(out) + text[done:]
 
 
-# An email's first line, in the words the phone's card reads (docs/fixtures/email_subject_labels.json).
-_SUBJECT_LINE = re.compile(
-    r"\s*(?:Subject|Asunto|Objet|Betreff|Oggetto|Assunto|Тема|Konu|विषय|ርዕስ|Dhimma|主题|件名|제목)[ \u00a0]?:[ \t]*\S",
+# An email's first lines, in the words the phone's card reads (docs/fixtures/email_header_labels.json).
+_EMAIL_HEADERS = re.compile(
+    r"\s*(?:(?:To|Para|À|An|A|Кому|Kime|प्रति|सेवा में|ለ|Gara|收件人|致|宛先|받는 사람)[ \u00a0]?:[^\n]*\n)?"
+    r"(?:Subject|Asunto|Objet|Betreff|Oggetto|Assunto|Тема|Konu|विषय|ርዕስ|Dhimma|主题|件名|제목)[ \u00a0]?:[ \t]*\S",
     re.IGNORECASE,
 )
 
@@ -171,7 +172,7 @@ def emails_in_their_card(text: str) -> str:
     out: list[str] = []
     done = 0
     for fence in iter_fences(text):
-        if fence.lang or not fence.closed or not _SUBJECT_LINE.match(text, fence.body_start):
+        if fence.lang or not fence.closed or not _EMAIL_HEADERS.match(text, fence.body_start):
             continue
         opened = text[done : fence.body_start].rstrip()
         out += (opened, "email\n")

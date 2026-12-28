@@ -199,6 +199,11 @@ def test_a_title_after_a_blank_line_loses_its_mark() -> None:
         ("Here:\n\n```\nSubject: Hi\n\nBody\n```", "Here:\n\n```email\nSubject: Hi\n\nBody\n```"),
         ("```\nObjet : Panne\n\nBonjour\n```", "```email\nObjet : Panne\n\nBonjour\n```"),
         ("~~~\nТема: Интернет\n~~~", "~~~email\nТема: Интернет\n~~~"),
+        (
+            "```\nTo: support@example.com\nSubject: Heater\n\nHi\n```",
+            "```email\nTo: support@example.com\nSubject: Heater\n\nHi\n```",
+        ),
+        ("```\nCourse: 101\nSubject: maths\n```", None),
         ("```\nsubject = 1\n```", None),
         ("```yaml\nSubject: maths\n```", None),
         ("```\nSubject: cut off", None),
@@ -208,7 +213,11 @@ def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
     assert emails_in_their_card(text) == (carded or text)
 
 
-def test_every_subject_word_the_phone_reads_makes_the_card():
-    fixture = Path(__file__).parents[6] / "docs/fixtures/email_subject_labels.json"
-    for label in json.loads(fixture.read_text()):
+def test_every_header_the_phone_reads_makes_the_card():
+    fixture = Path(__file__).parents[6] / "docs/fixtures/email_header_labels.json"
+    labels = json.loads(fixture.read_text())
+    for label in labels["subject"]:
         assert emails_in_their_card(f"```\n{label}: x\n```") == f"```email\n{label}: x\n```"
+    for label in labels["to"]:
+        email = f"\n{label}: a@b.co\nSubject: x\n```"
+        assert emails_in_their_card(f"```{email}") == f"```email{email}"
