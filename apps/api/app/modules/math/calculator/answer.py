@@ -61,7 +61,7 @@ def calculate(draft: str) -> CalculatorAnswer | None:
 
 def _without_closing_equals(draft: str) -> str:
     """The draft without the ``=`` that asks for its value, as a calculator's = key does."""
-    latex = _CLOSING_SPACE.sub("", draft.replace("$", "").strip())
+    latex = _CLOSING_SPACE.sub("", draft.replace("$", "").lstrip())
     return _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
 
 

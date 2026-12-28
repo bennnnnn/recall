@@ -27,6 +27,11 @@ def test_a_stacked_system_is_read_as_a_system(ask, rows):
     assert len(intent.system_equations) == len(rows)
 
 
+def test_a_closing_equals_asks_for_the_same_values():
+    asked = keyboard_math_to_plain(_stacked("{x+y=5}", "{x-y=1}")[:-1] + "=$")
+    assert asked == keyboard_math_to_plain(_stacked("{x+y=5}", "{x-y=1}"))
+
+
 @pytest.mark.parametrize("after", [" x=? y=?", " x and y", " y", " find x and y", ".", "\nthanks"])
 def test_words_after_a_system_are_no_part_of_its_last_row(after):
     intent = extract_math_intent(_stacked("{x+y=5}", "{x-y=1}") + after)

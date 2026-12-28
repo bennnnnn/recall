@@ -154,7 +154,7 @@ def keyboard_bounds_read_first(text: str) -> bool:
 _BARE_LATEX_START = re.compile(r"^\s*\\(?:frac|dfrac|int|lim|sum|prod|binom|sqrt)(?![A-Za-z])")
 
 
-_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*\$")
+_STACKED_RE = re.compile(r"\$\s*\\begin\{cases\}([^$]*)\\end\{cases\}\s*=?\s*\$")
 
 
 def stacked_in_a_line(text: str) -> str:
