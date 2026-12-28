@@ -56,3 +56,13 @@ describe('C04 multiline inline math rendering', () => {
     expect(queryByText(/\\frac|\\partial|\$/)).toBeNull();
   });
 });
+
+it.each([
+  ["Solve $\\begin{cases}{x+y=5}\\\\{x-y=1}\\end{cases}$", "Solve x+y=5; x-y=1"],
+  ["Solve $\\begin{cases}{x+y+z=6}\\\\{x-y=1}\\\\{z=3}\\end{cases}$", "Solve x+y+z=6; x-y=1; z=3"],
+  // A set at the start of a row keeps its own braces.
+  ["Read $\\begin{cases}{x=1}\\\\\\{2,3\\}\\end{cases}$", "Read x=1; {2,3}"],
+])("%s: a screen reader hears its rows apart, with no stray brace", async (content, words) => {
+  const { getByLabelText } = await render(<MarkdownContent content={content} />);
+  expect(getByLabelText(words)).toBeTruthy();
+});
