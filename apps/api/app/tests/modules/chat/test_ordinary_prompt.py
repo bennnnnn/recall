@@ -278,7 +278,7 @@ async def test_the_first_message_is_one_text_and_the_crisis_rule_stays() -> None
         assert DISTRESS_RULE in context
         assert EVERYDAY_LAYOUT in context
         assert READER_NOTE not in context
-    assert len(EVERYDAY_RULES) < 5100
+    assert len(EVERYDAY_RULES) < 5300
 
 
 @pytest.mark.asyncio

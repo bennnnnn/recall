@@ -8,6 +8,7 @@ from app.modules.chat.prompt_constants.capabilities import (
     CAPABILITIES_FORMAT_HINT,
     IMAGE_SEARCH_OFF_HINT,
     PHOTO_LOOKUP_HINT,
+    PICTURES_HINT,
     SETTINGS_IN_APP_HINT,
     TODO_IN_APP_HINT,
 )
@@ -161,6 +162,7 @@ __all__ = [
     "PERSONAL_DISCLOSURE_HINT",
     "PERSONAL_HELP_RULE",
     "PHOTO_LOOKUP_HINT",
+    "PICTURES_HINT",
     "PRIVACY_HINT",
     "PROFILE_FACT_HINT",
     "QUIZ_FORMAT_HINT",

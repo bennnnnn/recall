@@ -30,6 +30,7 @@ from app.modules.chat.prompt_constants import (
     PERSONAL_DISCLOSURE_HINT,
     PERSONAL_HELP_RULE,
     PHOTO_LOOKUP_HINT,
+    PICTURES_HINT,
     SETTINGS_IN_APP_HINT,
     STYLE_HINTS,
     TODO_IN_APP_HINT,
@@ -139,6 +140,7 @@ async def test_the_marked_message_is_the_same_on_every_kind_of_turn_for_one_user
                 GREETING_RULE,
                 UNCLEAR_MESSAGE_HINT,
                 SETTINGS_IN_APP_HINT,
+                PICTURES_HINT,
                 TODO_IN_APP_HINT,
                 locale_system_hint("en"),
             )

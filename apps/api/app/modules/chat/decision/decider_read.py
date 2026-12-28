@@ -152,7 +152,9 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "blue, now at night) asks for that picture again."
         ),
         "criteria": {
-            "none": "it asks to see nothing, even a problem a figure would help; a map; a "
+            "none": "it asks to see nothing, even a problem a figure would help; a map; only "
+            "whether the assistant can make, draw or show pictures, naming none (can you make "
+            "images?, do you draw?); a "
             "remark, complaint or question about a picture already shown (I can't see it, "
             "why did you send that, what is it, I like it)",
             "graph": "a curve, or a chart of data",
