@@ -68,6 +68,9 @@ def solved_together(
         raise SolveServiceError("A function whose solutions are not all known, or not checked")
     if any(side.free_symbols - set(unknowns) for side in sides):
         _refuse_special_values(pairs, unknowns)
+        # ``x + y = (sqrt(a))^2`` is a only where a >= 0, and ``a^2/a`` where a is not 0.
+        if not all(s.is_polynomial(*s.free_symbols - set(unknowns)) for s in (*sides, *written)):
+            raise SolveServiceError("True only for some values of another letter")
     if complex_solutions and not all(side.is_polynomial(*unknowns) for side in (*sides, *written)):
         # ``e^x = 1`` is true at every 2 pi n i, and ``solve()`` gives 0.
         raise SolveServiceError("Complex solutions are all known of polynomials alone")

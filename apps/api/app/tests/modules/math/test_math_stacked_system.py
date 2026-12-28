@@ -133,6 +133,16 @@ def test_a_percent_beside_the_equation_hides_nothing():
     assert intent is not None and intent.kind == "equation"
 
 
+@pytest.mark.parametrize("side", ["(sqrt(a))^2", "a^2/a", "e^(ln(a))"])
+def test_a_side_true_only_for_some_values_of_a_letter_is_refused(side):
+    """``x + y = (sqrt(a))^2`` is a only where a is not below 0 (review of #3284)."""
+    pairs = [("x+y", side), ("x-y", "1")]
+    with pytest.raises(SolveServiceError):
+        solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"]))
+    pairs[0] = ("x+y", "2*a")
+    assert solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"])).solutions
+
+
 def test_a_family_that_is_not_real_everywhere_is_refused():
     circle_of_none = [("x**2+y**2", "0"), ("2*x**2+2*y**2", "0")]
     with pytest.raises(SolveServiceError):
