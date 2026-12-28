@@ -7,7 +7,7 @@
  */
 
 import { isLocalWeatherQuery } from "@/lib/places/localWeatherQuery";
-import { venuePlace } from "@/lib/places/venuePlace";
+import { A_TIME, venuePlace } from "@/lib/places/venuePlace";
 import { trimTrailing } from "@/lib/textRuns";
 
 const NEARBY_INTENT =
@@ -19,7 +19,11 @@ const NON_GEOGRAPHIC_NEAREST_WORDS = (
   "analogy synonym equivalent friend relative cousin neighbor neighbour guess approximation " +
   "solution competitor rival"
 ).split(" ");
-const BEST_NEAR_WORDS = ["in", "near", "around", "by"];
+const BEST_NEAR_WORDS = ["near", "around", "by"];
+/** "best … in" a place by its name or the user's own area (server `_IN_A_NAMED_PLACE`, `_IN_THEIR_AREA`). */
+const IN_A_NAMED_PLACE = new RegExp(String.raw`\b[Ii][Nn]\s+(?!(?:The|A|I)\b|${A_TIME})[A-Z]`);
+const IN_THEIR_AREA =
+  /\bin\s+(?:(?:down|mid|up)?town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|cent(?:er|re)|neighbou?rhood|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village|community|part\s+of\s+town)\b|(?:this|my|our)\s+(?:state|county|province|country|hometown|street)\b|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)/i;
 
 /** How far past "nearest", "best" or "distance" the server's scans look (`_GEO_PHRASE_GAP`). */
 const GEO_PHRASE_GAP = 120;
@@ -55,18 +59,26 @@ function wordFollows(
   anchor: string,
   words: readonly string[],
   firstOnly = false,
+  places: readonly RegExp[] = [],
 ): boolean {
   const chars = Array.from(text.toLowerCase());
+  const written = places.length > 0 ? Array.from(text) : [];
   let start = 0;
   for (;;) {
     const i = findWord(chars, anchor, start);
     if (i === -1) return false;
     const rest = chars.slice(i + anchor.length, i + anchor.length + GEO_PHRASE_GAP);
     if (words.some((word) => findWord(rest, word) !== -1)) return true;
+    const asWritten = written.slice(i + anchor.length, i + anchor.length + GEO_PHRASE_GAP).join("");
+    if (places.some((place) => place.test(asWritten))) return true;
     if (firstOnly) return false;
     start = i + 1;
   }
 }
+
+/** Server `best_near_phrase`: the best near, around or by somewhere, or in a place. */
+const bestNearPhrase = (text: string): boolean =>
+  wordFollows(text, "best", BEST_NEAR_WORDS, false, [IN_A_NAMED_PLACE, IN_THEIR_AREA]);
 
 /**
  * Server `rounds_to_nearest`: a value rounded "to the nearest degree" is no place. What rounds
@@ -319,7 +331,7 @@ export function isProximityQuery(text: string): boolean {
   if (nonGeographicNearest(cleaned)) return false;
   if (NEARBY_INTENT.test(cleaned)) return true;
   if (IMPLICIT_LOCAL.test(cleaned)) return true;
-  return wordFollows(cleaned, "best", BEST_NEAR_WORDS) && cleaned.includes("?");
+  return bestNearPhrase(cleaned) && cleaned.includes("?");
 }
 
 export function isDistanceQuery(text: string): boolean {
@@ -337,7 +349,7 @@ export function isDistanceQuery(text: string): boolean {
 function askStart(text: string): number | null {
   const starts = [NEARBY_INTENT.exec(text), IMPLICIT_LOCAL.exec(text)].flatMap((found) => (found ? [found.index] : []));
   const best = /\bbest\b/i.exec(text);
-  if (best && wordFollows(text, "best", BEST_NEAR_WORDS)) starts.push(best.index);
+  if (best && bestNearPhrase(text)) starts.push(best.index);
   return starts.length > 0 ? Math.min(...starts) : null;
 }
 
