@@ -125,7 +125,7 @@ describe("the iOS mod", () => {
 
     for (const name of ["RevenueCat", "RevenueCatUI"]) {
       stale = plugin.withPodLine(stale, "5.106.0", name);
-      expected = plugin.withPodLine(expected, "5.112.0", name);
+      expected = plugin.withPodLine(expected, "5.114.0", name);
     }
     ts.sys.writeFile(`${iosDir}/Podfile`, stale);
     await run();
@@ -133,7 +133,7 @@ describe("the iOS mod", () => {
     await run();
     expect(podfile()).toBe(expected);
     for (const name of ["RevenueCat", "RevenueCatUI"]) {
-      expect(podfile()).toContain(`https://raw.githubusercontent.com/RevenueCat/purchases-ios/5.112.0/${name}.podspec`);
+      expect(podfile()).toContain(`https://raw.githubusercontent.com/RevenueCat/purchases-ios/5.114.0/${name}.podspec`);
       expect(podfile()?.split(`pod '${name}'`)).toHaveLength(2);
     }
   });
