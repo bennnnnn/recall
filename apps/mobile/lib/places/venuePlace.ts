@@ -31,14 +31,13 @@ const USER_IS_IN = new RegExp(
   "gu",
 );
 /** Times written with a capital: months, weekdays, parts of the day, holidays. */
-const TIME = new RegExp(
-  [
-    "^(?:January|February|March|April|May|June|July|August|September|October|November",
-    "|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Morning|Afternoon",
-    "|Evening|Night|Tonight|Today|Tomorrow|Weekend|Christmas|Easter|Thanksgiving|Halloween",
-    String.raw`|Ramadan|Eid|Diwali|Hanukkah|Passover|Lent|Valentine|New\s+Year|Meskel|Timkat|Genna)\b`,
-  ].join(""),
-);
+export const A_TIME = [
+  "(?:January|February|March|April|May|June|July|August|September|October|November",
+  "|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Morning|Afternoon",
+  "|Evening|Night|Tonight|Today|Tomorrow|Weekend|Christmas|Easter|Thanksgiving|Halloween",
+  String.raw`|Ramadan|Eid|Diwali|Hanukkah|Passover|Lent|Valentine|New\s+Year|Meskel|Timkat|Genna)\b`,
+].join("");
+const TIME = new RegExp(`^${A_TIME}`);
 
 function aPlace(name: string): string | null {
   return TIME.test(name) ? null : name.trim();
