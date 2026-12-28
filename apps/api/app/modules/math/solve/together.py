@@ -8,11 +8,14 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from sympy import (
+    Abs,
     Eq,
+    Function,
     Poly,
     Pow,
     S,
     Symbol,
+    exp,
     expand_complex,
     im,
     linear_eq_to_matrix,
@@ -22,7 +25,6 @@ from sympy import (
     solve,
     solveset,
 )
-from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.solvers.solveset import NonlinearError
 
 from app.modules.math.solve.equations import known_realness
@@ -30,6 +32,8 @@ from app.modules.math.solve.holds import bends, holds_over_a_stretch
 from app.services.solving import SolveServiceError
 
 SystemKind = Literal["finite", "none", "none_real", "infinite"]
+# The functions every solution is found and checked for (``_insides`` has the logarithm's).
+_CHECKED = (Abs, exp, log)
 # Past it a value is roots of roots: too long to show, and many seconds to check.
 _MAX_OPERATIONS = 40
 
@@ -53,10 +57,11 @@ def solved_together(
     # Decimals as the fractions they are: ``0.1x + 0.2y = 0.3`` gives 5/3, not 1.66666666666667.
     pairs = [(nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs]
     sides = [side for pair in pairs for side in pair]
-    repeats = [call for side in sides for call in side.atoms(TrigonometricFunction)]
-    if any(call.free_symbols & set(unknowns) for call in repeats):
-        # ``sin(x) = 0`` with ``y = x`` is true at every n pi; ``solve()`` gives 0 and pi.
-        raise SolveServiceError("A function that repeats may have more solutions than were found")
+    calls = {call for side in (*sides, *written) for call in side.atoms(Function)}
+    if any(call.free_symbols and not isinstance(call, _CHECKED) for call in calls):
+        # ``sin(x) = 0`` with ``y = x`` is true at every n pi; ``solve()`` gives 0 and pi. And
+        # ``asin(x)`` on both sides of a row cancels, and is not real at x = 2.
+        raise SolveServiceError("A function whose solutions are not all known, or not checked")
     try:
         found = solve([Eq(lhs, rhs) for lhs, rhs in pairs], unknowns, dict=True)
     except Exception as exc:
