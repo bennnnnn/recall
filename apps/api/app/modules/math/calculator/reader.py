@@ -376,7 +376,9 @@ class _Reader:
         if exponent.could_extract_minus_sign():
             self.divisor(base)
         value = power_of(base, exponent)
-        return value if exponent.is_nonnegative else self.finite(value)
+        # A root is kept even where a square cancels it: ``sqrt(x)^2`` has no value at -1.
+        whole = exponent.is_nonnegative and exponent.is_integer is not False
+        return value if whole else self.finite(value)
 
     def root(self) -> Any:
         index = sp.Integer(2)

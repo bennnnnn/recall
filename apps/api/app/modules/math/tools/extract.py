@@ -42,7 +42,7 @@ from app.modules.math.tools.keyboard_notation import (
     stacked_in_a_line,
 )
 from app.modules.math.tools.left_out import (
-    CLOSING_PERCENT,
+    DROPPED_PERCENT,
     LONE_LETTER,
     WORD,
     WRITTEN_MATHS,
@@ -265,7 +265,7 @@ def extract_math_intent(text: str) -> MathIntent | None:
         return None
     if stacked_row_lost(text, intent):
         return declined_reading("operator_with_company")
-    if (intent.lhs or intent.system_equations) and CLOSING_PERCENT.search(text):
+    if (intent.lhs or intent.system_equations) and DROPPED_PERCENT.search(text):
         return None
     if functions_dropped(text, intent):
         # Each path reads part of the message (a caption's equation, the heard words);

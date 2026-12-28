@@ -9,9 +9,26 @@ dropped whole, so a lesson never shows a step SymPy did not confirm.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
+from dataclasses import replace
 from typing import Any
 
-from sympy import Eq, Expr, Poly, S, Symbol, expand, factor, ilcm, latex, simplify, solve, solveset
+from sympy import (
+    Eq,
+    Expr,
+    Poly,
+    S,
+    Symbol,
+    expand,
+    factor,
+    ilcm,
+    latex,
+    nsimplify,
+    simplify,
+    solve,
+    solveset,
+)
 from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.modules.math.solve.declines import declines, sympy_decline
@@ -608,6 +625,45 @@ def system_trace(
     if parsed is None:
         return [], None, None
     pairs = [(parsed[0], parsed[1]), (parsed[2], parsed[3])]
+    traced = _system_trace(pairs, variables)
+    if any(_ENDLESS_DECIMAL.search(text) for text in _texts(traced)):
+        # 2.28571428571429 is 16/7, as the answer's card says.
+        exact = [
+            (nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs
+        ]
+        steps, _, check = _system_trace(exact, variables)
+        traced = steps, traced[1], check
+    return _without_point_zero(traced)
+
+
+_SystemTrace = tuple[list[KeyStep], str | None, str | None]
+_ENDLESS_DECIMAL = re.compile(r"\d\.\d{10}")
+_POINT_ZERO = re.compile(r"(?<=\d)\.0(?!\d)")
+
+
+def _texts(traced: _SystemTrace) -> Iterator[str]:
+    steps, _, check = traced
+    for step in steps:
+        yield step.label
+        yield step.formula
+    yield check or ""
+
+
+def _without_point_zero(traced: _SystemTrace) -> _SystemTrace:
+    """``x = 15``, not ``15.0``, beside a card that says 15."""
+    steps, given, check = traced
+    whole = [
+        replace(
+            step,
+            label=_POINT_ZERO.sub("", step.label),
+            formula=_POINT_ZERO.sub("", step.formula),
+        )
+        for step in steps
+    ]
+    return whole, given, _POINT_ZERO.sub("", check) if check else check
+
+
+def _system_trace(pairs: list[tuple[Any, Any]], variables: list[str]) -> _SystemTrace:
     steps = system_key_steps(pairs, variables)
     if not steps:
         return [], None, None

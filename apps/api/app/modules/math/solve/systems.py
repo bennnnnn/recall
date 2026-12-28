@@ -8,6 +8,7 @@ from typing import Any
 from sympy import Pow, Symbol, latex, nan, simplify, zoo
 
 from app.modules.math.schemas import MathSystemSolveResult, SystemOfEquationsInput
+from app.modules.math.solve.display import in_decimals
 from app.modules.math.solve.equations import _reject_high_degree
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.solved_functions import reject_unsolved_functions
@@ -68,8 +69,10 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
             raise SolveServiceError("A letter it divides by may be 0 somewhere along the solutions")
     elif found.kind == "finite":
         _refuse_undefined(written, found.solutions)
+    decimals = any("." in side for pair in data.equations for side in pair)
     solutions = [
-        {str(sym): latex(value) for sym, value in solution.items()} for solution in found.solutions
+        {str(sym): latex(in_decimals(v) if decimals else v) for sym, v in solution.items()}
+        for solution in found.solutions
     ]
     said = "Infinitely many solutions" if found.kind == "infinite" else "Solution"
     step_lines.extend(
