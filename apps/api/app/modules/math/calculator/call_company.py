@@ -23,7 +23,8 @@ _LIST = rf"{_NUMBER}(?:(?:\s*(?:,\s*and|[,;]|and|&)\s*|\s+(?![+-])){_NUMBER})+"
 _WORDED = (
     rf"(?<![A-Za-z]){_LONG_NAMES}\b[^\d\n.?!+*/^\\]{{0,80}}?{_LIST}(?:\s*[)\]}}$])?"
     r"|(?<![\w.])\d+\s+(?:choose|permute|permutations?|combinations?)\s+\d+"
-    r"|(?<![\w.])\d+\s+factorial\b|\bfactorial\s+of\s+\d+"
+    r"|(?<![\w.])\d+\s+factorial\b|\bfactorial\s+of\s+\d+|\btotient\s+of\s+\d+"
+    r"|(?:\binverse\s+of\s+)?(?<![\w.])\d+(?:\s*\^\s*\{?\d+\}?)?\s*\\?b?mod(?:ulo)?\s*\d+"
 )
 # ``mean(``, ``\operatorname{gcd}(``, ``\gcd(``, ``P(5,2``, ``\binom{``, ``5C2``, ``{}^{5}C_{2}``.
 _CALL = re.compile(
@@ -87,7 +88,7 @@ _OPERATION = re.compile(
 )
 # With no call to take out, a remainder's own words are the question.
 _DIVISION = re.compile(
-    r"\binverse\s+of\s+\d+\s+mod|\b(?:mod(?:ulo|ulus)?|remainder|quotient|divided?)\b",
+    r"\b(?:mod(?:ulo|ulus)?|remainder|quotient|divided?)\b",
     re.IGNORECASE,
 )
 # "Lap times" are no arithmetic: the word must act on something.
@@ -139,7 +140,7 @@ _LABEL = re.compile(
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _FACTORIAL = re.compile(r"[ \t]*!")
 # "5 factorial": the operation is the call.
-_CALLED = re.compile(r"\d+\s+factorial|factorial", re.IGNORECASE)
+_CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
 _VALUE_OR_SIGN = re.compile(
     rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a-\u221c]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
@@ -183,7 +184,8 @@ def call_has_company(message: str) -> bool:
     if calls is None:
         return True
     if not calls:  # "How many ways can …", "the remainder of 17 divided by 5"
-        return _OPERATION.search(_DIVISION.sub("", text)) is not None
+        rest = _DIVISION.sub("", text)
+        return bool(_OPERATION.search(rest) or _TIMES.search(rest))
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
             return True
