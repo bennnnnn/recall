@@ -25,7 +25,7 @@ export function DraftCases({ color, rows, children }: { color: string; rows: str
   const room = (sent ? userBubbleRoom(screen.width) : screen.width - PAGE_EDGES) - PADDING - BRACE * size;
   const smallest = SMALLEST / screen.fontScale;
   let fitting = size;
-  // A fraction's bar and the boxes' padding do not shrink with the text, so the size is neared in steps.
+  // The boxes' padding does not shrink with the text, so the size is neared in steps.
   for (let width = Infinity; fitting > smallest; ) {
     width = Math.max(...rows.map((row) => draftRowWidth(row, fitting, screen.fontScale)));
     if (width <= room) break;

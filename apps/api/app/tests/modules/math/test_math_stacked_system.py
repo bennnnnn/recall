@@ -140,7 +140,16 @@ def test_a_family_that_is_not_real_everywhere_is_refused():
 
 
 @pytest.mark.parametrize(
-    ("ask", "real"), [("Find all complex solutions: ", False), ("Find all solutions: ", True)]
+    ("ask", "real"),
+    [
+        ("Find all complex solutions: ", False),
+        ("If no real solution exists, give the complex ones: ", False),
+        ("Find all solutions: ", True),
+        # Named to leave them out (review of #3284).
+        ("Do not include complex solutions: ", True),
+        ("Find the real solutions only, not the imaginary ones: ", True),
+        ("Find only real solutions, I know the complex ones: ", True),
+    ],
 )
 def test_complex_solutions_are_given_when_asked_for(ask, real):
     from app.core.config import Settings
@@ -162,6 +171,8 @@ def test_complex_solutions_are_given_when_asked_for(ask, real):
         (("{(x^{0.25})^{4}+y=-2}", "{x-y=0}"), r"\text{no real solution}"),
         (("{(x^{0.5})^{2}+y=8}", "{x-y=0}"), "x = 4, y = 4"),
         (("{0.1x+0.2y=0.3}", "{x-y=1}"), r"x = \frac{5}{3}, y = \frac{2}{3}"),
+        # A power pasted as one character (review of #3284).
+        (("{x\u00b2+y\u00b2=5}", "{x-y=1}"), "x = -1, y = -2; x = 2, y = 1"),
         # y can be anything.
         (("{x=0}", "{xy=0}"), r"\text{infinitely many solutions},\quad x = 0"),
         (

@@ -2,7 +2,7 @@ import { useContext, useMemo } from "react";
 import { StyleSheet } from "react-native";
 
 import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
-import { FRACTION_MIN_WIDTH } from "@/lib/math/keyboard/draftRowWidth";
+import { fractionBar } from "@/lib/math/keyboard/draftRowWidth";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { useTheme, type Theme } from "@/lib/theme/colors";
 import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
@@ -87,7 +87,7 @@ const makeStyles = (theme: Theme, size: number) => {
     },
     frac: {
       alignItems: "center",
-      minWidth: FRACTION_MIN_WIDTH, // a bar over one digit is as wide at every size
+      minWidth: fractionBar(size), // a bar over one digit is as wide in a script as in the row
     },
     vinculum: {
       alignSelf: "stretch",

@@ -67,6 +67,7 @@ it.each([
   ["123x+456y+789z+123x+456y+789z=1234", 28, 1.5],
   ["x+y+x+y+x+y+x+y=10", 28, 1],
   ["\\frac{x}{2}+\\frac{y}{3}+\\frac{x}{4}+\\frac{y}{5}=10", 28, 1],
+  ["\\frac{x}{2}+\\frac{y}{3}+\\frac{x}{4}+\\frac{y}{5}+\\frac{x}{6}+\\frac{y}{7}=10", 28, 1],
 ])("fits the row %s on a small phone at size %d, text at %d", async (row, size, fontScale) => {
   mockScreen.fontScale = fontScale;
   await render(
