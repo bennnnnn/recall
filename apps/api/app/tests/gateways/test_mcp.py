@@ -407,6 +407,11 @@ async def test_sympy_adapter_dispatches_parity_actions():
         ("the complex solutions of x^2+y^2=1, x+y=5", [["x^2+y^2", "1"], ["x+y", "5"]], "i"),
         # True at every n pi, not at 0 and pi alone.
         ("solve sin(x)=0, y=x", [["sin(x)", "0"], ["y", "x"]], None),
+        # Any x where a = 0, and no real x where a < 0; x + y = a has its one solution always.
+        ("solve ax=0, y=1", [["a*x", "0"], ["y", "1"]], None),
+        ("solve x^2=a, y=1", [["x^2", "a"], ["y", "1"]], None),
+        ("solve ax=ay, x=y", [["a*x", "a*y"], ["x", "y"]], None),
+        ("solve x+y=a, x-y=4", [["x+y", "a"], ["x-y", "4"]], "a"),
     ],
 )
 async def test_sympy_adapter_system_answers_what_was_asked(asked, equations, answer):
@@ -419,7 +424,7 @@ async def test_sympy_adapter_system_answers_what_was_asked(asked, equations, ans
         return
     assert result.data is not None
     card = result.data["canonical_answer"]
-    assert answer in card and ("x = " in card) == (answer == "i")
+    assert answer in card and ("x = " in card) == (answer != "no real solution")
 
 
 @pytest.mark.asyncio
