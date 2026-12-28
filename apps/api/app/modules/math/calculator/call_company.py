@@ -67,6 +67,7 @@ _PAIRED = re.compile(
 )
 _BRACKETED_LIST = re.compile(r"\[[^\[\]]*+\]")
 _DOTS = str.maketrans({"\u00b7": "*", "\u22c5": "*"})
+_BLANKS = re.compile(r"\s+")
 # Stands where a call was.
 _HOLE = "\ue000"
 _SPAN = re.compile(r"\$([^$\n]+)\$")
@@ -127,8 +128,9 @@ _EXPLAIN = re.compile(
     r"\b(?:explain(?:ing)?|show(?:ing)?|describe|say|tell)\s+(?:me\s+)?(?:why|how(?!\s+to\b)|what|when)\b"
     r"[^.\n?!]*(?=[.\n?!]|$)"
     r"|\bproduct\s+of\s+(?:its\s+)?(?:prime|power)|\bin\s+(?:exponent(?:ial)?|power)\s+(?:form|notation)\b"
-    # "Using factorials", "Show the square root step", "Write the formula with factorials".
-    r"|\b(?:using|use|show(?:ing)?|write|with)\b[^.\n?!;,\d]{0,40}?"
+    # "Using factorials", "Show the square root step", "Write the formula with factorials"; not
+    # "use the squared values in the formula", which changes the data.
+    r"|\b(?:using|use|show(?:ing)?|write|with)\b(?:\s+(?!in\b|\w+ed\b)[A-Za-z]+){0,4}?\s+"
     r"\b(?:factorials|factorial\s+(?:notation|formula|form|method)|(?:formula|method|step)s?\b(?!\s+(?:of|to)\b))"
     r"(?:\s+with\s+factorials)?",
     re.IGNORECASE,
@@ -200,6 +202,7 @@ def _name_alone(gloss: re.Match[str]) -> str:
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    message = _BLANKS.sub(lambda run: "\n" if "\n" in run[0] else " ", message)
     message = _EXPLAIN.sub("", without_quoted_formula(message))
     if _OF_ANOTHER.search(message):
         return True
