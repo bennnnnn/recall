@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.modules.math.calculator import system as system_reader
 from app.modules.math.calculator.answer import calculate
 
 
@@ -64,6 +65,12 @@ def test_a_system_without_one_answer_says_so(rows, kind):
 )
 def test_a_system_it_cannot_be_sure_of_shows_nothing(rows):
     assert calculate(_cases(*rows)) is None
+
+
+def test_roots_of_roots_are_given_up_before_they_are_checked(monkeypatch):
+    """The check took 22 seconds, for an answer too long to show."""
+    monkeypatch.setattr(system_reader, "_is_real", lambda _: pytest.fail("checked"))
+    assert calculate(_cases("x^{2}+xy+y^{2}=7", "y=x^{2}-1")) is None
 
 
 def test_a_system_beside_something_else_shows_nothing():
