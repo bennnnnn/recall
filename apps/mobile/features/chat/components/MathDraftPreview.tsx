@@ -483,8 +483,8 @@ const binomPiece: PieceRenderer<"binom"> = (node, { s, slot, size }) => (
 );
 
 /** Equations to solve together, one to a row. */
-const casesPiece: PieceRenderer<"cases"> = (node, { slot, theme }) => (
-  <DraftCases color={theme.text}>
+const casesPiece: PieceRenderer<"cases"> = (node, { input, slot, theme }) => (
+  <DraftCases color={theme.text} rows={node.rows.map((row) => input.slice(row.open + 1, row.close))}>
     {node.rows.map((row, i) => (
       <EditSlot key={i} {...slot} group={row} testID={`math-slot-row-${i + 1}`} />
     ))}

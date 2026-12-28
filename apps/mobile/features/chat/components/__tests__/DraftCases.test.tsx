@@ -1,7 +1,15 @@
 import { render, screen } from "@testing-library/react-native";
+import { Text } from "react-native";
 
+import { DraftCases } from "@/features/chat/components/DraftCases";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
+import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { caretStepRight } from "@/lib/math/keyboard/caretStops";
+
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 568, scale: 2, fontScale: 1 }),
+}));
 
 const two = "\\begin{cases}{x+y=5}\\\\{x-y=1}\\end{cases}";
 const hidden = { includeHiddenElements: true };
@@ -43,4 +51,20 @@ it.each([
     await view.unmount();
   }
   expect(seen.size).toBeGreaterThan(5);
+});
+
+it.each([
+  ["x+y=5", 28, 28],
+  ["123x+456y+789z=1234", 28, 20],
+  ["123x+456y+789z=1234", 16, 16],
+  ["123456x+456789y+789123z=123456789", 28, 12],
+])("fits the row %s on a small phone at size %d", async (row, size, drawn) => {
+  await render(
+    <MathDraftSize.Provider value={{ base: size, size }}>
+      <DraftCases color="black" rows={["y=2", row]}>
+        <MathDraftSize.Consumer>{(at) => <Text testID="size">{at.size}</Text>}</MathDraftSize.Consumer>
+      </DraftCases>
+    </MathDraftSize.Provider>,
+  );
+  expect(screen.getByTestId("size")).toHaveTextContent(String(drawn));
 });

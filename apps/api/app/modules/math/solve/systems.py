@@ -51,12 +51,22 @@ def _refuse_unproven(pairs: list[tuple[Any, Any]], variables: list[str]) -> None
             raise SolveServiceError("No solution was found, nor proven not to be there")
 
 
+def _written_sides(data: SystemOfEquationsInput) -> list[tuple[Any, list[Any]]]:
+    """Each side as written, nothing cancelled, with what it divides by."""
+    sides = [
+        parse_expression(side, data.variables, evaluate=False)
+        for pair in data.equations
+        for side in pair
+    ]
+    return [
+        (side, [power.base for power in side.atoms(Pow) if power.exp.is_negative]) for side in sides
+    ]
+
+
 def _refuse_undefined(data: SystemOfEquationsInput, solutions: list[dict[Any, Any]]) -> None:
     """Raise where a side as written has no value at a solution: SymPy reads ``x/x`` as 1, and
     ``x/x + y = 1`` with ``x - y = 0`` got x = 0."""
-    sides = [side for pair in data.equations for side in pair]
-    for written in (parse_expression(side, data.variables, evaluate=False) for side in sides):
-        under = [power.base for power in written.atoms(Pow) if power.exp.is_negative]
+    for written, under in _written_sides(data):
         if any(
             written.subs(solution).has(nan, zoo)
             or any(simplify(base.subs(solution)).is_zero for base in under)
@@ -101,6 +111,8 @@ def solve_system(data: SystemOfEquationsInput) -> MathSystemSolveResult:
 
     solution_kind: Literal["finite", "none", "infinite"] = "finite"
     if is_parametrized:
+        if any(base.free_symbols for _, under in _written_sides(data) for base in under):
+            raise SolveServiceError("A letter it divides by may be 0 somewhere along the solutions")
         solution_kind = "infinite"
         for sol in solutions:
             parts = ", ".join(f"{k} = {v}" for k, v in sol.items())
