@@ -36,7 +36,7 @@ type Options = {
 /** A shot's file, and for a camera shot's cut the photo it was cut from. */
 export type ShotFile = PendingAttachment & { source?: ShotSource | null };
 
-/** A camera shot's cut, carrying the photo Solve cuts the crop from (`cropInSource`). */
+/** A camera shot's cut, carrying the photo Send cuts the crop from (`cropInSource`). */
 function shotFile(pending: PendingAttachment, cutUri: string, photoUri: string, cut?: ShotSource["cut"]): ShotFile {
   return { ...pending, localUri: cutUri, source: cut ? { uri: photoUri, cut } : null };
 }
@@ -48,7 +48,7 @@ type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
 /**
  * A camera shot's cut, recorded in `framed`: the live `frame` with room around it (`shotCrop`).
  * Other, its frame untouched, gives no frame: any page (a textbook page, notes, a map) keeps the
- * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on Other decides.
+ * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on General decides.
  */
 function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
   if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });
@@ -107,10 +107,10 @@ export function useScannerImageInput({
         await showShot(pending, shotSubject, isCurrent, framed.inPhoto ?? null);
         return;
       }
-      // The full-resolution capture stays until Solve, which cuts the crop from it once.
+      // The full-resolution capture stays until Send, which cuts the crop from it once.
       files.track(cropped.uri);
       if (isCurrent()) resetLive();
-      // The framed shot waits on the crop screen: nothing is sent before Solve.
+      // The framed shot waits on the crop screen: nothing is sent before Send.
       await showShot(shotFile(pending, cropped.uri, photo.uri, framed.cut), shotSubject, isCurrent, framed.inCut ?? null);
     });
   }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view, setBusy, setCapturing, setError]);

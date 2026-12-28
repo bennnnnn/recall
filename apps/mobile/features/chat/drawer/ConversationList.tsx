@@ -155,7 +155,6 @@ export function ConversationList() {
   // To-do scrolls with the titles.
   const topInset = insets.top + 8 + TOP_CHROME;
   const bottomInset = insets.bottom + 8 + FOOTER_CHROME;
-  const topFadeHeight = topInset + FADE_EXTRA;
   const bottomFadeHeight = bottomInset + FADE_EXTRA;
 
   // Snapshot when the drawer opens — isOpen flip re-renders this list.
@@ -196,7 +195,7 @@ export function ConversationList() {
     ],
   );
 
-  const topFade = drawerHeaderFade(theme, insets.top + 8, topInset, topFadeHeight);
+  const topFade = drawerHeaderFade(theme, insets.top + 8, topInset);
   const bottomFadeColors = bottomChromeFadeColors(theme);
 
   return (
@@ -251,7 +250,7 @@ export function ConversationList() {
       <LinearGradient
         colors={topFade.colors}
         locations={topFade.locations}
-        style={[s.topFade, { height: topFadeHeight }]}
+        style={[s.topFade, { height: topInset }]}
         pointerEvents="none"
       />
 

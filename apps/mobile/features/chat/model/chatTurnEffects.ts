@@ -45,6 +45,7 @@ function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
       effects.setMessages(command.update);
       return;
     case "pop_for_regenerate":
+      emitAppEvent("replyAsked", {});
       effects.popForRegenerate();
       return;
     case "cue":

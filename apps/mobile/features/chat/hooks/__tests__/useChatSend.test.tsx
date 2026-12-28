@@ -16,6 +16,7 @@ import {
 } from "@/features/attachments/model/attachments";
 import { AttachmentError, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { sendStatusLine, sendUploadStore } from "@/features/chat/model/sendUpload";
+import { onAppEvent } from "@/lib/appEvents";
 import type { Translate } from "@/lib/i18n/translate";
 import { registerEmailDraftFlusher } from "@/features/drafts/model/emailDraftFlush";
 import { notifyWarning, tap } from "@/lib/haptics";
@@ -230,6 +231,15 @@ describe("useChatSend", () => {
     needsGeo.mockReturnValue(false);
     resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
     mockImageIntent.mockResolvedValue(verdict());
+  });
+
+  it("says a reply was asked for, even when the send goes nowhere", async () => {
+    const asked = jest.fn();
+    const unfollow = onAppEvent("replyAsked", asked);
+    await render(<Probe offline />);
+    await act(async () => { await current!.handleSend(); });
+    unfollow();
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the draft and surfaces the offline callback", async () => {

@@ -1092,7 +1092,7 @@ carries. Three tests read the file:
 
 A photographed problem goes through the same pipeline as a typed one.
 
-1. The camera's physics tab sends the crop on **Solve** with the physics caption. The turn
+1. The camera's physics tab sends the crop on **Send** with the physics caption. The turn
    asks physics' photo reader (`PhysicsPhoto` in `subject.py`, through
    `services/subject_scan.read_scanned_problem`).
 2. `read.py` asks `vision-chat` for the problem as written, then turns any LaTeX into the text

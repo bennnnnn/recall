@@ -136,7 +136,7 @@ describe("ScanFiles", () => {
   });
 });
 
-describe("SCAN-05: Solve cuts the camera's photo once", () => {
+describe("SCAN-05: Send cuts the camera's photo once", () => {
   const source = { uri: "file:///shot.jpg", cut: { originX: 400, originY: 300, width: 3000, height: 1500 } };
   const still = { width: 1500, height: 750 }; // the cut, saved at half size
 

@@ -22,7 +22,7 @@ describe("scanner subjects", () => {
     );
   });
 
-  it("ends on Other, the one tab that solves nothing and has no caption", () => {
+  it("ends on General, the one tab that solves nothing and has no caption", () => {
     expect(SCANNER_SUBJECTS).toEqual(["math", "physics", "chemistry", "other"]);
     expect(SCANNER_SUBJECTS.filter(isSolveSubject)).toEqual(["math", "physics", "chemistry"]);
     // The API reads a scan's subject from its caption alone: Other sends none.
