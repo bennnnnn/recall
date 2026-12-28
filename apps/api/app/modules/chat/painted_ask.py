@@ -60,7 +60,10 @@ _SYSTEM = (
     "model paints it from, in English, whatever language the message is in: what the "
     "picture shows (its subject, what they wear or do, the setting, the style), in one or "
     "two sentences, from the message and, for a word like it or that, the conversation. "
-    "Leave out the request itself, who it is for and why. Then name the picture in two to "
+    "Leave out the request itself, who it is for and why. A message that names nothing to "
+    'paint ("can you make images?", "make me a picture") has the prompt ""; one that leaves '
+    'the choice to you ("draw anything", "surprise me") has one you choose. Then name the '
+    "picture in two to "
     "six words in the language of the user's message, as a caption would. Then the shape "
     "the message asks the picture to be, from its own words in any language: tall (a phone's "
     "lock or home screen, a story, a reel, vertical), portrait (portrait mode or format, the "
@@ -135,7 +138,10 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
         return
     user = ctx.user
     line = ctx.user_message_content or ""
-    prompt, label, shape = await _painting_prompt(settings, line, ctx.recent_messages or [])
+    painting = await _painting_prompt(settings, line, ctx.recent_messages or [])
+    if painting is None:
+        return
+    prompt, label, shape = painting
     language = line_language(line, user.locale)
     try:
         refusal = await not_now(settings, user, get_redis_client())
@@ -178,10 +184,11 @@ async def not_now(settings: Settings, user: User, redis: Redis) -> str | None:
 
 async def _painting_prompt(
     settings: Settings, line: str, recent: list[object]
-) -> tuple[str, str, AspectRatio | None]:
+) -> tuple[str, str, AspectRatio | None] | None:
     """What to paint, as a fast model writes it, the picture's name in the user's words and
     the shape the message asks for; the message itself for both when there is no answer (an
-    image model reads every language), and no shape."""
+    image model reads every language), and no shape. None when it names nothing to paint:
+    "can you make images?" used one of the day's pictures (live, 2026-12-28)."""
     before = chat_before(recent, line)[-_MESSAGES:]
     conversation = "\n".join(
         f"{role.capitalize()}: {collapse_ws(text)[:_LINE_CHARS]}" for role, text in before
@@ -198,6 +205,8 @@ async def _painting_prompt(
         line_chars=_MESSAGE_CHARS,
     )
     prompt = collapse_ws(written.prompt) if written is not None else ""
+    if written is not None and not prompt:
+        return None
     label = collapse_ws(written.label) if written is not None else ""
     # The reading decides the shape: it reads the picture's own words in any language. With
     # no reading, the English words do (``images.shape``).
