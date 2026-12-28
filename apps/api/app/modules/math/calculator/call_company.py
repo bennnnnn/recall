@@ -126,7 +126,11 @@ _CALLED_NUMBER = re.compile(
 _EXPLAIN = re.compile(
     r"\b(?:explain(?:ing)?|show(?:ing)?|describe|say|tell)\s+(?:me\s+)?(?:why|how(?!\s+to\b)|what|when)\b"
     r"[^.\n?!]*(?=[.\n?!]|$)"
-    r"|\bproduct\s+of\s+(?:its\s+)?(?:prime|power)",
+    r"|\bproduct\s+of\s+(?:its\s+)?(?:prime|power)|\bin\s+(?:exponent(?:ial)?|power)\s+(?:form|notation)\b"
+    # "Using factorials", "Show the square root step", "Write the formula with factorials".
+    r"|\b(?:using|use|show(?:ing)?|write|with)\b[^.\n?!;,\d]{0,40}?"
+    r"\b(?:factorials|factorial\s+(?:notation|formula|form|method)|(?:formula|method|step)s?\b(?!\s+(?:of|to)\b))"
+    r"(?:\s+with\s+factorials)?",
     re.IGNORECASE,
 )
 # "For these 3 scores": how many there are, no part of the sum.
@@ -156,7 +160,7 @@ _LABEL = re.compile(
 _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|and\b|$))")
 _FACTORIAL = re.compile(r"[ \t]*!")
 # "Find gcd(12,18)!" ends a sentence; ``$gcd(12,18)!$`` is a factorial.
-_SAID = re.compile(r"\s*!+(?:\s*$|\s+[A-Z][a-z])")
+_SAID = re.compile(r"\s*!+(?:[\s.]*$|\s+[A-Z][a-z])")
 _WORD = re.compile(r"[A-Za-z]{2}")
 # "5 factorial": the operation is the call.
 _CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
