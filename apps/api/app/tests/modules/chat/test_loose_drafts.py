@@ -220,6 +220,7 @@ def test_an_email_fenced_without_its_label_gets_its_card(text, carded):
         ("write a cover letter for a barista job", None, "```\nDear Sir\n```", "copy"),
         ("text my friend that i will be late", None, "Here:\n```\nRunning late\n```", "message"),
         ("write an instagram caption for my photo", None, "```\nSalt air\n```", "social"),
+        ("write an email to my landlord", None, "```\nTo: a@b.co\n\nHi\n```", "email"),
         ("escribe una carta a mi jefe", True, "```\nHola\n```", "copy"),
         ("write a cover letter", None, "```copy\nDear Sir\n```\n```\nx\n```", None),
         ("write a cover letter", None, "```\na\n```\n```\nb\n```", None),

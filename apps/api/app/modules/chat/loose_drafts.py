@@ -183,7 +183,7 @@ def emails_in_their_card(text: str) -> str:
 
 
 # The card each request's draft goes in; a piece the read alone calls one takes ``copy``.
-_CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": "copy"}
+_CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": "email"}
 
 
 def draft_in_its_card(text: str, asked: str, *, writes: bool | None = None) -> str:
