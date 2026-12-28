@@ -13,6 +13,7 @@ significativas" was read as no precision at all, and a card of 0.500 mol showed 
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 _H = r"[ \t]"
 
@@ -142,27 +143,34 @@ def _clause(text: str, start: int, end: int) -> tuple[str, str]:
     return before, before + text[start : after.start() if after else len(text)]
 
 
+def _said_of(text: str, asked: Asked) -> Literal["answer", "working", "plain", "other"]:
+    """What the precision is of: the answer, its working ("keep 4 s.f. during the
+    calculation"), nothing named, or another thing: a constant ("g = 9.81 (3 s.f.)") or an
+    instrument, never the answer's."""
+    start, end = asked[2]
+    before, whole = _clause(text, start, end)
+    if _INSTRUMENT.search(text[:start]) or (text[start] in ",(" and "=" in before):
+        return "other"
+    if _WORKING.search(whole):
+        return "working"
+    return "answer" if _ANSWER.search(whole) else "plain"
+
+
+def may_be_the_answers(text: str, asked: Asked) -> bool:
+    """Neither the working's, a constant's nor an instrument's."""
+    return _said_of(text, asked) in ("answer", "plain")
+
+
 def answer_precision(text: str, found: list[Asked]) -> Asked | None:
     """Of the precisions ``text`` states (``found``), the answer's: the first said of the
     answer ("give the final answer to", "your answer"), else the first said of nothing
     else, else the first said of the working (only another precision outranks it); never
     one said of a constant ("g = 9.81 (3 s.f.)") or an instrument."""
-    plain: list[Asked] = []
-    working: list[Asked] = []
-    for asked in sorted(found, key=lambda item: item[2][0]):
-        start, end = asked[2]
-        before, whole = _clause(text, start, end)
-        if _INSTRUMENT.search(text[:start]):
-            continue
-        if text[start] in ",(" and "=" in before:
-            continue  # said of the value before it, a constant the question gives
-        if _WORKING.search(whole):
-            working.append(asked)
-        elif _ANSWER.search(whole):
-            return asked
-        else:
-            plain.append(asked)
+    said = [(_said_of(text, ask), ask) for ask in sorted(found, key=lambda ask: ask[2][0])]
     # The working's words only choose between precisions: one said alone is the answer's
     # ("Do the calculation to 3 s.f.").
-    left = plain or working
-    return left[0] if left else None
+    for wanted in ("answer", "plain", "working"):
+        for kind, ask in said:
+            if kind == wanted:
+                return ask
+    return None

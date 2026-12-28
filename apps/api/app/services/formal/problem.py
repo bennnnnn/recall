@@ -148,14 +148,15 @@ class FormalProblem(BaseModel):
     @classmethod
     def _missing_items(cls, missing: Any) -> Any:
         """The reader's JSON mode holds it to no schema: ``null``, one string, a fourth item
-        or a long one is read as what it says, never a failed reading (review of #3133)."""
+        is read as what it says, never a failed reading (review of #3133). One too long is a
+        thought, not a few words: it is left out, never cut mid-word into the student's line."""
         if missing is None:
             return []
         if isinstance(missing, str):
             missing = [missing]
         if not isinstance(missing, list):
             return missing
-        return [item[:80] for item in missing if isinstance(item, str)][:3]
+        return [item for item in missing if isinstance(item, str) and len(item) <= 80][:3]
 
     @field_validator("checks", mode="before")
     @classmethod

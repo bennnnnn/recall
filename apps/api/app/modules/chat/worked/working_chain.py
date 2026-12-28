@@ -567,7 +567,9 @@ def _hold_number(chain: Chain, part: str, written: str, env: _Env) -> None:
     env.carry(written, chain.value)
     off = abs(value - chain.value)
     if off <= (shown[1] + chain.reach) * (1 + 1e-9) + 1e-12 * abs(chain.value):
-        if math.isclose(value, chain.value, rel_tol=1e-12):
+        # Worked from rounded values it is rounded too: 0.97725 - 0.841345 = 0.135905, and
+        # 2718.104 students from it was called a slip of 2718.10 (homework, 2026-12-28).
+        if not chain.reach and math.isclose(value, chain.value, rel_tol=1e-12):
             env.exact.add(key_of(written))
         return
     for raw in (chain.written, chain.step):  # the method's digits, or the form before it

@@ -455,8 +455,9 @@ def _contradicts(body: str, checked: list[VerifiedValue]) -> bool:
 
 def _card_values(value: str) -> list[Number]:
     """The numbers a card's value holds: its maths whole, or each piece of maths beside a
-    label or a note ("Time in the air: $5.08 s$, Horizontal distance: $207.22 m$")."""
-    pieces = re.findall(r"\$([^$]+)\$", value) if "$" in value else [value]
+    label or a note ("Time in the air: $5.08 s$, Horizontal distance: $207.22 m$"). A list
+    of maths ("N = 468.60, \\quad m = 47.77") is each of its values, never the last alone."""
+    pieces = re.findall(r"\$([^$]+)\$", value) if "$" in value else re.split(r",\s*\\quad", value)
     reads = [read_verified_value(piece) for piece in pieces]
     return [number for read in reads if read is not None for number in read.numbers]
 
@@ -580,6 +581,9 @@ async def check_working(state: FinalizeState) -> str:
             checked_working,
             school=school,
             laid_out=getattr(ctx, "worked", None) is not None,
+            # A block the server laid out, not only one asked for: a reply in plain
+            # Markdown may write its working under Answer.
+            answers_only=bool(getattr(ctx, "worked_layouts", ())),
             decimal_comma=reply_writes_decimal_comma(ctx, text),
             by_question=bool(worksheet_parts(state)),
         )

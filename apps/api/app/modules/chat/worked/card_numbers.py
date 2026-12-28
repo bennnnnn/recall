@@ -259,6 +259,9 @@ def card_numbers(
         above, body = text[card.since_card : fence.start], card.body(text)
         if writes_a_decimal_comma(body, comma):
             continue
+        if asked.unit and (each := _each_by_its_unit(body, above, asked)) is not None:
+            changes.append((fence.body_start, fence.body_end, each))
+            continue
         precision = for_card(asked, answer_header_and_value(body)[1])
         unasked = without_form(precision) in UNASKED
         mine = own if unasked else None
@@ -308,6 +311,20 @@ def card_numbers(
     return text
 
 
+# Two values of a card: "t = 1.53 s,\;R = 19.86 m", never the comma of "\\," or 1,000.
+_NEXT_ONE = re.compile(r"((?<!\\)[,;](?:\\[ ,;:]|[~\s])*(?:\\q?quad\s*|(?=\\?[A-Za-z][^,;=]*=)))")
+
+
+def _each_by_its_unit(body: str, above: str, asked: Precision) -> str | None:
+    """Several values, each by its own unit: only the distance goes to the nearest metre."""
+    _headers, value = answer_header_and_value(body)
+    pieces = _NEXT_ONE.split(value)
+    if len(pieces) < 3 or "\n" in value:
+        return None
+    pieces[::2] = [_shown(p, above, for_card(asked, p), model=False) or p for p in pieces[::2]]
+    return body.replace(value, "".join(pieces))
+
+
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:
     """Whether a card is the solver's: checked, or unchecked with a solver's value (the first
     number after its last "=": "0.1298" of "c_{2} = 0.1298\\,\\mathrm{mol/L}")."""
@@ -327,6 +344,11 @@ def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None
     as no figure at all (0.0456 A to one place is no 0.0 A), or one the rule leaves as
     written (an expression, a fraction, a sum of money, a pH).
     """
+    if precision.unit and not any(
+        for_card(precision, answer_header_and_value(card.body(text))[1]).places == 0
+        for card in answer_cards(text)
+    ):
+        return None  # no card is in the unit asked: the same cards again would answer nothing
     cards: list[tuple[str, str]] = []
     for card in answer_cards(text):
         fence = card.fence

@@ -138,13 +138,14 @@ def _closing(lines: list[str], prose: list[int], last: int) -> int:
     return len(lines)
 
 
-def land_part_answer_cards(text: str) -> str | None:
+def land_part_answer_cards(text: str, *, answers_only: bool = False) -> str | None:
     """``text`` with each part's final value in a card under its Answer heading; None
     unless the reply answers in two or more parts and a part gained a card.
 
     A part already carded stays as it is, and so does whatever follows the parts under a
     closing Answer heading ("**Answer:** It lands after 2 s.", "## Answer"): a summary,
     never one part's answer. A heading inside a code block is an example, not a part.
+    ``answers_only``: as ``land_answer_card`` reads it.
     """
     text = answers_by_letter(own_line_part_answers(text))
     lines = text.split("\n")
@@ -156,7 +157,9 @@ def land_part_answer_cards(text: str) -> str | None:
     closing = _closing(lines, prose, headings[-1])
     for start, end in zip(headings, [*headings[1:], closing], strict=True):
         # The part's heading read as the one Answer heading of its own section.
-        section = land_answer_card("\n".join([_SECTION_HEADING, *lines[start + 1 : end]]), None)
+        section = land_answer_card(
+            "\n".join([_SECTION_HEADING, *lines[start + 1 : end]]), None, answers_only=answers_only
+        )
         landed = section.split("\n")
         landed[landed.index(_SECTION_HEADING)] = lines[start].strip()
         out.extend(landed)
