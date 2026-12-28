@@ -86,6 +86,8 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("These are my lap times. Find the mean of 61, 63, 59 and 62.", 61.25),
         ("Half marathon times: mean of 61, 63, 59 and 62", 61.25),
         ("What is 5 permutations 2?", 20),
+        ("For these 3 scores, find the mean of 70, 80 and 90.", 80),
+        ("Find the mean of 2, 4 and 6. State your final answer.", 4),
         ("Find the mean of 2, 4 and 6 please", 4),
         ("What is the gcd of 12 and 18 please?", 6),
         ("What is the median of 3, 9, 4, 1 please", 3.5),
@@ -228,6 +230,9 @@ def test_company_in_words_is_company(call: str) -> None:
         "What is half the 75th percentile of 2, 4, 6?",
         "What is ten times the mean of 2, 4?",
         "What is C(4,2) !?",
+        "Find the totient of 10. Use its reciprocal as the final answer.",
+        "Find the mean of 2, 4. Show how to add 5 to the result to get the final answer.",
+        r"Find the mean of 2, 4. Use $\bar{x}/2$ as the final answer.",
         "What is the mean of the squares of the scores 2, 4?",
         "What is half the totient of 10?",
         "What is the square of the remainder of 17 mod 5?",
@@ -281,7 +286,9 @@ def test_changed_data_or_a_changed_count_is_declined(message: str) -> None:
     assert _checked(message) is None
 
 
-@pytest.mark.parametrize("message", ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$"])
+@pytest.mark.parametrize(
+    "message", ["$1+(2^{3})!$", "$(2^{3})!+1$", r"$2\sqrt{9}!$", "$3!!$", "5!!"]
+)
 def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
     assert _checked(message) is None
 
