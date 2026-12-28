@@ -66,15 +66,24 @@ _GROUPED = re.compile(rf"[({{\[]\s*({_HOLE})\s*[)}}\]](?!\s*!)")
 # A formula that is the call: ``y = …``, ``… =``, or a few with commas between.
 _ONLY_CALLS = re.compile(rf"\s*(?:[A-Za-z]\w*\s*=\s*)?{_HOLE}(?:\s*,\s*{_HOLE})*\s*[=?.,:]*\s*")
 
+# What may be done to a value or to each value of a list, by name: one list for the words beside
+# a call, inside it and in a sentence after it.
+_FUNCTION_OF = (
+    r"(?:arc)?(?:sine|cosine|tangent|cosecant|secant|cotangent)s?|log(?:arithm)?s?|exponentials?"
+    r"|reciprocals?|inverses?|negatives?|opposites?|negations?|complements?|factorials|roots?"
+    r"|squares?|cubes?|(?:third|fourth|fifth|n-?th)\s+powers?|absolute|modul(?:us|i)|floors?|ceilings?"
+)
+_CHANGES = (
+    r"plus|minus|twice|thrice|double[ds]?|triple[ds]?|quadruple[ds]?|treble[ds]?|halve[ds]?|squared|cubed"
+    r"|multipl(?:y|ied)|divided?|increased|decreased|reduced|scaled|added|subtracted|deducted|raised"
+)
 # Arithmetic in words beside the call ("Double the …", "… squared"). "Lap times" and "half
 # marathon" are no arithmetic: those two words must act on something.
 _ARITHMETIC = re.compile(
-    r"\b(?:plus|minus|twice|thrice|doubled?|tripled?|trebled?|halved?|squared?|cubed?"
-    r"|roots?|reciprocal|percent|multipl(?:y|ied)|divided?|add(?:ed)?|subtract(?:ed)?|increased?"
-    r"|decreased?|raised?|difference|product|ratio|quotient|(?:negative|opposite)\s+of"
-    r"|(?:more|less|greater|fewer)\s+than|(?:in|by)\s+half|powers?|exponent|modulo|mod|remainder|deduct(?:ed)?|take\s+away"
-    r"|(?:third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?\s+of|inverse|absolute"
-    r"|(?:arc)?(?:sin|cos|tan)|sine|cosine|tangent|log|ln|logarithm|exp|factorial|floor|ceiling)\b"
+    rf"\b(?:{_CHANGES}|{_FUNCTION_OF}|factorial|percent|add|subtract|deduct|increase|decrease|raise"
+    r"|difference|product|ratio|quotient|(?:more|less|greater|fewer)\s+than|(?:in|by)\s+half"
+    r"|powers?|exponent|mod|remainder|take\s+away|(?:arc)?(?:sin|cos|tan)|ln|exp"
+    r"|(?:third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?\s+of)\b"
     rf"|\bhalf\s+(?:of\s+)?(?:the\s+)?(?:\w+\s+)?[({{$]*{_HOLE}"
     rf"|(?:[\d)$}}{_HOLE}]|\b(?:two|three|four|five|six|seven|eight|nine|ten))\s*times\b"
     rf"|\btimes\s+(?:the\s+)?(?:\w+\s+)?[\d({{$\\{_HOLE}]",
@@ -88,16 +97,16 @@ _EXPLAIN = re.compile(
 )
 # In a sentence of its own: "Then double it."
 _THEN = re.compile(
-    r"\b(?:double|triple|halve|square|cube|multiply|divide|add|subtract|increase|decrease|raise)\b",
+    r"\b(?:double|triple|quadruple|halve|square|cube|multiply|divide|add|subtract|deduct|increase"
+    r"|decrease|reduce|scale|raise|negate|invert)\b|\btake\s+(?:away|half|twice)\b"
+    rf"|\b(?:its|the|this|that|their)\s+(?:{_FUNCTION_OF}|factorial|(?:square|cube)\s+root|double|triple|half)\b"
+    rf"|\b(?:twice|thrice|half|{_FUNCTION_OF})\s+(?:of\s+)?(?:it|this|that|the\s+(?:result|answer|value))\b",
     re.IGNORECASE,
 )
 # Inside a call only what changes its data counts: "the mean of the squares of 2, 4", not
 # "the mean of the lap times 61, 63" or "of the half marathon results".
 _CHANGED_DATA = re.compile(
-    r"\b(?:plus|minus|twice|thrice|double[ds]?|triple[ds]?|halve[ds]|half\s+of|square[ds]?|cube[ds]?"
-    r"|(?:square|cube)\s+roots?|reciprocals?|multipl(?:y|ied)|divided?|increased|decreased"
-    r"|added|subtracted|raised|absolute|inverses|negatives|opposites|log(?:arithm)?s|factorials)\b",
-    re.IGNORECASE,
+    rf"\b(?:{_CHANGES}|half\s+of|(?:square|cube)\s+roots?|{_FUNCTION_OF})\b", re.IGNORECASE
 )
 # With no call to take out ("How many ways can …"): the count itself is worked on.
 _COUNT_CHANGED = re.compile(
