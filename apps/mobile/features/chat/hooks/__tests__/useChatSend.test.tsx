@@ -18,7 +18,6 @@ import { AttachmentError, UploadCancelledError } from "@/features/attachments/mo
 import { sendStatusLine, sendUploadStore } from "@/features/chat/model/sendUpload";
 import { onAppEvent } from "@/lib/appEvents";
 import type { Translate } from "@/lib/i18n/translate";
-import { registerEmailDraftFlusher } from "@/features/drafts/model/emailDraftFlush";
 import { notifyWarning, tap } from "@/lib/haptics";
 import * as latency from "@/features/chat/model/latency";
 import {
@@ -581,7 +580,6 @@ describe("useChatSend", () => {
       userMessage: "Generate an image of a lighthouse",
       referenceAttachment: undefined,
       referenceAttachmentIds: undefined,
-      persistenceReady: expect.any(Promise),
       onPersistenceFailure: expect.any(Function),
       userMessageId: expect.stringMatching(/^local-/),
     }));
@@ -731,58 +729,6 @@ describe("useChatSend", () => {
     expect(sendMessage).not.toHaveBeenCalled();
     expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("chat-1", "draw me a cat");
     expect(current.sendPhase).toBe("idle");
-  });
-
-  it("clears image requests before the email draft flush settles", async () => {
-    inputRef.current = "Generate an image of a lighthouse";
-    mockImageIntent.mockResolvedValue(verdict({ generate_prompt: "a lighthouse" }));
-    let finishFlush!: (saved: boolean) => void;
-    const unregisterFlush = registerEmailDraftFlusher(
-      () => new Promise((resolve) => { finishFlush = resolve; }),
-    );
-    try {
-      await render(<Probe />);
-      await act(async () => {
-        await current.handleSend();
-      });
-
-      expect(mockSetInput).toHaveBeenCalledWith("");
-      expect(onGenerateImage).toHaveBeenCalledTimes(1);
-      const request = onGenerateImage.mock.calls[0][0];
-      expect(request.persistenceReady).toBeInstanceOf(Promise);
-
-      await act(async () => {
-        finishFlush(true);
-        await expect(request.persistenceReady).resolves.toBe(true);
-      });
-    } finally {
-      unregisterFlush();
-    }
-  });
-
-  it("restores an image request when the email draft flush fails", async () => {
-    inputRef.current = "Generate an image of a lighthouse";
-    mockImageIntent.mockResolvedValue(verdict({ generate_prompt: "a lighthouse" }));
-    const unregisterFlush = registerEmailDraftFlusher(
-      () => Promise.resolve(false),
-    );
-    try {
-      await render(<Probe />);
-      await act(async () => {
-        await current.handleSend();
-      });
-
-      const request = onGenerateImage.mock.calls[0][0];
-      await expect(request.persistenceReady).resolves.toBe(false);
-      await act(async () => {
-        request.onPersistenceFailure();
-      });
-      expect(mockSetInput).toHaveBeenLastCalledWith(
-        "Generate an image of a lighthouse",
-      );
-    } finally {
-      unregisterFlush();
-    }
   });
 
   it("routes reference-photo lookup phrasing to a normal send, not generation", async () => {
@@ -1544,22 +1490,6 @@ it("does not move a late picker result into another chat", async () => {
   expect(mockDiscardDraftAttachment).toHaveBeenCalledWith(null, expect.objectContaining({ localUri: "file://report.pdf" }));
 });
 
-it("retains the uploaded id when the draft flush fails after the upload", async () => {
-  uploadAttachment.mockResolvedValueOnce("uploaded-id");
-  const unregisterFlush = registerEmailDraftFlusher(() => Promise.resolve(false));
-  try {
-    await render(<Probe chatId="chat-1" routeChatId="chat-1" />);
-    await act(async () => {
-      current.setPendingAttachment({ localUri: "file://report.pdf", contentType: "application/pdf", fileName: "report.pdf", kind: "file" });
-    });
-    inputRef.current = "hello";
-    await act(async () => { await current.handleSend(); });
-    expect(current.pendingAttachment?.existingAttachmentId).toBe("uploaded-id");
-  } finally {
-    unregisterFlush();
-  }
-});
-
 it("does not upload when geo fails, and gives the file back", async () => {
   // Top-level its sit outside the describe's clearAllMocks beforeEach — clear
   // the upload mock so the previous test's call doesn't leak in.
@@ -1990,29 +1920,6 @@ describe("useChatSend send steps", () => {
     await act(async () => { request.onPersistenceFailure(); });
     expect(mockSetInput).not.toHaveBeenCalled();
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.restore_draft_blocked");
-  });
-
-  it("restores a plain send when the email draft flush fails", async () => {
-    const setMessages = jest.fn();
-    const sendMessage = sent();
-    const unregisterFlush = registerEmailDraftFlusher(() => Promise.resolve(false));
-    try {
-      await render(<Probe chatId="chat-1" setMessages={setMessages} sendMessage={sendMessage} />);
-      await send();
-    } finally {
-      unregisterFlush();
-    }
-    const rows = setMessages.mock.calls.reduce(
-      (prev: Message[], [update]) => (typeof update === "function" ? update(prev) : update),
-      [],
-    );
-    expect(rows).toEqual([]);
-    expect(setMessages).toHaveBeenCalledTimes(2);
-    expect(mockSetInput).toHaveBeenNthCalledWith(1, "");
-    expect(mockSetInput).toHaveBeenLastCalledWith("hello");
-    expect(sendMessage).not.toHaveBeenCalled();
-    expect(current.pendingOutboundId).toBeNull();
-    expect(current.sendPhase).toBe("idle");
   });
 
   it.each([

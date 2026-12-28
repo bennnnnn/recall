@@ -153,12 +153,6 @@ async def delete_message(session: AsyncSession, message: Message) -> None:
     await _messages.delete_message(session, message)
 
 
-async def update_content(
-    session: AsyncSession, message: Message, content: str, *, commit: bool = True
-) -> Message:
-    return await _messages.update_content(session, message, content, commit=commit)
-
-
 async def put_above_reply(
     session: AsyncSession, message_id: UUID, chat_id: UUID, lines: str
 ) -> str | None:

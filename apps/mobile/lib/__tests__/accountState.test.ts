@@ -166,7 +166,6 @@ const IN_FLIGHT = [
   "features/chat/model/turnOutcome.ts#sendReadyMs",
   "features/chat/model/turnOutcome.ts#sampled",
   "features/chat/model/turnOutcome.ts#tool",
-  "features/drafts/model/emailDraftFlush.ts#flushers",
   // Android's purchase waiting at the store, "account|plan|since": loaded only for the account
   // named in it, and kept through a sign-out so that account cannot buy twice (heldPurchase.ts).
   "features/billing/model/heldPurchase.ts#heldFile",

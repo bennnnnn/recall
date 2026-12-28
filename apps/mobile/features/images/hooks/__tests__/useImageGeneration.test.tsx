@@ -56,24 +56,18 @@ describe("image generation queued state and cancellation", () => {
     expect(count.current).toBe(2);
   });
 
-  it("shows the optimistic turn while persistence gates provider generation", async () => {
-    let finishPersistence!: (saved: boolean) => void;
-    const persistenceReady = new Promise<boolean>((resolve) => {
-      finishPersistence = resolve;
-    });
+  it("shows the optimistic turn while its chat is made", async () => {
+    let made!: (id: string) => void;
+    const ensureChatId = jest.fn(() => new Promise<string>((resolve) => { made = resolve; }));
     (api.generateImage as jest.Mock).mockResolvedValue({
       user_message: { id: "saved-user", role: "user", content: "Draw a cat" },
       assistant_message: { id: "saved-image", role: "assistant", content: "image" },
     });
-    const { result, replay } = await setup();
+    const { result, replay } = await setup({ ensureChatId });
 
     let pending!: Promise<void>;
     await act(async () => {
-      pending = result.current.submitPrompt({
-        prompt: "cat",
-        userMessage: "Draw a cat",
-        persistenceReady,
-      });
+      pending = result.current.submitPrompt({ prompt: "cat", userMessage: "Draw a cat" });
       await Promise.resolve();
     });
 
@@ -84,29 +78,10 @@ describe("image generation queued state and cancellation", () => {
     expect(api.generateImage).not.toHaveBeenCalled();
 
     await act(async () => {
-      finishPersistence(true);
+      made("chat");
       await pending;
     });
     expect(api.generateImage).toHaveBeenCalledTimes(1);
-  });
-
-  it("aborts generation and restores the composer when persistence fails", async () => {
-    const onPersistenceFailure = jest.fn();
-    const { result, replay, count } = await setup();
-
-    await act(async () => {
-      await result.current.submitPrompt({
-        prompt: "cat",
-        userMessage: "Draw a cat",
-        persistenceReady: Promise.resolve(false),
-        onPersistenceFailure,
-      });
-    });
-
-    expect(api.generateImage).not.toHaveBeenCalled();
-    expect(replay()).toEqual([]);
-    expect(count.current).toBe(0);
-    expect(onPersistenceFailure).toHaveBeenCalledTimes(1);
   });
 
   it("cancels a running generation by aborting its request, which the server stops on", async () => {
@@ -144,7 +119,7 @@ describe("image generation queued state and cancellation", () => {
     expect(replay().at(-1)?.image_gen_failure).toBe("canceled");
   });
 
-  it.each(["persistence", "chat"] as const)("Stop while awaiting %s prevents the photo upload", async (stage) => {
+  it("Stop while its chat is made prevents the photo upload", async () => {
     let resume!: () => void;
     const gate = new Promise<void>((resolve) => { resume = resolve; });
     const ensureChatId = jest.fn(async () => { await gate; return "chat"; });
@@ -152,12 +127,12 @@ describe("image generation queued state and cancellation", () => {
     let pending!: Promise<void>;
     await act(async () => {
       pending = result.current.submitPrompt({
-        prompt: "cat", userMessage: "cat", persistenceReady: stage === "persistence" ? gate.then(() => true) : undefined,
+        prompt: "cat", userMessage: "cat",
         referenceAttachment: { localUri: "file:///cat.png", kind: "image", contentType: "image/png", fileName: "cat.png" },
       });
     });
     await act(async () => { result.current.cancel(); resume(); await pending; });
-    expect(ensureChatId).toHaveBeenCalledTimes(stage === "chat" ? 1 : 0);
+    expect(ensureChatId).toHaveBeenCalledTimes(1);
     expect(uploadChatAttachment).not.toHaveBeenCalled();
     expect(api.generateImage).not.toHaveBeenCalled();
     expect(result.current.generating).toBe(false);
@@ -500,20 +475,6 @@ describe("image generation under the composer's painted bubble", () => {
     expect(count.current).toBe(0);
     expect(onPersistenceFailure).toHaveBeenCalledTimes(1);
     expect(api.generateImage).not.toHaveBeenCalled();
-  });
-
-  it("takes the bubble and the pending picture away when the drafts fail to save", async () => {
-    const onPersistenceFailure = jest.fn();
-    const { result, replay, count } = await setup();
-    await act(async () => {
-      await result.current.submitPrompt({
-        prompt: "cat", userMessage: "draw me a cat", userMessageId: "local-1",
-        persistenceReady: Promise.resolve(false), onPersistenceFailure,
-      });
-    });
-    expect(replay()).toEqual([]);
-    expect(count.current).toBe(0);
-    expect(onPersistenceFailure).toHaveBeenCalledTimes(1);
   });
 
   it("retries a failed picture under the same bubble", async () => {

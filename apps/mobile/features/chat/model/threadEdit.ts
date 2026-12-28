@@ -25,7 +25,6 @@ export type ThreadEditSource =
   /** Back from a window to the newest page. */
   | "latest_page"
   | "feedback"
-  | "email_draft_saved"
   /** The bubble the composer paints the moment a send starts. */
   | "optimistic_send"
   /** A send that failed before reaching the server takes its bubble back. */

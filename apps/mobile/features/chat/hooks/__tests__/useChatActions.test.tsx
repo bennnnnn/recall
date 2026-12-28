@@ -21,7 +21,6 @@ jest.mock("@/lib/api", () => ({
     setPin: jest.fn(),
     setArchive: jest.fn(),
     setMessageFeedback: jest.fn(),
-    updateMessageEmail: jest.fn(),
     listAllMessages: jest.fn(),
   },
 }));
@@ -35,7 +34,6 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
 jest.mock("@/features/chat/model/messageCache", () => ({
   clearCachedChatMessages: jest.fn(),
   writeCachedChatMessages: jest.fn(async () => undefined),
-  patchCachedChatMessage: jest.fn(async () => undefined),
 }));
 
 jest.mock("@/features/chat/model/exportMessagePdf", () => ({
@@ -260,104 +258,6 @@ describe("useChatActions", () => {
     });
     expect(exportConversationAsPdf).not.toHaveBeenCalled();
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.export_pdf_failed");
-  });
-});
-
-const EMAIL_MESSAGE_ID = "11111111-1111-1111-1111-111111111111";
-const EMAIL_CONTENT = "Here.\n```email\nTo: a@b.com\nSubject: Hi\n\nHello\n```\n";
-
-describe("useChatActions email draft", () => {
-  it("saves with a queued state updater and serializes overlapping writes", async () => {
-    const updaters: React.SetStateAction<Message[]>[] = [];
-    const original = { id: EMAIL_MESSAGE_ID, role: "assistant", content: EMAIL_CONTENT } as Message;
-    const resolvers: ((message: Message) => void)[] = [];
-    (api.updateMessageEmail as jest.Mock).mockReset().mockImplementation(
-      () => new Promise<Message>((resolve) => resolvers.push(resolve)),
-    );
-    function DeferredProbe() {
-      const result = useChatActions({
-        token: "tok", chatId: "chat-1", chatTitle: "Draft", messages: [original],
-        pinned: false, setPinned: jest.fn(), archived: false, setArchived: jest.fn(),
-        setChatTitle: jest.fn(), editThread: (update) => { updaters.push(update); },
-        t: (key) => key,
-      });
-      useLayoutEffect(() => { actions = result; });
-      return <Text>deferred</Text>;
-    }
-    await render(<DeferredProbe />);
-    const first = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "First", body: "One" });
-    const second = actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, { subject: "Second", body: "Two" });
-    await act(async () => { await Promise.resolve(); });
-    expect(api.updateMessageEmail).toHaveBeenCalledTimes(1);
-    expect(updaters).toHaveLength(0);
-    resolvers[0]({ ...original, content: "First saved" });
-    expect(await first).toBe(true);
-    await act(async () => { await Promise.resolve(); });
-    expect(api.updateMessageEmail).toHaveBeenCalledTimes(2);
-    resolvers[1]({ ...original, content: "Second saved" });
-    expect(await second).toBe(true);
-    let state = [original];
-    for (const update of updaters) state = typeof update === "function" ? update(state) : update;
-    expect(state[0].content).toBe("Second saved");
-  });
-
-  it("rewrites the stored email fence and PATCHes it", async () => {
-    let messagesState: Message[] = [
-      {
-        id: EMAIL_MESSAGE_ID,
-        role: "assistant",
-        content: EMAIL_CONTENT,
-        model: "free-chat",
-        created_at: "2026-01-01T00:00:00Z",
-      },
-    ];
-    const setMessages = jest.fn((update: React.SetStateAction<Message[]>) => {
-      messagesState = typeof update === "function" ? update(messagesState) : update;
-    });
-    const updatedContent = "Here.\n```email\nTo: a@b.com\nSubject: Bye\n\nHello\n```\n";
-    (api.updateMessageEmail as jest.Mock).mockResolvedValue({
-      id: EMAIL_MESSAGE_ID,
-      role: "assistant",
-      content: updatedContent,
-      model: "free-chat",
-      created_at: "2026-01-01T00:00:00Z",
-    });
-
-    function EmailProbe() {
-      const result = useChatActions({
-        token: "tok",
-        chatId: "chat-1",
-        chatTitle: "Old title",
-        messages: messagesState,
-        pinned: false,
-        setPinned: jest.fn(),
-        archived: false,
-        setArchived: jest.fn(),
-        setChatTitle: jest.fn(),
-        editThread: setMessages,
-            t: (key) => key,
-      });
-      useLayoutEffect(() => { actions = result; });
-      return <Text>email actions</Text>;
-    }
-
-    await act(async () => {
-      render(<EmailProbe />);
-    });
-    await act(async () => {
-      await actions.handleSaveEmailDraft(EMAIL_MESSAGE_ID, {
-        to: "a@b.com",
-        subject: "Bye",
-        body: "Hello",
-      });
-    });
-
-    expect(api.updateMessageEmail).toHaveBeenCalledWith("tok", "chat-1", EMAIL_MESSAGE_ID, {
-      to: "a@b.com",
-      subject: "Bye",
-      body: "Hello",
-    });
-    expect(messagesState[0]?.content).toContain("Subject: Bye");
   });
 });
 

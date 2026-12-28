@@ -3,12 +3,12 @@ import Svg, { Path } from "react-native-svg";
 
 import { useTheme } from "@/lib/theme/colors";
 
-export type BrandName = "google" | "gmail" | "apple" | "x" | "facebook" | "instagram" | "linkedin";
+export type BrandName = "google" | "apple" | "x" | "facebook" | "instagram" | "linkedin";
 
 type Props = {
   name: BrandName;
   size?: number;
-  /** Ink for one-color marks. Google and Gmail always use their own colors. */
+  /** Ink for one-color marks. Google always uses its own colors. */
   color?: string;
   testID?: string;
 };
@@ -18,7 +18,7 @@ type Props = {
  * the line style), and Google's sign-in rules require the four-color "G".
  *
  * Sources: Google "G" from Google Identity's Sign in with Google markup;
- * Gmail from Google's product logo; Apple, X, Facebook and Instagram from
+ * Apple, X, Facebook and Instagram from
  * Simple Icons (CC0-1.0); LinkedIn from Font Awesome Free (CC BY 4.0,
  * https://fontawesome.com/license/free).
  */
@@ -57,24 +57,6 @@ export const BrandMark = memo(function BrandMark({
             fill={theme.brand.googleGreen}
             d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
           />
-        </Svg>
-      );
-    case "gmail":
-      return (
-        <Svg viewBox="0 0 24 24" {...common}>
-          <Path
-            fill={theme.brand.google}
-            d="M1.5 6.75v10.5A2.25 2.25 0 0 0 3.75 19.5H6v-9.15L12 14.4l6-4.05V19.5h2.25a2.25 2.25 0 0 0 2.25-2.25V6.75L12 13.2 1.5 6.75Z"
-          />
-          <Path
-            fill={theme.brand.googleRed}
-            d="M1.5 6.75 12 13.2 6 9.35V4.5H3.75A2.25 2.25 0 0 0 1.5 6.75Z"
-          />
-          <Path
-            fill={theme.brand.googleGreen}
-            d="M22.5 6.75A2.25 2.25 0 0 0 20.25 4.5H18v4.85l4.5 2.4V6.75Z"
-          />
-          <Path fill={theme.brand.googleYellow} d="M6 4.5h12v4.85L12 13.2 6 9.35V4.5Z" />
         </Svg>
       );
     case "apple":

@@ -46,14 +46,6 @@ export function mathFenceKey(content: string, tokenIndex?: number): string {
   return tokenIndex != null ? `math:${content}#${tokenIndex}` : `math:${content}`;
 }
 
-/**
- * An email card's key: its token when the markdown AST gives one, so a draft
- * the user is editing keeps its state while the reply re-parses.
- */
-function emailFenceKey(key: string, tokenIndex?: number): string {
-  return tokenIndex != null ? `email:${tokenIndex}` : key;
-}
-
 /** Render a registry fence by id — no lang-string soup, no content heuristics. */
 export function renderRichFenceById(
   id: FenceId,
@@ -65,7 +57,7 @@ export function renderRichFenceById(
   switch (id) {
     case "email": {
       const draft = parseEmailDraft(content) ?? { body: content };
-      return <EmailCard key={emailFenceKey(key, tokenIndex)} draft={draft} />;
+      return <EmailCard key={key} draft={draft} />;
     }
     case "quote": {
       const { quote, author } = parseQuoteAttribution(content);
@@ -145,13 +137,11 @@ export function renderCopyStyleBlock(
   lang: string,
   content: string,
   key: string,
-  tokenIndex?: number,
 ): ReactNode | null {
   const l = lang.trim().toLowerCase();
-  const emailKey = emailFenceKey(key, tokenIndex);
   if (l === "email") {
     const draft = parseEmailDraft(content);
-    if (draft) return <EmailCard key={emailKey} draft={draft} />;
+    if (draft) return <EmailCard key={key} draft={draft} />;
   }
   if (isMessageLang(l)) {
     return (
@@ -166,10 +156,10 @@ export function renderCopyStyleBlock(
   if (social) {
     return <SocialPostCard key={key} platform={social} text={content} />;
   }
-  // An essay's card may open on "Subject:" too, and only an email's fence takes an edit.
+  // An essay's card may open on "Subject:" too, and is no email.
   const draft = l === "copy" ? null : parseEmailDraft(content);
   if (draft) {
-    return <EmailCard key={emailKey} draft={draft} />;
+    return <EmailCard key={key} draft={draft} />;
   }
   return null;
 }

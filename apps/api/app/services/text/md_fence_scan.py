@@ -227,9 +227,8 @@ def replace_first_closed_fence_body(text: str, lang: str, new_body: str) -> str 
 
     The opener and closer stay, made longer than any run of their character in the new
     body: a body holding a ``` line (an email draft quoting code) closed the fence there,
-    and the rest of it spilled out as the reply's own markdown. The phone's twin is
-    ``replaceFirstClosedFenceBody`` (lib/fence/scan.ts); both read
-    docs/fixtures/fence_body_rewrites.json.
+    and the rest of it spilled out as the reply's own markdown. The phone reads
+    each rewrite back (docs/fixtures/fence_body_rewrites.json).
     """
     wanted = lang.lower()
     hit = next((f for f in iter_fences(text) if f.closed and f.lang == wanted), None)
