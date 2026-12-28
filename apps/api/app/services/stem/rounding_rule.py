@@ -36,6 +36,8 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
+from pint.errors import PintError
+
 from app.services.stem.question_form import asks_power_form
 from app.services.stem.school_rounding import (
     MOST_DIGITS,
@@ -46,6 +48,7 @@ from app.services.stem.school_rounding import (
     trim_zeros,
 )
 from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.units import get_unit_registry
 
 PLACES = 2
 SMALL_FIGURES = 3
@@ -106,12 +109,11 @@ def _written_in(value: str, unit: str) -> bool:
     word = written[0]
     if word.lower().removesuffix("s") == unit.removesuffix("s"):
         return True
-    from app.services.formal.maths import as_quantity
-
+    registry = get_unit_registry()
     try:
-        return bool(as_quantity(1.0, word) == as_quantity(1.0, unit))
-    except Exception:  # a word Pint reads as no unit names no unit of this card
-        return False
+        return bool(registry.parse_units(word) == registry.parse_units(unit))
+    except (PintError, AttributeError, TypeError, ValueError):
+        return False  # a word Pint reads as no unit names no unit of this card
 
 
 def for_card(precision: Precision, value: str) -> Precision:
