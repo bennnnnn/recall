@@ -57,6 +57,7 @@ _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": 
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
 _OPENS = frozenset({"(", "[", "{"})
+_NO_FACTOR = frozenset({*_CLOSES.values(), "}", "|", ",", "+", "-"})
 
 
 class Reading(NamedTuple):
@@ -221,18 +222,7 @@ class _Reader:
 
     def opens_factor(self) -> bool:
         symbol = self.peek()
-        if symbol is None or symbol in {
-            ")",
-            "]",
-            "}",
-            r"\}",
-            "|",
-            ",",
-            "+",
-            "-",
-            r"\rfloor",
-            r"\rceil",
-        }:
+        if symbol is None or symbol in _NO_FACTOR:
             return symbol == "|" and not self.bars
         if symbol == "d" and self.integrals and self.differential() is not None:
             return False
