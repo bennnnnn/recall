@@ -31,7 +31,8 @@ export function draftShowsMathPreview(input: string): boolean {
   // calculus keys read as prose, and the preview (and a sent bubble) went blank.
   const prose = proseOutsideMath(s);
   if (s.includes("$") && !/[A-Za-z]{2,}/.test(prose)) return true;
-  if (isMostlyProsePaste(prose)) return false;
+  // Two prices hold a `$` pair with words between: only the commands are not counted.
+  if (isMostlyProsePaste(s.replace(/\\[A-Za-z]+/g, " "))) return false;
   if (input.includes("$")) return true;
   return textLooksLikeMath(input);
 }

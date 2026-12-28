@@ -18,6 +18,7 @@ from sympy import (
     Symbol,
     exp,
     expand_complex,
+    expand_log,
     groebner,
     im,
     linear_eq_to_matrix,
@@ -70,6 +71,7 @@ def solved_together(
     if complex_solutions and not all(side.is_polynomial(*unknowns) for side in (*sides, *written)):
         # ``e^x = 1`` is true at every 2 pi n i, and ``solve()`` gives 0.
         raise SolveServiceError("Complex solutions are all known of polynomials alone")
+    _refuse_mixed_letters(pairs, unknowns)
     try:
         found = solve([Eq(lhs, rhs) for lhs, rhs in pairs], unknowns, dict=True)
     except Exception as exc:
@@ -122,6 +124,36 @@ def _refuse_special_values(pairs: list[tuple[Any, Any]], unknowns: list[Any]) ->
     always = not coefficients.free_symbols and coefficients.rank() == len(unknowns) == len(pairs)
     if not always:
         raise SolveServiceError("Its solutions depend on another letter")
+
+
+def _refuse_mixed_letters(pairs: list[tuple[Any, Any]], unknowns: list[Any]) -> None:
+    """Raise where an unknown is both in an exponent or a logarithm and outside it: ``y = 2^x``
+    meets ``y = x + 1`` twice, and ``solve()`` gives one. A row that is only powers
+    (``2^(x+y) = 8``) or only logarithms (``ln x + ln y = 1``) has none once it is undone."""
+    inside: set[Any] = set()
+    outside: set[Any] = set()
+    for lhs, rhs in pairs:
+        if _undone(lhs, rhs, unknowns):
+            outside |= lhs.free_symbols | rhs.free_symbols
+            continue
+        difference = lhs - rhs
+        nodes = {node for node in difference.atoms(Pow, exp) if node.exp.free_symbols}
+        for node in nodes:
+            inside |= node.exp.free_symbols
+            outside |= node.base.free_symbols
+        logs = difference.atoms(log)
+        inside |= set().union(*(call.free_symbols for call in logs))
+        outside |= difference.xreplace({node: Dummy() for node in nodes | logs}).free_symbols
+    if inside & outside & set(unknowns):
+        raise SolveServiceError("More solutions than are found")
+
+
+def _undone(lhs: Any, rhs: Any, unknowns: list[Any]) -> bool:
+    """Whether the row is one of polynomials once logarithms are taken, or powers of e."""
+    if all(expand_log(log(side), force=True).is_polynomial(*unknowns) for side in (lhs, rhs)):
+        return True
+    left = (lhs - rhs).xreplace({call: Dummy() for call in (lhs - rhs).atoms(log)})
+    return not left.free_symbols & set(unknowns)
 
 
 def _refuse_a_stretch(

@@ -9,8 +9,10 @@ import { parseSimpleLatex } from "@/lib/math/latexParse";
 import { layoutMath } from "@/lib/math/layout";
 import { Space } from "@/lib/theme/space";
 
-/** The screen's width a row cannot use: the page's margins, the brace and the caret. */
-const BESIDE = 72;
+/** The page's width a draft cannot use: the composer's margins (64), the tap edges beside the drawing and the caret. */
+const PAGE_EDGES = 82;
+/** The padding of the drawing and of a row's box. */
+const PADDING = 6;
 /** The brace's width and the gap after it, of the text's size. */
 const [BRACE_WIDTH, BRACE_GAP] = [0.45, 0.15];
 const BRACE = BRACE_WIDTH + BRACE_GAP;
@@ -23,7 +25,7 @@ export function DraftCases({ color, rows, children }: { color: string; rows: str
   const sent = useContext(InSentBubble);
   const screen = useWindowDimensions();
   const longest = Math.max(...rows.map((row) => layoutMath(parseSimpleLatex(spacedDraftMath(row)), size).width), 1);
-  const room = (sent ? userBubbleRoom(screen.width) - BRACE * size : screen.width - BESIDE) / screen.fontScale;
+  const room = ((sent ? userBubbleRoom(screen.width) : screen.width - PAGE_EDGES) - PADDING - BRACE * size) / screen.fontScale;
   const fitting = Math.min(size, Math.max(SMALLEST / screen.fontScale, (size * room) / longest));
   return (
     <MathDraftSize.Provider value={{ base: fitting, size: fitting }}>
