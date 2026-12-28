@@ -12,8 +12,11 @@ import re
 from decimal import ROUND_HALF_UP, Context, Decimal
 from fractions import Fraction
 
+from pint.errors import PintError
+
 from app.services.stem.rounding_asks import OTHER_ROUNDING, answer_precision, other_roundings
 from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.units import get_unit_registry
 
 # Decimal's default precision. A wider value gets the digits it needs, since 1e20 to twelve
 # places has 33 and quantize would otherwise refuse it.
@@ -174,6 +177,8 @@ def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     read from the span (``nearest_unit``) and kept to that unit's cards by
     ``rounding_rule.for_card`` (h = 4.625 m beside the angle was carded 5 m; review of #3109)."""
     found = [*_english_roundings(text), *other_roundings(text)]
+    # Figures or places said outright are the answer's, whatever else is "the nearest".
+    found = [ask for ask in found if not _named(text[slice(*ask[2])])] or found
     chosen = answer_precision(text, found)
     if chosen is None:
         return (0, -1, None)
@@ -182,10 +187,28 @@ def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     return chosen
 
 
+def _is_a_unit(word: str, text: str) -> bool:
+    """``word`` is a unit of measure, or what ``text`` counts ("20,000 students", "how many
+    students")."""
+    if number_word_value(word) is not None or _ROUND_NUMBER.fullmatch(word):
+        return False
+    try:
+        get_unit_registry().parse_units(word)
+        return True
+    except (PintError, AttributeError, TypeError, ValueError):
+        noun = re.escape(word.lower().removesuffix("s"))
+        return (
+            re.search(rf"(?:\d|\bhow{_H}+many|\bnumber{_H}+of){_H}+{noun}s?\b", text, re.I)
+            is not None
+        )
+
+
 def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:
     found: list[tuple[int, int, tuple[int, int]]] = []
     for match in _ROUNDING.finditer(text):
         span = match.span()
+        if match.group("named") and not _is_a_unit(match.group("named"), text):
+            continue  # "to the nearest town" is a place, "to the nearest hundred" no unit
         if match.group("nearest"):
             found.append((0, _NEAREST.get(match.group("nearest").lower(), 0), span))
             continue
@@ -195,6 +218,7 @@ def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:
     return found
 
 
+_ROUND_NUMBER = re.compile(r"(?:ten|hundred|thousand|million|billion)s?", re.IGNORECASE)
 # The unit a nearest names: "to the nearest degree", "au degré près", "nearest kelvin".
 _NEAREST_UNITS = {
     "degree": re.compile(r"\bdegrees?\b|grado|degré|grau", re.IGNORECASE),
@@ -203,15 +227,17 @@ _NEAREST_UNITS = {
 }
 
 
+def _named(said: str) -> str:
+    match = _ROUNDING.search(said)
+    return (match.group("named") or "").lower() if match is not None else ""
+
+
 def nearest_unit(said: str) -> str:
     """The unit an asked nearest (``said``, the words that ask it) names: "degree",
     "kelvin", "percent", any other in the question's own word ("pound"), or "" for a place
     of any value (a tenth, a whole number)."""
     known = next((unit for unit, names in _NEAREST_UNITS.items() if names.search(said)), "")
-    if known:
-        return known
-    match = _ROUNDING.search(said)
-    return (match.group("named") or "").lower() if match is not None else ""
+    return known or _named(said)
 
 
 def without_asked_rounding(text: str) -> str:

@@ -180,7 +180,9 @@ def _by_symbol(
     for line in pending:
         groups[current].add(line)
     if not lettered and not _in_the_order_written(records, groups):
-        return None
+        # Laid out whole: split at its formulas instead, each card stood under another ask.
+        whole = _joined(solution.parts, "")
+        return solution.model_copy(update={"parts": (whole,), "in_parts": True})
     parts = tuple(group.part(ask.meaning) for group, ask in zip(groups, asks, strict=True))
     return solution.model_copy(update={"parts": parts, "in_parts": True})
 

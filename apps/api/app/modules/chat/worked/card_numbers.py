@@ -327,6 +327,11 @@ def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None
     as no figure at all (0.0456 A to one place is no 0.0 A), or one the rule leaves as
     written (an expression, a fraction, a sum of money, a pH).
     """
+    if precision.unit and not any(
+        for_card(precision, answer_header_and_value(card.body(text))[1]).places == 0
+        for card in answer_cards(text)
+    ):
+        return None  # no card is in the unit asked: the same cards again would answer nothing
     cards: list[tuple[str, str]] = []
     for card in answer_cards(text):
         fence = card.fence

@@ -11,17 +11,21 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.finalize.finalize_subjects import check_working
+from app.modules.chat.precision_reply import rounded_again
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_answers import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter
 from app.modules.chat.worked.working_pass import checked_working
 from app.services.stem.answer_check import read_verified_value
-from app.services.stem.rounding_rule import asked_precision, for_card
+from app.services.stem.rounding_rule import RULE, asked_precision, for_card
 
 
 def _streamed(reply: str) -> tuple[ReplyFilter, str]:
-    reply_filter = ReplyFilter(StreamAccum(), WorkedLayout())
-    return reply_filter, reply_filter.feed(reply) + reply_filter.flush()
+    accum = StreamAccum()
+    reply_filter = ReplyFilter(accum, WorkedLayout())
+    accum.shown.append(reply_filter.feed(reply))
+    accum.shown.append(reply_filter.flush())
+    return reply_filter, "".join(accum.shown)  # as it ends, a block laid out again included
 
 
 def _saved(question: str, records: str) -> str:
@@ -99,7 +103,7 @@ answer: y | 4"""
     ],
 )
 def test_the_nearest_unit_rounds_the_cards_in_that_unit(unit: str, value: str, places: int) -> None:
-    asked = asked_precision(f"Round your answers to the nearest {unit}.")
+    asked = asked_precision(f"How many {unit}s? Round your answers to the nearest {unit}.")
     assert for_card(asked, value).places == places
 
 
@@ -143,3 +147,41 @@ def test_working_under_a_plain_answer_heading_stays_working() -> None:
     )
     text = asyncio.run(check_working(cast(FinalizeState, state)))
     assert _cards(text) == ["x = 3"]
+
+
+def test_asks_worked_out_of_order_never_swap_their_cards() -> None:
+    """The exterior angle, asked last, is worked first: its card stood under "(a) Number of
+    sides"."""
+    question = "Find the number of sides, the sum of its interior angles and each exterior angle."
+    records = """required: n | number of sides
+required: S | sum of interior angles
+required: E | each exterior angle
+formula: Exterior angle | E = 180^\\circ - I
+substitution: E = 180^\\circ - 150^\\circ
+formula: Number of sides | n = \\frac{360^\\circ}{E}
+substitution: n = \\frac{360}{30}
+formula: Sum of interior angles | S = n \\times I
+substitution: S = 12 \\times 150
+answer: n | 12
+answer: S | 1800 | °
+answer: E | 30 | °"""
+    text = _saved(question, records)
+    assert "**(a)" not in text
+    assert text.index("E = 180") < text.index("n = \\frac{360")
+    [card] = _cards(text)
+    assert all(value in card for value in ("n = 12", "S = 1800", "E = 30"))
+
+
+@pytest.mark.parametrize("word", ["hundred", "ten", "town", "pound"])
+def test_a_nearest_no_card_can_take_is_no_new_card(word: str) -> None:
+    prior = "```answer\nverified: true\nN = 3456.78\n```"
+    assert rounded_again(f"Round it to the nearest {word}", prior) is None
+
+
+def test_the_nearest_town_is_no_precision() -> None:
+    question = "She rides 12.5 km to the nearest town in 0.75 h. Find her speed{}."
+    assert asked_precision(question.format(" to 3 significant figures")).figures == 3
+    assert asked_precision(question.format("")) == RULE
+    # A unit's name that is a place too ("barn") gives way to the figures asked.
+    barn = question.replace("town", "barn").format(" to 3 significant figures")
+    assert asked_precision(barn).figures == 3
