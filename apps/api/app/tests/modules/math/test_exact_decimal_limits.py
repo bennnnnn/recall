@@ -5,6 +5,7 @@ import pytest
 from app.modules.math.calculator.answer import calculate
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.solve.school_ops import evaluate_arithmetic
+from app.modules.math.tools.prompt import read_math_request
 
 
 @pytest.mark.parametrize(
@@ -37,6 +38,20 @@ def test_terms_that_cancel_are_zero(expression):
 )
 def test_words_after_a_wrapper_are_read_as_at_the_start(asked, task):
     assert strip_math_response_wrappers(asked) == task
+
+
+@pytest.mark.parametrize(
+    "claim", ["Cos(0) = 1", "Is Cos(0) = 1?", "Exp(0) = 1", "Sin 0 = 0", "Tan(0) = 0", "cos(0) = 1"]
+)
+def test_a_capitalised_function_is_no_unknown(claim):
+    request = read_math_request(
+        claim,
+        has_image_attachment=False,
+        image_math_extract=None,
+        needs_math=None,
+        prior_user_messages=None,
+    )
+    assert request.intent is None or request.intent.kind not in ("equation", "inequality")
 
 
 def test_three_long_roots_are_shown_without_their_decimals():

@@ -189,7 +189,9 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     if intent.kind not in {"equation", "inequality"} or intent.system_equations:
         return False
     sides = f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}"
-    if variable_letters(sides.replace("Abs(", "(")) - {"e"}:  # Euler's number, never the unknown
+    # A phone capitalises a sentence's first letter: "Cos(0) = 1". A lone E or I stays as it is.
+    named = re.sub(r"[A-Za-z]{2,}", lambda name: name[0].lower(), sides)
+    if variable_letters(named.replace("abs(", "(")) - {"e"}:  # Euler's number, never the unknown
         return False
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
