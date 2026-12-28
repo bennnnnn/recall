@@ -114,7 +114,11 @@ def wants_complex_roots(text: str) -> bool:
     """An explicit domain takes priority over a request for all roots."""
     return bool(
         names_complex_numbers(text)
-        or (_ALL_ROOTS_CUE.search(text) and not _REAL_DOMAIN_CUE.search(text))
+        or (
+            _ALL_ROOTS_CUE.search(text)
+            and not _REAL_DOMAIN_CUE.search(text)
+            and not _COMPLEX_LEFT_OUT.search(text)
+        )
     )
 
 

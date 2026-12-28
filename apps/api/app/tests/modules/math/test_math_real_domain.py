@@ -113,6 +113,7 @@ def test_a_stated_real_domain_keeps_no_non_real_root(
         # Complex roots named to leave them out (review of #3284).
         ("Find only real solutions of x^2+1=0; do not include complex solutions", True),
         ("solve x^2 + 1 = 0, no imaginary roots please", True),
+        ("Find all solutions of x^2+1=0 without complex numbers", True),
         ("if x^2 + 1 = 0 has no real solution, give the complex ones", False),
         # Look-alikes: no real domain stated.
         ("solve x^2 + 1 = 0", False),
@@ -139,6 +140,7 @@ def test_a_stated_real_domain_is_read(text: str, real: bool) -> None:
         ("Find all real x such that x^2 + 9 = 0", r"\text{no real solution}"),
         ("solve log(x)+log(x+3)=log(4)", "x = 1"),
         ("solve sqrt(x+2)=x", "x = 2"),
+        ("Find all solutions of x^2+1=0 without complex numbers", r"\text{no real solution}"),
         ("solve x^2+4=0", r"x = \pm 2 i"),
         ("solve x^3 = 8 over the reals", "x = 2"),
     ],
