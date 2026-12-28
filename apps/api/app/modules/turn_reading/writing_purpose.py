@@ -112,18 +112,17 @@ _SAYS_AFTER_RECIPIENT = re.compile(
 )
 
 
-# Words after a stop, once the draft and its recipient are named.
-_MORE_AFTER_A_STOP = re.compile(
-    r"\b(?:e-?mail|message|text|sms|dm)\b(?:[^,.;:?!]|[,.;:?!](?! ))*+[,.;:?!] [\w'-]+ [\w'-]+",
-    re.IGNORECASE,
-)
+_DRAFT_NOUN = re.compile(r"\b(?:e-?mail|message|text|sms|dm)\b", re.IGNORECASE)
+_MORE_AFTER_A_STOP = re.compile(r"[,.;:?!] \S+ \S")
 
 
 def may_say_it_after_a_stop(text: str) -> bool:
     """More follows the draft asked for: what it should say ("write an email to my internet
     provider, the wifi keeps dropping"), or who, when and how ("…, it needs to go out today").
     No word rule tells those apart (three were tried, review of #3288), so the reply's model does."""
-    return _MORE_AFTER_A_STOP.search(collapse_ws(text)) is not None
+    cleaned = collapse_ws(text)
+    draft = _DRAFT_NOUN.search(cleaned)
+    return draft is not None and _MORE_AFTER_A_STOP.search(cleaned, draft.end()) is not None
 
 
 def is_underspecified_writing_request(text: str) -> bool:
