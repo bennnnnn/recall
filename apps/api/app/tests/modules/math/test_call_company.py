@@ -96,6 +96,8 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
         ("What is 12 x 4!!", 48),
         ("What is 10!/8!", 90),
         ("Hi! What is 10!/8!", 90),
+        ("Find gcd(12, 18)", 6),
+        ("What is 2^10 mod 7", 2),
         ("Find the mean of 1 / 2, 3 / 2.", 1),
         ("How many ways can 3 people be chosen from 5!!", 10),
         ("Find the mean of the geometric series 2, 4, 6", 4),
@@ -243,6 +245,13 @@ def test_company_in_words_is_company(call: str) -> None:
         r"$(17\bmod 5)\cdot 3$",
         "Find the prime factorization of 60+1.",
         "Find the prime factorization of 60-1.",
+        r"$\operatorname{mean}(\frac{1}{2},3)$",
+        r"$\operatorname{mean}(\sqrt{9},5)$",
+        r"$\operatorname{median}(\sqrt{9},5,1)$",
+        r"$\binom{\binom{4}{2}}{2}$",
+        r"$\operatorname{mean}(2,\gcd(4,6))$",
+        r"$\operatorname{mean}(2^{2},8)$",
+        "What is (2+3)!",
         "What is the geometric mean of 4 and 9?",
         "Find the harmonic mean of 2 and 6",
         "What is the weighted average of 4 and 9?",
@@ -324,6 +333,14 @@ def test_changed_data_or_a_changed_count_is_declined(message: str) -> None:
 )
 def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
     assert _checked(message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Find the derivative of sin(2x)!", "Expand (x+2)(x+3)!", "Solve 2(x-3) = 4(x+1)!"],
+)
+def test_a_sentence_may_end_on_a_bracket_and_a_bang(message: str) -> None:
+    assert _checked(message) is not None
 
 
 @pytest.mark.parametrize(

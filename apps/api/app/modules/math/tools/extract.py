@@ -256,8 +256,11 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         return True
     if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
         return True
+    asked_in_words = _WORD.search(text) is not None
     return any(
-        _bracket_of_maths(text, closed.start()) for closed in _BRACKET_FACTORIAL.finditer(text)
+        _bracket_of_maths(text, closed.start(), said=asked_in_words and closed.end() == end)
+        for end in [len(text.rstrip())]
+        for closed in _BRACKET_FACTORIAL.finditer(text)
     )
 
 
@@ -265,16 +268,19 @@ _BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
 _LONGEST_BRACKET = 200
 
 
-def _bracket_of_maths(text: str, at: int) -> bool:
+def _bracket_of_maths(text: str, at: int, *, said: bool) -> bool:
     """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
-    "Solve x + 2 = 5 (question 3)!" is said with feeling."""
+    "Solve x + 2 = 5 (question 3)!" is said with feeling. So is "Expand (x+2)(x+3)!", where the
+    ``!`` ends what was ``said`` and the bracket holds a letter."""
     depth = 0
     for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
         depth += (text[index] == ")") - (text[index] == "(")
         if depth == 0:
             inside = text[index + 1 : at]
             words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
-            return not words and any(character.isdigit() for character in inside)
+            if words or (said and _LONE_LETTER.search(inside)):
+                return False
+            return any(character.isdigit() for character in inside)
     return False
 
 

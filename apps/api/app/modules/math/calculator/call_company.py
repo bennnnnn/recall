@@ -149,6 +149,8 @@ _LETTER_VALUE = re.compile(r"\b[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?(?=\s*(?:[,;.$)\n]|
 _FACTORIAL = re.compile(r"[ \t]*!")
 # "5 factorial": the operation is the call.
 _CALLED = re.compile(r"\d+\s+factorial|factorial|inverse|\d[^a-z]*mod", re.IGNORECASE)
+_CALL_NAME = re.compile(r"(?:\\operatorname\{\w+\}|\\?[A-Za-z]+)\s*[({]")
+_COMMAND = re.compile(r"\\[A-Za-z]|[\u221a-\u221c]|\d\s*[\^\u00d7\u00f7]")
 _SENTENCE = re.compile(r"\n|[.?!;]\s")
 _VALUE_OR_SIGN = re.compile(
     rf"\d|[+*^%|\u00d7\u00f7\u00b7\u2212\u221a-\u221c]|\\|(?<![A-Za-z])/|/(?![A-Za-z])|\)\s*!"
@@ -202,6 +204,8 @@ def call_has_company(message: str) -> bool:
     for start, end in calls:
         if _OPERATION.search(text[start:end]) and not _CALLED.match(text[start:end]):
             return True
+        if _worked_value(text[start:end]):
+            return True
         if text[end - 1] in ")}" and _FACTORIAL.match(text, end):
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         left += text[at:start] + _HOLE
@@ -224,6 +228,16 @@ def call_has_company(message: str) -> bool:
         (_VALUE_OR_SIGN if _HOLE in sentence else _SIGNED_NUMBER).search(sentence)
         for sentence in _SENTENCE.split(left)
     )
+
+
+def _worked_value(call: str) -> bool:
+    """A value of the call is a calculation of its own (``mean(\\frac{1}{2},3)``), whose digits
+    the reader would take for the data."""
+    name = _CALL_NAME.match(call)
+    if name is None:
+        return False  # "5 choose 2", "2^10 mod 7"
+    data = call[name.end() :]
+    return _COMMAND.search(data) is not None or _CALL.search(data) is not None
 
 
 def _calls(text: str) -> list[tuple[int, int]] | None:
