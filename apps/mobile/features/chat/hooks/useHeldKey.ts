@@ -5,6 +5,7 @@ import { keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
 import { selection as hapticSelection } from "@/lib/haptics";
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 import { choiceAt, choicesFrame, type ChoicesFrame } from "@/lib/math/keyboard/choices";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 type Held = { frame: ChoicesFrame; choices: readonly MathKeyboardSymbol[]; picked: number | null };
 
@@ -33,6 +34,7 @@ export function useHeldKey(keyHeight: number, onInsert: (spec: MathKeyboardSymbo
   };
 
   const close = () => setHeld(null);
+  useAndroidBack(held !== null, close); // the choices first, then the pad
   const choose = (spec: MathKeyboardSymbol) => {
     hapticSelection();
     setHeld(null);

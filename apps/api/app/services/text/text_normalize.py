@@ -20,6 +20,15 @@ _FORMAT_CHARS = frozenset("\u200b\u200c\u200d\ufeff\u2060")
 _DROP_FORMAT_CHARS = dict.fromkeys(map(ord, _FORMAT_CHARS))
 
 
+def trim_marks(text: str, marks: str = " :?.!") -> str:
+    """Without the punctuation around it, the point of ``.5+1`` being no punctuation."""
+    text = text.rstrip(marks)
+    bare = text.lstrip(marks)
+    before = text[: len(text) - len(bare)]
+    is_point = bare[:1].isdigit() and before.endswith(".") and not before.endswith("..")
+    return f".{bare}" if is_point else bare
+
+
 def collapse_ws(text: str) -> str:
     """Collapse runs of whitespace so matchers need no ``\\s+`` (avoids ReDoS).
 

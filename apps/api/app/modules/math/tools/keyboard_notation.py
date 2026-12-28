@@ -178,7 +178,7 @@ def _boxed(row: str) -> str:
 
 def keyboard_math_to_plain(text: str) -> str:
     """Each ``$…$`` span in the plain notation the extractors read."""
-    from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
+    from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy, power_times_number
     from app.services.stem.symbolic_text import pin_closing_factorial
 
     text = stacked_in_a_line(text)
@@ -188,7 +188,7 @@ def keyboard_math_to_plain(text: str) -> str:
         return text
 
     def plain(match: re.Match[str]) -> str:
-        words = _template_to_words(pin_closing_factorial(match.group(1)))
+        words = _template_to_words(pin_closing_factorial(power_times_number(match.group(1))))
         return normalize_latex_to_sympy(words).strip()
 
     return _SPAN_RE.sub(plain, text)

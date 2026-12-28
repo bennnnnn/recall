@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { View } from "react-native";
+import { BackHandler, View } from "react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
@@ -37,6 +37,18 @@ describe("a held key", () => {
     await fireEvent.press(screen.getByTestId("math-choice-cube"));
     expect(inserted).toEqual(["cube"]);
     expect(screen.queryByTestId("math-key-choices")).toBeNull();
+  });
+
+  it("closes its choices on Android Back, before the pad", async () => {
+    const listen = jest.spyOn(BackHandler, "addEventListener");
+    await render(<Pad />);
+    await hold("sq");
+    const back = listen.mock.calls.at(-1)?.[1];
+    let taken: boolean | null | undefined;
+    await act(async () => { taken = back?.(); });
+    expect(taken).toBe(true);
+    expect(screen.queryByTestId("math-key-choices")).toBeNull();
+    listen.mockRestore();
   });
 
   it("types the choice the finger slid to when it lets go", async () => {

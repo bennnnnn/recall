@@ -215,6 +215,8 @@ def test_guess_variables_skips_function_names_after_a_number(
         ("2+3!", "2+(3!)"),
         ("2+13!", "2+(13!)"),
         (r"2\times 3!", r"2\times (3!)"),
+        (r"\sum_{n=1}^{4}n!", r"\sum_{n=1}^{4}(n!)"),
+        (r"2\pi!", r"2\pi!"),
         # Left whole: the factorial reader has these, or they are not one factorial.
         ("5!", "5!"),
         ("3!+2", "3!+2"),

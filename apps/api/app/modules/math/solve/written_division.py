@@ -20,6 +20,17 @@ _APPROX_DECIMAL_PLACES = 2
 _ROUNDING_GUARD_PLACES = 1
 
 
+def _shown_places(numerator: int, denominator: int) -> int:
+    """Two, and below 0.1 as many as three figures take: 1/107 is 0.00935, not 0.01 (owner's
+    rounding rule, 2026-11-25)."""
+    if numerator * 10 >= denominator:
+        return _APPROX_DECIMAL_PLACES
+    places = _APPROX_DECIMAL_PLACES
+    while numerator * 10**places < 100 * denominator and places < MAX_DECIMAL_PLACES:
+        places += 1
+    return places
+
+
 def _plain_decimal(raw: str) -> str:
     return trim_zeros(raw) or "0"
 
@@ -175,9 +186,10 @@ def _resolve_quotient(
         answer_places = places
         resolved_mode = "decimal"
     else:
+        shown_places = _shown_places(numerator, denominator)
         working_places = max(
             existing_fraction_places,
-            _APPROX_DECIMAL_PLACES + _ROUNDING_GUARD_PLACES,
+            shown_places + _ROUNDING_GUARD_PLACES,
         )
         quotient = _fixed_decimal(
             numerator,
@@ -188,13 +200,13 @@ def _resolve_quotient(
         rounded = _fixed_decimal(
             numerator,
             denominator,
-            _APPROX_DECIMAL_PLACES,
+            shown_places,
             rounding=ROUND_HALF_UP,
         )
         common = gcd(numerator, denominator)
         exact_numerator, exact_denominator = numerator // common, denominator // common
         answer = f"\\frac{{{exact_numerator}}}{{{exact_denominator}}}\\approx {rounded}"
-        answer_places = _APPROX_DECIMAL_PLACES
+        answer_places = shown_places
         target_extra = max(0, working_places - existing_fraction_places)
         resolved_mode = "decimal"
     return _Quotient(
@@ -260,7 +272,7 @@ def _closing_explanation(result: _Quotient, divisor: int, numerator: int) -> str
     if result.repeating:
         return (
             "The decimal continues. Keep one guard digit, then round to "
-            f"{_APPROX_DECIMAL_PLACES} decimal places."
+            f"{result.answer_places} decimal places."
         )
     return f"Quotient: {result.quotient}."
 

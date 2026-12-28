@@ -406,9 +406,19 @@ def mixed_numbers_in_brackets(latex: str) -> str:
     return _MIXED_LATEX_RE.sub(bracket, _FILLED_OPERATOR.sub(r"\g<0> ", latex))
 
 
+# A power's box closed before a number; not a function's (``\\sin^{2}30``).
+_POWER_THEN_NUMBER = re.compile(r"((?:[\d)\]]|(?<![A-Za-z\\])[A-Za-z])\^\{[^{}\\]*\})\s*(?=\.?\d)")
+
+
+def power_times_number(tex: str) -> str:
+    """``3^{2}2`` is 9 times 2: once the braces go it read 3 to the 22."""
+    return _POWER_THEN_NUMBER.sub(r"\1*", tex)
+
+
 def normalize_latex_to_sympy(expr: str) -> str:
     """Expand common LaTeX so pasted/OCR homework can pass the safe-char gate."""
     s = strip_inline_math_delimiters(expr)
+    s = power_times_number(s)
     s = _rewrite_inverse_functions(s)
     # Before the division sign becomes a slash: "3/4 ÷ 9/16" divides two fractions.
     s = group_divided_fractions(s)

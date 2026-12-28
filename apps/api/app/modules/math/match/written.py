@@ -16,7 +16,7 @@ from app.modules.math.match.arithmetic import (
     times_between_numbers,
 )
 from app.services.text.text_match import word_index
-from app.services.text.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws, trim_marks
 
 _MAX = 1000
 
@@ -126,6 +126,8 @@ def _school_number(token: str) -> str | None:
         if any(len(group) != 3 or not group.isdigit() for group in groups[1:]):
             return None
         whole = "".join(groups)
+    elif dot and not whole:
+        whole = "0"  # .5
     elif not whole.isdigit():
         return None
     return whole + (f".{fraction}" if dot else "")
@@ -213,7 +215,7 @@ def written_addition_request(text: str) -> list[str] | None:
         return None
     from app.modules.math.response_intent import strip_math_response_wrappers
 
-    value = collapse_ws(strip_math_response_wrappers(text)).strip(" :?.!").lower()
+    value = trim_marks(collapse_ws(strip_math_response_wrappers(text))).lower()
     for filler in ("for ", "of ", "me "):
         if value.startswith(filler):
             value = value[len(filler) :].lstrip()
@@ -262,7 +264,7 @@ def written_arithmetic_request(text: str) -> tuple[str, str, str, str] | None:
         return None
     from app.modules.math.response_intent import strip_math_response_wrappers
 
-    value = collapse_ws(strip_math_response_wrappers(text)).strip(" :?.!").lower()
+    value = trim_marks(collapse_ws(strip_math_response_wrappers(text))).lower()
     for filler in ("for ", "of ", "me "):
         if value.startswith(filler):
             value = value[len(filler) :].lstrip()
@@ -281,7 +283,7 @@ def written_arithmetic_request(text: str) -> tuple[str, str, str, str] | None:
         value = value[5:].lstrip()
         had_cue = True
     for phrase, _mode in _DIVISION_MODE_PHRASES:
-        value = collapse_ws(value.replace(phrase, " ")).strip(" :?.!")
+        value = trim_marks(collapse_ws(value.replace(phrase, " ")))
     value = times_between_numbers(value)
     had_long_division_cue = "long division" in value
     for phrase in (
@@ -292,7 +294,7 @@ def written_arithmetic_request(text: str) -> tuple[str, str, str, str] | None:
         "use long division",
         "with long division",
     ):
-        value = collapse_ws(value.replace(phrase, " ")).strip(" :?.!")
+        value = trim_marks(collapse_ws(value.replace(phrase, " ")))
     found: tuple[str, str] | None = None
     for alias, operator in _WRITTEN_OPERATOR_ALIASES:
         index = value.find(alias)

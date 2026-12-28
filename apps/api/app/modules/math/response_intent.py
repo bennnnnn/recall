@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.services.stem.question_form import asks_for_hint
+from app.services.text.text_normalize import trim_marks
 
 _MAX_REQUEST = 1000
 _WORD = re.compile(r"[a-z0-9']+")
@@ -437,4 +438,4 @@ def strip_math_response_wrappers(text: str) -> str:
     # Do not strip ``-`` or ``!``: they may be unary minus and factorial.
     # Direct-reply completeness checks decide whether a trailing exclamation
     # mark was punctuation; extraction must never silently change the math.
-    return result.strip(" :;,.?")
+    return trim_marks(result, " :;,.?")

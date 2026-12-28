@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 
 from app.core.readings import reading
 from app.modules.math.function_calls import functions_dropped
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import MATH_FUNCTION_NAMES, variable_letters
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
@@ -44,6 +44,7 @@ from app.modules.math.tools.keyboard_notation import (
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
+from app.services.solving import SolveServiceError
 from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (
@@ -169,11 +170,6 @@ _CUT_FROM_A_CALL = re.compile(
     r"(?:[_^]|\b(?:log|ln|lg|sin|cos|tan|sec|csc|cot|sqrt|exp))\s*$", re.IGNORECASE
 )
 
-_FUNCTION_NAMES = re.compile(
-    r"\b(?:sqrt|cbrt|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|log|ln|exp|abs|pi)\b",
-    re.IGNORECASE,
-)
-
 
 def _numeric_statement(text: str, intent: MathIntent) -> bool:
     """``15% of 80 = 12?`` or ``sqrt(16) = 4?`` is a claim to check, not an equation.
@@ -184,8 +180,8 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     """
     if intent.kind not in {"equation", "inequality"} or intent.system_equations:
         return False
-    sides = _FUNCTION_NAMES.sub(" ", f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}")
-    if re.search(r"[A-Za-df-z]", sides):  # e is Euler's number, never the unknown
+    sides = f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}"
+    if variable_letters(sides) - {"e"}:  # Euler's number, never the unknown
         return False
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
@@ -267,6 +263,25 @@ def _bracket_of_maths(text: str, at: int) -> bool:
     return False
 
 
+def _more_than_the_remainder(text: str, intent: MathIntent) -> bool:
+    """``$5(1\\bmod 3)$`` was answered 1: a formula that comes to another number than its mod."""
+    if intent.numtheory_op != "mod" or intent.numtheory_a is None or not intent.numtheory_b:
+        return False
+    from app.modules.math.calculator.reader import read_expression
+
+    power = intent.numtheory_exponent
+    remainder = pow(intent.numtheory_a, 1 if power is None else power, abs(intent.numtheory_b))
+    for formula in _WRITTEN_MATHS.findall(text):
+        if r"\bmod" not in formula:
+            continue
+        try:
+            value = read_expression(formula).value
+        except SolveServiceError:
+            return False
+        return bool(value.is_number and value != remainder)
+    return False
+
+
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
     ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value. The same of a
@@ -274,7 +289,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     if intent.kind in ("combinatorics", "number_theory", "statistics"):
         from app.modules.math.calculator.call_company import call_has_company
 
-        return call_has_company(text)
+        return call_has_company(text) or _more_than_the_remainder(text, intent)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company

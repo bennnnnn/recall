@@ -313,3 +313,29 @@ def test_a_factorial_of_a_value_is_never_dropped(message: str) -> None:
 )
 def test_what_counts_as_company(message: str, company: bool) -> None:
     assert call_has_company(message) is company
+
+
+@pytest.mark.parametrize(
+    ("message", "value"),
+    [
+        (r"$5(1\bmod 3)$", None),
+        (r"$-(48\bmod 9)$", None),
+        (r"Find $(41\bmod 6)^{5}$", None),
+        (r"$41\bmod 6$", "5"),
+        ("$.5+1$", "1.5"),
+        ("What is .5+1?", "1.5"),
+        ("$3^{2}2$", "18"),
+        ("$2^{x}3=12$", "x = 2"),
+        ("$1/107$", r"\frac{1}{107}\approx 0.00935"),
+        ("$2/54$", r"\frac{1}{27}\approx 0.0370"),
+        (r"$3<9\pi $", None),
+        (r"$5<\sinh(6)$", None),
+        (r"$\sum_{n=1}^{4}n!$", "33"),
+        (r"$\lim_{x\to 3}x!$", "6"),
+        (r"$2^{10}\bmod 7$", "2"),
+        (r"$\log(17.91)$", "1.25309558585"),
+        (r"$12\div 1-e/1.68$", "10.3819751021"),
+    ],
+)
+def test_a_formula_is_answered_whole(message: str, value: str | None) -> None:
+    assert _checked(message) == value

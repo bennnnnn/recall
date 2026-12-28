@@ -20,15 +20,16 @@ _MAX_SUBJECT_TEXT = 20_000
 _MATH_SPAN = re.compile(r"\$([^$]+)\$")
 # A factorial closing a span (``2+3!``), and what comes before it.
 # The whole number must start after a sign or a command: ``2+13!``, not ``2+1(3!)``; and
-# not after a point (``2.5!`` is no factorial).
-_CLOSING_FACTORIAL = re.compile(r"^(.*[^\s\d.])(\s*)(\d+)!\s*$", re.DOTALL)
+# not after a point (``2.5!`` is no factorial). Or one letter by itself, the n of ``∑ n!``.
+_CLOSING_FACTORIAL = re.compile(r"^(.*[^\s\d.])(\s*)(\d+|(?<![A-Za-z\\])[A-Za-z])!\s*$", re.DOTALL)
 
 
 def pin_closing_factorial(tex: str) -> str:
     """``2+3!`` → ``2+(3!)``: the math keyboard's n! key, never an exclamation mark.
 
     A closing ``!`` reads as punctuation in prose ("what is 2+3!"), and the readers drop
-    it once the ``$`` are gone, so ``$2+3!$`` was verified as 5. Inside a span it was
+    it once the ``$`` are gone, so ``$2+3!$`` was verified as 5
+    and the sum of n! from 1 to 4 as 10. Inside a span it was
     typed with the n! key; bracketed, no reader takes it for punctuation. A span that is
     only ``5!`` stays as it is: the factorial reader has it whole.
     """
@@ -80,7 +81,8 @@ def fold_superscripts(text: str) -> str:
 
 
 def fold_braced_powers(text: str) -> str:
-    """The keypad's braced whole-number powers in caret notation: ``x^{2}`` → ``x^2``."""
+    """The keypad's braced whole-number powers in caret notation: ``x^{2}`` → ``x^2``. Before a
+    number the braces stay: ``3^{2}2`` is 9 times 2, not 3 to the 22."""
     if "^{" not in text:
         return text
     out: list[str] = []
@@ -91,7 +93,8 @@ def fold_braced_powers(text: str) -> str:
             close = text.find("}", index + 2)
             if close != -1:
                 inner = text[index + 2 : close]
-                if inner.isdigit() and (not out or out[-1] != "}"):
+                before_number = text[close + 1 : close + 2].isdigit()
+                if inner.isdigit() and not before_number and (not out or out[-1] != "}"):
                     out.append("^" + inner)
                     index = close + 1
                     continue

@@ -13,6 +13,7 @@ from sympy import (
     Abs,
     Add,
     Eq,
+    Float,
     I,
     Pow,
     Rational,
@@ -81,6 +82,9 @@ def evaluate_arithmetic(expr: str) -> str:
     value = simplify(read_written(written))
     if complex_without_cause(written, value):
         raise SolveServiceError("could not verify: an odd root kept no real value")
+    if value.is_real and not value.is_Float and value.atoms(Float):
+        # "log(17.91)" is 1.2531, not 2.88536 over ln 10.
+        value = value.evalf(12)
     return _defined_value_latex(value)
 
 
