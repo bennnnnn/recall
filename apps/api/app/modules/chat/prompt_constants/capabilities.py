@@ -21,6 +21,13 @@ IMAGE_SEARCH_OFF_HINT = (
     "image links."
 )
 
+# Asked in Spanish, Portuguese or Turkish whether it makes images, it said "no, I only work with
+# text" in 12 of 12 (2026-12-28): the words that add the longer hint above are English.
+PICTURES_HINT = (
+    "Pictures: the app paints one from a description, shows real photos, and reads a photo or "
+    "file they send. Asked whether you can, say yes and ask what they would like to see."
+)
+
 # Chat changes no setting, the theme included (owner, 2026-12-28): the one rule for all of them,
 # said in the everyday prompt and the full one.
 SETTINGS_IN_APP_HINT = (

@@ -74,6 +74,7 @@ from app.modules.chat.prompt_constants import (
     MATH_FENCE_SAFETY_HINT,
     NO_SELF_TALK_RULE,
     PERSONAL_DISCLOSURE_HINT,
+    PICTURES_HINT,
     PROFILE_FACT_HINT,
     SETTINGS_IN_APP_HINT,
     SHORT_RESPONSE_FORMAT_HINT,
@@ -422,7 +423,12 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
     # model, which sees the conversation, decides; no word list or length gate.
     PromptSection(
         _always,
-        lambda _t: [UNCLEAR_MESSAGE_HINT, SETTINGS_IN_APP_HINT, TODO_IN_APP_HINT],
+        lambda _t: [
+            UNCLEAR_MESSAGE_HINT,
+            SETTINGS_IN_APP_HINT,
+            PICTURES_HINT,
+            TODO_IN_APP_HINT,
+        ],
         name="unclear_message",
     ),
     PromptSection(
