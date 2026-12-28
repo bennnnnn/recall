@@ -378,7 +378,7 @@ def test_a_long_paste_beside_a_file_never_exposes_a_path() -> None:
         ("Translate Hindi greeting", "Translate नमस्ते into English"),
         ("Solve 2x = 8", "Solve 2x = 8"),
         ("v = 10 m/s", "v = 10 m/s"),
-        ("x = 2", "Graph x=2."),
+        ("Graph of x = 2", "Graph x=2."),
         ("42 kg", "Convert 42 kg to pounds"),
         ("42 kg", "Convert 42kg to pounds"),
         ("42kg", "Convert 42 kg to pounds"),
@@ -511,7 +511,7 @@ def test_a_note_in_brackets_is_no_name(note: str, words: str) -> None:
     [
         ("[OH-] in Mg(OH)2", "find [OH-] in a saturated solution of Mg(OH)2"),
         ("[OH-]", "what is [OH-]?"),
-        ("(x+1)(x-2)", "expand (x+1)(x-2)"),
+        ("Expanding (x+1)(x-2)", "expand (x+1)(x-2)"),
         ("(f∘g)(5)", "Find (f∘g)(5)"),
     ],
 )

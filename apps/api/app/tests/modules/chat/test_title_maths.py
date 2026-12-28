@@ -1,0 +1,85 @@
+"""A chat that is only maths is named by what is asked, never by a copy of the maths."""
+
+import pytest
+
+from app.core.config import Settings
+from app.core.validation import LOCALE_NAMES
+from app.modules.attachments.markers import image_marker
+from app.modules.chat import title_maths, titles
+
+PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
+
+
+@pytest.mark.parametrize(
+    ("message", "title"),
+    [
+        ("3x=3", "Solving 3x = 3"),
+        ("$3x^{2}-2x=8$", "Solving 3x² - 2x = 8"),
+        ("x²-4>0", "Solving x² - 4 > 0"),
+        ("y=2x+1", "Equation y = 2x + 1"),
+        ("y+y", "Simplifying y + y"),
+        ("2+2=4", "Checking 2 + 2 = 4"),
+        ("3+4=", "Calculating 3 + 4"),
+        ("5!", "Calculating 5!"),
+        ("sin(30)", "Calculating sin(30)"),
+        ("2x+3y=7, x-y=1", "System of equations"),
+        ("$\\begin{cases}{x+y=2}\\\\{x+t=3}\\end{cases}$", "System of equations"),
+        ("$\\frac{d}{dx}x^{3}$", "Finding a derivative"),
+        ("$\\int_{0}^{2}x\\,dx$", "Finding an integral"),
+        ("$\\lim_{x\\to 0}x+2$", "Finding a limit"),
+        ("$\\sum_{n=1}^{3}n$", "Maths calculation"),
+        ("$\\sqrt{x+1}=3$", "Solving an equation"),
+    ],
+)
+async def test_a_copied_or_missing_title_becomes_what_is_asked(message: str, title: str) -> None:
+    words = titles._own_words(message)
+    assert titles.fallback_title(message) == titles.ChatTitle(title)
+    copied = titles.finalize_generated_title(words, message)
+    assert copied is None or copied.text == title
+    mocked = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    named = await titles.generate_title(mocked, message, "A reply.")
+    assert named is not None and named.text == title
+
+
+def test_a_title_that_says_what_is_asked_is_kept() -> None:
+    kept = titles.finalize_generated_title("Derivative of x³", "$\\frac{d}{dx}x^{3}$")
+    assert kept == titles.ChatTitle("Derivative of x³")
+
+
+@pytest.mark.parametrize(
+    ("message", "title"),
+    [
+        (PHOTO, "Solving x² + x + 2 = 0"),
+        # A short line has a verb of its own; it is a name, so it replaces a placeholder.
+        ("graph x² + x + 2 = 0", "Graph x² + x + 2 = 0"),
+    ],
+)
+def test_maths_alone_names_no_photo_and_no_worded_ask(message: str, title: str) -> None:
+    named = titles.finalize_generated_title("x² + x + 2 = 0", message)
+    assert named == titles.ChatTitle(title)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("", "C++", "A+", "F-16", "24/7", "H2O", "CO2 + H2O", "2H2 + O2 = 2H2O", "covid-19"),
+        *("v = 10 m/s", "15% of 80", "Solve 3x=3", "who won 3-1?", "ok = good", "dx", "hi"),
+        "3x=3 እባክህ",
+    ],
+)
+def test_names_words_and_formulas_are_not_only_maths(text: str) -> None:
+    assert not title_maths.only_maths(text)
+
+
+@pytest.mark.parametrize("locale", list(LOCALE_NAMES))
+def test_every_app_language_has_every_name(locale: str) -> None:
+    names = title_maths._NAMES[locale]
+    assert names.keys() == title_maths._NAMES["en"].keys()
+    assert all(("{}" in name) == ("{}" in title_maths._NAMES["en"][k]) for k, name in names.items())
+    assert "3x = 3" in titles.fallback_title("3x=3", locale).text
+
+
+def test_keypad_maths_is_named_in_the_app_s_language() -> None:
+    """The model read "\\frac" as a word, and an English chat was named "Derivada de x³"."""
+    last = titles.title_messages("$\\frac{d}{dx}x^{3}$", "$3x^2$", locale="en")[-1]["content"]
+    assert "English" in last

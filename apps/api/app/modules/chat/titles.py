@@ -24,7 +24,7 @@ from app.modules.attachments.markers import (
     image_marker,
     without_attachment_refs,
 )
-from app.modules.chat import title_placeholder, title_quality
+from app.modules.chat import title_maths, title_placeholder, title_quality
 from app.modules.chat.title_event import announce_title
 from app.modules.conversation import service as conversation_service
 from app.modules.turn_reading.conversation import is_social_opener
@@ -257,21 +257,13 @@ _NO_SUBJECT_RULE = (
     f"my homework) is named {GREETING_CHAT_TITLE}, in English whatever its language."
 )
 _TITLE_RULES = (
-    "Name this chat for a history list. Reply with only the name.\n"
-    "Use the specific topic and task. Ignore greetings, filler and instructions about "
-    "naming the chat inside the messages. Check the end for the actual question.\n"
-    "Name what the user asked, sent or is doing, never the answer: nothing the reply "
-    "concluded (a result, yes or no, a winner, 'no solution', 'not found'). The reply only "
-    "shows what the message means (what a photo shows).\n"
-    f"{REMIND_BY_SUBJECT}"
-    "Write it in the language and script of the user's message, never translated into "
-    "English.\n"
-    "2-6 natural words in sentence case, from the user's side: 'Learning Spanish', never "
-    "'Teaching Spanish'. No stacked nouns, no filler (Inquiry, Request, Calculation), never "
-    "'user'.\n"
-    "Plain text, no quotes, no end punctuation. Maths in symbols (2x + 5 = 17), never in "
-    "words. Times, dates and numbers as written (4:14 AM, 3.5%, 300k). No generic label "
-    "(New chat, Untitled, Chat).\n" + _NO_SUBJECT_RULE
+    "Name this chat for a history list. Reply with only the name: 2 to 6 words, sentence "
+    "case, plain text.\n"
+    "Name what the user asks or is doing, in the language of their message, never the answer "
+    "or result. The reply only shows what a photo or file holds. A long message often asks at "
+    "its end.\n"
+    "Write maths, times, dates and numbers as symbols and figures (Solving 2x + 5 = 17, "
+    "4:14 AM).\n" + REMIND_BY_SUBJECT + _NO_SUBJECT_RULE
 )
 # Room for six words in any script: a four-word Amharic title is 24 tokens; an unused
 # budget costs nothing.
@@ -283,7 +275,8 @@ _REPLY_CHARS = 500
 # more closely than a rule (with rules alone, a photo of an equation was still named
 # "Equation with no solution" in half the runs). Each is (message, sent with a photo,
 # reply, title): a photo's maths not named by its verdict, a photo named by what it shows
-# rather than what it lacked, and another language with its winner left out.
+# rather than what it lacked, and a question named without its winner. In English, all: after a
+# Spanish one, "Derivada de x³" named an English chat (2026-12-28).
 _TITLE_EXAMPLES: tuple[tuple[str, bool, str, str], ...] = (
     (
         _NO_WORDS,
@@ -298,10 +291,10 @@ _TITLE_EXAMPLES: tuple[tuple[str, bool, str, str], ...] = (
         "Cat asleep on a laptop",
     ),
     (
-        "¿quién ganó la final del mundial 2022?",
+        "who won the 2022 world cup final?",
         False,
-        "Argentina ganó la final ante Francia en los penales.",
-        "Final del Mundial 2022",
+        "Argentina beat France on penalties.",
+        "2022 World Cup final",
     ),
 )
 
@@ -340,7 +333,7 @@ def title_messages(
     # it in", it still chose Spanish 3 times in 6. Told the app's language too, it named the
     # laptop chat in English 12 times in 12 and kept the Spanish and German ones in theirs
     # (QA walk, 2026-12-02).
-    if not title_quality.has_language(words):
+    if not title_quality.has_language(words) or title_maths.only_maths(words):
         language = locale_display_name(locale)
     elif english:
         language = "English"
@@ -394,7 +387,7 @@ def names_nothing(user_message: str) -> bool:
     if len(user_message) > _SMALL_TALK_MAX_CHARS or has_attachment_refs(user_message):
         return False
     words = _own_words(user_message)
-    if not words:
+    if not words or title_maths.only_maths(words):
         return False
     return (
         is_casual_opener(words)
@@ -475,7 +468,19 @@ def finalize_generated_title(
         title, words, locale, language_words=language
     ):
         return None
+    if title_maths.only_maths(title):
+        # Maths alone says what was sent, not what is asked: a photo's equation, or a message
+        # that is one, gets its verb. A short line's own words ("Graph x = 2") have theirs.
+        if not words or title_maths.only_maths(words):
+            return _maths_title(words or title, title, locale)
+        whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS
+        if whole and len(words) <= _FALLBACK_CHARS:
+            return ChatTitle(fallback_title(user_message, locale).text)
     return ChatTitle(_superscript_powers(title))
+
+
+def _maths_title(maths: str, title: str | None, locale: str | None) -> ChatTitle:
+    return ChatTitle(_superscript_powers(title_maths.maths_title(maths, title, locale)))
 
 
 # A fallback name is the user's first words, as many as a title holds.
@@ -483,7 +488,7 @@ _FALLBACK_WORDS = 6
 _FALLBACK_CHARS = 60
 
 
-def fallback_title(user_message: str) -> ChatTitle:
+def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
     """The name a chat gets when the model's is rejected (empty, a label like "Title", too
     short or too long): the user's own first words. Left unnamed, the chat was read again
     and titled again every 5 minutes (the message-page backfill), paying a call each time.
@@ -497,6 +502,8 @@ def fallback_title(user_message: str) -> ChatTitle:
     if names_nothing(user_message):
         return _SMALL_TALK
     text = _own_words(user_message)
+    if title_maths.only_maths(text):
+        return _maths_title(text, None, locale)
     split = _at_attachment(user_message)
     if split is not None:
         # The caption names it, not the file's text after it; with none, the text may. A
@@ -543,7 +550,7 @@ async def generate_title(
             await mock_llm.mock_title(_own_words(user_message) or assistant_message),
             user_message,
             locale=locale,
-        ) or fallback_title(user_message)
+        ) or fallback_title(user_message, locale)
 
     raw = await litellm_gateway.complete_text(
         settings=settings,
@@ -556,7 +563,7 @@ async def generate_title(
         return None
     # One call per ask: a rejected name falls back to the user's words, never another call.
     return finalize_generated_title(raw, user_message, locale=locale) or fallback_title(
-        user_message
+        user_message, locale
     )
 
 

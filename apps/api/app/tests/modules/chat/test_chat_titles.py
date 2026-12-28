@@ -137,7 +137,7 @@ def test_a_title_about_titles_is_kept(raw: str):
     [
         ("explain rust ownership to me like i'm five please", "Explain rust ownership to me like"),
         ("iPhone 17 battery life", "iPhone 17 battery life"),
-        ("3x+4=4", "3x+4=4"),
+        ("3x+4=4", "Solving 3x + 4 = 4"),
         ("Sí.", GREETING_CHAT_TITLE),
         ("ok", GREETING_CHAT_TITLE),
         (_PHOTO, "Photo"),
@@ -498,7 +498,7 @@ def test_a_remind_or_remember_request_is_named_by_its_subject():
         (
             f"{SCANNER_CAMERA_PROMPTS['math']}\n\n{SCAN_CONFIRMED_PREFIX} 2x+7=15",
             "x = 4",
-            "2x+7=15",
+            "Solving 2x + 7 = 15",
         ),
         ("plan my week please", "Here's a plan.", "plan my week please"),
     ],

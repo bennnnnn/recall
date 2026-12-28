@@ -1,0 +1,169 @@
+# ruff: noqa: RUF001 - maths signs and accented words are the content
+"""The name of a chat that is only maths, written by the server.
+
+A message with no words ("3x=3") gave the title model nothing to say, so it sent the maths
+back as the title, or its LaTeX (owner, 2026-12-28). A title that is only maths says what is
+sent, never what is asked: here it gets the verb, in the app's language. Read by structure
+alone; no word of the user's is looked for.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.core.validation import normalize_locale_code
+from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS
+
+_FUNCTIONS = MATHS_FUNCTION_WORDS | {"lim", "mean", "median", "mod", "max", "min", "pi"}
+_COMMAND = re.compile(r"\\[A-Za-z]+")
+_LETTERS = re.compile(r"[^\W\d_]+")
+_DIFFERENTIAL = re.compile(r"d[a-z]")
+_RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
+# An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
+# or "24/7" is as likely a name.
+_OPERATOR = re.compile(
+    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]"
+)
+_PAIR = re.compile(r"\d+/\d+")
+# One value with its unit ("v = 10 m/s"): a fact, with nothing asked of it.
+_QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]+/)[\w/^²³]*")
+# The bounds of a sum or a limit, whose "=" is no equation.
+_BOUNDS = re.compile(r"[_^]\{[^{}]*\}")
+_BINARY = re.compile(r"(?<=[\w)²³!])\s*([+×÷*−-])\s*(?=[\w(√])")
+_CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
+# A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
+_CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
+_SYSTEM = re.compile(r"\\begin\{cases\}|[=<>≤≥][^,;\n]*[,;\n][^,;\n]*[=<>≤≥]")
+_DERIVATIVE = re.compile(r"\\frac\{(?:d|\\partial)|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]")
+_INTEGRAL = re.compile(r"\\i*o?int(?![A-Za-z])|∫")
+_LIMIT = re.compile(r"\\?\blim(?![A-Za-z])")
+_LATEX = re.compile(r"[\\{}$]")
+# What a drawer row holds beside its verb.
+_SHOWN_CHARS = 40
+
+_NAMES: dict[str, dict[str, str]] = {
+    "en": {
+        "solve": "Solving {}", "check": "Checking {}", "simplify": "Simplifying {}",
+        "work_out": "Calculating {}", "relate": "Equation {}", "equation": "Solving an equation",
+        "system": "System of equations", "derivative": "Finding a derivative",
+        "integral": "Finding an integral", "limit": "Finding a limit",
+        "calculation": "Maths calculation",
+    },
+    "es": {
+        "solve": "Resolver {}", "check": "Comprobar {}", "simplify": "Simplificar {}",
+        "work_out": "Calcular {}", "relate": "Ecuación {}", "equation": "Resolver una ecuación",
+        "system": "Sistema de ecuaciones", "derivative": "Calcular una derivada",
+        "integral": "Calcular una integral", "limit": "Calcular un límite",
+        "calculation": "Cálculo matemático",
+    },
+    "fr": {
+        "solve": "Résoudre {}", "check": "Vérifier {}", "simplify": "Simplifier {}",
+        "work_out": "Calculer {}", "relate": "Équation {}", "equation": "Résoudre une équation",
+        "system": "Système d'équations", "derivative": "Calculer une dérivée",
+        "integral": "Calculer une intégrale", "limit": "Calculer une limite",
+        "calculation": "Calcul mathématique",
+    },
+    "pt": {
+        "solve": "Resolver {}", "check": "Verificar {}", "simplify": "Simplificar {}",
+        "work_out": "Calcular {}", "relate": "Equação {}", "equation": "Resolver uma equação",
+        "system": "Sistema de equações", "derivative": "Calcular uma derivada",
+        "integral": "Calcular uma integral", "limit": "Calcular um limite",
+        "calculation": "Cálculo matemático",
+    },
+    "ru": {
+        "solve": "Решение {}", "check": "Проверка {}", "simplify": "Упрощение {}",
+        "work_out": "Вычисление {}", "relate": "Уравнение {}", "equation": "Решение уравнения",
+        "system": "Система уравнений", "derivative": "Нахождение производной",
+        "integral": "Вычисление интеграла", "limit": "Вычисление предела",
+        "calculation": "Математический расчёт",
+    },
+    "tr": {
+        "solve": "{} çözümü", "check": "{} kontrolü", "simplify": "{} sadeleştirme",
+        "work_out": "{} hesabı", "relate": "{} denklemi", "equation": "Denklem çözme",
+        "system": "Denklem sistemi", "derivative": "Türev bulma",
+        "integral": "İntegral hesaplama", "limit": "Limit hesaplama",
+        "calculation": "Matematik hesabı",
+    },
+    "am": {
+        "solve": "{} መፍታት", "check": "{} ማረጋገጥ", "simplify": "{} ማቃለል",
+        "work_out": "{} ማስላት", "relate": "እኩልታ {}", "equation": "እኩልታ መፍታት",
+        "system": "የእኩልታዎች ሥርዓት", "derivative": "ዴሪቬቲቭ ማግኘት",
+        "integral": "ኢንቴግራል ማስላት", "limit": "ሊሚት ማስላት",
+        "calculation": "የሂሳብ ስሌት",
+    },
+    "hi": {
+        "solve": "{} हल करना", "check": "{} की जाँच", "simplify": "{} सरल करना",
+        "work_out": "{} की गणना", "relate": "समीकरण {}", "equation": "समीकरण हल करना",
+        "system": "समीकरण निकाय", "derivative": "अवकलज निकालना",
+        "integral": "समाकल निकालना", "limit": "सीमा निकालना",
+        "calculation": "गणित की गणना",
+    },
+}  # fmt: skip
+
+
+def _is_word(token: str) -> bool:
+    """A word of prose, not a letter, a product of letters ("ma" in "F=ma") or a function."""
+    runs = _LETTERS.findall(token)
+    prose = [run for run in runs if run.casefold() not in _FUNCTIONS]
+    if any(len(run) > 2 for run in prose):
+        return True
+    alone = token.strip(".,;:?!()[]")
+    return alone.isalpha() and len(alone) > 1 and alone in prose and not _DIFFERENTIAL.match(alone)
+
+
+def only_maths(text: str) -> bool:
+    """``text`` is a sum, an equation or a formula, with no word beside it."""
+    text = text.strip()
+    if not text or _CHEMISTRY.search(text) or _PAIR.fullmatch(text) or _QUANTITY.fullmatch(text):
+        return False
+    plain = re.sub(r"\\(?:begin|end|operatorname|text|mathrm)\{([^{}]*)\}", _named, text)
+    if any(_is_word(token) for token in _COMMAND.sub(" ", plain).split()):
+        return False
+    called = any(name.casefold() in _FUNCTIONS for name in _CALL.findall(plain))
+    return bool(called or "\\" in text or _RELATION.search(text) or _OPERATOR.search(text))
+
+
+def _named(command: re.Match[str]) -> str:
+    """A layout's name is dropped, a function's kept; "\\text{cats}" is a word."""
+    return " " if command.group(1) in {"cases", "aligned", "matrix"} else f" {command.group(1)} "
+
+
+def _unknowns(text: str) -> set[str]:
+    runs = _LETTERS.findall(_COMMAND.sub(" ", text))
+    letters = {c for run in runs if run.casefold() not in _FUNCTIONS for c in run if c.isalpha()}
+    return letters - {"e", "π"}
+
+
+def _kind(maths: str) -> tuple[str, str]:
+    """The verb the maths goes in, and the name for maths too long or drawn to write out."""
+    if _SYSTEM.search(maths):
+        return "system", "system"
+    for sign, kind in ((_LIMIT, "limit"), (_INTEGRAL, "integral"), (_DERIVATIVE, "derivative")):
+        if sign.search(maths):
+            return kind, kind
+    maths = _BOUNDS.sub("", maths)
+    unknowns = len(_unknowns(maths))
+    if _RELATION.search(maths.rstrip("= $?")):
+        if not unknowns:
+            return "check", "calculation"
+        return ("solve" if unknowns == 1 else "relate"), "equation"
+    return ("simplify" if unknowns else "work_out"), "calculation"
+
+
+def _written(maths: str) -> str | None:
+    """The maths as a title shows it, or None for LaTeX and for more than a row holds."""
+    text = _BINARY.sub(r" \1 ", maths.strip().strip("$").rstrip("= ?"))
+    if _LATEX.search(text) or len(text) > _SHOWN_CHARS:
+        return None
+    return re.sub(r"\s*([=≤≥≠]|[<>]=?)\s*", r" \1 ", text).strip()
+
+
+def maths_title(message: str, model_title: str | None, locale: str | None) -> str:
+    """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
+    keypad LaTeX as characters."""
+    names = _NAMES[normalize_locale_code(locale)]
+    verb, bare = _kind(message)
+    shown = _written(message) or (
+        _written(model_title) if model_title and only_maths(model_title) else None
+    )
+    return names[verb].format(shown) if shown and "{}" in names[verb] else names[bare]
