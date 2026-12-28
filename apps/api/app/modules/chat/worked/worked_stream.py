@@ -141,7 +141,7 @@ class WorkedFilter:
                 self._in_code = marker
             self._done += line + end
             return
-        if marker is not None and marker.closes(self._fence):
+        if self._fence is not None and marker is not None and marker.closes(self._fence):
             self._close()
             return
         language = read_language(line)
