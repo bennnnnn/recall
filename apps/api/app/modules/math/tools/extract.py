@@ -226,9 +226,55 @@ def _bare_formula(text: str) -> list[str]:
     return [] if prose else [formula]
 
 
+# ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
+_VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
+
+
+_SAID_FACTORIAL = re.compile(r"\d\s+factorial\b|\bfactorial\s+of\s+\d", re.IGNORECASE)
+
+
+def _factorial_dropped(text: str, intent: MathIntent) -> bool:
+    """A formula's ``!`` on a whole value, left out of the reading: ``$(2^{3})!$`` was 8."""
+    if "!" in f"{intent.expr or ''}{intent.lhs or ''}{intent.rhs or ''}":
+        return False
+    if intent.kind != "combinatorics" and _SAID_FACTORIAL.search(text):
+        return True  # "50% of 5 factorial" was 2.5
+    if intent.kind == "combinatorics":
+        from app.modules.math.calculator.call_company import without_quoted_formula
+
+        text = without_quoted_formula(text)
+    if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
+        return True
+    return any(
+        _bracket_of_maths(text, closed.start()) for closed in _BRACKET_FACTORIAL.finditer(text)
+    )
+
+
+_BRACKET_FACTORIAL = re.compile(r"\)[ \t]*!")
+_LONGEST_BRACKET = 200
+
+
+def _bracket_of_maths(text: str, at: int) -> bool:
+    """The bracket closed at ``at`` holds a sum, not words: ``(sin(90°)+2)!`` was 3, and
+    "Solve x + 2 = 5 (question 3)!" is said with feeling."""
+    depth = 0
+    for index in range(at, max(-1, at - _LONGEST_BRACKET), -1):
+        depth += (text[index] == ")") - (text[index] == "(")
+        if depth == 0:
+            inside = text[index + 1 : at]
+            words = {word.lower() for word in _WORD.findall(inside)} - MATH_FUNCTION_NAMES - {"pi"}
+            return not words and any(character.isdigit() for character in inside)
+    return False
+
+
 def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     """``intent`` is one integral, sum, limit or derivative of a formula with more beside it:
-    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value. The same of a
+    counting or list call: ``$mean(1,3)+5$`` was answered 3."""
+    if intent.kind in ("combinatorics", "number_theory", "statistics"):
+        from app.modules.math.calculator.call_company import call_has_company
+
+        return call_has_company(text)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company
@@ -260,7 +306,7 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
-    if _more_than_the_operator(text, intent):
+    if _factorial_dropped(text, intent) or _more_than_the_operator(text, intent):
         return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
