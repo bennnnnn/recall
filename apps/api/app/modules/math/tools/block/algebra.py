@@ -136,9 +136,12 @@ _REAL_DOMAIN_CUE = re.compile(
 def wants_real_roots(text: str) -> bool:
     """``x^2 + 1 = 0 over the reals`` has no solution; ``solve x^2 + 1 = 0`` is ±i.
 
-    A question that also asks for complex roots keeps them.
+    A question that also asks for complex roots keeps them; one that names them to leave
+    them out has only the real ones.
     """
-    return _REAL_DOMAIN_CUE.search(text) is not None and not _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+    if _COMPLEX_LEFT_OUT.search(text):
+        return True
+    return _REAL_DOMAIN_CUE.search(text) is not None and not names_complex_numbers(text)
 
 
 def _written_given(
