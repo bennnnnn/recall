@@ -44,14 +44,13 @@ def test_a_system_not_read_row_for_row_is_not_answered(rows):
     assert is_declined(extract_math_intent("solve " + _stacked(*rows)))
 
 
-def test_a_solution_the_equations_have_no_value_at_is_refused():
+@pytest.mark.parametrize("cancelled", ["x/x+y", "(x-y)/(x-y)+y"])
+def test_a_solution_the_equations_have_no_value_at_is_refused(cancelled):
     whole = SystemOfEquationsInput(equations=[("x/2+y", "4"), ("1/x", "1/2")], variables=["x", "y"])
     assert solve_system(whole).solutions == [{"x": "2", "y": "3"}]
-    cancelled = SystemOfEquationsInput(
-        equations=[("x/x+y", "1"), ("x-y", "0")], variables=["x", "y"]
-    )
+    pairs = [(cancelled, "1"), ("x-y", "0")]
     with pytest.raises(SolveServiceError):
-        solve_system(cancelled)
+        solve_system(SystemOfEquationsInput(equations=pairs, variables=["x", "y"]))
 
 
 def test_a_function_in_pieces_is_no_system():
