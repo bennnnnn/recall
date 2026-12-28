@@ -50,7 +50,7 @@ _QUOTED_FORMULA = re.compile(
 )
 _LETTER_FACTORIAL = re.compile(r"(?<![A-Za-z])[a-z]!")
 # ``\bar{x}=\frac{\sum x}{n}``: a method written in letters.
-_METHOD = re.compile(r"\\(?:bar|overline|sum|mu|sigma|[dt]?frac|sqrt)(?![A-Za-z])")
+_METHOD = re.compile(r"\\(?:bar|overline|sum|mu|sigma)(?![A-Za-z])")
 _LETTER = re.compile(r"(?<![A-Za-z\\])[A-Za-z](?![A-Za-z])")
 # "the correlation of [1, 2, 3] and [2, 4, 6]": its data are two lists, wherever they stand.
 _PAIRED = re.compile(
@@ -119,6 +119,7 @@ _EXPLAIN = re.compile(
 _THEN = re.compile(
     r"\b(?:double|triple|quadruple|halve|square|cube|multiply|divide|add|subtract|deduct|increase"
     r"|decrease|reduce|scale|raise|negate|invert)\b|\btake\s+(?:away|half|twice)\b"
+    r"|\b(?:for|to|on|from)\s+(?:each|every)\s+(?:value|number|score|term|one)\b"
     rf"|\b(?:its|the|this|that|their)\s+(?:{_FUNCTION_OF}|factorial|(?:square|cube)\s+root|double|triple|half)\b"
     rf"|\b(?:twice|thrice|half|{_FUNCTION_OF})\s+(?:of\s+)?(?:it|this|that|the\s+(?:result|answer|value))\b",
     re.IGNORECASE,
@@ -133,19 +134,31 @@ _CHANGED_DATA = re.compile(
     r"|\b(?:squared|cubed|absolute|doubled|halved|tripled)\s+(?:values?|numbers?|data)\b"
     r"|\b(?:plus|minus|twice|thrice|half\s+of|(?:multiplied|divided|increased|decreased|reduced|scaled)\s+by"
     r"|added\s+to|subtracted\s+from|raised\s+(?:to|by))\b"
-    r"|\b(?:double|triple|half)\s+[-+]?\d",
+    r"|\b(?:double|triple|half)\s+[-+]?\d"
+    # An operation whatever the data are called: "the squares of the scores 2, 4".
+    r"|\b(?:squares|cubes|(?:square|cube)\s+roots|reciprocals|negatives|(?:co)?sines|logarithms|logs"
+    r"|(?:absolute|squared|cubed)\s+values)\s+of\b[^\d\n.?!]{0,60}\d",
     re.IGNORECASE,
 )
 # With no call to take out ("How many ways can …"): the count itself is worked on.
 _COUNT_CHANGED = re.compile(
     r"\b(?:twice|thrice)\b|\b(?:plus|minus|times|double|triple|half(?:\s+of)?|root\s+of|square|cube|than"
-    r"|divide|to|from)\s+the\s+(?:total\s+)?number\s+of\b",
+    r"|divide|to|from)\s+the\s+(?:total\s+)?number\s+of\b"
+    # "What is half the totient of 10?", "Find the square of the remainder of 17 mod 5".
+    r"|\b(?:what\s+is|what's|find|calculate|compute|evaluate|work\s+out|give|determine)\s+(?:the\s+)?"
+    r"(?:half|double|triple|(?:square|cube)(?:\s+root)?\s+of|(?:reciprocal|negative|factorial)\s+of)"
+    r"\s+(?:of\s+)?the\b",
     re.IGNORECASE,
 )
 # "the sum of the mean of 2, 4 and 6 and 3", "the mean of the sample variance of …".
 _OF_ANOTHER = re.compile(
     rf"\b(?:{_LONG_NAMES}|total|factorial)\s+of\s+(?:the\s+)?"
     rf"(?:(?:sample|population)\s+)?(?:{_LONG_NAMES}|factorial)\b",
+    re.IGNORECASE,
+)
+# "the mean (of the squared values) of", not "the mean (sum divided by count) of".
+_CHANGING_GLOSS = re.compile(
+    rf"\(\s*(?:(?:of|after|once|when|with|for)\b[^()]*\b)?(?:the\s+)?(?:{_CHANGES}|{_FUNCTION_OF})\b",
     re.IGNORECASE,
 )
 # What a number may be besides a value: the question's own, or a letter's ("$n=5$").
@@ -192,7 +205,7 @@ def without_quoted_formula(message: str) -> str:
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
     message = without_quoted_formula(message)
-    if any(_ARITHMETIC.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
+    if any(_CHANGING_GLOSS.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
         return True  # "the mean (of the squared values) of"
     message = _GLOSS.sub(r"\1", message)
     if _OF_ANOTHER.search(message):
