@@ -140,6 +140,15 @@ _CHANGED_DATA = re.compile(
     r"|(?:absolute|squared|cubed)\s+values)\s+of\b[^\d\n.?!]{0,60}\d",
     re.IGNORECASE,
 )
+# A sentence that makes the final answer out of the call's value: "Use its reciprocal as the final
+# answer", "add 5 to the result to get the final answer".
+_ANOTHER_FINAL = re.compile(
+    r"\b(?:as|for|get|gives?|is)\s+(?:the|your|my)\s+final\s+(?:answer|result)\b", re.IGNORECASE
+)
+# "For these 3 scores": how many there are, no part of the sum.
+_HOW_MANY = re.compile(
+    r"\b(?:these|those|the\s+following|all)\s+\d+\s+(?!times\b)[A-Za-z]+s\b", re.IGNORECASE
+)
 # With no call to take out ("How many ways can …"): the count itself is worked on.
 _COUNT_CHANGED = re.compile(
     r"\b(?:twice|thrice)\b|\b(?:plus|minus|times|double|triple|half(?:\s+of)?|root\s+of|square|cube|than"
@@ -204,6 +213,8 @@ def without_quoted_formula(message: str) -> str:
 
 def call_has_company(message: str) -> bool:
     """A counting or list call in ``message`` is one part of a calculation, not all of it."""
+    if _ANOTHER_FINAL.search(message):
+        return True
     message = without_quoted_formula(message)
     if any(_CHANGING_GLOSS.search(gloss[0]) for gloss in _GLOSS.finditer(message)):
         return True  # "the mean (of the squared values) of"
@@ -225,7 +236,7 @@ def call_has_company(message: str) -> bool:
             return True  # "5C2!" is said with feeling; after a bracket the ``!`` is the maths'
         left += text[at:start] + _HOLE
         at = end
-    left = _EXPLAIN.sub("", left + text[at:])
+    left = _HOW_MANY.sub("", _EXPLAIN.sub("", left + text[at:]))
     if _FACTOR.search(_CALLED_NUMBER.sub("", left)):
         return True
     left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _LABEL.sub("", _GROUPED.sub(r"\1", left))))

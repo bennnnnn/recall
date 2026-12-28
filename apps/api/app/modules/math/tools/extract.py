@@ -226,6 +226,7 @@ def _bare_formula(text: str) -> list[str]:
 
 
 # ``$(2^{3})!$``, ``$\\sin(30)!$``, ``$3!!$``: a factorial of a value, or two of them.
+_TWO_FACTORIALS = re.compile(r"\d[ \t]*!!")  # 5!! is 15, or (5!)!
 _VALUE_FACTORIAL = re.compile(r"(?:[)}\]|]|\\r(?:floor|ceil|vert)|!)\s*!")
 
 
@@ -242,7 +243,9 @@ def _factorial_dropped(text: str, intent: MathIntent) -> bool:
         from app.modules.math.calculator.call_company import without_quoted_formula
 
         text = without_quoted_formula(text)
-    if any(map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))):
+    if _TWO_FACTORIALS.search(text) or any(
+        map(_VALUE_FACTORIAL.search, _WRITTEN_MATHS.findall(text))
+    ):
         return True
     return any(
         _bracket_of_maths(text, closed.start()) for closed in _BRACKET_FACTORIAL.finditer(text)
