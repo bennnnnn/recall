@@ -28,6 +28,7 @@ from app.modules.chat.control_tokens import until_control_run
 from app.modules.chat.decision.turn_decision import drop_read, stop_query_read
 from app.modules.chat.decision.turn_lane import stem_reply
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
+from app.modules.chat.flat_refusal import is_flat_refusal
 from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_note_in_user_line
 from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
@@ -324,7 +325,10 @@ async def _asked_again(
             "If the question lacks a necessary value, ask for that value.",
         )
         return _ReplyRound(tools=[], again=True, repairing_worked=True), []
-    if not reply_quotes_the_prompt("".join(accum.parts[written:]), ctx):
+    reply = "".join(accum.parts[written:])
+    if is_flat_refusal(reply) and any(alias != ctx.model for alias in ctx.fallback_models):
+        return await _after_a_filter(ctx, reply_round, accum, round_from, on_status), retry_tools
+    if not reply_quotes_the_prompt(reply, ctx):
         return None
     logger.warning("reply quoted the prompt; asking again", extra={"model": ctx.model})
     accum.retract(written, shown_from)
@@ -364,7 +368,8 @@ async def _after_a_filter(
     turn's next model writes the reply, or the same one once more when it has none. Kept as
     it was cut, gpt-6-luna's reply was its own scratch work ("$1,800 + (5 x $309) = $3,345?
     Wait, count months: …"), cut mid-sentence where OpenAI flagged it (jordan#91, round-2
-    chat test, 2026-12-06). Asked again once: a second cut keeps what it streamed."""
+    chat test, 2026-12-06). Asked again once: a second cut keeps what it streamed. A reply
+    that only refuses goes the same way (``flat_refusal``)."""
     accum.retract(*round_from)
     if on_status is not None:
         await on_status("retract")
@@ -372,7 +377,7 @@ async def _after_a_filter(
     others = [alias for alias in ctx.fallback_models if alias != cut and alias not in failed]
     # A model that failed this turn is never asked again (review, #2882).
     ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
-    logger.warning("a filter cut the reply; asking again", extra={"model": ctx.model})
+    logger.warning("reply cut by a filter or refused; asking again", extra={"model": ctx.model})
     return _ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
