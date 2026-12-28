@@ -162,13 +162,25 @@ def stacked_in_a_line(text: str) -> str:
     return _STACKED_RE.sub(_in_a_line, text) if r"\begin" in text else text
 
 
+def system_not_whole(text: str) -> bool:
+    """A stacked system with a row still empty or half written, or a second system beside it:
+    one of its equations would be answered as if it stood alone."""
+    left = stacked_in_a_line(text)
+    return text.count(r"\begin{cases}") > 1 or (r"\begin{cases}" in left and "&" not in left)
+
+
 def _in_a_line(match: re.Match[str]) -> str:
     """The keypad's equations to solve together, one to a row, as ``$x+y=5$, $x-y=1$``. Rows
     that are not all equations stay as they are: a function in pieces is no system."""
     rows = [row.strip() for row in match[1].split(r"\\")]
-    if len(rows) < 2 or not all("=" in row and "&" not in row for row in rows):
+    whole = all("=" in row and "&" not in row and all(_sides(row)) for row in rows)
+    if len(rows) < 2 or not whole:
         return match[0]
     return ", ".join(f"${_boxed(row)}$" for row in rows)
+
+
+def _sides(row: str) -> list[str]:
+    return [side.strip() for side in _boxed(row).split("=")]
 
 
 def _boxed(row: str) -> str:

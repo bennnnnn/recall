@@ -40,6 +40,7 @@ from app.modules.math.tools.keyboard_notation import (
     keyboard_bounds_read_first,
     keyboard_math_to_plain,
     stacked_in_a_line,
+    system_not_whole,
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
@@ -246,8 +247,8 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
 
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
-    if text.count(r"\begin{cases}") > 1:
-        return declined_reading("operator_with_company")  # two systems, read as one
+    if system_not_whole(text):
+        return declined_reading("operator_with_company")
     intent = _extract_math_intent_any(text)
     if is_declined(intent):
         # Recognised and declined: the turn's reading, which nothing else replaces.

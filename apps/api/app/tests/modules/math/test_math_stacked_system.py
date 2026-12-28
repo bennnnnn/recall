@@ -31,6 +31,13 @@ def test_two_systems_are_not_solved_as_one(between):
     assert is_declined(extract_math_intent(two))
 
 
+@pytest.mark.parametrize(
+    "rows", [("{x+y=5}", "{x-y=1}", "{}"), ("{x+y=5}", "{}"), ("{2x+y=7}", "{x-y=}")]
+)
+def test_a_system_with_a_row_missing_is_not_answered(rows):
+    assert is_declined(extract_math_intent("solve " + _stacked(*rows)))
+
+
 def test_a_solution_the_equations_have_no_value_at_is_refused():
     whole = SystemOfEquationsInput(equations=[("x/2+y", "4"), ("1/x", "1/2")], variables=["x", "y"])
     assert solve_system(whole).solutions == [{"x": "2", "y": "3"}]
