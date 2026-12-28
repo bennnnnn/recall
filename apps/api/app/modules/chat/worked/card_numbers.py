@@ -311,14 +311,12 @@ def card_numbers(
     return text
 
 
-# Between two values of one card: a wide space, or a comma before the next one's name
-# ("t = 1.53 s, R = 19.86 m"), never the comma of "\\," or of 1,000.
+# Between two values of a card: "t = 1.53 s, R = 19.86 m", never the comma of "\\," or 1,000.
 _BETWEEN_NAMED = re.compile(r"((?<!\\)[,;]\s*(?:\\q?quad\s*|(?=\\?[A-Za-z][^,;=]*=)))")
 
 
 def _each_by_its_unit(body: str, above: str, asked: Precision) -> str | None:
-    """A card of several values, each by its own unit: beside a distance asked "to the
-    nearest metre", its time keeps the rule. None for a card of one value."""
+    """Several values, each by its own unit: only the distance goes to the nearest metre."""
     _headers, value = answer_header_and_value(body)
     pieces = _BETWEEN_NAMED.split(value)
     if len(pieces) < 3 or "\n" in value:
