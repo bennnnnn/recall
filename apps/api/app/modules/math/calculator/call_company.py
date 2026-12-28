@@ -101,8 +101,14 @@ _WORKED_ON = re.compile(
     re.IGNORECASE,
 )
 _SIGNED_NUMBER = re.compile(r"(?:[+*/^\u00d7\u00f7\u2212]|-(?=\s))\s*\d|\d\s*[*\u00d7]")
-# "5 (gcd(4,6))": a factor, not the question's number.
-_FACTOR = re.compile(rf"\d[ \t]*[({{\[]\s*{_HOLE}")
+# "2 gcd(4,6)", "2 x gcd(4,6)", "5 (gcd(4,6))": a factor, not the question's number, unless it
+# is called one ("Q3 gcd(4,6)").
+_FACTOR = re.compile(
+    rf"\d[ \t]*(?:(?:[x*\u00d7\u00b7]|over|times)[ \t]*)?[({{\[$]*[ \t]*{_HOLE}", re.IGNORECASE
+)
+_CALLED_NUMBER = re.compile(
+    r"(?:\b(?:question|problem|exercise|task|part|number|no|ex|q)\.?|#)[ \t]*\d+", re.IGNORECASE
+)
 # "Explain why we divide by the number of values" asks for words, not for a step.
 _EXPLAIN = re.compile(
     rf"\b(?:explain(?:ing)?|show(?:ing)?|describe|say|tell)\s+(?:me\s+)?(?:why|how|what|when)\b"
@@ -207,7 +213,7 @@ def call_has_company(message: str) -> bool:
         left += text[at:start] + _HOLE
         at = end
     left = _EXPLAIN.sub("", left + text[at:])
-    if _FACTOR.search(left):
+    if _FACTOR.search(_CALLED_NUMBER.sub("", left)):
         return True
     left = _LETTER_VALUE.sub("", _NUMBERED.sub("", _LABEL.sub("", _GROUPED.sub(r"\1", left))))
     if any(
