@@ -6,6 +6,8 @@ import {
 } from "@/features/todos/model/reminderAlerts";
 import { requestNotificationPermission } from "@/features/notifications/model/pushNotifications";
 
+import { onAppEvent } from "@/lib/appEvents";
+
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   requestNotificationPermission: jest.fn(),
 }));
@@ -28,8 +30,16 @@ it.each([
 
 
 it("asks the phone again when the user taps Allow", async () => {
+  const allowed = jest.fn();
+  const stop = onAppEvent("alertsAllowed", allowed);
+  jest.mocked(requestNotificationPermission).mockResolvedValueOnce("declined");
   await askAlertsAgain();
   expect(requestNotificationPermission).toHaveBeenCalledWith({ userAsked: true });
+  expect(allowed).not.toHaveBeenCalled();
+  jest.mocked(requestNotificationPermission).mockResolvedValueOnce("granted");
+  await askAlertsAgain();
+  expect(allowed).toHaveBeenCalledTimes(1);
+  stop();
 });
 
 it("a failed ask counts as off, never as an error", async () => {

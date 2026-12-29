@@ -28,6 +28,8 @@ const mockStart = jest.fn();
 const mockPermission = jest.fn();
 const mockReport = jest.fn();
 const mockPermissionOff = jest.fn();
+let mockOnTop = true;
+const mockIsOnTop = () => mockOnTop;
 const mockCue = jest.fn(async (_kind: string) => undefined);
 
 jest.mock("@/lib/api", () => ({ api: { liveTalkStatus: (...args: unknown[]) => mockStatus(...args) } }));
@@ -48,7 +50,7 @@ jest.mock("@/lib/reportRecoverableError", () => ({
 }));
 jest.mock("@/lib/network/connectionLine", () => ({ sayUnlessOffline: (_error: unknown, say: () => void) => say() }));
 jest.mock("@/lib/permissionOff", () => ({ showPermissionOff: (...args: unknown[]) => mockPermissionOff(...args) }));
-jest.mock("@/ui/overlay/useAndroidBack", () => ({ useAndroidBack: jest.fn() }));
+jest.mock("@/ui/overlay/useAndroidBack", () => ({ useAndroidBack: jest.fn(), useIsOnTop: () => mockIsOnTop }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => "Europe/London" }));
 
 const READY = { enabled: true, entitled: true, remaining: 30, limit: 60, remaining_seconds: 1800 };
@@ -339,6 +341,19 @@ describe("useLiveTalk", () => {
     expect(mockReport).not.toHaveBeenCalled();
     expect(mockStart).not.toHaveBeenCalled();
     expect(live.visible).toBe(false);
+  });
+
+  it("starts the call again on Allow, and not once another screen covers the chat", async () => {
+    mockPermission.mockResolvedValue({ granted: false, canAskAgain: true });
+    await openCall();
+    const allow = mockPermissionOff.mock.calls.at(-1)?.[2] as () => void;
+    const asked = mockPermission.mock.calls.length;
+    mockOnTop = false;
+    await act(async () => allow());
+    expect(mockPermission).toHaveBeenCalledTimes(asked);
+    mockOnTop = true;
+    await act(async () => allow());
+    expect(mockPermission).toHaveBeenCalledTimes(asked + 1);
   });
 
   it("asks for the microphone first and offers Settings when it was refused before", async () => {

@@ -9,6 +9,7 @@
  * the next launch; the user is told once per launch, in red, that notifications are off, with a
  * way to allow them (`lib/permissionOff.ts`).
  */
+import { emitAppEvent } from "@/lib/appEvents";
 
 /** `askable`: refused, and the phone would show its prompt again. `off`: only Settings can turn it on. */
 type ReminderAlerts = "on" | "askable" | "off";
@@ -27,10 +28,11 @@ export async function allowReminderAlerts(): Promise<ReminderAlerts> {
   }
 }
 
-/** The phone's prompt again, asked for by the user (Allow on the red message). */
+/** The phone's prompt again, asked for by the user (Allow on the red message). Allowed, the
+ * reminders saved meanwhile are scheduled. */
 export async function askAlertsAgain(): Promise<void> {
   const push = await import("@/features/notifications/model/pushNotifications");
-  await push.requestNotificationPermission({ userAsked: true });
+  if ((await push.requestNotificationPermission({ userAsked: true })) === "granted") emitAppEvent("alertsAllowed", {});
 }
 
 /** True the first time alerts are off since launch, so the user is told only once. */

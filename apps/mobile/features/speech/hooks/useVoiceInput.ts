@@ -177,7 +177,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired, onAskAga
     } finally {
       startingRef.current = false;
     }
-  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live, clearMaxTimer, tap]);
+  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live, clearMaxTimer, tap, onAskAgain]);
 
   const finishRecording = useCallback(async (): Promise<string | null> => {
     if (!token) return null;

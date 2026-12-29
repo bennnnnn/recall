@@ -37,6 +37,7 @@ import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio, requestVoicePermission } from "@/lib/speech/voiceAudio";
 import { showPermissionOff } from "@/lib/permissionOff";
+import { useRetryOnTop } from "@/ui/hooks/useRetryOnTop";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 import { useLiveTalkEvents } from "@/features/speech/hooks/useLiveTalkEvents";
 import { useLiveTalkPersistence } from "@/features/speech/hooks/useLiveTalkPersistence";
@@ -182,13 +183,14 @@ export function useLiveTalk({
   const sessionGenRef = useRef(0);
   const closeRef = useRef<() => void>(() => {});
   const openRef = useRef<() => void>(() => {});
+  const askAgain = useRetryOnTop(openRef);
   /** Aborts the call still connecting: a hang-up leaves nothing half open. A call that ends
    * itself (`onClosed`) closes only while it is still the one open (`sessionGenRef`). */
   const connectingRef = useRef<AbortController | null>(null);
 
   const alertForGate = useCallback(
-    (gate: LiveTalkGate) => showLiveTalkGate(gate, { feedback, onUpgrade, onAskAgain: () => openRef.current(), t }),
-    [feedback, onUpgrade, t],
+    (gate: LiveTalkGate) => showLiveTalkGate(gate, { feedback, onUpgrade, onAskAgain: askAgain, t }),
+    [feedback, onUpgrade, askAgain, t],
   );
 
   const applyEvent = useApplyLiveEvent(editThread, chatId);
@@ -214,8 +216,6 @@ export function useLiveTalk({
     setVisible(false);
     if (shouldCueEnd) void playCue("end");
   }, []);
-  // Bound once the render commits: the call's callbacks reach it through the ref.
-  useLayoutEffect(() => { closeRef.current = close; });
 
   const open = useCallback(async () => {
     if (!token) return;
@@ -284,7 +284,8 @@ export function useLiveTalk({
       leave(liveTalkErrorGate(error), error);
     }
   }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow]);
-  useLayoutEffect(() => { openRef.current = () => void open(); }); // Allow, on the microphone's red message
+  // Bound once the render commits: the call's callbacks, and Allow on the microphone's red message.
+  useLayoutEffect(() => { closeRef.current = close; openRef.current = () => void open(); });
 
   const toggleMute = useCallback(() => {
     const next = !muted;

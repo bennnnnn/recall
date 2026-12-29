@@ -13,6 +13,7 @@ import { messageTooLong } from "@/features/chat/model/messageLimit";
 import type { User } from "@/lib/api";
 import { hasPlanFeature } from "@/lib/plan";
 import { useLatestRef } from "@/lib/latestRef";
+import { useRetryOnTop } from "@/ui/hooks/useRetryOnTop";
 
 type Options = {
   token: string | null;
@@ -100,7 +101,7 @@ export function useComposerDictation({
 
   // Through the mic's own tap, so a take started from Allow belongs to the chat open by then.
   const tapMicRef = useRef<() => void>(() => {});
-  const askAgain = useCallback(() => tapMicRef.current(), []);
+  const askAgain = useRetryOnTop(tapMicRef);
   const {
     voiceInputAvailable,
     voiceRecording,
