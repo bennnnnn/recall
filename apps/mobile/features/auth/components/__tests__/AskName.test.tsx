@@ -75,3 +75,11 @@ it.each<[string, () => void]>([
   await open();
   expect(screen.queryByText(TITLE)).toBeNull();
 });
+
+it("goes with its account when that is signed out", async () => {
+  const view = await open();
+  mockUser = null;
+  await view.rerender(<AskName />);
+  expect(screen.queryByText(TITLE)).toBeNull();
+  expect(isWelcomePageOpen()).toBe(false);
+});

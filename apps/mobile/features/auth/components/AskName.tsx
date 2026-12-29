@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, useAuthOptional } from "@/contexts/AuthContext";
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 import { markNameAsked, useNameDue } from "@/features/auth/model/nameAsk";
 import { sanitizeDisplayName } from "@/lib/profile";
@@ -31,9 +31,12 @@ export function AskName() {
   const onHome = usePathname() === "/";
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
+  // Signed out under it (a save the server refused), the page goes with its account.
+  const id = useAuthOptional()?.user?.id;
+  const shown = visible && id === openFor;
   const ready = onHome && due !== openFor ? due : null;
   useCountFullScreenOpen(ready !== null);
-  useCountWelcomePage(ready !== null || visible);
+  useCountWelcomePage(ready !== null || shown);
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => {
@@ -47,7 +50,7 @@ export function AskName() {
     setVisible(false);
     void markNameAsked(openFor);
   };
-  return <NamePage key={openFor} visible={visible} onClose={close} />;
+  return <NamePage key={openFor} visible={shown} onClose={close} />;
 }
 
 function NamePage({ visible, onClose }: { visible: boolean; onClose: () => void }) {
