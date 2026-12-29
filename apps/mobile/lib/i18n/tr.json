@@ -1220,7 +1220,8 @@
   "tour.scan_title": "Bir soruyu tarayın",
   "tour.calculator_title": "Hesap makinesini kullanın",
   "tour.ask_title": "İstediğinizi sorun",
-  "tour.skip": "Atla",
-  "tour.next": "İleri",
-  "tour.start": "Başla"
+  "common.skip": "Atla",
+  "common.next": "İleri",
+  "tour.start": "Başla",
+  "login.name_title": "Adın ne?"
 }

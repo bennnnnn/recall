@@ -29,6 +29,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   tries, used once; `modules/account/email_code.py`). An account made with Google or Apple gets its
   first password the same way, its way in on a phone without that sign-in. An address with no
   account is emailed how to sign up, and the page answers the same either way.
+- ✅ **Name after an email sign-up** (owner, 2026-12-29) — an email account comes with no name, so a
+  page of its own asks "What's your name?" once, before the first tour, and can be skipped
+  (`features/auth/components/AskName.tsx`). With no name the drawer and Settings show the email.
 - ✅ **Store-review sign-in** — the same page: the one account App Review and Play review use
   (`modules/account/review_login.py`; off unless `REVIEW_LOGIN_EMAIL` and
   `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md).

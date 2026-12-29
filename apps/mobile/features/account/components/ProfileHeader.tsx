@@ -19,7 +19,7 @@ export function ProfileHeader({ label, onPress }: { label: string; onPress: () =
   return (
     <>
       <EditableProfileAvatar
-        name={user?.name ?? null}
+        name={user?.name || user?.email || null}
         uri={user?.avatar_url}
         token={token}
         size={88}
@@ -28,7 +28,7 @@ export function ProfileHeader({ label, onPress }: { label: string; onPress: () =
         onPress={onPress}
       />
       <Text style={s.name} accessibilityRole="header">
-        {getDisplayName(user?.name, t("common.you"), i18n.language)}
+        {getDisplayName(user?.name, user?.email || t("common.you"), i18n.language)}
       </Text>
     </>
   );

@@ -1220,7 +1220,8 @@
   "tour.scan_title": "Scan a problem",
   "tour.calculator_title": "Use the calculator",
   "tour.ask_title": "Ask anything",
-  "tour.skip": "Skip",
-  "tour.next": "Next",
-  "tour.start": "Start"
+  "common.skip": "Skip",
+  "common.next": "Next",
+  "tour.start": "Start",
+  "login.name_title": "What's your name?"
 }

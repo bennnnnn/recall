@@ -26,7 +26,7 @@ type Props = {
 export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: Props) {
   const { t, i18n } = useTranslation();
   const { user, token } = useAuth();
-  const name = getDisplayName(user?.name, t("common.you"), i18n.language);
+  const name = getDisplayName(user?.name, user?.email || t("common.you"), i18n.language);
   const free = planOf(user) === "free";
   const freeName = t(planNameKey("free"));
 
@@ -45,7 +45,7 @@ export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: 
           free ? t("upgrade.headline", { plan: t(planNameKey("pro")) }) : t("settings.title")
         }
       >
-        <Avatar name={user?.name ?? null} uri={user?.avatar_url} token={token} size={32} muted />
+        <Avatar name={user?.name || user?.email || null} uri={user?.avatar_url} token={token} size={32} muted />
         <Text style={s.accountName} numberOfLines={1}>
           {name}
         </Text>
