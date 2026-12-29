@@ -213,10 +213,11 @@ async def delete_token(session: AsyncSession, user_id: UUID, expo_push_token: st
     return cast(CursorResult[Any], result).rowcount > 0
 
 
-async def delete_for_user(session: AsyncSession, user_id: UUID) -> int:
+async def delete_for_user(session: AsyncSession, user_id: UUID, *, commit: bool = True) -> int:
     """Every device's token for one account (sign out everywhere)."""
     result = await session.execute(delete(PushToken).where(PushToken.user_id == user_id))
-    await session.commit()
+    if commit:
+        await session.commit()
     return int(cast(CursorResult[Any], result).rowcount or 0)
 
 

@@ -31,7 +31,6 @@ const KEPT_APART: Record<string, string> = {
   "rich.diagram_title_field rich.scene_title_electric_field": "a diagram named by its kind, and the title the server names by its key",
   "chat.math_converter_cat_time rich.motion_quantity_time": "a converter's unit group, and a motion graph's axis the server names by its key",
   "settings.chat share.default_title": "a Settings section, and a shared chat's default title",
-  "chat.continue_reply login.email_next": "a cut-off reply's button, and email sign-in's step from the email to its code",
   "login.code_label preview.code_tab": "an emailed sign-in code's field, and a preview's source tab",
 };
 

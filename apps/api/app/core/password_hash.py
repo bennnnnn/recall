@@ -1,8 +1,9 @@
-"""A password hash for the one account that signs in with a password: scrypt, standard library.
+"""A password's hash: scrypt, standard library.
 
-Only the store-review sign-in uses it (``modules/account/review_login.py``): the server
-keeps no other password. The hash is one line, ``scrypt$<n>$<r>$<p>$<salt>$<key>``, its
-salt and key URL-safe base64 without padding, so it can be a Fly secret as it is.
+Email accounts (``modules/account/email_password.py``) and the store-review sign-in
+(``modules/account/review_login.py``) use it. The hash is one line,
+``scrypt$<n>$<r>$<p>$<salt>$<key>``, its salt and key URL-safe base64 without padding, so it
+can be a Fly secret as it is.
 ``modules/account/review_password.py`` prints one for a password typed at the prompt.
 
 Both functions are CPU work of about 50 ms (16 MiB of memory): callers run them off the

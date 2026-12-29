@@ -89,7 +89,10 @@ def _validation_message(errors: list[dict[str, object]]) -> str:
 async def _validation_error(_request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):  # registered for it only
         raise exc
-    errors = jsonable_encoder(exc.errors())
+    # Never the value sent: it can be a password, or a whole body that holds one.
+    errors = jsonable_encoder(
+        [{key: part for key, part in error.items() if key != "input"} for error in exc.errors()]
+    )
     return JSONResponse(
         status_code=422,
         content={
