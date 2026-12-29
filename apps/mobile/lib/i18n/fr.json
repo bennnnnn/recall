@@ -527,7 +527,7 @@
   "memory.doc.tech-stack.title": "Outils techniques",
   "memory.document_gone": "Ce souvenir a été supprimé.",
   "memory.edit_fact": "Modifier",
-  "memory.scanning": "Lecture de vos chats récents pour compléter votre mémoire…",
+  "memory.scanning": "Mise à jour de la mémoire…",
   "memory.updated": "Mis à jour le {{date}}",
   "memory.edit_empty": "Écrivez quelque chose ou supprimez ce souvenir.",
   "memory.empty_body": "Discutez avec Raylem et il apprendra automatiquement vos préférences, vos sujets d’étude et des faits sur vous.",

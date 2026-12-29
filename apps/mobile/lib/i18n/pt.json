@@ -527,7 +527,7 @@
   "memory.doc.tech-stack.title": "Tecnologias",
   "memory.document_gone": "Esta memória foi apagada.",
   "memory.edit_fact": "Editar",
-  "memory.scanning": "Lendo suas conversas recentes para completar sua memória…",
+  "memory.scanning": "Atualizando a memória…",
   "memory.updated": "Atualizado em {{date}}",
   "memory.edit_empty": "Escreva algo ou apague esta memória.",
   "memory.empty_body": "Converse com o Raylem e ele aprenderá automaticamente suas preferências, tópicos de estudo e fatos sobre você.",

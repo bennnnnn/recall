@@ -537,7 +537,7 @@
   "memory.doc.tech-stack.title": "Технологии",
   "memory.document_gone": "Это воспоминание удалено.",
   "memory.edit_fact": "Изменить",
-  "memory.scanning": "Читаю ваши недавние чаты, чтобы заполнить память…",
+  "memory.scanning": "Память обновляется…",
   "memory.updated": "Обновлено {{date}}",
   "memory.edit_empty": "Напишите что-нибудь или удалите это воспоминание.",
   "memory.empty_body": "Общайтесь с Raylem, и он автоматически запомнит ваши предпочтения, темы обучения и факты о вас.",

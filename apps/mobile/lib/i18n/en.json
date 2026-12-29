@@ -517,7 +517,7 @@
   "memory.doc.tech-stack.title": "Tech stack",
   "memory.document_gone": "This memory was deleted.",
   "memory.edit_fact": "Edit",
-  "memory.scanning": "Reading your recent chats to fill in your memory…",
+  "memory.scanning": "Updating memory…",
   "memory.updated": "Updated {{date}}",
   "memory.edit_empty": "Type something, or delete this memory.",
   "memory.empty_body": "Chat with Raylem and it will automatically learn your preferences, study topics, and facts about you.",

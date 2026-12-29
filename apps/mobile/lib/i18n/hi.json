@@ -517,7 +517,7 @@
   "memory.doc.tech-stack.title": "टेक स्टैक",
   "memory.document_gone": "यह मेमोरी मिटा दी गई है।",
   "memory.edit_fact": "एडिट करें",
-  "memory.scanning": "आपकी मेमोरी भरने के लिए हाल की चैट पढ़ी जा रही हैं…",
+  "memory.scanning": "मेमोरी अपडेट हो रही है…",
   "memory.updated": "{{date}} को अपडेट हुई",
   "memory.edit_empty": "कुछ लिखें, या यह मेमोरी मिटाएँ।",
   "memory.empty_body": "Raylem से चैट करें, और यह अपने-आप आपकी पसंद, पढ़ाई के विषय और आपके बारे में बातें सीख लेगा।",

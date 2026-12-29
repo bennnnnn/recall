@@ -286,14 +286,14 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
 | 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and Side projects (or Recent work) as cards, names only; opening one shows today's date and the facts. No page is named after the project. |
-| 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Reading your recent chats…" shows, then pages from those chats appear without leaving the screen. |
+| 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Updating memory…" shows, then pages from those chats appear without leaving the screen. |
 | 18.3 | Open a page, ⋯ → Edit, change one fact, remove another, Save | ☐ | ☐ | Each fact is a field with a remove button; Save writes only what changed and the page shows it; Cancel throws the edit away. |
 | 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. No fact says muted and there is no Mute or Unmute: the page lists only the facts Raylem uses. |
 | 18.5 | Delete a whole page | ☐ | ☐ | Confirm dialog, then back to the list without the page. |
 | 18.6 | Say "I have a peanut allergy", then "I'm building a dating app" | ☐ | ☐ | The allergy is not saved unless you said "remember" or turned on sensitive topics; the dating app is saved as a project. |
 | 18.7 | Edit a long page (Other) and tap a field near the bottom | ☐ | ☐ | The field scrolls above the keyboard, iOS and Android. |
 | 18.8 | Switch accounts with Memory open | ☐ | ☐ | The next account never shows the previous account's pages. |
-| 18.9 | While "Reading your recent chats…" shows, delete a fact you said in an older chat | ☐ | ☐ | The fact stays deleted after the banner goes away. |
+| 18.9 | While "Updating memory…" shows, delete a fact you said in an older chat | ☐ | ☐ | The fact stays deleted after the banner goes away. |
 | 18.10 | Turn on airplane mode, delete two facts, then turn it off | ☐ | ☐ | Both deletes fail and both facts come back; nothing else on the page changes. |
 
 ---
