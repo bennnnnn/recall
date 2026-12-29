@@ -100,6 +100,18 @@ it("keeps the offer while a new account's tour is open", async () => {
   mockWelcomePage = false;
 });
 
+it("does not open the plans over a tour that opened while the offer was read", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (offer: "nudge") => void;
+  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  const { open } = await mountHook(freeUser);
+  mockWelcomePage = true;
+  await act(async () => { resolve("nudge"); });
+  mockWelcomePage = false;
+  expect(open).not.toHaveBeenCalled();
+});
+
 it("keeps automatic offers away when the daily limit is reached", async () => {
   mockProfileValidated = true;
   mockStore.ready = true;

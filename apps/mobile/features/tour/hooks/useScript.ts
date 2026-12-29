@@ -17,8 +17,10 @@ export function useScript(steps: readonly Step[], { playing, instant }: { playin
   useEffect(() => {
     if (!playing || after === undefined) return;
     const timer = setTimeout(() => {
-      latest.current[next]?.run();
-      setNext(next + 1);
+      // Instant: every step left in one commit, so nothing between here and the end is drawn.
+      const due = latest.current.slice(next, instant ? undefined : next + 1);
+      for (const step of due) step.run();
+      setNext(next + due.length);
     }, instant ? 0 : after);
     return () => clearTimeout(timer);
   }, [after, instant, latest, next, playing]);

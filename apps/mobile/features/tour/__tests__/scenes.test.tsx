@@ -2,14 +2,16 @@ import { act, render, screen } from "@testing-library/react-native";
 
 import { AskScene, CalculatorScene, ScanScene } from "@/features/tour/components/scenes";
 
+/** What the scene drew, in order: a draft, or a scanner page. */
+const mockDrawn: string[] = [];
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token", useAuthOptional: () => null }));
 jest.mock("@/features/chat/components/tour/TourComposer", () => {
   const { Text } = jest.requireActual("react-native");
-  return { TourComposer: ({ input }: { input: string }) => <Text testID="draft">{input}</Text> };
+  return { TourComposer: ({ input }: { input: string }) => { mockDrawn.push(input); return <Text testID="draft">{input}</Text>; } };
 });
 jest.mock("@/features/scanner/components/tour/TourScanner", () => {
   const { Text } = jest.requireActual("react-native");
-  return { TourScanner: ({ phase }: { phase: string }) => <Text>{`scanner ${phase}`}</Text> };
+  return { TourScanner: ({ phase }: { phase: string }) => { mockDrawn.push(`scanner ${phase}`); return <Text>{`scanner ${phase}`}</Text>; } };
 });
 jest.mock("@/features/chat/components/tour/TourChat", () => {
   const { Text } = jest.requireActual("react-native");
@@ -22,7 +24,10 @@ async function pass(ms: number) {
   for (let gone = 0; gone < ms; gone += 20) await act(async () => void (await jest.advanceTimersByTimeAsync(20)));
 }
 
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockDrawn.length = 0;
+});
 afterEach(() => jest.useRealTimers());
 
 it("types the equation on the calculator's own keys, then goes on", async () => {
@@ -52,4 +57,15 @@ it("opens the scanner, sends the photo and ends on the answer, at once under Red
   // Reduce Motion and a screen reader go on by Next alone.
   await pass(10_000);
   expect(onDone).not.toHaveBeenCalled();
+});
+
+const plain = (draft: string) => draft.replace(/[\s$]/g, "");
+it.each([
+  ["scan", ScanScene, [""]],
+  ["calculator", CalculatorScene, ["", "3x+5=20"]],
+  ["ask", AskScene, [""]],
+] as const)("draws the %s scene's end and nothing between under Reduce Motion", async (_name, Scene, drawn) => {
+  await render(<Scene stage={stage} playing instant onDone={() => {}} />);
+  await pass(500);
+  expect([...new Set(mockDrawn.map(plain))]).toEqual(drawn);
 });

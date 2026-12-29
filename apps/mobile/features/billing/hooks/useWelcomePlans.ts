@@ -57,7 +57,7 @@ export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: O
       // Nor over a new account's tour: the offer is kept for the next time.
       if (busyRef.current || outOfCreditRef.current || isWelcomePageOpen()) return;
       void takePlansOffer(moment).then((offer) => {
-        if (live && offer && !busyRef.current && !outOfCreditRef.current) openRef.current(offer);
+        if (live && offer && !busyRef.current && !outOfCreditRef.current && !isWelcomePageOpen()) openRef.current(offer);
       });
     };
     offerAt.current("open");
