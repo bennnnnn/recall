@@ -124,6 +124,32 @@ def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str)
         assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
 
 
+@pytest.mark.parametrize(
+    ("message", "model", "title"),
+    [
+        (
+            "please can you help me and find the derivative of x^3+2x because I am stuck on it",
+            "x³ + 2x",
+            "Find the derivative of x³+2x",
+        ),
+        (
+            "hey can you help me with this one problem my teacher gave, x+3=5",
+            "x + 3 = 5",
+            "Problem my teacher gave, x+3=5",
+        ),
+    ],
+)
+def test_a_long_ask_with_its_maths_last_keeps_it(message: str, model: str, title: str) -> None:
+    assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
+
+
+@pytest.mark.parametrize("subject", ["Wi-Fi", "to-do"])
+def test_a_hyphenated_subject_is_no_difference(subject: str) -> None:
+    named = titles.finalize_generated_title(subject, subject)
+    assert named is None or named.text == subject
+    assert titles.fallback_title(subject).text.casefold() == subject.casefold()
+
+
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
     file = PHOTO.replace("[Image", "[File")
     named = titles.finalize_generated_title("x² - 4 = 0", f"Solve this\n\n{file}\nx^2-4=0")

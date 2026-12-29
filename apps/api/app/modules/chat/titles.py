@@ -483,7 +483,10 @@ def finalize_generated_title(
         maths = title_maths.without_answer(words, title)
         if split and not title_maths.holds(words, maths):
             return _maths_title(maths, maths, locale)
-        return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
+        named = fallback_title(user_message, locale)
+        if title_maths.holds(named.text, maths):
+            return ChatTitle(_superscript_powers(named.text))
+        return _ask_beside(words, maths) or named
     return ChatTitle(_superscript_powers(title))
 
 
@@ -494,6 +497,8 @@ def _maths_title(maths: str, title: str | None, locale: str | None) -> ChatTitle
 # A fallback name is the user's first words, as many as a title holds.
 _FALLBACK_WORDS = 6
 _FALLBACK_CHARS = 60
+# The words kept before a long message's maths.
+_ASK_WORDS = 4
 
 
 def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
@@ -547,6 +552,20 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
         head = head[0].upper() + head[1:]
     named = normalize_chat_title(head)
     return ChatTitle(named, fallback=True) if named else _SMALL_TALK
+
+
+def _ask_beside(words: str, maths: str) -> ChatTitle | None:
+    """The last words of a long message up to its maths: "find the derivative of x^3+2x"."""
+    parts = words.split()
+    ends = (n for n in range(1, len(parts) + 1) if title_maths.holds(" ".join(parts[:n]), maths))
+    end = next(ends, 0)
+    for start in range(end):
+        tail = parts[start:end]
+        prose = sum(map(title_quality.is_prose, tail))
+        if prose <= _ASK_WORDS and len(" ".join(tail)) <= _FALLBACK_CHARS:
+            named = normalize_chat_title(" ".join(tail))
+            return ChatTitle(_superscript_powers(named[0].upper() + named[1:])) if named else None
+    return None
 
 
 async def generate_title(

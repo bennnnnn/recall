@@ -59,6 +59,8 @@ _FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 # "d/dx x", not "d/dxx".
 # Nor is "2 1/2" "21/2".
 _AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])|(?<=[\w)])(?=\\[dt]?frac\{)")
+# "Wi-Fi" and "to-do" are words, "x-y" a difference.
+_HYPHENATED = re.compile(r"(?<![^\W_])[^\W\d_]{2,}-[^\W\d_]{2,}(?![^\W_])")
 _GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECASE)
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
@@ -158,6 +160,8 @@ _NAMES: dict[str, dict[str, str]] = {
 
 def _is_word(token: str) -> bool:
     """A word of prose, not a letter, a product of letters ("ma" in "F=ma") or a function."""
+    if _HYPHENATED.search(token):
+        return True
     if in_other_script(token):  # a Hindi vowel sign ends a run of letters: "का" is one
         return True
     runs = _LETTERS.findall(token)
