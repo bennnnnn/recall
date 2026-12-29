@@ -24,6 +24,7 @@ import { watchPendingLogouts } from "@/lib/auth/pendingLogout";
 import { AuthProvider, readDevicePushToken, useAuthToken } from "@/contexts/AuthContext";
 import { NavigationActionsProvider } from "@/contexts/NavigationActions";
 import { AppStack } from "@/components/AppStack";
+import { AskName } from "@/features/auth/components/AskName";
 import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
 import { ChatGoneNotice } from "@/features/chat/components/ChatGoneNotice";
@@ -96,6 +97,7 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
                 <AiConsentRedirect />
                 <RootNavigator />
                 <ProWelcome />
+                <AskName />
                 <FirstTour />
                 <DialogHost />
               </NetworkProvider>

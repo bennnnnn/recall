@@ -432,6 +432,8 @@ export function reportUnknownLatexCommandName(name: string): void {
  * page on screen kept, the launch going on).
  */
 export type FailureArea =
+  /** The name asked after signing up with an email (`AskName`). */
+  | "ask_name"
   | "notification_ask"
   | "chat_create"
   | "chat_load"

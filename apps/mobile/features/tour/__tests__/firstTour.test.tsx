@@ -10,12 +10,13 @@ import type { User } from "@/lib/api";
 import { emitAppEvent } from "@/lib/appEvents";
 
 let mockUser: Partial<User> | null = null;
+let mockValidated = true;
 let mockNoChats = true;
 let mockCovered = false;
 let mockPath = "/";
 jest.mock("expo-file-system/legacy", () => ({ documentDirectory: null }));
 jest.mock("expo-router", () => ({ usePathname: () => mockPath }));
-jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ user: mockUser }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ user: mockUser, profileValidated: mockValidated }) }));
 jest.mock("@/features/chat/model/firstRun", () => ({ useNoChatsYet: () => mockNoChats }));
 jest.mock("@/ui/overlay/fullScreenOpen", () => ({ useFullScreenOpen: () => mockCovered, useCountFullScreenOpen: () => {}, useCountWelcomePage: () => {} }));
 jest.mock("@/features/tour/components/TourPage", () => {
@@ -33,6 +34,7 @@ async function pass(ms: number) {
 beforeEach(async () => {
   jest.useFakeTimers();
   mockUser = newUser("a");
+  mockValidated = true;
   mockNoChats = true;
   mockCovered = false;
   mockPath = "/";
@@ -56,6 +58,7 @@ describe("the first tour", () => {
   });
 
   it.each([
+    ["a profile the server has not confirmed", () => void (mockValidated = false)],
     ["nobody signed in", () => void (mockUser = null)],
     ["an account from before", () => void (mockUser = { id: "a", ai_data_consent_at: hoursAgo(48) })],
     ["an account with a chat", () => void (mockNoChats = false)],

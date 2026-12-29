@@ -196,6 +196,7 @@ const NO_ACCOUNT_DATA = [
   "features/chat/model/firstRun.ts#firstRunOver",
   // Which accounts have had their tour on this phone: their ids alone, each asked for its own.
   "features/tour/model/firstTour.ts#toured",
+  "features/auth/model/nameAsk.ts#asked",
   // Whether this install has had its ask for notifications at sign-up.
   "features/notifications/hooks/useSignUpNotificationAsk.ts#askedAtSignUp",
   // When this phone last changed Library: a time, read against the storage line's own read.

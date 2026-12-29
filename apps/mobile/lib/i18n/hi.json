@@ -1198,7 +1198,8 @@
   "tour.scan_title": "सवाल स्कैन करें",
   "tour.calculator_title": "कैलकुलेटर इस्तेमाल करें",
   "tour.ask_title": "कुछ भी पूछें",
-  "tour.skip": "छोड़ें",
-  "tour.next": "आगे",
-  "tour.start": "शुरू करें"
+  "common.skip": "छोड़ें",
+  "common.next": "आगे",
+  "tour.start": "शुरू करें",
+  "login.name_title": "आपका नाम क्या है?"
 }

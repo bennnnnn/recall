@@ -42,6 +42,7 @@ jest.mock("@/features/auth/components/AiConsentRedirect", () => ({ AiConsentRedi
 jest.mock("@/features/chat/components/OpenedDocumentBootstrap", () => ({ OpenedDocumentBootstrap: () => null }));
 jest.mock("@/features/chat/components/ChatGoneNotice", () => ({ ChatGoneNotice: () => null }));
 jest.mock("@/features/billing/components/ProWelcome", () => ({ ProWelcome: () => null }));
+jest.mock("@/features/auth/components/AskName", () => ({ AskName: () => null }));
 jest.mock("@/features/tour/components/FirstTour", () => ({ FirstTour: () => null }));
 jest.mock("@/contexts/ActionFeedbackContext", () => ({ ActionFeedbackProvider: pass }));
 jest.mock("@/contexts/AppearanceContext", () => ({ AppearanceProvider: pass }));

@@ -55,8 +55,8 @@ export function TourPage({ onClose }: { onClose: () => void }) {
         )}
       </TourStage>
       <View style={s.actions}>
-        {last ? null : <Button title={t("tour.skip")} variant="ghost" onPress={onClose} style={s.action} />}
-        <Button title={t(last ? "tour.start" : "tour.next")} onPress={last ? onClose : next} style={s.action} />
+        {last ? null : <Button title={t("common.skip")} variant="ghost" onPress={onClose} style={s.action} />}
+        <Button title={t(last ? "tour.start" : "common.next")} onPress={last ? onClose : next} style={s.action} />
       </View>
     </View>
   );

@@ -1198,7 +1198,8 @@
   "tour.scan_title": "ጥያቄ ይቃኙ",
   "tour.calculator_title": "ካልኩሌተሩን ይጠቀሙ",
   "tour.ask_title": "ማንኛውንም ይጠይቁ",
-  "tour.skip": "ዝለል",
-  "tour.next": "ቀጣይ",
-  "tour.start": "ጀምር"
+  "common.skip": "ዝለል",
+  "common.next": "ቀጣይ",
+  "tour.start": "ጀምር",
+  "login.name_title": "ስምዎ ማን ነው?"
 }

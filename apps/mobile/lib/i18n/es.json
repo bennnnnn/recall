@@ -1219,7 +1219,8 @@
   "tour.scan_title": "Escanea un problema",
   "tour.calculator_title": "Usa la calculadora",
   "tour.ask_title": "Pregunta lo que quieras",
-  "tour.skip": "Omitir",
-  "tour.next": "Siguiente",
-  "tour.start": "Empezar"
+  "common.skip": "Omitir",
+  "common.next": "Siguiente",
+  "tour.start": "Empezar",
+  "login.name_title": "¿Cómo te llamas?"
 }

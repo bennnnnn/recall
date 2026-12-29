@@ -1240,7 +1240,8 @@
   "tour.scan_title": "Отсканируйте задачу",
   "tour.calculator_title": "Откройте калькулятор",
   "tour.ask_title": "Спросите о чём угодно",
-  "tour.skip": "Пропустить",
-  "tour.next": "Далее",
-  "tour.start": "Начать"
+  "common.skip": "Пропустить",
+  "common.next": "Далее",
+  "tour.start": "Начать",
+  "login.name_title": "Как вас зовут?"
 }
