@@ -59,6 +59,13 @@ jest.mock("@/lib/legalUrls", () => ({
   getLegalTermsUrl: () => "https://example.com/terms",
 }));
 
+/** The screen past its first question: the ways in. */
+async function renderWays(answer = "login.sign_up") {
+  const view = await render(<LoginScreen />);
+  await act(async () => { fireEvent.press(view.getByText(answer)); });
+  return view;
+}
+
 let resolveApple: (() => void) | undefined;
 let resolveGoogle: (() => void) | undefined;
 let mockSignedIn: { token: string; user: { ai_data_consent_at?: string | null } } | null = null;
@@ -95,10 +102,41 @@ describe("LoginScreen", () => {
     mockSignedIn = null;
   });
 
+  it.each([
+    ["login.sign_up", "login.sign_up"],
+    ["login.have_account", "login.email_submit"],
+  ])("asks first whether there is an account, then shows the ways in: %s", async (answer, title) => {
+    const view = await render(<LoginScreen />);
+    expect(view.getByText("app.name")).toBeOnTheScreen();
+    expect(view.queryByText("login.apple")).toBeNull();
+    await act(async () => { fireEvent.press(view.getByText(answer)); });
+    expect(view.getByRole("header")).toHaveTextContent(title);
+    expect(view.getByText("login.google")).toBeOnTheScreen();
+    await act(async () => { fireEvent.press(view.getByText("login.email_link")); });
+    expect(view.getByTestId("email-submit")).toHaveTextContent(title);
+  });
+
+  it("goes back to the question", async () => {
+    const view = await renderWays("login.have_account");
+    await act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
+    expect(view.getByText("login.have_account")).toBeOnTheScreen();
+    expect(view.queryByText("login.apple")).toBeNull();
+  });
+
+  it("stays on the way in while a sign-in is under way, so a second one cannot start beside it", async () => {
+    const view = await renderWays("login.have_account");
+    await act(async () => { fireEvent.press(view.getByText("login.google")); });
+    await act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
+    expect(view.queryByText("login.have_account")).toBeNull();
+    await act(async () => { resolveGoogle?.(); });
+    await act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
+    expect(view.getByText("login.have_account")).toBeOnTheScreen();
+  });
+
   it("says in one sentence that continuing agrees to the outside AI services, with Terms and Privacy Policy as its links", async () => {
     // The tap that signs in is the agreement (features/auth/api.ts sends it with the
     // sign-in), so the line names who answers; the Privacy Policy says what they receive.
-    const { getByRole, getByText, queryByText, toJSON } = await render(<LoginScreen />);
+    const { getByRole, getByText, queryByText, toJSON } = await renderWays();
     expect(getByText(AGREE_START)).toBeOnTheScreen();
     expect(getByRole("link", { name: "login.terms" })).toHaveTextContent("Terms");
     expect(getByRole("link", { name: "login.privacy" })).toHaveTextContent("Privacy Policy");
@@ -130,7 +168,7 @@ describe("LoginScreen", () => {
     // and a Berry pick in Settings turned the sign-in pink.
     setAccentSnapshot("berry");
     try {
-      const { getByTestId, getByLabelText, getByText, toJSON } = await render(<LoginScreen />);
+      const { getByTestId, getByLabelText, getByText, toJSON } = await renderWays();
       const footer = getByTestId("auth-scroll-footer");
       expect(footer).toContainElement(getByLabelText("login.google"));
       expect(footer).toContainElement(getByText(AGREE_START));
@@ -153,10 +191,9 @@ describe("LoginScreen", () => {
   });
 
   it("BUG FIX regression: only the tapped button shows its spinner, not every visible button", async () => {
-    const { getByLabelText, getByText, queryByText } = await render(<LoginScreen />);
+    const { getByLabelText, getByText, queryByText } = await renderWays();
 
     // Both buttons rendered with their normal (non-busy) content.
-    expect(getByText("app.name")).toBeOnTheScreen();
     expect(getByLabelText("app.name")).toBeOnTheScreen();
     expect(getByText("login.apple")).toBeOnTheScreen();
     expect(getByText("login.google")).toBeOnTheScreen();
@@ -177,7 +214,7 @@ describe("LoginScreen", () => {
   });
 
   it("offers email sign-in as a quiet link under the buttons", async () => {
-    const { getByText, getByLabelText, queryByLabelText, toJSON } = await render(<LoginScreen />);
+    const { getByText, getByLabelText, queryByLabelText, toJSON } = await renderWays();
     const order = JSON.stringify(toJSON());
     const at = (text: string) => order.indexOf(`"${text}"`);
     expect(at("login.google")).toBeLessThan(at("login.email_link"));
@@ -192,7 +229,7 @@ describe("LoginScreen", () => {
   });
 
   it("restores the tapped button's label after sign-in resolves", async () => {
-    const { getByText, queryByText } = await render(<LoginScreen />);
+    const { getByText, queryByText } = await renderWays();
 
     await act(async () => {
       fireEvent.press(getByText("login.google"));

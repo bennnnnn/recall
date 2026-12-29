@@ -197,6 +197,7 @@ beforeEach(() => {
 it("a new sign-in opens the chat with no consent screen, and the server records the agreement", async () => {
   const view = await render(<AuthProvider><App /></AuthProvider>);
   await settle();
+  await act(async () => fireEvent.press(view.getByText("login.have_account")));
   expect(view.getByText("login.agree_line")).toBeOnTheScreen();
 
   await act(async () => fireEvent.press(view.getByText("login.google")));
@@ -235,6 +236,7 @@ it("an account from before sign-in agreed: signing out from the consent screen a
 
   await act(async () => fireEvent.press(view.getByText("onboarding.consent_decline")));
   await settle();
+  await act(async () => fireEvent.press(view.getByText("login.have_account")));
   expect(view.getByText("login.agree_line")).toBeOnTheScreen();
 
   await act(async () => fireEvent.press(view.getByText("login.google")));

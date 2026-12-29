@@ -46,7 +46,6 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   const signOut = async () => {
     const confirmed = await confirmDialog({
       title: t("settings.sign_out_confirm_title"),
-      message: t("settings.sign_out_confirm_body"),
       cancelLabel: t("common.cancel"),
       confirmLabel: t("settings.sign_out"),
       destructive: true,

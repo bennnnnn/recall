@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
-import { type EmailStep, useEmailSignIn } from "@/features/auth/hooks/useEmailSignIn";
+import { type AccountChoice, type EmailStep, useEmailSignIn } from "@/features/auth/hooks/useEmailSignIn";
 import { CODE_LENGTH, type CodeSelection, enteredCode } from "@/features/auth/model/codeEntry";
 import { useReduceMotion } from "@/lib/theme/motion";
 import { Space } from "@/lib/theme/space";
@@ -12,12 +12,13 @@ import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
-import { SegmentedControl } from "@/ui/controls/SegmentedControl";
 import { TextField } from "@/ui/controls/TextField";
 import { useKeyboardHeight } from "@/ui/hooks/useKeyboardHeight";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 type Props = {
+  /** What the login screen was told: a new account, or one the user has. */
+  choice: AccountChoice;
   visible: boolean;
   onClose: () => void;
 };
@@ -38,7 +39,7 @@ const SUBMIT_KEYS: Record<EmailStep, string> = {
 };
 
 /** The login screen's way in by email, under the sign-in buttons. */
-export function EmailSignInLink({ disabled }: { disabled: boolean }) {
+export function EmailSignInLink({ choice, disabled }: { choice: AccountChoice; disabled: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -51,24 +52,24 @@ export function EmailSignInLink({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         style={s.link}
       />
-      <EmailSignInPage visible={open} onClose={() => setOpen(false)} />
+      <EmailSignInPage choice={choice} visible={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
 /**
- * Create an account or sign in, with an email and a password: the choice is at the top, and
- * the title and the button say which (owner, 2026-12-29). A code is asked only for a forgotten
+ * Create an account or sign in, with an email and a password: whichever the login screen was
+ * told first (owner, 2026-12-29), as the title and the button say. A code is asked only for a forgotten
  * password. A refusal shows under the field it is about. The button is a sign-in tap like the
  * login screen's, so the agreement line they sit over is repeated here, where the keyboard
  * cannot hide it.
  */
-export function EmailSignInPage({ visible, onClose }: Props) {
+export function EmailSignInPage({ choice, visible, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const themed = useMemo(() => makeStyles(theme), [theme]);
   const reduceMotion = useReduceMotion();
-  const flow = useEmailSignIn(onClose);
+  const flow = useEmailSignIn(choice, onClose);
   const { step, busy } = flow;
   const keyboardHeight = useKeyboardHeight(visible);
   // The layout lifts itself over the keyboard on iOS; Android resizes nothing (edge to edge).
@@ -91,18 +92,6 @@ export function EmailSignInPage({ visible, onClose }: Props) {
           />
           <View style={s.form}>
             <Text style={themed.title} accessibilityRole="header">{t(TITLE_KEYS[step])}</Text>
-            {step === "signup" || step === "signin" ? (
-              <SegmentedControl
-                segments={[
-                  { key: "signup", label: t("login.sign_up") },
-                  { key: "signin", label: t("login.email_submit") },
-                ]}
-                value={step}
-                onChange={flow.goTo}
-                accessibilityLabel={t("login.email_link")}
-                testID="email-choice"
-              />
-            ) : null}
             <Fields flow={flow} />
             <Button title={t(SUBMIT_KEYS[step])} size="lg" onPress={flow.submit} loading={busy} disabled={busy} testID="email-submit" />
             {step === "signin" ? (

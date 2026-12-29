@@ -16,6 +16,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 ## 1. Authentication (sign up & sign in)
 - ✅ **Google sign-in** — single "Continue with Google" button (requires native dev build + the
   Google config plugin / iOS URL scheme to be set).
+- ✅ **Sign up or I have an account** (owner, 2026-12-29) — the login screen asks this first; Apple,
+  Google and email come after it, and the email page is that choice's, with no switch in it.
 - ✅ **Account creation** — automatic on the first Google or Apple sign-in, or with an email and a
   password.
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
@@ -1080,7 +1082,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay atomic rows; `type` follows the topic and still drives prompt priority.
 - ✅ **Reads your recent chats once** — the first time the Memory screen opens, a
   `memory_history_scan` job reads the user lines of the 40 most recent non-quiz chats and
-  records `users.memory_history_scanned_at`; the screen shows "Reading your recent chats…"
+  records `users.memory_history_scanned_at`; the screen shows "Updating memory…"
   until it finishes. Chats are read newest first and a pass only adds facts memory is
   missing, so an old line never overrules a newer fact. Lines written before the user's last
   hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
