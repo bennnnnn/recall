@@ -13,22 +13,25 @@ type Props = {
   cancelLabel: string;
   saveLabel: string;
   saving?: boolean;
+  /** Nothing to save yet: Save is off, Cancel is not. */
+  saveDisabled?: boolean;
 };
 
-/** Cancel / title / Save row for form Sheets (rename, settings, reminder, due). */
-export function SheetFormHeader({
+/** The row under a form popup's fields: Cancel, its title, Save (`FormSheet`). */
+export function SheetFormBar({
   title,
   onCancel,
   onSave,
   cancelLabel,
   saveLabel,
   saving = false,
+  saveDisabled = false,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
 
   return (
-    <View style={s.header}>
+    <View style={s.bar}>
       <Pressable
         onPress={() => {
           tap();
@@ -40,14 +43,14 @@ export function SheetFormHeader({
         accessibilityRole="button"
         accessibilityLabel={cancelLabel}
         accessibilityState={{ disabled: saving }}
-        testID="sheet-form-header-cancel"
+        testID="sheet-form-cancel"
         style={s.side}
       >
         <Text style={s.cancelText} numberOfLines={1}>
           {cancelLabel}
         </Text>
       </Pressable>
-      <Text style={s.title} numberOfLines={1} accessibilityRole="header">
+      <Text style={s.title} numberOfLines={2} accessibilityRole="header">
         {title}
       </Text>
       <Pressable
@@ -56,18 +59,18 @@ export function SheetFormHeader({
           onSave();
         }}
         hitSlop={8}
-        disabled={saving}
+        disabled={saving || saveDisabled}
         accessible
         accessibilityRole="button"
         accessibilityLabel={saveLabel}
-        accessibilityState={{ disabled: saving, busy: saving }}
-        testID="sheet-form-header-save"
+        accessibilityState={{ disabled: saving || saveDisabled, busy: saving }}
+        testID="sheet-form-save"
         style={s.side}
       >
         {saving ? (
           <ActivityIndicator size="small" color={theme.primary} />
         ) : (
-          <Text style={s.saveText} numberOfLines={1}>
+          <Text style={[s.saveText, saveDisabled && s.saveOff]} numberOfLines={1}>
             {saveLabel}
           </Text>
         )}
@@ -78,14 +81,12 @@ export function SheetFormHeader({
 
 function makeStyles(C: Theme) {
   return StyleSheet.create({
-    header: {
+    bar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: Space.md,
       minHeight: Space.minTouch + 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: C.border,
       gap: Space.sm,
     },
     side: {
@@ -104,5 +105,6 @@ function makeStyles(C: Theme) {
     },
     cancelText: { ...Type.body, color: C.textSecondary },
     saveText: { ...Type.body, ...Weight.bold, color: C.primary, textAlign: "right" },
+    saveOff: { opacity: 0.4 },
   });
 }

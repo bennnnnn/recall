@@ -999,7 +999,6 @@
   "settings.reminder_lead_value": "{{count}} min avant",
   "settings.revoke_session": "Déconnecter l’appareil",
   "settings.revoke_session_confirm": "Déconnecter cet appareil ?",
-  "settings.save_profile": "Enregistrer le profil",
   "settings.security": "Sécurité",
   "settings.security_summary": "Appareils connectés à Raylem",
   "settings.storage": "Stockage de la bibliothèque",

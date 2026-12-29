@@ -999,7 +999,6 @@
   "settings.reminder_lead_value": "{{count}} min antes",
   "settings.revoke_session": "Sair do dispositivo",
   "settings.revoke_session_confirm": "Sair nesse dispositivo?",
-  "settings.save_profile": "Salvar perfil",
   "settings.security": "Segurança",
   "settings.security_summary": "Dispositivos conectados ao Raylem",
   "settings.storage": "Armazenamento da biblioteca",

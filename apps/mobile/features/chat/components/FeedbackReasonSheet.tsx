@@ -1,17 +1,14 @@
 /** After a thumbs down: why, as any of a few reasons and a note in the user's words, then Submit. */
-import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FEEDBACK_NOTE_MAX_CHARS, FEEDBACK_REASONS } from "@/features/chat/model/replyFeedback";
 import type { FeedbackDetail, FeedbackReason } from "@/lib/api/types";
 import { Space } from "@/lib/theme/space";
-import { type Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
-import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
 import { TextField } from "@/ui/controls/TextField";
-import { Sheet } from "@/ui/overlay/Sheet";
+import { FormSheet } from "@/ui/overlay/FormSheet";
 import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
 
 /** The note's lines before it scrolls inside: Submit under it stays in view (375 pt, keyboard up). */
@@ -25,15 +22,13 @@ type Props = {
 };
 
 /**
- * The reasons sheet: a centred title, the reasons as chips that wrap (each a checkbox, any
- * number picked, a picked one indigo), a note, and Submit, enabled once a reason is picked or
- * the note has words. Opening it again starts empty. The note and Submit stay above the
- * keyboard while the chips scroll (the sheet's `footer`), the note at most five lines tall.
+ * The reasons sheet: the reasons as chips that wrap (each a checkbox, any number picked, a
+ * picked one indigo), a note, and the title with Submit, enabled once a reason is picked or the
+ * note has words. Opening it again starts empty. The note and Submit stay above the keyboard
+ * while the chips scroll (`pinned`), the note at most five lines tall.
  */
 export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
   const closeAfterDiscard = useCloseAfterDiscard();
   const [picked, setPicked] = useState<ReadonlySet<FeedbackReason>>(() => new Set());
   const [note, setNote] = useState("");
@@ -55,39 +50,27 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
     });
   const reasons = FEEDBACK_REASONS.filter((reason) => picked.has(reason));
   const words = note.trim();
-  const footer = (
-    <View style={s.footer}>
-      <TextField
-        value={note}
-        onChangeText={setNote}
-        multiline
-        maxLines={NOTE_MAX_LINES}
-        maxLength={FEEDBACK_NOTE_MAX_CHARS}
-        placeholder={t("chat.feedback_note_placeholder")}
-        accessibilityLabel={t("chat.feedback_note_placeholder")}
-        testID="feedback-note"
-      />
-      <Button
-        title={t("common.submit")}
-        onPress={() => onSubmit({ reasons, note: words })}
-        disabled={reasons.length === 0 && !words}
-        testID="feedback-reason-submit"
-      />
-    </View>
-  );
-
   return (
-    <Sheet
+    <FormSheet
       visible={visible}
+      title={t("chat.feedback_reason_title")}
       onClose={() => closeAfterDiscard(words !== "", onClose)}
-      variant="bottom"
-      keyboardAvoiding
-      contentContainerStyle={s.sheet}
-      footer={footer}
+      onSave={() => onSubmit({ reasons, note: words })}
+      saveLabel={t("common.submit")}
+      saveDisabled={reasons.length === 0 && !words}
+      pinned={
+        <TextField
+          value={note}
+          onChangeText={setNote}
+          multiline
+          maxLines={NOTE_MAX_LINES}
+          maxLength={FEEDBACK_NOTE_MAX_CHARS}
+          placeholder={t("chat.feedback_note_placeholder")}
+          accessibilityLabel={t("chat.feedback_note_placeholder")}
+          testID="feedback-note"
+        />
+      }
     >
-      <Text style={s.title} accessibilityRole="header">
-        {t("chat.feedback_reason_title")}
-      </Text>
       <View style={s.chips}>
         {FEEDBACK_REASONS.map((reason) => (
           <Chip
@@ -101,21 +84,10 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
           />
         ))}
       </View>
-    </Sheet>
+    </FormSheet>
   );
 }
 
-function makeStyles(C: Theme) {
-  return StyleSheet.create({
-    sheet: { paddingHorizontal: Space.md },
-    title: {
-      ...Type.title,
-      color: C.text,
-      textAlign: "center",
-      paddingTop: Space.xs,
-      marginBottom: Space.lg,
-    },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: Space.xs },
-    footer: { gap: Space.sm, marginTop: Space.md },
-  });
-}
+const s = StyleSheet.create({
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: Space.xs },
+});

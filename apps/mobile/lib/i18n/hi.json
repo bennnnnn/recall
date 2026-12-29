@@ -986,7 +986,6 @@
   "settings.reminder_lead_value": "{{count}} मिनट पहले",
   "settings.revoke_session": "डिवाइस को साइन आउट करें",
   "settings.revoke_session_confirm": "उस डिवाइस से साइन आउट करें?",
-  "settings.save_profile": "प्रोफ़ाइल सेव करें",
   "settings.security": "सुरक्षा",
   "settings.security_summary": "Raylem में साइन इन किए गए डिवाइस",
   "settings.storage": "लाइब्रेरी स्टोरेज",
