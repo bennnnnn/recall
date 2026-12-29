@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,13 +7,11 @@ import { startEmailSignIn } from "@/features/auth/api";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { CODE_LENGTH, type CodeSelection, enteredCode } from "@/features/auth/model/codeEntry";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
-import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { TextField } from "@/ui/controls/TextField";
-import { Sheet } from "@/ui/overlay/Sheet";
-import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
+import { FormSheet } from "@/ui/overlay/FormSheet";
 
 type Props = {
   visible: boolean;
@@ -174,37 +172,27 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
   const { step, busy, close, submit } = flow;
 
   return (
-    <Sheet
+    <FormSheet
       visible={visible}
+      title={t("login.email_title")}
       onClose={close}
-      variant="bottom"
-      keyboardAvoiding
-      withHandle={false}
-      contentContainerStyle={s.sheet}
+      onSave={submit}
+      saveLabel={t(step === "email" ? "login.email_next" : "login.email_submit")}
+      saving={busy}
     >
-      <SheetFormHeader
-        title={t("login.email_title")}
-        onCancel={close}
-        onSave={submit}
-        cancelLabel={t("common.cancel")}
-        saveLabel={t(step === "email" ? "login.email_next" : "login.email_submit")}
-        saving={busy}
-      />
-      <View style={s.body}>
-        <StepField flow={flow} />
-        {step === "code" ? (
-          <Button
-            title={t("login.code_resend")}
-            variant="ghost"
-            size="sm"
-            onPress={() => void flow.sendCode(true)}
-            disabled={busy || !flow.resendReady}
-            style={s.link}
-          />
-        ) : null}
-        <AgreeLine style={agree.line} linkStyle={agree.link} />
-      </View>
-    </Sheet>
+      <StepField flow={flow} />
+      {step === "code" ? (
+        <Button
+          title={t("login.code_resend")}
+          variant="ghost"
+          size="sm"
+          onPress={() => void flow.sendCode(true)}
+          disabled={busy || !flow.resendReady}
+          style={s.link}
+        />
+      ) : null}
+      <AgreeLine style={agree.line} linkStyle={agree.link} />
+    </FormSheet>
   );
 }
 
@@ -301,9 +289,4 @@ function agreeStyles(theme: Theme) {
 
 const s = StyleSheet.create({
   link: { alignSelf: "center" },
-  sheet: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-  },
-  body: { padding: Space.md, gap: Space.sm },
 });

@@ -1002,7 +1002,6 @@
   "settings.reminder_lead_value": "за {{count}} мин до",
   "settings.revoke_session": "Выйти с устройства",
   "settings.revoke_session_confirm": "Выйти на выбранном устройстве?",
-  "settings.save_profile": "Сохранить профиль",
   "settings.security": "Безопасность",
   "settings.security_summary": "Устройства, вошедшие в Raylem",
   "settings.storage": "Хранилище библиотеки",

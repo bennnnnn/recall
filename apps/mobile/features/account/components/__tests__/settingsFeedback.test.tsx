@@ -11,11 +11,13 @@ jest.mock("@/ui/overlay/Sheet", () => {
   return {
     Sheet: ({
       children,
+      footer,
       visible,
     }: {
       children: React.ReactNode;
+      footer?: React.ReactNode;
       visible?: boolean;
-    }) => (visible ? <RNView>{children}</RNView> : null),
+    }) => (visible ? <RNView>{children}{footer}</RNView> : null),
   };
 });
 

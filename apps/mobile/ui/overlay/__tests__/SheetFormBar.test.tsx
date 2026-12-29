@@ -1,15 +1,15 @@
 import { render } from "@testing-library/react-native";
 
-import { SheetFormHeader } from "../SheetFormHeader";
+import { SheetFormBar } from "../SheetFormBar";
 
 jest.mock("@/lib/theme/colorScheme", () => ({
   useResolvedColorScheme: () => "light",
 }));
 
-describe("SheetFormHeader", () => {
+describe("SheetFormBar", () => {
   it("renders cancel, title, and save with 44pt targets", async () => {
     const { getByTestId, getByText } = await render(
-      <SheetFormHeader
+      <SheetFormBar
         title="Rename"
         onCancel={jest.fn()}
         onSave={jest.fn()}
@@ -23,13 +23,13 @@ describe("SheetFormHeader", () => {
     expect(getByText("Rename").props.accessibilityRole).toBe("header");
     expect(getByText("Cancel")).toBeOnTheScreen();
     expect(getByText("Save")).toBeOnTheScreen();
-    expect(getByTestId("sheet-form-header-cancel")).toHaveStyle({ minHeight: 44 });
-    expect(getByTestId("sheet-form-header-save")).toHaveStyle({ minHeight: 44 });
+    expect(getByTestId("sheet-form-cancel")).toHaveStyle({ minHeight: 44 });
+    expect(getByTestId("sheet-form-save")).toHaveStyle({ minHeight: 44 });
   });
 
   it("marks save busy and disabled while saving", async () => {
     const { getByTestId } = await render(
-      <SheetFormHeader
+      <SheetFormBar
         title="Name"
         onCancel={jest.fn()}
         onSave={jest.fn()}
@@ -39,11 +39,11 @@ describe("SheetFormHeader", () => {
       />,
     );
 
-    expect(getByTestId("sheet-form-header-save").props.accessibilityState).toEqual({
+    expect(getByTestId("sheet-form-save").props.accessibilityState).toEqual({
       disabled: true,
       busy: true,
     });
-    expect(getByTestId("sheet-form-header-cancel").props.accessibilityState).toEqual({
+    expect(getByTestId("sheet-form-cancel").props.accessibilityState).toEqual({
       disabled: true,
     });
   });

@@ -70,8 +70,8 @@ jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/ui/overlay/Sheet", () => {
   const { View: RNView } = jest.requireActual("react-native") as typeof import("react-native");
   return {
-    Sheet: ({ children, visible }: { children: ReactNode; visible: boolean }) =>
-      visible ? <RNView>{children}</RNView> : null,
+    Sheet: ({ children, footer, visible }: { children: ReactNode; footer?: ReactNode; visible: boolean }) =>
+      visible ? <RNView>{children}{footer}</RNView> : null,
   };
 });
 

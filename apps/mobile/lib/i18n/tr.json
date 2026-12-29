@@ -976,7 +976,6 @@
   "settings.reminder_lead_value": "{{count}} dk önce",
   "settings.revoke_session": "Cihaz oturumunu kapat",
   "settings.revoke_session_confirm": "Seçilen cihazda oturum kapatılsın mı?",
-  "settings.save_profile": "Profili kaydet",
   "settings.security": "Güvenlik",
   "settings.security_summary": "Raylem’de oturum açmış cihazlar",
   "settings.storage": "Kitaplık depolaması",

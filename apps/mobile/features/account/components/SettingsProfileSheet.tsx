@@ -1,15 +1,14 @@
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/ui/controls/Button";
-import { Sheet } from "@/ui/overlay/Sheet";
+import { TextField } from "@/ui/controls/TextField";
+import { FormSheet } from "@/ui/overlay/FormSheet";
 import { EditableProfileAvatar } from "@/features/account/components/EditableProfileAvatar";
 import { type useProfileEditor } from "@/features/account/hooks/useProfileEditor";
 import { Space } from "@/lib/theme/space";
-import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
-import { Type, Weight } from "@/lib/theme/type";
-import { Radius } from "@/lib/theme/radius";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = {
   editor: ReturnType<typeof useProfileEditor>;
@@ -24,116 +23,59 @@ export function SettingsProfileSheet({ editor, avatarUri, token }: Props) {
   const busy = editor.saving || editor.picking;
 
   return (
-    <Sheet
+    <FormSheet
       visible={editor.visible}
+      title={t("settings.edit_profile")}
       onClose={editor.close}
-      variant="bottom"
-      keyboardAvoiding
-      handleColor={theme.textSecondary}
-      backdropDismiss={!busy}
-      backdropColor={withAlpha(theme.bg, 0.35)}
-      contentContainerStyle={s.sheet}
+      onSave={() => void editor.save()}
+      saving={editor.saving}
+      saveDisabled={editor.picking}
+      testID="settings-profile-sheet"
     >
-      <View style={s.body} testID="settings-profile-sheet">
-        <EditableProfileAvatar
-          name={editor.name}
-          uri={editor.photo?.localUri ?? (editor.photoRemoved ? null : avatarUri)}
-          token={token}
-          size={144}
-          icon="camera"
-          label={t("settings.change_photo")}
-          onPress={() => void editor.choosePhoto()}
-          disabled={busy}
-          busy={editor.picking}
-        />
-        {editor.photo || (avatarUri && !editor.photoRemoved) ? (
-          <Pressable
-            onPress={editor.removePhoto}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: busy }}
-            style={({ pressed }) => [s.removePhoto, pressed && s.pressed]}
-          >
-            <Text style={s.removePhotoText}>{t("settings.remove_photo")}</Text>
-          </Pressable>
-        ) : null}
-        <View style={s.nameField}>
-          <Text style={s.nameLabel} accessible={false}>{t("settings.name_label")}</Text>
-          <TextInput
-            style={s.nameInput}
-            accessibilityLabel={t("settings.name_label")}
-            value={editor.name}
-            onChangeText={editor.setName}
-            editable={!busy}
-            maxLength={80}
-            autoCapitalize="words"
-            autoCorrect={false}
-            spellCheck={false}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={() => void editor.save()}
-          />
-        </View>
-        {editor.error ? <Text style={s.error} accessibilityRole="alert">{editor.error}</Text> : null}
-        <Button
-          title={t("settings.save_profile")}
-          size="lg"
-          onPress={() => void editor.save()}
-          loading={editor.saving}
-          disabled={busy}
-          style={s.save}
-        />
+      <EditableProfileAvatar
+        name={editor.name}
+        uri={editor.photo?.localUri ?? (editor.photoRemoved ? null : avatarUri)}
+        token={token}
+        size={144}
+        icon="camera"
+        label={t("settings.change_photo")}
+        onPress={() => void editor.choosePhoto()}
+        disabled={busy}
+        busy={editor.picking}
+      />
+      {editor.photo || (avatarUri && !editor.photoRemoved) ? (
         <Pressable
-          onPress={editor.close}
+          onPress={editor.removePhoto}
           disabled={busy}
           accessibilityRole="button"
           accessibilityState={{ disabled: busy }}
-          style={({ pressed }) => [s.cancel, pressed && s.pressed]}
+          style={({ pressed }) => [s.removePhoto, pressed && s.pressed]}
         >
-          <Text style={s.cancelText}>{t("common.cancel")}</Text>
+          <Text style={s.removePhotoText}>{t("settings.remove_photo")}</Text>
         </Pressable>
-      </View>
-    </Sheet>
+      ) : null}
+      <TextField
+        label={t("settings.name_label")}
+        value={editor.name}
+        onChangeText={editor.setName}
+        editable={!busy}
+        error={editor.error}
+        maxLength={80}
+        autoCapitalize="words"
+        autoCorrect={false}
+        spellCheck={false}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={() => void editor.save()}
+      />
+    </FormSheet>
   );
 }
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
-    sheet: {
-      backgroundColor: theme.surfaceAlt,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
-    },
-    body: { paddingHorizontal: Space.gutter, paddingTop: Space.xl, paddingBottom: Space.lg },
-    nameField: {
-      marginTop: Space.xl,
-      borderWidth: 1.5,
-      borderColor: theme.border,
-      borderRadius: Radius.full,
-      minHeight: 56,
-      justifyContent: "center",
-    },
-    nameLabel: {
-      ...Type.secondary,
-      color: theme.textSecondary,
-      position: "absolute",
-      top: -12,
-      left: Space.md,
-      paddingHorizontal: Space.xs,
-      backgroundColor: theme.surfaceAlt,
-    },
-    nameInput: {
-      ...Type.body,
-      color: theme.text,
-      paddingHorizontal: Space.lg,
-      paddingVertical: Space.md,
-    },
-    error: { ...Type.secondary, color: theme.danger, marginTop: Space.md, textAlign: "center" },
-    save: { alignSelf: "center", marginTop: Space.xl, minWidth: 180 },
-    removePhoto: { alignSelf: "center", marginTop: Space.sm, minHeight: Space.minTouch, justifyContent: "center", paddingHorizontal: Space.lg },
+    removePhoto: { alignSelf: "center", minHeight: Space.minTouch, justifyContent: "center", paddingHorizontal: Space.lg },
     removePhotoText: { ...Type.body, color: theme.danger },
-    cancel: { alignSelf: "center", marginTop: Space.sm, minHeight: 48, justifyContent: "center", paddingHorizontal: Space.lg },
-    cancelText: { ...Type.body, ...Weight.semibold, color: theme.text },
     pressed: { opacity: 0.65 },
   });
 }

@@ -164,9 +164,9 @@ describe("rating a reply", () => {
       expect(within(scroll).getByTestId(`feedback-reason-${reason}`)).toBeTruthy();
     }
     expect(within(scroll).queryByTestId("feedback-note")).toBeNull();
-    expect(within(scroll).queryByTestId("feedback-reason-submit")).toBeNull();
+    expect(within(scroll).queryByTestId("sheet-form-save")).toBeNull();
     expect(view.getByTestId("feedback-note")).toHaveStyle({ maxHeight: 5 * 24 + 24 + 2 });
-    const submit = view.getByTestId("feedback-reason-submit");
+    const submit = view.getByTestId("sheet-form-save");
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(submit);
     expect(rate).toHaveBeenCalledTimes(1);
@@ -175,7 +175,7 @@ describe("rating a reply", () => {
     expect(view.getByTestId("feedback-reason-too_long").props.accessibilityState).toMatchObject({
       checked: true,
     });
-    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    await fireEvent.press(view.getByTestId("sheet-form-save"));
     expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["too_long"], note: "" });
     expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks");
     expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
@@ -194,7 +194,7 @@ describe("rating a reply", () => {
       .filter((chip) => chip.props.accessibilityState.checked)
       .map((chip) => chip.props.testID);
     expect(checked).toEqual(["feedback-reason-wrong", "feedback-reason-unsafe"]);
-    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    await fireEvent.press(view.getByTestId("sheet-form-save"));
     // In the order shown.
     expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["wrong", "unsafe"], note: "" });
   });
@@ -207,11 +207,11 @@ describe("rating a reply", () => {
     expect(note.props.maxLength).toBe(500);
     expect(note.props.placeholder).toBe("chat.feedback_note_placeholder");
     await fireEvent.changeText(note, "   ");
-    expect(view.getByTestId("feedback-reason-submit").props.accessibilityState).toMatchObject({
+    expect(view.getByTestId("sheet-form-save").props.accessibilityState).toMatchObject({
       disabled: true,
     });
     await fireEvent.changeText(note, "  It made up a date. ");
-    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    await fireEvent.press(view.getByTestId("sheet-form-save"));
     expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: [], note: "It made up a date." });
     expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks");
   });

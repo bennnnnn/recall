@@ -1,17 +1,13 @@
 /**
  * Bottom-sheet editor for one text value: a profile field, custom instructions, a
- * memory. Matches ChatRenameSheet Sheet pattern. Closing it with changed text asks first.
+ * memory. Closing it with changed text asks first.
  */
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { useTranslation } from "react-i18next";
+import { StyleSheet, Text } from "react-native";
 
 import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
-import { Sheet } from "@/ui/overlay/Sheet";
-import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
+import { FormSheet } from "@/ui/overlay/FormSheet";
 import { TextField } from "@/ui/controls/TextField";
-import { Radius } from "@/lib/theme/radius";
-import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 
@@ -43,7 +39,6 @@ export function FieldSheet({
   saving = false,
 }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
   // The text it opened with, taken as it opens (the caller sets both in one tap).
   const [opening, setOpening] = useState({ visible, value });
@@ -57,50 +52,23 @@ export function FieldSheet({
   };
 
   return (
-    <Sheet
-      visible={visible}
-      onClose={close}
-      variant="bottom"
-      keyboardAvoiding
-      withHandle={false}
-      contentContainerStyle={s.sheet}
-    >
-      <SheetFormHeader
-        title={title}
-        onCancel={close}
-        onSave={onSave}
-        cancelLabel={t("common.cancel")}
-        saveLabel={t("common.save")}
-        saving={saving}
+    <FormSheet visible={visible} title={title} onClose={close} onSave={onSave} saving={saving}>
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+      <TextField
+        value={value}
+        onChangeText={onChangeText}
+        autoFocus
+        returnKeyType={multiline ? "default" : "done"}
+        onSubmitEditing={multiline ? undefined : onSave}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        multiline={multiline}
+        editable={!saving}
       />
-      <View style={s.body}>
-        {hint ? <Text style={s.hint}>{hint}</Text> : null}
-        <TextField
-          value={value}
-          onChangeText={onChangeText}
-          autoFocus
-          returnKeyType={multiline ? "default" : "done"}
-          onSubmitEditing={multiline ? undefined : onSave}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          multiline={multiline}
-          editable={!saving}
-        />
-      </View>
-    </Sheet>
+    </FormSheet>
   );
 }
 
 function makeStyles(C: Theme) {
-  return StyleSheet.create({
-    sheet: {
-      paddingHorizontal: 0,
-      paddingTop: 0,
-      backgroundColor: C.bg,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
-    },
-    body: { padding: Space.md, gap: Space.sm },
-    hint: { ...Type.secondary, color: C.textSecondary },
-  });
+  return StyleSheet.create({ hint: { ...Type.secondary, color: C.textSecondary } });
 }
