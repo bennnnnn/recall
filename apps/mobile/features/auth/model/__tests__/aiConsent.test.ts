@@ -34,7 +34,7 @@ describe("aiConsentRedirect", () => {
     },
   );
 
-  it.each(["/consent", "/login", "/onboarding"])("leaves %s alone", (pathname) => {
+  it.each(["/consent", "/login"])("leaves %s alone", (pathname) => {
     expect(aiConsentRedirect(notYet, pathname)).toBeNull();
   });
 

@@ -197,7 +197,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 13.1 | Onboarding completes and lands on chat | ☐ | ☐ | First-run only |
+| 13.1 | First open shows sign-in; signing in lands on chat | ☐ | ☐ | First-run only |
 | 13.2 | Edit profile fields (name, age, country, job) | ☐ | ☐ | Saves + reflects in Settings |
 | 13.3 | Data controls — export my data | ☐ | ☐ | Produces a downloadable archive |
 | 13.4 | Data controls — delete account | ☐ | ☐ | Confirms; clears sessions + data |
@@ -286,14 +286,14 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
 | 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and Side projects (or Recent work) as cards, names only; opening one shows today's date and the facts. No page is named after the project. |
-| 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Reading your recent chats…" shows, then pages from those chats appear without leaving the screen. |
+| 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Updating memory…" shows, then pages from those chats appear without leaving the screen. |
 | 18.3 | Open a page, ⋯ → Edit, change one fact, remove another, Save | ☐ | ☐ | Each fact is a field with a remove button; Save writes only what changed and the page shows it; Cancel throws the edit away. |
 | 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. No fact says muted and there is no Mute or Unmute: the page lists only the facts Raylem uses. |
 | 18.5 | Delete a whole page | ☐ | ☐ | Confirm dialog, then back to the list without the page. |
 | 18.6 | Say "I have a peanut allergy", then "I'm building a dating app" | ☐ | ☐ | The allergy is not saved unless you said "remember" or turned on sensitive topics; the dating app is saved as a project. |
 | 18.7 | Edit a long page (Other) and tap a field near the bottom | ☐ | ☐ | The field scrolls above the keyboard, iOS and Android. |
 | 18.8 | Switch accounts with Memory open | ☐ | ☐ | The next account never shows the previous account's pages. |
-| 18.9 | While "Reading your recent chats…" shows, delete a fact you said in an older chat | ☐ | ☐ | The fact stays deleted after the banner goes away. |
+| 18.9 | While "Updating memory…" shows, delete a fact you said in an older chat | ☐ | ☐ | The fact stays deleted after the banner goes away. |
 | 18.10 | Turn on airplane mode, delete two facts, then turn it off | ☐ | ☐ | Both deletes fail and both facts come back; nothing else on the page changes. |
 
 ---
@@ -304,7 +304,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 
 | # | Test | iPad | Notes |
 |---|------|------|-------|
-| 19.1 | Sign in with Apple and with Google, then onboarding | ☐ | Lands on chat. |
+| 19.1 | Sign in with Apple and with Google | ☐ | Lands on chat. |
 | 19.2 | Send, stream, stop and regenerate in portrait and landscape | ☐ | Composer above the keyboard, also with a hardware keyboard attached; messages keep their width. |
 | 19.3 | Rotate mid-stream, open the drawer, rotate back | ☐ | No clipped header, stray overlay, or drawer stuck half open. |
 | 19.4 | Split View and Slide Over at ⅓, ½ and ⅔ width | ☐ | Layout reflows like a narrow phone; nothing overlaps. |

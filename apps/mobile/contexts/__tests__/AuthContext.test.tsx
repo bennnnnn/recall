@@ -5,7 +5,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { AuthProvider, readDevicePushToken, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
 import { logoutSession } from "@/lib/api/logout";
-import { clearOnboarded, clearToken, CorruptSessionError, getOnboarded, getToken, setTokenPair } from "@/lib/auth/session";
+import { clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
 import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { ensureLocale } from "@/lib/i18n";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
@@ -29,7 +29,6 @@ jest.mock("@/lib/auth/session", () => {
     getToken: jest.fn(), getRefreshToken: jest.fn(async () => "refresh-a"),
     setTokenPair: jest.fn(async () => true),
     clearToken: jest.fn(async () => { generation++; }),
-    getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
     CorruptSessionError: class CorruptSessionError extends Error {},
   };
 });
@@ -64,12 +63,10 @@ jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => tr
 const userA = { id: "account-a", name: "Alice", locale: "en" } as User;
 const userB = { id: "account-b", name: "Bob", locale: "en" } as User;
 let current: ReturnType<typeof useAuth>;
-/** Each `onboarded` the app below the shell was drawn with, in order. */
-let drawnOnboarded: boolean[] = [];
 
 function Probe() {
   const auth = useAuth();
-  useLayoutEffect(() => { current = auth; drawnOnboarded.push(auth.onboarded); }, [auth]);
+  useLayoutEffect(() => { current = auth; }, [auth]);
   return <Text>{auth.user?.name ?? "signed-out"}</Text>;
 }
 
@@ -333,15 +330,13 @@ it("signs out when startup validation reports a genuine unauthorized session", a
 });
 
 // The server ended the session (it expired, or another device signed it out): the user did not
-// sign out, so they come back to sign-in, not the introduction (and its Pro offer), and the same
+// sign out, so the same
 // account finds its unsent drafts (the drafts file names the account; only it reads it back).
-it("sends a session the server ended to sign-in, keeping the introduction done and the drafts", async () => {
+it("sends a session the server ended to sign-in, keeping the drafts", async () => {
   await mount();
   const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
   await act(async () => { setUnauthorizedHandler.mock.calls.at(-1)[0](); });
   expect(current.token).toBeNull();
-  expect(current.onboarded).toBe(true);
-  expect(clearOnboarded).not.toHaveBeenCalled();
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
 });
 
@@ -357,15 +352,12 @@ it("names the stored token's account when a launch with no profile is refused", 
     throw new Error("unauthorized");
   });
   await mount();
-  expect(current.onboarded).toBe(true);
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
 });
 
-it("clears the drafts and the introduction on a sign-out the user chose", async () => {
+it("clears the drafts on a sign-out the user chose", async () => {
   await mount();
   await act(async () => { await current.signOut(); });
-  expect(current.onboarded).toBe(false);
-  expect(clearOnboarded).toHaveBeenCalled();
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
 });
 
@@ -617,27 +609,12 @@ describe("launch restore", () => {
     }
   });
 
-  // Review of #3163: Sign out on a signed-out launch cleared onboarding, so the introduction showed again.
-  it("offers Retry alone while a signed-out launch reads onboarding slowly", async () => {
-    jest.useFakeTimers();
-    try {
-      (getToken as jest.Mock).mockResolvedValueOnce(null);
-      (getOnboarded as jest.Mock).mockReturnValueOnce(deferred<boolean>().promise);
-      const screen = await mount();
-      await act(async () => jest.advanceTimersByTime(4000));
-      expect(screen.getByRole("button", { name: "common.retry" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "settings.sign_out" })).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
   // Review of #3163: a corrupt record has no session to end; its own branch clears it.
   it("offers Retry alone while a corrupt record's launch reads slowly", async () => {
     jest.useFakeTimers();
     try {
       (getToken as jest.Mock).mockRejectedValueOnce(new CorruptSessionError());
-      (getOnboarded as jest.Mock).mockReturnValueOnce(deferred<boolean>().promise);
+      (readCachedUser as jest.Mock).mockReturnValueOnce(deferred<User | null>().promise);
       const screen = await mount();
       await act(async () => jest.advanceTimersByTime(4000));
       expect(screen.getByRole("button", { name: "common.retry" })).toBeTruthy();
@@ -898,9 +875,6 @@ describe("the stored sign-in at launch", () => {
     // its owner may be another account whose session the server ended.
     expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
     expect(api.me).not.toHaveBeenCalled();
-    // Sign-in itself, not the introduction before it.
-    expect(current.onboarded).toBe(true);
-    expect(clearOnboarded).not.toHaveBeenCalled();
     // Counted once, and told nothing: not the record, a token or whose it was.
     expect(reportCorruptSessionCleared).toHaveBeenCalledTimes(1);
     expect(reportCorruptSessionCleared).toHaveBeenCalledWith();
@@ -933,20 +907,13 @@ describe("the stored sign-in at launch", () => {
     expect(reportCorruptSessionCleared).not.toHaveBeenCalled();
   });
 
-  // Review of #3163: signing out of a launch that read no session cleared the introduction too,
-  // and the user saw it again for an account the phone never saw.
-  it("keeps the introduction when signing out of a launch that read no session", async () => {
+  it("opens sign-in when signing out of a launch that read no session", async () => {
     (getToken as jest.Mock).mockRejectedValueOnce(new Error("User interaction is not allowed"));
     const rendered = await mount();
-    drawnOnboarded = [];
     await fireEvent.press(rendered.getByRole("button", { name: "settings.sign_out" }));
     await act(settle);
     expect(clearToken).toHaveBeenCalled();
-    expect(clearOnboarded).not.toHaveBeenCalled();
-    // Read before Sign out shows: leaving opens sign-in at once, never the introduction on the
-    // way to it (review of #3163).
-    expect(drawnOnboarded.length).toBeGreaterThan(0);
-    expect(drawnOnboarded).not.toContain(false);
+    expect(rendered.getByText("signed-out")).toBeTruthy();
   });
 
   it("can be signed out of after a network error, the way Settings signs out", async () => {
@@ -966,7 +933,6 @@ describe("the stored sign-in at launch", () => {
     expect(rendered.queryByText("login.error_generic")).toBeNull();
     expect(clearToken).toHaveBeenCalledTimes(1);
     expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
-    expect(clearOnboarded).toHaveBeenCalled();
     // The server forgets the session too, with the token the launch read.
     expect(logoutSession).toHaveBeenCalledWith(jwt, "refresh-a", null);
   });

@@ -85,7 +85,6 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: (...args: unknown[]) => mockRe
 jest.mock("@/lib/api/logout", () => ({ logoutSession: (...args: unknown[]) => mockLogoutSession(...args) }));
 jest.mock("@/lib/api/connectionFailures", () => ({ onConnectionAnswered: () => () => {} }));
 jest.mock("@/lib/foregroundRefresh", () => ({ onAppStateChange: () => () => {} }));
-jest.mock("@/lib/onboarding", () => ({}));
 
 type Modules = {
   auth: typeof import("@/lib/auth/session");

@@ -310,6 +310,7 @@
       "expo-router",
       "expo-asset",
       "./plugins/withOpenedDocumentIntent.js",
+      "./plugins/withoutStoredAnswers.js",
       [
         "expo-secure-store",
         {

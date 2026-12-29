@@ -20,7 +20,7 @@ import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 
 /** How a session ended on this phone: the user signed out; the phone could not read the sign-in;
  * or the server refused it (expired, signed out from another device, the account deleted there).
- * Only `signed_out` shows the introduction again and deletes the saved drafts (AuthContext's
+ * Only `signed_out` deletes the saved drafts (AuthContext's
  * `endSession`): it is the end that may hand the phone to someone else. */
 export type SessionEnd = "signed_out" | "unreadable" | "rejected";
 
