@@ -449,8 +449,8 @@ _COLLECTIVE_DISCLOSURE = re.compile(
 # An ask after a pause, typed with no question mark: "I'm thinking about quitting my job,
 # thoughts.", "…, is that a bad idea". "I'm having suicidal thoughts" tells.
 _ASKS_AFTER_A_PAUSE = re.compile(
-    r"[,;:.!\u2026\u2013\u2014-]\s*(?:(?:and |but |so )?(?:is|are|am|was|do|does|did|can|could|"
-    r"should|would|will) (?:it|that|this|i|we|he|she|they|you|u|there)\b|(?:any )?thoughts\W*$)"
+    r"[,;:.!\u2026\u2013\u2014-]\s*(?:(?:and |but )?(?:is|are|am|was|do|does|did|can|could|"
+    r"should|would|will) (?:it|that|this|i|we|he|she|they|you|u|there)\b|(?:thoughts|any \w+)\W*$)"
 )
 
 
