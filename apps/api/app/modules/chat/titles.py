@@ -475,13 +475,17 @@ def finalize_generated_title(
         # user's own words hold that maths and theirs ("Graph x = 2").
         if not words or title_maths.only_maths(words):
             return _maths_title(words or title, title, locale)
+        # A verb read from the maths is a guess beside words: "find the derivative of x³ + 2x"
+        # was "Simplifying x³ + 2x". Only an equation, or a photo's maths, still gets one.
+        words = title_maths.undrawn(words)
         title = title_maths.without_answer(words, title)
-        if not title_maths.holds(words, title):
+        if title_maths.holds(words, title):
+            named = len(words) > _FALLBACK_CHARS and title_maths.states(title)
+        else:
+            named = title_maths.states(title) or _at_attachment(user_message) is not None
+        if named:
             return _maths_title(title, title, locale)
-        whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS
-        if whole and len(words) <= _FALLBACK_CHARS:
-            return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
-        return _maths_title(title, title, locale)
+        return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
     return ChatTitle(_superscript_powers(title))
 
 
@@ -517,8 +521,11 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
         if not text or (caption and names_nothing(caption)):
             return _attachment_title(user_message)
         text = caption or text
-    if title_maths.only_maths(text) or title_maths.is_drawn(text):
+    if title_maths.only_maths(text):
         return _maths_title(text, None, locale)
+    text = title_maths.undrawn(text)
+    if title_maths.is_drawn(text):
+        return _maths_title(title_maths.maths_in(text), None, locale)
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.
         last = re.split(r"(?<=[.!?…]) +", text)[-1]
@@ -529,9 +536,12 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
         return _SMALL_TALK
     head = words[0]
     # Spaces in a short equation are formatting. A word cutoff can drop the RHS.
-    limit = len(words) if "=" in text and len(text) <= _FALLBACK_CHARS else _FALLBACK_WORDS
-    for word in words[1:limit]:
-        if len(head) + 1 + len(word) > _FALLBACK_CHARS:
+    # So are those in a sum: "x^3 + 2x" counts as no words.
+    whole = "=" in text and len(text) <= _FALLBACK_CHARS
+    prose = 1
+    for word in words[1:]:
+        prose += title_quality.is_prose(word)
+        if (prose > _FALLBACK_WORDS and not whole) or len(head) + 1 + len(word) > _FALLBACK_CHARS:
             break
         head = f"{head} {word}"
     head = head[:_FALLBACK_CHARS]

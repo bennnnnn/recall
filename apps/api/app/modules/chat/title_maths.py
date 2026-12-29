@@ -27,6 +27,16 @@ _DRAWN = re.compile(
 _COMMAND = re.compile(r"\\[A-Za-z]+")
 # A raised digit is a letter to ``\w``: "x²y" is two letters.
 _LETTERS = re.compile(r"[^\W\d_²³¹⁰⁴-⁹⁻ⁿ]+")
+# The commands with one character of their own.
+_SIGNS = {
+    "times": "×", "cdot": "·", "div": "÷", "pm": "±", "pi": "π", "theta": "θ", "alpha": "α",
+    "beta": "β", "infty": "∞", "leq?": "≤", "geq?": "≥", "neq?": "≠", "left": "", "right": "",
+}  # fmt: skip
+_FUNCTION = re.compile(r"\\(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)(?![A-Za-z])")
+_ROOT = re.compile(r"\\sqrt\{([^{}]*)\}")
+_FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
+# "d/dx x", not "d/dxx".
+_AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])")
 _GREEK = re.compile(r"\\(?:alpha|beta|gamma|delta|theta|lambda|mu|omega|phi|rho|sigma)(?![A-Za-z])")
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
@@ -150,6 +160,37 @@ def only_maths(text: str) -> bool:
 def is_drawn(text: str) -> bool:
     """``text`` holds keypad LaTeX, which no title shows."""
     return _DRAWN.search(text) is not None
+
+
+def undrawn(words: str) -> str:
+    """The keypad's LaTeX in ``words`` as characters: "why is √2 irrational". What has none
+    (a sum's bounds, a system) stays, for ``is_drawn`` to find."""
+    for command, sign in _SIGNS.items():
+        words = re.sub(rf"\\{command}(?![A-Za-z])[ ]?", sign, words)
+    words = _FUNCTION.sub(r"\1", words)
+    before = ""
+    while words != before:  # the innermost box first
+        before = words
+        words = _ROOT.sub(lambda m: f"√{_boxed(m[1])}", words)
+        words = _AGAINST.sub(r"\1 ", words)
+        words = _FRACTION.sub(lambda m: f"{_boxed(m[1])}/{_boxed(m[2])}", words)
+    return words
+
+
+def _boxed(inner: str) -> str:
+    inner = inner.strip()
+    return inner if re.fullmatch(r"[\w.√^²³]+", inner) else f"({inner})"
+
+
+def maths_in(words: str) -> str:
+    """``words`` without their prose."""
+    kept = (part for part in words.split() if not _is_word(_COMMAND.sub(" ", part)))
+    return " ".join(kept)
+
+
+def states(maths: str) -> bool:
+    """``maths`` is an equation or a comparison."""
+    return _RELATION.search(maths) is not None
 
 
 def _typed(text: str) -> str:

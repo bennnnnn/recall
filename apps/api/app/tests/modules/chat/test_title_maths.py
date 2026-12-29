@@ -84,6 +84,25 @@ def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
     assert titles.fallback_title(message).text == "Summarize this worksheet"
 
 
+@pytest.mark.parametrize(
+    ("message", "model", "title"),
+    [
+        ("find the derivative of x^3 + 2x", "x³ + 2x", "Find the derivative of x³ + 2x"),
+        ("find the derivative of $x^{3}+2x$", "x³ + 2x", "Find the derivative of x³+2x"),
+        ("factor x^2 - 5x + 6 for me please", "x² - 5x + 6", "Factor x² - 5x + 6 for me please"),
+        ("Explain why $\\sqrt{2}$ is irrational", None, "Explain why √2 is irrational"),
+        ("I got $3\\times 4=12$ is that right", "3 × 4 = 12", "I got 3×4=12 is that right"),
+        ("expand $\\frac{x+1}{2}$ for me", "(x+1)/2", "Expand (x+1)/2 for me"),
+        ("is $\\sin\\left(30\\right)$ a half", None, "Is sin(30) a half"),
+        ("what is $\\sum_{n=1}^{3}n$ here", None, "Maths calculation"),
+    ],
+)
+def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str) -> None:
+    assert titles._superscript_powers(titles.fallback_title(message).text) == title
+    if model is not None:
+        assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
+
+
 def test_a_bounded_sum_is_no_equation() -> None:
     named = titles.finalize_generated_title("1+2+3=6", "$\\sum_{n=1}^{3}n$")
     assert named == titles.ChatTitle("Calculating 1 + 2 + 3")
@@ -92,9 +111,9 @@ def test_a_bounded_sum_is_no_equation() -> None:
 @pytest.mark.parametrize(
     ("message", "model", "title"),
     [
-        ("find $\\frac{d}{dx}x^{3}$", "d/dx x³", "Finding a derivative"),
+        ("find $\\frac{d}{dx}x^{3}$", "d/dx x³", "Find d/dx x³"),
         ("integrate $\\int x^{2}dx$", "∫x² dx", "Finding an integral"),
-        ("calculate $\\sqrt{16}$", "√16 = 4", "Calculating √16"),
+        ("calculate $\\sqrt{16}$", "√16 = 4", "Calculate √16"),
         ("$\\frac{x}{2}=3$", "x/2 = 3", "Solving x/2 = 3"),
         ("$\\operatorname{sum}(1,2,3)$", None, "Maths calculation"),
         ("$\\operatorname{stdev}(1,2,3)$", None, "Maths calculation"),

@@ -32,6 +32,13 @@ _WORDS = re.compile(r"[^\W\d_]{2,}")
 # A title all in brackets is the model's note, not a name: "[No response generated]" on a
 # chat that opened with "Tell me one joke".
 _NOTE = re.compile(r"[\[(<{【\uff08][^\[\](){}<>]+[\])>}】\uff09]")
+
+
+def is_prose(token: str) -> bool:
+    """``token`` is a word, not a number, a sign or a piece of a sum ("x^3")."""
+    return _WORDS.search(token) is not None or not re.search(r"[\d+*/^=×÷·√−-]", token)  # noqa: RUF001 - maths signs
+
+
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
 
 

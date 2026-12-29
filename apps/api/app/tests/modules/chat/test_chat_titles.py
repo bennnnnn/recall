@@ -146,7 +146,7 @@ def test_a_title_about_titles_is_kept(raw: str):
         ("ዜና", "ዜና"),
         # Raised letters stay as typed, never folded into powers.
         ("Mᵐᵉ Dupont", "Mᵐᵉ Dupont"),
-        ("The nᵗʰ term of 3, 5, 7", "The nᵗʰ term of 3, 5"),
+        ("The nᵗʰ term of 3, 5, 7", "The nᵗʰ term of 3, 5, 7"),
     ],
 )
 def test_fallback_title_is_the_users_first_words(message: str, title: str):
