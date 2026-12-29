@@ -13,13 +13,15 @@ jest.mock("expo-file-system/legacy", () => ({}));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 const RATE = 16_000;
+/** Heard, but under the level that counts as speech. */
+const SOFT = 370;
 let clock = 1_000_000;
 
 /** `ms` of sound at one loudness, a tenth of a second at a time, as the phone hands it over. */
-function hear(amplitude: number, ms: number) {
+function hear(amplitude: number, ms: number, rate = RATE) {
   for (let heard = 0; heard < ms; heard += 100) {
     clock += 100;
-    mic.onSamples(new Int16Array(RATE / 10).fill(amplitude), RATE);
+    mic.onSamples(new Int16Array(rate / 10).fill(amplitude), rate);
   }
 }
 const speak = (ms: number) => hear(9_000, ms);
@@ -102,4 +104,29 @@ it("says the microphone stopped, and hears nothing once stopped by the call", as
   await live.listen("listening");
   mic.onEnded();
   expect(heard.onError).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the soft start of a sentence that grows louder", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  quiet(3_000);
+  hear(SOFT, 2_000);
+  expect(heard.onPause).not.toHaveBeenCalled();
+  speak(1_000);
+  quiet(300);
+  const sent = seconds(heard.onPause.mock.calls[0]![0]);
+  expect(sent).toBeGreaterThan(3.2);
+  expect(sent).toBeLessThan(4.2);
+});
+
+it("sends a long run of speech in parts, at 16 kHz whatever the phone records", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  hear(9_000, 25_000, 48_000);
+  hear(10, 300, 48_000);
+  const sent = heard.onPause.mock.calls.map(([speech]) => speech);
+  expect(sent.map((speech) => speech.more)).toEqual([true, true, undefined]);
+  expect(sent.every((speech) => speech.sampleRate === RATE)).toBe(true);
+  expect(Math.max(...sent.map((speech) => speech.audioBase64.length))).toBeLessThan(500_000);
+  expect(sent.reduce((sum, speech) => sum + seconds(speech), 0)).toBeCloseTo(25.25, 1);
 });

@@ -5,6 +5,7 @@ the last one, raw 16-bit mono PCM), and it is transcribed at once, beside the wa
 whether they are done. The turn that follows names the utterance (``early``) in place of a clip,
 and its words are usually written by then: the upload and the transcriber no longer start only
 after that wait. A user who goes on talking sends more, and the whole is transcribed again.
+A long run of speech comes in parts (``more``), transcribed only at its pause.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import io
 import logging
 import wave
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
 
 from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES, SPEECH_MAX_B64_CHARS
@@ -27,8 +29,8 @@ _LOWEST_RATE = 8_000
 _HIGHEST_RATE = 48_000
 
 Words = tuple[str | None, float]
-# A clip's words and their cost, or None: not now (too many asked), the turn asks itself.
-Transcribe = Callable[[bytes], Awaitable[Words | None]]
+# A clip's words and their cost; it raises when the account may not ask now.
+Transcribe = Callable[[bytes], Awaitable[Words]]
 
 
 def pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
@@ -40,6 +42,16 @@ def pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
         wav.setframerate(sample_rate)
         wav.writeframes(pcm)
     return out.getvalue()
+
+
+@dataclass(frozen=True)
+class Said:
+    """An utterance that ended: its whole clip, how long that runs, and its words being
+    written (None: not asked for since its last sound)."""
+
+    clip: bytes
+    seconds: float
+    words: asyncio.Task[Words | None] | None
 
 
 class EarlySpeech:
@@ -77,6 +89,9 @@ class EarlySpeech:
         ):
             return False
         self._pcm += pcm
+        if frame.get("more") is True:
+            self._words = None  # those written so far lack this sound
+            return True
         task = asyncio.create_task(self._write(pcm_wav(bytes(self._pcm), rate)))
         self._words = task
         self._asked.add(task)
@@ -87,15 +102,16 @@ class EarlySpeech:
         try:
             return await self._transcribe(clip)
         except Exception as exc:
-            # The turn asks again, and says what went wrong if it fails too.
+            # Refused (minutes, spend, consent, rate) or failed: the turn asks again, and says
+            # what went wrong.
             logger.warning("live talk: early words failed: %s", type(exc).__name__)
             return None
 
-    def finish(self, early_id: str) -> tuple[bytes, asyncio.Task[Words | None]] | None:
-        """The utterance ended: its whole clip and its words being written; None when this
-        is not the one being said."""
-        if early_id != self._id or self._words is None:
+    def finish(self, early_id: str) -> Said | None:
+        """The utterance ended; None when this is not the one being said."""
+        if early_id != self._id or not self._pcm:
             return None
-        clip, words = pcm_wav(bytes(self._pcm), self._rate), self._words
+        seconds = len(self._pcm) / _SAMPLE_WIDTH / self._rate
+        said = Said(pcm_wav(bytes(self._pcm), self._rate), seconds, self._words)
         self._id, self._pcm, self._words = "", bytearray(), None
-        return clip, words
+        return said

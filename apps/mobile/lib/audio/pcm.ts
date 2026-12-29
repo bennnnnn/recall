@@ -18,6 +18,21 @@ export function pcm16Base64(chunks: readonly Int16Array[]): string {
   return out;
 }
 
+/** `samples` at the lower rate `to`: each new sample the average of those it stands for. */
+export function pcm16AtRate(samples: Int16Array, from: number, to: number): Int16Array {
+  if (from <= to) return samples;
+  const step = from / to;
+  const out = new Int16Array(Math.round(samples.length / step));
+  for (let i = 0; i < out.length; i += 1) {
+    const start = Math.floor(i * step);
+    const end = Math.min(samples.length, Math.max(start + 1, Math.floor((i + 1) * step)));
+    let sum = 0;
+    for (let j = start; j < end; j += 1) sum += samples[j] ?? 0;
+    out[i] = Math.round(sum / Math.max(1, end - start));
+  }
+  return out;
+}
+
 /** The loudness of `samples` in dBFS: their average power, or their loudest (`peak`). */
 export function pcm16Db(samples: Int16Array, kind: "average" | "peak"): number {
   let sum = 0;

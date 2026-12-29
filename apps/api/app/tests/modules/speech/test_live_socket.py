@@ -905,3 +905,65 @@ def test_live_talk_refuses_a_bad_early_frame(frame: dict[str, Any]) -> None:
         finally:
             ws.__exit__(None, None, None)
     seen["transcribe"].assert_not_called()
+
+
+def test_live_talk_keeps_a_part_of_long_speech_until_its_pause() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000, more=True))
+            socket.send_json(_early_frame(b"\2\0" * 16_000))
+            socket.send_json(_early_turn())
+            _until(socket, "turn_end")
+            # A turn that ends on a part is transcribed when it comes.
+            socket.send_json(_early_frame(b"\3\0" * 16_000, "e2", more=True))
+            socket.send_json(_early_turn("t2", "e2"))
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0]["type"] == "transcript"
+    clips = [call.args[1] for call in seen["transcribe"].call_args_list]
+    assert [len(clip) - 44 for clip in clips] == [64_000, 32_000]
+
+
+def test_live_talk_asks_for_no_early_words_an_account_may_not_have(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A limit reached with the call open: its pauses went on to be transcribed and paid for."""
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            monkeypatch.setattr(
+                f"{_SOCKET}.quota_service.live_talk_seconds_left", AsyncMock(return_value=0)
+            )
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_turn())
+            refusal = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert (refusal["code"], refusal["ends_call"]) == ("live_talk_minutes_used", True)
+    seen["transcribe"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("speech_ms", "lead_ms", "charged"),
+    [(960, 40, 0.96), (0, 40, 0.91), (0, 900, 0.05), (9_000, 0, 1.25)],
+)
+def test_live_talk_charges_streamed_speech_without_its_pause(
+    speech_ms: int, lead_ms: int, charged: float
+) -> None:
+    """Raw sound weighs 32 KB a second, the size rule's most: its pause was charged as speech."""
+    ask = TurnAsk(
+        turn_id="t1",
+        audio=b"\0" * 40_044,
+        filename="turn.wav",
+        speech_ms=speech_ms,
+        ended_ms_ago=0,
+        lead_ms=lead_ms,
+        clip_seconds=1.25,
+    )
+    assert ask.speech_seconds() == pytest.approx(charged)

@@ -60,6 +60,9 @@ Send = Callable[[dict[str, Any]], Awaitable[bool]]
 # (256 kbit/s): the speech charged is the phone's length held between those.
 _MIN_BYTES_PER_SECOND = 2_000
 _MAX_BYTES_PER_SECOND = 32_000
+# The quiet after which the phone sends what was said (``liveStreamEar``'s ``PAUSE_MS``, and one
+# reading of 50 ms).
+_PAUSE_SECONDS = 0.3
 _WAV_HEADER = 44
 _PCM_BYTES_PER_SECOND = 48_000
 # A turn sent as text (the call's transcriber wrote it): its speech is the phone's length,
@@ -87,6 +90,8 @@ class TurnAsk:
     text: str | None = None
     # The clip's words, already being written when the turn came (``live_early``).
     early_words: asyncio.Task[tuple[str | None, float] | None] | None = None
+    # How long a clip streamed as raw sound runs: known exactly, not guessed from its size.
+    clip_seconds: float | None = None
     # A text turn's longest speech: the seconds since the call's turn before it.
     max_speech_seconds: float = _MAX_TURN_SECONDS
 
@@ -115,9 +120,13 @@ class TurnAsk:
         # speech is none (20 s of listening and 1 s said was charged 10 s, voice review 2026-12-21).
         # The lead is the phone's word, as its length is: what the transcript says holds both,
         # so a lead claimed over speech never makes the speech free (review of #3198).
-        floor = max(0.0, size / _MAX_BYTES_PER_SECOND - max(0, self.lead_ms) / 1000)
+        longest, most = size / _MIN_BYTES_PER_SECOND, size / _MAX_BYTES_PER_SECOND
+        if self.clip_seconds is not None:
+            # Raw sound: its own length, less the pause it was sent at.
+            longest, most = self.clip_seconds, self.clip_seconds - _PAUSE_SECONDS
+        floor = max(0.0, most - max(0, self.lead_ms) / 1000)
         said = len((words or "").strip()) / _MAX_CHARS_PER_SECOND
-        return min(max(reported, floor, said), size / _MIN_BYTES_PER_SECOND)
+        return min(max(reported, floor, said), longest)
 
 
 @dataclass

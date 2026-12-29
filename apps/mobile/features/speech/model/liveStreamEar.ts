@@ -7,7 +7,7 @@
  */
 import type { EarHandlers, LiveEar } from "@/features/speech/model/liveEar";
 import { LISTENING, onEarLevel, startVad, vadTap, type VadOutcome, type VadState } from "@/features/speech/model/liveVad";
-import { pcm16Base64, pcm16Db } from "@/lib/audio/pcm";
+import { pcm16AtRate, pcm16Base64, pcm16Db } from "@/lib/audio/pcm";
 import { reportFailure } from "@/lib/sentry";
 import { startMicStream, type MicStream } from "@/lib/speech/micStream";
 import { meteringLevel, platformMeterKind } from "@/lib/speech/voiceAudio";
@@ -18,8 +18,15 @@ const PAUSE_MS = 250;
 const LEAD_MS = 600;
 /** The VAD reads a level this often; the microphone's buffers are cut to it. */
 const READING_MS = 50;
+/** What goes up: some Androids can only record at 48 kHz, three times the bytes. */
+const SEND_RATE = 16_000;
+/**
+ * Speech with no pause goes up in parts this long. With the most lead a take holds (40 s), a
+ * frame is 1.8 MB: under the server's 2 MiB `--ws-max-size`.
+ */
+const PART_MS = 10_000;
 
-export type EarlySpeech = { id: string; sampleRate: number; audioBase64: string };
+export type EarlySpeech = { id: string; sampleRate: number; audioBase64: string; more?: boolean };
 
 type StreamEarHandlers = EarHandlers & {
   /** What the user said since the last pause: the utterance `id`'s next sound. */
@@ -51,8 +58,12 @@ function newTake(id: string, at: number): Take {
   };
 }
 
-/** Before any speech, only the newest `LEAD_MS` of sound is kept. */
-function keepLead(take: Take): void {
+/**
+ * Before any speech, only the newest `LEAD_MS` is kept, and all of any sound still going: a
+ * sentence that begins softly is under the speech level until it grows louder.
+ */
+function keepLead(take: Take, at: number): void {
+  if (at - (take.vad.lastSoundAt ?? 0) < LEAD_MS) return;
   while (take.unsent.length > 1) {
     const first = ((take.unsent[0]?.length ?? 0) / take.sampleRate) * 1000;
     if (take.unsentMs - first < LEAD_MS) return;
@@ -63,7 +74,6 @@ function keepLead(take: Take): void {
 
 /** The sound not sent yet, now sent; null when there is none. */
 function takeUnsent(take: Take): EarlySpeech | null {
-  take.sentVoiceAt = take.vad.lastVoiceAt;
   if (take.unsent.length === 0) return null;
   const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent) };
   take.unsent = [];
@@ -107,9 +117,11 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     void close(current).then(() => handlers.onNoSpeech());
   };
 
-  const sendUnsent = (current: Take) => {
+  /** `more`: a part of speech still going, transcribed only at its pause. */
+  const sendUnsent = (current: Take, more = false) => {
+    if (!more) current.sentVoiceAt = current.vad.lastVoiceAt;
     const speech = takeUnsent(current);
-    if (speech) handlers.onPause(speech);
+    if (speech) handlers.onPause(more ? { ...speech, more } : speech);
   };
 
   const onReading = (current: Take, sound: Int16Array, at: number) => {
@@ -121,17 +133,18 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
       finish: (outcome) => finish(current, outcome),
     });
     const { speechAt, lastVoiceAt } = current.vad;
-    if (speechAt == null) keepLead(current);
+    if (speechAt == null) keepLead(current, at);
     else current.leadMs ??= Math.max(0, current.unsentMs - (at - speechAt));
     const paused = lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && current.sentVoiceAt !== lastVoiceAt;
-    if (paused && !current.done) sendUnsent(current);
+    if (current.done) return;
+    if (paused) sendUnsent(current);
+    else if (speechAt != null && current.unsentMs >= PART_MS) sendUnsent(current, true);
   };
 
   const onSamples = (current: Take, samples: Int16Array, sampleRate: number) => {
-    current.sampleRate = sampleRate;
+    current.sampleRate = Math.min(sampleRate, SEND_RATE);
     for (const { sound, at } of readings(samples, sampleRate, now())) {
-      if (current.done || take !== current) return;
-      onReading(current, sound, at);
+      if (take === current) onReading(current, pcm16AtRate(sound, sampleRate, SEND_RATE), at);
     }
   };
 

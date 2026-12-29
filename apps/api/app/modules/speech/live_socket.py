@@ -206,12 +206,13 @@ def _turn_ask(frame: dict[str, Any], early: EarlySpeech | None = None) -> TurnAs
             return None
         return TurnAsk(
             turn_id=turn_id,
-            audio=said[0],
+            audio=said.clip,
             filename="turn.wav",
             speech_ms=speech_ms,
             ended_ms_ago=ended_ms_ago,
             lead_ms=lead_ms,
-            early_words=said[1],
+            early_words=said.words,
+            clip_seconds=said.seconds,
         )
     raw = frame.get("audio_base64")
     if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
@@ -251,18 +252,25 @@ class _Call:
         # When the last turn came (or the call opened): a text turn spoke no longer than this.
         self.last_turn_at = time.monotonic()
 
-    async def _early_words(self, clip: bytes) -> Words | None:
-        """The words of an utterance not yet over; past the call's rate, its turn asks alone."""
+    async def _allowed(self) -> tuple[User, int]:
+        """The account may speak now; it and the month's seconds left.
+
+        The token's expiry was checked when the call opened (``_authenticate``); here only
+        whether a sign-out or a deletion revoked it since."""
         call = self.call
-        try:
-            await require_speech_rate(
-                call.redis,
-                call.settings,
-                f"speech_early_rl:{call.user_id}",
-                quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
-            )
-        except SpeechRefusedError:
-            return None
+        await access_tokens.check_access(call.redis, self.token, call.settings, expired_ok=True)
+        return await _gate(call.redis, call.settings, await _load_user(call.user_id))
+
+    async def _early_words(self, clip: bytes) -> Words:
+        """The words of an utterance not yet over, asked for only where its turn could be."""
+        call = self.call
+        await self._allowed()
+        await require_speech_rate(
+            call.redis,
+            call.settings,
+            f"speech_early_rl:{call.user_id}",
+            quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
+        )
         with bound_log_ids(chat_id=call.chat_id, transport="live_talk"):
             return await transcribe(
                 call,
@@ -309,12 +317,7 @@ class _Call:
                 logger.warning("Live talk barge-in: the turn before was still saving")
         with bound_log_ids(chat_id=call.chat_id, turn=ask.turn_id, transport="live_talk"):
             try:
-                # Its expiry was checked when the call opened (``_authenticate``); each turn asks
-                # only whether a sign-out or a deletion revoked it since.
-                await access_tokens.check_access(
-                    call.redis, self.token, call.settings, expired_ok=True
-                )
-                user, left = await _gate(call.redis, call.settings, await _load_user(call.user_id))
+                user, left = await self._allowed()
                 await require_speech_rate(
                     call.redis,
                     call.settings,
