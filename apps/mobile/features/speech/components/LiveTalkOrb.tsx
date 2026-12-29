@@ -5,7 +5,6 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
@@ -28,13 +27,8 @@ const STAGE = 236;
 const CORE = 128;
 /** The face's swell at the voice's loudest; in its pauses it rests at 1. */
 const VOICE_SWELL = 0.08;
-/** How fast the face follows the voice: Android reports its level ten times a second. */
-const LEVEL_FOLLOW_MS = 110;
-/** A player that reports no level this soon gets the even swell instead. */
-const LEVEL_WAIT_MS = 450;
-/** The even swell, for a player with no levels: 1.00 to 1.05 and back. */
-const SPEAK_SCALE = 1.05;
-const SPEAK_BREATH_MS = 620;
+/** How fast the face follows the voice, whose level comes twenty times a second. */
+const LEVEL_FOLLOW_MS = 70;
 /** How long the face takes to settle back to rest when the voice stops. */
 const SPEAK_SETTLE_MS = 280;
 
@@ -66,26 +60,9 @@ export function LiveTalkOrb({ theme, phase, speaking, reduceMotion }: Props) {
       scale.value = reduceMotion ? 1 : withTiming(1, { duration: SPEAK_SETTLE_MS, easing: ease });
       return;
     }
-    let heard = false;
-    const stop = onLiveVoiceLevel((level) => {
-      heard = true;
+    return onLiveVoiceLevel((level) => {
       scale.value = withTiming(1 + VOICE_SWELL * level, { duration: LEVEL_FOLLOW_MS, easing: ease });
     });
-    const even = setTimeout(() => {
-      if (heard) return;
-      scale.value = withRepeat(
-        withSequence(
-          withTiming(SPEAK_SCALE, { duration: SPEAK_BREATH_MS, easing: ease }),
-          withTiming(1, { duration: SPEAK_BREATH_MS, easing: ease }),
-        ),
-        -1,
-        false,
-      );
-    }, LEVEL_WAIT_MS);
-    return () => {
-      stop();
-      clearTimeout(even);
-    };
   }, [reduceMotion, scale, speaking]);
 
   useEffect(() => {

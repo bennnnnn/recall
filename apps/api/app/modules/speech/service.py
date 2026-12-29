@@ -22,7 +22,7 @@ from app.models.model_catalog import openrouter_slug
 from app.models.voice_catalog import voice_for
 from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES, ListenReading
 from app.modules.speech.spoken_text import without_emoji
-from app.modules.speech.transcript_validation import sanitize_transcript
+from app.modules.speech.transcript_validation import compressed_size, sanitize_transcript
 from app.services import model_health
 from app.services.quota import spend as quota_spend
 from app.services.text.text_language import lead_language
@@ -237,7 +237,7 @@ async def transcribe_audio(
             )
             text = None
         if text is not None:
-            return sanitize_transcript(text, audio_size=len(audio_bytes))
+            return sanitize_transcript(text, audio_size=compressed_size(audio_bytes))
         logger.warning("Speech transcription route failed alias=%s", route.alias)
     return None
 

@@ -65,7 +65,7 @@ export type LiveCallCommand =
   | { type: "end_utterance" }
   | { type: "upload"; turnId: string; speechMs: number; endedAt: number }
   | { type: "interrupt" }
-  | { type: "enqueue"; turnId: string; seq: number; audioBase64: string; contentType: string }
+  | { type: "enqueue"; turnId: string; seq: number; audioBase64: string; contentType: string; levels: readonly number[] }
   | { type: "finish_playback"; turnId: string }
   | { type: "stop_playback" }
   | { type: "heard"; turnId: string; ms: number }
@@ -156,7 +156,7 @@ function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
       return {
         state: { ...state, replyText },
         commands: [
-          { type: "enqueue", turnId: frame.turn_id, seq: frame.seq, audioBase64: frame.audio_base64, contentType: frame.content_type },
+          { type: "enqueue", turnId: frame.turn_id, seq: frame.seq, audioBase64: frame.audio_base64, contentType: frame.content_type, levels: frame.levels ?? [] },
           { type: "thread", turnId: frame.turn_id, event: { type: "assistant", text: replyText } },
         ],
       };

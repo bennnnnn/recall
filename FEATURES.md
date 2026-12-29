@@ -443,9 +443,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Live talk (Pro)** — a **voice chain** on Raylem's own server (owner, 2026-12-15:
   much cheaper than OpenAI's realtime model, which it replaced). The ⋮ menu's Live talk row
   opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
-  `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 700 ms of quiet (its
-  VAD), or at a tap. Each utterance is recorded with `expo-audio` and goes up the socket as a
-  clip, read on OpenRouter (`speech.service.live_talk_routes`; owner, 2026-12-18): in English,
+  `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 550 ms of quiet (its
+  VAD), or at a tap. What the user said goes up the socket at each 250 ms pause and is
+  transcribed while the phone still waits (`liveStreamEar.ts`, `live_early.py`; a phone that
+  cannot stream its microphone sends a recorded clip), read on OpenRouter (`speech.service.live_talk_routes`; owner, 2026-12-18): in English,
   Spanish, French, Portuguese, Russian and Turkish by **Whisper Large v3 Turbo** first (0.4 to
   1.1 s a sentence, about $0.0005 a minute of speech), then Gemini; in every other language,
   Amharic and Hindi included, which Whisper writes wrong, by **Gemini 3.5 Transcribe** first
@@ -484,7 +485,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   after it. Each turn is checked as it arrives
   (session, plan, consent, spend limits, minutes). Every turn logs `live_talk_turn` (end of
   speech to transcript, transcript to first token, first token to first sentence, first
-  sentence to first audio, end of speech to first audio sent, and `stt=live|clip`) and the
+  sentence to first audio, end of speech to first audio sent, and `stt=live|early|clip`) and the
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
@@ -492,7 +493,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
   border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the
-  player's samples, `liveVoiceLevel.ts`; an even swell where there are none), and its eyes
+  clip's own sound, measured by the server, `voice_levels.py`, `liveVoiceLevel.ts`), and its eyes
   look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
   secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not

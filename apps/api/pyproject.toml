@@ -54,6 +54,7 @@ dependencies = [
     "pillow>=12.3.0,<14",
     # A model chart written as YAML (modules/chat/chart_loose.py).
     "pyyaml>=6.0.3,<7",
+    "soundfile>=0.14,<0.15",
 ]
 
 [dependency-groups]

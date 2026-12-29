@@ -1,7 +1,7 @@
 /**
  * Live talk's recorded-clip ear: one recording at a time on the phone's recorder
- * (`startVoiceRecording`), its level read by the VAD (`liveVad.ts`). The call uses it where the
- * call's transcriber (`liveListenEar.ts`) is not open: Expo Go, or a session that failed. It says when the user finished an utterance (with the
+ * (`startVoiceRecording`), its level read by the VAD (`liveVad.ts`). The call uses it where
+ * the phone cannot stream its microphone (`liveStreamEar.ts`). It says when the user finished an utterance (with the
  * clip's file) and when it heard nothing worth sending. It never listens while Raylem speaks: the
  * recorder's mic would hear the speaker, so a tap on the face interrupts.
  */
@@ -21,9 +21,10 @@ type EarMode = "listening" | "over_playback";
 
 /**
  * What the user said: the recorded clip (the caller sends and deletes it), `leadMs` of it before
- * the speech began; or the words the call's transcriber wrote (`liveListenEar.ts`).
+ * the speech began; the sound the server already has, sent as it was said
+ * (`liveStreamEar.ts`); or the words the call's transcriber wrote (`liveListenEar.ts`).
  */
-export type Utterance = { file: string; leadMs: number } | { text: string };
+export type Utterance = { file: string; leadMs: number } | { early: string; leadMs: number } | { text: string };
 
 export type EarHandlers = {
   /** The utterance ended: what was said, when the user stopped, how long they spoke. */

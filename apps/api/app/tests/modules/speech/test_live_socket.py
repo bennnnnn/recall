@@ -25,6 +25,7 @@ from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech import service as speech_service
+from app.modules.speech.live_early import EarlySpeech
 from app.modules.speech.live_listen import Listener
 from app.modules.speech.live_socket import _turn_ask
 from app.modules.speech.live_talk import live_talk_available
@@ -833,3 +834,196 @@ def test_live_talk_in_an_english_app_listens_for_the_amharic_of_its_chat(
     assert [call.kwargs["routes"] for call in calls] == [
         speech_service.live_talk_routes(language) for language in heard
     ]
+
+
+def _early_frame(pcm: bytes, early_id: str = "e1", **over: Any) -> dict[str, Any]:
+    audio = base64.b64encode(pcm).decode()
+    return {"type": "early", "id": early_id, "sample_rate": 16_000, "audio_base64": audio, **over}
+
+
+def _early_turn(turn_id: str = "t1", early_id: str = "e1") -> dict[str, Any]:
+    frame = {"type": "turn", "turn_id": turn_id, "early": early_id, "speech_ms": 2000}
+    return {**frame, "ended_ms_ago": 550, "lead_ms": 0}
+
+
+def test_live_talk_words_of_a_pause_answer_the_turn_and_are_asked_once() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        seen["transcribe"].side_effect = ["What is the", "What is the capital of Australia?"]
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_frame(b"\2\0" * 16_000))
+            socket.send_json(_early_turn())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0] == {
+        "type": "transcript",
+        "turn_id": "t1",
+        "text": "What is the capital of Australia?",
+    }
+    # Once at each pause, the second time with all that was said, and none for the turn.
+    clips = [call.args[1] for call in seen["transcribe"].call_args_list]
+    assert [len(clip) - 44 for clip in clips] == [32_000, 64_000]
+    assert clips[1][44:] == b"\1\0" * 16_000 + b"\2\0" * 16_000
+
+
+def test_live_talk_turn_asks_again_when_its_early_words_failed() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        seen["transcribe"].side_effect = [RuntimeError("down"), "What is the capital?"]
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_turn())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0]["text"] == "What is the capital?"
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        _early_frame(b""),
+        _early_frame(b"\1"),
+        _early_frame(b"\1\0", early_id=""),
+        _early_frame(b"\1\0", sample_rate=1),
+        _early_frame(b"\1\0", audio_base64="%"),
+        _early_turn(early_id="never sent"),
+    ],
+)
+def test_live_talk_refuses_a_bad_early_frame(frame: dict[str, Any]) -> None:
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(frame)
+            assert socket.receive_json()["code"] == "invalid_frame"
+        finally:
+            ws.__exit__(None, None, None)
+    seen["transcribe"].assert_not_called()
+
+
+def test_live_talk_keeps_a_part_of_long_speech_until_its_pause() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000, more=True))
+            socket.send_json(_early_frame(b"\2\0" * 16_000))
+            socket.send_json(_early_turn())
+            _until(socket, "turn_end")
+            # A turn that ends on a part is transcribed when it comes.
+            socket.send_json(_early_frame(b"\3\0" * 16_000, "e2", more=True))
+            socket.send_json(_early_turn("t2", "e2"))
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0]["type"] == "transcript"
+    clips = [call.args[1] for call in seen["transcribe"].call_args_list]
+    assert [len(clip) - 44 for clip in clips] == [64_000, 32_000]
+
+
+def test_live_talk_asks_for_no_early_words_an_account_may_not_have(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A limit reached with the call open: its pauses went on to be transcribed and paid for."""
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            monkeypatch.setattr(
+                f"{_SOCKET}.quota_service.live_talk_seconds_left", AsyncMock(return_value=0)
+            )
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_turn())
+            refusal = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert (refusal["code"], refusal["ends_call"]) == ("live_talk_minutes_used", True)
+    seen["transcribe"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("speech_ms", "lead_ms", "charged"),
+    [(960, 40, 0.96), (0, 40, 0.91), (0, 900, 0.05), (9_000, 0, 1.25)],
+)
+def test_live_talk_charges_streamed_speech_without_its_pause(
+    speech_ms: int, lead_ms: int, charged: float
+) -> None:
+    """Raw sound weighs 32 KB a second, the size rule's most: its pause was charged as speech."""
+    ask = TurnAsk(
+        turn_id="t1",
+        audio=b"\0" * 40_044,
+        filename="turn.wav",
+        speech_ms=speech_ms,
+        ended_ms_ago=0,
+        lead_ms=lead_ms,
+        clip_seconds=1.25,
+    )
+    assert ask.speech_seconds() == pytest.approx(charged)
+
+
+def test_live_talk_counts_an_utterance_once_however_often_it_pauses() -> None:
+    """Ten pauses a minute used the rate up, and the whole question was refused its early words."""
+    pauses = 14
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            for _ in range(pauses):
+                socket.send_json(_early_frame(b"\1\0" * 1_600))
+                time.sleep(0.01)
+            socket.send_json(_early_turn())
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    # One for each pause, and none for the turn.
+    assert seen["transcribe"].await_count == pauses
+
+
+async def test_an_utterance_id_used_again_is_counted_again() -> None:
+    """Two ids in turn got past the rate: the count was kept by the phone's own id."""
+    numbers: list[int] = []
+
+    async def transcribe(number: int, clip: bytes) -> tuple[str | None, float]:
+        numbers.append(number)
+        return "hi", 0.0
+
+    early = EarlySpeech(transcribe)
+    for _ in range(3):
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+        assert early.take(_early_frame(b"\1\0" * 100, "b", more=True))
+        await asyncio.sleep(0.01)
+    await asyncio.sleep(0)
+    assert len(numbers) == 6
+    assert len(set(numbers)) == 3
+
+
+async def test_early_words_under_way_are_few_and_the_turn_asks_for_the_whole() -> None:
+    """Thirty pauses at once held thirty whole clips in memory."""
+    asked: list[bytes] = []
+    hold = asyncio.Event()
+
+    async def transcribe(number: int, clip: bytes) -> tuple[str | None, float]:
+        asked.append(clip)
+        await hold.wait()
+        return "words", 0.0
+
+    early = EarlySpeech(transcribe)
+    for _ in range(10):
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+    await asyncio.sleep(0)
+    assert len(asked) == 3
+    said = early.finish("a")
+    assert said is not None and said.words is None
+    hold.set()

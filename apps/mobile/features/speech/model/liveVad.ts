@@ -23,7 +23,7 @@ const SPEECH_START_READINGS = 2;
 /** Readings in a row over the barge-in level (about 180 ms). */
 const BARGE_IN_READINGS = 3;
 /** Quiet after speech that ends the turn: the one tunable that trades speed for patience. */
-const END_SILENCE_MS = 700;
+const END_SILENCE_MS = 550;
 /**
  * The longest a turn's speech runs, from when it began: a user who thought for half a minute
  * first used to get 15 s to speak (voice review, 2026-12-21). Before speech the restarts keep a

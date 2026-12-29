@@ -3,13 +3,17 @@
 Live talk replaced OpenAI's `gpt-realtime-2.1` on 2026-12-15 (owner: "much much cheaper than
 the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
 
-1. **Listen** (phone). The phone's VAD ends a turn after about 700 ms of quiet
+1. **Listen** (phone). The phone's VAD ends a turn after about 550 ms of quiet
    (`END_SILENCE_MS`), or at a tap. In a dev build the call opens one transcription session
    for the whole call (owner, 2026-12-17; below), and the words are written as the user
    speaks: at the turn's end the phone commits it, waits for its final text (about half a
    second) and sends the text up the socket. Where that session cannot open (Expo Go, the iOS
-   Simulator, the server refused) or fails mid-call, `expo-audio` records each turn and the
-   clip (AAC) goes up whole.
+   Simulator, the server refused), or is off (the default), the phone streams its own
+   microphone (`expo-audio`'s `AudioStream`, 16 kHz PCM: `liveStreamEar.ts`): what the user said
+   goes up at each 250 ms pause (`early`), so it is being transcribed while the VAD still waits,
+   and the turn that follows names it. A phone that cannot stream its microphone, or whose
+   transcription session fails mid-call, records each
+   turn, and the clip (AAC) goes up whole (`liveEar.ts`).
 2. **Transcribe.** A text turn is already written. A clip is transcribed on the server by the
    recorded clip's transcribers and their language routing (`speech.service.transcribe_audio`):
    Whisper large-v3 turbo for en/es/fr/pt/ru/tr, Gemini 3.5 Transcribe for Amharic and Hindi ("The
@@ -77,7 +81,7 @@ voice's rests (`gemini_speech_gateway.SaidPieces`), the first piece about 0.6 s 
 ## The call's transcriber
 
 Off by default (owner, 2026-12-18): `ready` carries `live_listen: false`, the phone opens no
-WebRTC mic, and each utterance goes up as a clip (`audio_base64`), read on OpenRouter by
+WebRTC mic, and each utterance is a clip (`early`, or `audio_base64`), read on OpenRouter by
 Whisper Large v3 Turbo first in English, Spanish, French, Portuguese, Russian and Turkish
 (fastest and cheapest), then Gemini 3.5 Transcribe; by Gemini 3.5 Transcribe first in every
 other language, Amharic and Hindi included, which Whisper writes wrong; then the language's
@@ -120,7 +124,8 @@ frame is JSON text.
 |---|---|---|
 | `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error`. The token's expiry is checked here; each later turn checks only that no sign-out or deletion revoked it, so a call outlives its token's hour. The phone refreshes an hour-old token before it connects |
 | `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
-| `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` + `lead_ms` (a recorded clip, and how long it ran before the speech began), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
+| `early` | `id` (1-64 chars), `sample_rate`, `audio_base64` (16-bit mono PCM: the sound since the last one with this `id`), `more` (true: speech still going, a 10 s part, only kept) | What the user has said by a pause, transcribed at once (`modules/speech/live_early.py`); more speech sends more, and the whole is transcribed again |
+| `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open), `early` (the utterance sent as it was said) + `lead_ms`, or `audio_base64` + `filename` + `lead_ms` (a recorded clip, and how long it ran before the speech began), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
 | `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard`; it also sets when an interrupted reply's voice starts counting toward the month's minutes (at most 4 s after the first clip was sent) |
 | `end` | | Hang up: a turn still saving gets its `turn_end`, then a final `status`, then the server closes the socket. The phone keeps it open until that `status` (at most 45 s), so the turn's saved rows replace its lines |
@@ -131,17 +136,17 @@ frame is JSON text.
 |---|---|---|
 | `ready` | `remaining_seconds`, `limit_seconds` | The call may start |
 | `listen_answer` | `sdp` | OpenAI's answer: the call's transcriber is open |
-| `listen_failed` | | No transcriber: the phone records each turn |
+| `listen_failed` | | No transcriber: the phone sends each turn's sound itself |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
-| `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `text` | One spoken sentence, in `seq` order |
+| `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `levels` (the clip's loudness, 0 to 100, one for each 50 ms: the face moves with it, `voice_levels.py`), `text` | One spoken sentence, in `seq` order |
 | `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows; with no reply saved, the user's row only when this turn saved it), `remaining_seconds` (0 when the reply stopped at the month's minutes), `voice_cut_short` (a clip could not be made, so the voice stopped there and the phone says the rest is in the chat) | After the turn's last clip |
 | `status` | `remaining_seconds`, `limit_seconds` | After `end` |
 | `error` | `turn_id`, `code`, `message`, `ends_call` | A refusal; `ends_call` closes the call (`not_in_plan`, `consent_required`, `live_talk_minutes_used`, the spend caps, `quota_exceeded`, `not_found`, `unavailable`); others (`transcription_failed`, `failed`, `invalid_frame`, `speech_rate_limited`) end only the turn |
 
 ## Timing
 
-Each turn logs `live_talk_turn`: `stt` (`live`, the call's transcriber, or `clip`),
+Each turn logs `live_talk_turn`: `stt` (`live`, the call's transcriber, `early`, transcribed from the user's pause, or `clip`),
 `speech_to_transcript_ms` (the phone's VAD wait included; for a text turn, the phone's commit
 and wait for the final words plus the send),
 `transcript_to_first_token_ms`, `first_token_to_first_sentence_ms`,
@@ -154,3 +159,8 @@ included; transcript 766, first token 1,581, first sentence to first audio 504) 
 **4,800** in Amharic. The chat turn's first token is most of it, and varies most (436 to
 4,495 ms, by the model Auto picks); the 2 s target needs a faster first token than the chat
 turn gives today.
+
+Measured 2026-12-29 the same way, 5 turns each (medians, ms), a clip sent after 700 ms of quiet
+against words sent at the first pause and a turn after 550: end of speech to transcript 1,812 to
+606 in English and 1,319 to 856 in Amharic; to first audio sent 3,074 to **1,763** and 3,593 to
+**3,011**.
