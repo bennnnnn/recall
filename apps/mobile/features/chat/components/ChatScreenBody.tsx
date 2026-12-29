@@ -189,10 +189,8 @@ export const ChatScreenBody = memo(function ChatScreenBody({
   useEffect(() => {
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
-  // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
   const { listFooter, homeFoot, emptyReply, emptyHasMessage } = useThreadFeet({
     lift: keyboardLift, chrome, hasMessages: messages.length > 0,
-    onOpenScanner: composer.onOpenMathScanner, padOpen: (sheets.attachSheetLift ?? 0) > 0,
   });
 
   return (

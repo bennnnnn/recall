@@ -28,12 +28,13 @@ type Props = {
   onFieldChange: ReturnType<typeof useComposerPaste>["onFieldChange"];
   onCloseAttachSheet: () => void;
   converter: UnitConverter;
+  hasAttachment: boolean;
 };
 
 /** The controlled native field stays mounted while drawn maths takes its place. */
 function ComposerNativeInput({
   input, inputRef, prompt, s, math, layout, onFieldChange, onCloseAttachSheet,
-}: Omit<Props, "stacked" | "converter">) {
+}: Omit<Props, "stacked" | "converter" | "hasAttachment">) {
   const { composerExpanded, textBoxHeight, field, fieldOverflows, onInputLayout, onInputContentSizeChange } = layout;
   const { showMathPreview } = math;
   const draftApi = useComposerDraftApiOptional();
@@ -139,7 +140,7 @@ const keepDraft = () => {};
 
 /** The draft's visual editor: native text, drawn maths, and the caret between the two. */
 export function ComposerDraftField(props: Props) {
-  const { input, inputRef, prompt, s, stacked, math, layout, onFieldChange, onCloseAttachSheet, converter } = props;
+  const { input, inputRef, prompt, s, stacked, math, layout, onFieldChange, onCloseAttachSheet, converter, hasAttachment } = props;
   const { composerExpanded, inputContentWidth, onTextMeasure, field } = layout;
   const { mathBarOpen, showMathPreview } = math;
   const showEmptyCaret = mathBarOpen && !converter.active && !showMathPreview && !input.trim();
@@ -200,7 +201,7 @@ export function ComposerDraftField(props: Props) {
         // A keyboard plugged into the phone never types into the draft it cannot be seen in.
         onFieldChange={converter.active ? keepDraft : onFieldChange} onCloseAttachSheet={onCloseAttachSheet}
       />
-      {input || showMathPreview || mathBarOpen ? null : <ComposerPlaceholder bottom={field.slack / 2} />}
+      {input || showMathPreview || mathBarOpen ? null : <ComposerPlaceholder bottom={field.slack / 2} hasAttachment={hasAttachment} />}
     </Pressable>
     </>
   );
