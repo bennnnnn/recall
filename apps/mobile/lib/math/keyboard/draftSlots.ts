@@ -100,12 +100,27 @@ function deleteRange(
   return collapseEmptyMath(text.slice(0, from) + text.slice(to), from);
 }
 
+/** The arrow is the lim key's, as a fraction's bar is: a delete passes it to the side before it, and takes an empty limit whole. */
+function deleteBeforeArrow(
+  text: string,
+  cut: number,
+  arrow: RegExpExecArray,
+): { text: string; selection: TextSelection } | null {
+  const box = arrow.index + "\\lim_{".length;
+  if (arrow[1]) return deleteTokenBefore(text, box + arrow[1].length, box);
+  const close = text[cut - 1] === "}" ? cut : cut + 1;
+  if (text[close - 1] !== "}") return { text, selection: { start: cut, end: cut } };
+  return deleteRange(text, arrow.index, close);
+}
+
 function deleteTokenBefore(
   text: string,
   cut: number,
   min: number,
 ): { text: string; selection: TextSelection } | null {
   if (cut <= min) return null;
+  const arrow = AFTER_LIMIT_ARROW.exec(text.slice(0, cut));
+  if (arrow) return deleteBeforeArrow(text, cut, arrow);
   // A template inside the box peels as it does on its own: `\frac{1}{2}` loses the 2 first.
   const template = templateAround(text, cut, min);
   if (template) return templateBackspace(text, template, cut);
@@ -305,8 +320,6 @@ function snapCaretOffRaw(text: string, pos: number): number {
 const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
 /** The lim key's `\lim_{\to }` with neither side typed, the caret in it or just past it: one key, one delete. */
 const BARE_LIMIT = /\\lim_\{\\to \}/g;
-/** A delete from the box beside it took the arrow, the last thing in the limit: the key goes too. */
-const EMPTIED_LIMIT = /\\lim_\{\s*\}/;
 /** Just past a limit's arrow, or past its box with nothing typed after the arrow. */
 const AFTER_LIMIT_ARROW = /\\lim_\{((?:(?!\\to(?![A-Za-z]))[^{}$]|\{[^{}]*\})*)\\to \}?$/;
 /** In a limit's empty first side, before the arrow. */
@@ -317,14 +330,8 @@ function commitBackspace(result: { text: string; selection: TextSelection }): {
   text: string;
   selection: TextSelection;
 } {
-  let text = result.text.replace(SIDE_WITHOUT_POINT, "$1");
-  let caret = result.selection.start;
-  const lim = EMPTIED_LIMIT.exec(text);
-  if (lim) {
-    text = text.slice(0, lim.index) + text.slice(lim.index + lim[0].length);
-    caret = Math.max(Math.min(caret, lim.index), caret - lim[0].length);
-  }
-  const start = snapCaretOffRaw(text, Math.min(caret, text.length));
+  const text = result.text.replace(SIDE_WITHOUT_POINT, "$1");
+  const start = snapCaretOffRaw(text, Math.min(result.selection.start, text.length));
   return { text, selection: { start, end: start } };
 }
 
@@ -352,14 +359,7 @@ export function spliceMathBackspace(
     const bareEnd = bare.index + bare[0].length;
     if (start > bare.index && start <= bareEnd) return deleteRange(text, bare.index, bareEnd);
   }
-  // The arrow is the key's, as a fraction's bar is: a delete passes it to the side before it.
-  const before = text.slice(0, start);
-  const arrow = AFTER_LIMIT_ARROW.exec(before);
-  if (arrow) {
-    const firstSide = arrow.index + "\\lim_{".length + arrow[1]!.length;
-    return spliceMathBackspace(text, { start: firstSide, end: firstSide });
-  }
-  if (BEFORE_LIMIT_ARROW.test(before) && text.startsWith("\\to ", start)) return { text, selection: { start, end: start } };
+  if (BEFORE_LIMIT_ARROW.test(text.slice(0, start)) && text.startsWith("\\to ", start)) return { text, selection: { start, end: start } };
   // Just past a one-sided limit: into the number's box, not into its `^{+}`.
   const side = LIMIT_WITH_SIDE.exec(text.slice(0, start).replace(/\$$/, ""));
   if (side) return spliceMathBackspace(text, { start: side.index, end: side.index });

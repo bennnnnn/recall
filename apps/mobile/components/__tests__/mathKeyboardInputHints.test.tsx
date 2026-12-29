@@ -118,6 +118,8 @@ describe("the boxes in turn", () => {
     // From the denominator beside it too.
     const beside = { text: "$\\frac{\\lim_{\\to }}{}$", caret: "$\\frac{\\lim_{\\to }}{".length };
     expect(press(beside, "⌫")).toEqual(typed(["frac"]));
+    const filled = { text: "$\\frac{\\lim_{x\\to }}{}$", caret: "$\\frac{\\lim_{x\\to }}{".length };
+    expect(press(filled, "⌫").text).toBe("$\\frac{\\lim_{\\to }}{}$");
     expect(typed(["lim", "var-x", "→", "digit-0", "⌫"]).text).toBe("$\\lim_{x\\to }$");
   });
 
