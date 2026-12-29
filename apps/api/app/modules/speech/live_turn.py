@@ -9,7 +9,9 @@
    memory, checked answers and save as a typed message, with a voice note in the user's line.
 3. **Speak.** The reply is cut into sentences as it streams (``sentences``), each said as words
    (``spoken_reply``) and sent to text-to-speech at once, several side by side, the clips
-   going back in order (``speech_queue``), so the first audio follows the first sentence.
+   going back in order (``speech_queue``), so the first audio follows the first sentence. A
+   Gemini voice (Amharic, Russian, Turkish) waits for the whole reply, up to
+   ``_ONE_VOICE_CHARS``, and says it in one voice.
 4. **Interrupt.** ``stop`` (the user tapped, or spoke over the reply) stops the voice at once
    and the reply as a typed Stop does; what was written is saved.
 

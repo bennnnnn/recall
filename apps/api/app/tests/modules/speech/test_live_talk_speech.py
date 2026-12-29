@@ -911,6 +911,28 @@ async def test_speech_queue_never_says_a_partly_said_piece_again() -> None:
     assert (sent, asked, queue.cut_short) == ([b"one"], ["The whole reply."], True)
 
 
+def _amharic_reply(monkeypatch: pytest.MonkeyPatch) -> tuple[SpokenReply, list[str]]:
+    """A reply said by the engines its words pick, their requests written down."""
+    said: list[str] = []
+
+    async def synthesize(settings, text, **kw):
+        said.append(text)
+        return b"\0" * 48_044, "audio/wav"
+
+    monkeypatch.setattr(live_turn.speech_service, "synthesize_speech", synthesize)
+    monkeypatch.setattr(SpokenReply, "_user_lines", AsyncMock(return_value=["hi"]))
+    call = SimpleNamespace(
+        settings=Settings(openrouter_api_key="k"), language="en", send=AsyncMock()
+    )
+    reply = SpokenReply(call, SimpleNamespace(reply_voice=None), _ask())  # type: ignore[arg-type]
+    return reply, said
+
+
+async def _say(reply: SpokenReply, *tokens: str) -> None:
+    for token in tokens:
+        await reply.feed(token)
+
+
 @pytest.mark.parametrize(
     ("tokens", "asked"),
     [
@@ -920,28 +942,38 @@ async def test_speech_queue_never_says_a_partly_said_piece_again() -> None:
 )
 async def test_a_voice_that_drifts_is_asked_for_the_reply_at_once(monkeypatch, tokens, asked):
     """Gemini's voice went from a man's pitch to a woman's between sentences (2026-12-29)."""
-    said: list[str] = []
-
-    async def synthesize(settings, text, **kw):
-        said.append(text)
-        return b"\0" * 48_044, "audio/wav"
-
-    monkeypatch.setattr(live_turn.speech_service, "synthesize_speech", synthesize)
-    call = live_turn.LiveCall(
-        redis=MagicMock(),
-        settings=Settings(openrouter_api_key="k"),
-        user_id=uuid4(),
-        chat_id=uuid4(),
-        client_timezone=None,
-        language="en",
-        model=None,
-        send=AsyncMock(),
-    )
-    ask = TurnAsk(turn_id="t", audio=b"", filename="", speech_ms=1, ended_ms_ago=0, text="hi")
-    reply = SpokenReply(call, MagicMock(reply_voice=None), ask)
-    monkeypatch.setattr(reply._gate, "_asked", AsyncMock(return_value=["hi"]))
-    for token in tokens:
-        await reply.feed(token)
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, *tokens)
     await reply.flush()
     await reply.queue.finish()
     assert said == (asked or [token.strip() for token in tokens])
+
+
+async def test_a_long_reply_in_one_voice_is_asked_for_in_parts(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    sentence = "ውሃ በመቶ ዲግሪ ሴልሺየስ ይፈላል። "
+    await _say(reply, *[sentence] * 40)
+    await reply.flush()
+    await reply.queue.finish()
+    assert " ".join(said).split() == (sentence * 40).split()
+    assert len(said) > 1
+    assert all(400 <= len(part) < 450 for part in said[:-1])
+
+
+async def test_a_reply_waiting_for_one_voice_is_taken_back_unsaid(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, "ይህን አላውቅም። ", "ሌላ ጠይቀኝ። ")
+    reply.retract()
+    await _say(reply, "ስፔን አሸነፈች። ")
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["ስፔን አሸነፈች።"]
+
+
+async def test_a_reply_taken_back_for_nothing_is_said_after_all(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, "ይህን አላውቅም። ", "ሌላ ጠይቀኝ። ")
+    reply.retract()
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["ይህን አላውቅም። ሌላ ጠይቀኝ።"]
