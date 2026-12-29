@@ -16,7 +16,7 @@ jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: mockT }),
   initReactI18next: { type: "3rdParty", init: () => undefined },
 }));
-const mockPhone = { keyboard: 0, still: false, lowPower: false };
+const mockPhone = { keyboard: 0, still: false, lowPower: false, attached: false };
 jest.mock("@/ui/hooks/useKeyboardHeight", () => ({ useKeyboardHeight: () => mockPhone.keyboard }));
 jest.mock("@/lib/power/lowPower", () => ({ useLowPower: () => mockPhone.lowPower }));
 jest.mock("@/lib/theme/reduceMotion", () => ({
@@ -75,7 +75,7 @@ const pass = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 /** The home's box after a fresh launch: the session's value forgotten, the file as it was. */
 async function launch() {
   firstRunOver.reset();
-  const view = await render(<ComposerPlaceholder bottom={0} />);
+  const view = await render(<ComposerPlaceholder bottom={0} hasAttachment={mockPhone.attached} />);
   await act(async () => {});
   return view;
 }
@@ -92,7 +92,7 @@ async function shown(ms: number): Promise<Set<string>> {
 
 beforeEach(() => {
   jest.useFakeTimers();
-  Object.assign(mockPhone, { keyboard: 0, still: false, lowPower: false });
+  Object.assign(mockPhone, { keyboard: 0, still: false, lowPower: false, attached: false });
   mockFiles.clear();
   mockList.value = { chats: 0, fetched: true };
   homeOnScreen.set(true);
@@ -115,6 +115,7 @@ it.each([
   ["has a list not read yet", () => (mockList.value = { chats: 0, fetched: false })],
   ["has no list yet", () => (mockList.value = null)],
   ["is typing", () => (mockPhone.keyboard = 300)],
+  ["has attached a photo", () => (mockPhone.attached = true)],
   ["reduces motion", () => (mockPhone.still = true)],
   ["saves power", () => (mockPhone.lowPower = true)],
 ])("keeps the box's own words for someone who %s", async (_label, set) => {
@@ -134,10 +135,10 @@ it("stops at once when the box is tapped, and starts afresh after", async () => 
   await pass(2_000);
   expect(words()).not.toBe(ASK);
   mockPhone.keyboard = 300;
-  await view.rerender(<ComposerPlaceholder bottom={0} />);
+  await view.rerender(<ComposerPlaceholder bottom={0} hasAttachment={mockPhone.attached} />);
   expect(words()).toBe(ASK);
   mockPhone.keyboard = 0;
-  await view.rerender(<ComposerPlaceholder bottom={0} />);
+  await view.rerender(<ComposerPlaceholder bottom={0} hasAttachment={mockPhone.attached} />);
   expect(words()).toBe(ASK);
   await pass(1_700);
   expect(mockEnglish[EXAMPLE_KEYS[0]].startsWith(words())).toBe(true);

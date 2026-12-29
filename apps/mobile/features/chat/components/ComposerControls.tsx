@@ -98,15 +98,15 @@ export function useComposerPrompt(): string {
  * centring slack). The field's native placeholder wraps; this one stays on one line at
  * any language and text size and ends in an ellipsis. Screen readers hear the field's
  * own label instead. For an account that has never chatted, the home's box types examples in
- * its place (owner, 2026-12-29) until it is tapped.
+ * its place (owner, 2026-12-29) until it is tapped or holds a photo or file.
  */
-export function ComposerPlaceholder({ bottom }: { bottom: number }) {
+export function ComposerPlaceholder({ bottom, hasAttachment }: { bottom: number; hasAttachment: boolean }) {
   const theme = useTheme();
   const prompt = useComposerPrompt();
   const onHome = useHomeOnScreen();
   const firstRun = useFirstRun();
   const keyboardUp = useKeyboardHeight() > 0;
-  const example = useTypedExamples(onHome && firstRun && !keyboardUp);
+  const example = useTypedExamples(onHome && firstRun && !keyboardUp && !hasAttachment);
   return (
     <View
       style={[placeholderStyles.box, { bottom }]}
