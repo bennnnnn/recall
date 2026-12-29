@@ -446,19 +446,21 @@ _COLLECTIVE_DISCLOSURE = re.compile(
 )
 
 
+# "I'm thinking about quitting my job, thoughts." asks with no question mark; "I'm having
+# suicidal thoughts" tells.
+_ASKS_THOUGHTS = re.compile(r"[,;:.!…–—-]\s*(?:any )?thoughts\W*$")
+
+
 def is_personal_disclosure_turn(text: str) -> bool:
     """True for a first-person fact/goal asking nothing; a topic they're stuck on asks."""
     cleaned = straighten_apostrophes(collapse_ws(text)).casefold()
-    if not cleaned or "?" in cleaned or stuck_on_a_topic(cleaned):
+    if not cleaned or "?" in cleaned or stuck_on_a_topic(cleaned) or _ASKS_THOUGHTS.search(cleaned):
         return False
     if not cleaned.startswith(_PERSONAL_DISCLOSURE_PREFIXES) and not _COLLECTIVE_DISCLOSURE.match(
         cleaned
     ):
         return False
     padded = " " + re.sub(r"[^\w']+", " ", cleaned) + " "
-    # "I'm thinking about quitting my job, thoughts" asks, with no question mark.
-    if padded.endswith(" thoughts "):
-        return False
     return not any(marker in padded for marker in _PERSONAL_REQUEST_MARKERS)
 
 
