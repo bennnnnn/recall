@@ -46,7 +46,7 @@ jest.mock("@/lib/api", () => ({ api: { imageIntent: jest.fn() } }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), notifyWarning: jest.fn() }));
 jest.mock("@/features/chat/model/resolveClientGeoForQuery", () => ({
   queryNeedsClientGeo: jest.fn(() => false),
-  resolveClientGeoForQuery: jest.fn(async () => ({ ok: true, clientGeo: null })),
+  resolveClientGeoForQuery: jest.fn(async () => ({ clientGeo: null })),
 }));
 jest.mock("@/features/attachments/model/pendingComposerAttachment", () => ({
   subscribeComposerAttachmentQueue: () => () => undefined,

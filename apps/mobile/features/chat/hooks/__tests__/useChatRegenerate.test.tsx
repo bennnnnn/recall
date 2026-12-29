@@ -8,7 +8,7 @@ import type { Message } from "@/lib/api";
 import { type LocationSwitch, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
 
 jest.mock("@/features/chat/model/resolveClientGeoForQuery", () => ({
-  resolveClientGeoForQuery: jest.fn(async () => ({ ok: true, clientGeo: null })),
+  resolveClientGeoForQuery: jest.fn(async () => ({ clientGeo: null })),
 }));
 
 const resolveGeo = resolveClientGeoForQuery as jest.Mock;
@@ -32,13 +32,11 @@ function Probe({
   messages,
   regenerateResponse,
   beginRegenerateUi,
-  cancelRegenerateUi,
   locationSwitch = "unknown",
 }: {
   messages: Message[];
   regenerateResponse: jest.Mock;
   beginRegenerateUi?: jest.Mock;
-  cancelRegenerateUi?: jest.Mock;
   locationSwitch?: LocationSwitch;
 }) {
   const result = useChatRegenerate({
@@ -48,7 +46,6 @@ function Probe({
     locationSwitch,
     regenerateResponse,
     beginRegenerateUi,
-    cancelRegenerateUi,
   });
   React.useLayoutEffect(() => {
     currentRegenerate = result.regenerate;
@@ -60,27 +57,24 @@ function Probe({
 describe("useChatRegenerate", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
+    resolveGeo.mockResolvedValue({ clientGeo: null });
   });
 
   it("does not dispatch a regeneration stopped while location preparation is pending", async () => {
-    let finish!: (value: { ok: boolean; clientGeo: null }) => void;
+    let finish!: (value: { clientGeo: null }) => void;
     resolveGeo.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     let active = true;
     const regenerateResponse = jest.fn();
-    const cancelRegenerateUi = jest.fn();
     await render(<Probe
       messages={[msg("user", "question", "u1"), msg("assistant", "answer", "a1")]}
       regenerateResponse={regenerateResponse}
       beginRegenerateUi={jest.fn(() => () => active)}
-      cancelRegenerateUi={cancelRegenerateUi}
     />);
     let pending!: Promise<void>;
     await act(async () => { pending = currentRegenerate("free-chat"); });
     active = false;
-    await act(async () => { finish({ ok: true, clientGeo: null }); await pending; });
+    await act(async () => { finish({ clientGeo: null }); await pending; });
     expect(regenerateResponse).not.toHaveBeenCalled();
-    expect(cancelRegenerateUi).not.toHaveBeenCalled();
   });
 
   it.each(["on", "off", "never_chosen", "unknown"] as const)("reads the location under the account's switch (%p), never past it", async (locationSwitch) => {
@@ -90,7 +84,7 @@ describe("useChatRegenerate", () => {
       locationSwitch={locationSwitch}
     />);
     await act(async () => { await currentRegenerate("free-chat"); });
-    expect(resolveGeo).toHaveBeenCalledWith("tok", "coffee near me", expect.any(Function), expect.any(Function), locationSwitch);
+    expect(resolveGeo).toHaveBeenCalledWith("tok", "coffee near me", expect.any(Function), locationSwitch);
   });
 
   it("asks for no location and sends nothing when the start was refused mid-reply", async () => {
@@ -218,7 +212,7 @@ describe("useChatRegenerate", () => {
   });
 
   it("shows the typing placeholder before geo resolves", async () => {
-    let finishGeo: (value: { ok: true; clientGeo: null }) => void = () => undefined;
+    let finishGeo: (value: { clientGeo: null }) => void = () => undefined;
     resolveGeo.mockReturnValue(
       new Promise((resolve) => {
         finishGeo = resolve;
@@ -247,35 +241,9 @@ describe("useChatRegenerate", () => {
     expect(regenerateResponse).not.toHaveBeenCalled();
 
     await act(async () => {
-      finishGeo({ ok: true, clientGeo: null });
+      finishGeo({ clientGeo: null });
       await regenPromise;
     });
     expect(regenerateResponse).toHaveBeenCalledWith("free-chat", null);
-  });
-
-  it("restores the prior assistant when geo is cancelled", async () => {
-    resolveGeo.mockResolvedValue({ ok: false });
-    const beginRegenerateUi = jest.fn();
-    const cancelRegenerateUi = jest.fn();
-    const regenerateResponse = jest.fn();
-    const messages = [msg("user", "Hello", "u1"), msg("assistant", "Hi", "a1")];
-    await act(async () => {
-      render(
-        <Probe
-          messages={messages}
-          regenerateResponse={regenerateResponse}
-          beginRegenerateUi={beginRegenerateUi}
-          cancelRegenerateUi={cancelRegenerateUi}
-        />,
-      );
-    });
-
-    await act(async () => {
-      await currentRegenerate("free-chat");
-    });
-
-    expect(beginRegenerateUi).toHaveBeenCalledTimes(1);
-    expect(cancelRegenerateUi).toHaveBeenCalledTimes(1);
-    expect(regenerateResponse).not.toHaveBeenCalled();
   });
 });

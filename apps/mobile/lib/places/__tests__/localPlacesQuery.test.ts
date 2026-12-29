@@ -9,6 +9,7 @@ import {
   findsPlacesNearTheUser,
   isAmbiguousLocalPlacesQuery,
   isDistanceQuery,
+  asksForTheirLocation,
   isGeoQuery,
   isLocationQuestion,
   isProximityQuery,
@@ -66,4 +67,11 @@ describe("isGeoQuery", () => {
   it.each(cases)("%s", (_label, c) => {
     expect(isGeoQuery(c.text)).toBe(c.reads.some((name) => needsFix.has(name)));
   });
+});
+
+describe("asksForTheirLocation", () => {
+  it.each(["Point me where to go", "where to go for a degree", "Where can I find the quadratic formula?", "where should I stay in life", "where do I get a passport"])(
+    "%s: the phone is not asked for its location", (text) => expect(asksForTheirLocation(text)).toBe(false));
+  it.each(["where can I get coffee near me", "Where can I find the nearest bank?", "where should we eat tonight?", "how far is the airport", "where am I"])(
+    "%s: it may be", (text) => expect(asksForTheirLocation(text)).toBe(true));
 });
