@@ -326,8 +326,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
 _RULES = 315
-_RULE_GRAMS = 22_471
-_RULE_GRAMS_SHA = "4e8893b7cd9d7332"
+_RULE_GRAMS = 22_487
+_RULE_GRAMS_SHA = "b632e216c7b2d5dd"
 
 
 def _rules() -> list[str]:
