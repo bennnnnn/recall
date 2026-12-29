@@ -346,7 +346,7 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
-    message = _TIMES_X.sub(" × ", message)
+    message = _DOUBLE_STAR.sub("^", _TIMES_X.sub(" × ", message))
     written = message.strip().strip("$")
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):

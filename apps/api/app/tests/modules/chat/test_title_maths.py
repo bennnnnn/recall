@@ -251,6 +251,37 @@ def test_a_title_keeps_the_maths_that_was_sent(
     assert title.text == named
 
 
+@pytest.mark.parametrize("asked", ["", "what is "])
+@pytest.mark.parametrize(
+    "sent, shown",
+    [
+        ("2**3+4", "2³ + 4"),
+        ("x**2+1", "x² + 1"),
+        ("2*(3+4)*5", "2 × (3 + 4) × 5"),
+        ("-2*-3*-4", "-2 × -3 × -4"),
+        ("2*pi*r", "2 × pi × r"),
+        ("5!+3!", "5! + 3!"),
+        ("6/(2*3)", "6/(2 × 3)"),
+        ("5-(-3)", "5 - (-3)"),
+        (".5*.5", ".5 × .5"),
+    ],
+)
+def test_a_saved_title_shows_the_maths_that_was_sent(sent: str, shown: str, asked: str) -> None:
+    for model_title in (None, sent):
+        message = asked + sent
+        title = titles.finalize_generated_title(model_title, message)
+        saved = normalize_chat_title((title or titles.fallback_title(message)).text)
+        assert saved is not None
+        assert _plain(shown) in _plain(saved)
+
+
+def _plain(maths: str) -> str:
+    """One spelling for signs a title may write either way."""
+    for one, other in (("**", "^"), ("*", "×"), ("^2", "²"), ("^3", "³"), (" ", "")):
+        maths = maths.replace(one, other)
+    return maths
+
+
 def test_two_numbered_unknowns_are_two() -> None:
     named = titles.finalize_generated_title("x₁ + x₂ = 5", "x₁ + x₂ = 5")
     assert named is not None and not named.text.startswith("Solving")
