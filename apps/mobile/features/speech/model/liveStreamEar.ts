@@ -44,7 +44,41 @@ type Take = {
   sentVoiceAt: number | null;
 };
 
-let takes = 0;
+function newTake(id: string, at: number): Take {
+  return {
+    id, mic: null, vad: startVad(at), settings: LISTENING, done: false,
+    sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null,
+  };
+}
+
+/** Before any speech, only the newest `LEAD_MS` of sound is kept. */
+function keepLead(take: Take): void {
+  while (take.unsent.length > 1) {
+    const first = ((take.unsent[0]?.length ?? 0) / take.sampleRate) * 1000;
+    if (take.unsentMs - first < LEAD_MS) return;
+    take.unsent.shift();
+    take.unsentMs -= first;
+  }
+}
+
+/** The sound not sent yet, now sent; null when there is none. */
+function takeUnsent(take: Take): EarlySpeech | null {
+  take.sentVoiceAt = take.vad.lastVoiceAt;
+  if (take.unsent.length === 0) return null;
+  const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent) };
+  take.unsent = [];
+  take.unsentMs = 0;
+  return speech;
+}
+
+/** The sound cut to the VAD's readings, each with when it ended. */
+function* readings(samples: Int16Array, sampleRate: number, now: number): Generator<{ sound: Int16Array; at: number }> {
+  const size = Math.max(1, Math.round((sampleRate * READING_MS) / 1000));
+  for (let from = 0; from < samples.length; from += size) {
+    const sound = samples.slice(from, from + size);
+    yield { sound, at: now - ((samples.length - from - sound.length) / sampleRate) * 1000 };
+  }
+}
 
 export function createStreamEar(handlers: StreamEarHandlers, now: () => number = Date.now): LiveEar {
   let take: Take | null = null;
@@ -61,14 +95,6 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     return closing;
   };
 
-  const sendUnsent = (current: Take) => {
-    current.sentVoiceAt = current.vad.lastVoiceAt;
-    if (current.unsent.length === 0) return;
-    handlers.onPause({ id: current.id, sampleRate: current.sampleRate, audioBase64: pcm16Base64(current.unsent) });
-    current.unsent = [];
-    current.unsentMs = 0;
-  };
-
   const finish = (current: Take, outcome: VadOutcome) => {
     if (current.done || (outcome.type !== "no_speech" && outcome.type !== "turn_ended")) return;
     if (take === current) take = null;
@@ -81,36 +107,31 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     void close(current).then(() => handlers.onNoSpeech());
   };
 
-  const keepLead = (current: Take) => {
-    while (current.unsent.length > 1) {
-      const first = ((current.unsent[0]?.length ?? 0) / current.sampleRate) * 1000;
-      if (current.unsentMs - first < LEAD_MS) return;
-      current.unsent.shift();
-      current.unsentMs -= first;
-    }
+  const sendUnsent = (current: Take) => {
+    const speech = takeUnsent(current);
+    if (speech) handlers.onPause(speech);
+  };
+
+  const onReading = (current: Take, sound: Int16Array, at: number) => {
+    current.unsent.push(sound);
+    current.unsentMs += (sound.length / current.sampleRate) * 1000;
+    onEarLevel(current, take === current, meteringLevel(pcm16Db(sound, platformMeterKind())), at, {
+      bargeIn: handlers.onBargeIn,
+      restart: () => undefined,
+      finish: (outcome) => finish(current, outcome),
+    });
+    const { speechAt, lastVoiceAt } = current.vad;
+    if (speechAt == null) keepLead(current);
+    else current.leadMs ??= Math.max(0, current.unsentMs - (at - speechAt));
+    const paused = lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && current.sentVoiceAt !== lastVoiceAt;
+    if (paused && !current.done) sendUnsent(current);
   };
 
   const onSamples = (current: Take, samples: Int16Array, sampleRate: number) => {
-    if (current.done || take !== current) return;
     current.sampleRate = sampleRate;
-    const size = Math.max(1, Math.round((sampleRate * READING_MS) / 1000));
-    const heardAt = now() - (samples.length / sampleRate) * 1000;
-    for (let from = 0; from < samples.length && !current.done; from += size) {
-      const reading = samples.slice(from, from + size);
-      const at = heardAt + ((from + reading.length) / sampleRate) * 1000;
-      current.unsent.push(reading);
-      current.unsentMs += (reading.length / sampleRate) * 1000;
-      const level = meteringLevel(pcm16Db(reading, platformMeterKind()));
-      onEarLevel(current, take === current, level, at, {
-        bargeIn: handlers.onBargeIn,
-        restart: () => undefined,
-        finish: (outcome) => finish(current, outcome),
-      });
-      const { speechAt, lastVoiceAt } = current.vad;
-      if (speechAt == null) keepLead(current);
-      else current.leadMs ??= Math.max(0, current.unsentMs - (at - speechAt));
-      const paused = lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && current.sentVoiceAt !== lastVoiceAt;
-      if (paused && !current.done) sendUnsent(current);
+    for (const { sound, at } of readings(samples, sampleRate, now())) {
+      if (current.done || take !== current) return;
+      onReading(current, sound, at);
     }
   };
 
@@ -126,11 +147,7 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     listen: async () => {
       await stop();
       const mine = generation;
-      takes += 1;
-      const current: Take = {
-        id: `${now()}-${takes}`, mic: null, vad: startVad(now()), settings: LISTENING, done: false,
-        sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null,
-      };
+      const current = newTake(`${now()}-${mine}`, now());
       take = current;
       try {
         const mic = await startMicStream({
