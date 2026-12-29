@@ -23,6 +23,9 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("5!", "Calculating 5!"),
         ("sin(30)", "Calculating sin(30)"),
         ("2x+3y=7, x-y=1", "System of equations"),
+        ("x+y=10\nx-y=2", "System of equations"),
+        ("2x=4\n3x=9", "System of equations"),
+        ("1 < x < 3", "Solving 1 < x < 3"),
         ("$\\begin{cases}{x+y=2}\\\\{x+t=3}\\end{cases}$", "System of equations"),
         ("$\\frac{d}{dx}x^{3}$", "Finding a derivative"),
         ("$\\int_{0}^{2}x\\,dx$", "Finding an integral"),
@@ -46,6 +49,13 @@ async def test_a_copied_or_missing_title_becomes_what_is_asked(message: str, tit
     mocked = Settings(mock_llm_enabled=True, openrouter_api_key="")
     named = await titles.generate_title(mocked, message, "A reply.")
     assert named is not None and named.text == title
+
+
+def test_the_answer_the_model_adds_is_left_out() -> None:
+    named = titles.finalize_generated_title("√16 = 4", "$\\sqrt{16}$")
+    assert named == titles.ChatTitle("Calculating √16")
+    kept = titles.finalize_generated_title("√x = 4", "$\\sqrt{x}=4$")
+    assert kept == titles.ChatTitle("Solving √x = 4")
 
 
 def test_a_title_that_says_what_is_asked_is_kept() -> None:

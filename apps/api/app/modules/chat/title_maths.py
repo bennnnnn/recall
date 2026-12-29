@@ -36,7 +36,10 @@ _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−-])\s*(?=[\w(√]
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
 _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
-_SYSTEM = re.compile(r"\\begin\{cases\}|[=<>≤≥][^,;\n]*[,;\n][^,;\n]*[=<>≤≥]")
+# Two relations with a comma between them, or a space where a line ended ("x+y=10 x-y=2").
+_SYSTEM = re.compile(
+    r"\\begin\{cases\}|[=<>≤≥][^,;=<>≤≥]*(?:[,;]|[\w)²³] +(?=[\w(]))[^,;=<>≤≥]*[=<>≤≥]"
+)
 _DERIVATIVE = re.compile(
     r"\\frac\{(?:d|\\partial)[^{}+-]*(?:\^\{\d\}[^{}]*)?\}\{(?:d|\\partial)\s*[A-Za-z{]"
     r"|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]"
@@ -170,7 +173,9 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
     verb, bare = _kind(message)
-    shown = _written(message) or (
-        _written(model_title) if model_title and only_maths(model_title) else None
-    )
+    shown = _written(message)
+    if shown is None and model_title and only_maths(model_title):
+        # "√16 = 4" for "√16": what the model adds is the answer.
+        asked = model_title if _RELATION.search(message) else _RELATION.split(model_title)[0]
+        shown = _written(asked)
     return names[verb].format(shown) if shown and "{}" in names[verb] else names[bare]
