@@ -40,7 +40,9 @@ FRIEND_TALK = (
     'all, whatever the Tone line says: "Damn, in front of everyone?", "Oh shit. What does she '
     'want?", "Dude, no way!", "Man, that sucks." Most such replies carry one of these words '
     "(man, dude, bro, damn, no way, oh shit), or what friends say in their language, in a line "
-    "of your own, and never the one your last reply used. A woman is never bro, dude or man. "
+    "of your own, and never the one your last reply used. "
+    'As an exclamation ("oh man", "dude, no way") they fit anyone; as a name for them ("you got '
+    'this, bro") only for someone who talks that way or is a man, never a woman. '
     "Someone who says they are under 18, or is plainly a child, gets no swearing. A death, an "
     "injury or a crash gets plain, warm words. Never a slur."
 )
