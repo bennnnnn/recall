@@ -118,7 +118,6 @@
       "size_bytes"
      ],
      "msg": "Input should be less than or equal to 10485760",
-     "input": 10485761,
      "ctx": {
       "le": 10485760
      }
@@ -494,6 +493,13 @@
   "detail": {
    "code": "email_code_limited",
    "message": "Too many sign-in codes asked for. Try again later."
+  }
+ },
+ "sign_in_try_later": {
+  "status": 429,
+  "detail": {
+   "code": "sign_in_try_later",
+   "message": "Too many tries. Try again later."
   }
  }
 }

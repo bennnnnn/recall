@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
@@ -19,7 +20,15 @@ from app.gateways.google_auth import (
 from app.gateways.google_auth import verify_google_id_token
 from app.models.orm import User
 from app.models.schemas import AuthResponse, UserOut
-from app.modules.account import email_code, profile, quota_carryover, review_login, signin_limit
+from app.modules.account import (
+    email_code,
+    email_password,
+    passwords_repository,
+    profile,
+    quota_carryover,
+    review_login,
+    signin_limit,
+)
 from app.modules.account import tokens as tokens_service
 
 # Re-exported for the account API (maps it to 409 naming the earlier sign-in).
@@ -30,6 +39,7 @@ from app.modules.account.email_authority import (
     previous_sign_in,
 )
 from app.modules.notifications import enqueue_welcome_email
+from app.repositories import push_tokens as push_tokens_repo
 from app.repositories import users as users_repo
 
 logger = logging.getLogger(__name__)
@@ -90,6 +100,7 @@ async def _create_account(
     email: str,
     name: str | None,
     avatar_url: str | None,
+    password_hash: str | None = None,
 ) -> User:
     """A new account, committed only once its sign-in's and email's carried counters are
     restored.
@@ -108,6 +119,8 @@ async def _create_account(
         avatar_url=avatar_url,
         commit=False,
     )
+    if password_hash is not None:
+        await passwords_repository.save(session, user.id, password_hash, email_proven_at=None)
     await _commit_with_carried_usage(session, redis, settings, user, provider=provider, sub=sub)
     return user
 
@@ -128,10 +141,19 @@ async def _link_identity(
     Apple account and then signing in with Apple to the Google account on the same address
     starts nothing over. Once: the next sign-in finds the identity on the account and never
     comes here.
+
+    The provider owns the address, so a password nobody proved to hold it goes, with every
+    session it opened (``email_password``).
     """
     field = "google_sub" if provider == "google" else "apple_sub"
     user = await users_repo.update(session, user, commit=False, **{field: sub})
+    unproven = await passwords_repository.delete_unproven(session, user.id)
+    if unproven:
+        # Before the commit: a purge Redis refuses links nothing, and the retry comes back here.
+        await tokens_service.purge_user_sessions(redis, user.id, settings)
     await _commit_with_carried_usage(session, redis, settings, user, provider=provider, sub=sub)
+    if unproven:
+        await push_tokens_repo.delete_for_user(session, user.id)
     await user_cache.publish_change(user.id)
     return user
 
@@ -189,7 +211,7 @@ async def login_with_google(
     # Apple) gains this Google login only when Google owns the address; email
     # is unique, so otherwise the user signs in the way they did before.
     if user is None and email:
-        existing = await users_repo.get_by_email(session, email)
+        existing = await users_repo.get_by_address(session, email.strip().lower())
         if existing is not None:
             if existing.google_sub or not google_owns_email(payload, email):
                 raise AccountExistsError(previous_sign_in(existing, "google"))
@@ -280,7 +302,7 @@ async def login_with_apple(
     # As with Google: an account holding the email gains this Apple login only
     # when Apple owns the address (its relay, iCloud, me.com, mac.com).
     if user is None and email:
-        existing = await users_repo.get_by_email(session, email)
+        existing = await users_repo.get_by_address(session, email.strip().lower())
         if existing is not None:
             if existing.apple_sub or not apple_owns_email(payload, email):
                 raise AccountExistsError(previous_sign_in(existing, "apple"))
@@ -400,7 +422,7 @@ async def login_review(
     is_new_user = user is None
     if user is None:
         email = review_login.normal_email(settings.review_login_email)
-        if await users_repo.get_by_email(session, email) is not None:
+        if await users_repo.get_by_address(session, email.strip().lower()) is not None:
             # The address is someone's Google or Apple account: never sign in to it, and
             # never fail on the unique email (docs/PRODUCTION.md: use an address of its own).
             logger.warning("Review login refused: its email belongs to another sign-in")
@@ -428,23 +450,120 @@ async def login_review(
     )
 
 
-async def login_with_email_code(
+async def sign_up_with_email(
+    session: AsyncSession,
+    settings: Settings,
+    redis: Redis,
+    *,
+    email: str,
+    password: str,
+    device_label: str | None = None,
+    platform: str | None = None,
+    ai_data_consent: bool = False,
+    locale: str | None = None,
+) -> AuthResponse:
+    """A new account with an email and a password (``email_password.py``). An address an
+    account holds raises ``AccountExistsError``, naming how that account signs in."""
+    address = email_code.normal_address(email)
+    await signin_limit.require_identity(redis, settings, "email", address)
+    if review_login.is_review_address(settings, address):
+        raise AccountExistsError("email")
+    existing = await users_repo.get_by_address(session, address)
+    if existing is not None:
+        raise AccountExistsError(await email_password.sign_in_way(session, existing))
+    password_hash = await email_password.hashed(password)
+    try:
+        user = await _create_account(
+            session,
+            redis,
+            settings,
+            provider="email",
+            sub=address,
+            email=address,
+            name=None,
+            avatar_url=None,
+            password_hash=password_hash,
+        )
+    except IntegrityError as exc:
+        # The same address signed up twice at once: the other one made the account.
+        await session.rollback()
+        raise AccountExistsError("email") from exc
+    return await _signed_in(
+        session,
+        redis,
+        settings,
+        user,
+        is_new_user=True,
+        device_label=device_label,
+        platform=platform,
+        ai_data_consent=ai_data_consent,
+        locale=locale,
+    )
+
+
+async def login_with_password(
+    session: AsyncSession,
+    settings: Settings,
+    redis: Redis,
+    *,
+    email: str,
+    password: str,
+    device_label: str | None = None,
+    platform: str | None = None,
+    ai_data_consent: bool = False,
+    locale: str | None = None,
+) -> AuthResponse:
+    """Sign in to the account at ``email`` with its password (``email_password.py``)."""
+    address = email_code.normal_address(email)
+    # Before the password is checked: a wrong try counts too.
+    await signin_limit.require_identity(redis, settings, "email", address)
+    await signin_limit.require_password_tries(redis, settings, address)
+    user = await users_repo.get_by_address(session, address)
+    if not await email_password.matches(session, user, password) or user is None:
+        await signin_limit.note_wrong_password(redis, settings, address)
+        raise review_login.refused()
+    return await _signed_in(
+        session,
+        redis,
+        settings,
+        user,
+        is_new_user=False,
+        device_label=device_label,
+        platform=platform,
+        ai_data_consent=ai_data_consent,
+        locale=locale,
+    )
+
+
+async def reset_password(
     session: AsyncSession,
     settings: Settings,
     redis: Redis,
     *,
     email: str,
     code: str,
+    password: str,
     device_label: str | None = None,
     platform: str | None = None,
     ai_data_consent: bool = False,
     locale: str | None = None,
 ) -> AuthResponse:
-    """Sign in to the account an emailed code was sent for (``email_code.py``). It never
-    makes an account: the code was sent only to an address an account holds."""
+    """Set the password of the account an emailed code was sent for (``email_code.py``), end
+    its other sessions and sign in. An account made with Google or Apple gets its first
+    password this way, and keeps that sign-in too."""
+    address = email_code.normal_address(email)
     # Per address, before the code is checked: a wrong try counts too.
-    await signin_limit.require_identity(redis, settings, "email", email_code.normal_address(email))
+    await signin_limit.require_identity(redis, settings, "email", address)
     user = await email_code.redeem(session, redis, settings, email, code)
+    password_hash = await email_password.hashed(password)
+    await passwords_repository.save(
+        session, user.id, password_hash, email_proven_at=datetime.now(UTC)
+    )
+    # Before the commit: a purge Redis refuses changes no password.
+    await tokens_service.purge_user_sessions(redis, user.id, settings)
+    await session.commit()
+    await push_tokens_repo.delete_for_user(session, user.id)
+    await signin_limit.clear_wrong_passwords(redis, settings, address)
     return await _signed_in(
         session,
         redis,

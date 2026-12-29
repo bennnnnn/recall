@@ -402,18 +402,18 @@ def _email_code_refusals() -> dict[str, dict[str, Any]]:
     from app.gateways.email_gateway import EmailOutcome
 
     start = {"email": "nobody@example.com"}
+    new = {**start, "password": "a new password"}
     return {
         "email_code_wrong": _refusal(
-            _email_code("/auth/email/code", {**start, "code": "not it"}, account=True)
+            _email_code("/auth/email/code", {**new, "code": "not it"}, account=True)
         ),
-        "email_code_expired": _refusal(
-            _email_code("/auth/email/code", {**start, "code": "123456"})
-        ),
+        "email_code_expired": _refusal(_email_code("/auth/email/code", {**new, "code": "123456"})),
         "email_code_unsent": _refusal(_email_code("/auth/email/start", start, EmailOutcome.RETRY)),
         "email_code_undeliverable": _refusal(
             _email_code("/auth/email/start", start, EmailOutcome.REJECTED)
         ),
         "email_code_limited": _refusal(_email_code_past_the_hour(start)),
+        "sign_in_try_later": _refusal(_sign_up_past_the_hour(new)),
     }
 
 
@@ -421,6 +421,12 @@ def _email_code_past_the_hour(start: dict[str, Any]) -> Any:
     """A start from an IP past its starts for the hour."""
     with patch("app.modules.account.signin_limit.CODE_SENDS_PER_IP_PER_HOUR", 0):
         return _email_code("/auth/email/start", start)
+
+
+def _sign_up_past_the_hour(body: dict[str, Any]) -> Any:
+    """A sign-up from an IP past its sign-ups for the hour."""
+    with patch("app.modules.account.signin_limit.SIGN_UPS_PER_IP_PER_HOUR", 0):
+        return _email_code("/auth/email/signup", body)
 
 
 def _sign_in_bodies() -> dict[str, dict[str, Any]]:

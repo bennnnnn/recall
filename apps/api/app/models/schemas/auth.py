@@ -1,10 +1,11 @@
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
+    AfterValidator,
     AliasChoices,
     BaseModel,
     ConfigDict,
@@ -117,10 +118,8 @@ class UserOut(BaseModel):
             return "google"
         if apple:
             return "apple"
-        if google and google.startswith("review:"):
-            # The store-review account (modules/account/review_login.py).
-            return "email"
-        return "dev"
+        # Dev login, else a password: the store-review account's or an email account's own.
+        return "dev" if google and google.startswith("dev:") else "email"
 
     # mypy rejects a decorator over @property; pydantic documents this ignore.
     @computed_field  # type: ignore[prop-decorator]
@@ -325,28 +324,40 @@ class DevAuthRequest(SignInRequest):
 
 
 class EmailAuthRequest(SignInRequest):
-    """The store-review sign-in (``modules/account/review_login.py``). Any text is taken as
-    the email: one that is no address is simply not the review account's."""
+    """Sign-in with an email and a password (``modules/account/email_password.py``), the
+    store-review account's included. Any text is taken as the email: one that is no address
+    simply has no account."""
 
     email: UserText = Field(min_length=1, max_length=254)
     # Secret: never in a repr, a log line or an error's input echo.
     password: SecretStr = Field(min_length=1, max_length=1024)
 
 
-class EmailCodeStartRequest(BaseModel):
-    """Email-code sign-in's first step (``modules/account/email_code.py``)."""
+def _address(value: str) -> str:
+    cleaned = value.strip()
+    if not _EMAIL_SHAPE.fullmatch(cleaned):
+        raise ValueError("not an email address")
+    return cleaned
 
-    email: UserText = Field(max_length=254)
+
+# A password being chosen (one being checked may be any length: ``EmailAuthRequest``).
+PASSWORD_MIN_CHARS = 8
+NewPassword = Annotated[SecretStr, Field(min_length=PASSWORD_MIN_CHARS, max_length=1024)]
+
+
+class EmailSignUpRequest(SignInRequest):
+    """A new account with an email and a password (``modules/account/email_password.py``)."""
+
+    email: Annotated[UserText, AfterValidator(_address)] = Field(max_length=254)
+    password: NewPassword
+
+
+class EmailCodeStartRequest(BaseModel):
+    """A forgotten password's first step: ask for a code (``modules/account/email_code.py``)."""
+
+    email: Annotated[UserText, AfterValidator(_address)] = Field(max_length=254)
     # The language of the no-account email: the phone's, as the sign-in page was shown in.
     locale: str | None = None
-
-    @field_validator("email")
-    @classmethod
-    def _is_an_email(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not _EMAIL_SHAPE.fullmatch(cleaned):
-            raise ValueError("not an email address")
-        return cleaned
 
     @field_validator("locale")
     @classmethod
@@ -355,18 +366,19 @@ class EmailCodeStartRequest(BaseModel):
 
 
 class EmailCodeStartOut(BaseModel):
-    """What the phone asks next: the emailed code, or the store-review password. ``sent``:
-    this start sent a code; false, the last code sent still works (a start within the
+    """``sent``: this start sent a code; false, the last code sent still works (a start within the
     address's minute, or past its hour), and the phone says to use it. An address with no
     account keeps a code too, so this tells nothing about accounts."""
 
-    next: Literal["code", "password"]
-    sent: bool = False
+    sent: bool
 
 
 class EmailCodeAuthRequest(SignInRequest):
+    """A forgotten password's last step: the emailed code and the new password, which signs in."""
+
     email: UserText = Field(min_length=1, max_length=254)
     code: str = Field(min_length=1, max_length=16)
+    password: NewPassword
 
 
 class AuthResponse(BaseModel):

@@ -27,9 +27,9 @@ _SIZES: dict[Kind, int] = {
     # Listen's clips: a Kokoro MP3's header rewritten and checksummed (gateways/mp3_stream.py).
     "audio": 2,
     "sign_in": 2,
-    # The store-review login's scrypt (~50 ms): its own thread, so a flood of password
-    # tries never queues Google's sign-in (modules/account/review_login.py).
-    "password": 1,
+    # A password's scrypt (~50 ms): its own threads, so a flood of password tries never
+    # queues Google's sign-in (modules/account/email_password.py, review_login.py).
+    "password": 2,
     "web_search": 2,
     "processes": 2,
 }

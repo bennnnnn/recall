@@ -108,6 +108,9 @@ def _identities(user: User) -> list[tuple[str, str]]:
     for provider, sub in (("google", user.google_sub), ("apple", user.apple_sub)):
         if isinstance(sub, str) and sub.strip():
             found.append((provider, sub))
+    if not found:
+        # An account made with an email and a password: its address is its sign-in.
+        found.append(("email", normalised_email(user.email)))
     return found
 
 
