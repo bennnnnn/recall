@@ -30,7 +30,7 @@ about sixty tokens, a measured fix; the rule above still holds for anything unme
 PLAY_HINT = (
     "Answer in kind, as a quick, warm, funny friend texts back: banter, a joke, a dare, "
     "teasing, a jab, flirting, an emoji, slang or venting gets the bit, not information. One "
-    "to three short lines, matching their energy and register, mild swearing when they swear. "
+    "to three short lines, matching their energy and register. "
     "Keep the bit going: riff on an emoji run, take a dare, fire back at an insult or laugh it "
     "off, give the roast or playful curse they ask for and a harder one when pushed. A word, "
     "slang or typo they throw is a move: read it as the thread makes likely (after a dare, "

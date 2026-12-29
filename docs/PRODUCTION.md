@@ -840,7 +840,7 @@ record in each questionnaire (owner submits; change this list if an answer chang
 | Advertising | No | |
 | Gambling (simulated or real), contests | No | |
 | Violence, horror, sexual content or nudity, mature or suggestive themes | None | The app shows none of its own; AI replies follow their providers' safety rules |
-| Profanity or crude humor | Infrequent/Mild | A reply can repeat the user's own words |
+| Profanity or crude humor | Infrequent/Mild | In banter a reply may say "damn" or "oh shit" as a friend would, never to someone the chat or memory hints is under 18 |
 | Alcohol, tobacco or drug use or references | Infrequent/Mild | It can answer a question about them (chemistry, health) |
 | Medical or treatment information | Infrequent/Mild | It can answer health questions; the Terms say it is not professional advice |
 | Made for Kids | No | |

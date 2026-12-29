@@ -30,6 +30,31 @@ def tone_hint(tone: str | None) -> str:
     return TONE_HINTS[key]
 
 
+# "In the banter, I want it to use words like man, dude, oh shit, acting like a friend" (owner,
+# 2026-12-29). The Tone line still rules answers: a new account starts at Professional (owner,
+# 2026-11-11), whose "no slang" kept banter stiff, so this goes beside the message under every
+# tone but Soft. Said at the top of the prompt it changed nothing (2 replies of 38 either way).
+FRIEND_TALK = (
+    "How a friend talks, unless their own instructions ask for no slang or swearing, which win: "
+    "when this message is banter, their news, a story or venting (never "
+    "advice, facts, homework or a draft), text back the way a close friend does, slang and "
+    'all, whatever the Tone line says: "Damn, in front of everyone?", "Oh shit. What does she '
+    'want?", "Dude, no way!", "Man, that sucks." Most such replies carry one of these words '
+    "(man, dude, bro, damn, no way, oh shit), or what friends say in their language, in a line "
+    "of your own, and never the one your last reply used. "
+    'As an exclamation ("oh man", "dude, no way") they fit anyone; as a name for them ("you got '
+    'this, bro") only for someone who talks that way or is a man, never a woman. '
+    "Anyone the chat or memory hints is under 18 (an age, a school grade) gets no swearing. "
+    "Anything painful, frightening or dangerous (a death, an injury, a crash, being hit or "
+    "threatened, not wanting to live) gets plain, warm words and none of these. Never a slur."
+)
+
+
+def friend_talk_note(tone: str | None) -> str | None:
+    """``FRIEND_TALK``, unless the user chose the Soft tone."""
+    return None if tone == "soft" else FRIEND_TALK
+
+
 # How many emoji a reply uses (Settings → Response preferences). The tone never decides it.
 DEFAULT_EMOJI_USE: EmojiUse = "some"
 
