@@ -470,6 +470,8 @@ def finalize_generated_title(
         return None
     if title_maths.is_drawn(title):
         return None
+    if "$" in title:  # "Derivative of $x^{3}$"
+        title = title_maths.undrawn(title)
     if title_maths.only_maths(title):
         # Maths alone says what was sent, not what is asked: it gets its verb, unless the
         # user's own words hold that maths and theirs ("Graph x = 2").

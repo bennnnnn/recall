@@ -93,8 +93,9 @@ _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w
 # "7x8" is a product, as most people type it.
 _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
-# "2 * 3 * 4" reads as an emphasised 3 when a title is saved.
-_ASTERISK = re.compile(r"(?<=[\d)])[ ]*\*[ ]*(?=[-−]?\.?[\d(])")
+# "2 * 3 * 4" reads as an emphasised 3 when a title is saved; no emphasis has a space on both
+# sides of its mark.
+_ASTERISK = re.compile(r"(?<=\S) +\* +(?=\S)|(?<=\d)\*(?=[-.\d(])")
 # "AI/ML" and "CI/CD" are subjects, not quotients.
 _ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
@@ -228,11 +229,15 @@ def undrawn(words: str) -> str:
     return _SCRIPT.sub(_script, words)
 
 
+# What takes the whole value before it.
+_POSTFIX = ("^", "!", "%")
+
+
 def _fraction(fraction: re.Match[str]) -> str:
-    """ "x/2", in brackets where a power or "!" is the whole fraction's, "(x/2)²", or it divides:
+    """ "x/2", in brackets where a power, "!" or "%" is the whole fraction's, "(x/2)²", or it divides:
     "2/(1/2)"."""
     written = f"{_boxed(fraction[1])}/{_boxed(fraction[2])}"
-    whole = fraction.string[fraction.end() :].startswith(("^", "!"))
+    whole = fraction.string[fraction.end() :].startswith(_POSTFIX)
     divides = fraction.string[: fraction.start()].rstrip().endswith(("/", "÷"))
     return f"({written})" if whole or divides else written
 
@@ -249,7 +254,8 @@ def _script(script: re.Match[str]) -> str:
 def _root(root: re.Match[str]) -> str:
     """ "√2", its brackets kept where a factor follows: "√xy" could be the root of both."""
     inner = _boxed(root[1])
-    followed = root.string[root.end() : root.end() + 1].isalnum()
+    after = root.string[root.end() :]
+    followed = after[:1].isalnum() or after.startswith(_POSTFIX)
     return f"√({inner})" if followed and inner[0] != "(" else f"√{inner}"
 
 

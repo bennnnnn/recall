@@ -188,6 +188,9 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(
         (r"what is $\frac{6}{2}!$", "What is (6/2)!"),
         ("what is 2 * -3 * -4", "What is 2 × -3 × -4"),
         ("what is 2 * .5 * .3", "What is 2 × .5 × .3"),
+        ("what is 2 * -x * -y", "What is 2 × -x × -y"),
+        (r"what is $\frac{6}{2}\%$", "What is (6/2)%"),
+        (r"what is $\sqrt{4}!$", "What is √(4)!"),
         ("AI/ML", "AI/ML"),
         (r"convert $2\pi \mathrm{rad}$ to degrees", "Convert 2π rad to degrees"),
     ],
@@ -210,6 +213,13 @@ def test_a_typed_product_keeps_its_signs_when_saved() -> None:
 def test_a_worded_product_keeps_its_signs_when_saved() -> None:
     named = titles.finalize_generated_title("2 × 3 × 4", "what is 2 * 3 * 4")
     assert named is not None and normalize_chat_title(named.text) == "What is 2 × 3 × 4"
+
+
+def test_a_worded_model_title_shows_no_dollar_signs() -> None:
+    named = titles.finalize_generated_title("Derivative of $x^{3}$", "find the derivative of x^3")
+    assert named is not None and named.text == "Derivative of x³"
+    priced = titles.finalize_generated_title("Splitting $5 and $6", "how do we split $5 and $6")
+    assert priced is not None and priced.text == "Splitting $5 and $6"
 
 
 def test_a_subject_with_a_slash_is_no_algebra() -> None:
