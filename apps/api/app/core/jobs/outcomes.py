@@ -22,8 +22,9 @@ _UNKNOWN_SINCE_FIELD = "unknown_since"
 
 async def retry_later(
     redis: Redis, entry_id: str, fields: dict[str, Any], dedupe_key: str | None
-) -> None:
-    """Give the claim back and schedule the next attempt, or dead-letter the last one."""
+) -> str:
+    """Give the claim back and schedule the next attempt, or dead-letter the last one.
+    Returns which, for the job's line."""
     attempt = attempt_of(fields)
     await _release_dedupe(redis, dedupe_key)
     try:
@@ -38,7 +39,7 @@ async def retry_later(
         # The innermost frames: where the job failed, not the worker's own callers (a
         # positive limit keeps the outermost, review of #3148).
         await _move_to_dlq(redis, entry_id, fields, traceback.format_exc(limit=-8))
-        return
+        return "failed"
     logger.warning(
         "Job failed attempt=%s/%s id=%s type=%s; retrying later",
         attempt,
@@ -47,6 +48,7 @@ async def retry_later(
         fields.get("type"),
         exc_info=True,
     )
+    return "retried"
 
 
 async def hold_unknown_type(

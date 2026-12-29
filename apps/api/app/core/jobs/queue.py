@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from app.core import sentry
 from app.core.config import Settings, get_settings
+from app.core.log_context import origin
 from app.core.redis import redis_failure_level
 from app.core.spend_counter import Spender, current_spender, spending_for
 
@@ -172,13 +173,16 @@ def job_fields(
 ) -> dict[str, str]:
     """A stream entry for one job. A job queued for a user's request or turn carries who it
     spends for (``spender``: user id and plan), so its model calls are charged to that
-    user and checked against their plan's limits (``core/spend_counter``)."""
+    user and checked against their plan's limits (``core/spend_counter``), and the ids of what
+    queued it (``origin``), so its log lines are found with that turn's."""
     fields: dict[str, str] = {"type": job_type, "payload": json.dumps(payload)}
     if dedupe_key:
         fields["dedupe_key"] = dedupe_key
     spender = current_spender()
     if spender is not None:
         fields["spender"] = f"{spender.user_id}:{spender.plan}"
+    if (queued_by := origin()) is not None:
+        fields["origin"] = queued_by
     return fields
 
 

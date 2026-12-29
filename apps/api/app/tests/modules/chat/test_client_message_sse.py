@@ -22,6 +22,7 @@ from starlette.types import Message
 
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
+from app.core.log_context import current_log_ids
 from app.exceptions import QuotaExceededError
 from app.modules.chat.client_message import (
     CLAIM_RUNNING_TTL_SECONDS,
@@ -76,6 +77,7 @@ def _turn(
     save: str = "first",
     hold: float = 0.0,
     refuse: bool = False,
+    said: list[str | None] | None = None,
     identity: tuple[UUID, UUID, UUID] | None = None,
 ):
     """A turn that saves its message ``first``, ``never``, or ``late``: while it
@@ -84,6 +86,8 @@ def _turn(
     def factory(outcome: TurnOutcome, *_args: Any) -> AsyncIterator[str]:
         async def turn() -> AsyncIterator[str]:
             runs.append("turn")
+            if said is not None:
+                said.append(current_log_ids().get("message"))
             if identity:
                 assert current_turn_identity() == identity
             if refuse:
@@ -107,12 +111,13 @@ def _turn(
 async def test_sse_resend_of_a_taken_message_is_followed_not_run_twice(fake_redis) -> None:
     user_id, chat_id, name = uuid4(), uuid4(), uuid4()
     runs: list[str] = []
+    said: list[str | None] = []
     claim = _claim(fake_redis, user_id, chat_id, name)
 
     first = await _events(
         _stream_tokens_sse(
             chat_id=chat_id,
-            stream_factory=_turn(runs, identity=(user_id, chat_id, name)),
+            stream_factory=_turn(runs, identity=(user_id, chat_id, name), said=said),
             request=_request(),
             claim_message=claim,
         )
@@ -126,6 +131,7 @@ async def test_sse_resend_of_a_taken_message_is_followed_not_run_twice(fake_redi
     assert [event["type"] for event in first] == ["start", "token", "stream_end", "done"]
     assert resend == [{"type": "duplicate"}]
     assert runs == ["turn"]
+    assert said == [str(name)]  # the turn's lines name the phone's own id for the message
     assert await fake_redis.ttl(claim_key(user_id, chat_id, name)) > CLAIM_RUNNING_TTL_SECONDS
 
 
