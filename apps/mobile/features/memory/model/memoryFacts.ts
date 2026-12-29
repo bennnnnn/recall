@@ -31,24 +31,31 @@ export function factDisplayText(text: string): string {
   return subject[1].charAt(0).toUpperCase() + subject[1].slice(1);
 }
 
+/** Its first `count` words, for telling the same line, edited, from another one. */
+const opening = (text: string, count: number) => text.toLowerCase().split(/\s+/).slice(0, count).join(" ");
+
 /**
  * An edited fact as it is saved: typed in the page's words (`factDisplayText`), kept in the
- * server's, which reads every fact as written about "User". The subject goes back on while the
- * line still opens on the word it hid it from; a line begun afresh is kept as typed.
+ * server's, which reads every fact as written about "User". The hidden subject goes back on
+ * while the line still opens as the page showed it (two words of a "Your name …": "Your replies
+ * are too long" is said to Raylem); a line begun afresh is kept as typed.
  */
 export function savedFactText(typed: string, saved: string): string {
   const text = typed.trim();
   const before = stripMemoryAsOf(saved);
-  if (text === factDisplayText(saved)) return before;
+  const shown = factDisplayText(saved);
+  if (text === shown) return before;
   const line = withoutLessonBookkeeping(before);
   if (line !== before) {
-    return /^Learning .+: reached Lesson \d+/.test(text) ? text + before.slice(line.length) : text;
+    // Its notes list what this course covered: they stay with this course only.
+    const course = /^Learning .+: reached Lesson /.exec(line)![0];
+    return text.startsWith(course) ? text + before.slice(line.length) : text;
   }
-  const subject = /^(?:the )?user(?:['’]s)?\s+(\S+)/i.exec(before);
-  const opens = /^\S+/.exec(text)?.[0] ?? "";
-  const shownFirst = /^\S+/.exec(factDisplayText(saved))?.[0];
-  if (!subject || opens.toLowerCase() !== shownFirst?.toLowerCase()) return text;
-  const rest = text.slice(opens.length);
-  if (shownFirst === "Your") return `User's${rest}`;
-  return shownFirst === "You" ? `User${rest}` : `User ${subject[1]}${rest}`;
+  const subject = /^(?:the )?user(['’]s)?\s+(\S+)/i.exec(before);
+  const said = /^you(?:r)?\s/i.test(shown);
+  const words = said ? 2 : 1;
+  if (!subject || opening(text, words) !== opening(shown, words)) return text;
+  const rest = text.replace(/^\S+/, "");
+  if (subject[1]) return `User's${rest}`;
+  return said ? `User${rest}` : `User ${subject[2]}${rest}`;
 }
