@@ -246,9 +246,9 @@ describe("MemoryDocumentScreen", () => {
     mockEditFact.mockResolvedValue({ ok: true });
     const ui = await render(<MemoryDocumentScreen />);
     await fireEvent.press(ui.getByTestId("memory-edit"));
-    expect(ui.getByTestId("memory-field-f1").props.value).toBe("User is building Recall with Expo");
+    expect(ui.getByTestId("memory-field-f1").props.value).toBe("Is building Recall with Expo");
     expect(ui.queryByTestId("memory-edit")).toBeNull();
-    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "User is building Recall with Expo and Neon");
+    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Is building Recall with Expo and Neon");
     await act(async () => {
       fireEvent.press(ui.getByTestId("memory-edit-save"));
       await flush();
@@ -279,7 +279,7 @@ describe("MemoryDocumentScreen", () => {
     await fireEvent.press(ui.getByTestId("memory-edit"));
 
     // Edit, from the page menu: each field starts with the fact as saved, its date stamp off.
-    expect(ui.getByTestId("memory-field-f1").props.value).toBe("User is building Recall with Expo");
+    expect(ui.getByTestId("memory-field-f1").props.value).toBe("Is building Recall with Expo");
     expect(ui.getByTestId("memory-field-f2").props.value).toBe("Recall uses FastAPI");
 
     await fireEvent.changeText(ui.getByTestId("memory-field-f2"), "Recall uses FastAPI and Neon");

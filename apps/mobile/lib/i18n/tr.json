@@ -983,6 +983,7 @@
   "settings.storage_kb": "{{size}} KB",
   "settings.storage_mb": "{{size}} MB",
   "settings.storage_value": "{{used}} / {{total}}",
+  "settings.support_reference": "Referans",
   "settings.support_unavailable": "Bu uygulama sürümünde destek ayarlanmamış.",
   "settings.sessions": "Oturum açık cihazlar",
   "settings.last_active": "Son etkinlik {{when}}",

@@ -983,6 +983,7 @@
   "settings.storage_kb": "{{size}} KB",
   "settings.storage_mb": "{{size}} MB",
   "settings.storage_value": "{{used}} ከ{{total}}",
+  "settings.support_reference": "ማጣቀሻ",
   "settings.support_unavailable": "በዚህ የመተግበሪያ ስሪት ድጋፍ አልተዘጋጀም።",
   "settings.sessions": "የገቡ መሣሪያዎች",
   "settings.last_active": "ለመጨረሻ ጊዜ የታየው {{when}}",
