@@ -220,7 +220,7 @@ describe("key insert matches the button", () => {
     ["iint", "\\iint "],
     ["sum", "\\sum_{}^{}"],
     ["prod", "\\prod_{}^{}"],
-    ["lim", "\\lim_{}"],
+    ["lim", "\\lim_{\\to }"],
     ["infty", "\\infty "],
     ["partial", "\\partial "],
     ["der", "\\frac{d}{dx}"],

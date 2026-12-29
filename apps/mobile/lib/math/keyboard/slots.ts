@@ -1,5 +1,6 @@
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 import { endsOnValue, endsOnWholeValue } from "@/lib/math/keyboard/lastValue";
+import { endsOnWaitingSign } from "@/lib/math/keyboard/operatorSigns";
 import { readGroup } from "@/lib/math/latexGroups";
 
 export type LatexGroup = { open: number; close: number };
@@ -299,12 +300,26 @@ function tapAdvancesPair(
 ): number | null {
   const pair = pairAtCaret(text, caret, findPairs);
   if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
-  // With no value typed yet, in an empty `√▯` or after a sign (`3+`), the key types.
-  return endsOnWholeValue(text, caret) ? pair.second.close : null;
+  // With no value typed yet, in an empty `√▯`, after a sign (`3+`) or under "∫", the key types.
+  const waits = endsOnWaitingSign(text.slice(pair.first.open + 1, pair.first.close));
+  return endsOnWholeValue(text, caret) && !waits ? pair.second.close : null;
 }
+
+/** In a limit's box. Its arrow is the lim key's: the → key passes it, never writes a second. */
+const IN_LIMIT = /\\lim_\{(?:[^{}$]|\{[^{}]*\})*$/;
+const ARROW = /\\to(?![A-Za-z]) ?/;
+/** What is left of the first side, and the arrow after it. */
+const REST_TO_ARROW = /^(?:[^{}$]|\{[^{}]*\})*?\\to(?![A-Za-z]) ?/;
 
 /** Second tap on a two-box key (□/□, ⁿ√, logₙ, ∫□, ∑, ∏, nCr): first box → empty second box. */
 export function tapAdvancesToNextSlot(text: string, caret: number, specId: string): number | null {
+  if (specId === "to") {
+    const side = IN_LIMIT.exec(text.slice(0, caret));
+    if (!side) return null;
+    if (ARROW.test(side[0])) return caret;
+    const arrow = REST_TO_ARROW.exec(text.slice(caret));
+    return arrow ? caret + arrow[0].length : null;
+  }
   const find = pairsForTap(specId);
   if (!find) return null;
   return tapAdvancesPair(text, caret, find);
@@ -328,8 +343,9 @@ function autoAdvancePair(
   // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
   if (afterPair && afterCaret < afterPair.first.close) return null;
   if (!afterPair || !slotFilled(afterPair.first) || !slotEmpty(afterPair.second)) return null;
-  // A sign (`−3` over 4) starts the box; only a whole value fills it.
-  return endsOnValue(after, afterCaret) ? afterPair.second.close : null;
+  // A sign (`−3` over 4) starts the box, and ∫ or d/dx waits in it; only a whole value fills it.
+  const waits = endsOnWaitingSign(after.slice(afterPair.first.open + 1, afterPair.first.close));
+  return endsOnValue(after, afterCaret) && !waits ? afterPair.second.close : null;
 }
 
 /** After filling an empty first box with a non-digit atom, land in the empty second box. */
