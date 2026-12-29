@@ -21,7 +21,7 @@ This policy explains what Raylem collects, who receives it, how long it is kept,
 
 ## What We Collect
 
-- **Account information**: Your name, email address and profile picture from Google or Apple Sign-In, and which of the two you use.
+- **Account information**: Your email address and how you sign in: Google, Apple, or an email and a password. Google and Apple also share your name, and Google your profile picture. Raylem keeps a password only as a hash, a one-way scramble that can't be read back.
 - **Profile and settings**: What you add in Settings, such as a display name or photo, age, country, job, custom instructions, language, time zone and preferences.
 - **Conversations**: Messages you send, responses from the AI, chat titles, summaries of long chats, and your thumbs-up/thumbs-down feedback. Live talk turns are saved as text in the chat; the audio itself is not stored.
 - **Learned facts**: Information Raylem saves to personalize your experience (preferences, projects, facts you share). You can see, edit or delete each fact Raylem uses on the Memory screen, or turn memory off; a fact Raylem has set aside and no longer uses is in your data export, and is erased when you clear its page, reset memory or delete your account. Health, money, legal and similar private facts are saved and used only if you ask Raylem to remember one, or turn on Include sensitive topics in Settings → Memory (off unless you turn it on).

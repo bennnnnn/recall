@@ -984,6 +984,7 @@
   "settings.storage_kb": "{{size}} KB",
   "settings.storage_mb": "{{size}} MB",
   "settings.storage_value": "{{total}} में से {{used}}",
+  "settings.support_reference": "संदर्भ",
   "settings.support_unavailable": "ऐप के इस वर्ज़न में सपोर्ट सेट अप नहीं है।",
   "settings.sessions": "साइन इन किए गए डिवाइस",
   "settings.last_active": "आख़िरी बार सक्रिय {{when}}",

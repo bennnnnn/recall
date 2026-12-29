@@ -32,6 +32,7 @@ from app.models.schemas import (
     EmailCodeAuthRequest,
     EmailCodeStartOut,
     EmailCodeStartRequest,
+    EmailSignUpRequest,
     GoogleAuthRequest,
     LogoutRequest,
     RefreshRequest,
@@ -153,12 +154,11 @@ async def email_code_start(
     settings: Settings = Depends(get_settings_dep),
     redis: Redis = Depends(get_redis),
 ) -> EmailCodeStartOut:
-    """Email-code sign-in's first step (``email_code.py``): a code to the account at the
-    address, or the no-account email; the same answer either way. The store-review address
-    answers ``password``."""
-    if email_code.asks_password(settings, body.email):
+    """A forgotten password's first step (``email_code.py``): a code to the account at the
+    address, or the no-account email; the same answer either way."""
+    if review_login.is_review_address(settings, body.email):
         # Before any send is counted: the review address is sent nothing.
-        return EmailCodeStartOut(next="password", sent=False)
+        return EmailCodeStartOut(sent=False)
     address = email_code.normal_address(body.email)
     with signin_refusals.refusals():
         allowed = await signin_limit.code_send_allowed(redis, request, settings, address)
@@ -171,13 +171,13 @@ async def email_code_start(
             # past the address's hour while its last code still works: that code stands, and
             # the phone asks for it. Past the hour with none live, a code is sent: whoever
             # starts for an address cannot keep its owner from one (review of #3199).
-            return EmailCodeStartOut(next="code", sent=False)
+            return EmailCodeStartOut(sent=False)
         if allowed.verdict == "recent":
             # Within the minute with no code live (just used, or burned by wrong tries): the
             # phone is told to wait out the minute, never to use a code that ends.
             raise signin_refusals.rate_limited(allowed.wait)
         try:
-            following = await email_code.start(session, redis, settings, body.email, body.locale)
+            await email_code.start(session, redis, settings, body.email, body.locale)
         except (email_code.AddressRefusedError, email_code.CodeMaybeSentError):
             # Refused for the address: its minute given back, so Continue again is refused
             # again rather than told a code was sent. Or the email may have gone out (the
@@ -190,26 +190,52 @@ async def email_code_start(
             # it; a store failure after the send is not raised): the next start may send at once.
             await signin_limit.code_send_refund(redis, settings, address)
             raise
-    return EmailCodeStartOut(next=following, sent=True)
+    return EmailCodeStartOut(sent=True)
 
 
 @router.post("/email/code", response_model=AuthResponse)
-async def email_code_login(
+async def email_password_reset(
     body: EmailCodeAuthRequest,
     request: Request,
     session: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
     redis: Redis = Depends(get_redis),
 ) -> JSONResponse:
+    """A forgotten password's last step: the emailed code sets the new one and signs in."""
     with signin_refusals.refusals():
         if not await signin_limit.address_allowed(redis, request, settings):
             raise signin_limit.SignInLimitedError()
-        auth = await auth_service.login_with_email_code(
+        auth = await auth_service.reset_password(
             session,
             settings,
             redis,
             email=body.email,
             code=body.code,
+            password=body.password.get_secret_value(),
+            device_label=body.device_label,
+            platform=body.platform,
+            ai_data_consent=body.ai_data_consent,
+            locale=body.locale,
+        )
+    return web_session.auth_json_response(request, settings, auth)
+
+
+@router.post("/email/signup", response_model=AuthResponse)
+async def email_sign_up(
+    body: EmailSignUpRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    redis: Redis = Depends(get_redis),
+) -> JSONResponse:
+    with signin_refusals.refusals():
+        await signin_limit.require_sign_up(redis, request, settings)
+        auth = await auth_service.sign_up_with_email(
+            session,
+            settings,
+            redis,
+            email=body.email,
+            password=body.password.get_secret_value(),
             device_label=body.device_label,
             platform=body.platform,
             ai_data_consent=body.ai_data_consent,
@@ -226,13 +252,16 @@ async def email_login(
     settings: Settings = Depends(get_settings_dep),
     redis: Redis = Depends(get_redis),
 ) -> JSONResponse:
-    # The store-review account only (review_login.py); unset, the route is not there.
-    if not review_login.enabled(settings):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    # The store-review address has its own password and limits (review_login.py).
+    review = review_login.is_review_address(settings, body.email)
+    allowed = (
+        signin_limit.review_address_allowed if review else signin_limit.password_address_allowed
+    )
+    login = auth_service.login_review if review else auth_service.login_with_password
     with signin_refusals.refusals():
-        if not await signin_limit.review_address_allowed(redis, request, settings):
+        if not await allowed(redis, request, settings):
             raise signin_limit.SignInLimitedError()
-        auth = await auth_service.login_review(
+        auth = await login(
             session,
             settings,
             redis,

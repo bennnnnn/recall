@@ -32,7 +32,8 @@ async def test_email_match_cannot_replace_another_provider_identity(provider):
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=existing)
+            "app.modules.account.service.users_repo.get_by_address",
+            AsyncMock(return_value=existing),
         ),
         patch(
             "app.modules.account.service.users_repo.update", AsyncMock(return_value=existing)

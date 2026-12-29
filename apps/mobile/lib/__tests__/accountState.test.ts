@@ -117,6 +117,7 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
 const SCOPED_TO_SESSION = [
   "features/account/screens/NotificationsSettingsScreen.tsx#pending",
   "features/attachments/model/attachmentIndexStatus.ts#generation",
+  "lib/api/failedCall.ts#failed",
   "features/attachments/model/attachmentIndexStatus.ts#pollers",
   "features/attachments/model/attachmentIndexStatus.ts#settledLoad",
   "features/attachments/model/pendingComposerAttachment.ts#queued",

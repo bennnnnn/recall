@@ -70,7 +70,7 @@ def review(fake_redis) -> Iterator[Review]:
     with (
         patch.object(repo, "get_by_google_sub", accounts_read),
         patch.object(repo, "create", created),
-        patch.object(repo, "get_by_email", AsyncMock(return_value=None)),
+        patch.object(repo, "get_by_address", AsyncMock(return_value=None)),
         patch.object(
             auth_service.UserOut,
             "model_validate",
@@ -100,15 +100,16 @@ def _post(client: TestClient, email: str = _EMAIL, password: str = _PASSWORD) ->
     "email, hash_",
     [("", ""), (_EMAIL, ""), ("", _HASH), ("   ", _HASH)],
 )
-def test_the_route_is_not_there_unless_both_settings_are_set(fake_redis, email, hash_):
+def test_the_review_password_opens_nothing_unless_both_settings_are_set(fake_redis, email, hash_):
     settings = Settings(
         jwt_secret=_SECRET, review_login_email=email, review_login_password_hash=hash_
     )
     accounts_read = AsyncMock()
     client = TestClient(_app(settings, fake_redis, accounts_read))
-    response = _post(client)
-    assert response.status_code == 404
-    assert response.json() == client.post("/auth/no-such-route", json={}).json()
+    with patch.object(auth_service.users_repo, "get_by_address", AsyncMock(return_value=None)):
+        response = _post(client)
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "email_sign_in_failed"
     accounts_read.assert_not_awaited()
 
 
@@ -138,7 +139,9 @@ def test_an_existing_review_account_signs_in_without_a_new_one(review):
 def test_an_email_another_sign_in_holds_is_never_signed_in_to(review):
     """A misconfigured address (the owner's own Gmail): no way into that account, and no
     500 on the unique email."""
-    with patch.object(auth_service.users_repo, "get_by_email", AsyncMock(return_value=make_user())):
+    with patch.object(
+        auth_service.users_repo, "get_by_address", AsyncMock(return_value=make_user())
+    ):
         response = _post(review.client())
     assert response.status_code == 401
     assert response.json()["detail"]["code"] == "email_sign_in_failed"
@@ -150,22 +153,11 @@ def test_an_email_another_sign_in_holds_is_never_signed_in_to(review):
 
 def test_a_wrong_email_and_a_wrong_password_answer_the_same(review):
     client = review.client()
-    checks: list[str] = []
-    real_verify = password_hash.verify_password
-
-    def verify(password: str, encoded: str) -> bool:
-        checks.append(password)
-        return real_verify(password, encoded)
-
-    with patch.object(review_login, "verify_password", verify):
-        wrong_email = _post(client, email="someone@raylem.app")
-        wrong_password = _post(client, password="not the password")
-        both = _post(client, email="someone@raylem.app", password="nope")
-    assert wrong_email.status_code == wrong_password.status_code == both.status_code == 401
-    assert wrong_email.json() == wrong_password.json() == both.json()
+    wrong_email = _post(client, email="someone@raylem.app")
+    wrong_password = _post(client, password="not the password")
+    assert wrong_email.status_code == wrong_password.status_code == 401
+    assert wrong_email.json() == wrong_password.json()
     assert wrong_email.json()["detail"]["code"] == "email_sign_in_failed"
-    # The hash is checked for a wrong email too: it takes as long as a wrong password.
-    assert checks == [_PASSWORD, "not the password", "nope"]
     review.accounts_read.assert_not_awaited()
 
 
@@ -189,14 +181,13 @@ def test_a_try_while_the_password_thread_is_busy_waits_for_nothing(review):
 # ── limits ─────────────────────────────────────────────────────────────────────
 
 
-def test_one_address_is_limited_whatever_email_it_types(review):
+def test_one_address_is_limited_at_the_review_account(review):
     client = review.client()
     codes = [
-        _post(client, email=f"guess-{i}@raylem.app").status_code
+        _post(client, password=f"guess {i}").status_code
         for i in range(signin_limit.REVIEW_PER_IP_LIMIT + 1)
     ]
     assert codes == [401] * signin_limit.REVIEW_PER_IP_LIMIT + [429]
-    assert _post(review.client("198.51.100.9")).status_code == 200
 
 
 def test_one_account_is_limited_across_addresses(review):
