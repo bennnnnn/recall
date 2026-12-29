@@ -1,4 +1,5 @@
 import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
+import { endsOnValue, endsOnWholeValue } from "@/lib/math/keyboard/lastValue";
 import { endsOnWaitingSign } from "@/lib/math/keyboard/operatorSigns";
 import { readGroup } from "@/lib/math/latexGroups";
 
@@ -47,6 +48,20 @@ export function readDelimGroup(
 ): LatexGroup | null {
   const group = readGroup(text, openIdx, openCh, closeCh);
   return group ? { open: openIdx, close: group.next - 1 } : null;
+}
+
+const CLOSER: Readonly<Record<string, string>> = { "{": "}", "(": ")", "[": "]" };
+
+/** The `|…|` opening at `from`: a bar inside a box of it (`|\sqrt{|7|}|`) is that box's own. */
+export function readBarGroup(text: string, from: number): LatexGroup | null {
+  if (text[from] !== "|" || text[from - 1] === "\\") return null;
+  for (let i = from + 1; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ch === "|") return { open: from, close: i };
+    if (ch === "\\") i += 1;
+    else if (CLOSER[ch]) i = readDelimGroup(text, i, ch, CLOSER[ch])?.close ?? i;
+  }
+  return null;
 }
 
 /** Delimiters written as commands, with the glyphs a draft draws for them. */
@@ -104,6 +119,7 @@ export function readCommandPair(text: string, from: number): CommandPair | null 
 /** Left-to-right editable `{…}` / `(…)` / `[…]` / command-pair / `|…|` groups, including nested. */
 function findEditSlots(text: string): LatexGroup[] {
   const out: LatexGroup[] = [];
+  const closingBars = new Set<number>();
   for (let i = 0; i < text.length; i += 1) {
     const pair = readCommandPair(text, i);
     if (pair) out.push({ open: pair.open, close: pair.close });
@@ -115,11 +131,11 @@ function findEditSlots(text: string): LatexGroup[] {
       const closeCh = ch === "{" ? "}" : ch === "(" ? ")" : "]";
       const group = readDelimGroup(text, i, ch, closeCh);
       if (group) out.push(group);
-    } else if (ch === "|") {
-      const close = text.indexOf("|", i + 1);
-      if (close !== -1) {
-        out.push({ open: i, close });
-        i = close;
+    } else if (ch === "|" && !closingBars.has(i)) {
+      const bars = readBarGroup(text, i);
+      if (bars) {
+        out.push(bars);
+        closingBars.add(bars.close);
       }
     }
   }
@@ -284,8 +300,9 @@ function tapAdvancesPair(
 ): number | null {
   const pair = pairAtCaret(text, caret, findPairs);
   if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
-  // "∫" alone still waits for its input: the key goes in there.
-  return endsOnWaitingSign(text.slice(pair.first.open + 1, pair.first.close)) ? null : pair.second.close;
+  // With no value typed yet, in an empty `√▯`, after a sign (`3+`) or under "∫", the key types.
+  const waits = endsOnWaitingSign(text.slice(pair.first.open + 1, pair.first.close));
+  return endsOnWholeValue(text, caret) && !waits ? pair.second.close : null;
 }
 
 /** In a limit's box. Its arrow is the lim key's: the → key passes it, never writes a second. */
@@ -308,6 +325,11 @@ export function tapAdvancesToNextSlot(text: string, caret: number, specId: strin
   return tapAdvancesPair(text, caret, find);
 }
 
+/** `−` alone in a box: the π after it fills the box, as π alone does. */
+function holdsOnlyASign(text: string, group: LatexGroup): boolean {
+  return /^\s*[-+−]\s*$/.test(text.slice(group.open + 1, group.close));
+}
+
 function autoAdvancePair(
   before: string,
   beforeCaret: number,
@@ -316,14 +338,14 @@ function autoAdvancePair(
   findPairs: (text: string) => SlotPair[],
 ): number | null {
   const beforePair = pairAtCaret(before, beforeCaret, findPairs);
-  if (!beforePair || !slotEmpty(beforePair.first)) return null;
+  if (!beforePair || !(slotEmpty(beforePair.first) || holdsOnlyASign(before, beforePair.first))) return null;
   const afterPair = pairAtCaret(after, afterCaret, findPairs);
   // A key with a box of its own (√, sin) leaves the caret in it, before the first box's end.
   if (afterPair && afterCaret < afterPair.first.close) return null;
   if (!afterPair || !slotFilled(afterPair.first) || !slotEmpty(afterPair.second)) return null;
-  // ∫ and d/dx have no box of their own to hold the caret: what they work on comes next.
-  if (endsOnWaitingSign(after.slice(afterPair.first.open + 1, afterPair.first.close))) return null;
-  return afterPair.second.close;
+  // A sign (`−3` over 4) starts the box, and ∫ or d/dx waits in it; only a whole value fills it.
+  const waits = endsOnWaitingSign(after.slice(afterPair.first.open + 1, afterPair.first.close));
+  return endsOnValue(after, afterCaret) && !waits ? afterPair.second.close : null;
 }
 
 /** After filling an empty first box with a non-digit atom, land in the empty second box. */

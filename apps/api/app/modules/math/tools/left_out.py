@@ -11,6 +11,7 @@ from collections import Counter
 from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.request_text import CLOSING_BANG
+from app.services.solving import SolveServiceError
 
 WORD = re.compile(r"(?<![A-Za-z\\])[A-Za-z]{2,}+")
 WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
@@ -144,3 +145,31 @@ def _characters(maths: str) -> Counter[str]:
     # ``x²`` is read as ``x**2``.
     named = _GREEK.sub(r"\1", unicodedata.normalize("NFKC", maths))
     return Counter(character for character in _NAMED.sub(" ", named) if character.isalnum())
+
+
+# ``3x = 1 mod 7`` asks for x, not for 1 mod 7; ``x = 17 mod 5`` asks for the remainder.
+_CONGRUENCE = re.compile(
+    r"(?:\d[ \t]*[a-z]|[a-z][ \t]*(?:[-+][ \t]*\d+|\^\{?\d+\}?|[\u00b2\u00b3]))"
+    r"[ \t]*(?:=|\u2261|\\equiv)"
+)
+
+
+def more_than_the_remainder(text: str, intent: MathIntent) -> bool:
+    """``$5(1\\bmod 3)$`` was answered 1: a formula that comes to another number than its mod."""
+    if intent.numtheory_op != "mod" or intent.numtheory_a is None or not intent.numtheory_b:
+        return False
+    if _CONGRUENCE.search(text):
+        return True
+    from app.modules.math.calculator.reader import read_expression
+
+    power = intent.numtheory_exponent
+    remainder = pow(intent.numtheory_a, 1 if power is None else power, abs(intent.numtheory_b))
+    for formula in WRITTEN_MATHS.findall(text):
+        if r"\bmod" not in formula:
+            continue
+        try:
+            value = read_expression(formula).value
+        except SolveServiceError:
+            return False
+        return bool(value.is_number and value != remainder)
+    return False

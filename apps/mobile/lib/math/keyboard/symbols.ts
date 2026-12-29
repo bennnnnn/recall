@@ -13,6 +13,7 @@ export {
   innermostSlot,
   readBraceGroup,
   readCommandPair,
+  readBarGroup,
   readDelimGroup,
   tapAdvancesToNextSlot,
   type LatexGroup,

@@ -17,6 +17,13 @@ GREEK = frozenset(
     "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
     "Omega".split()
 )
+# What closes each bracket, the signs that multiply and divide, and where a written product ends.
+CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
+TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
+DIVIDES = frozenset({r"\div", "/", "÷"})
+OPENS = frozenset({"(", "[", "{"})
+NO_FACTOR = frozenset({*CLOSES.values(), "}", "|", ",", "+", "-"})
+
 # Each takes what follows it as its own.
 BIG_OPERATORS = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
@@ -101,9 +108,14 @@ def names_a_letter(symbols: list[str]) -> bool:
     return bool(symbols) and (symbols[0].isalpha() or symbols[0].removeprefix("\\") in GREEK)
 
 
+def unboxed(symbols: list[str]) -> list[str]:
+    """The symbols without the braces of a key's box: ``d{t}`` is ``dt``."""
+    return [symbol for symbol in symbols if symbol not in ("{", "}")]
+
+
 def order_of(tokens: list[str]) -> int:
     """The order ``^{2}`` states; 1 for none."""
-    bare = [symbol for symbol in tokens if symbol not in ("{", "}")]
+    bare = unboxed(tokens)
     if not bare:
         return 1
     if len(bare) == 2 and bare[0] == "^" and bare[1] in ("2", "3", "4"):

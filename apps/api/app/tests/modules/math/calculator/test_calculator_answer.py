@@ -20,6 +20,8 @@ from app.modules.math.calculator.answer import calculate
         (r"7\frac{1}{3}", r"= \frac{22}{3} \approx 7.333333333"),
         (r"\sin^{2}(30^{\circ })", r"= \frac{1}{4} = 0.25"),
         (r"\sqrt{50}", r"= 5 \sqrt{2} \approx 7.071067812"),
+        # SymPy's root says sin 1 in radians, never sin 1°.
+        (r"x^{2}=\sin(1+2\pi)", r"x = \pm \sqrt{\sin{\left(1 \right)}} \approx \pm 0.917317276"),
         (r"(3+4\mathrm{i})^{2}", "= -7 + 24 i"),
         (r"e^{\mathrm{i}\pi }", "= -1"),
         (r"\sqrt[3]{-8}", "= -2"),
@@ -39,6 +41,13 @@ from app.modules.math.calculator.answer import calculate
         (r"\int \frac{1}{x}\,dx", r"= \ln\left|x\right| + C"),
         (r"\int_{0}^{2}\int_{0}^{x}y\,dy\,dx", r"= \frac{4}{3} \approx 1.333333333"),
         (r"\int_{1}^{\infty }\frac{1}{x^{2}}\,dx", "= 1"),
+        # Split where the absolute value turns, one inside another too.
+        (r"\int_{0}^{6}|x-1|\,dx", "= 13"),
+        (r"\int_{0}^{5}|x^{2}-4|\,dx", r"= \frac{97}{3} \approx 32.33333333"),
+        (r"\int_{0}^{4}||x-2|-1|\,dx", "= 2"),
+        # SymPy wrote out all 32 fifths of the angle, for seconds.
+        (r"(\sinh(6\frac{2}{5}))^{3}", r"= \sinh^{3}(\frac{32}{5}) \approx 27249621.14"),
+        (r"(\cosh(1.3))^{2}-(\sinh(1.3))^{2}", "= 1"),
         (r"\sum_{n=0}^{\infty }\frac{1}{2^{n}}", "= 2"),
         (r"\sum_{i=1}^{n}i", r"= \frac{n \left(n + 1\right)}{2}"),
         (r"\sum_{n=1}^{3}n^{2}+n", "= 20"),
@@ -80,6 +89,10 @@ from app.modules.math.calculator.answer import calculate
         # The real cube root, where SymPy's own is complex.
         (r"\lim_{x\to -8}\sqrt[3]{x}", "= -2"),
         (r"\int_{0}^{8}\sqrt[3]{x}\,dx", "= 12"),
+        # Two roots fit the page's one line.
+        ("x^{2}-2x-2=0", r"x = 1 \pm \sqrt{3} \approx 2.73,\; -0.73"),
+        ("2x^{2}+3x-4=0", r"x = \frac{-3 \pm \sqrt{41}}{4} \approx 0.85,\; -2.35"),
+        ("x^{2}=10", r"x = \pm \sqrt{10} \approx \pm 3.16227766"),
         # A bare i is a letter, and so is a d over no dx.
         (r"i^{2}+i^{2}", "= 2 i^{2}"),
         (r"\frac{d+d}{2}", "= d"),
@@ -92,6 +105,12 @@ from app.modules.math.calculator.answer import calculate
         (r"\frac{d}{2}=3", "d = 6"),
         (r"\frac{d+d}{2}=6", "d = 6"),
         (r"\frac{d}{dx}(x^{2})", "= 2 x"),
+        # The d/d□ key's letter is in a box of its own.
+        (r"\frac{d}{d{t}}t^{2}", "= 2 t"),
+        (r"2+\frac{d}{d{t}}t^{2}", "= 2 t + 2"),
+        (r"\frac{d}{d{\theta }}\theta ^{2}", r"= 2 \theta"),
+        (r"\frac{d^{2}}{d{x}^{2}}x^{3}", "= 6 x"),
+        (r"\frac{\partial}{\partial {x}}x^{2}", "= 2 x"),
         (r"\sum_{n=1}^{3}\frac{n}{n}", "= 3"),
         (r"\sum_{n=0}^{1}(\sum_{n=1}^{2}\frac{1}{n})", "= 3"),
         (r"\sum_{n=1}^{2}\frac{x-n}{x-n}", "= 2"),
@@ -150,6 +169,7 @@ from app.modules.math.calculator.answer import calculate
         (r"x+x\,=\,", "= 2 x"),
         ("2x<=6", r"x \le 3"),
         ("2x>=6", r"x \ge 3"),
+        ("x^{2}>3", r"x < - \sqrt{3},\quad x > \sqrt{3}"),
         (r"\lim_{x\to +1}x^{2}", "= 1"),
         (r"\lim_{x\to -1}x^{3}", "= -1"),
         (r"(\sum_{n=1}^{2}\frac{2}{n})+(\sum_{n=0}^{3}n)", "= 9"),
@@ -163,6 +183,21 @@ from app.modules.math.calculator.answer import calculate
         # Past a float's range.
         (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
         (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
+        # A typed fraction with a percent is a ÷ like any other, before one too.
+        (r"2/7\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (r"2/7 \%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (r"2/7\,\%\div 2", r"= \frac{100}{7} \approx 14.28571429"),
+        (
+            r"\int_{0}^{\pi}\left|x-\frac{\pi}{2}\right|\,dx",
+            r"= \frac{\pi^{2}}{4} \approx 2.4674011",
+        ),
+        (r"e^{x}=2", r"x = \ln 2 \approx 0.6931471806"),
+        # Logs beside large numbers, and a power SymPy never returns from.
+        (r"\ln(4)\div 10^{-5}", r"= 100000 \ln 4 \approx 138629.4361"),
+        (r"\frac{\ln(1000)}{\ln(10)}+500", "= 503"),
+        (r"\cosh(1)^{10.91}", r"= \cosh^{\frac{1091}{100}}(1) \approx 113.5847053"),
+        (r"\cos(1\mathrm{rad})", r"= \cos(1 \mathrm{rad}) \approx 0.5403023059"),
+        ("200!", r"\approx 7.886578674 \times 10^{374}"),
     ],
 )
 def test_a_draft_comes_to(draft: str, shown: str) -> None:
@@ -272,6 +307,8 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         "9999!",
         "(" * 60 + "x" + ")" * 60,
         "__import__(x)",
+        r"\sinh(652)\bmod 23",  # no digit of it is left
+        r"200+10\%",
     ],
 )
 def test_a_draft_shows_nothing(draft: str) -> None:
@@ -327,6 +364,7 @@ def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) 
         (r"\mathrm{i}^{2}=-1", "true"),
         (r"\mathrm{i}\ne 1", "true"),
         (r"\int_{0}^{1}x\,dx=\frac{1}{2}", "true"),
+        (r"\ln(4)\div 10^{-5}>3", "true"),
     ],
 )
 def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None:
@@ -347,6 +385,8 @@ def test_a_comparison_of_numbers_is_true_or_false(draft: str, kind: str) -> None
         "2<3,4<5",
         r"2\approx 3",
         r"x\ne 3",
+        "200+10\\%=220",  # 220 on a phone calculator, 200.1 to SymPy
+        r"x+\int_{0}^{1}x\,dx=\frac{1}{2}+x",
     ],
 )
 def test_a_comparison_nobody_can_judge_shows_nothing(draft: str) -> None:
@@ -362,7 +402,7 @@ _FIXTURE = Path(__file__).resolve().parents[7] / "docs" / "fixtures" / "live_ans
 # Right here, and past the phone's own arithmetic: complex numbers, letters, calculus, values
 # floating point cannot hold. The page never asks for the ones with no letter in them.
 _THE_SERVERS = frozenset(
-    "percent-after-plus sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
+    "sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
     "tan-nearer-pole difference-near-zero difference-typed-pi equation equals-outside-maths "
     "equals-with-answer inequality number-alone integral sum limit".split()
 )

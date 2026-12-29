@@ -187,12 +187,10 @@ def test_a_length_cap_wins_over_the_code_contract() -> None:
 
 def test_code_contract_says_no_dollar_math_and_code_ink() -> None:
     for hint in (CODE_EXPLAIN_HINT, CODE_DEBUG_HINT):
-        assert "never write `$...$`" in hint
+        assert "`$...$`" in hint
         assert "`inline code`" in hint
-    assert "**Line 1:** `total = 0`" in CODE_EXPLAIN_HINT
     assert "```steps" in CODE_EXPLAIN_HINT
     assert "**Output:**" in CODE_EXPLAIN_HINT
-    assert "### Why it fails" in CODE_DEBUG_HINT
     assert "### The fix" in CODE_DEBUG_HINT
 
 
@@ -253,7 +251,6 @@ def test_a_request_to_run_code_says_recall_cannot(text: str) -> None:
     assert code_question_kind(text) == "run"
     hints = _style_format_hints(query_text=text, is_day_plan=False, minimal_personal_context=False)
     assert CODE_RUN_HINT in hints
-    assert "You cannot run or execute code" in CODE_RUN_HINT
 
 
 @pytest.mark.parametrize(

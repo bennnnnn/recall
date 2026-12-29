@@ -1,5 +1,6 @@
 import { assetToPending } from "@/features/attachments/model/attachments";
-import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
+import { MAX_ATTACHMENT_BYTES, MAX_PICKED_IMAGE_BYTES } from "@/features/attachments/model/attachmentLimits";
+import { boundedPickerCopy } from "@/features/attachments/model/pickerCopy";
 import { copyOpenedDocument, openedFileName } from "@/features/attachments/model/openedDocumentCopy";
 
 const SHARED = "content://com.whatsapp.provider.media/item/9";
@@ -59,7 +60,10 @@ jest.mock("expo-file-system", () => {
   }
   return { Directory: MockDirectory, File: MockFile, Paths: { cache: { uri: "file:///cache/" } } };
 });
+// Null on iOS and in a build without the module: expo-file-system copies.
+jest.mock("@/features/attachments/model/pickerCopy", () => ({ boundedPickerCopy: jest.fn(() => null) }));
 jest.mock("@/features/attachments/model/attachments", () => ({
+  normalizeContentType: (type: string, name: string) => type || (/\.jpe?g$/i.test(name) ? "image/jpeg" : "application/octet-stream"),
   assetToPending: jest.fn(async (asset: { uri: string; contentType: string; fileName: string }) => ({
     localUri: asset.uri,
     contentType: asset.contentType,
@@ -146,4 +150,22 @@ describe("openedFileName", () => {
   it("names a file that came with no name at all", () => {
     expect(openedFileName("content://downloads/", "  ", "")).toMatch(/^file-\d+$/);
   });
+});
+
+it("copies an Android file as the attach button's pick is copied", async () => {
+  const pick = jest.fn(async () => "file:///cache/DocumentPicker/picked-1.docx");
+  jest.mocked(boundedPickerCopy).mockReturnValueOnce(pick);
+  const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const pending = await copyOpenedDocument(SHARED, { name: "Essay.docx", size: 2048, type });
+  expect(pick).toHaveBeenCalledWith({ uri: SHARED, size: 2048, name: "Essay.docx" }, false);
+  expect(pending).toMatchObject({ localUri: "file:///cache/DocumentPicker/picked-1.docx", fileName: "Essay.docx" });
+  expect(mockCopies).toEqual([]);
+});
+
+it("takes a photo over the upload limit, which is shrunk first, and names one with no extension", async () => {
+  const photo = { name: "1000123", size: MAX_ATTACHMENT_BYTES * 2, type: "image/jpeg" };
+  await copyOpenedDocument(SHARED, photo);
+  expect(assetToPending).toHaveBeenCalledWith(expect.objectContaining({ contentType: "image/jpeg", fileName: "1000123.jpg" }));
+  await expect(copyOpenedDocument(SHARED, { ...photo, size: MAX_PICKED_IMAGE_BYTES + 1 })).rejects
+    .toMatchObject({ reason: "too_large" });
 });
