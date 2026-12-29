@@ -977,3 +977,37 @@ async def test_a_reply_taken_back_for_nothing_is_said_after_all(monkeypatch) -> 
     await reply.flush()
     await reply.queue.finish()
     assert said == ["ይህን አላውቅም። ሌላ ጠይቀኝ።"]
+
+
+@pytest.mark.parametrize("ends", ["fails", "is cut"])
+async def test_a_voice_that_ends_partway_is_still_paid_for(monkeypatch, ends: str) -> None:
+    spent = AsyncMock()
+    monkeypatch.setattr(live_turn.quota_service, "record_voice_spend", spent)
+    monkeypatch.setattr(SpokenReply, "_user_lines", AsyncMock(return_value=["hi"]))
+    heard = asyncio.Event()
+
+    async def gemini(settings, text, *, on_piece, **kw):
+        await on_piece(b"\0" * 48_044, "audio/wav")
+        heard.set()
+        if ends == "fails":
+            raise live_turn.speech_service.gemini_speech_gateway.PartlySaidError
+        await asyncio.Event().wait()
+
+    gateway = live_turn.speech_service.gemini_speech_gateway
+    monkeypatch.setattr(gateway, "synthesize_via_gemini", gemini)
+    call = SimpleNamespace(
+        settings=Settings(openrouter_api_key="k", mock_llm_enabled=False),
+        language="en",
+        redis=MagicMock(),
+        send=AsyncMock(),
+    )
+    reply = SpokenReply(call, SimpleNamespace(reply_voice=None), _ask())  # type: ignore[arg-type]
+    await _say(reply, "ሰላም! ደህና ነኝ።")
+    done = asyncio.create_task(reply.flush())
+    await asyncio.wait_for(heard.wait(), 2)
+    if ends == "is cut":
+        await reply.cut()
+    await done
+    await asyncio.wait_for(reply.queue.finish(), 2)
+    spent.assert_awaited_once()
+    assert reply.usd > 0

@@ -348,18 +348,21 @@ class SpokenReply:
         self, text: str, on_piece: OnPiece | None = None
     ) -> tuple[bytes, str] | None:
         played: list[speech_service.ListenClip] = []
-        audio = await speech_service.synthesize_speech(
-            self._call.settings,
-            text,
-            language=self._call.language,
-            reply_voice=self._user.reply_voice,
-            reading=self._reading,
-            on_played=played.append,
-            on_piece=on_piece,
-        )
-        for clip in played:
-            self.usd += clip.usd
-            await quota_service.record_voice_spend(self._call.redis, clip.usd)
+        try:
+            audio = await speech_service.synthesize_speech(
+                self._call.settings,
+                text,
+                language=self._call.language,
+                reply_voice=self._user.reply_voice,
+                reading=self._reading,
+                on_played=played.append,
+                on_piece=on_piece,
+            )
+        finally:
+            # A voice cut off or lost partway was made, and is billed, too.
+            for clip in played:
+                self.usd += clip.usd
+                await quota_service.record_voice_spend(self._call.redis, clip.usd)
         if played and audio is not None:
             # A clip its engine failed played on a backup: the rest of the reply keeps that
             # voice, as Listen's reading does, never trying the failed engine first again.

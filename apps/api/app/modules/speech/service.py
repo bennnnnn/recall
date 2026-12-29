@@ -251,6 +251,32 @@ def _keyed_aliases(settings: Settings, language: str | None) -> list[str]:
     ]
 
 
+class _PlayedOnce:
+    """Says a clip played, once: at its first piece, so one cut off or failed after it is still
+    billed, or when it is whole."""
+
+    def __init__(self, clip: ListenClip, on_played: Callable[[ListenClip], None] | None) -> None:
+        self._clip = clip
+        self._on_played = on_played
+
+    def say(self) -> None:
+        on_played, self._on_played = self._on_played, None
+        if on_played is not None:
+            on_played(self._clip)
+
+    def on_piece(
+        self, hand_on: gemini_speech_gateway.OnPiece | None
+    ) -> gemini_speech_gateway.OnPiece | None:
+        if hand_on is None:
+            return None
+
+        async def piece(audio: bytes, content_type: str) -> None:
+            self.say()
+            await hand_on(audio, content_type)
+
+        return piece
+
+
 def voice_drifts(reading: ListenReading | None) -> bool:
     """Whether the reading's engine changes its voice from one request to the next: Gemini's
     one voice ran from 130 to 286 Hz over eight Amharic sentences asked for one by one, a
@@ -324,6 +350,8 @@ async def synthesize_speech(
     deadline = time.monotonic() + LISTEN_CLIP_DEADLINE_SECONDS
     for alias in aliases:
         speaker = voice_for(alias, spoken, reply_voice)
+        price = model_catalog.get(alias).usd_per_m_chars or 0.0
+        played = _PlayedOnce(ListenClip(alias, spoken, len(plain) * price / 1_000_000), on_played)
         audio: tuple[bytes, str] | None = None
         for attempt in range(1, _TRIES_PER_MODEL + 1):
             left = deadline - time.monotonic()
@@ -332,7 +360,8 @@ async def synthesize_speech(
                 return None
             try:
                 audio = await asyncio.wait_for(
-                    speak_with(settings, alias, plain, speaker, on_piece=on_piece), timeout=left
+                    speak_with(settings, alias, plain, speaker, on_piece=played.on_piece(on_piece)),
+                    timeout=left,
                 )
             except TimeoutError:
                 audio = None
@@ -344,9 +373,7 @@ async def synthesize_speech(
         logger.info(
             "Listen clip model=%s language=%s chars=%s", alias, log_safe(spoken), len(plain)
         )
-        if on_played is not None:
-            price = model_catalog.get(alias).usd_per_m_chars or 0.0
-            on_played(ListenClip(alias, spoken, len(plain) * price / 1_000_000))
+        played.say()
         return audio
     return None
 
