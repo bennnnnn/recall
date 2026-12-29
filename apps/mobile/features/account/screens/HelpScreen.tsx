@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { SettingsGroup, SettingsLinkRow, SettingsPage } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
-import { lastFailedCall } from "@/lib/api/requestId";
+import { lastFailedCall } from "@/lib/api/failedCall";
 import { appVersion, supportVersionText } from "@/lib/appVersion";
 import { planNameKey, planOf } from "@/lib/plan";
 import { config } from "@/lib/config";

@@ -1,8 +1,9 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import HelpScreen from "@/features/account/screens/HelpScreen";
-import { rememberFailedCall } from "@/lib/api/requestId";
+import { rememberFailedCall } from "@/lib/api/failedCall";
 
+let mockSession = 1;
 const mockOpenUrl = jest.fn();
 const mockReportError = jest.fn();
 const mockReportWarning = jest.fn();
@@ -31,6 +32,7 @@ jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
   reportRecoverableWarning: (...args: unknown[]) => mockReportWarning(...args),
 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: (text: string) => mockSetString(text) }));
 jest.mock("@/lib/haptics", () => ({ notifySuccess: jest.fn() }));
 jest.mock("@/lib/links/schemePolicy", () => ({
@@ -65,13 +67,26 @@ it("has one way to reach help: Contact support, written to the support address",
 
 it("names the last call the API failed, so its log lines can be found", async () => {
   mockConfig.supportEmail = "help@recall.test";
-  rememberFailedCall("mabc-123");
+  rememberFailedCall("mabc-123", mockSession);
   const view = await render(<HelpScreen />);
   await act(async () => {
     fireEvent.press(view.getByText("settings.contact_support"));
   });
   const url = decodeURIComponent(mockOpenUrl.mock.calls[0][0] as string);
   expect(url.endsWith("settings.support_reference: user-1 mabc-123")).toBe(true);
+});
+
+it("never names a call of the account signed in before", async () => {
+  mockConfig.supportEmail = "help@recall.test";
+  const before = mockSession;
+  rememberFailedCall("mold-1", before);
+  mockSession += 1;
+  rememberFailedCall("mold-2", before); // its answer came after the sign-out
+  const view = await render(<HelpScreen />);
+  await act(async () => {
+    fireEvent.press(view.getByText("settings.contact_support"));
+  });
+  expect(decodeURIComponent(mockOpenUrl.mock.calls[0][0] as string)).not.toContain("mold");
 });
 
 it("says support is not set up, instead of a share sheet that reaches nobody", async () => {

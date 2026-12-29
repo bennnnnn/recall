@@ -28,17 +28,6 @@ export function responseRequestId(response: Response): string | null {
   return isRequestId(echoed) ? echoed : null;
 }
 
-let lastFailed: string | null = null;
-
-/** The last call our API failed since the app opened, for the email to support. */
-export function rememberFailedCall(requestId: string): void {
-  lastFailed = requestId;
-}
-
-export function lastFailedCall(): string | null {
-  return lastFailed;
-}
-
 /** `url` with this socket's id as its `request_id` query parameter. */
 export function withRequestId(url: string, requestId: string): string {
   const [base, hash] = url.split("#", 2);
