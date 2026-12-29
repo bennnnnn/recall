@@ -43,22 +43,25 @@ def _messages() -> list[dict[str, Any]]:
 
 
 @pytest.mark.parametrize(
-    "tone, turn, told",
+    "tone, text, turn, told",
     [
         # Under the default tone too: its "no slang" kept banter stiff (owner, 2026-12-29).
-        ("professional", {"play": True}, True),
-        ("casual", {"ordinary": True}, True),
-        (None, {"light": True}, True),
-        ("soft", {"play": True}, False),
-        # A turn under the full rules (a subject, a draft, a file) is an answer.
-        ("casual", {}, False),
+        ("professional", "ur dumb", {"play": True}, True),
+        ("casual", "just failed my driving test again", {"ordinary": True}, True),
+        (None, "hey", {"light": True}, True),
+        ("soft", "ur dumb", {"play": True}, False),
+        # News told in the first person runs under the full rules when it is not play.
+        ("professional", "i got the job!!!", {}, True),
+        ("professional", "my boss yelled at me in front of everyone", {}, True),
+        # Any other turn under the full rules is an answer.
+        ("casual", "write a letter to my landlord", {}, False),
     ],
 )
-def test_banter_is_answered_in_a_friends_words(
-    tone: str | None, turn: dict[str, Any], told: bool
+def test_banter_and_news_are_answered_in_a_friends_words(
+    tone: str | None, text: str, turn: dict[str, Any], told: bool
 ) -> None:
     user = SimpleNamespace(emoji_use="more", response_tone=tone, custom_instructions=None)
-    assert (FRIEND_TALK in message_notes("i got the job!!!", [], user, **turn)) is told
+    assert (FRIEND_TALK in message_notes(text, [], user, **turn)) is told
 
 
 def test_a_school_question_gets_no_friend_talk() -> None:

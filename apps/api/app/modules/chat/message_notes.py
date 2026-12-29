@@ -31,6 +31,7 @@ from app.modules.chat.prompt_constants.worked_values import worked_values_hint
 from app.modules.chat.reply_language import reply_language_hint
 from app.modules.chat.response_tone import emoji_note, friend_talk_note
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
+from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.turn import teaching_of
 
 
@@ -90,7 +91,10 @@ def message_notes(
     reader = None if light or lays_out_its_own(query, exchange) else READER_NOTE
     if reader and ordinary:
         reader = EVERYDAY_LAYOUT
-    chatting = (light or ordinary) and not lesson_like and not school
+    # News told in the first person ("i got the job!!!") keeps the full prompt when the read
+    # does not call it play, and is chat all the same.
+    chat = light or ordinary or is_personal_disclosure_turn(query)
+    chatting = chat and not lesson_like and not school
     notes = (
         shared_numbers_hint(query),
         # The problem's values, then what the message asks of them nearer it.
