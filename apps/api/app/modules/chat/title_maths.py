@@ -16,7 +16,9 @@ from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS
 
 _FUNCTIONS = MATHS_FUNCTION_WORDS | {"lim", "mean", "median", "mod", "max", "min", "pi"}
 _COMMAND = re.compile(r"\\[A-Za-z]+")
-_LETTERS = re.compile(r"[^\W\d_]+")
+# A raised digit is a letter to ``\w``: "x²y" is two letters.
+_LETTERS = re.compile(r"[^\W\d_²³¹⁰⁴-⁹⁻ⁿ]+")
+_GREEK = re.compile(r"\\(?:alpha|beta|gamma|delta|theta|lambda|mu|omega|phi|rho|sigma)(?![A-Za-z])")
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
@@ -29,12 +31,16 @@ _PAIR = re.compile(r"\d+/\d+")
 _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]+/)[\w/^²³]*")
 # The bounds of a sum or a limit, whose "=" is no equation.
 _BOUNDS = re.compile(r"[_^]\{[^{}]*\}")
-_BINARY = re.compile(r"(?<=[\w)²³!])\s*([+×÷*−-])\s*(?=[\w(√])")
+# Not the sign of "1e-3".
+_BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−-])\s*(?=[\w(√])")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
 _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
 _SYSTEM = re.compile(r"\\begin\{cases\}|[=<>≤≥][^,;\n]*[,;\n][^,;\n]*[=<>≤≥]")
-_DERIVATIVE = re.compile(r"\\frac\{(?:d|\\partial)|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]")
+_DERIVATIVE = re.compile(
+    r"\\frac\{(?:d|\\partial)[^{}+-]*(?:\^\{\d\}[^{}]*)?\}\{(?:d|\\partial)\s*[A-Za-z{]"
+    r"|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]"
+)
 _INTEGRAL = re.compile(r"\\i*o?int(?![A-Za-z])|∫")
 _LIMIT = re.compile(r"\\?\blim(?![A-Za-z])")
 _LATEX = re.compile(r"[\\{}$]")
@@ -129,9 +135,10 @@ def _named(command: re.Match[str]) -> str:
 
 
 def _unknowns(text: str) -> set[str]:
+    drawn = {sign.group(0) for sign in _GREEK.finditer(text)}
     runs = _LETTERS.findall(_COMMAND.sub(" ", text))
-    letters = {c for run in runs if run.casefold() not in _FUNCTIONS for c in run if c.isalpha()}
-    return letters - {"e", "π"}
+    letters = {c for run in runs if run.casefold() not in _FUNCTIONS for c in run}
+    return (letters - {"e", "π"}) | drawn
 
 
 def _kind(maths: str) -> tuple[str, str]:

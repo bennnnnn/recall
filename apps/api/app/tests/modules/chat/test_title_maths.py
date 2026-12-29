@@ -29,6 +29,13 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("$\\lim_{x\\to 0}x+2$", "Finding a limit"),
         ("$\\sum_{n=1}^{3}n$", "Maths calculation"),
         ("$\\sqrt{x+1}=3$", "Solving an equation"),
+        ("$\\frac{d}{2}=3$", "Solving an equation"),
+        ("$\\theta +1=2$", "Solving an equation"),
+        ("θ + 1 = 2", "Solving θ + 1 = 2"),
+        ("$\\frac{d^{2}}{dx^{2}}x^{3}$", "Finding a derivative"),
+        ("$x^{2}y+xy^{2}$", "Simplifying x²y + xy²"),
+        ("E=mc^2", "Equation E = mc²"),
+        ("1e-3+2", "Calculating 1e-3 + 2"),
     ],
 )
 async def test_a_copied_or_missing_title_becomes_what_is_asked(message: str, title: str) -> None:
@@ -52,6 +59,10 @@ def test_a_title_that_says_what_is_asked_is_kept() -> None:
         (PHOTO, "Solving x² + x + 2 = 0"),
         # A short line has a verb of its own; it is a name, so it replaces a placeholder.
         ("graph x² + x + 2 = 0", "Graph x² + x + 2 = 0"),
+        ("solve x^2+x+2=0", "Solve x²+x+2=0"),
+        # A caption beside a photo holds no maths: the photo's names the chat.
+        (f"can you solve this\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
+        (f"pls\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
     ],
 )
 def test_maths_alone_names_no_photo_and_no_worded_ask(message: str, title: str) -> None:

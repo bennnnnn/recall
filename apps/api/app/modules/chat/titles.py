@@ -473,9 +473,11 @@ def finalize_generated_title(
         # that is one, gets its verb. A short line's own words ("Graph x = 2") have theirs.
         if not words or title_maths.only_maths(words):
             return _maths_title(words or title, title, locale)
+        if _at_attachment(user_message) is not None:
+            return _maths_title(title, title, locale)
         whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS
         if whole and len(words) <= _FALLBACK_CHARS:
-            return ChatTitle(fallback_title(user_message, locale).text)
+            return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
     return ChatTitle(_superscript_powers(title))
 
 
