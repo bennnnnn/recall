@@ -389,6 +389,9 @@ _PERSONAL_DISCLOSURE_PREFIXES = (
 
 
 _PERSONAL_REQUEST_MARKERS = (
+    " do you think ",
+    " do u think ",
+    " any advice ",
     " can you ",
     " could you ",
     " would you ",
@@ -453,6 +456,9 @@ def is_personal_disclosure_turn(text: str) -> bool:
     ):
         return False
     padded = " " + re.sub(r"[^\w']+", " ", cleaned) + " "
+    # "I'm thinking about quitting my job, thoughts" asks, with no question mark.
+    if padded.endswith(" thoughts "):
+        return False
     return not any(marker in padded for marker in _PERSONAL_REQUEST_MARKERS)
 
 

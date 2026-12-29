@@ -189,7 +189,8 @@ or four that matter most, led by their **key words** (with an emoji as the Emoji
 sentence each.
 3. End there. Only when you could not tell which of two situations they are in, and each needs a \
 different answer, end instead on one short question, on its own line in bold after ❓ \
-(this mark is fine unless Emoji is none)."""
+(this mark is fine unless Emoji is none); a tap-card rule here decides \
+how to ask instead."""
 
 READER_NOTE = (
     # Written to be scanned, "I love the mom" got three numbered steps and a bold verdict:
