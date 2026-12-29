@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import access_tokens, user_cache
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
+from app.core.log_context import bind_log_user
 from app.core.redis import get_redis_client
 from app.core.spend_counter import bind_spender
 from app.core.unavailable import RETRY_AFTER_SECONDS, unavailable_detail
@@ -95,7 +96,9 @@ async def get_current_user(
 
 
 def _spending(user: User) -> User:
-    """What this request spends is charged to *user* too (``core/spend_counter``): an async
-    dependency runs in the request's own context, so the binding reaches its route."""
+    """What this request spends is charged to *user* too (``core/spend_counter``), and its log
+    lines name them: an async dependency runs in the request's own context, so both bindings
+    reach its route."""
+    bind_log_user(user.id)
     bind_spender(user.id, user.plan)
     return user

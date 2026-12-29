@@ -78,7 +78,7 @@ async def _empty_stream(*args, **kwargs):
 # ── auth failure ───────────────────────────────────────────────────────────────
 
 
-def test_ws_missing_token_closes():
+def test_ws_missing_token_closes(caplog: pytest.LogCaptureFixture):
     app = _app(None)
     client = TestClient(app)
     stream = MagicMock()
@@ -92,6 +92,7 @@ def test_ws_missing_token_closes():
     assert msg["code"] == "missing_token"
     # The message frame a phone sends behind its auth frame was never read.
     assert msg["user_message_saved"] is False
+    assert "Chat socket refused reason=missing_token" in caplog.text
 
 
 @pytest.mark.asyncio

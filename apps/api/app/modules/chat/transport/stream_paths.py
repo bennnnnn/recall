@@ -330,7 +330,7 @@ async def _asked_again(
         return await _after_a_filter(ctx, reply_round, accum, round_from, on_status), retry_tools
     if not reply_quotes_the_prompt(reply, ctx):
         return None
-    logger.warning("reply quoted the prompt; asking again", extra={"model": ctx.model})
+    logger.warning("reply quoted the prompt; asking again model=%s", ctx.model)
     accum.retract(written, shown_from)
     if on_status is not None:
         await on_status("retract")
@@ -347,7 +347,7 @@ async def _in_place_of_the_prompt(
     wrote is taken down for good, and one line stands in its place. The first time, only the
     text goes: "write a 150 word paragraph about recycling" was told "I can't share my
     instructions" (2026-12-28)."""
-    logger.warning("reply recited the prompt; stopped", extra={"model": ctx.model})
+    logger.warning("reply recited the prompt; stopped model=%s", ctx.model)
     accum.retract(written, shown_from, restorable=False)
     accum.rewritten = True  # ``done`` carries the reply: a client may still show what went
     if hooks.on_status is not None:
@@ -379,9 +379,7 @@ async def _after_a_filter(
     others = [alias for alias in ctx.fallback_models if alias != cut and alias not in failed]
     # A model that failed this turn is never asked again (review, #2882).
     ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
-    logger.warning(
-        "reply cut, refused or reciting the prompt; asking again", extra={"model": ctx.model}
-    )
+    logger.warning("reply cut, refused or reciting the prompt; asking again model=%s", ctx.model)
     return _ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
