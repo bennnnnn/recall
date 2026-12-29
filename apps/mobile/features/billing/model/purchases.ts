@@ -143,7 +143,7 @@ let configuredAppUserId: string | null = null;
  * Ready only once the store holds that account: a purchase made after a login that failed
  * went to nobody, and the buyer stayed on Free.
  */
-export type StoreSetUp = "waiting" | "ready" | "failed";
+type StoreSetUp = "waiting" | "ready" | "failed";
 const storeSetUp = createValueStore<StoreSetUp>("waiting");
 
 /** Raised by each sign-out: a set-up still running for the account that left records nothing. */

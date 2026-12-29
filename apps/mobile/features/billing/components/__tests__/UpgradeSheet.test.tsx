@@ -269,6 +269,17 @@ it("shows nothing when the shopper cancels the store sheet", async () => {
   expect(mockTrack).toHaveBeenCalledWith("purchase_failed", { plan: "pro", reason: "cancelled" });
 });
 
+it("says the store is unavailable to a restore it cannot make yet, and reports nothing", async () => {
+  mockStoreReady.value = "waiting";
+  const screen = await openSheet();
+  await act(async () => {
+    fireEvent.press(screen.getByText("upgrade.restore"));
+  });
+  expect(screen.getByText("upgrade.store_unavailable")).toBeOnTheScreen();
+  expect(mockRestore).not.toHaveBeenCalled();
+  expect(reportFailure).not.toHaveBeenCalled();
+});
+
 it("reports a restore that failed", async () => {
   const failure = new Error("restore failed");
   mockRestore.mockRejectedValue(failure);
