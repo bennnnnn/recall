@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
-import { stripMemoryAsOf } from "@/features/memory/model/memoryFacts";
+import { factDisplayText, savedFactText, stripMemoryAsOf } from "@/features/memory/model/memoryFacts";
 import { type MemoryChange, memoryFailureKey, type MemoryFailure } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
 import { useLatestAttempt } from "@/hooks/useLatestAttempt";
@@ -23,9 +23,9 @@ type Params = {
 
 /**
  * A page edited whole: each fact a field, any of them removed, then one Save that writes
- * what changed (a cleared field removes its fact). A field holds the fact as saved ("User's
- * name is Bini"), never the page's wording of it ("Your name is Bini"): that is what the
- * server and the prompt read. Save writes only the facts the edit began with: one that
+ * what changed (a cleared field removes its fact). A field holds the fact in the page's words
+ * ("Your name is Bini"); Save writes it in the server's ("User's name is Bini",
+ * `savedFactText`), which the prompt reads. Save writes only the facts the edit began with: one that
  * arrived meanwhile was never seen, so it is never deleted. A failed write keeps the page in
  * edit with what was typed; the writes that landed stay.
  */
@@ -37,7 +37,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
   const start = useCallback(() => {
     if (!document) return;
     const texts: Record<string, string> = {};
-    for (const fact of document.facts) texts[fact.id] = stripMemoryAsOf(fact.text);
+    for (const fact of document.facts) texts[fact.id] = factDisplayText(fact.text);
     setDraft({ texts, removed: new Set() });
   }, [document]);
 
@@ -61,7 +61,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
     let left = document.facts.length;
     for (const fact of document.facts) {
       if (!(fact.id in draft.texts)) continue;
-      const text = draft.texts[fact.id].trim();
+      const text = savedFactText(draft.texts[fact.id], fact.text);
       const goes = draft.removed.has(fact.id) || !text;
       if (!goes && text === stripMemoryAsOf(fact.text)) continue;
       const done = goes ? await deleteFact(fact.id) : await editFact(fact.id, text);
