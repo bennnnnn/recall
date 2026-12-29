@@ -109,7 +109,11 @@ async def test_a_gemini_voice_is_spoken_by_gemini_in_the_app_language() -> None:
     assert clip == (b"RIFFkore", "audio/wav")
     kokoro.assert_not_awaited()
     assert _last(gemini).args[1] == "Привет, я Kore."
-    assert _last(gemini).kwargs == {"model": "google/gemini-3.8-flash-lite-tts", "voice": "kore"}
+    assert _last(gemini).kwargs == {
+        "model": "google/gemini-3.8-flash-lite-tts",
+        "voice": "kore",
+        "on_piece": None,
+    }
 
 
 @pytest.mark.asyncio

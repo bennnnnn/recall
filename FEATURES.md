@@ -467,7 +467,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   into sentences as it streams (`modules/speech/sentences.py`: abbreviations, decimals, units
   and maths never end one; the first may end at a clause), each said as words
   (`spoken_reply.py`) and sent to text-to-speech at once, three side by side, the clips going
-  back in order (`speech_queue.py`), so the first audio follows the first sentence. The voice
+  back in order (`speech_queue.py`), so the first audio follows the first sentence; in
+  Amharic, Russian and Turkish the reply is written first (up to 400 characters) and read in
+  one go, which keeps its voice from changing between sentences. The voice
   is the reply voice, through Listen's engines; a checked answer's card is said.
   **Interrupt:** a tap on the face while Raylem speaks stops the voice (clips still being made
   are cancelled) and the reply (saved as far as it got, as a typed Stop) and listens again.

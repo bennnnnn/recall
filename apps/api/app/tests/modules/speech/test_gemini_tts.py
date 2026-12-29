@@ -178,3 +178,75 @@ def test_every_engine_setting_names_a_voice_model() -> None:
         settings.speech_tts_engine_default,
     ):
         assert model_catalog.get(alias).usd_per_m_chars is not None
+
+
+def _tone(seconds: float) -> bytes:
+    return np.full(int(24_000 * seconds), 16_000, dtype="<i2").tobytes()
+
+
+def _hush(seconds: float) -> bytes:
+    return b"\0\0" * int(24_000 * seconds)
+
+
+def _frames(wav: bytes) -> int:
+    with wave.open(io.BytesIO(wav)) as clip:
+        return clip.getnframes()
+
+
+async def test_a_reading_is_handed_on_at_its_rests() -> None:
+    """The first rest past 0.6 s, then past three more; none of the audio is lost."""
+    word = _tone(0.7) + _hush(0.1) + _tone(0.5)  # a held consonant is no rest
+    pcm = _tone(0.3) + _hush(0.2) + word + _hush(0.3) + _tone(3.5) + _hush(0.2) + _tone(1.0)
+    got: list[bytes] = []
+
+    async def on_piece(audio: bytes, content_type: str) -> None:
+        assert content_type == "audio/wav"
+        got.append(audio)
+
+    pieces = gemini.SaidPieces(on_piece)
+    for at in range(0, len(pcm), 4_099):  # chunks that split a sample
+        await pieces.feed(pcm[at : at + 4_099])
+    lengths = [_frames(piece) / 24_000 for piece in got]
+    assert lengths == [pytest.approx(1.9, abs=0.05), pytest.approx(3.8, abs=0.05)]
+    assert sum(map(_frames, got)) + len(pieces.left()) // 2 == len(pcm) // 2
+
+
+async def test_a_voice_that_fails_midway_says_so() -> None:
+    class Dropped(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield _tone(1.2) + _hush(0.3)
+            raise httpx.ReadError("dropped")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=Dropped(), headers={"content-type": "audio/pcm"})
+
+    async def on_piece(audio: bytes, content_type: str) -> None:
+        return None
+
+    with (
+        patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)),
+        pytest.raises(gemini.PartlySaidError),
+    ):
+        await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key="k"), "Hello.", model="m", voice="kore", on_piece=on_piece
+        )
+
+
+async def test_silence_after_the_last_word_is_no_clip() -> None:
+    pcm = _tone(1.0) + _hush(0.4)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, stream=httpx.ByteStream(pcm), headers={"content-type": "audio/pcm"}
+        )
+
+    got: list[bytes] = []
+
+    async def on_piece(audio: bytes, content_type: str) -> None:
+        got.append(audio)
+
+    with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
+        result = await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key="k"), "Hello.", model="m", voice="kore", on_piece=on_piece
+        )
+    assert (len(got), result) == (1, (b"", "audio/wav"))

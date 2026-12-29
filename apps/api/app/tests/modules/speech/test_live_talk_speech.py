@@ -21,6 +21,7 @@ from app.core.config import Settings
 from app.modules.chat import kept_of_all
 from app.modules.speech import live_turn
 from app.modules.speech.live_turn import SpokenReply, TurnAsk
+from app.modules.speech.schemas import ListenReading
 from app.modules.speech.sentences import MAX_WORDS, SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_gate import SpokenGate
@@ -818,7 +819,7 @@ def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> Non
     """An engine may give no audio for a rule line or a lone "…", which reads as a failed clip
     and stops the voice: such a piece is not queued (review of #3194)."""
     reply = object.__new__(SpokenReply)
-    reply._reading = SimpleNamespace()  # type: ignore[assignment]
+    reply._reading = ListenReading(alias="speech-tts-kokoro-model", language="en")
     reply._language = "en"
     queued: list[str] = []
     reply.queue = SimpleNamespace(add=queued.append)  # type: ignore[assignment]
@@ -854,3 +855,159 @@ def test_a_call_with_amharic_in_it_is_listened_to_in_amharic(role, text, amharic
     assert call.spoken_language == ("am" if amharic else "en")
     call.note("user", "And in English?")
     assert call.spoken_language == ("am" if amharic else "en")
+
+
+async def test_speech_queue_sends_a_streamed_piece_as_it_is_made() -> None:
+    sent: list[tuple[int, str, bytes]] = []
+    go_on = asyncio.Event()
+
+    async def streamed(text: str, on_piece) -> tuple[bytes, str]:
+        await on_piece(b"one", "audio/wav")
+        await go_on.wait()
+        return b"two", "audio/wav"
+
+    async def send(clip: Clip) -> None:
+        sent.append((clip.seq, clip.text, clip.audio))
+        go_on.set()
+
+    queue = SpeechQueue(AsyncMock(return_value=(b"next", "audio/wav")), send, streamed=streamed)
+    queue.add("The whole reply.", streamed=True)
+    queue.add("After it.")
+    await asyncio.wait_for(queue.finish(), 2)
+    assert sent == [(0, "The whole reply.", b"one"), (1, "", b"two"), (2, "After it.", b"next")]
+
+
+async def test_speech_queue_sends_no_empty_end() -> None:
+    sent: list[bytes] = []
+
+    async def streamed(text: str, on_piece) -> tuple[bytes, str]:
+        await on_piece(b"one", "audio/wav")
+        return b"", "audio/wav"
+
+    async def send(clip: Clip) -> None:
+        sent.append(clip.audio)
+
+    queue = SpeechQueue(AsyncMock(), send, streamed=streamed)
+    queue.add("The whole reply.", streamed=True)
+    await asyncio.wait_for(queue.finish(), 2)
+    assert (sent, queue.cut_short) == ([b"one"], False)
+
+
+async def test_speech_queue_never_says_a_partly_said_piece_again() -> None:
+    sent: list[bytes] = []
+    asked: list[str] = []
+
+    async def streamed(text: str, on_piece) -> tuple[bytes, str]:
+        asked.append(text)
+        await on_piece(b"one", "audio/wav")
+        raise RuntimeError("dropped")
+
+    async def send(clip: Clip) -> None:
+        sent.append(clip.audio)
+
+    queue = SpeechQueue(AsyncMock(), send, streamed=streamed)
+    queue.add("The whole reply.", streamed=True)
+    await asyncio.wait_for(queue.finish(), 2)
+    assert (sent, asked, queue.cut_short) == ([b"one"], ["The whole reply."], True)
+
+
+def _amharic_reply(monkeypatch: pytest.MonkeyPatch) -> tuple[SpokenReply, list[str]]:
+    """A reply said by the engines its words pick, their requests written down."""
+    said: list[str] = []
+
+    async def synthesize(settings, text, **kw):
+        said.append(text)
+        return b"\0" * 48_044, "audio/wav"
+
+    monkeypatch.setattr(live_turn.speech_service, "synthesize_speech", synthesize)
+    monkeypatch.setattr(SpokenReply, "_user_lines", AsyncMock(return_value=["hi"]))
+    call = SimpleNamespace(
+        settings=Settings(openrouter_api_key="k"), language="en", send=AsyncMock()
+    )
+    reply = SpokenReply(call, SimpleNamespace(reply_voice=None), _ask())  # type: ignore[arg-type]
+    return reply, said
+
+
+async def _say(reply: SpokenReply, *tokens: str) -> None:
+    for token in tokens:
+        await reply.feed(token)
+
+
+@pytest.mark.parametrize(
+    ("tokens", "asked"),
+    [
+        (["ሰላም! ", "ደህና ነኝ። ", "አንተስ?"], ["ሰላም! ደህና ነኝ። አንተስ?"]),
+        (["The capital is Canberra. ", "It is inland."], None),
+    ],
+)
+async def test_a_voice_that_drifts_is_asked_for_the_reply_at_once(monkeypatch, tokens, asked):
+    """Gemini's voice went from a man's pitch to a woman's between sentences (2026-12-29)."""
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, *tokens)
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == (asked or [token.strip() for token in tokens])
+
+
+async def test_a_long_reply_in_one_voice_is_asked_for_in_parts(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    sentence = "ውሃ በመቶ ዲግሪ ሴልሺየስ ይፈላል። "
+    await _say(reply, *[sentence] * 40)
+    await reply.flush()
+    await reply.queue.finish()
+    assert " ".join(said).split() == (sentence * 40).split()
+    assert len(said) > 1
+    assert all(400 <= len(part) < 450 for part in said[:-1])
+
+
+async def test_a_reply_waiting_for_one_voice_is_taken_back_unsaid(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, "ይህን አላውቅም። ", "ሌላ ጠይቀኝ። ")
+    reply.retract()
+    await _say(reply, "ስፔን አሸነፈች። ")
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["ስፔን አሸነፈች።"]
+
+
+async def test_a_reply_taken_back_for_nothing_is_said_after_all(monkeypatch) -> None:
+    reply, said = _amharic_reply(monkeypatch)
+    await _say(reply, "ይህን አላውቅም። ", "ሌላ ጠይቀኝ። ")
+    reply.retract()
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["ይህን አላውቅም። ሌላ ጠይቀኝ።"]
+
+
+@pytest.mark.parametrize("ends", ["fails", "is cut"])
+async def test_a_voice_that_ends_partway_is_still_paid_for(monkeypatch, ends: str) -> None:
+    spent = AsyncMock()
+    monkeypatch.setattr(live_turn.quota_service, "record_voice_spend", spent)
+    monkeypatch.setattr(SpokenReply, "_user_lines", AsyncMock(return_value=["hi"]))
+    heard = asyncio.Event()
+
+    async def gemini(settings, text, *, on_piece, **kw):
+        await on_piece(b"\0" * 48_044, "audio/wav")
+        heard.set()
+        if ends == "fails":
+            raise live_turn.speech_service.gemini_speech_gateway.PartlySaidError
+        await asyncio.Event().wait()
+
+    gateway = live_turn.speech_service.gemini_speech_gateway
+    monkeypatch.setattr(gateway, "synthesize_via_gemini", gemini)
+    call = SimpleNamespace(
+        settings=Settings(openrouter_api_key="k", mock_llm_enabled=False),
+        language="en",
+        redis=MagicMock(),
+        send=AsyncMock(),
+    )
+    reply = SpokenReply(call, SimpleNamespace(reply_voice=None), _ask())  # type: ignore[arg-type]
+    await _say(reply, "ሰላም! ደህና ነኝ።")
+    done = asyncio.create_task(reply.flush())
+    await asyncio.wait_for(heard.wait(), 2)
+    if ends == "is cut":
+        await reply.cut()
+    await done
+    await asyncio.wait_for(reply.queue.finish(), 2)
+    spent.assert_awaited_once()
+    assert reply.usd > 0

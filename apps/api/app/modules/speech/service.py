@@ -251,6 +251,39 @@ def _keyed_aliases(settings: Settings, language: str | None) -> list[str]:
     ]
 
 
+class _PlayedOnce:
+    """Says a clip played, once: at its first piece, so one cut off or failed after it is still
+    billed, or when it is whole."""
+
+    def __init__(self, clip: ListenClip, on_played: Callable[[ListenClip], None] | None) -> None:
+        self._clip = clip
+        self._on_played = on_played
+
+    def say(self) -> None:
+        on_played, self._on_played = self._on_played, None
+        if on_played is not None:
+            on_played(self._clip)
+
+    def on_piece(
+        self, hand_on: gemini_speech_gateway.OnPiece | None
+    ) -> gemini_speech_gateway.OnPiece | None:
+        if hand_on is None:
+            return None
+
+        async def piece(audio: bytes, content_type: str) -> None:
+            self.say()
+            await hand_on(audio, content_type)
+
+        return piece
+
+
+def voice_drifts(reading: ListenReading | None) -> bool:
+    """Whether the reading's engine changes its voice from one request to the next: Gemini's
+    one voice ran from 130 to 286 Hz over eight Amharic sentences asked for one by one, a
+    man's pitch to a woman's, and from 164 to 175 asked for together (2026-12-29)."""
+    return reading is not None and model_catalog.get(reading.alias).provider == "gemini"
+
+
 def listen_plan(
     settings: Settings, text: str, language: str | None, reading: ListenReading | None
 ) -> tuple[str | None, list[str]]:
@@ -279,6 +312,7 @@ async def synthesize_speech(
     reading: ListenReading | None = None,
     on_call: Callable[[], None] | None = None,
     on_played: Callable[[ListenClip], None] | None = None,
+    on_piece: gemini_speech_gateway.OnPiece | None = None,
 ) -> tuple[bytes, str] | None:
     """Return (audio_bytes, content_type) of ``text`` played aloud.
 
@@ -292,7 +326,8 @@ async def synthesize_speech(
     its sentences through here too (``speech.live_turn``). ``language`` is
     the app's locale and ``reply_voice`` the reply voice the user picked (``voice_catalog``).
     ``on_call`` runs just before the first provider is asked (the mock counts as one), and
-    ``on_played`` with what played the clip (``ListenClip``)."""
+    ``on_played`` with what played the clip (``ListenClip``). ``on_piece`` gets the audio a
+    Gemini voice has ready before the clip is whole; the rest of it is returned."""
     if not settings.speech_tts_enabled:
         return None
     # Kokoro reads an emoji by its name ("party popper"): no voice is given one.
@@ -315,6 +350,8 @@ async def synthesize_speech(
     deadline = time.monotonic() + LISTEN_CLIP_DEADLINE_SECONDS
     for alias in aliases:
         speaker = voice_for(alias, spoken, reply_voice)
+        price = model_catalog.get(alias).usd_per_m_chars or 0.0
+        played = _PlayedOnce(ListenClip(alias, spoken, len(plain) * price / 1_000_000), on_played)
         audio: tuple[bytes, str] | None = None
         for attempt in range(1, _TRIES_PER_MODEL + 1):
             left = deadline - time.monotonic()
@@ -323,7 +360,8 @@ async def synthesize_speech(
                 return None
             try:
                 audio = await asyncio.wait_for(
-                    speak_with(settings, alias, plain, speaker), timeout=left
+                    speak_with(settings, alias, plain, speaker, on_piece=played.on_piece(on_piece)),
+                    timeout=left,
                 )
             except TimeoutError:
                 audio = None
@@ -335,22 +373,25 @@ async def synthesize_speech(
         logger.info(
             "Listen clip model=%s language=%s chars=%s", alias, log_safe(spoken), len(plain)
         )
-        if on_played is not None:
-            price = model_catalog.get(alias).usd_per_m_chars or 0.0
-            on_played(ListenClip(alias, spoken, len(plain) * price / 1_000_000))
+        played.say()
         return audio
     return None
 
 
 async def speak_with(
-    settings: Settings, alias: str, text: str, voice: str
+    settings: Settings,
+    alias: str,
+    text: str,
+    voice: str,
+    *,
+    on_piece: gemini_speech_gateway.OnPiece | None = None,
 ) -> tuple[bytes, str] | None:
     """One voice engine's audio of ``text`` in ``voice``, by its catalog provider: the one
     seam every spoken clip goes through (Listen, live talk, the voice preview). None when it
     fails."""
     if model_catalog.get(alias).provider == "gemini":
         return await gemini_speech_gateway.synthesize_via_gemini(
-            settings, text, model=openrouter_slug(alias), voice=voice
+            settings, text, model=openrouter_slug(alias), voice=voice, on_piece=on_piece
         )
     return await openrouter_speech_gateway.synthesize_via_openrouter(
         settings, text, model=openrouter_slug(alias), voice=voice

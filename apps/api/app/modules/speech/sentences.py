@@ -2,7 +2,8 @@
 """A streaming reply cut into the pieces live talk speaks, as it is written.
 
 Each piece goes to text-to-speech the moment it is whole, so the first audio follows the
-first sentence, not the whole reply (``speech.live_turn``). A piece ends:
+first sentence, not the whole reply; a voice that drifts between requests is given the
+pieces together (``speech.live_turn``). A piece ends:
 
 * at a sentence's stop (. ! ? … and the CJK, Ethiopic ``።`` and Devanagari ``।`` stops)
   followed by a space or a line's end, unless the stop is not a sentence's: a decimal point
