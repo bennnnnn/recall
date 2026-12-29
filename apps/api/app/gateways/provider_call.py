@@ -53,7 +53,8 @@ _CHAT_MODEL_UNAVAILABLE_MSG = (
 
 
 # A maths, physics or chemistry reply on a model that allows it (``stem_hosts_by_price``): one
-# cheap, reliable host first, then a second, then any other under the price cap; never one
+# cheap, reliable host first, then a second, then any other. A host that raises its price past
+# ``max_price`` (USD per 1M tokens) is passed over by itself, the named two included. Never one
 # serving the model at fp4 (or lower), which may slip on the arithmetic a worked answer is
 # about. A named host keeps the prompt's cached start: by price alone OpenRouter moved between
 # six hosts, and 1,000 replies cost $0.14 against Pareto's $0.05, as right and as soon to end
@@ -62,6 +63,7 @@ _CHAT_MODEL_UNAVAILABLE_MSG = (
 STEM_HOSTS: dict[str, object] = {
     "order": ["pareto-inference/fp8", "ornn/fp8"],
     "quantizations": ["fp8", "fp16", "bf16", "fp32"],
+    "max_price": {"prompt": 0.08, "completion": 0.30},
 }
 
 
@@ -110,8 +112,7 @@ def litellm_kwargs(
         if latency_sensitive and route.first_hosts:
             routing = {"order": list(route.first_hosts)}
         if stem and route.stem_hosts_by_price:
-            most = {"max_price": routing["max_price"]} if cap else {}
-            routing = {**STEM_HOSTS, **most}
+            routing = dict(STEM_HOSTS)
         kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
     # Ordinary questions must not wait on a thinking pass; a hard one gets the
     # cheapest level that thinks, and a disputed answer one level more. Each

@@ -175,7 +175,7 @@ def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
 _CHEAPEST_FULL_PRECISION = {
     "order": ["pareto-inference/fp8", "ornn/fp8"],
     "quantizations": ["fp8", "fp16", "bf16", "fp32"],
-    "max_price": {"prompt": 0.11, "completion": 0.45},
+    "max_price": {"prompt": 0.08, "completion": 0.30},
     "data_collection": "deny",
 }
 
