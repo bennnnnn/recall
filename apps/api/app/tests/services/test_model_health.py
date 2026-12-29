@@ -52,6 +52,11 @@ async def _store(redis: Any, alias: str, *samples: tuple[bool, int, float]) -> N
         await redis.zadd(key, {f"{int(ok)}|{ms}|{int(at * 1e9)}": at})
 
 
+async def _kept(redis: Any, alias: str) -> int:
+    """How many samples are stored for the model ``alias`` answers on."""
+    return await redis.zcard(f"recall:model_health:samples:{model_health.model_of(alias)}")
+
+
 async def _health(redis: Any, alias: str) -> model_health.ModelHealthSnapshot:
     return (await model_health.enrich_models_health(redis, _SETTINGS, [alias]))[alias]
 
@@ -60,17 +65,16 @@ async def _health(redis: Any, alias: str) -> model_health.ModelHealthSnapshot:
 async def test_no_samples_is_healthy() -> None:
     snap = await _health(_redis(), "free-chat")
     assert snap.healthy is True
-    assert snap.sample_count == 0
 
 
 @pytest.mark.asyncio
-async def test_record_and_p50() -> None:
+async def test_every_sample_is_kept() -> None:
     redis = _redis()
     await model_health.record_samples(
         redis, [HealthSample("free-chat", latency_ms=ms, success=True) for ms in (100, 200, 300)]
     )
     snap = await _health(redis, "free-chat")
-    assert snap.sample_count == 3
+    assert await _kept(redis, "free-chat") == 3
     assert snap.healthy is True
 
 
@@ -82,7 +86,7 @@ async def test_a_failing_model_opens() -> None:
         redis, "smart-chat", (True, 50, now - 4), *[(False, 50, now - i) for i in (3, 2, 1)]
     )
     snap = await _health(redis, "smart-chat")
-    assert snap.sample_count == 4
+    assert await _kept(redis, "smart-chat") == 4
     assert snap.healthy is False
 
 
@@ -199,7 +203,7 @@ async def test_aliases_on_one_provider_model_share_its_breaker() -> None:
         redis, _SETTINGS, ["everyday-chat", "vision-chat", "everyday-chat"]
     )
     assert found.cooling == {"everyday-chat", "vision-chat"}
-    assert (await _health(redis, "everyday-chat")).sample_count == 3
+    assert await _kept(redis, "everyday-chat") == 3
 
 
 @pytest.mark.asyncio
@@ -213,8 +217,8 @@ async def test_a_turns_samples_are_written_in_one_round_trip() -> None:
         ],
     )
     assert redis.round_trips == 1
-    failed = await _health(redis.inner, "smart-chat")
-    assert (failed.sample_count, failed.healthy) == (1, False)
+    assert await _kept(redis.inner, "smart-chat") == 1
+    assert (await _health(redis.inner, "smart-chat")).healthy is False
     assert (await _health(redis.inner, "free-chat")).healthy is True
 
 
@@ -319,8 +323,8 @@ async def test_enrich_models_health() -> None:
     redis = _redis()
     await model_health.record_samples(redis, [HealthSample("a", 40, success=True)])
     out = await model_health.enrich_models_health(redis, _SETTINGS, ["a", "b"])
-    assert out["a"].sample_count == 1
-    assert out["b"].sample_count == 0
+    assert out["a"].newest_at is not None
+    assert out["b"].newest_at is None
 
 
 @pytest.mark.asyncio

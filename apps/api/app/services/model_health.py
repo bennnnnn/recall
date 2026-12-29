@@ -66,7 +66,6 @@ class HealthSample:
 @dataclass(frozen=True)
 class ModelHealthSnapshot:
     healthy: bool
-    sample_count: int
     # When the newest sample was recorded (epoch seconds); None without samples.
     newest_at: float | None = None
 
@@ -81,7 +80,7 @@ class Breakers:
     half_open: frozenset[str] = frozenset()
 
 
-_NO_SAMPLES = ModelHealthSnapshot(healthy=True, sample_count=0)
+_NO_SAMPLES = ModelHealthSnapshot(healthy=True)
 
 
 def model_of(alias: str) -> str:
@@ -157,7 +156,6 @@ def _snapshot(raw: Iterable[Any]) -> ModelHealthSnapshot:
     return ModelHealthSnapshot(
         # A model that just answered is closed, whatever came before.
         healthy=not (bad[-1] and (overloaded or sum(bad) / len(bad) >= _BAD_RATE)),
-        sample_count=len(samples),
         newest_at=samples[-1][2],
     )
 
