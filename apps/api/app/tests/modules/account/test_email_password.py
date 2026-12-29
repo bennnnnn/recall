@@ -301,7 +301,6 @@ async def test_a_try_that_finds_no_free_thread_is_refused_not_queued(
     await _sign_up(db_session, fake_redis, email)
     with (
         patch("app.modules.account.email_password.has_room", return_value=False),
-        patch("app.modules.account.email_password._THREAD_WAIT_SECONDS", 0.0),
         pytest.raises(PasswordCheckBusyError),
     ):
         await _sign_in(db_session, fake_redis, email)
