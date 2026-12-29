@@ -85,7 +85,8 @@ def _access_line(record: logging.LogRecord) -> str | None:
     if access is None:
         return None
     method, path, status, duration_ms = access
-    return f"{method} {path} {status} {duration_ms}ms"
+    code = getattr(record, "error_code", None)
+    return f"{method} {path} {status} {duration_ms}ms" + (f" code={code}" if code else "")
 
 
 def _context_ids() -> dict[str, str]:
@@ -145,6 +146,8 @@ class _JsonFormatter(logging.Formatter):
             payload["path"] = path
             payload["status"] = status
             payload["duration_ms"] = duration_ms
+            if code := getattr(record, "error_code", None):
+                payload["code"] = code
         trace = getattr(record, "turn_trace", None)
         if isinstance(trace, dict):
             # A chat turn's decisions (``modules/chat/turn_trace``): fields, not a string.
@@ -171,8 +174,10 @@ def log_http_request(
     path: str,
     status: int,
     duration_ms: float,
+    code: str | None = None,
 ) -> None:
-    """Emit one structured access line. Never includes query string or body."""
+    """Emit one structured access line. Never includes query string or body. ``code`` says
+    which refusal a 4xx was (``quota_exceeded``)."""
     if should_skip_access_log(method, path):
         return
     logging.getLogger("app.http").info(
@@ -182,6 +187,7 @@ def log_http_request(
             "http_path": path,
             "http_status": status,
             "duration_ms": duration_ms,
+            "error_code": code,
         },
     )
 
@@ -198,6 +204,11 @@ def setup_logging(*, json_output: bool = False, level: str = "INFO") -> None:
     handler.addFilter(_PIIRedactFilter())
     root.addHandler(handler)
     root.setLevel(logging.getLevelName(level.upper()) if _known_level(level) else logging.INFO)
+    # uvicorn hangs a plain handler of its own on this logger: a crash's traceback went out
+    # beside the JSON lines, unredacted.
+    server = logging.getLogger("uvicorn")
+    server.handlers.clear()
+    server.propagate = True
     # httpx logs every outgoing request's full URL at INFO, and a URL can be what the user
     # wrote: a compound name to PubChem, a link to preview, a place to look up. Its
     # warnings (and httpcore's) still show.

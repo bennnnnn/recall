@@ -103,7 +103,7 @@ def parse_uvicorn(line: str) -> Hit | None:
 
 
 def parse_app_http(line: str) -> Hit | None:
-    """Parse ``app.http`` access: ``GET /path 500 12.3ms``."""
+    """Parse ``app.http`` access: ``GET /path 500 12.3ms``, then a refusal's ``code=``."""
     if "[app.http]" not in line:
         return None
     msg_at = line.rfind("] ")
@@ -116,7 +116,8 @@ def parse_app_http(line: str) -> Hit | None:
     method = msg[:space]
     if method not in _HTTP_METHODS:
         return None
-    rest = msg[space + 1 :]
+    # A refusal's line ends on which one it was: "429 3.2ms code=rate_limited".
+    rest = msg[space + 1 :].partition(" code=")[0]
     status_at = rest.rfind(" ")
     if status_at < 0:
         return None
@@ -194,6 +195,8 @@ def looks_like_traceback(line: str) -> bool:
     if stripped.startswith("File ") and ", line " in stripped:
         return True
     if stripped.startswith("ERROR:") or stripped.startswith("ERROR "):
+        return True
+    if " ERROR [" in line[:40]:  # our own format: "2026-08-23 23:30:15,054 ERROR [uvicorn.error] …"
         return True
     if "Error:" in stripped or "Exception:" in stripped:
         return True
@@ -320,6 +323,10 @@ def self_test() -> int:
     )
     hit_json = parse_json(payload)
     assert hit_json is not None and hit_json.status == 429
+    coded = parse_app_http(f"{app_http} code=unavailable")
+    assert coded is not None and (coded.status, coded.duration) == (500, "12.3ms")
+    crash = "2026-08-23 23:30:15,054 ERROR [uvicorn.error] [request_id=r] Exception in ASGI application"
+    assert looks_like_traceback(crash) and not looks_like_traceback(app_http)
     print("self-test ok")
     return 0
 
