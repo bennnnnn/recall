@@ -76,3 +76,14 @@ describe("streaming math preview", () => {
     },
   );
 });
+
+describe("a formula still arriving at the end of a reply", () => {
+  it.each(["3x-2 = 7", "x-2 = 7", "(x+1)(x-1)", "3(x-2)+4", "-5x = 1", "f(x) =", "|x| = 3", "AB = 5", "x, y"])(
+    "holds $%s until it closes",
+    (body) => expect(prepareStreamingMathText(`so $${body}`)).toEqual({ text: "so ", pending: true }),
+  );
+  it.each(["5", "5k", "3m", "20 a month", "19.99", "2T", "A-list names", "18**"])(
+    "leaves $%s, an amount or a word, on screen",
+    (body) => expect(prepareStreamingMathText(`costs $${body}`)).toEqual({ text: `costs $${body}`, pending: false }),
+  );
+});

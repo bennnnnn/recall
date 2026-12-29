@@ -54,6 +54,19 @@ export function completeStreamingLatex(body: string): string {
   return "";
 }
 
+/** How a formula starts, when it does not start like TeX: `x = 3`, `x-2`, `3^2`, `3x-2`, `(x+1)`,
+ * `-5x`, `AB = 5`. Not `A-list`, `5k` or `3m`, which are words and amounts. */
+const FORMULA_START_RE = new RegExp(
+  "^(?:" + [
+    /\\(?:[A-Za-z]|$)/, /\{/,
+    /[a-zA-Z](?:[\s_^=',]|$|[-+*/<>(](?![a-zA-Z]{2}))/,
+    // `**` after an amount is bold ("**$18**"), not a product.
+    /\d+(?:[_^+/=-]|\*(?!\*)|\((?:$|[-\d.]*[a-zA-Z\\]))/,
+    /[\d.]+(?:[a-zA-Z](?=\s*[-+=^_(])|[ac-jln-su-zACD-JLN-SU-Z]$)/,
+    /-(?:$|[\d.]*(?:$|[a-zA-Z(\\]))/, /\((?:$|[-\d.]*[a-zA-Z\\])/, /[A-Z]{2,3}\s*=/, /\|/,
+  ].map((start) => start.source).join("|") + ")",
+);
+
 /**
  * A `$` with no closer yet that opens an unfinished formula: one that starts
  * like maths, or whose line already holds TeX (`$12 \times 3`,
@@ -63,9 +76,7 @@ export function completeStreamingLatex(body: string): string {
 export function unfinishedFormulaAt(text: string, i: number): boolean {
   if (text[i] !== "$" || text.slice(i + 1).search(/(?<!\\)\$/) >= 0) return false;
   const line = text.slice(i + 1).split("\n", 1)[0] ?? "";
-  // `**` after an amount is bold ("**$18**"), not a product.
-  return /^(?:\\(?:[A-Za-z]|$)|[a-zA-Z](?:[\s_^=']|$)|\d+(?:[_^+/=-]|\*(?!\*))|\{)/.test(line) ||
-    /\\|[\^_]\{/.test(line);
+  return FORMULA_START_RE.test(line) || /\\|[\^_]\{/.test(line);
 }
 
 /** Protect complete inline math in the live tail, holding only an unfinished
