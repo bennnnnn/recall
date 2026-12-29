@@ -52,8 +52,9 @@ same (``refresh_limit.py``).
   codes for one address in a day it is sent no new code (a code already sent still signs
   in). The trade is deliberate: whoever spends those tries keeps the address's owner from
   a new code for the day, but must guess to do it; sending alone locks no one out.
-  A code is checked under the address's budget (``require_identity``, "email") and the
-  per-IP backstop, and burns after its own wrong tries (``email_code.MAX_TRIES``).
+  A code is checked under a budget of its own for the address (``require_identity``,
+  "email_code": password tries never hold up a reset) and the per-IP backstop, and burns
+  after its own wrong tries (``email_code.MAX_TRIES``).
 
 * **Email and password** (``email_password.py``): ``SIGN_UPS_PER_IP_PER_HOUR`` new accounts
   from one IP (a /64 for IPv6): nobody proves an address at sign-up, so this bounds the
@@ -174,7 +175,7 @@ async def require_sign_up(redis: Redis, request: Request, settings: Settings) ->
 
 # "review": the store-review login, keyed by the email typed (``review_login.py``); "email":
 # email-code sign-in, by the address in lower case (``email_code.py``).
-LimitedIdentity = SignInProvider | Literal["review", "email"]
+LimitedIdentity = SignInProvider | Literal["review", "email", "email_code"]
 
 
 def identity_key(settings: Settings, provider: LimitedIdentity, subject: str) -> str:

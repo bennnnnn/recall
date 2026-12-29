@@ -553,7 +553,7 @@ async def reset_password(
     password this way, and keeps that sign-in too."""
     address = email_code.normal_address(email)
     # Per address, before the code is checked: a wrong try counts too.
-    await signin_limit.require_identity(redis, settings, "email", address)
+    await signin_limit.require_identity(redis, settings, "email_code", address)
     user = await email_code.redeem(session, redis, settings, email, code)
     password_hash = await email_password.hashed(password)
     await passwords_repository.save(

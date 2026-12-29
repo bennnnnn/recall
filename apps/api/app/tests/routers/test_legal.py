@@ -168,7 +168,7 @@ def test_terms_of_service_html() -> None:
     response = _client().get("/legal/terms")
     assert response.status_code == 200
     assert "Terms of Service" in response.text
-    assert "Google or Apple" in response.text
+    assert "your password" in response.text
     assert "third-party AI and search services" in response.text
     assert '<a href="/legal/privacy">Privacy Policy</a>' in response.text
 

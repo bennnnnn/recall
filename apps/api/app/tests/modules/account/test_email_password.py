@@ -324,3 +324,14 @@ async def test_a_new_password_waits_for_a_sign_in_with_the_old_one_and_ends_it(
     assert new.user.id == made.user.id
     assert not await _signed_in(fake_redis, old)
     assert await _signed_in(fake_redis, new)
+
+
+async def test_password_tries_never_hold_up_a_new_password(
+    db_session: AsyncSession, fake_redis: Redis
+) -> None:
+    email = _address()
+    await _sign_up(db_session, fake_redis, email)
+    with pytest.raises(signin_limit.SignInLimitedError):
+        for _ in range(signin_limit.PER_IDENTITY_LIMIT + 1):
+            await _sign_in(db_session, fake_redis, email)
+    assert (await _reset(db_session, fake_redis, email)).user.email == email
