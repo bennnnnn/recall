@@ -161,7 +161,7 @@ _TITLE_WRAP_RE = re.compile(
 # `*`/`_` pairs are stripped only at word boundaries so "x*2" and snake_case
 # survive.
 _TITLE_BOLD_RE = re.compile(r"\*\*|__")
-_TITLE_EM_STAR_RE = re.compile(r"(?<!\w)\*([^*\n]+)\*(?!\w)")
+_TITLE_EM_STAR_RE = re.compile(r"(?<!\w)\*(?!\s)([^*\n]+)(?<!\s)\*(?!\w)")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 
 

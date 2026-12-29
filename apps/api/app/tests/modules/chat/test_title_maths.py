@@ -222,6 +222,17 @@ def test_a_worded_model_title_shows_no_dollar_signs() -> None:
     assert priced is not None and priced.text == "Splitting $5 and $6"
 
 
+@pytest.mark.parametrize("sent", ["sin 30", "cos 60°", "log 100", "log₂8"])
+def test_a_function_of_a_number_is_calculated(sent: str) -> None:
+    named = titles.finalize_generated_title(sent, sent)
+    assert named is not None and named.text == f"Calculating {sent}"
+
+
+def test_a_model_s_own_product_keeps_its_signs() -> None:
+    named = titles.finalize_generated_title("Calculating 2 * 3 * 4", "what is 2*3*4")
+    assert named is not None and named.text.count("*") + named.text.count("×") == 2
+
+
 def test_a_subject_with_a_slash_is_no_algebra() -> None:
     named = titles.finalize_generated_title("AI/ML", "AI/ML")
     assert named is not None and named.text == "AI/ML"
