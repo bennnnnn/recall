@@ -362,6 +362,7 @@ const NO_ACCOUNT_DATA = [
   "ui/overlay/dialogs.ts#host",
   // How many full-screen pages show now: the screen's, not an account's.
   "ui/overlay/fullScreenOpen.ts#openPages",
+  "ui/overlay/fullScreenOpen.ts#welcomePages",
   // The mounted NetworkProvider's connection check: the phone's connection, not an account's.
   "lib/network/connectionLine.ts#check",
   // The mounted chat's offline card: says the phone's connection, not an account's.

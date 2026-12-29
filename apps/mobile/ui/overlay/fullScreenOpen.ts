@@ -10,17 +10,25 @@ import { createValueStore } from "@/lib/listenerSet";
  */
 const openPages = createValueStore(0);
 
+/** How many pages that welcome a new account (the first tour) are open. */
+const welcomePages = createValueStore(0);
+
 /** Counts this page as open while `visible`, and no longer once it hides or unmounts. */
-export function useCountFullScreenOpen(visible: boolean): void {
+export const useCountFullScreenOpen = (visible: boolean): void => useCountOpen(openPages, visible);
+
+/** Counts a page that welcomes a new account, beside its count as a full-screen page. */
+export const useCountWelcomePage = (visible: boolean): void => useCountOpen(welcomePages, visible);
+
+/** Whether one is open, asked once: the plans are not offered over it. */
+export const isWelcomePageOpen = (): boolean => welcomePages.get() > 0;
+
+function useCountOpen(pages: typeof openPages, visible: boolean): void {
   useEffect(() => {
     if (!visible) return;
-    openPages.set(openPages.get() + 1);
-    return () => openPages.set(openPages.get() - 1);
-  }, [visible]);
+    pages.set(pages.get() + 1);
+    return () => pages.set(pages.get() - 1);
+  }, [pages, visible]);
 }
-
-/** The same, asked once, outside a render. */
-export const isFullScreenOpen = (): boolean => openPages.get() > 0;
 
 /** A full-screen page is open over whatever screen is in front. */
 export function useFullScreenOpen(): boolean {
@@ -30,4 +38,5 @@ export function useFullScreenOpen(): boolean {
 /** Tests: no page open, no listeners. */
 export function resetFullScreenOpenForTest(): void {
   openPages.reset();
+  welcomePages.reset();
 }

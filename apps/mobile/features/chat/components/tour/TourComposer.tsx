@@ -8,6 +8,7 @@ import { ComposerDraftField } from "@/features/chat/components/ComposerDraftFiel
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
+import { useComposerRowFit } from "@/features/chat/hooks/useComposerRowFit";
 import { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLayout";
 import type { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
@@ -34,10 +35,15 @@ export function TourComposer({ stage, input, math, streaming }: { stage: Stage; 
   const prompt = useComposerPrompt();
   const converter = useUnitConverter(false);
   const open = math.mathBarOpen;
-  const layout = useComposerFieldLayout({ input, draftRevision: 0, fontScale, mathPadOpen: open });
+  const rowFit = useComposerRowFit(input, fontScale);
+  const stacked = rowFit.wraps || open;
+  const layout = useComposerFieldLayout({
+    input, draftRevision: 0, fontScale, mathPadOpen: open, buttonRowBelow: rowFit.wraps && !open,
+  });
   const typed = input.trim() !== "";
+  const attach = <ComposerAttachButton s={s} voiceActive={false} disabled={streaming} onPress={nothing} />;
   const buttons = (
-    <View style={s.trailingControls}>
+    <View style={s.trailingControls} onLayout={rowFit.onTrailingLayout}>
       <ComposerSendControls
         s={s}
         streaming={streaming}
@@ -51,6 +57,7 @@ export function TourComposer({ stage, input, math, streaming }: { stage: Stage; 
         voiceRecording={false}
         voiceTranscribing={false}
         onVoicePress={nothing}
+        scanDisabled={streaming}
         onScanPress={open ? undefined : nothing}
       />
     </View>
@@ -66,15 +73,15 @@ export function TourComposer({ stage, input, math, streaming }: { stage: Stage; 
           <View style={[s.inputStack, fill]}>
             <View style={fill}>
               <View style={[s.inputWrap, fill, open && s.inputWrapMath]}>
-                {open ? <ComposerMathTopRow s={s} onBack={nothing} /> : null}
-                <View style={[s.inputRowMain, open && s.inputRowMainExpanded]}>
-                  {open ? null : <ComposerAttachButton s={s} voiceActive={false} disabled={false} onPress={nothing} />}
+                {open ? <ComposerMathTopRow s={s} onBack={nothing} onClear={input ? nothing : undefined} /> : null}
+                <View style={[s.inputRowMain, open && s.inputRowMainExpanded]} onLayout={rowFit.onRowLayout}>
+                  {stacked ? null : attach}
                   <ComposerDraftField
                     input={input}
                     inputRef={inputRef}
                     prompt={prompt}
                     s={s}
-                    stacked={open}
+                    stacked={stacked}
                     math={math}
                     layout={layout}
                     onFieldChange={nothing}
@@ -82,11 +89,11 @@ export function TourComposer({ stage, input, math, streaming }: { stage: Stage; 
                     converter={converter}
                     hasAttachment // no typed examples in it: the tour types here
                   />
-                  {open ? null : buttons}
+                  {stacked ? null : buttons}
                 </View>
-                {open ? (
-                  <View style={[s.controlsRow, mathCardStyles.controlsRow]}>
-                    <MathLiveAnswer input={input} token={token} isOffline={false} />
+                {stacked ? (
+                  <View style={[s.controlsRow, open && mathCardStyles.controlsRow]}>
+                    {open ? <MathLiveAnswer input={input} token={token} isOffline={false} /> : attach}
                     {buttons}
                   </View>
                 ) : null}

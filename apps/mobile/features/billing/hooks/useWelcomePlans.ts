@@ -10,7 +10,7 @@ import {
 } from "@/features/billing/model/welcomePlans";
 import { planOf } from "@/lib/plan";
 import type { User } from "@/lib/api/types";
-import { isFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
+import { isWelcomePageOpen } from "@/ui/overlay/fullScreenOpen";
 
 type Options = {
   user: User | null;
@@ -54,8 +54,8 @@ export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: O
     }
     let live = true;
     offerAt.current = (moment) => {
-      // Nor over another page: a new account's tour may be playing.
-      if (busyRef.current || outOfCreditRef.current || isFullScreenOpen()) return;
+      // Nor over a new account's tour: the offer is kept for the next time.
+      if (busyRef.current || outOfCreditRef.current || isWelcomePageOpen()) return;
       void takePlansOffer(moment).then((offer) => {
         if (live && offer && !busyRef.current && !outOfCreditRef.current) openRef.current(offer);
       });

@@ -30,6 +30,7 @@ export function TourChat({ stage, sent, photoUri, reply, done }: {
     <ScrollView
       ref={list}
       style={styles.list}
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.page, { paddingBottom: composerBottom(stage) + COMPOSER_HEIGHT + Space.md }]}
       // The answer is at the end of its working: the page follows it down as it is written.
       onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}

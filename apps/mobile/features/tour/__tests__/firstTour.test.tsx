@@ -1,4 +1,4 @@
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, Keyboard, type AppStateStatus } from "react-native";
 import { act, render, renderHook, screen } from "@testing-library/react-native";
 
 import { FirstTour } from "@/features/tour/components/FirstTour";
@@ -16,7 +16,7 @@ jest.mock("expo-file-system/legacy", () => ({ documentDirectory: null }));
 jest.mock("expo-router", () => ({ usePathname: () => mockPath }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ user: mockUser }) }));
 jest.mock("@/features/chat/model/firstRun", () => ({ useNoChatsYet: () => mockNoChats }));
-jest.mock("@/ui/overlay/fullScreenOpen", () => ({ useFullScreenOpen: () => mockCovered, useCountFullScreenOpen: () => {} }));
+jest.mock("@/ui/overlay/fullScreenOpen", () => ({ useFullScreenOpen: () => mockCovered, useCountFullScreenOpen: () => {}, useCountWelcomePage: () => {} }));
 jest.mock("@/features/tour/components/TourPage", () => {
   const { Text } = jest.requireActual("react-native");
   return { TourPage: ({ onClose }: { onClose: () => void }) => <Text onPress={onClose}>tour playing</Text> };
@@ -65,6 +65,22 @@ describe("the first tour", () => {
     await render(<FirstTour />);
     await pass(500);
     expect(screen.queryByText("tour playing")).toBeNull();
+  });
+
+  it("does not open over someone already typing on the home", async () => {
+    let show = () => {};
+    const listen = jest.spyOn(Keyboard, "addListener").mockImplementation((_, heard) => {
+      show = heard as typeof show;
+      return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+    });
+    mockNoChats = false; // the list has not landed
+    const view = await render(<FirstTour />);
+    await act(async () => show());
+    mockNoChats = true;
+    await view.rerender(<FirstTour />);
+    await pass(500);
+    expect(screen.queryByText("tour playing")).toBeNull();
+    listen.mockRestore();
   });
 
   it("waits behind the phone's own prompt for its answer", async () => {
