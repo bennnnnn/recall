@@ -124,7 +124,7 @@ def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
     ],
 )
 def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str) -> None:
-    assert titles._superscript_powers(titles.fallback_title(message).text) == title
+    assert title_maths.superscript_powers(titles.fallback_title(message).text) == title
     if model is not None:
         assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
 
@@ -243,6 +243,10 @@ def test_a_double_star_is_named_as_the_power_it_is(sent: str) -> None:
         ("2x+3=7\nx=?", "2x + 3 = 7", "Solving 2x + 3 = 7"),
         ("2x+3=7. x=?", None, "Solving 2x + 3 = 7"),
         ("x=2, x^2+1=?", "x² + 1", "Calculating x² + 1"),
+        ("x=2\nx^2+1=?", "x² + 1", "Calculating x² + 1"),
+        ("a=3\nb=4\na+b=?", None, "Calculating a + b"),
+        ("x+y=10, x-y=2, x*y=?", None, "Calculating x × y"),
+        ("x=2\ny=?", None, "Solving x = 2"),
         ("$\\frac{1}{2}+\\frac{1}{3}$", None, "Calculating 1/2 + 1/3"),
         ("$3\\times 4$", None, "Calculating 3 × 4"),
         ("$n^{2}+n!=120$", "n² + n! = 120", "Solving n² + n! = 120"),
@@ -305,6 +309,29 @@ def _plain(maths: str) -> str:
 def test_a_photo_s_equation_names_it_whatever_the_caption_s_letters(caption: str) -> None:
     named = titles.finalize_generated_title("y = 2x + 1", f"{caption}\n\n{PHOTO}")
     assert named is not None and named.text.endswith("y = 2x + 1")
+
+
+@pytest.mark.parametrize(
+    "sent, model_title, named",
+    [
+        (
+            "so basically my homework says x = 2 and y = 3, what is x^2 + y^2",
+            "x² + y²",
+            "What is x² + y²",
+        ),
+        (
+            "hey can you please help me with question 4 - find the derivative of x^3+2x please help",
+            "x³ + 2x",
+            "Find the derivative of x³+2x",
+        ),
+        ("why use SELECT * in SQL", "Using SELECT * in SQL", "Using SELECT * in SQL"),
+    ],
+)
+def test_the_ask_is_named_and_a_star_among_words_kept(
+    sent: str, model_title: str, named: str
+) -> None:
+    title = titles.finalize_generated_title(model_title, sent)
+    assert title is not None and title.text == named
 
 
 def test_two_numbered_unknowns_are_two() -> None:

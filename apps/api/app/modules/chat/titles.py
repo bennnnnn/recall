@@ -37,7 +37,6 @@ from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.services.prompt_safety import PASTED_TEXT_HEADER
 from app.services.stem.symbolic_text import fold_braced_powers, fold_latex_marks
 from app.services.subject_scan import words_after_scanner_caption
-from app.services.text.glyphs import TO_SUPERSCRIPT
 from app.services.text.locale import locale_display_name
 from app.services.text.text_normalize import cap_text_head_tail, collapse_ws
 
@@ -124,12 +123,6 @@ _logger = logging.getLogger(__name__)
 # first, it keeps the power. Only a dollar span with LaTeX in it is unwrapped: "$25,000" is money.
 _DOLLAR_SPAN = re.compile(r"(\${1,2})([^$\n]+?)\1")
 _LATEX_INSIDE = re.compile(r"[\\^_{}]")
-# A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
-# "x^25.5" stay as they are (the digits never back off to make a whole number).
-# Not in a tower: "2^3^2" raised is 2³², another number.
-_CARET_POWER = re.compile(
-    r"(?<!\^\d)(?<!\^\d\d)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^|!)"
-)
 # Bound the queued content and the work of cleaning it.
 TITLE_SOURCE_CHARS = 4000
 _NO_WORDS = "(a photo or file, sent with no words)"
@@ -358,13 +351,6 @@ def title_messages(
     return messages
 
 
-def _superscript_powers(title: str) -> str:
-    """Powers as a book prints them, in the drawer: "3x^2 - 2x = 8" → "3x² - 2x = 8"."""
-    return _CARET_POWER.sub(
-        lambda power: (power.group(1) or power.group(2)).translate(TO_SUPERSCRIPT), title
-    )
-
-
 def needs_generated_title(title: str | None) -> bool:
     """True when the chat still needs the topic job (empty or a placeholder)."""
     cleaned = unwrap_chat_title(title or "")
@@ -493,15 +479,15 @@ def finalize_generated_title(
         if split and not title_maths.holds(words, maths):
             return _maths_title(maths, maths, locale)
         # The user's own ask is a name: it replaces a "Greeting", as the model's title would.
-        named = ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
+        named = ChatTitle(title_maths.superscript_powers(fallback_title(user_message, locale).text))
         if title_maths.holds(named.text, maths):
             return named
         return _ask_beside(words, maths) or named
-    return ChatTitle(_superscript_powers(title))
+    return ChatTitle(title_maths.superscript_powers(title))
 
 
 def _maths_title(maths: str, title: str | None, locale: str | None) -> ChatTitle:
-    return ChatTitle(_superscript_powers(title_maths.maths_title(maths, title, locale)))
+    return ChatTitle(title_maths.superscript_powers(title_maths.maths_title(maths, title, locale)))
 
 
 # A fallback name is the user's first words, as many as a title holds.
@@ -571,13 +557,19 @@ def _ask_beside(words: str, maths: str) -> ChatTitle | None:
     end = next(ends, 0)
     begins = (n for n in range(end - 1, -1, -1) if title_maths.holds(" ".join(parts[n:end]), maths))
     begin = next(begins, 0)
-    for start in range(begin + 1 if end else 0):
-        prose = sum(map(title_quality.is_prose, parts[start:begin]))
-        tail = " ".join(parts[start:end])
-        if prose <= _ASK_WORDS and len(tail) <= _FALLBACK_CHARS:
-            named = normalize_chat_title(tail)
-            return ChatTitle(_superscript_powers(named[0].upper() + named[1:])) if named else None
-    return None
+    fits = [
+        start
+        for start in range(begin if end else 0)
+        if title_quality.is_prose(parts[start])  # not "= 2 and y = 3, what is …"
+        and sum(map(title_quality.is_prose, parts[start:begin])) <= _ASK_WORDS
+        and len(" ".join(parts[start:end])) <= _FALLBACK_CHARS
+    ]
+    clause = (start for start in fits if start == 0 or parts[start - 1][-1] in ",;:.?!)-")
+    start = next(clause, fits[0] if fits else None)
+    named = normalize_chat_title(" ".join(parts[start:end])) if start is not None else None
+    return (
+        ChatTitle(title_maths.superscript_powers(named[0].upper() + named[1:])) if named else None
+    )
 
 
 async def generate_title(

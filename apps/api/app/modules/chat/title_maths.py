@@ -15,7 +15,7 @@ import unicodedata
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS, in_other_script
 from app.services.stem.symbolic_text import fold_superscripts
-from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS, TO_SUPERSCRIPT
 
 _CALLS = (
     "sin cos tan cot sec csc sinh cosh tanh coth sech csch arcsin arccos arctan log ln exp".split()
@@ -73,6 +73,12 @@ _GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECAS
 # What is left of a layout once its sign is a character: "30^{°}", "x^{2}", "log_{2}(8)".
 _DEGREE = re.compile(r"\^(?:\{°\}|°)")
 _SCRIPT = re.compile(r"([\^_])\{([^{}]+)\}")
+# A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
+# "x^25.5" stay as they are (the digits never back off to make a whole number).
+# Not in a tower: "2^3^2" raised is 2³², another number.
+_CARET_POWER = re.compile(
+    r"(?<!\^\d)(?<!\^\d\d)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^|!)"
+)
 _RAISED = {plain: glyph for glyph, plain in SUPERSCRIPT_GLYPHS.items()}
 _LOWERED = {plain: glyph for glyph, plain in SUBSCRIPT_GLYPHS.items()}
 _DIFFERENTIAL = re.compile(r"d[a-z]")
@@ -106,12 +112,12 @@ _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _LETTER_X = re.compile(r"(?<![A-Za-z])[xX](?![A-Za-z])")
 _SET_TO_ZERO = re.compile(r"[+−-][^=]*=\s*0\s*[?$]*$")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
-# "2 * 3 * 4" reads as an emphasised 3 when a title is saved. A star is maths with a space on
-# both sides or a value touching both ("(x+1)*-x"); an emphasis mark has an edge on one side.
+# "2 * 3 * 4" reads as an emphasised 3 when a title is saved. A star is maths between two
+# values ("(x+1)*-x"), not in "SELECT * in SQL"; an emphasis mark has an edge on one side.
 _VALUE_ENDS = r"(?<=[\d)!]|\b[a-z])"
 _VALUE_STARTS = r"(?=[-−(]{0,4}(?:\.?\d|[a-z]\b|√))"
 _DOUBLE_STAR = re.compile(rf"{_VALUE_ENDS}\s?\*\*\s?{_VALUE_STARTS}")  # "2**3" is 2^3
-_ASTERISK = re.compile(rf"(?<=\S) +\* +(?=\S)|{_VALUE_ENDS}\*{_VALUE_STARTS}")
+_ASTERISK = re.compile(rf"{_VALUE_ENDS}(?: +\* +|\*){_VALUE_STARTS}")
 # "AI/ML" and "CI/CD" are subjects, not quotients.
 _ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
@@ -124,8 +130,10 @@ _SYSTEM = re.compile(
 _ASKED = re.compile(
     r"(?:[,;](?P<value>[^,;=<>≤≥]+)|(?<=[\w)²³])[. ] *(?P<letter>[A-Za-z]) *)=[ ]*\??$"
 )
-# What is given before it: "x=2, x^2+1=?".
-_GIVEN = re.compile(r"\s*[A-Za-z]\s*=\s*[-−]?[\d./]+\s*")
+# Values, then what to work out with them: "x=2, x^2+1=?", or a line each.
+_WITH_VALUES = re.compile(
+    r"(?:[A-Za-z]\s*=\s*[-−]?\d[\d./]*(?:\s*[,;]\s*|\s+))+(?P<value>[\w(√][^,;=<>≤≥]*)=[ ]*\??"
+)
 _DERIVATIVE = re.compile(
     r"\\frac\{(?:d|\\partial)[^{}+-]*(?:\^\{\d\}[^{}]*)?\}\{(?:d|\\partial)\s*[A-Za-z{]"
     r"|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]"
@@ -264,6 +272,13 @@ def starless(text: str) -> str:
     return _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", text))
 
 
+def superscript_powers(title: str) -> str:
+    """Powers as a book prints them, in the drawer: "3x^2 - 2x = 8" → "3x² - 2x = 8"."""
+    return _CARET_POWER.sub(
+        lambda power: (power.group(1) or power.group(2)).translate(TO_SUPERSCRIPT), title
+    )
+
+
 def keyed(maths: str) -> str:
     """The keypad's "n!=120" is n! = 120: the phone sends an unequal sign as LaTeX."""
     return maths.replace("!=", "! =")
@@ -378,13 +393,16 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     names = _NAMES[normalize_locale_code(locale)]
     message = starless(_times(message, " × "))
     written = message.strip().strip("$")
+    with_values = _WITH_VALUES.fullmatch(undrawn(written))
+    if with_values and not re.fullmatch("[a-z]", with_values["value"].strip()):
+        shown = _written(with_values["value"])  # "a=3, b=4, a+b=?"
+        return names["work_out"].format(shown) if shown else names["calculation"]
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):
         message = written[: asked.start()]
         value = (asked["value"] or asked["letter"]).strip()
-        given = _GIVEN.fullmatch(message) or _SYSTEM.search(message)
-        if given and not re.fullmatch("[a-z]", value):
-            shown = _written(undrawn(value))  # "a=3, b=4, a+b=?"
+        if _SYSTEM.search(message) and not re.fullmatch("[a-z]", value):
+            shown = _written(undrawn(value))  # "x+y=10, x-y=2, xy=?"
             return names["work_out"].format(shown) if shown else names["calculation"]
     verb, bare = _kind(message)
     shown = _written(undrawn(message))
