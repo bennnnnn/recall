@@ -88,6 +88,8 @@ _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
 _SYSTEM = re.compile(
     r"\\begin\{cases\}|[=<>≤≥][^,;=<>≤≥]*(?:[,;]|[\w)²³] +(?=[\w(]))[^,;=<>≤≥]*[=<>≤≥]"
 )
+# Homework's last line, the value to find: "2x+3=7, x=?".
+_ASKED = re.compile(r"[,;]([^,;=<>≤≥]+)=[ ]*\??$")
 _DERIVATIVE = re.compile(
     r"\\frac\{(?:d|\\partial)[^{}+-]*(?:\^\{\d\}[^{}]*)?\}\{(?:d|\\partial)\s*[A-Za-z{]"
     r"|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]"
@@ -278,6 +280,13 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
+    written = message.strip().strip("$")
+    asked = _ASKED.search(written)
+    if asked and _RELATION.search(written[: asked.start()]):
+        message, value = written[: asked.start()], asked[1].strip()
+        if _SYSTEM.search(message) and not re.fullmatch("[a-z]", value):
+            shown = _written(value)  # "a=3, b=4, a+b=?"
+            return names["work_out"].format(shown) if shown else names["calculation"]
     verb, bare = _kind(message)
     shown = _written(message)
     if shown is None and model_title and only_maths(model_title):

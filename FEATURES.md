@@ -1221,7 +1221,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`modules/chat/title_placeholder.py`). The model reads both ends of a long message (the
   question often follows a paste) and never a file's storage path; a name in another
   script than the user's own words (a caption's, not its file's; one in the app's language,
-  or for only maths or a photo, is kept), a bare result or a sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`).
+  or for only maths or a photo, is kept), a bare result or a sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`). A message that is only maths is named by the server in the app's language ("Solving 3x = 3"), never by a copy of it or its LaTeX (`modules/chat/title_maths.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 
