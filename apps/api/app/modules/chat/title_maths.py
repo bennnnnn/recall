@@ -15,7 +15,7 @@ import unicodedata
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS, in_other_script
 from app.services.stem.symbolic_text import fold_superscripts
-from app.services.text.glyphs import TO_SUBSCRIPT, TO_SUPERSCRIPT
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
 
 _CALLS = (
     "sin cos tan cot sec csc sinh cosh tanh coth sech csch arcsin arccos arctan log ln exp".split()
@@ -65,8 +65,9 @@ _HYPHENATED = re.compile(r"(?<![^\W_])[^\W\d_]{2,}-[^\W\d_]{2,}(?![^\W_])")
 _GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECASE)
 # What is left of a layout once its sign is a character: "30^{°}", "x^{2}", "log_{2}(8)".
 _DEGREE = re.compile(r"\^(?:\{°\}|°)")
-_RAISED = re.compile(r"\^\{(-?\d+)\}")
-_LOWERED = re.compile(r"_\{(\d+)\}")
+_SCRIPT = re.compile(r"([\^_])\{([^{}]+)\}")
+_RAISED = {plain: glyph for glyph, plain in SUPERSCRIPT_GLYPHS.items()}
+_LOWERED = {plain: glyph for glyph, plain in SUBSCRIPT_GLYPHS.items()}
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
@@ -86,6 +87,8 @@ _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]
 _BOUNDS = re.compile(r"[_^]\{[^{}]*\}")
 # Not the sign of "1e-3".
 _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w(√])")
+# "7x8" is a product, as most people type it.
+_TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
 _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
@@ -182,7 +185,7 @@ def _is_word(token: str) -> bool:
 def only_maths(text: str) -> bool:
     """``text`` is a sum, an equation or a formula, with no word beside it."""
     # "F = ma" and "xy + xy" as "F=ma" and "xy+xy": beside a sign, two letters are a product.
-    text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", text.strip())
+    text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", _TIMES_X.sub("×", text.strip()))
     if not text or _CHEMISTRY.search(text) or _NAME.fullmatch(text) or _QUANTITY.fullmatch(text):
         return False
     plain = re.sub(r"\\(?:begin|end|operatorname|text|mathrm)\{([^{}]*)\}", _named, text)
@@ -211,10 +214,24 @@ def undrawn(words: str) -> str:
         before = words
         words = _ROOT.sub(_root, words)
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
-        words = _FRACTION.sub(lambda m: f"{_boxed(m[1])}/{_boxed(m[2])}", words)
+        words = _FRACTION.sub(_fraction, words)
     words = _DEGREE.sub("°", words)
-    words = _RAISED.sub(lambda m: m[1].translate(TO_SUPERSCRIPT), words)
-    return _LOWERED.sub(lambda m: m[1].translate(TO_SUBSCRIPT), words)
+    return _SCRIPT.sub(_script, words)
+
+
+def _fraction(fraction: re.Match[str]) -> str:
+    """ "x/2", in brackets where a power is the whole fraction's: "(x/2)²"."""
+    written = f"{_boxed(fraction[1])}/{_boxed(fraction[2])}"
+    return f"({written})" if fraction.string[fraction.end() :].startswith("^") else written
+
+
+def _script(script: re.Match[str]) -> str:
+    """Its raised or lowered characters ("x²", "aₙ"), else the sign and what it holds."""
+    glyphs = _RAISED if script[1] == "^" else _LOWERED
+    held = script[2]
+    if all(character in glyphs for character in held):
+        return "".join(glyphs[character] for character in held)
+    return f"{script[1]}{_boxed(held)}"
 
 
 def _root(root: re.Match[str]) -> str:
@@ -238,7 +255,8 @@ def maths_in(words: str) -> str:
 
 def _typed(text: str) -> str:
     """The characters alone, one way of writing powers and of the minus: "x² - 4" is "x^2-4"."""
-    return re.sub(r"\s+", "", fold_superscripts(text)).replace("−", "-").casefold()
+    signs = _TIMES_X.sub("×", fold_superscripts(text)).replace("−", "-")
+    return re.sub(r"\s+", "", signs).casefold()
 
 
 def holds(words: str, maths: str) -> bool:
@@ -294,6 +312,7 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
+    message = _TIMES_X.sub(" × ", message)
     written = message.strip().strip("$")
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):

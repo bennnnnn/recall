@@ -175,10 +175,18 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: 
         (r"what is $\sin 30^{\circ}$", "What is sin 30°"),
         (r"simplify $\sqrt{x}y$", "Simplify √(x)y"),
         (r"why is $\sqrt{2}$ irrational", "Why is √2 irrational"),
+        (r"find $a_{n}$ for this sequence", "Find aₙ for this sequence"),
+        (r"what is $\log_{b}(8)$", "What is log_b(8)"),
+        (r"what is $\frac{x}{2}^{2}$", "What is (x/2)²"),
     ],
 )
 def test_no_layout_is_left_once_its_signs_are_characters(message: str, title: str) -> None:
     assert titles.fallback_title(message).text == title
+
+
+@pytest.mark.parametrize("message", ["7x8", "7x8=", "7 x 8 = ?"])
+def test_an_x_between_two_numbers_is_times(message: str) -> None:
+    assert titles.finalize_generated_title("7 × 8", message).text == "Calculating 7 × 8"
 
 
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
