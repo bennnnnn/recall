@@ -98,6 +98,9 @@ export function useComposerDictation({
     voiceCaptureThreadRef, composerThreadRef, caretRef, setInput, inputRef, sendDraft,
   });
 
+  // Through the mic's own tap, so a take started from Allow belongs to the chat open by then.
+  const tapMicRef = useRef<() => void>(() => {});
+  const askAgain = useCallback(() => tapMicRef.current(), []);
   const {
     voiceInputAvailable,
     voiceRecording,
@@ -111,6 +114,7 @@ export function useComposerDictation({
     onTranscript: landTake,
     // The server refused: the plan has no voice input (the app's copy was stale).
     onPlanRequired: () => openUpgrade("voice"),
+    onAskAgain: askAgain,
     t,
   });
 
@@ -140,6 +144,7 @@ export function useComposerDictation({
     }
     void toggleVoiceInput();
   }, [canDictate, toggleVoiceInput, voiceRecording, voiceTranscribing, openUpgrade, composerThreadRef]);
+  useLayoutEffect(() => { tapMicRef.current = handleToggleVoiceInput; });
 
   /** Send was tapped and the take's words are landing: Send shows busy (not for the time limit). */
   const [voiceSending, setVoiceSending] = useState(false);

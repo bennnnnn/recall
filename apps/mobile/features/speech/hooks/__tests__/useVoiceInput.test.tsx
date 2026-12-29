@@ -10,6 +10,7 @@ import { useVoiceInput } from "@/features/speech/hooks/useVoiceInput";
 import { reportFailure } from "@/lib/sentry";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
 
+const mockAskAgain = jest.fn();
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 // The recorded path: a build without WebRTC (live takes: useComposerLiveDictation.test.tsx).
 jest.mock("@/features/speech/model/liveDictation", () => ({
@@ -45,7 +46,7 @@ function fakeRecorder() {
 
 let voice: ReturnType<typeof useVoiceInput>;
 function Probe() {
-  const value = useVoiceInput({ token: "tok", onTranscript: jest.fn(), t: (key) => key });
+  const value = useVoiceInput({ token: "tok", onTranscript: jest.fn(), onAskAgain: mockAskAgain, t: (key) => key });
   React.useLayoutEffect(() => { voice = value; });
   return null;
 }
@@ -211,18 +212,15 @@ describe("useVoiceInput permission and transcription errors (F8.2)", () => {
     expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///rec.m4a");
   });
 
-  it("says the microphone is off, and Allow asks the phone again where it still may", async () => {
+  it("says the microphone is off, and Allow taps the mic again where the phone still may ask", async () => {
     requestVoicePermission.mockResolvedValueOnce({ granted: false, canAskAgain: true });
     await render(<Probe />);
     let started!: boolean;
     await act(async () => { started = await voice.startRecording(); });
 
     expect(started).toBe(false);
-    expect(showPermissionOff).toHaveBeenCalledWith(null, "microphone", expect.any(Function));
+    expect(showPermissionOff).toHaveBeenCalledWith(null, "microphone", mockAskAgain);
     expect(startMock).not.toHaveBeenCalled();
-    const asked = requestVoicePermission.mock.calls.length;
-    await act(async () => showPermissionOff.mock.calls.at(-1)?.[2]());
-    expect(requestVoicePermission).toHaveBeenCalledTimes(asked + 1);
   });
 
   it("offers Settings and opens no recorder when access was refused before", async () => {
@@ -275,6 +273,7 @@ describe("useVoiceInput plan refusal", () => {
         token: "tok",
         onTranscript: jest.fn(),
         onPlanRequired,
+        onAskAgain: jest.fn(),
         t: (key) => key,
       });
       React.useLayoutEffect(() => { planVoice = value; });

@@ -71,7 +71,7 @@
   "features/scanner/components/MathScannerChrome.tsx::makeStyles": 142,
   "features/scanner/hooks/useMathScannerCrop.ts::useMathScannerCrop": 275,
   "features/speech/hooks/useLiveTalk.ts::useLiveTalk": 178,
-  "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 194,
+  "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 193,
   "features/todos/components/TodoDateFields.tsx::TodoDateFields": 199,
   "features/todos/components/TodoEditorSheet.tsx::TodoEditorSheet": 164,
   "features/todos/components/todosStyles.ts::makeTodosStyles": 162,

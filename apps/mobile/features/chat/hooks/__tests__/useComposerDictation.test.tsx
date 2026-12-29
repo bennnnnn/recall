@@ -10,7 +10,7 @@ import type { User } from "@/lib/api";
 // The composer mic as ChatScreen wires it: the take's thread, the plan gate
 // and the route-change cancel.
 
-type VoiceOptions = { onTranscript: (text: string) => void; onPlanRequired?: () => void };
+type VoiceOptions = { onAskAgain: () => void; onTranscript: (text: string) => void; onPlanRequired?: () => void };
 let voiceOptions: VoiceOptions;
 const mockToggle = jest.fn(async () => {});
 const mockCancel = jest.fn();
@@ -94,6 +94,16 @@ it("drops a transcript once the composer has moved to another thread", async () 
   await view.rerender(<Probe routeChatId="chat-2" />);
   voiceOptions.onTranscript("for chat one");
   expect(setInput).not.toHaveBeenCalled();
+});
+
+it("starts the take Allow asks for in the chat open by then", async () => {
+  const view = await render(<Probe routeChatId="chat-1" />);
+  await act(async () => { current.toggleVoiceInput(); });
+  await view.rerender(<Probe routeChatId="chat-2" />);
+  await act(async () => { voiceOptions.onAskAgain(); });
+  expect(mockToggle).toHaveBeenCalledTimes(2);
+  voiceOptions.onTranscript("for chat two");
+  expect(input).toBe("for chat two");
 });
 
 it("cancels the open take when the route changes", async () => {

@@ -104,8 +104,8 @@ reinstall clears the session), never `expo-secure-store`.
 - Ask before acting with `confirmDialog`, inform with `alertDialog` (`ui/overlay/dialogs`);
   report a passing success or failure with `useActionFeedbackOptional()` or
   `reportRecoverableError`. Never `Alert`, `Modal` or `Switch` from `react-native`.
-- A permission only Settings can turn back on is offered with `offerSettings(permission)`
-  (`ui/overlay/dialogs`), never `Linking.openSettings()` unasked.
+- A permission that is off is said in red with `showPermissionOff(feedback, permission, askAgain)`
+  (`lib/permissionOff`): Allow or Open Settings, never `Linking.openSettings()` unasked.
 - A file goes to the share sheet through `shareLocalFile` (`lib/share/file.ts`), and every Share
   button or export runs one at a time: `useFileShare()` (`hooks/useFileShare.ts`) or
   `shareOneAtATime`.
