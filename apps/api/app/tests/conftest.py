@@ -141,6 +141,14 @@ def pytest_configure(config: pytest.Config) -> None:
         )
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _turn_modules_loaded():
+    """As a started server: a first import inside a finalize pass is no pass's time."""
+    from app import process_bootstrap
+
+    process_bootstrap.load_turn_modules()
+
+
 @pytest.fixture(autouse=True)
 def _nothing_read_on_the_loop():
     """No production coroutine reads a message or runs SymPy on the event loop."""

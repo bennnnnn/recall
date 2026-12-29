@@ -167,11 +167,14 @@ def test_the_recorded_cycles_are_current() -> None:
 
 
 # Lazy packages' ``__getattr__`` (each imports only the names its own table lists, most
-# through ``core.lazy_exports``) and the prompt-rule reader's walk over its rule homes.
+# through ``core.lazy_exports``), the prompt-rule reader's walk over its rule homes, and the
+# start-up load of what a turn uses, asked only by ``process_bootstrap``, which no module imports.
 _COMPUTED_DYNAMIC_IMPORTS = frozenset(
     {
         "core/lazy_exports.py: f'{package}.{module_name}'",
         "core/lazy_exports.py: f'{package}.{name}'",
+        "core/preload.py: module.name",
+        "core/preload.py: name",
         "modules/chat/prompt/prompt_rule_text.py: f'{home.__name__}.{name}'",
         "modules/memory/__init__.py: f'app.modules.memory.{module}'",
         "modules/memory/__init__.py: f'app.modules.memory.{name}'",
