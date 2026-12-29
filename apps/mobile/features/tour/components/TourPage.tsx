@@ -41,14 +41,9 @@ export function TourPage({ onClose }: { onClose: () => void }) {
   const next = () => setIndex(index + 1);
   return (
     <View style={[s.page, { paddingTop: insets.top + Space.xs, paddingBottom: Math.max(insets.bottom, Space.md) }]} testID="first-tour">
-      <View style={s.words}>
-        <Text style={s.title} accessibilityRole="header" maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}>
-          {t(`tour.${key}_title`)}
-        </Text>
-        <Text style={s.body} maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}>
-          {t(`tour.${key}_body`)}
-        </Text>
-      </View>
+      <Text style={s.title} accessibilityRole="header" maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}>
+        {t(`tour.${key}_title`)}
+      </Text>
       <TourStage>
         {(stage) => (
           <Scene
@@ -95,9 +90,7 @@ function TourStage({ children }: { children: (stage: SceneProps["stage"]) => Rea
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: theme.surfaceAlt, paddingHorizontal: Space.md, gap: Space.md },
-    words: { alignItems: "center", gap: Space.xxs, paddingTop: Space.xs },
-    title: { ...Type.title, ...Weight.bold, color: theme.text, textAlign: "center" },
-    body: { ...Type.body, color: theme.textSecondary, textAlign: "center" },
+    title: { ...Type.title, ...Weight.bold, color: theme.text, textAlign: "center", paddingTop: Space.xs },
     room: { flex: 1, alignItems: "center", justifyContent: "center" },
     frame: {
       borderRadius: Radius.xl,

@@ -1,11 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname } from "expo-router";
 
-import { firstTourSeen, useFirstTourDue } from "@/features/tour/model/firstTour";
+import { markToured, useFirstTourDue } from "@/features/tour/model/firstTour";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
+import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 
 // Loaded only for the one account that sees it: a launch never reads the scanner or its pictures for it.
 const TourPage = lazy(() => import("@/features/tour/components/TourPage").then((m) => ({ default: m.TourPage })));
+
+/** The home settles, and a page closing over it is gone, before the tour opens. */
+const OPEN_AFTER_MS = 400;
 
 /**
  * Mounted once in the root layout: the tour, over a new account's first home, once (owner,
@@ -13,19 +17,25 @@ const TourPage = lazy(() => import("@/features/tour/components/TourPage").then((
  */
 export function FirstTour() {
   const onHome = usePathname() === "/";
-  const due = useFirstTourDue() && onHome;
-  const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(false);
+  const due = useFirstTourDue();
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  // Another page (the day's plans) is never covered: the tour waits for it to close.
+  const covered = useFullScreenOpen();
+  const ready = onHome && !covered && due !== openFor ? due : null;
   useEffect(() => {
-    if (!due) return;
-    setOpen(true);
-    setShown(true);
-    void firstTourSeen.set(true);
-  }, [due]);
-  const close = useCallback(() => setOpen(false), []);
-  if (!shown) return null;
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      setOpenFor(ready);
+      setVisible(true);
+      void markToured(ready);
+    }, OPEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const close = useCallback(() => setVisible(false), []);
+  if (!openFor) return null;
   return (
-    <FullScreenModal visible={open} animationType="fade" statusBarTranslucent onRequestClose={close}>
+    <FullScreenModal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={close}>
       <Suspense fallback={null}>
         <TourPage onClose={close} />
       </Suspense>

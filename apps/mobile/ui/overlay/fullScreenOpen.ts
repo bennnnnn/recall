@@ -19,6 +19,9 @@ export function useCountFullScreenOpen(visible: boolean): void {
   }, [visible]);
 }
 
+/** The same, asked once, outside a render. */
+export const isFullScreenOpen = (): boolean => openPages.get() > 0;
+
 /** A full-screen page is open over whatever screen is in front. */
 export function useFullScreenOpen(): boolean {
   return useSyncExternalStore(openPages.subscribe, () => openPages.get() > 0);

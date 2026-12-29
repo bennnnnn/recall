@@ -1238,11 +1238,8 @@
   "update_required.body": "Cette version ne fonctionne plus. Mettez l'app à jour pour continuer à utiliser Raylem.",
   "update_required.action": "Mettre à jour",
   "tour.scan_title": "Scannez un problème",
-  "tour.scan_body": "Touchez le scanner, puis Envoyer.",
   "tour.calculator_title": "Utilisez la calculatrice",
-  "tour.calculator_body": "Touchez +, puis Calculatrice.",
   "tour.ask_title": "Posez vos questions",
-  "tour.ask_body": "Écrivez une question, Raylem répond.",
   "tour.skip": "Passer",
   "tour.next": "Suivant",
   "tour.start": "Commencer"

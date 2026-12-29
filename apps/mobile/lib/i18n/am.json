@@ -1217,11 +1217,8 @@
   "update_required.body": "ይህ ስሪት ከእንግዲህ አይሰራም። Raylemን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።",
   "update_required.action": "አዘምን",
   "tour.scan_title": "ጥያቄ ይቃኙ",
-  "tour.scan_body": "ስካነሩን ከዚያ ላክን ይንኩ።",
   "tour.calculator_title": "ካልኩሌተሩን ይጠቀሙ",
-  "tour.calculator_body": "+ን ከዚያ ካልኩሌተርን ይንኩ።",
   "tour.ask_title": "ማንኛውንም ይጠይቁ",
-  "tour.ask_body": "ጥያቄ ይጻፉ፣ Raylem ይመልሳል።",
   "tour.skip": "ዝለል",
   "tour.next": "ቀጣይ",
   "tour.start": "ጀምር"

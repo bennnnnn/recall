@@ -195,6 +195,8 @@ const IN_FLIGHT = [
 const NO_ACCOUNT_DATA = [
   // Whether this phone is past its first chat: a phone's state, no account's.
   "features/chat/model/firstRun.ts#firstRunOver",
+  // Which accounts have had their tour on this phone: their ids alone, each asked for its own.
+  "features/tour/model/firstTour.ts#toured",
   // Whether this install has had its ask for notifications at sign-up.
   "features/notifications/hooks/useSignUpNotificationAsk.ts#askedAtSignUp",
   // When this phone last changed Library: a time, read against the storage line's own read.
