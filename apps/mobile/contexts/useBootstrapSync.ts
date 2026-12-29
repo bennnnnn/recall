@@ -18,6 +18,7 @@ import { onPhoneClockChange } from "@/lib/datetime/phoneClock";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { trackZoneReport } from "@/lib/datetime/zoneReport";
 import { useLatestRef } from "@/lib/latestRef";
+import { reportFailure } from "@/lib/sentry";
 import { useLocationSync } from "@/contexts/useLocationSync";
 
 /** The trial reminder follows the store's trial, loaded only once the store speaks. After a
@@ -166,7 +167,8 @@ function useStorePlanSync({ signedIn, userId, setUser, tokenRef, serverPlanRef }
   // Ready later than here when a set-up that failed is run again (the plans page's Retry).
   const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
   useEffect(() => {
-    if (signedIn && userId && isPurchasesConfigured()) void configurePurchases(userId).catch(() => {});
+    if (!signedIn || !userId || !isPurchasesConfigured()) return;
+    void configurePurchases(userId).catch((error: unknown) => reportFailure("store", error));
   }, [signedIn, userId]);
   useEffect(() => {
     if (!signedIn || !userId || !storeReady) return;
