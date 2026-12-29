@@ -35,7 +35,6 @@ from app.routers import (
     admin,
     health,
     legal,
-    models,
 )
 
 # Routes that take a photo or audio clip in the body. Everything else gets
@@ -139,7 +138,6 @@ def create_app() -> FastAPI:
     app.include_router(chat_stream.router)
     app.include_router(calculator.router)
     app.include_router(memories.router)
-    app.include_router(models.router)
     app.include_router(todos.router)
     app.include_router(attachments.router)
     app.include_router(speech.router)
