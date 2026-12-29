@@ -50,7 +50,7 @@ export function SheetFormBar({
           {cancelLabel}
         </Text>
       </Pressable>
-      <Text style={s.title} numberOfLines={1} accessibilityRole="header">
+      <Text style={s.title} numberOfLines={2} accessibilityRole="header">
         {title}
       </Text>
       <Pressable
