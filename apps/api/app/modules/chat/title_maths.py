@@ -92,10 +92,19 @@ _NAME = re.compile(
 _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]+/)[\w/^²³]*")
 # The bounds of a sum or a limit, whose "=" is no equation.
 _BOUNDS = re.compile(r"[_^]\{[^{}]*\}")
+# The scripts that hold no unknown: a sum's bounds, and a letter's number ("a_{n}").
+_NO_UNKNOWN = re.compile(
+    r"(?:\\(?:sum|prod|int|lim)(?![A-Za-z])|[∑∏∫])(?:\s*[_^]\{[^{}]*\})+|_\{[^{}]*\}"
+)
+# The letter a sum counts with.
+_INDEX = re.compile(r"_\{\s*([A-Za-z])\s*=")
 # Not the sign of "1e-3".
 _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w(√])")
 # "7x8" is a product, as most people type it.
 _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
+# But the "3x2" of "3x2+5x-2=0" and of "2x2-8=0" is 3x² as typed in a hurry.
+_LETTER_X = re.compile(r"(?<![A-Za-z])[xX](?![A-Za-z])")
+_SET_TO_ZERO = re.compile(r"[+−-][^=]*=\s*0\s*[?$]*$")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # "2 * 3 * 4" reads as an emphasised 3 when a title is saved. A star is maths with a space on
 # both sides or a value touching both ("(x+1)*-x"); an emphasis mark has an edge on one side.
@@ -197,10 +206,17 @@ def _is_word(token: str) -> bool:
     return alone.isalpha() and len(alone) > 1 and alone in prose and not _DIFFERENTIAL.match(alone)
 
 
+def _times(text: str, sign: str) -> str:
+    """``text`` with "7x8" as a product, unless x is its unknown."""
+    if _LETTER_X.search(_TIMES_X.sub(" ", text)) or _SET_TO_ZERO.search(text):
+        return text
+    return _TIMES_X.sub(sign, text)
+
+
 def only_maths(text: str) -> bool:
     """``text`` is a sum, an equation or a formula, with no word beside it."""
     # "F = ma" and "xy + xy" as "F=ma" and "xy+xy": beside a sign, two letters are a product.
-    text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", _TIMES_X.sub("×", text.strip()))
+    text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", _times(text.strip(), "×"))
     if not text or any(name.fullmatch(text) for name in (_NAME, _QUANTITY, _ACRONYMS)):
         return False
     if _CHEMISTRY.search(text) and not _LIMIT.search(text):  # a limit's arrow makes nothing
@@ -293,7 +309,7 @@ def maths_in(words: str) -> str:
 
 def _typed(text: str) -> str:
     """The characters alone, one way of writing powers and of the minus: "x² - 4" is "x^2-4"."""
-    signs = _TIMES_X.sub("×", fold_superscripts(text)).replace("−", "-")
+    signs = _times(fold_superscripts(text), "×").replace("−", "-")
     return re.sub(r"\s+", "", signs).casefold()
 
 
@@ -305,6 +321,8 @@ def holds(words: str, maths: str) -> bool:
 def without_answer(words: str, maths: str) -> str:
     """The model's "2 + 2 = 4" for "what is 2+2?" as "2 + 2": the words ask it, and state none."""
     asked = _RELATION.split(maths)[0].strip()
+    if asked.isalpha():  # "y" of "y = 2x + 1", which "can you" holds too
+        return maths
     stated = _RELATION.search(_BOUNDS.sub("", words))
     return maths if stated or not (holds(words, asked) or is_drawn(words)) else asked
 
@@ -329,8 +347,9 @@ def _kind(maths: str) -> tuple[str, str]:
     for sign, kind in ((_LIMIT, "limit"), (_INTEGRAL, "integral"), (_DERIVATIVE, "derivative")):
         if sign.search(maths):
             return kind, kind
-    maths = _BOUNDS.sub("", maths)
-    unknowns = len(_unknowns(maths))
+    counted = set(_INDEX.findall(maths))
+    maths = _NO_UNKNOWN.sub("", maths)
+    unknowns = len(_unknowns(maths) - counted)
     if _RELATION.search(maths.rstrip("= $?")):
         if not unknowns:
             return "check", "calculation"
@@ -353,7 +372,7 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
-    message = starless(_TIMES_X.sub(" × ", message))
+    message = starless(_times(message, " × "))
     written = message.strip().strip("$")
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):

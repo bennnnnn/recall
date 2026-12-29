@@ -128,7 +128,7 @@ _LATEX_INSIDE = re.compile(r"[\\^_{}]")
 # "x^25.5" stay as they are (the digits never back off to make a whole number).
 # Not in a tower: "2^3^2" raised is 2³², another number.
 _CARET_POWER = re.compile(
-    r"(?<!\^\w)(?<!\^\w\w)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^|!)"
+    r"(?<!\^\d)(?<!\^\d\d)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^|!)"
 )
 # Bound the queued content and the work of cleaning it.
 TITLE_SOURCE_CHARS = 4000

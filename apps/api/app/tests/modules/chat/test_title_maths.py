@@ -240,6 +240,14 @@ def test_a_double_star_is_named_as_the_power_it_is(sent: str) -> None:
     [
         ("$n!=120$", "n! = 120", "Solving n! = 120"),
         ("n != 120", None, "Solving n ≠ 120"),
+        ("$2^{x}=8$", "2ˣ = 8", "Solving 2ˣ = 8"),
+        ("$e^{x}=5$", "eˣ = 5", "Solving eˣ = 5"),
+        ("$x^{2}y^{2}-1$", "x^2y^2 - 1", "Simplifying x²y² - 1"),
+        ("factor x^2y^2-1", "Factoring x^2y^2 - 1", "Factoring x²y² - 1"),
+        ("3x2+5x-2=0", "3x² + 5x - 2 = 0", "Solving 3x2 + 5x - 2 = 0"),
+        ("2x2-8=0", None, "Solving 2x2 - 8 = 0"),
+        ("7x8=56", None, "Checking 7 × 8 = 56"),
+        ("5x0=0", None, "Checking 5 × 0 = 0"),
         ("2^3^2", "2^(3^2)", "Calculating 2^3^2"),
         ("x^2 + 3^2", None, "Simplifying x² + 3²"),
     ],
@@ -284,6 +292,12 @@ def _plain(maths: str) -> str:
     for one, other in (("**", "^"), ("*", "×"), ("^2", "²"), ("^3", "³"), (" ", "")):
         maths = maths.replace(one, other)
     return maths
+
+
+@pytest.mark.parametrize("caption", ["can you solve this", "why", "yo"])
+def test_a_photo_s_equation_names_it_whatever_the_caption_s_letters(caption: str) -> None:
+    named = titles.finalize_generated_title("y = 2x + 1", f"{caption}\n\n{PHOTO}")
+    assert named is not None and named.text.endswith("y = 2x + 1")
 
 
 def test_two_numbered_unknowns_are_two() -> None:
