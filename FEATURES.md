@@ -483,7 +483,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   after it. Each turn is checked as it arrives
   (session, plan, consent, spend limits, minutes). Every turn logs `live_talk_turn` (end of
   speech to transcript, transcript to first token, first token to first sentence, first
-  sentence to first audio, end of speech to first audio sent, and `stt=live|clip`) and the
+  sentence to first audio, end of speech to first audio sent, and `stt=live|early|clip`) and the
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each

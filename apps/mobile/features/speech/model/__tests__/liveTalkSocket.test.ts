@@ -83,6 +83,21 @@ describe("liveTalkSocket", () => {
     ]);
   });
 
+  it("sends what was said at a pause, and the turn that names it", async () => {
+    const { pending, socket } = connect();
+    socket.open();
+    socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const { connection } = await pending;
+    connection.sendEarly({ id: "e-1", sampleRate: 16_000, audioBase64: "QQ==", more: true });
+    connection.sendEarly({ id: "e-1", sampleRate: 16_000, audioBase64: "QUE=" });
+    connection.sendTurn({ turnId: "c-1", early: "e-1", leadMs: 550.4, speechMs: 900, endedMsAgo: 550 });
+    expect(socket.sent.slice(1)).toEqual([
+      { type: "early", id: "e-1", sample_rate: 16_000, audio_base64: "QQ==", more: true },
+      { type: "early", id: "e-1", sample_rate: 16_000, audio_base64: "QUE=" },
+      { type: "turn", turn_id: "c-1", early: "e-1", lead_ms: 550, speech_ms: 900, ended_ms_ago: 550 },
+    ]);
+  });
+
   it("hands every frame after ready on, and says when the socket drops", async () => {
     const { pending, socket, frames, onDropped } = connect();
     socket.open();

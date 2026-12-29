@@ -1,10 +1,11 @@
 """One live talk turn: what the user said, answered aloud while the reply is written.
 
 1. **Listen.** The phone ends the turn at a short silence. Where the call's transcriber is open
-   (``live_listen``: the words written as they are spoken) it sends the turn's text; else it
-   sends the clip, which the server transcribes with the recorded clip's transcribers and their
-   language routing (``service.live_talk_routes``), Amharic's once the user is known to
-   speak it (``LiveCall.note``).
+   (``live_listen``: the words written as they are spoken) it sends the turn's text; else
+   it sends what was said at each short pause (``live_early``), or, where its microphone cannot
+   be streamed, the turn's clip. The server transcribes both with the recorded
+   clip's transcribers and their language routing (``service.live_talk_routes``),
+   Amharic's once the user is known to speak it (``LiveCall.note``).
 2. **Think.** The words run as the chat's own turn (``chat.run_spoken_turn``): the same model,
    memory, checked answers and save as a typed message, with a voice note in the user's line.
 3. **Speak.** The reply is cut into sentences as it streams (``sentences``), each said as words
@@ -16,9 +17,9 @@
 The turn's minutes are its audio: the user's speech and the reply spoken
 (``quota.charge_live_talk_seconds``), charged whether the turn ends or fails, and never past the
 month's allowance: a reply that would run past it stops there, as a typed Stop does. Its
-timing is one log line, ``live_talk_turn``: how its words came (``stt``: ``live`` or
-``clip``), end of speech to transcript, transcript to first token, first sentence to first
-audio sent, and end of speech to first audio sent; the phone's own end of speech to first
+timing is one log line, ``live_talk_turn``: how its words came (``stt``: ``live``,
+``early`` or ``clip``), end of speech to transcript, transcript to first token, first sentence
+to first audio sent, and end of speech to first audio sent; the phone's own end of speech to first
 audio heard follows as ``live_talk_heard``.
 """
 
@@ -56,8 +57,9 @@ logger = logging.getLogger(__name__)
 
 Send = Callable[[dict[str, Any]], Awaitable[bool]]
 
-# The phone's clip is AAC; a second of it is never under 2 KB (16 kbit/s) or over 32 KB
-# (256 kbit/s): the speech charged is the phone's length held between those.
+# A recorded clip is AAC (raw sound sent early knows its length, ``clip_seconds``); a second of
+# it is never under 2 KB (16 kbit/s) or over 32 KB (256 kbit/s): the speech charged is the
+# phone's length held between those.
 _MIN_BYTES_PER_SECOND = 2_000
 _MAX_BYTES_PER_SECOND = 32_000
 # The quiet after which the phone sends what was said (``liveStreamEar``'s ``PAUSE_MS``, and one

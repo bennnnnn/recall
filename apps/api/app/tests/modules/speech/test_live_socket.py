@@ -847,6 +847,7 @@ def _early_turn(turn_id: str = "t1", early_id: str = "e1") -> dict[str, Any]:
 
 def test_live_talk_words_of_a_pause_answer_the_turn_and_are_asked_once() -> None:
     with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        seen["transcribe"].side_effect = ["What is the", "What is the capital of Australia?"]
         client = TestClient(create_app())
         ws, socket = _open(client, str(uuid4()))
         try:
@@ -967,3 +968,22 @@ def test_live_talk_charges_streamed_speech_without_its_pause(
         clip_seconds=1.25,
     )
     assert ask.speech_seconds() == pytest.approx(charged)
+
+
+def test_live_talk_counts_an_utterance_once_however_often_it_pauses() -> None:
+    """Ten pauses a minute used the rate up, and the whole question was refused its early words."""
+    pauses = 14
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            for _ in range(pauses):
+                socket.send_json(_early_frame(b"\1\0" * 1_600))
+                time.sleep(0.01)
+            socket.send_json(_early_turn())
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    # One for each pause, and none for the turn.
+    assert seen["transcribe"].await_count == pauses

@@ -8,10 +8,11 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    for the whole call (owner, 2026-12-17; below), and the words are written as the user
    speaks: at the turn's end the phone commits it, waits for its final text (about half a
    second) and sends the text up the socket. Where that session cannot open (Expo Go, the iOS
-   Simulator, the server refused) or fails mid-call, or is off (the default), the phone streams its own
+   Simulator, the server refused), or is off (the default), the phone streams its own
    microphone (`expo-audio`'s `AudioStream`, 16 kHz PCM: `liveStreamEar.ts`): what the user said
    goes up at each 250 ms pause (`early`), so it is being transcribed while the VAD still waits,
-   and the turn that follows names it. A phone that cannot stream its microphone records each
+   and the turn that follows names it. A phone that cannot stream its microphone, or whose
+   transcription session fails mid-call, records each
    turn, and the clip (AAC) goes up whole (`liveEar.ts`).
 2. **Transcribe.** A text turn is already written. A clip is transcribed on the server by the
    recorded clip's transcribers and their language routing (`speech.service.transcribe_audio`):

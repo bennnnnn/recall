@@ -27,10 +27,13 @@ logger = logging.getLogger(__name__)
 _SAMPLE_WIDTH = 2
 _LOWEST_RATE = 8_000
 _HIGHEST_RATE = 48_000
+# The pauses of one utterance transcribed at most; past them its turn asks for the whole.
+_MOST_PAUSES = 30
 
 Words = tuple[str | None, float]
-# A clip's words and their cost; it raises when the account may not ask now.
-Transcribe = Callable[[bytes], Awaitable[Words]]
+# An utterance's id and its clip so far, to its words and their cost; it raises when
+# the account may not ask now.
+Transcribe = Callable[[str, bytes], Awaitable[Words]]
 
 
 def pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
@@ -62,6 +65,7 @@ class EarlySpeech:
         self._id = ""
         self._rate = 0
         self._pcm = bytearray()
+        self._pauses = 0
         self._words: asyncio.Task[Words | None] | None = None
         # Every transcription asked for: one overtaken by more speech still ends and is billed.
         self._asked: set[asyncio.Task[Words | None]] = set()
@@ -80,7 +84,7 @@ class EarlySpeech:
         except (binascii.Error, ValueError):
             return False
         if early_id != self._id:
-            self._id, self._rate, self._pcm = early_id, rate, bytearray()
+            self._id, self._rate, self._pcm, self._pauses = early_id, rate, bytearray(), 0
         if (
             not pcm
             or len(pcm) % _SAMPLE_WIDTH
@@ -89,18 +93,20 @@ class EarlySpeech:
         ):
             return False
         self._pcm += pcm
-        if frame.get("more") is True:
+        if frame.get("more") is not True:
+            self._pauses += 1
+        if frame.get("more") is True or self._pauses > _MOST_PAUSES:
             self._words = None  # those written so far lack this sound
             return True
-        task = asyncio.create_task(self._write(pcm_wav(bytes(self._pcm), rate)))
+        task = asyncio.create_task(self._write(early_id, pcm_wav(bytes(self._pcm), rate)))
         self._words = task
         self._asked.add(task)
         task.add_done_callback(self._asked.discard)
         return True
 
-    async def _write(self, clip: bytes) -> Words | None:
+    async def _write(self, early_id: str, clip: bytes) -> Words | None:
         try:
-            return await self._transcribe(clip)
+            return await self._transcribe(early_id, clip)
         except Exception as exc:
             # Refused (minutes, spend, consent, rate) or failed: the turn asks again, and says
             # what went wrong.

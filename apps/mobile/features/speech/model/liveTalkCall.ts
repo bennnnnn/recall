@@ -66,7 +66,7 @@ type Parts = { ear: LiveEar; playback: LivePlayback; connection: LiveTalkConnect
 /** The utterance waiting to be sent: the ear's clip or words, until its turn's upload takes it. */
 type Pending = { utterance: Utterance | null };
 
-/** The transcriber's session opens within this, or the call starts with the clip ear. */
+/** The transcriber's session opens within this, or the call starts without it. */
 const LISTEN_OPEN_TIMEOUT_MS = 6_000;
 
 /**
@@ -164,7 +164,7 @@ function runner(
 
 /**
  * The call's transcriber, or null where it cannot open (no WebRTC, the iOS Simulator, the server
- * refused, too slow): the call then records each turn.
+ * refused, too slow): the call keeps the ear it has.
  */
 async function openTranscriber(
   connection: LiveTalkConnection,
@@ -269,7 +269,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     onDropped: () => dispatch({ type: "dropped" }),
   });
   parts.connection = connection;
-  // A server that streams no call to a transcriber: the clip ear, no WebRTC mic opened.
+  // A server that streams no call to a transcriber: the ear it has, no WebRTC mic opened.
   const listenEar = ready.live_listen === false ? null : await openTranscriber(connection, earHandlers, clipEar);
   if (options.signal?.aborted) {
     // Hung up while the transcriber opened: no "ready", so the mic never opens after the end
