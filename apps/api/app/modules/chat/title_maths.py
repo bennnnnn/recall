@@ -94,7 +94,7 @@ _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w
 _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # "2 * 3 * 4" reads as an emphasised 3 when a title is saved.
-_ASTERISK = re.compile(r"(?<=[\d)])[ ]*\*[ ]*(?=[-−]?[\d(])")
+_ASTERISK = re.compile(r"(?<=[\d)])[ ]*\*[ ]*(?=[-−]?\.?[\d(])")
 # "AI/ML" and "CI/CD" are subjects, not quotients.
 _ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
