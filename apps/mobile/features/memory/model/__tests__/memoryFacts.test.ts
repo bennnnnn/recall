@@ -48,6 +48,9 @@ describe("memoryFacts", () => {
     [LESSON, "Finished X", "Finished X"],
     // Begun afresh, or never about "User": as typed.
     ["User has a daughter named Christy", "Christy is in college", "Christy is in college"],
+    // "You" the reader typed is Raylem, not the user.
+    ["User wants brief replies", "You can disagree with me more", "You can disagree with me more"],
+    ["User wants brief replies", "Your replies are too long", "Your replies are too long"],
     ["Recall uses FastAPI", "Recall uses FastAPI and Neon", "Recall uses FastAPI and Neon"],
     ["User speaks Amharic", "  ", ""],
   ])("saves %j edited to %j", (saved, typed, kept) => {

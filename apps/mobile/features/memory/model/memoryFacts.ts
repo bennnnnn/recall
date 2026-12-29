@@ -44,10 +44,11 @@ export function savedFactText(typed: string, saved: string): string {
   if (line !== before) {
     return /^Learning .+: reached Lesson \d+/.test(text) ? text + before.slice(line.length) : text;
   }
-  if (/^your\s/i.test(text)) return `User's${text.slice("your".length)}`;
-  if (/^you\s/i.test(text)) return `User${text.slice("you".length)}`;
-  const first = /^(?:the )?user\s+(\S+)/i.exec(before)?.[1];
+  const subject = /^(?:the )?user(?:['’]s)?\s+(\S+)/i.exec(before);
   const opens = /^\S+/.exec(text)?.[0] ?? "";
-  if (!first || opens.toLowerCase() !== first.toLowerCase()) return text;
-  return `User ${first}${text.slice(opens.length)}`;
+  const shownFirst = /^\S+/.exec(factDisplayText(saved))?.[0];
+  if (!subject || opens.toLowerCase() !== shownFirst?.toLowerCase()) return text;
+  const rest = text.slice(opens.length);
+  if (shownFirst === "Your") return `User's${rest}`;
+  return shownFirst === "You" ? `User${rest}` : `User ${subject[1]}${rest}`;
 }
