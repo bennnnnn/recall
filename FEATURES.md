@@ -1375,8 +1375,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Dark / light theme** — screens use `useTheme()` with system or manual appearance in
   Settings → Appearance.
 - ✅ **Permission prompts** — notifications once, over Home, after the first sign-in on an install
-  (owner, 2026-12-27; the phone's own prompt with nothing before it, `useSignUpNotificationAsk`);
-  location, the microphone, the camera and photos only when the user does something that needs them.
+  (owner, 2026-12-27; the phone's own prompt, after the name page and the first tour for a new
+  account, `useSignUpNotificationAsk`); location, the microphone and the camera only when the user
+  does something that needs them.
 - ✅ **Local todo reminders** — on a device the server holds no push token for, on-device
   notifications (via `expo-notifications`; requires a dev build for full native support),
   scheduled exactly at each to-do's `notify_at`, and written again when the app's language, the
