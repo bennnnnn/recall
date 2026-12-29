@@ -1,3 +1,4 @@
+import { AppState, type AppStateStatus } from "react-native";
 import { act, render, renderHook, screen } from "@testing-library/react-native";
 
 import { FirstTour } from "@/features/tour/components/FirstTour";
@@ -64,6 +65,25 @@ describe("the first tour", () => {
     await render(<FirstTour />);
     await pass(500);
     expect(screen.queryByText("tour playing")).toBeNull();
+  });
+
+  it("waits behind the phone's own prompt for its answer", async () => {
+    const was = AppState.currentState;
+    let change: (state: AppStateStatus) => void = () => {};
+    const listen = jest.spyOn(AppState, "addEventListener").mockImplementation((_, heard) => {
+      change = heard as typeof change;
+      return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+    });
+    AppState.currentState = "inactive";
+    await render(<FirstTour />);
+    await pass(2000);
+    expect(screen.queryByText("tour playing")).toBeNull();
+    AppState.currentState = "active";
+    await act(async () => change("active"));
+    await pass(60);
+    expect(screen.getByText("tour playing")).toBeTruthy();
+    AppState.currentState = was;
+    listen.mockRestore();
   });
 
   it("takes an account with no recorded agreement for an old one", () => {

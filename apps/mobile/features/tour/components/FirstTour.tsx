@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { usePathname } from "expo-router";
 
 import { markToured, useFirstTourDue } from "@/features/tour/model/firstTour";
@@ -25,12 +26,21 @@ export function FirstTour() {
   const ready = onHome && !covered && due !== openFor ? due : null;
   useEffect(() => {
     if (!ready) return;
-    const timer = setTimeout(() => {
+    const open = () => {
       setOpenFor(ready);
       setVisible(true);
       void markToured(ready);
+    };
+    let back: { remove: () => void } | null = null;
+    const timer = setTimeout(() => {
+      // Behind the phone's own prompt (notifications, asked at sign-up), it waits for the answer.
+      if (AppState.currentState !== "inactive" && AppState.currentState !== "background") open();
+      else back = AppState.addEventListener("change", (state) => { if (state === "active") open(); });
     }, OPEN_AFTER_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      back?.remove();
+    };
   }, [ready]);
   const close = useCallback(() => setVisible(false), []);
   if (!openFor) return null;
