@@ -228,6 +228,13 @@ def test_a_function_of_a_number_is_calculated(sent: str) -> None:
     assert named is not None and named.text == f"Calculating {sent}"
 
 
+@pytest.mark.parametrize("sent", ["what is 2**3", "what is 2 ** 3"])
+def test_a_double_star_is_named_as_the_power_it_is(sent: str) -> None:
+    named = titles.finalize_generated_title("2^3", sent)
+    assert named is not None and named.text == "What is 2³"
+    assert titles.fallback_title(sent) == titles.fallback_title("what is 2^3")
+
+
 def test_two_numbered_unknowns_are_two() -> None:
     named = titles.finalize_generated_title("x₁ + x₂ = 5", "x₁ + x₂ = 5")
     assert named is not None and not named.text.startswith("Solving")

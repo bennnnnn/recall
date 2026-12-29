@@ -99,6 +99,7 @@ _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # "2 * 3 * 4" reads as an emphasised 3 when a title is saved; no emphasis has a space on both
 # sides of its mark.
+_DOUBLE_STAR = re.compile(r"(?<=[\d)]|\b[a-z])\s?\*\*\s?(?=[-(]?(?:\d|[a-z]\b))")  # "2**3" is 2^3
 _ASTERISK = re.compile(r"(?<=\S) +\* +(?=\S)|(?<=\d)\*(?=[-.\d(])")
 # "AI/ML" and "CI/CD" are subjects, not quotients.
 _ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
@@ -230,7 +231,7 @@ def undrawn(words: str) -> str:
         words = _BESIDE.sub(r"\1·", _ROOT.sub(_root, words))
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(_fraction, words)
-    words = _ASTERISK.sub(" × ", _DEGREE.sub("°", words))
+    words = _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", _DEGREE.sub("°", words)))
     return _SCRIPT.sub(_script, words)
 
 
