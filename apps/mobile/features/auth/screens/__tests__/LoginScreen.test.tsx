@@ -166,7 +166,7 @@ describe("LoginScreen", () => {
   it("pins the ways in and the agreement line under the hero, in indigo whatever the accent", async () => {
     // Galaxy S23, 2026-11-07: display zoom scrolled them under Android's navigation buttons,
     // and a Berry pick in Settings turned the sign-in pink.
-    setAccentSnapshot("berry");
+    setAccentSnapshot("orchid");
     try {
       const { getByTestId, getByLabelText, getByText, toJSON } = await renderWays();
       const footer = getByTestId("auth-scroll-footer");

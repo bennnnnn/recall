@@ -58,7 +58,7 @@ describe("restoreLaunchPrefs", () => {
 
     // All in place synchronously: the first frame is drawn in them.
     expect(getAppearancePreferenceSnapshot()).toBe("dark");
-    expect(setAccent).toHaveBeenCalledWith("ocean");
+    expect(setAccent).toHaveBeenCalledWith("sapphire");
     expect(i18n.language).toBe("fr");
     await expect(ready).resolves.toBeUndefined();
     expect(SecureStore.getItemAsync).not.toHaveBeenCalled();

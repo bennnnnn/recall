@@ -42,18 +42,18 @@ describe("createFilePref", () => {
   });
 
   it("keeps a value set while the file was being read", async () => {
-    mockFiles.set("file:///docs/recall.accent-preference.txt", "ocean");
+    mockFiles.set("file:///docs/recall.accent-preference.txt", "sapphire");
     let finishRead!: (value: string) => void;
     readAsStringAsync.mockImplementationOnce(() => new Promise((resolve) => {
       finishRead = resolve;
     }));
     const reading = getAccentPreference();
     await Promise.resolve();
-    await setAccentPreference("violet");
-    finishRead("ocean");
-    await expect(reading).resolves.toBe("violet");
-    await expect(getAccentPreference()).resolves.toBe("violet");
-    expect(mockFiles.get("file:///docs/recall.accent-preference.txt")).toBe("violet");
+    await setAccentPreference("orchid");
+    finishRead("sapphire");
+    await expect(reading).resolves.toBe("orchid");
+    await expect(getAccentPreference()).resolves.toBe("orchid");
+    expect(mockFiles.get("file:///docs/recall.accent-preference.txt")).toBe("orchid");
   });
 
   it("writes in turn, so the file ends as the last value set", async () => {

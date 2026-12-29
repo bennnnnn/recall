@@ -72,10 +72,10 @@ describe("Button", () => {
     const { getByRole, getByText } = await render(<Button title="Find my laptop" variant="bubble" onPress={() => undefined} />);
     const fill = () => StyleSheet.flatten(getByRole("button").props.style).backgroundColor;
     expect(fill()).toBe(ACCENTS.indigo.light.userBubble);
-    await act(async () => setAccentSnapshot("berry"));
-    expect(fill()).toBe(ACCENTS.berry.light.userBubble);
+    await act(async () => setAccentSnapshot("orchid"));
+    expect(fill()).toBe(ACCENTS.orchid.light.userBubble);
     expect(StyleSheet.flatten(getByText("Find my laptop").props.style).color).not.toBe(
-      ACCENTS.berry.light.userBubble,
+      ACCENTS.orchid.light.userBubble,
     );
     await act(async () => setAccentSnapshot("indigo"));
   });

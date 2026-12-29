@@ -230,9 +230,9 @@ describe("settings home", () => {
     await fireEvent.press(getByText("settings.accent"));
     expect(queryByTestId("select-menu")).toBeTruthy();
     expect(getByLabelText("settings.accent_indigo").props.accessibilityState.checked).toBe(true);
-    await fireEvent.press(getByLabelText("settings.accent_ocean"));
+    await fireEvent.press(getByLabelText("settings.accent_sapphire"));
 
-    expect(mockSetAccent).toHaveBeenCalledWith("ocean");
+    expect(mockSetAccent).toHaveBeenCalledWith("sapphire");
     expect(queryByTestId("select-menu")).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
   });
