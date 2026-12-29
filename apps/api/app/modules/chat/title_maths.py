@@ -93,6 +93,10 @@ _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w
 # "7x8" is a product, as most people type it.
 _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
+# "2 * 3 * 4" reads as an emphasised 3 when a title is saved.
+_ASTERISK = re.compile(r"(?<=[\d)])[ ]*\*[ ]*(?=[\d(])")
+# "AI/ML" and "CI/CD" are subjects, not quotients.
+_ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
 _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
 # Two relations with a comma between them, or a space where a line ended ("x+y=10 x-y=2").
@@ -189,7 +193,9 @@ def only_maths(text: str) -> bool:
     """``text`` is a sum, an equation or a formula, with no word beside it."""
     # "F = ma" and "xy + xy" as "F=ma" and "xy+xy": beside a sign, two letters are a product.
     text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", _TIMES_X.sub("×", text.strip()))
-    if not text or _CHEMISTRY.search(text) or _NAME.fullmatch(text) or _QUANTITY.fullmatch(text):
+    if not text or any(name.fullmatch(text) for name in (_NAME, _QUANTITY, _ACRONYMS)):
+        return False
+    if _CHEMISTRY.search(text) and not _LIMIT.search(text):  # a limit's arrow makes nothing
         return False
     plain = re.sub(r"\\(?:begin|end|operatorname|text|mathrm)\{([^{}]*)\}", _named, text)
     if any(_is_word(token) for token in _COMMAND.sub(" ", plain).split()):
@@ -218,14 +224,17 @@ def undrawn(words: str) -> str:
         words = _BESIDE.sub(r"\1·", _ROOT.sub(_root, words))
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(_fraction, words)
-    words = _DEGREE.sub("°", words)
+    words = _ASTERISK.sub(" × ", _DEGREE.sub("°", words))
     return _SCRIPT.sub(_script, words)
 
 
 def _fraction(fraction: re.Match[str]) -> str:
-    """ "x/2", in brackets where a power is the whole fraction's: "(x/2)²"."""
+    """ "x/2", in brackets where a power is the whole fraction's, "(x/2)²", or it divides:
+    "2/(1/2)"."""
     written = f"{_boxed(fraction[1])}/{_boxed(fraction[2])}"
-    return f"({written})" if fraction.string[fraction.end() :].startswith("^") else written
+    whole = fraction.string[fraction.end() :].startswith("^")
+    divides = fraction.string[: fraction.start()].rstrip().endswith(("/", "÷"))
+    return f"({written})" if whole or divides else written
 
 
 def _script(script: re.Match[str]) -> str:

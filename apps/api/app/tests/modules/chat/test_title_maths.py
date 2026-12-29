@@ -161,11 +161,16 @@ def test_a_hyphenated_subject_is_no_difference(subject: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("message", "model"), [("what is 12*7", "12 × 7"), ("the square root of 16", "√16")]
+    ("message", "model", "name"),
+    [
+        ("what is 12*7", "12 × 7", "What is 12 × 7"),
+        ("the square root of 16", "√16", "The square root of 16"),
+    ],
 )
-def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: str) -> None:
-    named = titles.finalize_generated_title(model, message)
-    assert named == titles.ChatTitle(message[0].upper() + message[1:])
+def test_an_ask_in_other_signs_still_names_a_greeting_chat(
+    message: str, model: str, name: str
+) -> None:
+    assert titles.finalize_generated_title(model, message) == titles.ChatTitle(name)
 
 
 @pytest.mark.parametrize(
@@ -179,6 +184,8 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: 
         (r"what is $\log_{b}(8)$", "What is log_b(8)"),
         (r"what is $\frac{x}{2}^{2}$", "What is (x/2)²"),
         (r"simplify $\frac{1}{2}\frac{3}{4}$", "Simplify 1/2·3/4"),
+        (r"what is $2/\frac{1}{2}$", "What is 2/(1/2)"),
+        ("AI/ML", "AI/ML"),
         (r"convert $2\pi \mathrm{rad}$ to degrees", "Convert 2π rad to degrees"),
     ],
 )
@@ -195,6 +202,21 @@ def test_an_x_between_two_numbers_is_times(message: str) -> None:
 def test_a_typed_product_keeps_its_signs_when_saved() -> None:
     named = titles.finalize_generated_title("2*3*4", "2*3*4")
     assert named is not None and normalize_chat_title(named.text) == "Calculating 2 × 3 × 4"
+
+
+def test_a_worded_product_keeps_its_signs_when_saved() -> None:
+    named = titles.finalize_generated_title("2 × 3 × 4", "what is 2 * 3 * 4")
+    assert named is not None and normalize_chat_title(named.text) == "What is 2 × 3 × 4"
+
+
+def test_a_subject_with_a_slash_is_no_algebra() -> None:
+    named = titles.finalize_generated_title("AI/ML", "AI/ML")
+    assert named is not None and named.text == "AI/ML"
+
+
+def test_a_copied_limit_becomes_what_is_asked() -> None:
+    named = titles.finalize_generated_title("lim x→0 (x + 2)", r"$\lim_{x\to 0}x+2$")
+    assert named is not None and named.text == "Finding a limit"
 
 
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
