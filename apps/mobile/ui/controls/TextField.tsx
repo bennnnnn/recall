@@ -1,4 +1,5 @@
 import { useMemo, useState, type Ref } from "react";
+import { useTranslation } from "react-i18next";
 import {
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 
 import { useLiveAnnouncement } from "../hooks/useLiveAnnouncement";
+import { HEADER_BUTTON_SIZE, HeaderButton } from "./HeaderButton";
 
 /** One placeholder ink for every field (`theme.placeholder`), so a caller cannot pass its own. */
 type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
@@ -42,7 +44,7 @@ type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
 /**
  * The app's text box: one height, one corner, one border that turns indigo
  * while typing and red on an error. Multiline fields grow from four lines,
- * or from one (`startsShort`).
+ * or from one (`startsShort`). A password (`secureTextEntry`) has an eye that shows it.
  */
 export function TextField({
   label,
@@ -55,12 +57,15 @@ export function TextField({
   onFocus,
   onBlur,
   accessibilityLabel,
+  secureTextEntry = false,
   ref,
   ...input
 }: Props) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [focused, setFocused] = useState(false);
+  const [shown, setShown] = useState(false);
   const { fontScale } = useWindowDimensions();
   const note = error || helper;
   useLiveAnnouncement(error);
@@ -68,28 +73,42 @@ export function TextField({
   return (
     <View style={[s.field, style]}>
       {label ? <Text style={s.label}>{label}</Text> : null}
-      <TextInput
-        ref={ref}
-        {...input}
-        multiline={multiline}
-        placeholderTextColor={theme.placeholder}
-        accessibilityLabel={accessibilityLabel ?? label}
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-        style={[
-          s.box,
-          multiline && !startsShort && s.multiline,
-          multiline && maxLines ? { maxHeight: boxHeight(maxLines, fontScale) } : null,
-          focused && s.focused,
-          error ? s.errorBox : null,
-        ]}
-      />
+      <View>
+        <TextInput
+          ref={ref}
+          {...input}
+          multiline={multiline}
+          secureTextEntry={secureTextEntry && !shown}
+          placeholderTextColor={theme.placeholder}
+          accessibilityLabel={accessibilityLabel ?? label}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            s.box,
+            multiline && !startsShort && s.multiline,
+            secureTextEntry && s.secret,
+            multiline && maxLines ? { maxHeight: boxHeight(maxLines, fontScale) } : null,
+            focused && s.focused,
+            error ? s.errorBox : null,
+          ]}
+        />
+        {secureTextEntry ? (
+          <HeaderButton
+            icon={shown ? "eye-off" : "eye"}
+            variant="plain"
+            onPress={() => setShown(!shown)}
+            accessibilityLabel={t(shown ? "common.hide_password" : "common.show_password")}
+            color={theme.textSecondary}
+            style={s.eye}
+          />
+        ) : null}
+      </View>
       {note ? (
         <Text
           style={[s.note, error ? s.errorNote : null]}
@@ -128,6 +147,9 @@ function makeStyles(t: Theme) {
       backgroundColor: t.surface,
     },
     multiline: { minHeight: Space.xl * 3, textAlignVertical: "top" },
+    secret: { paddingRight: HEADER_BUTTON_SIZE + Space.xs },
+    // Centred in the box's least height.
+    eye: { position: "absolute", right: Space.xxs, top: 0, bottom: 0, height: "100%" },
     focused: { borderColor: t.primary },
     errorBox: { borderColor: t.danger },
     note: { ...Type.caption, color: t.textSecondary },

@@ -375,7 +375,7 @@ export const ChatComposer = memo(function ChatComposer({
                 <ComposerDraftField
                   input={input} inputRef={inputRef} prompt={prompt} s={s} stacked={stacked}
                   math={math} layout={fieldLayout} onFieldChange={paste.onFieldChange}
-                  onCloseAttachSheet={onCloseAttachSheet} converter={converter}
+                  onCloseAttachSheet={onCloseAttachSheet} converter={converter} hasAttachment={hasAttachment}
                 />
               )}
               {stacked ? null : trailingControls}

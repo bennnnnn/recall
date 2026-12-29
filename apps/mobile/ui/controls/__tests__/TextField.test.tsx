@@ -59,3 +59,13 @@ describe("TextField", () => {
     expect(single.getByLabelText("Name")).not.toHaveStyle({ maxHeight });
   });
 });
+
+it("shows a password while its eye is on", async () => {
+  const view = await render(<TextField label="Password" secureTextEntry />);
+  const hidden = () => view.getByLabelText("Password").props.secureTextEntry;
+  expect(hidden()).toBe(true);
+  await fireEvent.press(view.getByLabelText("common.show_password"));
+  expect(hidden()).toBe(false);
+  await fireEvent.press(view.getByLabelText("common.hide_password"));
+  expect(hidden()).toBe(true);
+});

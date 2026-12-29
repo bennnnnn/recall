@@ -188,9 +188,8 @@ describe("LoginScreen", () => {
     await act(async () => {
       fireEvent.press(getByText("login.email_link"));
     });
-    // The email first: a code or, for the store-review address, a password follows.
     expect(getByLabelText("login.email_label")).toBeOnTheScreen();
-    expect(queryByLabelText("login.password_label")).toBeNull();
+    expect(getByLabelText("login.password_label")).toBeOnTheScreen();
   });
 
   it("restores the tapped button's label after sign-in resolves", async () => {

@@ -9,8 +9,8 @@ import "@/features/chat/model/chatListCache";
 import "@/features/attachments/model/galleryListCache";
 import "@/features/memory/model/memoryListCache";
 import "@/features/memory/model/memoryDocumentsCache";
-// Ends the home's first-run starters on a new chat's first reply, wherever it comes.
-import "@/features/chat/model/firstRunStarters";
+// Ends the first run (the box's typed examples) on a new chat's first reply, wherever it comes.
+import "@/features/chat/model/firstRun";
 // Counts finished replies and asks for a store rating when one is due.
 import "@/features/rating/model/storeRating";
 

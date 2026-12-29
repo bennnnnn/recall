@@ -7,7 +7,7 @@ from sqlalchemy.orm import object_session
 
 from app.core.user_cache import forget_user, publish_change, remember_user
 from app.core.validation import proper_name
-from app.models.orm import Chat, Message, PushToken, UsageDaily, User
+from app.models.orm import Chat, Message, PushToken, UsageDaily, User, UserPassword
 from app.repositories.batch_delete import delete_in_batches
 
 
@@ -27,11 +27,6 @@ async def get_by_google_sub(session: AsyncSession, google_sub: str) -> User | No
 
 async def get_by_apple_sub(session: AsyncSession, apple_sub: str) -> User | None:
     result = await session.execute(select(User).where(User.apple_sub == apple_sub))
-    return result.scalar_one_or_none()
-
-
-async def get_by_email(session: AsyncSession, email: str) -> User | None:
-    result = await session.execute(select(User).where(User.email == email))
     return result.scalar_one_or_none()
 
 
@@ -77,10 +72,9 @@ async def create(
     apple_sub: str | None = None,
     commit: bool = True,
 ) -> User:
-    """A new user row. With ``commit=False`` it is flushed (its id is set) and the
+    """A new user row (with neither provider's id, it signs in with a
+    password). With ``commit=False`` it is flushed (its id is set) and the
     caller commits."""
-    if not google_sub and not apple_sub:
-        raise ValueError("google_sub or apple_sub is required")
     user = User(
         google_sub=google_sub,
         apple_sub=apple_sub,
@@ -173,6 +167,7 @@ async def delete_user(session: AsyncSession, user_id: UUID, *, commit: bool = Tr
     )
     await session.execute(delete(UsageDaily).where(UsageDaily.user_id == user_id))
     await session.execute(delete(PushToken).where(PushToken.user_id == user_id))
+    await session.execute(delete(UserPassword).where(UserPassword.user_id == user_id))
     await delete_in_batches(session, Chat.id, select(Chat.id).where(Chat.user_id == user_id))
     user = await session.get(User, user_id)
     if user is not None:

@@ -50,9 +50,11 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   apple_email_missing: "login.error_apple_email_missing",
   apple_not_configured: "login.error_apple_not_configured",
   dev_auth_disabled: "login.error_dev_disabled",
-  // The store-review login: a wrong email and a wrong password are one refusal.
+  // A wrong email and a wrong password are one refusal.
   email_sign_in_failed: "login.error_email_credentials",
-  // Email-code sign-in (modules/account/email_code.py).
+  // A day's wrong passwords, or an hour's sign-ups from one place.
+  sign_in_try_later: "login.error_try_later",
+  // A forgotten password's code (modules/account/email_code.py).
   email_code_wrong: "login.error_code_wrong",
   email_code_expired: "login.error_code_expired",
   email_code_unsent: "login.error_code_unsent",

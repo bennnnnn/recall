@@ -65,6 +65,7 @@ it.each([
   ["service_unavailable", "login.error_unavailable"],
   ["google_unavailable", "login.error_unavailable"],
   ["apple_unavailable", "login.error_unavailable"],
+  ["sign_in_try_later", "login.error_try_later"],
   ["google_token_invalid", "login.error_generic"],
   ["apple_token_invalid", "login.error_generic"],
   ["apple_key_unknown", "login.error_generic"],

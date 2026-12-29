@@ -1,5 +1,5 @@
 /**
- * An empty chat is the home: the screen's foot (first-run starters, last-chat card) sits
+ * An empty chat is the home: the screen's foot (the last-chat card) sits
  * under its greeting, as `HomeContent`'s footer.
  */
 import { render, screen } from "@testing-library/react-native";

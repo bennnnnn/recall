@@ -27,10 +27,16 @@ from app.exceptions import DomainError
 from app.models.orm import User
 
 SignInProvider = Literal["google", "apple"]
+# How an account signs in: a provider, or an email and a password (``email_password.py``).
+SignInWay = SignInProvider | Literal["email"]
 
 _GOOGLE_MAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
 _APPLE_MAIL_DOMAINS = frozenset({"icloud.com", "me.com", "mac.com", "privaterelay.appleid.com"})
-_PROVIDER_LABELS: dict[SignInProvider, str] = {"google": "Google", "apple": "Apple"}
+_WAY_LABELS: dict[SignInWay, str] = {
+    "google": "Google",
+    "apple": "Apple",
+    "email": "your email and password",
+}
 
 
 class AccountExistsError(DomainError):
@@ -40,13 +46,13 @@ class AccountExistsError(DomainError):
     status_code = 409
     default_code = "account_exists"
 
-    def __init__(self, sign_in_with: SignInProvider) -> None:
+    def __init__(self, sign_in_with: SignInWay) -> None:
         super().__init__(
             "This email already has a Raylem account. Sign in with "
-            f"{_PROVIDER_LABELS[sign_in_with]}, the way you signed in before.",
+            f"{_WAY_LABELS[sign_in_with]}, the way you signed in before.",
             sign_in_with=sign_in_with,
         )
-        self.sign_in_with: SignInProvider = sign_in_with
+        self.sign_in_with: SignInWay = sign_in_with
 
 
 def _domain(email: str) -> str:
@@ -73,9 +79,13 @@ def apple_owns_email(payload: Mapping[str, Any], email: str) -> bool:
     return claim_is_true(payload.get("is_private_email")) or domain in _APPLE_MAIL_DOMAINS
 
 
-def previous_sign_in(existing: User, attempted: SignInProvider) -> SignInProvider:
-    """How the account that holds the email signs in: the other provider when
-    it is linked, else the same provider with another account of theirs."""
-    if attempted == "google":
-        return "apple" if existing.apple_sub else "google"
-    return "google" if existing.google_sub else "apple"
+def previous_sign_in(existing: User, attempted: SignInProvider) -> SignInWay:
+    """How the account that holds the email signs in: the other provider when it is linked,
+    else the same provider with another account of theirs, else a password."""
+    linked: list[SignInWay] = []
+    if existing.google_sub:
+        linked.append("google")
+    if existing.apple_sub:
+        linked.append("apple")
+    others = [way for way in linked if way != attempted]
+    return (others or linked or ["email"])[0]

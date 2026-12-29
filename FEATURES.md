@@ -16,20 +16,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 ## 1. Authentication (sign up & sign in)
 - ✅ **Google sign-in** — single "Continue with Google" button (requires native dev build + the
   Google config plugin / iOS URL scheme to be set).
-- ✅ **Account creation** — automatic on first Google sign-in (no separate sign-up flow).
+- ✅ **Account creation** — automatic on the first Google or Apple sign-in, or with an email and a
+  password.
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
   `DEV_AUTH_ENABLED`, blocked in production).
-- ✅ **Continue with email** (owner, 2026-12-22) — a quiet link under the sign-in buttons. The
-  email first (`POST /auth/email/start`), then a 6-digit code emailed to the account that holds
-  it (`POST /auth/email/code`; 10 minutes, 5 tries, used once; `modules/account/email_code.py`).
-  It is the way back in without the account's Google or Apple sign-in (an Apple account on
-  Android, a new phone). It makes no account: an address with none is emailed how to sign up
-  and where an Apple Hide My Email address is found, and the sheet answers the same either way.
-- ✅ **Store-review sign-in** — the same link: the one review address is sent no code and asked
-  its password instead, signing in exactly the account App Review and Play review use
-  (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
-  `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md). No
-  other account has a password.
+- ✅ **Continue with email** (owner, 2026-12-29) — create an account or sign in with an email and a
+  password (`POST /auth/email/signup`, `POST /auth/email`; `modules/account/email_password.py`). No
+  code is asked but for a forgotten password: a 6-digit one emailed to the account at the address
+  (`POST /auth/email/start`), typed with the new password (`POST /auth/email/code`; 10 minutes, 5
+  tries, used once; `modules/account/email_code.py`). An account made with Google or Apple gets its
+  first password the same way, its way in on a phone without that sign-in. An address with no
+  account is emailed how to sign up, and the page answers the same either way.
+- ✅ **Store-review sign-in** — the same page: the one account App Review and Play review use
+  (`modules/account/review_login.py`; off unless `REVIEW_LOGIN_EMAIL` and
+  `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md).
 - ✅ **Sessions** — JWT (HS256) access token (1h) + Redis-backed refresh token (30d), stored in
   secure storage; `POST /auth/refresh` and `POST /auth/logout` with access-token revocation.
 - ✅ **Session recovery and account boundaries** — atomic secure credential pairs and Redis
@@ -1404,7 +1404,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   language; Settings → Notifications → When an answer is ready (`push_answers_enabled`) and
   Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`,
   migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome, Pro receipt and the
-  sign-in emails (a code, or the note that no account uses the address) are the only emails.
+  new-password emails (a code, or the note that no account uses the address) are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;
@@ -1834,7 +1834,7 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
 
 | Area | Still not built |
 |------|-----------------|
-| Auth | Passwords for everyone (only the store-review account has one), multi-device session management; email-code sign-in to an existing account ships (`modules/account/email_code.py`) |
+| Auth | Multi-device session management |
 | Chats | Folders; public unauthenticated share URLs; edit arbitrary older messages |
 | Messaging | Reactions, read receipts; full duplex live voice; music generation (composer send + compact inline player) |
 | Models | User-tunable routing rules; response-cache; NL daily-goal setting |

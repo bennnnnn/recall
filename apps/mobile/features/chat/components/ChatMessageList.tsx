@@ -72,7 +72,7 @@ type Props = {
    * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
-  /** What sits under the home's greeting: the screen's `HomeFoot`. */
+  /** What sits under the home's greeting: the last-chat card. */
   homeFoot?: ReactNode;
   /** A reply on an empty thread, visible even while the composer holds a draft. */
   emptyReply?: ReactNode;

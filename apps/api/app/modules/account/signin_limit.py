@@ -52,8 +52,17 @@ same (``refresh_limit.py``).
   codes for one address in a day it is sent no new code (a code already sent still signs
   in). The trade is deliberate: whoever spends those tries keeps the address's owner from
   a new code for the day, but must guess to do it; sending alone locks no one out.
-  A code is checked under the address's budget (``require_identity``, "email") and the
-  per-IP backstop, and burns after its own wrong tries (``email_code.MAX_TRIES``).
+  A code is checked under a budget of its own for the address (``require_identity``,
+  "email_code": password tries never hold up a reset) and the per-IP backstop, and burns
+  after its own wrong tries (``email_code.MAX_TRIES``).
+
+* **Email and password** (``email_password.py``): ``SIGN_UPS_PER_IP_PER_HOUR`` new accounts
+  from one IP (a /64 for IPv6): nobody proves an address at sign-up, so this bounds the
+  accounts one host can make, and a class on one school address still signs up. Sign-in is
+  counted per IP (``PASSWORD_PER_IP_LIMIT``) and per address (``require_identity``, "email")
+  a minute, right or wrong, and past ``WRONG_PASSWORDS_PER_DAY`` for one address in a day no
+  password is checked for it. As with codes, whoever spends those tries keeps the owner from
+  signing in with the password that day; a new password by code clears them.
 
 An identity is counted under an HMAC of it (the JWT secret, as quota carry-over does):
 the raw subject never becomes a Redis key or a log line.
@@ -89,6 +98,9 @@ logger = logging.getLogger(__name__)
 PER_IDENTITY_LIMIT = 10
 DEV_PER_IP_LIMIT = 30
 REVIEW_PER_IP_LIMIT = 10
+PASSWORD_PER_IP_LIMIT = 60
+SIGN_UPS_PER_IP_PER_HOUR = 50
+WRONG_PASSWORDS_PER_DAY = 100
 WINDOW_SECONDS = 60
 CODE_SENDS_PER_HOUR = 5
 # One address's wrong codes a day: one in 20,000 of guessing a code in a day.
@@ -101,6 +113,14 @@ _DAY_SECONDS = 24 * _HOUR_SECONDS
 
 class SignInLimitedError(Exception):
     """This identity signed in ``PER_IDENTITY_LIMIT`` times this minute: the API answers 429."""
+
+
+class SignInHeldError(Exception):
+    """A limit of an hour or a day is spent: 429 ``sign_in_try_later``, in ``wait`` seconds."""
+
+    def __init__(self, wait: int) -> None:
+        super().__init__()
+        self.wait = wait
 
 
 async def address_allowed(redis: Redis, request: Request, settings: Settings) -> bool:
@@ -134,9 +154,28 @@ async def review_address_allowed(redis: Redis, request: Request, settings: Setti
     )
 
 
+async def password_address_allowed(redis: Redis, request: Request, settings: Settings) -> bool:
+    """Counts a password sign-in from this address: False past ``PASSWORD_PER_IP_LIMIT``."""
+    return await allow_request_unless_down(
+        redis,
+        f"rate:auth:password:ip:{_ip_bucket(client_ip(request, settings))}",
+        limit=PASSWORD_PER_IP_LIMIT,
+        window_seconds=WINDOW_SECONDS,
+    )
+
+
+async def require_sign_up(redis: Redis, request: Request, settings: Settings) -> None:
+    """Counts a sign-up from this address; ``SignInHeldError`` past the hour's."""
+    key = f"rate:auth:signup:ip:{_ip_bucket(client_ip(request, settings))}"
+    if not await allow_request_unless_down(
+        redis, key, limit=SIGN_UPS_PER_IP_PER_HOUR, window_seconds=_HOUR_SECONDS
+    ):
+        raise SignInHeldError(await _window_left(redis, key, _HOUR_SECONDS))
+
+
 # "review": the store-review login, keyed by the email typed (``review_login.py``); "email":
 # email-code sign-in, by the address in lower case (``email_code.py``).
-LimitedIdentity = SignInProvider | Literal["review", "email"]
+LimitedIdentity = SignInProvider | Literal["review", "email", "email_code"]
 
 
 def identity_key(settings: Settings, provider: LimitedIdentity, subject: str) -> str:
@@ -240,6 +279,37 @@ async def note_wrong_code(redis: Redis, settings: Settings, address: str) -> Non
         await incr_with_ttl(redis, _wrong_key(settings, address), 1, _DAY_SECONDS)
     except Exception as exc:
         raise RedisUnavailableError() from exc
+
+
+def _wrong_password_key(settings: Settings, address: str) -> str:
+    return f"{identity_key(settings, 'email', address)}:wrong_password:day"
+
+
+async def require_password_tries(redis: Redis, settings: Settings, address: str) -> None:
+    """``SignInHeldError`` once ``address`` had its ``WRONG_PASSWORDS_PER_DAY``."""
+    key = _wrong_password_key(settings, address)
+    try:
+        wrong = int(await redis.get(key) or 0)
+    except Exception as exc:
+        raise RedisUnavailableError() from exc
+    if wrong >= WRONG_PASSWORDS_PER_DAY:
+        raise SignInHeldError(await _window_left(redis, key, _DAY_SECONDS))
+
+
+async def note_wrong_password(redis: Redis, settings: Settings, address: str) -> None:
+    """Counts one wrong password for ``address`` toward its ``WRONG_PASSWORDS_PER_DAY``."""
+    try:
+        await incr_with_ttl(redis, _wrong_password_key(settings, address), 1, _DAY_SECONDS)
+    except Exception as exc:
+        raise RedisUnavailableError() from exc
+
+
+async def clear_wrong_passwords(redis: Redis, settings: Settings, address: str) -> None:
+    """A new password starts with no wrong tries. Best effort: the count ends in a day."""
+    try:
+        await redis.delete(_wrong_password_key(settings, address))
+    except Exception:
+        logger.warning("Wrong-password count not cleared", exc_info=True)
 
 
 def _mailbox(address: str) -> str:
