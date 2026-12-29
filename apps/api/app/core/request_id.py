@@ -13,17 +13,22 @@ formatter picks up automatically.
 
 from __future__ import annotations
 
+import logging
 import re
 import time
+from collections.abc import Mapping
 from urllib.parse import parse_qs
 from uuid import uuid4
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.client_version import app_version_context, client_app_version
 from app.core.log_context import request_id_context
 from app.core.logging import log_http_request
+
+logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -41,6 +46,16 @@ def route_path(scope: Scope) -> str:
     """
     template = getattr(scope.get("route"), "path", None)
     return template if isinstance(template, str) else str(scope.get("path", ""))
+
+
+_REFUSAL_CODE = re.compile(r"[a-z0-9_]{1,64}")
+
+
+def note_refusal(scope: Scope, body: Mapping[str, object]) -> None:
+    """Keep a refusal's ``code`` for the access line: a 409 or 429 alone could be any of several."""
+    code = body.get("code")
+    if isinstance(code, str) and _REFUSAL_CODE.fullmatch(code):
+        scope.setdefault("state", {})["error_code"] = code
 
 
 def client_request_id(scope: Scope) -> str | None:
@@ -81,22 +96,34 @@ class RequestIdMiddleware:
         version_token = app_version_context.set(client_app_version(scope))
         started = time.perf_counter()
         status_code = 500
+        responding = False
 
         async def send_with_id(message: Message) -> None:
-            nonlocal status_code
+            nonlocal status_code, responding
             if message["type"] == "http.response.start":
+                responding = True
                 status_code = int(message["status"])
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_id if scope["type"] == "http" else send)
+        except Exception:
+            # Logged here, where the id is still bound: the server's own line for it, and
+            # Starlette's 500, come after the reset and carried no id.
+            logger.exception("Unhandled error on %s", route_path(scope))
+            if scope["type"] == "http" and not responding:
+                await PlainTextResponse("Internal Server Error", status_code=500)(
+                    scope, receive, send_with_id
+                )
+            raise
         finally:
             if scope["type"] == "http":
                 log_http_request(
                     method=str(scope.get("method", "")),
                     path=route_path(scope),
                     status=status_code,
+                    code=scope["state"].get("error_code"),
                     duration_ms=round((time.perf_counter() - started) * 1000, 1),
                 )
             app_version_context.reset(version_token)

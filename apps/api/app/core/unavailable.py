@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 from redis import exceptions as redis_exc
 from sqlalchemy import exc as sa_exc
 
+from app.core.request_id import note_refusal, route_path
 from app.exceptions import RedisUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -59,10 +60,11 @@ def unavailable_response(message: str = UNAVAILABLE_DETAIL) -> JSONResponse:
 
 
 async def _unavailable(request: Request, exc: Exception) -> JSONResponse:
+    note_refusal(request.scope, unavailable_detail())
     logger.warning(
         "Dependency unavailable on %s %s: %s",
         request.method,
-        request.url.path,
+        route_path(request.scope),
         type(exc).__name__,
         exc_info=exc,
     )
@@ -70,8 +72,11 @@ async def _unavailable(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def _redis_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    note_refusal(request.scope, unavailable_detail())
     # Same body as the routes' own redis_unavailable_http_exception (core/deps.py).
-    logger.warning("Redis unavailable on %s %s", request.method, request.url.path, exc_info=exc)
+    logger.warning(
+        "Redis unavailable on %s %s", request.method, route_path(request.scope), exc_info=exc
+    )
     message = exc.message if isinstance(exc, RedisUnavailableError) else UNAVAILABLE_DETAIL
     return unavailable_response(message)
 

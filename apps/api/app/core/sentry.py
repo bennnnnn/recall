@@ -10,6 +10,7 @@ and they are no-ops when the SDK is absent or not initialized.
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable, Mapping
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal
@@ -305,6 +306,8 @@ def init_sentry(settings: Settings) -> None:
     sentry_sdk.init(
         dsn=settings.sentry_dsn.strip(),
         environment=settings.environment,
+        # Which deploy an error began with: Fly names the running image, its tag the commit.
+        release=os.environ.get("FLY_IMAGE_REF", "").rpartition(":")[2] or None,
         # One request in ten is traced (``sentry_traces_sample_rate``). A span carries the
         # request like an error does, so it gets the same scrub, and no integration reads a
         # body: chat messages, tokens and search words never reach Sentry. The FastAPI and

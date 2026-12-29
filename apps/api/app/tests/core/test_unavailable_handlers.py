@@ -8,11 +8,14 @@ a bug rather than something to retry.
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from redis import exceptions as redis_exc
 from sqlalchemy import exc as sa_exc
 
+from app.core.log_context import request_id_context
 from app.exceptions import RedisUnavailableError
 from app.main import create_app
 
@@ -77,3 +80,39 @@ async def test_a_redis_unavailable_message_reaches_the_client() -> None:
     assert response.json() == {
         "detail": {"code": "unavailable", "message": "Sign-in is unavailable right now."}
     }
+
+
+async def test_an_unhandled_error_keeps_its_request_id(caplog: pytest.LogCaptureFixture) -> None:
+    """A 500 came with no id: not on the reply the phone reports, nor on the line with the
+    traceback, which was written after the id was cleared."""
+    app = create_app()
+
+    async def boom() -> None:
+        raise RuntimeError("a real bug")
+
+    app.add_api_route("/__test/boom/{word}", boom, methods=["GET"])
+    seen: list[str | None] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: seen.append(request_id_context.get())  # type: ignore[method-assign]
+    middleware_log = logging.getLogger("app.core.request_id")
+    middleware_log.addHandler(handler)
+    try:
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://t") as client:
+            response = await client.get("/__test/boom/secret", headers={"X-Request-ID": "r-1"})
+    finally:
+        middleware_log.removeHandler(handler)
+    assert response.status_code == 500 and response.text == "Internal Server Error"
+    assert response.headers["x-request-id"] == "r-1"
+    assert seen == ["r-1"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.core.request_id"]
+    assert lines == ["Unhandled error on /__test/boom/{word}"]
+
+
+async def test_the_access_line_says_which_refusal(caplog: pytest.LogCaptureFixture) -> None:
+    transport = ASGITransport(app=create_app(), raise_app_exceptions=False)
+    with caplog.at_level(logging.INFO, logger="app.http"):
+        async with AsyncClient(transport=transport, base_url="http://t") as client:
+            response = await client.get("/chats")
+    [line] = [r for r in caplog.records if r.name == "app.http"]
+    assert response.json()["detail"]["code"] == getattr(line, "error_code", None)
