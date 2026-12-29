@@ -170,11 +170,14 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
       try {
         const mic = await startMicStream({
           onSamples: (samples, rate) => onSamples(current, samples, rate),
-          onEnded: () => {
+          onEnded: (heard) => {
             if (take !== current || current.done) return;
             take = null;
             void close(current);
-            handlers.onError(new Error("microphone_stopped"));
+            // Not one sound: this way of listening is what failed, so the recorded clip takes over.
+            const error = new Error("microphone_stopped");
+            if (heard) handlers.onError(error);
+            else handlers.onFailed(error);
           },
         });
         current.mic = mic;

@@ -1,6 +1,6 @@
 import { createStreamEar, type EarlySpeech } from "@/features/speech/model/liveStreamEar";
 
-type MicHandlers = { onSamples: (samples: Int16Array, rate: number) => void; onEnded: () => void };
+type MicHandlers = { onSamples: (samples: Int16Array, rate: number) => void; onEnded: (heard: boolean) => void };
 let mic: MicHandlers;
 const mockStop = jest.fn(async () => undefined);
 const mockStart = jest.fn(async (handlers: MicHandlers) => {
@@ -102,7 +102,7 @@ it("says the microphone stopped, and hears nothing once stopped by the call", as
   quiet(1_000);
   expect(heard.onPause).not.toHaveBeenCalled();
   await live.listen("listening");
-  mic.onEnded();
+  mic.onEnded(true);
   expect(heard.onError).toHaveBeenCalledTimes(1);
 });
 
@@ -141,4 +141,12 @@ it("sends the soft words that follow a pause before the turn ends", async () => 
   expect(heard.onPause).toHaveBeenCalledTimes(2);
   expect(seconds(heard.onPause.mock.calls[1]![0])).toBeGreaterThan(0.2);
   expect(heard.onPause.mock.invocationCallOrder[1]).toBeLessThan(heard.onUtterance.mock.invocationCallOrder[0]!);
+});
+
+it("hands over to the recorded clip when the microphone never gave a sound", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  mic.onEnded(false);
+  expect(heard.onFailed).toHaveBeenCalledTimes(1);
+  expect(heard.onError).not.toHaveBeenCalled();
 });

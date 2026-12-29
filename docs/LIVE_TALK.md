@@ -131,7 +131,7 @@ frame is JSON text.
 |---|---|---|
 | `ready` | `remaining_seconds`, `limit_seconds` | The call may start |
 | `listen_answer` | `sdp` | OpenAI's answer: the call's transcriber is open |
-| `listen_failed` | | No transcriber: the phone records each turn |
+| `listen_failed` | | No transcriber: the phone sends each turn's sound itself |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
 | `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `text` | One spoken sentence, in `seq` order |

@@ -523,7 +523,7 @@ async def _authenticate(
             "remaining_seconds": left,
             "limit_seconds": cycle.allowance_seconds,
             # Whether the call streams to a transcriber (``listen_offer``); off, the phone
-            # records each utterance as a clip and opens no WebRTC mic at all.
+            # sends each utterance's sound here (``live_early.py``) and opens no WebRTC mic at all.
             "live_listen": listen_available(settings),
         }
     )
