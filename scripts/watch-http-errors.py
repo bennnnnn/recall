@@ -196,6 +196,8 @@ def looks_like_traceback(line: str) -> bool:
         return True
     if stripped.startswith("ERROR:") or stripped.startswith("ERROR "):
         return True
+    if " ERROR [" in line[:40]:  # our own format: "2026-08-23 23:30:15,054 ERROR [uvicorn.error] …"
+        return True
     if "Error:" in stripped or "Exception:" in stripped:
         return True
     if stripped.startswith("sqlalchemy.") or stripped.startswith("asyncpg."):
@@ -321,6 +323,10 @@ def self_test() -> int:
     )
     hit_json = parse_json(payload)
     assert hit_json is not None and hit_json.status == 429
+    coded = parse_app_http(f"{app_http} code=unavailable")
+    assert coded is not None and (coded.status, coded.duration) == (500, "12.3ms")
+    crash = "2026-08-23 23:30:15,054 ERROR [uvicorn.error] [request_id=r] Exception in ASGI application"
+    assert looks_like_traceback(crash) and not looks_like_traceback(app_http)
     print("self-test ok")
     return 0
 
