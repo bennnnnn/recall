@@ -1,3 +1,4 @@
+import { isUprightMathWord } from "@/lib/math/glyphs";
 import { findDraftNodes, type DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { draftShowsMathPreview } from "@/lib/math/keyboard/draftText";
 import { mathDelimiters } from "@/lib/math/keyboard/formulaMarks";
@@ -8,16 +9,31 @@ type Rows = Extract<DraftNode, { kind: "cases" }>;
 
 const caretAt = (text: string, at: number): Edit => ({ text, selection: { start: at, end: at } });
 
-/** The stack of equations the caret is in, or the draft's last. */
-function rowsAt(text: string, caret: number): Rows | undefined {
-  const stacks = findDraftNodes(text).filter((node): node is Rows => node.kind === "cases");
+/** The stack of equations the caret is in, or the last of its own formula. */
+function rowsAt(text: string, caret: number, { from, to }: { from: number; to: number }): Rows | undefined {
+  const stacks = findDraftNodes(text).filter((node): node is Rows => node.kind === "cases" && node.start >= from && node.end <= to);
   return stacks.find((node) => caret >= node.start && caret <= node.end) ?? stacks.at(-1);
 }
 
-/** The formula the caret is in, without its `$`; a draft of maths typed with none is one whole. */
+/** A typed word standing alone; two letters beside an operation are a product (`xy = 5`). */
+const TYPED_WORD = /(?<=^|\s)(?:[A-Za-z]{3,}|(?<![=+\-*/^<>]\s*)[A-Za-z]{2}(?!\s*[=+\-*/^<>]))[,.:;?!]*(?=\s|$)/g;
+
+/** The maths the caret is in, in a draft typed with no `$`: between the words around it ("Solve x+y=5"). */
+function typedMathAt(text: string, caret: number): { from: number; to: number } | null {
+  let from = 0;
+  for (const word of text.matchAll(TYPED_WORD)) {
+    if (isUprightMathWord(word[0])) continue;
+    if (caret <= word.index) return { from, to: word.index };
+    from = word.index + word[0].length;
+    if (caret < from) return null;
+  }
+  return { from, to: text.length };
+}
+
+/** The formula the caret is in, without its `$`. */
 function formulaAt(text: string, caret: number): { from: number; to: number } | null {
   const marks = mathDelimiters(text);
-  if (marks.length === 0) return !text.includes("$") && draftShowsMathPreview(text) ? { from: 0, to: text.length } : null;
+  if (marks.length === 0) return !text.includes("$") && draftShowsMathPreview(text) ? typedMathAt(text, caret) : null;
   for (let i = 0; i + 1 < marks.length; i += 2) {
     if (caret >= marks[i]!.end && caret <= marks[i + 1]!.start) return { from: marks[i]!.end, to: marks[i + 1]!.start };
   }
@@ -30,7 +46,9 @@ function formulaAt(text: string, caret: number): { from: number; to: number } | 
  * line is empty already or the draft holds no maths: nothing moves.
  */
 export function spliceMathNewLine(text: string, caret: number): Edit | null {
-  const stack = rowsAt(text, caret);
+  const formula = formulaAt(text, caret);
+  if (!formula) return null;
+  const stack = rowsAt(text, caret, formula);
   if (stack) {
     const at = Math.max(0, stack.rows.findLastIndex((row) => caret > row.open));
     const [row, next] = [stack.rows[at]!, stack.rows[at + 1]];
@@ -38,13 +56,14 @@ export function spliceMathNewLine(text: string, caret: number): Edit | null {
     if (!text.slice(row.open + 1, row.close).trim()) return null;
     return caretAt(`${text.slice(0, row.close + 1)}\\\\{}${text.slice(row.close + 1)}`, row.close + 4);
   }
-  const formula = formulaAt(text, caret);
-  const line = formula && text.slice(formula.from, formula.to).trim();
+  const whole = text.slice(formula.from, formula.to);
+  const line = whole.trim();
   if (!line) return null;
+  const from = formula.from + whole.indexOf(line);
   const first = `\\begin{cases}{${line}}\\\\{`;
   const [open, close] = text.includes("$") || text.includes("\\(") ? ["", ""] : ["$", "$"];
-  const head = text.slice(0, formula.from) + open + first;
-  const stacked = `${head}}\\end{cases}${close}${text.slice(formula.to)}`;
+  const head = text.slice(0, from) + open + first;
+  const stacked = `${head}}\\end{cases}${close}${text.slice(from + line.length)}`;
   // Half a command typed on the phone's keyboard (`x^{2`) would close no box.
-  return rowsAt(stacked, head.length) ? caretAt(stacked, head.length) : null;
+  return rowsAt(stacked, head.length, { from: 0, to: stacked.length }) ? caretAt(stacked, head.length) : null;
 }

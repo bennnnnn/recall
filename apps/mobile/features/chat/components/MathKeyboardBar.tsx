@@ -61,9 +61,8 @@ function keyHold(spec: MathKeyboardSymbol, { page, row, col }: Place, handlers: 
   };
 }
 
-/** On a page with the digits, every key but them and the letters; Symbols and Greek are all symbols to type. */
-const isFunctionKey = (page: SymbolPage, spec: MathKeyboardSymbol) =>
-  page !== "symbols" && page !== "greek" && spec.group !== "pad";
+/** Grey with ↵, the arrows and ⌫; every other key is white (the owner, 2026-12-29). */
+const OPERATIONS = new Set(["div", "times", "minus", "plus"]);
 
 function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnter, onCaret }: {
   cell: PadCell;
@@ -85,7 +84,7 @@ function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnt
           onInsert(cell.spec);
         }}
         hold={keyHold(cell.spec, place, handlers, onInsert)}
-        tinted={isFunctionKey(place.page, cell.spec)}
+        tinted={OPERATIONS.has(cell.spec.id)}
         height={keyHeight}
       />
     );

@@ -61,6 +61,15 @@ describe("equations stacked in rows", () => {
     [rows("x+y=5▮", ""), rows("x+y=5", "▮")],
     ["Solve $x=2▮$ now", `Solve ${rows("x=2", "▮")} now`],
     ["x+y=5▮", rows("x+y=5", "▮")],
+    // Words typed before the pad was opened stay words.
+    ["Solve x+y=5▮", `Solve ${rows("x+y=5", "▮")}`],
+    ["x=1 and y=2▮", `x=1 and ${rows("y=2", "▮")}`],
+    ["x=1▮ and y=2", `${rows("x=1", "▮")} and y=2`],
+    ["xy = 5▮", rows("xy = 5", "▮")],
+    ["sin x = 1▮", rows("sin x = 1", "▮")],
+    // Beside another formula's stack, the caret's own gets the line.
+    [`$x=1▮$ and ${rows("y=2", "z=3")}`, `${rows("x=1", "▮")} and ${rows("y=2", "z=3")}`],
+    [`$${rows("x=1", "y=2").slice(1, -1)}+z▮$`, `$${rows("x=1", "y=2", "▮").slice(1, -1)}+z$`],
   ])("starts a new line under the caret's: %s", (before, after) => {
     const { text, caret } = at(before);
     const next = spliceMathNewLine(text, caret)!;

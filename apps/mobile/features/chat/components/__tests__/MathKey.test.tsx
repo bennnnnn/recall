@@ -73,14 +73,14 @@ describe("math key labels", () => {
     });
   });
 
-  it("sets a key that is no digit apart on the light theme", async () => {
+  it("sets an operation apart on the light theme", async () => {
     const { getByTestId } = await render(
       <>
         <MathKey label="7" testID="digit" accessibilityLabel="7" onPress={() => undefined} height={44} />
-        <MathKey label="sin" testID="function" accessibilityLabel="Sine" onPress={() => undefined} height={44} tinted />
+        <MathKey label="+" testID="operation" accessibilityLabel="Plus" onPress={() => undefined} height={44} tinted />
       </>,
     );
     expect(getByTestId("digit")).toHaveStyle({ backgroundColor: lightTheme.surface });
-    expect(getByTestId("function")).toHaveStyle({ backgroundColor: lightTheme.border });
+    expect(getByTestId("operation")).toHaveStyle({ backgroundColor: lightTheme.border });
   });
 });

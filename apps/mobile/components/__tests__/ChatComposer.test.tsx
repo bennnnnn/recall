@@ -812,7 +812,7 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-picker-close")).toHaveStyle({ minWidth: 44, minHeight: 44 });
     expect(getByTestId("math-converter-cat-length")).toHaveStyle({ minHeight: 44 });
   });
-  it("draws digits white and the other keys grey on the light theme, all in the same ink", async () => {
+  it("draws the operations and the editing keys grey on the light theme and the rest white, delete in red", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     const flat = (style: unknown) =>
@@ -821,14 +821,18 @@ describe("ChatComposer math keyboard", () => {
     const white = [lightTheme.surface, darkTheme.surface];
     const back = getByTestId("math-key-backspace");
     const grey = [lightTheme.border, darkTheme.surface];
-    expect(white).toContain(flat(getByTestId("math-key-digit-7").props.style).backgroundColor);
-    for (const id of ["math-key-frac", "math-key-plus", "math-key-backspace"]) {
+    // Delete is red (the owner, 2026-12-29).
+    const red = [lightTheme.danger, darkTheme.danger];
+    for (const id of ["digit-7", "frac", "eq", "lt", "pi"]) {
+      expect(white).toContain(flat(getByTestId(`math-key-${id}`).props.style).backgroundColor);
+    }
+    for (const id of ["math-key-plus", "math-key-div", "math-key-enter", "math-key-left", "math-key-backspace"]) {
       expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
     }
-    expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
+    expect(red).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(white).toContain(flat(getByTestId("math-converter-5").props.style).backgroundColor);
-    for (const id of ["math-converter-AC", "math-converter-±"]) {
+    for (const id of ["math-converter-AC", "math-converter-back"]) {
       expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
     }
     // Send is no key of the calculation: it wears the accent, as the composer's Send does.
@@ -840,7 +844,7 @@ describe("ChatComposer math keyboard", () => {
     expect(ink).toContain(flat(clear.props.style).color);
     const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
     expect(backIcon.props.name).toBe("backspace");
-    expect(ink).toContain(backIcon.props.color);
+    expect(red).toContain(backIcon.props.color);
   });
   it("draws the first key where the caret of the empty page stood", async () => {
     const { getByTestId, queryByTestId } = await render(

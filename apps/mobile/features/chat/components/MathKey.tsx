@@ -195,7 +195,7 @@ type Props = {
   span?: number;
   /** The key that sends to the chat: the accent, as the composer's Send. */
   accent?: boolean;
-  /** Not a digit or a letter: on the light theme a darker grey, so the numbers stand out (the owner, 2026-12-29). */
+  /** An operation or a key that edits: on the light theme a darker grey. */
   tinted?: boolean;
   /** Greyed as the composer's held Send. */
   disabled?: boolean;
@@ -231,7 +231,7 @@ export const MathKey = memo(function MathKey({
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = disabled ? theme.textTertiary : accent ? theme.onPrimary : theme.text;
+  const ink = disabled ? theme.textTertiary : icon === "backspace" ? theme.danger : accent ? theme.onPrimary : theme.text;
   return (
     <Pressable
       onPress={onPress}
