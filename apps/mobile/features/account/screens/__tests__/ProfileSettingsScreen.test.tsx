@@ -39,7 +39,6 @@ jest.mock("@/features/account/model/profilePhoto", () => ({
 }));
 jest.mock("@/features/attachments/model/attachments", () => ({
   uploadChatAttachment: (...args: unknown[]) => mockUploadPhoto(...args),
-  PhotoLibraryPermissionError: class extends Error {},
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
 }));

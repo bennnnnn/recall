@@ -4,15 +4,14 @@
  * Local reminders run only with notification permission, and a background refresh never
  * asks for it (todoReminders.permitted). It is asked once at sign-up (useSignUpNotificationAsk.ts).
  * Saving a reminder with a time is an explicit action, so where that ask is still open the
- * phone's own Allow prompt shows (`requestNotificationPermission`), nothing before it. A no on
- * that prompt is an answer and is left alone: no ask the user did not make (a reminder's save,
- * a trial reminder) shows the prompt again until the next launch (`requestNotificationPermission`
- * keeps it); a switch the user turns on in Settings → Notifications still may. A phone that refused
- * before shows no prompt: only then is the user told, once per app launch, with Settings.
+ * phone's own Allow prompt shows (`requestNotificationPermission`), nothing before it. After a no,
+ * no ask the user did not make (a reminder's save, a trial reminder) shows the prompt again until
+ * the next launch; the user is told once per launch, in red, that notifications are off, with a
+ * way to allow them (`lib/permissionOff.ts`).
  */
 
-/** `declined`: the user said no just now. `off`: refused before, so only Settings can turn it on. */
-type ReminderAlerts = "on" | "declined" | "off";
+/** `askable`: refused, and the phone would show its prompt again. `off`: only Settings can turn it on. */
+type ReminderAlerts = "on" | "askable" | "off";
 
 let toldAlertsOff = false;
 
@@ -22,10 +21,16 @@ export async function allowReminderAlerts(): Promise<ReminderAlerts> {
     const push = await import("@/features/notifications/model/pushNotifications");
     const answer = await push.requestNotificationPermission();
     if (answer === "granted") return "on";
-    return answer === "declined" ? "declined" : "off";
+    return answer === "declined" ? "askable" : "off";
   } catch {
     return "off";
   }
+}
+
+/** The phone's prompt again, asked for by the user (Allow on the red message). */
+export async function askAlertsAgain(): Promise<void> {
+  const push = await import("@/features/notifications/model/pushNotifications");
+  await push.requestNotificationPermission({ userAsked: true });
 }
 
 /** True the first time alerts are off since launch, so the user is told only once. */

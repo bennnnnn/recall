@@ -22,7 +22,7 @@ import {
   startVoiceRecording,
   VOICE_MAX_RECORDING_MS,
 } from "@/lib/speech/voiceAudio";
-import { offerSettings } from "@/ui/overlay/dialogs";
+import { showPermissionOff } from "@/lib/permissionOff";
 
 export type { TakeLanding };
 
@@ -76,6 +76,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
   const startingRef = useRef(false);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishRecordingRef = useRef<() => Promise<string | null>>(async () => null);
+  const startRecordingRef = useRef<() => Promise<boolean>>(async () => false);
   const transcribeAbortRef = useRef<AbortController | null>(null);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -147,8 +148,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       const permission = await requestVoicePermission(mod);
       if (gen !== captureGenRef.current) return false;
       if (!permission.granted) {
-        // A no on the phone's prompt just now is an answer; only an earlier one needs Settings.
-        if (!permission.askedNow) void offerSettings("microphone");
+        showPermissionOff(feedback, "microphone", permission.canAskAgain ? () => void startRecordingRef.current() : null);
         return false;
       }
       const next = await startVoiceRecording();
@@ -212,7 +212,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     }
   }, [token, live, stopRecording, onTranscript, onPlanRequired, feedback, t, tap]);
 
-  useLayoutEffect(() => { finishRecordingRef.current = finishRecording; }); // the time limit calls it
+  useLayoutEffect(() => { finishRecordingRef.current = finishRecording; startRecordingRef.current = startRecording; }); // for the time limit; for Allow
   useFinishOnBackground(recording, finishRecordingRef);
 
   const cancelVoiceInput = useCallback(() => {

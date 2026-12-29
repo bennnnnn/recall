@@ -149,15 +149,14 @@ describe("requestDeviceGeo", () => {
     expect(mocked.getCurrentPositionAsync).not.toHaveBeenCalled();
   });
 
-  // A "Don't Allow" on the sheet just shown is the user's answer (owner, 2026-12-19), even when
-  // iOS will not show the sheet again: only a refusal from before this ask is `blocked`.
+  // "denied": the phone would ask again, so Allow can. "blocked": only Settings can (iOS after one no).
   it.each([
-    [{ status: "denied", canAskAgain: true }],
-    [{ status: "denied", canAskAgain: false }],
-  ])("reports a no on the sheet just shown as denied (%j)", async (answer) => {
+    [{ status: "denied", canAskAgain: true }, "denied"],
+    [{ status: "denied", canAskAgain: false }, "blocked"],
+  ])("reports a no on the sheet just shown by whether the phone would ask again (%j)", async (answer, status) => {
     mocked.getForegroundPermissionsAsync.mockResolvedValue({ status: "undetermined", canAskAgain: true });
     mocked.requestForegroundPermissionsAsync.mockResolvedValue(answer);
-    await expect(requestDeviceGeo({ quick: true })).resolves.toEqual({ status: "denied" });
+    await expect(requestDeviceGeo({ quick: true })).resolves.toEqual({ status });
     expect(mocked.getLastKnownPositionAsync).not.toHaveBeenCalled();
   });
 

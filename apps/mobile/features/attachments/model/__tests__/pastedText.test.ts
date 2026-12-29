@@ -19,7 +19,6 @@ const mockDirectories: string[] = [];
 jest.mock("@/lib/api", () => ({ api: {} }));
 jest.mock("@/features/attachments/api", () => ({ uploadAttachmentBytes: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0, requireTokenSession: jest.fn(), SessionChangedError: Error }));
-jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn() }));
 jest.mock("expo-document-picker", () => ({}));
 jest.mock("expo-image-picker", () => ({}));
 jest.mock("expo-image-manipulator", () => ({ SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" } }));

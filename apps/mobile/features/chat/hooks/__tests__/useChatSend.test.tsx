@@ -82,9 +82,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   discardDraftAttachment: (...args: unknown[]) => mockDiscardDraftAttachment(...args),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    needsSettings = false;
-  },
 }));
 const mockDiscardDraftAttachment = jest.fn();
 const mockImageIntent = jest.fn();

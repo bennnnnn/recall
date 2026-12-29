@@ -27,7 +27,7 @@ const mockStatus = jest.fn();
 const mockStart = jest.fn();
 const mockPermission = jest.fn();
 const mockReport = jest.fn();
-const mockOfferSettings = jest.fn();
+const mockPermissionOff = jest.fn();
 const mockCue = jest.fn(async (_kind: string) => undefined);
 
 jest.mock("@/lib/api", () => ({ api: { liveTalkStatus: (...args: unknown[]) => mockStatus(...args) } }));
@@ -47,7 +47,7 @@ jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (_feedback: unknown, message: string) => mockReport(message),
 }));
 jest.mock("@/lib/network/connectionLine", () => ({ sayUnlessOffline: (_error: unknown, say: () => void) => say() }));
-jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: (kind: string) => mockOfferSettings(kind) }));
+jest.mock("@/lib/permissionOff", () => ({ showPermissionOff: (...args: unknown[]) => mockPermissionOff(...args) }));
 jest.mock("@/ui/overlay/useAndroidBack", () => ({ useAndroidBack: jest.fn() }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => "Europe/London" }));
 
@@ -332,19 +332,19 @@ describe("useLiveTalk", () => {
     expect(mockReport).toHaveBeenCalledWith("chat.live_talk_limit_body");
   });
 
-  it("says nothing after a no on the microphone prompt just shown", async () => {
-    mockPermission.mockResolvedValue({ granted: false, askedNow: true });
+  it("says the microphone is off, with the phone's prompt again where it still may", async () => {
+    mockPermission.mockResolvedValue({ granted: false, canAskAgain: true });
     await openCall();
-    expect(mockOfferSettings).not.toHaveBeenCalled();
+    expect(mockPermissionOff).toHaveBeenCalledWith(null, "microphone", expect.any(Function));
     expect(mockReport).not.toHaveBeenCalled();
     expect(mockStart).not.toHaveBeenCalled();
     expect(live.visible).toBe(false);
   });
 
   it("asks for the microphone first and offers Settings when it was refused before", async () => {
-    mockPermission.mockResolvedValue({ granted: false, askedNow: false });
+    mockPermission.mockResolvedValue({ granted: false, canAskAgain: false });
     await openCall();
-    expect(mockOfferSettings).toHaveBeenCalledWith("microphone");
+    expect(mockPermissionOff).toHaveBeenCalledWith(null, "microphone", null);
     expect(mockStatus).not.toHaveBeenCalled();
     expect(mockStart).not.toHaveBeenCalled();
     expect(live.visible).toBe(false);

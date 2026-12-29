@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import {
   NativePickerBusyError,
   NativePickerTimeoutError,
-  PhotoLibraryPermissionError,
   uploadChatAttachment,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
@@ -16,7 +15,6 @@ import { getSessionGeneration } from "@/lib/auth/session";
 import { planOf } from "@/lib/plan";
 import { sanitizeDisplayName } from "@/lib/profile";
 import { discardProfilePhoto, pickProfilePhoto } from "@/features/account/model/profilePhoto";
-import { offerSettings } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
 
 type Owner = { session: number; userId: string | undefined; signedIn: boolean };
@@ -116,13 +114,9 @@ export function useProfileEditor() {
       }
     } catch (error) {
       if (!isCurrent(revision)) return;
-      if (error instanceof PhotoLibraryPermissionError) {
-        if (error.needsSettings) void offerSettings("photos"); // never after a fresh no
-      } else {
-        const key = error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError
-          ? "chat.picker_busy" : "settings.photo_update_failed";
-        publish({ ...editor.current, error: t(key) });
-      }
+      const key = error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError
+        ? "chat.picker_busy" : "settings.photo_update_failed";
+      publish({ ...editor.current, error: t(key) });
     } finally {
       if (isCurrent(revision)) publish({ ...editor.current, picking: false });
     }

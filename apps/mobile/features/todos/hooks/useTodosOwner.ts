@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import type { Todo } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { allowReminderAlerts, shouldTellAlertsOff } from "@/features/todos/model/reminderAlerts";
+import { allowReminderAlerts, askAlertsAgain, shouldTellAlertsOff } from "@/features/todos/model/reminderAlerts";
 import { getTodoMutationState } from "@/features/todos/model/todoMutationState";
-import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
+import { showPermissionOff } from "@/lib/permissionOff";
+import { reportFailure } from "@/lib/sentry";
+import { alertDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
 
 export type TodosActionsParams = {
@@ -73,13 +75,15 @@ export function useTodosOwner({ token, userId, todos, getTodos,
     else feedback.info(message, { icon });
   }, [canAct, feedback]);
 
-  // A to-do with a time asks for alerts before it saves, so its reminder sync may schedule; one the
-  // phone refused before is told once per session, with a way to Settings (a no on the phone's own
-  // prompt just now is an answer, and says nothing).
+  // A to-do with a time asks for alerts before it saves, so its reminder sync may schedule; with
+  // them off, that is said once per launch, with a way to allow them.
   const askForAlerts = useCallback(async (dueIso: string | null) => {
-    if (!dueIso || (await allowReminderAlerts()) !== "off" || !shouldTellAlertsOff()) return;
-    void offerSettings("notifications");
-  }, []);
+    if (!dueIso) return;
+    const alerts = await allowReminderAlerts();
+    if (alerts === "on" || !shouldTellAlertsOff()) return;
+    const again = () => void askAlertsAgain().catch((error: unknown) => reportFailure("notification_ask", error));
+    showPermissionOff(feedback, "notifications", alerts === "askable" ? again : null);
+  }, [feedback]);
   const latestTodo = useCallback((id: string) => (getTodos?.() ?? todosRef.current).find((item) => item.id === id), [getTodos, todosRef]);
   const applyTodos = useCallback((update: (rows: Todo[]) => Todo[]) => {
     if (isSameOwner()) setTodos(update);

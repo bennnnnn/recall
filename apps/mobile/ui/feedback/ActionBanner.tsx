@@ -17,7 +17,7 @@ import { Layer } from "@/lib/theme/layer";
 import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import { Radius } from "@/lib/theme/radius";
 import { shadowElevated } from "@/lib/theme/shadow";
-import { Theme, useTheme } from "@/lib/theme/colors";
+import { darkTheme, lightTheme, Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Space } from "@/lib/theme/space";
 import { IconSize } from "../icons/sizes";
@@ -140,7 +140,7 @@ function ToastBody({ message, icon, tone, action, styles: s, onDismiss }: ToastB
   const theme = useTheme();
   const iconColor =
     tone === "error"
-      ? theme.danger
+      ? s.errorText.color
       : tone === "warning"
         ? theme.warning
         : tone === "info"
@@ -157,7 +157,7 @@ function ToastBody({ message, icon, tone, action, styles: s, onDismiss }: ToastB
     >
       <Icon name={icon} size={IconSize.sm} color={iconColor} />
       {/* Never cut: at the largest text sizes a toast takes the lines it needs. */}
-      <Text style={s.text}>{message}</Text>
+      <Text style={[s.text, tone === "error" && s.errorText]}>{message}</Text>
     </Pressable>
   );
   if (!action) return renderMessage(s.toast);
@@ -224,6 +224,8 @@ function makeStyles(theme: Theme, appearance: ActionBannerAppearance) {
       color: toastText,
       textAlign: "center",
     },
+    // An error is said in red (owner, 2026-12-29): the shade that reads on the toast's own fill.
+    errorText: { color: media ? lightTheme.danger : darkTheme.danger },
     message: {
       flexDirection: "row",
       alignItems: "center",

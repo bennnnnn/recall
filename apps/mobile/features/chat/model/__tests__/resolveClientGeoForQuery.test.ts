@@ -1,5 +1,5 @@
 import { waitFor } from "@testing-library/react-native";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 
 import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
 import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
@@ -102,33 +102,11 @@ describe("resolveClientGeoForQuery", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("offers Open Settings only when permission is blocked", async () => {
+  it("says the phone will not ask again when permission is blocked, and still sends the turn", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
-
-    const result = await resolveClientGeoForQuery(
-      "tok",
-      "Where am I right now",
-      t,
-      persistLocation,
-      "never_chosen",
-    );
-
-    // Refused before: Settings offered, and the turn still goes, as after a fresh no.
-    expect(result).toEqual({ ok: true, clientGeo: null });
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "permissions.location_title",
-      "permissions.location_body",
-      expect.arrayContaining([
-        expect.objectContaining({ text: "common.not_now" }),
-        expect.objectContaining({ text: "common.open_settings" }),
-      ]),
-    );
-    const openSettingsAction = (Alert.alert as jest.Mock).mock.calls[0][2].find(
-      (a: { text: string }) => a.text === "common.open_settings",
-    );
-    openSettingsAction.onPress();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(Linking.openSettings).toHaveBeenCalled();
+    await expect(resolveClientGeoForQuery("tok", "Where am I right now", t, persistLocation, "never_chosen"))
+      .resolves.toEqual({ ok: true, clientGeo: null, locationOff: { canAsk: false } });
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
   it("sends the turn without a place, and says nothing, when the user says no on the system sheet", async () => {
@@ -142,7 +120,7 @@ describe("resolveClientGeoForQuery", () => {
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: true, clientGeo: null });
+    expect(result).toEqual({ ok: true, clientGeo: null, locationOff: { canAsk: true } });
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(persistLocation).not.toHaveBeenCalled();
   });
@@ -375,7 +353,7 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
       const result = await resolveClientGeoForQuery(token, "What's the weather tomorrow?", t, persistLocation, "on");
       expect(requestDeviceGeo).toHaveBeenCalled();
-      expect(result).toEqual({ ok: true, clientGeo: null });
+      expect(result).toEqual({ ok: true, clientGeo: null, locationOff: { canAsk: false } });
     });
 
     it.each([
@@ -406,7 +384,7 @@ describe("resolveClientGeoForQuery", () => {
         // The turn waits for the place to be cleared.
         expect(settled).toBe(false);
         saved();
-        expect(await turn).toEqual({ ok: true, clientGeo: null });
+        expect(await turn).toEqual({ ok: true, clientGeo: null, locationOff: { canAsk: status === "denied" } });
       },
     );
 

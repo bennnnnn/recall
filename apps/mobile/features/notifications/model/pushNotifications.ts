@@ -48,9 +48,9 @@ async function notificationPermissionState(): Promise<"granted" | "denied" | "as
 }
 
 /**
- * What asking came to: allowed; `declined`, the user said no on the phone's own prompt just now
- * (an answer, never followed by a Settings dialog); or `blocked`, refused before, so the phone
- * shows no prompt and only Settings can turn it on.
+ * What asking came to: allowed; `declined`, the user said no and the phone would show its prompt
+ * again (Android's first no); or `blocked`, refused and the phone shows no more prompts (iOS after
+ * one no), so only Settings can turn it on.
  */
 type NotificationAsk = "granted" | "declined" | "blocked";
 let nativeRequest: Promise<NotificationAsk> | null = null;
@@ -70,7 +70,8 @@ export async function requestNotificationPermission(
   { userAsked = false }: { userAsked?: boolean } = {},
 ): Promise<NotificationAsk> {
   if (!userAsked && declinedThisLaunch) {
-    if ((await notificationPermissionState()) !== "granted") return "declined";
+    const state = await notificationPermissionState();
+    if (state !== "granted") return state === "denied" ? "blocked" : "declined";
     // Turned on in Settings since the no: the no is spent, and a later off is a block.
     declinedThisLaunch = false;
   }
@@ -88,12 +89,13 @@ async function requestOnce(): Promise<NotificationAsk> {
     return "granted";
   }
   if (state === "denied") return "blocked";
-  const { status } = await Notifications.requestPermissionsAsync();
+  const { status, canAskAgain } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {
     status: status === "granted" ? "granted" : "denied",
   });
   declinedThisLaunch = status !== "granted";
-  return status === "granted" ? "granted" : "declined";
+  if (status === "granted") return "granted";
+  return canAskAgain === false ? "blocked" : "declined";
 }
 
 /** Whether an ask the user did not make may still show the phone's prompt this launch: false

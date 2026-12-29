@@ -1,5 +1,6 @@
 import {
   allowReminderAlerts,
+  askAlertsAgain,
   resetAlertsOffNoticeForTest,
   shouldTellAlertsOff,
 } from "@/features/todos/model/reminderAlerts";
@@ -16,15 +17,20 @@ beforeEach(() => {
 
 it.each([
   ["granted", "on"],
-  // A no on the phone's prompt just now: the user's answer, which no Settings dialog follows.
-  ["declined", "declined"],
-  // Refused before: the phone asks no more, and only Settings can turn alerts on.
+  // Refused, and the phone would show its prompt again.
+  ["declined", "askable"],
+  // Refused: the phone asks no more, and only Settings can turn alerts on.
   ["blocked", "off"],
 ] as const)("the phone's answer %s means alerts are %s", async (answer, alerts) => {
   jest.mocked(requestNotificationPermission).mockResolvedValue(answer);
   await expect(allowReminderAlerts()).resolves.toBe(alerts);
 });
 
+
+it("asks the phone again when the user taps Allow", async () => {
+  await askAlertsAgain();
+  expect(requestNotificationPermission).toHaveBeenCalledWith({ userAsked: true });
+});
 
 it("a failed ask counts as off, never as an error", async () => {
   jest.mocked(requestNotificationPermission).mockRejectedValue(new Error("native"));

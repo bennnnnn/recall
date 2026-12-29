@@ -43,7 +43,7 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: (
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ profileValidated: true }) }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
-jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => false) }));
+jest.mock("@/lib/permissionOff", () => ({ showPermissionOff: jest.fn() }));
 jest.mock("@/lib/speech/voiceAudio", () => ({
   VOICE_MAX_RECORDING_MS: 45_000,
   isVoiceInputAvailable: () => true,

@@ -15,6 +15,7 @@ const mockSwitches: Record<string, { onValueChange: (value: boolean) => Promise<
 const mockLinks: Record<string, { onPress: () => void; value: string }> = {};
 let mockPicker: { title: string; onSelect: (key: string) => void };
 let mockTimePicker: { visible: boolean; onConfirm: (time: { hour: number; minute: number }) => void };
+jest.mock("i18next", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 let mockUser: {
   id: string;
@@ -194,7 +195,7 @@ it.each([false, true])("shows a delayed permission denial only in its current vi
   await act(async () => { pending = mockSwitches["settings.push_reminders"].onValueChange(true); });
   if (unmounted) await ui.unmount();
   await act(async () => { permission.resolve("blocked"); await pending; });
-  expect(Alert.alert).toHaveBeenCalledTimes(unmounted ? 0 : 1);
+  expect(mockFeedback.error).toHaveBeenCalledTimes(unmounted ? 0 : 1);
   expect(registerRemotePushToken).not.toHaveBeenCalled();
   expect(mockUpdate.mock.calls).toEqual([[ONLY_REMINDERS]]);
 });
@@ -213,25 +214,29 @@ it("saves the one kind chosen and offers Settings when the phone blocks notifica
   jest.mocked(requestNotificationPermission).mockResolvedValueOnce("blocked");
   await render(<NotificationsSettingsScreen />);
   await act(async () => { await mockSwitches["settings.push_reminders"].onValueChange(true); });
-  expect(Alert.alert).toHaveBeenCalledWith(
-    "permissions.notifications_title", "permissions.notifications_body",
-    expect.arrayContaining([expect.objectContaining({ text: "common.open_settings" })]),
+  expect(mockFeedback.error).toHaveBeenCalledWith(
+    "permissions.notifications_off", { action: { label: "common.open_settings", onPress: expect.any(Function) } },
   );
   expect(mockUpdate.mock.calls).toEqual([[ONLY_REMINDERS]]);
   expect(registerRemotePushToken).not.toHaveBeenCalled();
   expect(shown()).toEqual([false, false, false]);
 });
 
-it("turns the switch off quietly when the user declines the system prompt", async () => {
+it("turns the switch off and says notifications are off when the user declines the system prompt", async () => {
   jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
   jest.mocked(requestNotificationPermission).mockResolvedValueOnce("declined");
   await render(<NotificationsSettingsScreen />);
   await act(async () => { await Promise.resolve(); });
   await act(async () => { await mockSwitches["settings.push_reminders"].onValueChange(true); });
-  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(mockFeedback.error).toHaveBeenCalledWith(
+    "permissions.notifications_off", { action: { label: "permissions.allow", onPress: expect.any(Function) } },
+  );
   expect(registerRemotePushToken).not.toHaveBeenCalled();
   expect(mockUpdate.mock.calls).toEqual([[ONLY_REMINDERS]]);
   expect(mockSwitches["settings.push_reminders"].value).toBe(false);
+  // Allow asks the phone again, for the same switch.
+  await act(async () => { mockFeedback.error.mock.calls[0][1].action.onPress(); });
+  expect(requestNotificationPermission).toHaveBeenCalledTimes(2);
 });
 
 it("optimistically turns push on while registration is pending", async () => {

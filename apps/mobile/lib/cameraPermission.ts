@@ -2,6 +2,7 @@
 export type CameraPermissionSnapshot = {
   granted: boolean;
   canAskAgain?: boolean;
+  status?: string;
 };
 
 /** OS will not show the permission sheet again — only Settings can re-enable. */

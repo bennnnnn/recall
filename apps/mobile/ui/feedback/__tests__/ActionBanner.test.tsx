@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform } from "react-native";
 
 import { ActionBanner } from "../ActionBanner";
+import { darkTheme, lightTheme } from "@/lib/theme/colors";
 import { Layer } from "@/lib/theme/layer";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -111,6 +112,14 @@ describe("ActionBanner", () => {
     });
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it.each([["default", darkTheme.danger], ["media", lightTheme.danger]] as const)(
+    "says an error in the red that reads on the %s toast",
+    async (appearance, color) => {
+      const view = await render(<ActionBanner message="Microphone is off" tone="error" appearance={appearance} onDismiss={jest.fn()} />);
+      expect(view.getByText("Microphone is off")).toHaveStyle({ color });
+    },
+  );
 
   it("uses an assertive live region for errors", async () => {
     const { getByLabelText } = await render(

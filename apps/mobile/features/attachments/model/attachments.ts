@@ -23,7 +23,6 @@ import {
 import { PASTED_TEXT_DIRECTORY } from "@/lib/accountFiles";
 import { charCount } from "@/lib/charCount";
 import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
-import { cameraPermissionNeedsSettings } from "@/lib/cameraPermission";
 import { sleep } from "@/lib/scheduleTimeout";
 
 export type AttachmentKind = "image" | "file";
@@ -60,15 +59,6 @@ export class NativePickerTimeoutError extends Error {
   constructor() {
     super("NATIVE_PICKER_TIMEOUT");
     this.name = "NativePickerTimeoutError";
-  }
-}
-
-export class PhotoLibraryPermissionError extends Error {
-  readonly needsSettings: boolean;
-  constructor(needsSettings: boolean) {
-    super("PHOTO_LIBRARY_PERMISSION");
-    this.name = "PhotoLibraryPermissionError";
-    this.needsSettings = needsSettings;
   }
 }
 
@@ -216,26 +206,12 @@ export function pastedTextAttachment(text: string): PendingAttachment {
   };
 }
 
-async function ensureSquareCropPermission(): Promise<void> {
-  const current = await ImagePicker.getMediaLibraryPermissionsAsync();
-  if (current.granted) return;
-  // Refused before: the phone shows no prompt, and only Settings can allow it.
-  if (cameraPermissionNeedsSettings(current)) throw new PhotoLibraryPermissionError(true);
-  // A no on the phone's prompt just now is the user's answer: nothing more is said.
-  if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
-    throw new PhotoLibraryPermissionError(false);
-  }
-}
-
 export async function pickFromPhotoLibrary(
   options: { squareCrop?: boolean } = {},
 ): Promise<PendingAttachment | null> {
   return withNativePicker(async () => {
-    // The system Photos picker does not need library permission. Checking
-    // first turned a denied status into Settings instead of the picker.
-    // The square crop editor still uses the legacy picker, which does need it.
-    if (options.squareCrop) await ensureSquareCropPermission();
-
+    // The phone's own Photos picker, its square crop too, needs no library permission: the app
+    // is handed only what is chosen. Asking first lost the picker to anyone who said no.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: options.squareCrop ? 0.85 : 1,

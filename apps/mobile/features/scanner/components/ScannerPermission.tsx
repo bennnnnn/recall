@@ -1,12 +1,16 @@
 import { useMemo } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { cameraPermissionNeedsSettings, type CameraPermissionSnapshot } from "@/lib/cameraPermission";
+import { openPhoneSettings } from "@/lib/permissionOff";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
-import { type Theme, useTheme } from "@/lib/theme/colors";
+import { darkTheme, type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
+
+/** The scanner is black in both themes: the light theme's red cannot be read on it. */
+const DANGER_ON_BLACK = darkTheme.danger;
 
 type Props = {
   permission: CameraPermissionSnapshot | null;
@@ -21,10 +25,13 @@ export function ScannerPermission({ permission, requestPermission }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const settings = cameraPermissionNeedsSettings(permission);
+  // The user said no: said in red, with the way to allow it under it.
+  const declined = settings || permission?.status === "denied";
   const allow = settings ? t("common.open_settings") : t("chat.math_scan_allow_camera");
 
   return (
     <View style={s.center}>
+      {declined ? <Text style={s.off} accessibilityLiveRegion="polite">{t("permissions.camera_off")}</Text> : null}
       <Text style={s.text}>{t("chat.math_scan_permission")}</Text>
       <Pressable
         style={s.primary}
@@ -33,7 +40,7 @@ export function ScannerPermission({ permission, requestPermission }: Props) {
         accessibilityLabel={allow}
         onPress={() => {
           if (settings) {
-            void Linking.openSettings();
+            void openPhoneSettings();
             return;
           }
           requestPermission();
@@ -54,6 +61,7 @@ function makeStyles(theme: Theme) {
       paddingHorizontal: Space.xl,
       gap: Space.md,
     },
+    off: { ...Type.label, ...Weight.bold, color: DANGER_ON_BLACK, textAlign: "center" },
     text: {
       ...Type.body,
       color: theme.onMedia,
