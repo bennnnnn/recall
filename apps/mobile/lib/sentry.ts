@@ -494,6 +494,7 @@ export type FailureArea =
    * A live dictation's call could not be made (the composer recorded the clip instead) or
    * dropped mid-take (what was heard landed).
    */
+  | "dictation"
   | "live_dictation"
   /**
    * A live talk call's part failed and the call went on: a frame it could not read or send, a

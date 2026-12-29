@@ -7,6 +7,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { readAloudSession, startReadAloud } from "@/features/speech/model/readAloudSession";
 import { deleteVoiceRecording, startVoiceRecording, type VoiceRecorder } from "@/lib/speech/voiceAudio";
 import { useVoiceInput } from "@/features/speech/hooks/useVoiceInput";
+import { reportFailure } from "@/lib/sentry";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
 
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
@@ -134,6 +135,21 @@ describe("useVoiceInput microphone ownership", () => {
     expect(stopReading).toHaveBeenCalledTimes(1);
     expect(readAloudSession.get()).toBeNull();
     expect(stopReading.mock.invocationCallOrder[0]).toBeLessThan(startMock.mock.invocationCallOrder[0]!);
+  });
+
+  // The user saw "could not start"; nothing told us it happened, or on which phones.
+  it("reports a mic that would not start, and a recording lost at its stop", async () => {
+    const refused = new Error("AVAudioSession busy");
+    startMock.mockRejectedValueOnce(refused);
+    await render(<Probe />);
+    await act(async () => { expect(await voice.startRecording()).toBe(false); });
+    expect(reportFailure).toHaveBeenCalledWith("dictation", refused);
+
+    const lost = new Error("no file");
+    startMock.mockResolvedValueOnce({ ...fakeRecorder(), stop: jest.fn(async () => { throw lost; }) });
+    await act(async () => { await voice.startRecording(); });
+    await act(async () => { voice.cancelVoiceInput(); });
+    expect(reportFailure).toHaveBeenCalledWith("dictation", lost);
   });
 
   it("deletes a recording the user cancelled (LEAK-04)", async () => {
