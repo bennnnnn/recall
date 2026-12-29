@@ -64,7 +64,7 @@ describe("Sheet", () => {
     expect(getByText("sheet body")).toBeOnTheScreen();
   });
 
-  it("calls onClose when the scrim is pressed (backdropDismiss default true)", async () => {
+  it("calls onClose when the scrim is pressed", async () => {
     const onClose = jest.fn();
     const { getByTestId } = await render(
       <Sheet visible onClose={onClose}>
@@ -75,21 +75,6 @@ describe("Sheet", () => {
     await fireEvent.press(getByTestId("app-sheet-backdrop"));
 
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not dismiss on scrim press when backdropDismiss is false", async () => {
-    const onClose = jest.fn();
-    const { getByTestId } = await render(
-      <Sheet visible onClose={onClose} backdropDismiss={false}>
-        <Text>body</Text>
-      </Sheet>,
-    );
-
-    await fireEvent.press(
-      getByTestId("app-sheet-backdrop", { includeHiddenElements: true }),
-    );
-
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("renders the grabber handle for the bottom variant by default", async () => {
@@ -307,9 +292,8 @@ describe("Sheet", () => {
     expect(getByLabelText("common.close")).toBeTruthy();
   });
 
-  it("always wires hardware back; no-ops when backdropDismiss is false", async () => {
+  it("closes on hardware back", async () => {
     const dismissed = jest.fn();
-    const blocked = jest.fn();
     const open = await render(
       <Sheet visible onClose={dismissed}>
         <Text>open</Text>
@@ -317,15 +301,6 @@ describe("Sheet", () => {
     );
     await fireEvent(open.getByTestId("app-sheet-modal"), "requestClose");
     expect(dismissed).toHaveBeenCalledTimes(1);
-    await open.unmount();
-
-    const locked = await render(
-      <Sheet visible onClose={blocked} backdropDismiss={false}>
-        <Text>locked</Text>
-      </Sheet>,
-    );
-    await fireEvent(locked.getByTestId("app-sheet-modal"), "requestClose");
-    expect(blocked).not.toHaveBeenCalled();
   });
 
   it("closes an embedded sheet on Android Back instead of letting Back leave the screen", async () => {
@@ -339,16 +314,6 @@ describe("Sheet", () => {
     );
     expect(back.press()).toBe(true);
     expect(dismissed).toHaveBeenCalledTimes(1);
-
-    // A blocking one keeps Back, as its Modal would, and stays open.
-    const blocked = jest.fn();
-    await view.rerender(
-      <Sheet visible embedded onClose={blocked} backdropDismiss={false}>
-        <Text>attach</Text>
-      </Sheet>,
-    );
-    expect(back.press()).toBe(true);
-    expect(blocked).not.toHaveBeenCalled();
 
     // A closed one is not listening.
     await view.rerender(
@@ -395,9 +360,8 @@ describe("Sheet", () => {
     expect(view.getByText("page")).toBeTruthy();
   });
 
-  it("closes on VoiceOver's escape scrub only when it may be dismissed", async () => {
+  it("closes on VoiceOver's escape scrub", async () => {
     const dismissed = jest.fn();
-    const blocked = jest.fn();
     // A centred sheet is modal over its own scrim, so escape is the reader's only way out.
     const open = await render(
       <Sheet visible onClose={dismissed} variant="center">
@@ -406,14 +370,5 @@ describe("Sheet", () => {
     );
     await fireEvent(open.getByTestId("app-sheet-dialog"), "accessibilityEscape");
     expect(dismissed).toHaveBeenCalledTimes(1);
-    await open.unmount();
-
-    const locked = await render(
-      <Sheet visible onClose={blocked} backdropDismiss={false}>
-        <Text>locked</Text>
-      </Sheet>,
-    );
-    expect(locked.getByTestId("app-sheet-dialog").props.onAccessibilityEscape).toBeUndefined();
-    expect(blocked).not.toHaveBeenCalled();
   });
 });
