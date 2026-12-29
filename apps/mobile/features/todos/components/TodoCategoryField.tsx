@@ -132,6 +132,8 @@ export function TodoCategoryPicker({
         ) : (
           <Pressable
             style={s.create}
+            // The row's own padding takes the tap too.
+            hitSlop={Space.sm}
             onPress={() => setCreating(true)}
             disabled={disabled}
             accessibilityRole="button"
@@ -153,9 +155,8 @@ function makePickerStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: Space.sm,
-      minHeight: Space.minTouch,
     },
     createLabel: { ...Type.body, color: theme.primary },
-    input: { flex: 1, minHeight: Space.minTouch, ...Type.body, color: theme.text },
+    input: { flex: 1, ...Type.body, color: theme.text },
   });
 }

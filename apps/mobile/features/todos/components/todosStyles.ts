@@ -156,7 +156,6 @@ export function makeTodosStyles(C: Theme) {
       gap: Space.sm,
       minHeight: Space.minTouch,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
       borderRadius: Radius.lg,
       backgroundColor: C.bg,
     },
