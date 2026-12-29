@@ -1,4 +1,4 @@
-/** Sign-in with Google, Apple, an emailed code, the store-review email account, or dev auth, and the consent asked of an account without it.
+/** Sign-in with Google, Apple, an email and a password, or dev auth, and the consent asked of an account without it.
  * Session refresh lives in lib/api/client.ts. */
 import {
   ApiRequestError,
@@ -128,26 +128,26 @@ export function loginWithDev(
   });
 }
 
-/** What signs in with an email: the code the server emailed (`POST /auth/email/code`), or the
- * store-review account's password (`POST /auth/email`, the one address the server asks it of). */
-export type EmailSecret = { code: string } | { password: string };
+/** What the email page sends: a new account's password (`POST /auth/email/signup`), a sign-in's
+ * (`POST /auth/email`), or the emailed code and the new password it sets (`POST /auth/email/code`). */
+export type EmailEntry =
+  | { step: "signup" | "signin"; password: string }
+  | { step: "reset"; code: string; password: string };
 
-export function loginWithEmail(email: string, secret: EmailSecret): Promise<AuthResult> {
+const EMAIL_PATHS = { signup: "/auth/email/signup", signin: "/auth/email", reset: "/auth/email/code" } as const;
+
+export function loginWithEmail(email: string, { step, ...secret }: EmailEntry): Promise<AuthResult> {
   const body = {
     email,
     ...secret,
     ...signInFields(),
     ...deviceSessionFields(),
   };
-  return signIn("code" in secret ? "/auth/email/code" : "/auth/email", body, async (response) => {
+  return signIn(EMAIL_PATHS[step], body, async (response) => {
     if (!response.ok) throw await loginFailure(response);
     return (await response.json()) as AuthResult;
   });
 }
-
-/** What the phone asks next, and whether this start sent a code (false: the last code sent
- * still works, and none was sent now). */
-type EmailStart = { next: "code" | "password"; sent: boolean };
 
 /** The start waits on the email provider (at most 15 s, the server's
  * `RESEND_TIMEOUT_SECONDS`, now the whole call's bound) after its account and store reads:
@@ -155,17 +155,14 @@ type EmailStart = { next: "code" | "password"; sent: boolean };
  * the inbox (review of #3199). */
 const EMAIL_START_DEADLINE_MS = 25_000;
 
-/** Email sign-in's first step (`POST /auth/email/start`): the server emails a code to the
- * account at `email` (or tells an address with no account so), and says what to ask next:
- * the code, or, for the store-review address only, its password. */
-export function startEmailSignIn(email: string): Promise<EmailStart> {
+/** A forgotten password's first step (`POST /auth/email/start`): the server emails a code to the
+ * account at `email`, or tells an address with no account so, and answers the same. Whether a
+ * code was sent now: false, the last one sent still works. */
+export function sendPasswordCode(email: string): Promise<boolean> {
   const body = { email, locale: i18n.language || "en" };
   return signIn("/auth/email/start", body, async (response) => {
     if (!response.ok) throw await loginFailure(response);
-    const answer = (await response.json()) as { next?: unknown; sent?: unknown };
-    const next = answer.next === "password" ? "password" : "code";
-    // Only a plain "not sent" says so: any other answer was a send, as before the field.
-    return { next, sent: next === "code" && answer.sent !== false };
+    return ((await response.json()) as { sent?: unknown }).sent !== false;
   }, EMAIL_START_DEADLINE_MS);
 }
 
