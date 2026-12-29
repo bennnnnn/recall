@@ -37,16 +37,15 @@ const PASSWORD = "login.password_label";
 const CODE = "login.code_label";
 const NEW_PASSWORD = "login.new_password";
 
-const open = (onClose = jest.fn()) => render(<EmailSignInPage visible onClose={onClose} />);
+const open = (choice: "signup" | "signin" = "signup", onClose = jest.fn()) =>
+  render(<EmailSignInPage choice={choice} visible onClose={onClose} />);
 const type = (view: View, label: string, text: string) => act(async () => { fireEvent.changeText(view.getByLabelText(label), text); });
 const submit = (view: View) => act(async () => { fireEvent.press(view.getByTestId("email-submit")); });
-const pick = (view: View, step: "signup" | "signin") => fireEvent.press(view.getByTestId(`email-choice-${step}`));
 const back = (view: View) => act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
 
 /** The page at the forgotten password's code, one sent. */
 async function atCode(email = "  maya@example.com ") {
-  const view = await open();
-  await pick(view, "signin");
+  const view = await open("signin");
   await type(view, EMAIL, email);
   await act(async () => { fireEvent.press(view.getByText("login.forgot_password")); });
   await submit(view);
@@ -54,22 +53,21 @@ async function atCode(email = "  maya@example.com ") {
 }
 
 it("is always on the login screen", async () => {
-  const view = await render(<EmailSignInLink disabled={false} />);
+  const view = await render(<EmailSignInLink choice="signup" disabled={false} />);
   expect(view.getByText("login.email_link")).toBeOnTheScreen();
 });
 
 describe("creating an account or signing in", () => {
-  it("shows both choices, and the title says which is on", async () => {
+  it("is what the login screen was told, and the title says it", async () => {
     const view = await open();
     expect(view.getByRole("header")).toHaveTextContent("login.sign_up");
-    expect(view.getByTestId("email-choice-signin")).toBeOnTheScreen();
-    await pick(view, "signin");
-    expect(view.getByRole("header")).toHaveTextContent("login.email_submit");
+    expect(view.queryByText("login.forgot_password")).toBeNull();
+    await view.unmount();
+    expect((await open("signin")).getByRole("header")).toHaveTextContent("login.email_submit");
   });
 
   it.each(["signup", "signin"] as const)("sends the email, trimmed, and the password as typed: %s", async (step) => {
-    const view = await open();
-    await pick(view, step);
+    const view = await open(step);
     await type(view, EMAIL, "  maya@example.com ");
     await type(view, PASSWORD, " pass word ");
     await submit(view);
@@ -78,8 +76,7 @@ describe("creating an account or signing in", () => {
   });
 
   it("forgets the password and its error when left, and keeps the email", async () => {
-    const view = await open();
-    await pick(view, "signin");
+    const view = await open("signin");
     mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_email_credentials"));
     await type(view, EMAIL, "maya@example.com");
     await type(view, PASSWORD, "wrong");
@@ -91,13 +88,15 @@ describe("creating an account or signing in", () => {
     expect(view.queryByText("login.error_email_credentials")).toBeNull();
   });
 
-  it("keeps what was typed when the choice changes", async () => {
+  it("asks for a new account again after a taken address turned it to signing in", async () => {
+    mockSignInWithEmail.mockRejectedValue(new AccountExistsError("email"));
     const view = await open();
     await type(view, EMAIL, "maya@example.com");
     await type(view, PASSWORD, "pass word");
-    await pick(view, "signin");
-    expect(view.getByLabelText(EMAIL).props.value).toBe("maya@example.com");
-    expect(view.getByLabelText(PASSWORD).props.value).toBe("pass word");
+    await submit(view);
+    expect(view.getByRole("header")).toHaveTextContent("login.email_submit");
+    await back(view);
+    expect(view.getByRole("header")).toHaveTextContent("login.sign_up");
   });
 
   it.each([
@@ -105,8 +104,7 @@ describe("creating an account or signing in", () => {
     ["signup", "maya@example.com", "short", "login.password_help"],
     ["signin", "maya@example.com", "", "login.error_password_missing"],
   ] as const)("asks the server nothing for %s with %s and %j", async (step, email, password, line) => {
-    const view = await open();
-    await pick(view, step);
+    const view = await open(step);
     await type(view, EMAIL, email);
     await type(view, PASSWORD, password);
     await submit(view);
@@ -115,8 +113,7 @@ describe("creating an account or signing in", () => {
   });
 
   it("lets a password of any length sign in: only a new one has a least length", async () => {
-    const view = await open();
-    await pick(view, "signin");
+    const view = await open("signin");
     await type(view, EMAIL, "maya@example.com");
     await type(view, PASSWORD, "short");
     await submit(view);
@@ -142,8 +139,7 @@ describe("creating an account or signing in", () => {
     [new Error("offline"), "login.error_generic"],
   ])("shows a refusal under the password: %s", async (refusal, line) => {
     mockSignInWithEmail.mockRejectedValue(refusal);
-    const view = await open();
-    await pick(view, "signin");
+    const view = await open("signin");
     await type(view, EMAIL, "maya@example.com");
     await type(view, PASSWORD, "pass word");
     await submit(view);
@@ -269,8 +265,7 @@ describe("a forgotten password", () => {
 describe("the page", () => {
   it("goes back a step at a time, the email kept, then out", async () => {
     const onClose = jest.fn();
-    const view = await open(onClose);
-    await pick(view, "signin");
+    const view = await open("signin", onClose);
     await type(view, EMAIL, "maya@example.com");
     await act(async () => { fireEvent.press(view.getByText("login.forgot_password")); });
     await submit(view);
