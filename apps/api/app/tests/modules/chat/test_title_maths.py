@@ -168,6 +168,19 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: 
     assert named == titles.ChatTitle(message[0].upper() + message[1:])
 
 
+@pytest.mark.parametrize(
+    ("message", "title"),
+    [
+        (r"what is $\log_{2}(8)$", "What is log₂(8)"),
+        (r"what is $\sin 30^{\circ}$", "What is sin 30°"),
+        (r"simplify $\sqrt{x}y$", "Simplify √(x)y"),
+        (r"why is $\sqrt{2}$ irrational", "Why is √2 irrational"),
+    ],
+)
+def test_no_layout_is_left_once_its_signs_are_characters(message: str, title: str) -> None:
+    assert titles.fallback_title(message).text == title
+
+
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
     file = PHOTO.replace("[Image", "[File")
     named = titles.finalize_generated_title("x² - 4 = 0", f"Solve this\n\n{file}\nx^2-4=0")

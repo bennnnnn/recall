@@ -15,6 +15,7 @@ import unicodedata
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS, in_other_script
 from app.services.stem.symbolic_text import fold_superscripts
+from app.services.text.glyphs import TO_SUBSCRIPT, TO_SUPERSCRIPT
 
 _CALLS = (
     "sin cos tan cot sec csc sinh cosh tanh coth sech csch arcsin arccos arctan log ln exp".split()
@@ -62,6 +63,10 @@ _AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])|(?<=[\w)])
 # "Wi-Fi" and "to-do" are words, "x-y" a difference.
 _HYPHENATED = re.compile(r"(?<![^\W_])[^\W\d_]{2,}-[^\W\d_]{2,}(?![^\W_])")
 _GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECASE)
+# What is left of a layout once its sign is a character: "30^{°}", "x^{2}", "log_{2}(8)".
+_DEGREE = re.compile(r"\^(?:\{°\}|°)")
+_RAISED = re.compile(r"\^\{(-?\d+)\}")
+_LOWERED = re.compile(r"_\{(\d+)\}")
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
@@ -204,10 +209,19 @@ def undrawn(words: str) -> str:
     before = ""
     while words != before:  # the innermost box first
         before = words
-        words = _ROOT.sub(lambda m: f"√{_boxed(m[1])}", words)
+        words = _ROOT.sub(_root, words)
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(lambda m: f"{_boxed(m[1])}/{_boxed(m[2])}", words)
-    return words
+    words = _DEGREE.sub("°", words)
+    words = _RAISED.sub(lambda m: m[1].translate(TO_SUPERSCRIPT), words)
+    return _LOWERED.sub(lambda m: m[1].translate(TO_SUBSCRIPT), words)
+
+
+def _root(root: re.Match[str]) -> str:
+    """ "√2", its brackets kept where a factor follows: "√xy" could be the root of both."""
+    inner = _boxed(root[1])
+    followed = root.string[root.end() : root.end() + 1].isalnum()
+    return f"√({inner})" if followed and inner[0] != "(" else f"√{inner}"
 
 
 def _boxed(inner: str) -> str:
