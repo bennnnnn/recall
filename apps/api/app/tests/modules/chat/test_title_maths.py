@@ -3,7 +3,11 @@
 import pytest
 
 from app.core.config import Settings
-from app.core.validation import LOCALE_NAMES
+from app.core.validation import (
+    LOCALE_NAMES,
+    normalize_chat_title,
+    normalize_stored_chat_title,
+)
 from app.modules.attachments.markers import image_marker
 from app.modules.chat import title_maths, titles
 
@@ -49,6 +53,8 @@ async def test_a_copied_or_missing_title_becomes_what_is_asked(message: str, tit
     mocked = Settings(mock_llm_enabled=True, openrouter_api_key="")
     named = await titles.generate_title(mocked, message, "A reply.")
     assert named is not None and named.text == title
+    # Saved and shown as made: "Calculating 5!" lost its sign on the way.
+    assert normalize_chat_title(title) == normalize_stored_chat_title(title) == title
 
 
 def test_the_answer_the_model_adds_is_left_out() -> None:
@@ -73,6 +79,7 @@ def test_a_title_that_says_what_is_asked_is_kept() -> None:
         # A caption beside a photo holds no maths: the photo's names the chat.
         (f"can you solve this\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
         (f"pls\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
+        (f"graph x² + x + 2 = 0\n\n{PHOTO}", "Graph x² + x + 2 = 0"),
     ],
 )
 def test_maths_alone_names_no_photo_and_no_worded_ask(message: str, title: str) -> None:
@@ -83,7 +90,19 @@ def test_maths_alone_names_no_photo_and_no_worded_ask(message: str, title: str) 
 @pytest.mark.parametrize(
     "text",
     [
-        *("", "C++", "A+", "F-16", "24/7", "H2O", "CO2 + H2O", "2H2 + O2 = 2H2O", "covid-19"),
+        *(
+            "",
+            "C++",
+            "A+",
+            "F-16",
+            "24/7",
+            "2026-12-28",
+            "12/28/2026",
+            "H2O",
+            "CO2 + H2O",
+            "2H2 + O2 = 2H2O",
+            "covid-19",
+        ),
         *("v = 10 m/s", "15% of 80", "Solve 3x=3", "who won 3-1?", "ok = good", "dx", "hi"),
         "3x=3 እባክህ",
     ],

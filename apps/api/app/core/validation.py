@@ -175,6 +175,10 @@ def _strip_title_emphasis(title: str) -> str:
     return title
 
 
+# "Calculating 5!", "Simplifying (n+1)!": the sign is maths, not the end of a sentence.
+_FACTORIAL_END = re.compile(r"(?:\d|\)|\b[a-z])!$")
+
+
 def unwrap_chat_title(raw: str) -> str:
     """Strip wrapping quotes/punct/emphasis until stable (fixes '"My Trip Plan".')."""
     title = raw.strip()
@@ -182,7 +186,8 @@ def unwrap_chat_title(raw: str) -> str:
         prev = title
         title = _strip_title_emphasis(title)
         title = _TITLE_WRAP_RE.sub("", title).strip()
-        title = title.rstrip(_TITLE_TRAIL_PUNCT).strip()
+        if not _FACTORIAL_END.search(title):
+            title = title.rstrip(_TITLE_TRAIL_PUNCT).strip()
         title = title.strip(_TITLE_QUOTES).strip()
         if title == prev:
             return title

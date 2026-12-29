@@ -22,11 +22,15 @@ _GREEK = re.compile(r"\\(?:alpha|beta|gamma|delta|theta|lambda|mu|omega|phi|rho|
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
-# or "24/7" is as likely a name.
+# or "24/7" is as likely a name,
 _OPERATOR = re.compile(
     r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]"
 )
-_PAIR = re.compile(r"\d+/\d+")
+# as a date is ("2026-12-28").
+_NAME = re.compile(
+    r"\d+/\d+|\d+([-/])\d+\1\d+"  # and a phone number, school years, hours, a speed
+    r"|\d{3,}-\d{4}|\d+:\d\d(?:-\d+:\d\d)?|[\d.,]+ [A-Za-z]+/[A-Za-z]+[²2]?"
+)
 # One value with its unit ("v = 10 m/s"): a fact, with nothing asked of it.
 _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]+/)[\w/^²³]*")
 # The bounds of a sum or a limit, whose "=" is no equation.
@@ -123,13 +127,18 @@ def _is_word(token: str) -> bool:
 def only_maths(text: str) -> bool:
     """``text`` is a sum, an equation or a formula, with no word beside it."""
     text = text.strip()
-    if not text or _CHEMISTRY.search(text) or _PAIR.fullmatch(text) or _QUANTITY.fullmatch(text):
+    if not text or _CHEMISTRY.search(text) or _NAME.fullmatch(text) or _QUANTITY.fullmatch(text):
         return False
     plain = re.sub(r"\\(?:begin|end|operatorname|text|mathrm)\{([^{}]*)\}", _named, text)
     if any(_is_word(token) for token in _COMMAND.sub(" ", plain).split()):
         return False
     called = any(name.casefold() in _FUNCTIONS for name in _CALL.findall(plain))
     return bool(called or "\\" in text or _RELATION.search(text) or _OPERATOR.search(text))
+
+
+def holds_maths(text: str) -> bool:
+    """An equation or a sum stands somewhere in ``text``, words beside it or not."""
+    return bool(_RELATION.search(text) or _OPERATOR.search(text))
 
 
 def _named(command: re.Match[str]) -> str:
