@@ -72,6 +72,18 @@ def test_a_worded_sum_keeps_its_question_and_not_the_answer() -> None:
     assert named == titles.ChatTitle("What is 2+2")
 
 
+def test_a_long_ask_still_gets_a_verb() -> None:
+    ask = "Please graph y=2x+1 and explain how the slope affects the straight line"
+    named = titles.finalize_generated_title("y=2x+1", ask)
+    assert named == titles.ChatTitle("Equation y = 2x + 1")
+
+
+def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
+    file = PHOTO.replace("[Image", "[File")
+    message = f"Summarize this worksheet\n\n{file}\n$\\frac{{x}}{{2}}=3$"
+    assert titles.fallback_title(message).text == "Summarize this worksheet"
+
+
 def test_a_bounded_sum_is_no_equation() -> None:
     named = titles.finalize_generated_title("1+2+3=6", "$\\sum_{n=1}^{3}n$")
     assert named == titles.ChatTitle("Calculating 1 + 2 + 3")

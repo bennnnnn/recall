@@ -481,6 +481,7 @@ def finalize_generated_title(
         whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS
         if whole and len(words) <= _FALLBACK_CHARS:
             return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
+        return _maths_title(title, title, locale)
     return ChatTitle(_superscript_powers(title))
 
 
@@ -507,8 +508,6 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
     if names_nothing(user_message):
         return _SMALL_TALK
     text = _own_words(user_message)
-    if title_maths.only_maths(text) or title_maths.is_drawn(text):
-        return _maths_title(text, None, locale)
     split = _at_attachment(user_message)
     if split is not None:
         # The caption names it, not the file's text after it; with none, the text may. A
@@ -518,6 +517,8 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
         if not text or (caption and names_nothing(caption)):
             return _attachment_title(user_message)
         text = caption or text
+    if title_maths.only_maths(text) or title_maths.is_drawn(text):
+        return _maths_title(text, None, locale)
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.
         last = re.split(r"(?<=[.!?…]) +", text)[-1]
