@@ -1,8 +1,9 @@
 /**
- * When the home's first-run starters show (`features/home/components/HomeStarters.tsx`): only
- * while the account's chat list, as the server sent it this session, holds no chat, so an
- * account that has chatted (an update, a reinstall, another phone) never sees them. Gone for
- * good on this phone once a chat exists or a first reply comes, or after the user hides them.
+ * Whether this account has never chatted: its home's message box then types examples of what to
+ * ask (`hooks/useTypedExamples.ts`). True only while the account's chat list, as the server sent
+ * it this session, holds no chat, so an account that has chatted (an update, a reinstall, another
+ * phone) is never taken for a new one. Over for good on this phone once a chat exists or a first
+ * reply comes.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -12,17 +13,17 @@ import type { ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { createFilePref } from "@/lib/storage/filePrefs";
 
-/** Whether this phone is done with them; its session value forgotten (`reset`) is a relaunch. */
-export const startersDone = createFilePref<boolean>(
-  "recall.home-starters-done.txt",
+/** Whether it is over on this phone; its session value forgotten (`reset`) is a relaunch. */
+export const firstRunOver = createFilePref<boolean>(
+  "recall.first-run-over.txt",
   (raw) => raw === "1",
   (done) => (done ? "1" : "0"),
 );
 
 /** Never again on this phone; written once (every chat-list change asks). */
-function finishStarters(): void {
-  if (startersDone.peek() === true) return;
-  void startersDone.set(true);
+function endFirstRun(): void {
+  if (firstRunOver.peek() === true) return;
+  void firstRunOver.set(true);
 }
 
 function hasChats(list: ChatList): boolean {
@@ -32,18 +33,18 @@ function hasChats(list: ChatList): boolean {
 // A new chat's first reply, and any list that holds a chat, whether or not a home is up: a
 // first turn over SSE or a picture sends no title event, and its chat may be deleted before
 // the home shows again.
-onAppEvent("chatTitleArrived", finishStarters);
+onAppEvent("chatTitleArrived", endFirstRun);
 subscribeChatList(() => {
   const list = getCachedChatList();
-  if (list && hasChats(list)) finishStarters();
+  if (list && hasChats(list)) endFirstRun();
 });
 
 /**
- * Whether the starters show now. Nothing until both the saved choice and the server's list are
- * read, so they never flash in front of someone who has chatted.
+ * Whether this is the account's first run. False until both the saved choice and the server's
+ * list are read, so no example flashes in front of someone who has chatted.
  */
-export function useFirstRunStarters(): { shown: boolean; hide: () => void } {
-  const [done, setDone] = useState<boolean | null>(() => startersDone.peek());
+export function useFirstRun(): boolean {
+  const [done, setDone] = useState<boolean | null>(() => firstRunOver.peek());
   const list = useSyncExternalStore(subscribeChatList, getCachedChatList, getCachedChatList);
   const chatted = list ? hasChats(list) : false;
   const listRead = list != null && getChatListFetchedAt() != null;
@@ -51,7 +52,7 @@ export function useFirstRunStarters(): { shown: boolean; hide: () => void } {
   useEffect(() => {
     if (done !== null) return;
     let live = true;
-    void startersDone.get().then((saved) => {
+    void firstRunOver.get().then((saved) => {
       if (live) setDone(saved);
     });
     return () => {
@@ -61,13 +62,9 @@ export function useFirstRunStarters(): { shown: boolean; hide: () => void } {
 
   useEffect(() => {
     if (!chatted || done !== false) return;
-    finishStarters();
+    endFirstRun();
     setDone(true);
   }, [chatted, done]);
 
-  const hide = () => {
-    finishStarters();
-    setDone(true);
-  };
-  return { shown: done === false && listRead && !chatted, hide };
+  return done === false && listRead && !chatted;
 }

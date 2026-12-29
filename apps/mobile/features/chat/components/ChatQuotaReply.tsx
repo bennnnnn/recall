@@ -9,7 +9,7 @@ import { Type } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
-import { HomeFoot } from "@/features/chat/components/HomeFoot";
+import { LastChatCard } from "@/features/chat/components/LastChatCard";
 import { ChatOfflineFoot } from "@/features/chat/components/ChatOfflineFoot";
 import type { OfflineFoot } from "@/features/chat/hooks/useOfflineRetry";
 
@@ -48,21 +48,22 @@ const styles = StyleSheet.create({
   upgrade: { marginTop: Space.sm },
 });
 
+/** One element: the thread's memoized rows compare it. */
+const HOME_FOOT = <LastChatCard />;
+
 type FeetProps = {
   lift: SharedValue<number>;
   chrome: { quotaOut: boolean; quotaOutLabel: string; onQuotaUpgrade?: () => void; offlineFoot?: OfflineFoot | null };
   hasMessages: boolean;
-  onOpenScanner?: () => void;
-  padOpen: boolean;
 };
 
 /**
  * The thread's two feet: the list's footer (the keyboard's spacer) and an empty chat's home
- * foot (the starters). An empty chat's quota reply is separate from its greeting and starters,
- * which disappear while the composer has a draft. A message waiting for the connection, or a
+ * foot (the last-chat card). An empty chat's quota reply is separate from its greeting,
+ * which disappears while the composer has a draft. A message waiting for the connection, or a
  * tap it stopped, is said at the thread's end too (`ChatOfflineFoot`), before the quota line.
  */
-export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpen }: FeetProps) {
+export function useThreadFeet({ lift, chrome, hasMessages }: FeetProps) {
   const { quotaOut, quotaOutLabel, onQuotaUpgrade, offlineFoot } = chrome;
   const line = useMemo(() => {
     const offline = offlineFoot ? <ChatOfflineFoot foot={offlineFoot} /> : null;
@@ -74,8 +75,7 @@ export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpe
     () => (line && hasMessages ? <>{line}{spacer}</> : spacer),
     [line, hasMessages, spacer],
   );
-  const homeFoot = useMemo(() => <HomeFoot onOpenScanner={onOpenScanner} padOpen={padOpen} />, [onOpenScanner, padOpen]);
-  // A message waiting to send is the chat's first message: the home's greeting and starters go,
-  // as they do once one is sent.
-  return { listFooter, homeFoot, emptyReply: line, emptyHasMessage: Boolean(offlineFoot?.text) };
+  // A message waiting to send is the chat's first message: the home's greeting goes, as it
+  // does once one is sent.
+  return { listFooter, homeFoot: HOME_FOOT, emptyReply: line, emptyHasMessage: Boolean(offlineFoot?.text) };
 }

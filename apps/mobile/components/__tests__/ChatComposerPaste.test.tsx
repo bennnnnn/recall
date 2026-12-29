@@ -12,6 +12,7 @@ import { MESSAGE_MAX_CHARS } from "@/features/chat/model/messageLimit";
 import { DraftHarness } from "./DraftHarness";
 
 const mockError = jest.fn();
+jest.mock("@/features/chat/model/firstRun", () => ({ useFirstRun: () => false }));
 jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ error: mockError }) }));
 jest.mock("expo-linear-gradient", () => {

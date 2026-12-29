@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { COMPOSER_CONTROL_SIZE, COMPOSER_FONT_SIZE, COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
+import { useTypedExamples } from "@/features/chat/hooks/useTypedExamples";
+import { useFirstRun } from "@/features/chat/model/firstRun";
 import { MESSAGE_MAX_CHARS, messageChars } from "@/features/chat/model/messageLimit";
 import { useHomeOnScreen } from "@/features/home/model/homeOnScreen";
 import { selection as hapticSelection } from "@/lib/haptics";
@@ -13,6 +15,7 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
+import { useKeyboardHeight } from "@/ui/hooks/useKeyboardHeight";
 
 type ComposerStyles = ReturnType<typeof makeChatComposerStyles>;
 
@@ -82,8 +85,7 @@ export function ComposerAttachButton({
 /**
  * What the empty field asks: "Ask Recall" on the home, before a chat starts, and "Reply to
  * Recall" in a chat. The placeholder shows it and the field's label reads it, so a screen
- * reader and Voice Control name the field by the words on screen. (Examples cycled here,
- * and most were cut off on a narrow phone.)
+ * reader and Voice Control name the field by the words on screen.
  */
 export function useComposerPrompt(): string {
   const { t } = useTranslation();
@@ -95,11 +97,16 @@ export function useComposerPrompt(): string {
  * The empty field's placeholder, on the text box's one line (`bottom` is the field's
  * centring slack). The field's native placeholder wraps; this one stays on one line at
  * any language and text size and ends in an ellipsis. Screen readers hear the field's
- * own label instead.
+ * own label instead. For an account that has never chatted, the home's box types examples in
+ * its place (owner, 2026-12-29) until it is tapped or holds a photo or file.
  */
-export function ComposerPlaceholder({ bottom }: { bottom: number }) {
+export function ComposerPlaceholder({ bottom, hasAttachment }: { bottom: number; hasAttachment: boolean }) {
   const theme = useTheme();
   const prompt = useComposerPrompt();
+  const onHome = useHomeOnScreen();
+  const firstRun = useFirstRun();
+  const keyboardUp = useKeyboardHeight() > 0;
+  const example = useTypedExamples(onHome && firstRun && !keyboardUp && !hasAttachment);
   return (
     <View
       style={[placeholderStyles.box, { bottom }]}
@@ -114,7 +121,7 @@ export function ComposerPlaceholder({ bottom }: { bottom: number }) {
         ellipsizeMode="tail"
         maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}
       >
-        {prompt}
+        {example ?? prompt}
       </Text>
     </View>
   );
