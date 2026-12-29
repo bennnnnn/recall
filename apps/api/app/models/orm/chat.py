@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     JSON,
@@ -145,7 +145,7 @@ class Message(Base):
     )
 
     # uuid7 so (created_at, id) cursors stay time-stable when created_at ties.
-    __mapper_args__: ClassVar[dict[str, Any]] = {"exclude_properties": ["search_text"]}
+    __mapper_args__ = {"exclude_properties": ["search_text"]}  # noqa: RUF012 (SQLAlchemy's own name)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     chat_id: Mapped[uuid.UUID] = mapped_column(
