@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 import { markNameAsked, useNameDue } from "@/features/auth/model/nameAsk";
 import { sanitizeDisplayName } from "@/lib/profile";
+import { reportFailure } from "@/lib/sentry";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { useReduceMotion } from "@/lib/theme/motion";
 import { Space } from "@/lib/theme/space";
@@ -76,7 +77,8 @@ function NamePage({ visible, onClose }: { visible: boolean; onClose: () => void 
     try {
       await updateUser({ name });
       onClose();
-    } catch {
+    } catch (error) {
+      reportFailure("ask_name", error);
       setError(t("settings.profile_save_failed"));
     } finally {
       setBusy(false);

@@ -8,7 +8,6 @@ import { isWelcomePageOpen } from "@/ui/overlay/fullScreenOpen";
 let mockUser: Partial<User> | null = null;
 let mockPath = "/";
 const mockUpdateUser = jest.fn<Promise<void>, [Partial<User>]>();
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }));
 jest.mock("expo-file-system/legacy", () => ({ documentDirectory: null }));
 jest.mock("expo-router", () => ({ usePathname: () => mockPath }));
 jest.mock("@/contexts/AuthContext", () => ({
