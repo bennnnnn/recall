@@ -23,6 +23,8 @@ type Props = {
    * Android's navigation buttons; a pinned footer is on screen at every size.
    */
   footer?: ReactNode;
+  /** The footer then sits on the keyboard, which covers the system bar's inset. */
+  keyboardOpen?: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export function AuthScrollLayout({
   children,
   justify = "space-between",
   footer,
+  keyboardOpen = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, Space.md);
@@ -57,7 +60,7 @@ export function AuthScrollLayout({
         <View style={[styles.column, { justifyContent: justify }]}>{children}</View>
       </ScrollView>
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: bottom }]} testID="auth-scroll-footer">
+        <View style={[styles.footer, { paddingBottom: keyboardOpen ? Space.sm : bottom }]} testID="auth-scroll-footer">
           <View style={styles.footerColumn}>{footer}</View>
         </View>
       ) : null}

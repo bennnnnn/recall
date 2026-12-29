@@ -94,11 +94,11 @@ beforeEach(() => {
   (loginWithDev as jest.Mock).mockResolvedValue({ access_token: "access-b", refresh_token: "refresh-b", user: userB });
 });
 
-it("signs in to the store-review account with the email and password given, and saves its pair", async () => {
+it("signs in with the email and password given, and saves its pair", async () => {
   (loginWithEmail as jest.Mock).mockResolvedValue({ access_token: "access-r", refresh_token: "refresh-r", user: userB });
   await mount();
-  await act(async () => { await current.signOut(); await current.signInWithEmail("review@getraylem.com", { password: "pass word" }); });
-  expect(loginWithEmail).toHaveBeenCalledWith("review@getraylem.com", { password: "pass word" });
+  await act(async () => { await current.signOut(); await current.signInWithEmail("review@getraylem.com", { step: "signin", password: "pass word" }); });
+  expect(loginWithEmail).toHaveBeenCalledWith("review@getraylem.com", { step: "signin", password: "pass word" });
   expect(setTokenPair).toHaveBeenCalledWith("access-r", "refresh-r", expect.any(Number));
   expect(current.token).toBe("access-r");
   expect(current.user?.id).toBe(userB.id);
