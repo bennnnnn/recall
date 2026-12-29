@@ -28,6 +28,7 @@ import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect"
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
 import { ChatGoneNotice } from "@/features/chat/components/ChatGoneNotice";
 import { ProWelcome } from "@/features/billing/components/ProWelcome";
+import { FirstTour } from "@/features/tour/components/FirstTour";
 import { ActionFeedbackProvider } from "@/contexts/ActionFeedbackContext";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
 import { NetworkProvider } from "@/contexts/NetworkContext";
@@ -95,6 +96,7 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
                 <AiConsentRedirect />
                 <RootNavigator />
                 <ProWelcome />
+                <FirstTour />
                 <DialogHost />
               </NetworkProvider>
             </NavigationScope>

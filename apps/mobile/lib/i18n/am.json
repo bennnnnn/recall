@@ -1216,5 +1216,11 @@
   "common.rate_limited": "በጣም ብዙ ሙከራዎች። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።",
   "update_required.title": "Raylemን ያዘምኑ",
   "update_required.body": "ይህ ስሪት ከእንግዲህ አይሰራም። Raylemን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።",
-  "update_required.action": "አዘምን"
+  "update_required.action": "አዘምን",
+  "tour.scan_title": "ጥያቄ ይቃኙ",
+  "tour.calculator_title": "ካልኩሌተሩን ይጠቀሙ",
+  "tour.ask_title": "ማንኛውንም ይጠይቁ",
+  "tour.skip": "ዝለል",
+  "tour.next": "ቀጣይ",
+  "tour.start": "ጀምር"
 }

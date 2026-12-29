@@ -1216,5 +1216,11 @@
   "common.rate_limited": "बहुत ज़्यादा कोशिशें। एक मिनट रुककर फिर कोशिश करें।",
   "update_required.title": "Raylem अपडेट करें",
   "update_required.body": "यह वर्ज़न अब काम नहीं करता। Raylem इस्तेमाल करते रहने के लिए ऐप अपडेट करें।",
-  "update_required.action": "अपडेट करें"
+  "update_required.action": "अपडेट करें",
+  "tour.scan_title": "सवाल स्कैन करें",
+  "tour.calculator_title": "कैलकुलेटर इस्तेमाल करें",
+  "tour.ask_title": "कुछ भी पूछें",
+  "tour.skip": "छोड़ें",
+  "tour.next": "आगे",
+  "tour.start": "शुरू करें"
 }

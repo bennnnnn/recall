@@ -1453,6 +1453,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   slides that turn by themselves every 4 s and loop (a swipe or a dot turns them too; held under
   a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
   background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
+- ✅ **First tour** — once for an account, right after it is made (its AI notice agreed within a
+  day, no chat yet): three scenes the app plays itself, Scan a problem, Use the calculator, Ask
+  anything (owner, 2026-12-29: real, titles only). Each works the app's own parts on a phone-size
+  page: the message box, the scanner over a photo (no camera permission), the + menu, the
+  calculator, whose answer row works the sum out, and the chat's reply streaming what Raylem really
+  answered, recorded in each language, so it costs no message. Skip, Next; Reduce Motion and a
+  screen reader get each scene's end. `features/tour/`, mounted once as `FirstTour`.
 - ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons 
   "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the Terms and Privacy Policy." with the Terms and Privacy links in it (owner approved naming the services
   there, 2026-11-27, and this short line, 2026-12-07; App Store 5.1.2(i)), and every

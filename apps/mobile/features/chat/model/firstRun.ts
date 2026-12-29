@@ -39,6 +39,12 @@ subscribeChatList(() => {
   if (list && hasChats(list)) endFirstRun();
 });
 
+/** The account's list, as the server sent it this session, holds no chat. */
+export function useNoChatsYet(): boolean {
+  const list = useSyncExternalStore(subscribeChatList, getCachedChatList, getCachedChatList);
+  return list != null && getChatListFetchedAt() != null && !hasChats(list);
+}
+
 /**
  * Whether this is the account's first run. False until both the saved choice and the server's
  * list are read, so no example flashes in front of someone who has chatted.
@@ -47,7 +53,7 @@ export function useFirstRun(): boolean {
   const [done, setDone] = useState<boolean | null>(() => firstRunOver.peek());
   const list = useSyncExternalStore(subscribeChatList, getCachedChatList, getCachedChatList);
   const chatted = list ? hasChats(list) : false;
-  const listRead = list != null && getChatListFetchedAt() != null;
+  const noChats = useNoChatsYet();
 
   useEffect(() => {
     if (done !== null) return;
@@ -66,5 +72,5 @@ export function useFirstRun(): boolean {
     setDone(true);
   }, [chatted, done]);
 
-  return done === false && listRead && !chatted;
+  return done === false && noChats;
 }
