@@ -186,7 +186,8 @@ def test_no_layout_is_left_once_its_signs_are_characters(message: str, title: st
 
 @pytest.mark.parametrize("message", ["7x8", "7x8=", "7 x 8 = ?"])
 def test_an_x_between_two_numbers_is_times(message: str) -> None:
-    assert titles.finalize_generated_title("7 × 8", message).text == "Calculating 7 × 8"
+    named = titles.finalize_generated_title("7 × 8", message)
+    assert named is not None and named.text == "Calculating 7 × 8"
 
 
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
