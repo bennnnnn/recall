@@ -8,7 +8,8 @@ import type { MemoryDocument } from "@/features/memory/types";
 import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
-type Draft = { texts: Record<string, string>; removed: ReadonlySet<string> };
+/** `began`: each field as the edit opened it, to tell the ones the user changed. */
+type Draft = { texts: Record<string, string>; began: Record<string, string>; removed: ReadonlySet<string> };
 
 type Params = {
   document: MemoryDocument | undefined;
@@ -26,7 +27,8 @@ type Params = {
  * what changed (a cleared field removes its fact). A field holds the fact in the page's words
  * ("Your name is Bini"); Save writes it in the server's ("User's name is Bini",
  * `savedFactText`), which the prompt reads. Save writes only the facts the edit began with: one that
- * arrived meanwhile was never seen, so it is never deleted. A failed write keeps the page in
+ * arrived meanwhile was never seen, so it is never deleted. A field the user left alone is not
+ * written: its fact may have been changed on the server since the edit began. A failed write keeps the page in
  * edit with what was typed; the writes that landed stay.
  */
 export function usePageEdit({ document, editFact, deleteFact, isCurrentView, feedback, t, onPageGone }: Params) {
@@ -38,7 +40,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
     if (!document) return;
     const texts: Record<string, string> = {};
     for (const fact of document.facts) texts[fact.id] = factDisplayText(fact.text);
-    setDraft({ texts, removed: new Set() });
+    setDraft({ texts, began: texts, removed: new Set() });
   }, [document]);
 
   const cancel = useCallback(() => {
@@ -61,6 +63,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
     let left = document.facts.length;
     for (const fact of document.facts) {
       if (!(fact.id in draft.texts)) continue;
+      if (!draft.removed.has(fact.id) && draft.texts[fact.id] === draft.began[fact.id]) continue;
       const text = savedFactText(draft.texts[fact.id], fact.text);
       const goes = draft.removed.has(fact.id) || !text;
       if (!goes && text === stripMemoryAsOf(fact.text)) continue;

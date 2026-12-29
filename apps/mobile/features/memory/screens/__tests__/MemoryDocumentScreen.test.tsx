@@ -272,6 +272,22 @@ describe("MemoryDocumentScreen", () => {
     expect(mockEditFact).not.toHaveBeenCalled();
   });
 
+  it("leaves a fact changed elsewhere since Edit alone when its field was not touched", async () => {
+    mockEditFact.mockResolvedValue({ ok: true });
+    const ui = await render(<MemoryDocumentScreen />);
+    await fireEvent.press(ui.getByTestId("memory-edit"));
+    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Is building Recall alone");
+    mockDocuments = [
+      { ...mockDocuments[0], facts: mockDocuments[0].facts.map((f) => (f.id === "f2" ? fact("f2", "Recall uses Django now") : f)) },
+    ];
+    await ui.rerender(<MemoryDocumentScreen />);
+    await act(async () => {
+      fireEvent.press(ui.getByTestId("memory-edit-save"));
+      await flush();
+    });
+    expect(mockEditFact.mock.calls).toEqual([["f1", "User is building Recall alone"]]);
+  });
+
   it("edits the page: a field per fact, one changed and one removed, saved in one go", async () => {
     mockEditFact.mockResolvedValue({ ok: true });
     mockDeleteFact.mockResolvedValue({ ok: true });
