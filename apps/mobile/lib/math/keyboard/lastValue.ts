@@ -197,6 +197,11 @@ export function endsOnValue(text: string, caret: number): boolean {
   return !/[!%°]\s*$/.test(text.slice(0, caret)) && lastValue(text, caret) !== null;
 }
 
+/** Whether a whole value stands before the caret, one ending on a mark (`5!`, `50\%`) too. */
+export function endsOnWholeValue(text: string, caret: number): boolean {
+  return lastValue(text, caret) !== null;
+}
+
 /**
  * Where the value before the caret starts when it already ends on a power, a `%` or a `!`
  * (`2^{2}`, `50\%`, `5!`) or is a mixed number, or null: a power or a `!`

@@ -8,6 +8,7 @@ from typing import Any
 
 import sympy as sp
 
+from app.modules.math.calculator.numbers import simplified
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.calculator.worked_out import CalculatorAnswer
 from app.services.solving import SolveServiceError
@@ -69,7 +70,7 @@ def _difference(left: Any, right: Any) -> int:
     """-1, 0 or 1 as ``left`` is less than, equal to or more than ``right``; two complex
     numbers that differ are 1."""
     apart = left - right
-    if apart.is_zero or sp.simplify(apart).is_zero:
+    if apart.is_zero or simplified(apart).is_zero:
         return 0
     about = sp.N(apart, _DIGITS)
     if not about.is_number or not abs(about) > _APART:

@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 
 from app.core.readings import reading
 from app.modules.math.function_calls import functions_dropped
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import MATH_FUNCTION_NAMES, variable_letters
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
@@ -47,6 +47,7 @@ from app.modules.math.tools.left_out import (
     WORD,
     WRITTEN_MATHS,
     factorial_dropped,
+    more_than_the_remainder,
     stacked_row_lost,
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
@@ -177,11 +178,6 @@ _CUT_FROM_A_CALL = re.compile(
     r"(?:[_^]|\b(?:log|ln|lg|sin|cos|tan|sec|csc|cot|sqrt|exp))\s*$", re.IGNORECASE
 )
 
-_FUNCTION_NAMES = re.compile(
-    r"\b(?:sqrt|cbrt|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|log|ln|exp|abs|pi)\b",
-    re.IGNORECASE,
-)
-
 
 def _numeric_statement(text: str, intent: MathIntent) -> bool:
     """``15% of 80 = 12?`` or ``sqrt(16) = 4?`` is a claim to check, not an equation.
@@ -192,8 +188,10 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     """
     if intent.kind not in {"equation", "inequality"} or intent.system_equations:
         return False
-    sides = _FUNCTION_NAMES.sub(" ", f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}")
-    if re.search(r"[A-Za-df-z]", sides):  # e is Euler's number, never the unknown
+    sides = f"{intent.lower or ''} {intent.lhs or ''} {intent.rhs or ''}"
+    # A phone capitalises a sentence's first letter: "Cos(0) = 1". A lone E or I stays as it is.
+    named = re.sub(r"[A-Za-z]{2,}", lambda name: name[0].lower(), sides)
+    if variable_letters(named.replace("abs(", "(")) - {"e"}:  # Euler's number, never the unknown
         return False
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
@@ -239,7 +237,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
     if intent.kind in ("combinatorics", "number_theory", "statistics"):
         from app.modules.math.calculator.call_company import call_has_company
 
-        return call_has_company(text)
+        return call_has_company(text) or more_than_the_remainder(text, intent)
     if intent.kind not in ("calculus", "series", "limit"):
         return False
     from app.modules.math.calculator.company import operator_has_company

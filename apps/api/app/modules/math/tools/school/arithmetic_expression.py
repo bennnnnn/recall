@@ -7,6 +7,7 @@ sum or difference).
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from app.modules.math.schemas import MathIntent
@@ -89,12 +90,29 @@ def _exact_decimal_block(
     intent: MathIntent, expr: str, answer: str, lines: list[str]
 ) -> VerifiedMathBlock | None:
     """The exact value and its decimal to six figures; declines an expression with a letter."""
+    from sympy import Float, latex
+
     from app.modules.math import solve as math_solve
+    from app.modules.math.solve.exact_decimals import exact_value, whole_decimal
 
     parsed = math_solve.parse_expression(expr, [intent.variable])
     if isinstance(parsed, tuple) or parsed.free_symbols:
         return None
-    decimal = str(parsed.evalf(6))
+    if answer == math_school.UNDEFINED_LATEX:
+        return finish_with_answer(lines, answer)
+    written = math_solve.parse_expression(expr, [intent.variable], evaluate=False)
+    # "0.5*pi" is π/2, "0.1/0.3" is 1/3 and "log(0.5)" is -ln 2/ln 10, never their twelve
+    # figures: each decimal is a fraction before anything is worked out, and an odd root of a
+    # negative one is still read over the real numbers.
+    exact = exact_value(written)
+    if written.atoms(Float):
+        answer = whole_decimal(exact) or latex(exact)
+    elif "." in answer:
+        # Rounded for reading: √2 + √3 + √5 + √7 is long, and 8.02808 is not exact.
+        answer = latex(exact)
+    decimal = str(exact.evalf(6))
+    if re.fullmatch(r"-?\d+\.\d*", decimal):
+        decimal = decimal.rstrip("0").rstrip(".")
     direct = render_workout(
         Workout(
             given=(math_line(expr),),

@@ -158,6 +158,52 @@ def test_radical_returns_requested_exact_and_decimal_forms_directly() -> None:
     assert r"\approx 1.44225" in reply
 
 
+@pytest.mark.parametrize(
+    ("asked", "exact", "decimal"),
+    [
+        ("0.5*pi", r"\frac{\pi}{2}", "1.5708"),
+        ("log(0.5)", r"- \log_{10} 2", "-0.30103"),
+        ("sqrt(0.5)", r"\frac{\sqrt{2}}{2}", "0.707107"),
+        ("0.1+0.2", "0.3", "0.3"),
+        ("0.1+0.2-0.3", "0", "0"),
+        (
+            "sqrt(2)+sqrt(3)+sqrt(5)+sqrt(7)",
+            r"\sqrt{2} + \sqrt{3} + \sqrt{5} + \sqrt{7}",
+            "8.02808",
+        ),
+        ("0.1/0.3", r"\frac{1}{3}", "0.333333"),
+        ("(-0.125)^(1/3)", "-0.5", "-0.5"),
+    ],
+)
+def test_the_exact_form_of_a_decimal_is_not_its_rounding(
+    asked: str, exact: str, decimal: str
+) -> None:
+    query = f"What is {asked}? Give exact form and a decimal approximation."
+    _intent, block = _verified(query)
+    reply = maybe_direct_math_reply(block, query)
+
+    assert block.canonical_answer == exact
+    assert reply is not None and f"\\approx {decimal}" in reply
+
+
+@pytest.mark.parametrize(
+    ("written", "value"),
+    [
+        ("0.1+0.2-0.3", "0"),
+        ("2.3-2.2-0.1", "0"),
+        ("1.1*1.1-1.21", "0"),
+        ("log(0.1)+1", "0"),
+        ("sqrt(0.25)-0.5", "0"),
+        ("0.1/0.3", "0.333333333333333"),
+        ("1.0001^1000", "1.10516539260322"),
+    ],
+)
+def test_decimals_that_cancel_leave_nothing(written: str, value: str) -> None:
+    from app.modules.math.solve.school_ops import evaluate_arithmetic
+
+    assert evaluate_arithmetic(written) == value
+
+
 def test_z_score_uses_all_labeled_values_and_does_not_search_for_meaning() -> None:
     query = (
         "A test has mean 72 and standard deviation 8. A student scored 88. "

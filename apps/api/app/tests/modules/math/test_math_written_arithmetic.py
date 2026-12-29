@@ -124,12 +124,13 @@ def test_decimal_long_division_appends_visible_placeholder_zeros() -> None:
 
 def test_division_below_the_divisor_keeps_appended_zeros_in_its_step() -> None:
     _intent, _block, spec = _work("Show steps: 1 divided by 3000")
-    assert spec.quotient == "0.000"
-    assert spec.working_operands == ["1.000", "3000"]
-    assert [step.partial_dividend for step in spec.division_steps] == ["1000"]
-    assert [step.column_end for step in spec.division_steps] == [3]
+    # Below 0.1 the quotient keeps three figures, so it is never 0.00.
+    assert spec.quotient == "0.0003333"
+    assert spec.working_operands == ["1.0000000", "3000"]
+    assert [step.partial_dividend for step in spec.division_steps] == ["10000"] * 4
+    assert [step.column_end for step in spec.division_steps] == [4, 5, 6, 7]
     assert spec.remainder == "1000"
-    assert "1000 ÷ 3000 gives 0." in spec.explanations[1]
+    assert "10000 ÷ 3000 gives 3." in spec.explanations[1]
 
 
 @pytest.mark.parametrize(
