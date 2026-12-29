@@ -178,6 +178,8 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: 
         (r"find $a_{n}$ for this sequence", "Find aₙ for this sequence"),
         (r"what is $\log_{b}(8)$", "What is log_b(8)"),
         (r"what is $\frac{x}{2}^{2}$", "What is (x/2)²"),
+        (r"simplify $\frac{1}{2}\frac{3}{4}$", "Simplify 1/2·3/4"),
+        (r"convert $2\pi \mathrm{rad}$ to degrees", "Convert 2π rad to degrees"),
     ],
 )
 def test_no_layout_is_left_once_its_signs_are_characters(message: str, title: str) -> None:
@@ -188,6 +190,11 @@ def test_no_layout_is_left_once_its_signs_are_characters(message: str, title: st
 def test_an_x_between_two_numbers_is_times(message: str) -> None:
     named = titles.finalize_generated_title("7 × 8", message)
     assert named is not None and named.text == "Calculating 7 × 8"
+
+
+def test_a_typed_product_keeps_its_signs_when_saved() -> None:
+    named = titles.finalize_generated_title("2*3*4", "2*3*4")
+    assert named is not None and normalize_chat_title(named.text) == "Calculating 2 × 3 × 4"
 
 
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:

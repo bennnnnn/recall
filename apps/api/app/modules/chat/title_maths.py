@@ -46,7 +46,7 @@ _SIGNS = {
 }  # fmt: skip
 # Maths the keypad draws. "C:\\Users" and "\\d+" are no maths for their backslash.
 _DRAWN = re.compile(
-    r"\\(?:[dt]?frac|sqrt|i{1,3}nt|oint|sum|prod|lim|binom|operatorname|begin\{cases|vec|mathbb"
+    r"\\(?:[dt]?frac|sqrt|i{1,3}nt|oint|sum|prod|lim|binom|operatorname|mathrm|begin\{cases|vec|mathbb"
     rf"|{'|'.join([*_CALLS, *_SIGNS])})(?![A-Za-z])"
 )
 _COMMAND = re.compile(r"\\[A-Za-z]+")
@@ -60,6 +60,9 @@ _FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 # "d/dx x", not "d/dxx".
 # Nor is "2 1/2" "21/2".
 _AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])|(?<=[\w)])(?=\\[dt]?frac\{)")
+# Two fractions side by side are their product, not "1/23/4".
+_BESIDE = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=\\[dt]?frac)")
+_UPRIGHT = re.compile(r"\\mathrm\{([^{}\\]*)\}")
 # "Wi-Fi" and "to-do" are words, "x-y" a difference.
 _HYPHENATED = re.compile(r"(?<![^\W_])[^\W\d_]{2,}-[^\W\d_]{2,}(?![^\W_])")
 _GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECASE)
@@ -208,11 +211,11 @@ def undrawn(words: str) -> str:
         # A sign between two values takes the space after it; "\\pi is" keeps its own.
         gap = "[ ]?" if sign in "×·÷±" else ""
         words = re.sub(rf"\\{command}(?![A-Za-z]){gap}", sign, words)
-    words = _FUNCTION.sub(r"\1", words)
+    words = _UPRIGHT.sub(r"\1", _FUNCTION.sub(r"\1", words))
     before = ""
     while words != before:  # the innermost box first
         before = words
-        words = _ROOT.sub(_root, words)
+        words = _BESIDE.sub(r"\1·", _ROOT.sub(_root, words))
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(_fraction, words)
     words = _DEGREE.sub("°", words)
@@ -303,6 +306,7 @@ def _kind(maths: str) -> tuple[str, str]:
 def _written(maths: str) -> str | None:
     """The maths as a title shows it, or None for LaTeX and for more than a row holds."""
     text = _BINARY.sub(r" \1 ", maths.replace("!=", "≠").strip().strip("$").rstrip("= ?"))
+    text = text.replace(" * ", " × ")  # "2 * 3 * 4" reads as an emphasised 3 when it is saved
     if _LATEX.search(text) or len(text) > _SHOWN_CHARS:
         return None
     return re.sub(r"\s*([=≤≥≠]|[<>]=?)\s*", r" \1 ", text).strip()
