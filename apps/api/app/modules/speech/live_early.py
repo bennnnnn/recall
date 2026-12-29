@@ -29,6 +29,8 @@ _LOWEST_RATE = 8_000
 _HIGHEST_RATE = 48_000
 # The pauses of one utterance transcribed at most; past them its turn asks for the whole.
 _MOST_PAUSES = 30
+# Transcriptions of the call's utterances under way at most: each holds the whole clip so far.
+_MOST_UNDER_WAY = 3
 
 Words = tuple[str | None, float]
 # An utterance's number in the call and its clip so far, to its words and their cost; it raises when
@@ -98,7 +100,11 @@ class EarlySpeech:
         self._pcm += pcm
         if frame.get("more") is not True:
             self._pauses += 1
-        if frame.get("more") is True or self._pauses > _MOST_PAUSES:
+        if (
+            frame.get("more") is True
+            or self._pauses > _MOST_PAUSES
+            or len(self._asked) >= _MOST_UNDER_WAY
+        ):
             self._words = None  # those written so far lack this sound
             return True
         task = asyncio.create_task(self._write(self._number, pcm_wav(bytes(self._pcm), rate)))

@@ -1003,6 +1003,27 @@ async def test_an_utterance_id_used_again_is_counted_again() -> None:
         assert early.take(_early_frame(b"\1\0" * 100, "a"))
         assert early.take(_early_frame(b"\1\0" * 100, "a"))
         assert early.take(_early_frame(b"\1\0" * 100, "b", more=True))
+        await asyncio.sleep(0.01)
     await asyncio.sleep(0)
     assert len(numbers) == 6
     assert len(set(numbers)) == 3
+
+
+async def test_early_words_under_way_are_few_and_the_turn_asks_for_the_whole() -> None:
+    """Thirty pauses at once held thirty whole clips in memory."""
+    asked: list[bytes] = []
+    hold = asyncio.Event()
+
+    async def transcribe(number: int, clip: bytes) -> tuple[str | None, float]:
+        asked.append(clip)
+        await hold.wait()
+        return "words", 0.0
+
+    early = EarlySpeech(transcribe)
+    for _ in range(10):
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+    await asyncio.sleep(0)
+    assert len(asked) == 3
+    said = early.finish("a")
+    assert said is not None and said.words is None
+    hold.set()

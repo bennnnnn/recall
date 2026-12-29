@@ -8,6 +8,9 @@ from __future__ import annotations
 
 # ~1-2s of compressed voice is larger than this; silence containers are not.
 _WEAK_AUDIO_BYTES = 24_000
+# Raw sound (live talk's WAV) is weighed as if compressed, by how long it runs: two seconds of
+# it is as weak as 24 KB.
+_COMPRESSED_BYTES_PER_SECOND = 12_000
 
 # Typical Whisper/YouTube outros on silence or fan noise, whole transcripts only: Whisper
 # learned them from subtitled videos (Amara.org's credits, a series' "to be continued") and
@@ -62,6 +65,14 @@ def _normalized_phrase(text: str) -> str:
 
 
 _HALLUCINATION_PHRASES = frozenset(_normalized_phrase(phrase) for phrase in _OUTROS)
+
+
+def compressed_size(audio: bytes) -> int:
+    """The clip's size; a WAV's as a compressed clip of its length would weigh."""
+    if not audio.startswith(b"RIFF"):
+        return len(audio)
+    byte_rate = int.from_bytes(audio[28:32], "little")
+    return len(audio) * _COMPRESSED_BYTES_PER_SECOND // byte_rate if byte_rate else len(audio)
 
 
 def sanitize_transcript(text: str, *, audio_size: int) -> str:
