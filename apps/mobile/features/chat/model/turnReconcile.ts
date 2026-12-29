@@ -3,6 +3,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import { sleep } from "@/lib/scheduleTimeout";
+import { isServerId } from "@/lib/serverId";
 
 /**
  * A turn the server took (it sent `start`) keeps running when the connection
@@ -56,15 +57,13 @@ export const OPENED_TURN_RECENT_MS = 2 * 60_000;
 /** A reopened turn has the same foreground deadline. */
 export const OPENED_TURN_POLLS = DROPPED_TURN_POLLS;
 
-const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * The user's message whose reply may still be coming in a page just read: the newest row,
  * the user's, saved (a server id) within `OPENED_TURN_RECENT_MS` of `now`; else null.
  */
 export function awaitedReplyOf(messages: readonly Message[], now: number): string | null {
   const newest = messages.at(-1);
-  if (!newest || newest.role !== "user" || !SERVER_ID.test(newest.id)) return null;
+  if (!newest || newest.role !== "user" || !isServerId(newest.id)) return null;
   const sentAt = Date.parse(newest.created_at);
   // Ages on the phone's clock against the server's: one far behind counted every question of
   // the last hour as recent (review of #2838), so a row from that far ahead is not.
@@ -109,7 +108,7 @@ export type DroppedTurnResult = {
 
 /** The server rows the phone shows already: everything from before the dropped turn. */
 export function knownServerIds(messages: Message[]): Set<string> {
-  return new Set(messages.filter((message) => SERVER_ID.test(message.id)).map((m) => m.id));
+  return new Set(messages.filter((message) => isServerId(message.id)).map((m) => m.id));
 }
 
 /** Where the dropped turn stands in the chat's newest page. */

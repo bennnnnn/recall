@@ -64,6 +64,8 @@ function makeStyles(theme: Theme) {
       paddingHorizontal: Space.gutter,
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
+      minHeight: Space.minTouch,
+      justifyContent: "center",
     },
     primaryText: {
       ...Type.label,

@@ -18,6 +18,7 @@ import {
 import { contentTypeForFileName } from "@/features/attachments/model/gallery";
 import { newShareFile } from "@/lib/accountFiles";
 import { shareLocalFile, shareOneAtATime } from "@/lib/share/file";
+import { abortError } from "@/lib/api/deadline";
 
 /** One native download, shared by every screen that asked for the same URL. */
 type Download = {
@@ -113,12 +114,6 @@ function hold(uri: string, signal: AbortSignal): void {
       void sweep();
     }
   }, { once: true });
-}
-
-function abortError(): Error {
-  const error = new Error("Download canceled");
-  error.name = "AbortError";
-  return error;
 }
 
 export function getCachedAttachmentFile(uri: string): string | null {

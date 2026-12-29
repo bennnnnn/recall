@@ -28,6 +28,7 @@ import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { useMathSpeechWords } from "@/lib/math/speechWords";
+import { RadioMark } from "./RadioMark";
 
 type Props = { content: string };
 
@@ -103,9 +104,7 @@ export function QuizCard({ content }: Props) {
               accessibilityLabel={richTextLabel(option)}
               style={({ pressed }) => [s.option, pressed && s.pressed]}
             >
-              <View style={[s.radio, picked && s.radioPicked]}>
-                {picked ? <View style={s.radioDot} /> : null}
-              </View>
+              <RadioMark picked={picked} />
               <AccessibleElementChildren>
                 <ChipText style={s.optionText} chip={s.chip}>
                   {option}
@@ -275,23 +274,6 @@ function makeStyles(t: Theme) {
       paddingVertical: Space.xxs,
     },
     pressed: { opacity: 0.6 },
-    radio: {
-      width: 22,
-      height: 22,
-      borderRadius: Radius.full,
-      borderWidth: 1.5,
-      borderColor: t.textSecondary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    // The accent, beside the card's Check answer button, not black.
-    radioPicked: { borderColor: t.primary, backgroundColor: t.primary },
-    radioDot: {
-      width: 8,
-      height: 8,
-      borderRadius: Radius.full,
-      backgroundColor: t.onPrimary,
-    },
     optionText: { flex: 1, ...Type.body, color: t.text },
     // The same pill as inline code in replies.
     chip: inlineCodeTextStyle(t),

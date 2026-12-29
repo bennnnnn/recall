@@ -36,6 +36,16 @@ export function guardReason<T>(read: () => T): { value: T } | { refused: string 
   }
 }
 
+/** A JSON number, finite. One argument, so `every(isFiniteNumber)` is safe. */
+export function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** A finite number no larger than `max` either way. */
+export function isNumberWithin(value: unknown, max: number): value is number {
+  return isFiniteNumber(value) && Math.abs(value) <= max;
+}
+
 /**
  * Strictly a JSON number. `Number(null)` and `Number("")` are both 0, so a coercing
  * reader takes a missing coordinate for the origin; the server always sends numbers.
