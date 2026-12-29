@@ -83,6 +83,9 @@ class ChatModel:
     # The most a call pays, USD per 1M tokens (input, output): the fastest host under it, for
     # every call. The fastest host of all asked eight times the usual price (2026-12-28).
     host_price_cap: tuple[float, float] | None = None
+    # The hosts a waited-for call tries first, in this order, before any other: where one was
+    # measured faster than the host OpenRouter calls the fastest.
+    first_hosts: tuple[str, ...] = ()
     # A voice model (Listen): the languages it reads well, as ISO 639-1 codes; empty when it
     # reads any. Listen gives a text to the first model of its lane that speaks its language.
     speaks_languages: frozenset[str] = frozenset()
@@ -114,6 +117,7 @@ def _or(
     cache_breakpoints: bool = False,
     stem_hosts_by_price: bool = False,
     host_price_cap: tuple[float, float] | None = None,
+    first_hosts: tuple[str, ...] = (),
 ) -> ChatModel:
     """OpenRouter-backed catalog entry (``openrouter_slug`` = OpenRouter model id)."""
     return ChatModel(
@@ -141,6 +145,7 @@ def _or(
         cache_breakpoints=cache_breakpoints,
         stem_hosts_by_price=stem_hosts_by_price,
         host_price_cap=host_price_cap,
+        first_hosts=first_hosts,
     )
 
 
@@ -182,6 +187,10 @@ CATALOG: tuple[ChatModel, ...] = (
         thinking_on="low",
         thinking_escalate="medium",
         cache_breakpoints=True,
+        # Amazon's two (owner, 2026-12-29: the fastest host for Amharic). On 16 short Amharic
+        # replies each, first word and whole reply (medians): Claude on AWS 0.50 and 1.5 s,
+        # Bedrock 0.73 and 1.4 s, OpenRouter's own fastest 0.73 and 2.0 s; all one price.
+        first_hosts=("claude-on-aws", "amazon-bedrock"),
         **_HAIKU,
     ),
     # The one model of chat and homework (owner, 2026-12-28), under two names: this one is the

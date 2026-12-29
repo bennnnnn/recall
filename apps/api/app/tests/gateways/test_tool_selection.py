@@ -78,7 +78,7 @@ async def test_selector_requires_explicit_no_tool_decision_and_retains_usage():
     assert request["stream"] is False
     assert request["max_tokens"] == 1024
     assert request["extra_body"]["provider"] == {
-        "sort": "latency",
+        "order": ["claude-on-aws", "amazon-bedrock"],
         "data_collection": "deny",
         "require_parameters": True,
     }

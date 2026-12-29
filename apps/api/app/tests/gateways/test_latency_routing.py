@@ -15,13 +15,26 @@ from app.services.model_health import model_of
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    route = provider_call.resolve_route("free-chat")
+    route = provider_call.resolve_route("fallback-vision-model")
 
     kwargs = provider_call.litellm_kwargs(settings, route, latency_sensitive=True)
 
     assert kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
 
 
+def test_haiku_asks_amazon_first_and_may_go_elsewhere() -> None:
+    """Amharic's replies began 0.73 s in on OpenRouter's fastest host, 0.50 on Claude on AWS."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    route = provider_call.resolve_route("free-chat")
+
+    kwargs = provider_call.litellm_kwargs(settings, route, latency_sensitive=True)
+
+    assert kwargs["extra_body"] == {"provider": _AMAZON_FIRST}
+    waited_for_by_nobody = provider_call.litellm_kwargs(settings, route)
+    assert waited_for_by_nobody["extra_body"] == {"provider": {"data_collection": "deny"}}
+
+
+_AMAZON_FIRST = {"order": ["claude-on-aws", "amazon-bedrock"], "data_collection": "deny"}
 _CAPPED = {
     "sort": "latency",
     "max_price": {"prompt": 0.11, "completion": 0.45},
@@ -100,7 +113,7 @@ async def test_visible_stream_passes_latency_routing_to_litellm() -> None:
     assert text == "hello"
     call = completion.await_args
     assert call is not None
-    assert call.kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
+    assert call.kwargs["extra_body"] == {"provider": _AMAZON_FIRST}
 
 
 def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None:
@@ -176,7 +189,7 @@ _CHEAPEST_FULL_PRECISION = {
         # Its chat reply keeps the fastest host under its price cap.
         ("smart-chat", False, _CAPPED),
         # A model that does not allow it keeps the fastest host on a STEM turn too.
-        ("free-chat", True, {"sort": "latency", "data_collection": "deny"}),
+        ("free-chat", True, _AMAZON_FIRST),
     ],
 )
 def test_a_stem_reply_goes_to_the_cheapest_full_precision_host_where_allowed(
@@ -216,8 +229,11 @@ async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
         ]
     assert tokens == ["ok"]
     deepseek, backup = (provider_call.resolve_route(a).model for a in ("smart-chat", "free-chat"))
-    usual = {"sort": "latency", "data_collection": "deny"}
-    assert sent == [(deepseek, _CHEAPEST_FULL_PRECISION), (deepseek, _CAPPED), (backup, usual)]
+    assert sent == [
+        (deepseek, _CHEAPEST_FULL_PRECISION),
+        (deepseek, _CAPPED),
+        (backup, _AMAZON_FIRST),
+    ]
 
 
 @pytest.mark.asyncio
@@ -301,7 +317,7 @@ async def test_a_model_refused_on_both_host_pools_hands_on_to_the_backup() -> No
         (deepseek, _CAPPED),
         (
             provider_call.resolve_route("free-chat").model,
-            {"sort": "latency", "data_collection": "deny"},
+            _AMAZON_FIRST,
         ),
     ]
 
@@ -480,7 +496,7 @@ async def test_a_model_not_priced_on_the_stem_hosts_counts_its_failure() -> None
                 stem=True,
             ):
                 pass
-    assert all(provider.get("sort") == "latency" for provider in sent)
+    assert all(provider == _AMAZON_FIRST for provider in sent)
     assert attempts and all(not a.stem_hosts and a.model_failed for a in attempts)
 
 
@@ -621,7 +637,7 @@ def _one_chunk(text: str):
 
 
 class _Sorted:
-    """A provider that records each request's host sort (and model) and answers "ok", or
+    """A provider that records each request's host sort (and model; "order" for a named host) and answers "ok", or
     fails while ``failing`` names the model and the sort."""
 
     def __init__(self, failing: set[tuple[str, str]] | None = None) -> None:
@@ -629,7 +645,8 @@ class _Sorted:
         self.failing = failing or set()
 
     async def __call__(self, **kwargs):
-        sent = (kwargs["model"], kwargs["extra_body"]["provider"]["sort"])
+        provider = kwargs["extra_body"]["provider"]
+        sent = (kwargs["model"], provider.get("sort", "order"))
         self.sent.append(sent)
         if sent in self.failing:
             raise _ServerDown("upstream error")
@@ -701,9 +718,9 @@ async def test_a_resting_backup_skips_its_stem_hosts_whatever_model_leads() -> N
         asked.append(alias)
         return await gate(alias)
 
-    provider = _Sorted(failing={(lead, "latency")})
+    provider = _Sorted(failing={(lead, "order")})
     await _stem_call(provider, "free-chat", ["smart-chat"], stem_hosts_open=open_for)
-    assert provider.sent == [(lead, "latency"), (deepseek, "latency")]
+    assert provider.sent == [(lead, "order"), (deepseek, "latency")]
     assert asked == ["smart-chat"]
 
 

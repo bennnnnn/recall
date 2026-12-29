@@ -98,11 +98,14 @@ def litellm_kwargs(
         # on the critical path before the user-visible stream. Every call asks
         # for providers that keep no data (``openrouter_privacy``).
         # A STEM reply on a model that allows it goes by price (``STEM_HOSTS``) instead.
-        # A model with a price cap always takes its fastest host under it.
+        # A model with a price cap always takes its fastest host under it, and one with
+        # ``first_hosts`` tries those first (OpenRouter goes on to the others when they fail).
         cap = route.host_price_cap
         routing: dict[str, object] = {"sort": "latency"} if latency_sensitive or cap else {}
         if cap:
             routing["max_price"] = {"prompt": cap[0], "completion": cap[1]}
+        if latency_sensitive and route.first_hosts:
+            routing = {"order": list(route.first_hosts)}
         if stem and route.stem_hosts_by_price:
             routing = dict(STEM_HOSTS)
         kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
