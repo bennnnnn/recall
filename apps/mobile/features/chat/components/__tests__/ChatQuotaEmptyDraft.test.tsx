@@ -18,9 +18,9 @@ jest.mock("@/features/todos/hooks/useTodosActions", () => ({
 }));
 // The offline foot's bubble is the sent message's own body (`UserMessageContent`'s tests).
 jest.mock("@/features/chat/components/UserMessageContent", () => ({ UserMessageContent: () => null }));
-jest.mock("@/features/chat/components/HomeFoot", () => {
+jest.mock("@/features/chat/components/LastChatCard", () => {
   const { Text: MockText } = jest.requireActual("react-native") as typeof import("react-native");
-  return { HomeFoot: () => <MockText>home foot</MockText> };
+  return { LastChatCard: () => <MockText>home foot</MockText> };
 });
 jest.mock("@/features/chat/hooks/useSavedComposerDrafts", () => ({
   useSavedComposerDrafts: () => ({ loaded: true, saveSoon: jest.fn(), noteEdited: jest.fn() }),
@@ -34,7 +34,7 @@ function EmptyChat() {
   const { typeInput, setInput } = useComposerDraftApi();
   const draft = useComposerDraftValueOptional();
   const { listFooter, homeFoot, emptyReply } = useThreadFeet({
-    lift, hasMessages: false, padOpen: false,
+    lift, hasMessages: false,
     chrome: { quotaOut: true, quotaOutLabel: "Daily limit reached", onQuotaUpgrade: upgrade },
   });
   return (
