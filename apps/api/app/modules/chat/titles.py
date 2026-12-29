@@ -469,11 +469,11 @@ def finalize_generated_title(
     ):
         return None
     if title_maths.only_maths(title):
-        # Maths alone says what was sent, not what is asked: a photo's equation, or a message
-        # that is one, gets its verb. A short line's own words ("Graph x = 2") have theirs.
+        # Maths alone says what was sent, not what is asked: it gets its verb, unless the
+        # user's own words hold that maths and theirs ("Graph x = 2").
         if not words or title_maths.only_maths(words):
             return _maths_title(words or title, title, locale)
-        if _at_attachment(user_message) is not None and not title_maths.holds_maths(words):
+        if not title_maths.holds(words, title):
             return _maths_title(title, title, locale)
         whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS
         if whole and len(words) <= _FALLBACK_CHARS:
@@ -504,7 +504,7 @@ def fallback_title(user_message: str, locale: str | None = None) -> ChatTitle:
     if names_nothing(user_message):
         return _SMALL_TALK
     text = _own_words(user_message)
-    if title_maths.only_maths(text):
+    if title_maths.only_maths(text) or title_maths.is_drawn(text):
         return _maths_title(text, None, locale)
     split = _at_attachment(user_message)
     if split is not None:

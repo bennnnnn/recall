@@ -64,6 +64,30 @@ def test_the_answer_the_model_adds_is_left_out() -> None:
     assert kept == titles.ChatTitle("Solving √x = 4")
 
 
+def test_a_bounded_sum_is_no_equation() -> None:
+    named = titles.finalize_generated_title("1+2+3=6", "$\\sum_{n=1}^{3}n$")
+    assert named == titles.ChatTitle("Calculating 1 + 2 + 3")
+
+
+@pytest.mark.parametrize(
+    ("message", "model", "title"),
+    [
+        ("find $\\frac{d}{dx}x^{3}$", "d/dx x³", "Finding a derivative"),
+        ("integrate $\\int x^{2}dx$", "∫x² dx", "Finding an integral"),
+        ("$\\operatorname{sum}(1,2,3)$", None, "Maths calculation"),
+        ("$\\operatorname{stdev}(1,2,3)$", None, "Maths calculation"),
+    ],
+)
+def test_no_title_shows_latex(message: str, model: str | None, title: str) -> None:
+    assert titles.fallback_title(message).text == title
+    assert model is None or titles.finalize_generated_title(model, message).text == title
+
+
+@pytest.mark.parametrize("text", ["C:\\Users\\Alice\\Downloads", "\\d+"])
+def test_a_path_or_a_pattern_is_no_maths(text: str) -> None:
+    assert not title_maths.only_maths(text)
+
+
 def test_a_title_that_says_what_is_asked_is_kept() -> None:
     kept = titles.finalize_generated_title("Derivative of x³", "$\\frac{d}{dx}x^{3}$")
     assert kept == titles.ChatTitle("Derivative of x³")
@@ -79,6 +103,7 @@ def test_a_title_that_says_what_is_asked_is_kept() -> None:
         # A caption beside a photo holds no maths: the photo's names the chat.
         (f"can you solve this\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
         (f"pls\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
+        (f"solve this step-by-step\n\n{PHOTO}", "Solving x² + x + 2 = 0"),
         (f"graph x² + x + 2 = 0\n\n{PHOTO}", "Graph x² + x + 2 = 0"),
     ],
 )

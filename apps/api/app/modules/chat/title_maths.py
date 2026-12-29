@@ -13,8 +13,17 @@ import re
 
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS
+from app.services.stem.symbolic_text import fold_superscripts
 
-_FUNCTIONS = MATHS_FUNCTION_WORDS | {"lim", "mean", "median", "mod", "max", "min", "pi"}
+_FUNCTIONS = MATHS_FUNCTION_WORDS | set(
+    "lim mean median mode mod max min range sum count stdev variance gcd lcm pi".split()
+)
+# Maths the keypad draws. "C:\\Users" and "\\d+" are no maths for their backslash.
+_DRAWN = re.compile(
+    r"\\(?:[dt]?frac|sqrt|i{1,3}nt|oint|sum|prod|lim|binom|operatorname|begin\{cases|times|cdot|div"
+    r"|pm|pi|theta|alpha|beta|sin|cos|tan|cot|sec|csc|arc[a-z]{3}|log|ln|vec|infty|leq?|geq?|neq?"
+    r"|lfloor|lceil|left|circ|prime)(?![A-Za-z])"
+)
 _COMMAND = re.compile(r"\\[A-Za-z]+")
 # A raised digit is a letter to ``\w``: "x²y" is two letters.
 _LETTERS = re.compile(r"[^\W\d_²³¹⁰⁴-⁹⁻ⁿ]+")
@@ -134,12 +143,22 @@ def only_maths(text: str) -> bool:
     if any(_is_word(token) for token in _COMMAND.sub(" ", plain).split()):
         return False
     called = any(name.casefold() in _FUNCTIONS for name in _CALL.findall(plain))
-    return bool(called or "\\" in text or _RELATION.search(text) or _OPERATOR.search(text))
+    return bool(called or _DRAWN.search(text) or _RELATION.search(text) or _OPERATOR.search(text))
 
 
-def holds_maths(text: str) -> bool:
-    """An equation or a sum stands somewhere in ``text``, words beside it or not."""
-    return bool(_RELATION.search(text) or _OPERATOR.search(text))
+def is_drawn(text: str) -> bool:
+    """``text`` holds keypad LaTeX, which no title shows."""
+    return _DRAWN.search(text) is not None
+
+
+def _typed(text: str) -> str:
+    """The characters alone, one way of writing powers and of the minus: "x² - 4" is "x^2-4"."""
+    return re.sub(r"\s+", "", fold_superscripts(text)).replace("−", "-").casefold()
+
+
+def holds(words: str, maths: str) -> bool:
+    """``words`` hold this same maths: "graph y=2x+1" holds "y = 2x + 1"."""
+    return _typed(maths) in _typed(words)
 
 
 def _named(command: re.Match[str]) -> str:
@@ -186,6 +205,7 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     shown = _written(message)
     if shown is None and model_title and only_maths(model_title):
         # "√16 = 4" for "√16": what the model adds is the answer.
-        asked = model_title if _RELATION.search(message) else _RELATION.split(model_title)[0]
+        stated = _RELATION.search(_BOUNDS.sub("", message))
+        asked = model_title if stated else _RELATION.split(model_title)[0]
         shown = _written(asked)
     return names[verb].format(shown) if shown and "{}" in names[verb] else names[bare]
