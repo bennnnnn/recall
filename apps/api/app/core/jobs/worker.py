@@ -27,7 +27,7 @@ from app.core.jobs.dedupe import (
     _refresh_running_claim_loop,
     _release_dedupe,
 )
-from app.core.jobs.delayed import attempt_scope, move_due
+from app.core.jobs.delayed import attempt_of, attempt_scope, move_due
 from app.core.jobs.inflight import InFlight
 from app.core.jobs.outcomes import hold_unknown_type, retry_later
 from app.core.jobs.pending import _ack_trimmed_entries, _drop_poison_entries, _forget_consumer
@@ -42,7 +42,7 @@ from app.core.jobs.queue import (
     done_ttl_seconds,
     trim_jobs_stream,
 )
-from app.core.log_context import bound_log_ids
+from app.core.log_context import bound_log_ids, origin_ids
 from app.core.redis import get_jobs_redis_client, redis_failure_level
 
 logger = logging.getLogger("app.core.jobs")
@@ -74,7 +74,8 @@ async def _process_one_entry(
     fields: dict[str, Any],
 ) -> None:
     """Claim, dispatch, then ack or dead-letter a single stream entry (safe to run concurrently)."""
-    with bound_log_ids(job=entry_id, job_type=fields.get("type")):
+    ids = origin_ids(fields.get("origin"))
+    with bound_log_ids(**ids, job=entry_id, job_type=fields.get("type")):
         await _process_one_entry_logged(redis, settings, entry_id, fields)
 
 
@@ -105,7 +106,17 @@ async def _process_one_entry_logged(
         owns_claim = True
         if dedupe_key:
             keepalive = asyncio.create_task(_refresh_running_claim_loop(redis, dedupe_key))
-        await _dispatch_with_retries(redis, settings, entry_id, fields, dedupe_key)
+        started = time.perf_counter()
+        waited_ms = _waited_ms(entry_id)
+        outcome = await _dispatch_with_retries(redis, settings, entry_id, fields, dedupe_key)
+        # Its line in the log of the turn that queued it: that it ran, how, and after what wait.
+        logger.info(
+            "job_done outcome=%s attempt=%d ms=%d waited_ms=%d",
+            outcome,
+            attempt_of(fields),
+            (time.perf_counter() - started) * 1000,
+            waited_ms,
+        )
     except asyncio.CancelledError:
         # The worker is stopping (deploy, SIGTERM) mid-job. Leave the entry
         # pending so a live worker's reclaim runs it again; acking here
@@ -130,6 +141,12 @@ async def _process_one_entry_logged(
             await _ack_entry(redis, entry_id)
 
 
+def _waited_ms(entry_id: str) -> int:
+    """How long the entry was on the stream; its id starts with the time it was added."""
+    added, _, _ = entry_id.partition("-")
+    return max(0, int(time.time() * 1000) - int(added)) if added.isdigit() else 0
+
+
 async def _claim_entry(
     redis: Redis, entry_id: str, dedupe_key: str | None
 ) -> Literal["run", "done", "in_flight"]:
@@ -149,8 +166,9 @@ async def _dispatch_with_retries(
     entry_id: str,
     fields: dict[str, Any],
     dedupe_key: str | None,
-) -> None:
+) -> str:
     """Run one attempt; a transient failure comes back later (``delayed``), not in this slot.
+    Returns how it ended, for the job's line.
 
     The claim was just taken with its full TTL, and the keepalive refreshes it while the
     handler runs: refreshing it here too was two Redis round trips per job for nothing.
@@ -167,17 +185,22 @@ async def _dispatch_with_retries(
         # TTL; reclaim must not xack until it expires (or the keepalive dies
         # with the worker).
         await _extend_dedupe(redis, dedupe_key, done_ttl_seconds(fields.get("type")))
+        return "ok"
     except JobSkipped:
         # Nothing done this time: a later request for the same job must still run.
         await _release_dedupe(redis, dedupe_key)
+        return "skipped"
     except JobDiscardError as exc:
         logger.warning("Discarding job id=%s: %s", entry_id, exc)
         await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc), discarded=True)
+        return "discarded"
     except JobGaveUpError as exc:
         logger.error("Job id=%s gave up: %s", entry_id, exc)
         await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc))
+        return "gave_up"
     except UnknownJobTypeError as exc:
         await hold_unknown_type(redis, entry_id, fields, dedupe_key, str(exc))
+        return "unknown_type"
     except Exception as exc:
         if isinstance(exc, TimeoutError) and deadline.expired():
             # Not retried: a handler that ran out its whole deadline would
@@ -191,8 +214,8 @@ async def _dispatch_with_retries(
             sentry.report_exception(f"job_timeout:{fields.get('type')}")
             error = f"timed out after {job_timeout}s"
             await _dead_letter(redis, entry_id, fields, dedupe_key, error)
-            return
-        await retry_later(redis, entry_id, fields, dedupe_key)
+            return "timed_out"
+        return await retry_later(redis, entry_id, fields, dedupe_key)
 
 
 async def _dead_letter(

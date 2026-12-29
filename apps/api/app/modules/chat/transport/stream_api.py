@@ -302,7 +302,8 @@ async def _turn_sse_lines(
         raise
 
     turn = _SseTurn(outcome, event_queue, cancel_event, stop)
-    producer = turn.start(stream_factory, claim)
+    with bound_log_ids(message=claim.message_id):  # the producer's task keeps it
+        producer = turn.start(stream_factory, claim)
     if stop is not None:
         producer.add_done_callback(stop.clear_soon)  # a Stop said late is the stream's alone
     register_inflight_stream(chat_id, producer, stop=turn.stop_reply)
