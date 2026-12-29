@@ -1,6 +1,6 @@
 /**
  * createFilePref: the one cache, read and write around a device preference's file. Six
- * preferences each wrote this by hand, and all but onboarding let a read that landed after a
+ * preferences each wrote this by hand, and all but one let a read that landed after a
  * tap in Settings put the old value back for the session.
  */
 import * as FileSystem from "expo-file-system/legacy";
