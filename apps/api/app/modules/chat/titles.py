@@ -483,9 +483,10 @@ def finalize_generated_title(
         maths = title_maths.without_answer(words, title)
         if split and not title_maths.holds(words, maths):
             return _maths_title(maths, maths, locale)
-        named = fallback_title(user_message, locale)
+        # The user's own ask is a name: it replaces a "Greeting", as the model's title would.
+        named = ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
         if title_maths.holds(named.text, maths):
-            return ChatTitle(_superscript_powers(named.text))
+            return named
         return _ask_beside(words, maths) or named
     return ChatTitle(_superscript_powers(title))
 

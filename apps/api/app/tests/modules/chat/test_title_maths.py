@@ -160,6 +160,14 @@ def test_a_hyphenated_subject_is_no_difference(subject: str) -> None:
     assert titles.fallback_title(subject).text.casefold() == subject.casefold()
 
 
+@pytest.mark.parametrize(
+    ("message", "model"), [("what is 12*7", "12 × 7"), ("the square root of 16", "√16")]
+)
+def test_an_ask_in_other_signs_still_names_a_greeting_chat(message: str, model: str) -> None:
+    named = titles.finalize_generated_title(model, message)
+    assert named == titles.ChatTitle(message[0].upper() + message[1:])
+
+
 def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
     file = PHOTO.replace("[Image", "[File")
     named = titles.finalize_generated_title("x² - 4 = 0", f"Solve this\n\n{file}\nx^2-4=0")
