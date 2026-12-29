@@ -189,7 +189,7 @@ def test_maths_alone_names_no_photo_and_no_worded_ask(message: str, title: str) 
             "covid-19",
         ),
         *("v = 10 m/s", "15% of 80", "Solve 3x=3", "who won 3-1?", "ok = good", "dx", "hi"),
-        "3x=3 እባክህ",
+        *("3x=3 እባክህ", "2+2 क्या है", "x का मान ज्ञात करें 2x+3=7"),
     ],
 )
 def test_names_words_and_formulas_are_not_only_maths(text: str) -> None:

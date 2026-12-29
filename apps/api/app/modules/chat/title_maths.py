@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 from app.core.validation import normalize_locale_code
-from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS
+from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS, in_other_script
 from app.services.stem.symbolic_text import fold_superscripts
 
 _FUNCTIONS = MATHS_FUNCTION_WORDS | set(
@@ -139,6 +139,8 @@ _NAMES: dict[str, dict[str, str]] = {
 
 def _is_word(token: str) -> bool:
     """A word of prose, not a letter, a product of letters ("ma" in "F=ma") or a function."""
+    if in_other_script(token):  # a Hindi vowel sign ends a run of letters: "का" is one
+        return True
     runs = _LETTERS.findall(token)
     prose = [run for run in runs if run.casefold() not in _FUNCTIONS]
     if any(len(run) > 2 for run in prose):
