@@ -197,7 +197,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 13.1 | Onboarding completes and lands on chat | ☐ | ☐ | First-run only |
+| 13.1 | First open shows sign-in; signing in lands on chat | ☐ | ☐ | First-run only |
 | 13.2 | Edit profile fields (name, age, country, job) | ☐ | ☐ | Saves + reflects in Settings |
 | 13.3 | Data controls — export my data | ☐ | ☐ | Produces a downloadable archive |
 | 13.4 | Data controls — delete account | ☐ | ☐ | Confirms; clears sessions + data |
@@ -304,7 +304,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 
 | # | Test | iPad | Notes |
 |---|------|------|-------|
-| 19.1 | Sign in with Apple and with Google, then onboarding | ☐ | Lands on chat. |
+| 19.1 | Sign in with Apple and with Google | ☐ | Lands on chat. |
 | 19.2 | Send, stream, stop and regenerate in portrait and landscape | ☐ | Composer above the keyboard, also with a hardware keyboard attached; messages keep their width. |
 | 19.3 | Rotate mid-stream, open the drawer, rotate back | ☐ | No clipped header, stray overlay, or drawer stuck half open. |
 | 19.4 | Split View and Slide Over at ⅓, ½ and ⅔ width | ☐ | Layout reflows like a narrow phone; nothing overlaps. |

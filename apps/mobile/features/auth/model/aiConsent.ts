@@ -18,7 +18,7 @@ const AI_CONSENT_ROUTE = "/consent";
 
 // Sign-in screens are left by the root stack's guard once an account is in (AppStack.tsx),
 // which opens the chat; the check runs there, not on the screens being left.
-const ROUTES_WITHOUT_CONSENT_CHECK = new Set([AI_CONSENT_ROUTE, "/login", "/onboarding"]);
+const ROUTES_WITHOUT_CONSENT_CHECK = new Set([AI_CONSENT_ROUTE, "/login"]);
 
 /** Where to send the app from ``pathname``: the consent screen, or nowhere. Covers
  * every signed-in route (chat, deep links, a notification tap), not just the chat. */

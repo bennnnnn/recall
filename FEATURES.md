@@ -1447,10 +1447,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.
-- ✅ **Onboarding** — a first-run welcome screen, shown once before the first sign-in: feature
-  slides that turn by themselves every 4 s and loop (a swipe or a dot turns them too; held under
-  a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
-  background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
+- ✅ **First open** — straight on sign-in: no welcome screen or feature slides before it
+  (owner, 2026-12-29).
 - ✅ **First tour** — once for an account, right after it is made (its AI notice agreed within a
   day, no chat yet): three scenes the app plays itself, Scan a problem, Use the calculator, Ask
   anything (owner, 2026-12-29: real, titles only). Each works the app's own parts on a phone-size
@@ -1482,7 +1480,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   animation.
 - ✅ **iOS haptics** — `expo-haptics` on real devices (graceful no-op on Android / Expo Go).
 - ✅ **Screen transitions** — shared stack presets: iOS-native push + back gestures on nested
-  stacks, fade for auth/onboarding, fade-from-bottom for drawer utility screens (memory, todos).
+  stacks, fade for sign-in, fade-from-bottom for drawer utility screens (memory, todos).
 - ✅ **Shared Button / type / space / motion tokens** — primary CTAs via `ui/controls/Button.tsx`;
   `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts`; lint holds every style outside the domain graphics to them.
 - ✅ **Full typography/spacing ownership on screens** — `app/*` screens and settings
@@ -1494,7 +1492,6 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - Nobody chooses a model: no Models page and no composer picker.
 - User-message copy stays **long-press only** (with a "Long press to copy"
   accessibility hint); no visible copy button on user bubbles.
-- Onboarding keeps a single CTA.
 - Schedule secondary meta uses the shared `Type.caption` token — no new
   pill component.
 

@@ -52,6 +52,11 @@ type Logged = { method: string; path: string; status: number; at: number };
 const mockLog: Logged[] = [];
 const mockSecure = new Map<string, string>();
 const mockFiles = new Map<string, string>();
+/** A phone whose first answer's plans offer is behind it (`welcomePlans`), holding nothing else. */
+function settledPhone(): void {
+  mockFiles.clear();
+  mockFiles.set("file:///doc/recall.welcome_plans.txt", "0");
+}
 let mockParams: Record<string, string | undefined> = {};
 const mockRouter = {
   push: jest.fn((href: unknown) => mockRouteTo(href)),
@@ -774,6 +779,7 @@ beforeEach(() => {
 
 it("keeps every step of an everyday session within its requests", async () => {
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
+  settledPhone();
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
   }));
@@ -964,7 +970,7 @@ it("keeps the owner's typical session light: one socket for the conversation, an
   steps.length = 0;
   liveSockets.clear();
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1018,7 +1024,7 @@ it("closes the conversation's socket at once when the user leaves for To-do, and
   steps.length = 0;
   liveSockets.clear();
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1051,7 +1057,7 @@ it("brings a new chat's title, and leaves no socket or send hanging, off the hap
   steps.length = 0;
   liveSockets.clear();
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1234,7 +1240,7 @@ it("keeps a server outage within its requests, with nothing in a loop", async ()
   const random = jest.spyOn(Math, "random").mockReturnValue(0.5);
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1388,7 +1394,7 @@ function listReads(requests: string[]): string[] {
 it("reads the list on screen again once, 0 to 10 s after an outage ends, and nothing else", async () => {
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1489,7 +1495,7 @@ it("reads a list on screen as the API came back once: its own read is the reconn
   const random = jest.spyOn(Math, "random").mockReturnValue(0.5);
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1531,7 +1537,7 @@ it("clears the banner at the first 200 after an outage and reads the open chat o
   steps.length = 0;
   savedTurn = [];
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1589,7 +1595,7 @@ const UNSEEN_OUTAGES: { title: string; outage: Outage }[] = [
 it("checks the connection once for a burst of reads that find no API, then reads the page again", async () => {
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1671,7 +1677,7 @@ it("checks the connection once for a socket that meets an outage, and shows the 
   steps.length = 0;
   socketDrops.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1716,7 +1722,7 @@ it("checks the connection once for a socket that meets an outage, and shows the 
 it("keeps a send made with the API out waiting in the thread, and sends it once the API is back", async () => {
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1771,7 +1777,7 @@ const CRAFTED_CHAT_IDS = [
 it("opens a fresh chat for a link whose chat is no server id, and deletes nothing", async () => {
   steps.length = 0;
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
     id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
@@ -1806,7 +1812,7 @@ it("opens a fresh chat for a link whose chat is no server id, and deletes nothin
 
 it("withdraws a slow first send when New chat is tapped from Home", async () => {
   mockSecure.clear();
-  mockFiles.clear();
+  settledPhone();
   mockParams = {};
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({

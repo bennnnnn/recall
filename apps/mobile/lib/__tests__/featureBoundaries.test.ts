@@ -53,7 +53,6 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/purchases.ts",
     // Bootstrap hands it the store's trial; sign-out takes the reminder away.
     "model/trialReminder.ts",
-    "model/welcomePlans.ts",
   ],
   chat: [
     // The message box, thread and calculator the first tour plays.
