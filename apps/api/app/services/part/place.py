@@ -15,6 +15,7 @@ import math
 import re
 
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
+from app.services.text.fence_langs import SOLVED_PICTURE_LANGS
 from app.services.text.md_fence_scan import Fence, block_end, iter_fences
 from app.services.text.number_text import DECIMAL
 
@@ -134,7 +135,7 @@ def pictures_under_cards(text: str, placed: list[tuple[str, str]]) -> str:
 # Pictures the server draws under a reply.
 # A molecule's numbers are its atoms' coordinates and counts, no value a part states: its
 # picture stays where chemistry put it (review, #2521).
-_PICTURE_LANGS = frozenset({"geometry", "graph", "simulation", "chart"})
+_PICTURE_LANGS = SOLVED_PICTURE_LANGS | {"chart"}
 _NUMBER = re.compile(rf"-?{DECIMAL}")
 # A sampled path (a trajectory's points, a curve's samples) is no value the question states.
 _SAMPLES = 4

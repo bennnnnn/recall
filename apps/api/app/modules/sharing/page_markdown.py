@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from app.modules.sharing.page_copy import CopyKey
 from app.modules.sharing.page_inline import inline_html, math_html
 from app.modules.sharing.snapshot import FILE_LINE, HIDDEN_FENCE_LANGS, PHOTO_LINE
+from app.services.stem.answer_fence import ANSWER_HEADER_LINES, CHEMISTRY_NOTATION_LINE
 from app.services.text.draft_fences import DRAFT_LANGS
 from app.services.text.md_fence_scan import iter_fences
 
@@ -63,8 +64,6 @@ _APP_ONLY_LANGS = frozenset(
     }
 )
 # The answer card's header lines (``apps/mobile/lib/answerNotation.ts``), never its value.
-_ANSWER_HEADERS = frozenset({"verified: true", "verified: false", "label: answer"})
-_CHEMISTRY_NOTATION = "notation: chemistry"
 _ANSWER_PART = re.compile(r"part: [a-h]")
 
 _HEADING = re.compile(r"(#{1,6})[ \t]+(.+)")
@@ -290,12 +289,8 @@ def _list_html(items: list[tuple[int, bool, str]]) -> str:
 def _answer_html(body: str, words: PageWords) -> str:
     lines = [line.strip() for line in body.strip().split("\n")]
     chemistry = False
-    while len(lines) > 1 and (
-        lines[0] in _ANSWER_HEADERS
-        or lines[0] == _CHEMISTRY_NOTATION
-        or _ANSWER_PART.fullmatch(lines[0])
-    ):
-        chemistry = chemistry or lines[0] == _CHEMISTRY_NOTATION
+    while len(lines) > 1 and (lines[0] in ANSWER_HEADER_LINES or _ANSWER_PART.fullmatch(lines[0])):
+        chemistry = chemistry or lines[0] == CHEMISTRY_NOTATION_LINE
         lines.pop(0)
     value = "\n".join(lines).strip()
     if chemistry or "$" in value:

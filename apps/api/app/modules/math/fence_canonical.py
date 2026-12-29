@@ -24,10 +24,10 @@ _GEOMETRY_TYPES = frozenset(
         "sector",
     }
 )
-_GRAPH_TYPES = frozenset({"function", "vertical", "number_line", "trajectory", "inequality"})
+GRAPH_TYPES = frozenset({"function", "vertical", "number_line", "trajectory", "inequality"})
 _ALIASES = {"rect": "rectangle", "trapezoid": "trapezium"}
 # Shapes a model's fence may name: one of these that the turn did not draw is dropped.
-_KNOWN = (_GEOMETRY_TYPES | _GRAPH_TYPES | {"points", "trapezium", "rhombus", "kite"}) - {"rect"}
+_KNOWN = (_GEOMETRY_TYPES | GRAPH_TYPES | {"points", "trapezium", "rhombus", "kite"}) - {"rect"}
 
 
 def canonical_replacement(
@@ -67,7 +67,7 @@ def canonical_replacement(
     # Model often emits a y=f(x) step for "graph x > 3"; replace any graph
     # fence with the verified number line.
     for fence in fences:
-        if fence.get("type") == "inequality" and data_type in _GRAPH_TYPES:
+        if fence.get("type") == "inequality" and data_type in GRAPH_TYPES:
             return json.dumps(fence, separators=(",", ":"))
         if fence.get("type") == "number_line" and data_type in {
             "function",
@@ -135,7 +135,7 @@ def spec_fence_kind(spec: dict[str, object]) -> str | None:
         return "arithmetic"
     if spec_type in _GEOMETRY_TYPES:
         return "geometry"
-    if spec_type in _GRAPH_TYPES:
+    if spec_type in GRAPH_TYPES:
         return "graph"
     if any(key in spec for key in ("width", "height", "side", "radius", "base", "top")):
         return "geometry"

@@ -41,6 +41,7 @@ from app.modules.billing import can_use
 from app.modules.chat import finish_turn
 from app.modules.conversation import history, turn_record
 from app.modules.images.intent import image_reference_ids as image_reference_ids
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL
 from app.modules.images.turn_references import shown_in_chat, turn_reference_ids
 from app.modules.images.written_bytes import WrittenBytes
 from app.services import quota as quota_service
@@ -50,7 +51,6 @@ logger = logging.getLogger(__name__)
 
 _MAX_PROMPT_LEN = 2000
 _USER_MESSAGE_PREFIX = "Generate image: "
-_IMAGE_MODEL_ALIAS = "image-gen-model"
 
 AspectRatio = Literal["1:1", "16:9", "9:16", "4:3", "3:4"]
 _ALLOWED_ASPECT_RATIOS: frozenset[str] = frozenset({"1:1", "16:9", "9:16", "4:3", "3:4"})
@@ -95,7 +95,7 @@ async def generate_image(
     if not settings.openrouter_api_key:
         return None
 
-    model = (settings.image_generation_model or openrouter_slug(_IMAGE_MODEL_ALIAS)).strip()
+    model = (settings.image_generation_model or openrouter_slug(GENERATED_PICTURE_MODEL)).strip()
     if on_call is not None:
         on_call()
     return await image_gateway.generate_via_openrouter(
@@ -426,7 +426,7 @@ async def _persist_turn(
             user_id=user_id,
             role="assistant",
             content=image_marker(stored.image.attachment_id),
-            model=get_model(_IMAGE_MODEL_ALIAS).id,
+            model=get_model(GENERATED_PICTURE_MODEL).id,
         )
         await attachments_service.add_server_images(
             session,

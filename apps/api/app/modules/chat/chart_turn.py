@@ -39,6 +39,7 @@ from app.modules.turn_reading.chart import (
 )
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
 from app.services.prompt_safety import text_before_attachment_markers
+from app.services.text.fence_langs import CHART_LANGS
 from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
@@ -46,9 +47,6 @@ if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
 
 logger = logging.getLogger(__name__)
-
-# The tags a reply's chart is written under (the phone's ``chart`` fence).
-_CHART_LANGS = frozenset({"chart", "vega", "vega-lite", "plot"})
 
 
 def chart_turn(line: str, earlier: Sequence[tuple[str, str]]) -> tuple[str, str | None] | None:
@@ -178,7 +176,7 @@ def placed_charts(
     cursor = 0
     placed = False
     for fence in iter_fences(text):
-        if not fence.closed or fence.lang not in _CHART_LANGS:
+        if not fence.closed or fence.lang not in CHART_LANGS:
             continue
         spec = parse_chart_body(text[fence.body_start : fence.body_end])
         if model_chart_kind(spec) is None:

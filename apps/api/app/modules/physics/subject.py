@@ -48,6 +48,7 @@ from app.modules.turn_reading.see_request import asks_to_see
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedPhysicsBlock
 from app.services.stem.graph_facts import GraphFactReader, GraphFacts
 from app.services.subject_hints import SubjectHints
+from app.services.text.fence_langs import SOLVED_PICTURE_LANGS
 
 if TYPE_CHECKING:
     from app.core.config import Settings
@@ -332,10 +333,6 @@ def _read_graph_facts(text: str) -> GraphFacts:
     return read_graph_facts(text)
 
 
-# The fences the server draws a picture in: a scene or diagram, a curve, a figure.
-_PICTURE_LANGS = frozenset({"simulation", "graph", "geometry"})
-
-
 def holds_a_picture(text: str) -> bool:
     """The reply holds one of the server's pictures."""
     return bool(_picture_kinds(text))
@@ -350,7 +347,9 @@ def _picture_kinds(text: str) -> set[str]:
     from app.services.text.md_fence_scan import iter_fences
 
     return {
-        fence.lang for fence in iter_fences(text) if fence.closed and fence.lang in _PICTURE_LANGS
+        fence.lang
+        for fence in iter_fences(text)
+        if fence.closed and fence.lang in SOLVED_PICTURE_LANGS
     }
 
 

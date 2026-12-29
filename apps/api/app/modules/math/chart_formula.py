@@ -21,11 +21,11 @@ from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import GraphSampleInput
 from app.modules.math.tools.block import verified_curves
+from app.services.text.fence_langs import CHART_LANGS
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 
-CHART_FENCE_LANGS = ("chart", "vega", "vega-lite", "plot")
 CHART_FAIL_NOTE = "*Could not draw that chart.*"
 _FORMULA_KEYS = ("fn", "expr", "expression", "function", "formula", "equation")
 _DOMAIN_KEYS = ("domain", "x_range", "xRange", "x_domain", "xDomain", "range")
@@ -56,7 +56,7 @@ class _FormulaChart:
 def has_formula_chart(content: str) -> bool:
     """Cheap: a chart fence whose text names a formula key or a sequence."""
     for fence in iter_fences(content):
-        if fence.closed and fence.lang in CHART_FENCE_LANGS:
+        if fence.closed and fence.lang in CHART_LANGS:
             body = content[fence.body_start : fence.body_end]
             if any(f'"{key}"' in body for key in (*_FORMULA_KEYS, "sequence")):
                 return True
@@ -235,7 +235,7 @@ def formula_charts_to_graphs(content: str, settings: Settings) -> str:
     pieces: list[str] = []
     cursor = 0
     for fence in iter_fences(content):
-        if not fence.closed or fence.lang not in CHART_FENCE_LANGS:
+        if not fence.closed or fence.lang not in CHART_LANGS:
             continue
         spec = _chart_json(content[fence.body_start : fence.body_end])
         replacement = _redraw(spec, settings) if spec is not None else None

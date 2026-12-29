@@ -52,6 +52,7 @@ from app.modules.chat.turn_resources import TurnResources, refund_turn_quota
 from app.modules.chat.turn_settle import charge_unsent_reply, finalize_stream_turn_db
 from app.modules.chat.turn_trace import emit_turn_trace
 from app.modules.images.answer_photo import AnswerPhoto
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -312,7 +313,7 @@ async def _finish_terminal_image_turn(
     if outcome is not None:
         outcome.message_id = ctx.terminal_image_message_id
         outcome.final_content = ctx.terminal_image_content
-        outcome.resolved_model = ctx.terminal_image_model or "image-gen-model"
+        outcome.resolved_model = ctx.terminal_image_model or GENERATED_PICTURE_MODEL
     await _refund_turn(deps, redis, ctx, resources)
     await await_user_message_persist(ctx)
     await finalize_terminal_image_turn(deps, redis, settings, ctx, outcome)

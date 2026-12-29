@@ -16,6 +16,7 @@ from app.gateways.mcp.base import ToolContext, ToolResult
 from app.models.schemas.tools import GenerateImageToolInput
 from app.modules.billing import can_use
 from app.modules.images import generation as image_generation_service
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL
 from app.modules.images.tool_result import terminal_image_result
 
 logger = logging.getLogger(__name__)
@@ -106,5 +107,5 @@ class ImageGenAdapter:
                 "Image generated. The app will show it — do not invent URLs or write another reply."
             ),
             no_marker="Image generation did not produce an attachment marker.",
-            default_model="image-gen-model",
+            default_model=GENERATED_PICTURE_MODEL,
         )
