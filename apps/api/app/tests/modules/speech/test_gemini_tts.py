@@ -195,7 +195,8 @@ def _frames(wav: bytes) -> int:
 
 async def test_a_reading_is_handed_on_at_its_rests() -> None:
     """The first rest past 0.6 s, then past three more; none of the audio is lost."""
-    pcm = _tone(0.3) + _hush(0.2) + _tone(1.3) + _hush(0.3) + _tone(3.5) + _hush(0.2) + _tone(1.0)
+    word = _tone(0.7) + _hush(0.1) + _tone(0.5)  # a held consonant is no rest
+    pcm = _tone(0.3) + _hush(0.2) + word + _hush(0.3) + _tone(3.5) + _hush(0.2) + _tone(1.0)
     got: list[bytes] = []
 
     async def on_piece(audio: bytes, content_type: str) -> None:
@@ -206,7 +207,7 @@ async def test_a_reading_is_handed_on_at_its_rests() -> None:
     for at in range(0, len(pcm), 4_099):  # chunks that split a sample
         await pieces.feed(pcm[at : at + 4_099])
     lengths = [_frames(piece) / 24_000 for piece in got]
-    assert lengths == [pytest.approx(1.84, abs=0.05), pytest.approx(3.8, abs=0.05)]
+    assert lengths == [pytest.approx(1.9, abs=0.05), pytest.approx(3.8, abs=0.05)]
     assert sum(map(_frames, got)) + len(pieces.left()) // 2 == len(pcm) // 2
 
 

@@ -46,9 +46,11 @@ _GAIN = 10 ** (GAIN_DB / 20)
 # Only Google serves Gemini's voices; no data collection, as for every OpenRouter call.
 _PROVIDER = provider_preferences()
 # A reading said while it is made (``SaidPieces``) is cut where the voice rests: a run this
-# quiet and this long, once a piece holds enough to cover the next one's making.
+# quiet and this long, once a piece holds enough to cover the next one's making. 200 ms: in 10
+# real Amharic, Russian and Turkish replies 70 ms also cut at gaps of 70 to 100 ms, a consonant's
+# length, and 200 ms cut between phrases.
 _REST_WINDOW = _SAMPLE_RATE // 100
-_REST_WINDOWS = 7
+_REST_WINDOWS = 20
 _REST_LEVEL = 0.05
 _FIRST_PIECE_BYTES = _SAMPLE_RATE * _SAMPLE_WIDTH * 6 // 10
 _PIECE_BYTES = 3 * _SAMPLE_RATE * _SAMPLE_WIDTH
