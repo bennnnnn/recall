@@ -1661,5 +1661,6 @@ These cannot be finished in a PR. Track them in the app under Lists → **Launch
 | `turn_cost` | Tokens and dollars |
 | `chat_stream_timing` | Where the time went |
 | `job_done` | One background job's run: `outcome` (`ok`, `skipped`, `retried`, `failed`, `gave_up`, `discarded`, `timed_out`), attempt, how long it ran and waited |
+| `slow_query` | A database statement that took a second or longer, without its values |
 
 Sentry tags its events with the same ids. `fly logs` shows only recent lines, so look soon.
