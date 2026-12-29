@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -40,7 +39,6 @@ from app.modules.chat.related.related_questions import (
     reply_said,
     topic_anchors,
 )
-from app.modules.chat.reply_language import plain_language
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
@@ -49,7 +47,6 @@ from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, fo
 from app.services.quota import global_spend_exceeded
 from app.services.stem.problem_followup import follow_up_lines, message_role_content
 from app.services.text.locale import locale_display_name
-from app.services.text.text_language import one_script, script_of_language, text_language
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -89,53 +86,18 @@ class RelatedQuestions(BaseModel):
     told: list[Any] = Field(default_factory=list)
 
 
-# A line this short names no language of its own ("why?", "how so?").
-_SHORT_LINE_WORDS = 3
-_CODE = re.compile(r"`[^`]*`")
-
-
-def _questions_language(question: str, answer: str) -> str | None:
-    """The app language this chat is plainly in: a worked reply's headings name it, else the
-    user's line, else the reply. None for another language, or too little to tell."""
-    headings = headings_language(answer)
-    if headings not in (None, "en"):
-        return headings
-    if any(_beyond_the_app(text) for text in (question, answer)):
-        return None
-    asked = plain_language(question) or text_language(question)
-    told = headings or plain_language(answer) or text_language(answer)
-    # "why?" is typed in any chat: the reply above the questions says which language it is in.
-    if len(question.split()) <= _SHORT_LINE_WORDS:
-        return told or asked
-    return asked or told
-
-
-def _beyond_the_app(text: str) -> bool:
-    """Plainly in a language or a script the app has no language for (German, Arabic)."""
-    script, language = one_script(text), text_language(text)
-    if script is not None and script not in {script_of_language(code) for code in LOCALE_NAMES}:
-        return True
-    return language is not None and language not in LOCALE_NAMES
-
-
-def _language_line(language: str | None, locale: str | None) -> str:
-    """Said last, naming the language outright and no other. Told only "in the language they
-    wrote in", a Spanish problem got English questions (2026-12-06); told "Spanish questions in a
-    Spanish chat" as the example, "3x=3" in an English chat got Spanish ones (2026-12-28)."""
-    if language is not None:
-        return f"Write every question in {LOCALE_NAMES[language]}, the language of this chat."
+def _language_line(answer: str, locale: str | None) -> str:
+    """Said last, naming no language but the chat's: a worked reply's headings name it, and the
+    app's is the hint for a line that is only maths. Told only "in the language they wrote in",
+    a Spanish problem got English questions (2026-12-06); told "Spanish questions in a Spanish
+    chat" as the example, "3x=3" in an English chat got Spanish ones (2026-12-28)."""
+    code = headings_language(answer)
+    if code is not None and code != "en":
+        return f"Write every question in {LOCALE_NAMES[code]}, the language of this chat."
     return (
         "Write every question in the language the user writes in this chat "
         f"(their app is in {locale_display_name(locale)})."
     )
-
-
-def _in_language(questions: list[str], language: str | None) -> list[str]:
-    """The questions without any plainly in another language than the chat's."""
-    if language is None:
-        return questions
-    # Code is in no language: "Comment combiner `if` et `not` ?" is French.
-    return [each for each in questions if text_language(_CODE.sub(" ", each)) in (None, language)]
 
 
 async def generate_related_questions(
@@ -193,8 +155,7 @@ async def generate_related_questions(
         lines.append(
             f"Already asked or suggested in this chat (never again, even reworded):\n{listed}"
         )
-    language = _questions_language(question, answer)
-    lines.append(_language_line(language, locale))
+    lines.append(_language_line(answer, locale))
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(lines)},
@@ -202,9 +163,7 @@ async def generate_related_questions(
     raw = await _ask_for_questions(settings, messages)
     if raw is None:
         return []
-    kept = await _accepted(
-        settings, question, _in_language(raw, language), problem, anchors, earlier
-    )
+    kept = await _accepted(settings, question, raw, problem, anchors, earlier)
     if raw and len(kept) < MAX_QUESTIONS:
         # The filter dropped some (vague, off-topic, a repeat): one more ask, for others.
         have = "\n".join(f"- {q}" for q in kept) or "- (none)"
@@ -215,7 +174,7 @@ async def generate_related_questions(
                 "content": f"Kept so far:\n{have}\nWrite five different ones, same rules.",
             },
         ]
-        more = _in_language(await _ask_for_questions(settings, retry) or [], language)
+        more = await _ask_for_questions(settings, retry) or []
         kept = await _accepted(settings, question, [*kept, *more], problem, anchors, earlier)
     # Always three, or none: one or two lines read as a half-finished list.
     return kept if len(kept) == MAX_QUESTIONS else []

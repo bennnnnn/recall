@@ -1463,64 +1463,23 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
 
 
 @pytest.mark.parametrize(
-    ("question", "answer", "language"),
+    ("answer", "language"),
     [
-        ("3x=3", "**Given**\n$3x = 3$\n\n**Answer**\n\n$x = 1$", "en"),
-        (
-            "how do I set up a python virtual environment",
-            "Use `venv`: it is in Python, and you run it from the folder.",
-            "en",
-        ),
-        ("¿Cómo puedo dormir mejor cuando estoy muy cansado?", "Descansa.", "es"),
-        ("3x=3", "```answer\nx = 1\n```", None),
-        # "why?" is typed in a Spanish chat too: the reply it got says so.
-        ("why?", "Porque los dos lados tienen que quedar iguales, y entonces puedes ver x.", "es"),
-        ("why?", "Because both sides have to stay the same, so that you can see x.", "en"),
-        ("$m$?", "**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "pt"),
-        ("$m$?", "**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "es"),
+        ("**Given**\n$3x = 3$\n\n**Answer**\n\n$x = 1$", "English"),
+        ("```answer\nx = 1\n```", "English"),
+        ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
+        ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
         # A word Spanish and Portuguese share names neither (review of #2873).
-        ("$m$?", "**Incógnita**\n$c$", None),
+        ("**Incógnita**\n$c$", "English"),
         # A word list's "- **Найти** — to find" is no layout (review of #2873).
-        ("$m$?", "- **Найти** — to find\n\n```text\n**Datos**\n```", None),
-        # Languages the app has none of its own for stay the user's.
-        ("Wie kann ich für die Prüfung lernen und nicht müde werden?", "Mach Pausen.", None),
-        ("كيف أتعلم الرياضيات؟", "ابدأ بالأساسيات.", None),
+        ("- **Найти** — to find\n\n```text\n**Datos**\n```", "English"),
     ],
 )
-def test_the_chat_s_language_is_named(question: str, answer: str, language: str | None) -> None:
-    assert related_prompts._questions_language(question, answer) == language
-
-
-@pytest.mark.parametrize("language", [None, "en", "fr"])
-def test_the_language_line_names_no_language_but_the_chat_s(language: str | None) -> None:
+def test_the_language_line_names_only_the_chat_s_language(answer: str, language: str) -> None:
     """Told "Spanish questions in a Spanish chat" as the example, "3x=3" in an English chat got
     Spanish suggestions (owner's phone, 2026-12-28)."""
-    line = related_prompts._language_line(language, "en")
-    named = {name for name in LOCALE_NAMES.values() if name in line}
-    assert named == {LOCALE_NAMES[language or "en"]}
-
-
-def test_code_in_a_suggestion_is_no_language() -> None:
-    french = ["Comment combiner `if` et `not` en Python ?", "Comment tester `is not` en Python ?"]
-    assert related_prompts._in_language([*french, "How do I combine if and not?"], "fr") == french
-
-
-async def test_suggestions_in_another_language_are_asked_again() -> None:
-    spanish = [
-        "¿Por qué se divide entre 3?",
-        "¿Cómo se resuelve 3x + 2 = 3?",
-        "¿Qué pasa si x = 2?",
-    ]
-    english = ["Why divide both sides by 3?", "What if 3x + 2 = 3?", "How do I check that x = 1?"]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.side_effect = [
-            RelatedQuestions(questions=spanish),
-            RelatedQuestions(questions=english),
-        ]
-        shown = await generate_related_questions(
-            Settings(), "3x=3", "**Given**\n$3x = 3$\n\n**Answer**\n\nDivide by 3, so x = 1."
-        )
-    assert shown == english
+    line = related_prompts._language_line(answer, "en")
+    assert {name for name in LOCALE_NAMES.values() if name in line} == {language}
 
 
 def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:
