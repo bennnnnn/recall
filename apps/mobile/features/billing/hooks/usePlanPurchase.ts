@@ -6,6 +6,7 @@ import {
   isPurchaseCancelled,
   type PlanPackage,
   purchasePlanPackage,
+  isStoreReady,
   restorePurchases,
 } from "@/features/billing/model/purchases";
 import { afterProWelcome, welcomeToPro } from "@/features/billing/model/proWelcome";
@@ -122,9 +123,13 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
 
   const restore = async () => {
     if (!token || busy) return;
+    clearSaid();
+    if (!isStoreReady()) {
+      setError(t("upgrade.store_unavailable"));
+      return;
+    }
     const before = current;
     setBusy("restore");
-    clearSaid();
     try {
       const restored = await restorePurchases();
       if (restored === "free") {

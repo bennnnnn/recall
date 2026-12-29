@@ -27,7 +27,7 @@ jest.mock("@/contexts/AuthContext", () => {
 });
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1, requireTokenSession: jest.fn() }));
 jest.mock("@/lib/api", () => ({ api: { updateMe: jest.fn(), listTodos: jest.fn(), syncSubscription: jest.fn() } }));
-jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: () => false, configurePurchases: jest.fn(),
+jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: () => false, isStoreReady: () => true, subscribeStoreReady: () => () => {}, configurePurchases: jest.fn(),
   registerPlanChangeListener: jest.fn() }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ attachPushForegroundSync: jest.fn(),
   ensureReminderChannel: jest.fn(async () => undefined), ensureNotificationPermission: jest.fn(async () => true) }));
