@@ -145,11 +145,10 @@ plugs in.
     `CHAT_HISTORY_RAG_SEARCH_WINDOW` to save reads, because it is also how many chunks are
     kept (`prune_beyond_window` deletes older ones). Seams:
     `modules/conversation/chunks_repository.py`, `modules/attachments/` chunk search.
-13. **Drop the message-search trigram index.** The drawer's search is gone (owner,
-    2026-12-05), and nothing reads `ix_messages_user_search_text_trgm` (migration 0124),
-    `ix_chats_title_trgm` or the computed `messages.search_text`; every insert still pays
-    for the GIN index. Needs a migration (`DROP INDEX CONCURRENTLY`, then the column).
-    The Library's search does not use them; an index for it is its own
+13. **Drop `messages.search_text`.** The drawer's search is gone (owner, 2026-12-05) and its
+    indexes with it (migration 0156, which no longer maps the column either). Once that
+    release is live, a migration may drop it, about a third of what a message stores.
+    The Library's search does not use it; an index for it is its own
     ([COMPLEXITY_TICKETS](./COMPLEXITY_TICKETS.md) DB-10).
 14. **Share web-search results across users only for queries known not to be personal.**
     The cache is per user (`websearch:{user}:…`), so a popular query costs one Tavily call
@@ -239,4 +238,4 @@ it after a change to the chat path, the pools or `fly.toml`.
 | `chats` with no message | `ABANDONED_DRAFT_CHAT_HOURS` (168) | Never listed; the hourly data-retention cycle (`background/data_retention_scheduler.py`) deletes them in batches |
 | `usage_daily` | `USAGE_DAILY_RETENTION_DAYS` (400) | Quota reads today's row; the same cycle deletes older ones |
 | `product_events` | `ANALYTICS_EVENT_RETENTION_DAYS` (90) | An hourly worker cycle counts each older day into `product_event_daily` (events and distinct accounts per bucket, no user ids), then deletes it in batches |
-| `messages` search | Removed (2026-12-05) | Nothing reads it: the drawer's search and `GET /search` are gone. Its trigram index and `messages.search_text` wait for a later migration (item 13 above) |
+| `messages` search | Removed (2026-12-05) | Nothing reads it: the drawer's search and `GET /search` are gone. Its trigram indexes went in migration 0156; `messages.search_text` waits for a later one (item 13 above) |
