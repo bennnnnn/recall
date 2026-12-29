@@ -169,7 +169,6 @@ def test_mobile_account_and_auth_have_feature_homes() -> None:
     """Sign-in and settings screens live in features/; their routes only map URLs."""
     routes = {
         "app/login.tsx": "features/auth/screens/LoginScreen",
-        "app/onboarding.tsx": "features/auth/screens/OnboardingScreen",
         "app/settings/index.tsx": "features/account/screens/SettingsScreen",
         "app/settings/preferences.tsx": "features/account/screens/PreferencesSettingsScreen",
         "app/settings/notifications.tsx": "features/account/screens/NotificationsSettingsScreen",

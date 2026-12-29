@@ -8,7 +8,6 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: (...args: unknown[]) => mockDeleteItem(...args),
 }));
 
-jest.mock("@/lib/onboarding", () => ({}));
 
 let auth: typeof import("@/lib/auth/session");
 let storage: Map<string, string>;
