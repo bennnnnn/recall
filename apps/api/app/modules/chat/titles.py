@@ -126,7 +126,8 @@ _DOLLAR_SPAN = re.compile(r"(\${1,2})([^$\n]+?)\1")
 _LATEX_INSIDE = re.compile(r"[\\^_{}]")
 # A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
 # "x^25.5" stay as they are (the digits never back off to make a whole number).
-_CARET_POWER = re.compile(r"\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d)")
+# Not in a tower: "2^3^2" raised is 2³², another number.
+_CARET_POWER = re.compile(r"(?<!\^\w)(?<!\^\w\w)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^)")
 # Bound the queued content and the work of cleaning it.
 TITLE_SOURCE_CHARS = 4000
 _NO_WORDS = "(a photo or file, sent with no words)"

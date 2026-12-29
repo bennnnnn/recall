@@ -219,7 +219,9 @@ def is_drawn(text: str) -> bool:
 def undrawn(words: str) -> str:
     """The keypad's LaTeX in ``words`` as characters: "why is √2 irrational". What has none
     (a sum's bounds, a system) stays, for ``is_drawn`` to find."""
-    words = _DOLLARS.sub(lambda m: m[1] if only_maths(m[1]) or len(m[1]) == 1 else m[0], words)
+    words = _DOLLARS.sub(
+        lambda m: _keyed(m[1]) if only_maths(m[1]) or len(m[1]) == 1 else m[0], words
+    )
     for command, sign in _SIGNS.items():
         # A sign between two values takes the space after it; "\\pi is" keeps its own.
         gap = "[ ]?" if sign in "×·÷±" else ""
@@ -233,6 +235,11 @@ def undrawn(words: str) -> str:
         words = _FRACTION.sub(_fraction, words)
     words = _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", _DEGREE.sub("°", words)))
     return _SCRIPT.sub(_script, words)
+
+
+def _keyed(maths: str) -> str:
+    """The keypad's "n!=120" is n! = 120: the phone sends an unequal sign as LaTeX."""
+    return maths.replace("!=", "! =")
 
 
 # What takes the whole value before it.
@@ -326,6 +333,8 @@ def _kind(maths: str) -> tuple[str, str]:
 
 def _written(maths: str) -> str | None:
     """The maths as a title shows it, or None for LaTeX and for more than a row holds."""
+    if maths.lstrip().startswith("$"):
+        maths = _keyed(maths)
     text = _BINARY.sub(r" \1 ", maths.replace("!=", "≠").strip().strip("$").rstrip("= ?"))
     text = text.replace(" * ", " × ")  # "2 * 3 * 4" reads as an emphasised 3 when it is saved
     if _LATEX.search(text) or len(text) > _SHOWN_CHARS:

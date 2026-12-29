@@ -235,6 +235,22 @@ def test_a_double_star_is_named_as_the_power_it_is(sent: str) -> None:
     assert titles.fallback_title(sent) == titles.fallback_title("what is 2^3")
 
 
+@pytest.mark.parametrize(
+    "sent, model_title, named",
+    [
+        ("$n!=120$", "n! = 120", "Solving n! = 120"),
+        ("n != 120", None, "Solving n ≠ 120"),
+        ("2^3^2", "2^(3^2)", "Calculating 2^3^2"),
+        ("x^2 + 3^2", None, "Simplifying x² + 3²"),
+    ],
+)
+def test_a_title_keeps_the_maths_that_was_sent(
+    sent: str, model_title: str | None, named: str
+) -> None:
+    title = titles.finalize_generated_title(model_title, sent) or titles.fallback_title(sent)
+    assert title.text == named
+
+
 def test_two_numbered_unknowns_are_two() -> None:
     named = titles.finalize_generated_title("x₁ + x₂ = 5", "x₁ + x₂ = 5")
     assert named is not None and not named.text.startswith("Solving")
