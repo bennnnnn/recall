@@ -468,11 +468,14 @@ def finalize_generated_title(
         title, words, locale, language_words=language
     ):
         return None
+    if title_maths.is_drawn(title):
+        return None
     if title_maths.only_maths(title):
         # Maths alone says what was sent, not what is asked: it gets its verb, unless the
         # user's own words hold that maths and theirs ("Graph x = 2").
         if not words or title_maths.only_maths(words):
             return _maths_title(words or title, title, locale)
+        title = title_maths.without_answer(words, title)
         if not title_maths.holds(words, title):
             return _maths_title(title, title, locale)
         whole = "=" in words or len(words.split()) <= _FALLBACK_WORDS

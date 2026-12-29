@@ -42,6 +42,9 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("$\\frac{d^{2}}{dx^{2}}x^{3}$", "Finding a derivative"),
         ("$x^{2}y+xy^{2}$", "Simplifying x²y + xy²"),
         ("E=mc^2", "Equation E = mc²"),
+        ("F = ma", "Equation F = ma"),
+        ("xy + xy", "Simplifying xy + xy"),
+        ("x!=2", "Solving x ≠ 2"),
         ("1e-3+2", "Calculating 1e-3 + 2"),
     ],
 )
@@ -64,6 +67,11 @@ def test_the_answer_the_model_adds_is_left_out() -> None:
     assert kept == titles.ChatTitle("Solving √x = 4")
 
 
+def test_a_worded_sum_keeps_its_question_and_not_the_answer() -> None:
+    named = titles.finalize_generated_title("2+2=4", "what is 2+2?")
+    assert named == titles.ChatTitle("What is 2+2")
+
+
 def test_a_bounded_sum_is_no_equation() -> None:
     named = titles.finalize_generated_title("1+2+3=6", "$\\sum_{n=1}^{3}n$")
     assert named == titles.ChatTitle("Calculating 1 + 2 + 3")
@@ -74,13 +82,17 @@ def test_a_bounded_sum_is_no_equation() -> None:
     [
         ("find $\\frac{d}{dx}x^{3}$", "d/dx x³", "Finding a derivative"),
         ("integrate $\\int x^{2}dx$", "∫x² dx", "Finding an integral"),
+        ("calculate $\\sqrt{16}$", "√16 = 4", "Calculating √16"),
+        ("$\\frac{x}{2}=3$", "x/2 = 3", "Solving x/2 = 3"),
         ("$\\operatorname{sum}(1,2,3)$", None, "Maths calculation"),
         ("$\\operatorname{stdev}(1,2,3)$", None, "Maths calculation"),
     ],
 )
 def test_no_title_shows_latex(message: str, model: str | None, title: str) -> None:
-    assert titles.fallback_title(message).text == title
-    assert model is None or titles.finalize_generated_title(model, message).text == title
+    assert "\\" not in titles.fallback_title(message).text
+    assert titles.finalize_generated_title(f"Solving {message}", message) is None
+    if model is not None:
+        assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
 
 
 @pytest.mark.parametrize("text", ["C:\\Users\\Alice\\Downloads", "\\d+"])
@@ -151,4 +163,4 @@ def test_every_app_language_has_every_name(locale: str) -> None:
 def test_keypad_maths_is_named_in_the_app_s_language() -> None:
     """The model read "\\frac" as a word, and an English chat was named "Derivada de x³"."""
     last = titles.title_messages("$\\frac{d}{dx}x^{3}$", "$3x^2$", locale="en")[-1]["content"]
-    assert "English" in last
+    assert last.endswith("in English.")

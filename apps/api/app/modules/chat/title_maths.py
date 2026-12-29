@@ -136,7 +136,8 @@ def _is_word(token: str) -> bool:
 
 def only_maths(text: str) -> bool:
     """``text`` is a sum, an equation or a formula, with no word beside it."""
-    text = text.strip()
+    # "F = ma" and "xy + xy" as "F=ma" and "xy+xy": beside a sign, two letters are a product.
+    text = re.sub(r"\s*([=<>≤≥≠+*×÷·^/])\s*", r"\1", text.strip())
     if not text or _CHEMISTRY.search(text) or _NAME.fullmatch(text) or _QUANTITY.fullmatch(text):
         return False
     plain = re.sub(r"\\(?:begin|end|operatorname|text|mathrm)\{([^{}]*)\}", _named, text)
@@ -159,6 +160,13 @@ def _typed(text: str) -> str:
 def holds(words: str, maths: str) -> bool:
     """``words`` hold this same maths: "graph y=2x+1" holds "y = 2x + 1"."""
     return _typed(maths) in _typed(words)
+
+
+def without_answer(words: str, maths: str) -> str:
+    """The model's "2 + 2 = 4" for "what is 2+2?" as "2 + 2": the words ask it, and state none."""
+    asked = _RELATION.split(maths)[0].strip()
+    stated = _RELATION.search(_BOUNDS.sub("", words))
+    return maths if stated or not (holds(words, asked) or is_drawn(words)) else asked
 
 
 def _named(command: re.Match[str]) -> str:
@@ -191,7 +199,7 @@ def _kind(maths: str) -> tuple[str, str]:
 
 def _written(maths: str) -> str | None:
     """The maths as a title shows it, or None for LaTeX and for more than a row holds."""
-    text = _BINARY.sub(r" \1 ", maths.strip().strip("$").rstrip("= ?"))
+    text = _BINARY.sub(r" \1 ", maths.replace("!=", "≠").strip().strip("$").rstrip("= ?"))
     if _LATEX.search(text) or len(text) > _SHOWN_CHARS:
         return None
     return re.sub(r"\s*([=≤≥≠]|[<>]=?)\s*", r" \1 ", text).strip()
@@ -204,8 +212,5 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     verb, bare = _kind(message)
     shown = _written(message)
     if shown is None and model_title and only_maths(model_title):
-        # "√16 = 4" for "√16": what the model adds is the answer.
-        stated = _RELATION.search(_BOUNDS.sub("", message))
-        asked = model_title if stated else _RELATION.split(model_title)[0]
-        shown = _written(asked)
+        shown = _written(without_answer(message, model_title))
     return names[verb].format(shown) if shown and "{}" in names[verb] else names[bare]
