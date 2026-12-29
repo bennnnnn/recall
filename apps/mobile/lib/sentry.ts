@@ -15,7 +15,7 @@
 import type { Breadcrumb, ErrorEvent } from "@sentry/react-native";
 
 import { isServerUnreachable } from "@/lib/api/deadline";
-import { isRequestId } from "@/lib/api/requestId";
+import { isRequestId, rememberFailedCall } from "@/lib/api/requestId";
 import type { FenceId } from "@/lib/fence/registry";
 import type { FenceRefusal, FenceReportName } from "@/lib/fence/reports";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
@@ -250,7 +250,8 @@ export function reportCorruptSessionCleared(): void {
 /**
  * A call to our API that failed: a crumb with its method, path (no query, which can
  * hold what the user searched), status and id, so the next report names the call.
- * Before the SDK is up there is nowhere to put it, and it is dropped.
+ * Before the SDK is up there is nowhere to put it, and it is dropped. The id is also kept
+ * for the email to support (`lastFailedCall`).
  */
 export function noteApiFailure(
   method: string,
@@ -258,6 +259,7 @@ export function noteApiFailure(
   status: number | null,
   requestId: string,
 ): void {
+  rememberFailedCall(requestId);
   try {
     sdk?.addBreadcrumb({
       category: "api",
