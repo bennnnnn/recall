@@ -157,6 +157,16 @@ describe("a scene", () => {
     expect(result.current.shown.length).toBeGreaterThan(0);
   });
 
+  it.each(["en", "es", "fr", "pt", "ru", "tr", "hi", "am"])("never stops inside a formula in %s", async (language) => {
+    const reply = recordedReplies(language).scan;
+    const { result } = await renderHook(() => useStreamedText(reply, { started: true, playing: true, instant: false, ms: 3500 }));
+    while (!result.current.done) {
+      await pass(60);
+      expect((result.current.shown.match(/\$/g) ?? []).length % 2).toBe(0);
+    }
+    expect(result.current.shown).toBe(reply);
+  });
+
   it("streams a reply to its end, or shows it whole under Reduce Motion", async () => {
     const reply = "a".repeat(200);
     const options = { started: true, playing: true, ms: 600 };
