@@ -19,6 +19,7 @@ from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.play import PLAY_HINT
+from app.modules.chat.response_tone import FRIEND_TALK
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
@@ -39,6 +40,33 @@ def _messages() -> list[dict[str, Any]]:
         {"role": "system", "content": "context"},
         {"role": "user", "content": "Prove it"},
     ]
+
+
+@pytest.mark.parametrize(
+    "tone, turn, told",
+    [
+        # Under the default tone too: its "no slang" kept banter stiff (owner, 2026-12-29).
+        ("professional", {"play": True}, True),
+        ("casual", {"ordinary": True}, True),
+        (None, {"light": True}, True),
+        ("soft", {"play": True}, False),
+        # A turn under the full rules (a subject, a draft, a file) is an answer.
+        ("casual", {}, False),
+    ],
+)
+def test_banter_is_answered_in_a_friends_words(
+    tone: str | None, turn: dict[str, Any], told: bool
+) -> None:
+    user = SimpleNamespace(emoji_use="more", response_tone=tone, custom_instructions=None)
+    assert (FRIEND_TALK in message_notes("i got the job!!!", [], user, **turn)) is told
+
+
+def test_a_school_question_gets_no_friend_talk() -> None:
+    user = SimpleNamespace(emoji_use="more", response_tone=None, custom_instructions=None)
+    question = (
+        "Which of the following is the capital of France? (a) London (b) Paris (c) Rome (d) Madrid"
+    )
+    assert FRIEND_TALK not in message_notes(question, [], user, ordinary=True)
 
 
 def test_play_takes_the_place_of_the_rules_and_the_context() -> None:
@@ -71,7 +99,9 @@ def test_no_play_rendering_or_changed_rules_play_nothing() -> None:
 
 
 def test_plays_notes_lead_with_its_hint_keep_the_distress_rule_and_drop_the_scan_layout() -> None:
-    user = SimpleNamespace(emoji_use="some", locale="en", custom_instructions=None)
+    user = SimpleNamespace(
+        emoji_use="some", response_tone=None, locale="en", custom_instructions=None
+    )
     exchange = [
         SimpleNamespace(role="user", content="Are u scared ?"),
         SimpleNamespace(role="assistant", content="Nope."),

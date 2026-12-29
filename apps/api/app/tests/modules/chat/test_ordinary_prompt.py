@@ -83,7 +83,7 @@ def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> Non
         school_question_hint,
     )
 
-    user = SimpleNamespace(emoji_use=None, custom_instructions=None)
+    user = SimpleNamespace(emoji_use=None, response_tone=None, custom_instructions=None)
     choice = (
         "Which of the following is the capital of France? (a) London (b) Paris (c) Rome (d) Madrid"
     )
