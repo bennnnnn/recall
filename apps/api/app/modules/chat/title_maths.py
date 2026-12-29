@@ -26,10 +26,11 @@ _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 _OPERATOR = re.compile(
     r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]"
 )
-# as a date is ("2026-12-28").
+# as a date is ("2026-12-28"),
+# and so are a phone number, school years, hours and a speed.
 _NAME = re.compile(
-    r"\d+/\d+|\d+([-/])\d+\1\d+"  # and a phone number, school years, hours, a speed
-    r"|\d{3,}-\d{4}|\d+:\d\d(?:-\d+:\d\d)?|[\d.,]+ [A-Za-z]+/[A-Za-z]+[²2]?"
+    r"\d+/\d+|\d+([-/])\d+\1\d+|\d{3,}-\d{4}|\d+:\d\d(?:-\d+:\d\d)?"
+    r"|[\d.,]+ [A-Za-z]+/[A-Za-z]+[²2]?"
 )
 # One value with its unit ("v = 10 m/s"): a fact, with nothing asked of it.
 _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]+/)[\w/^²³]*")
