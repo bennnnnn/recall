@@ -137,6 +137,8 @@ async def _move_to_dlq(
             dlq_fields["dedupe_key"] = str(dedupe_key)
         if fields.get("replays"):
             dlq_fields["replays"] = str(fields["replays"])
+        if fields.get("origin"):
+            dlq_fields["origin"] = str(fields["origin"])
         await redis.xadd(
             JOBS_DLQ_STREAM,
             cast(Any, dlq_fields),
@@ -333,6 +335,7 @@ async def list_dlq(redis: Redis, *, count: int = 50) -> list[dict[str, Any]]:
                 "failed_at": f.get("failed_at", ""),
                 "dedupe_key": f.get("dedupe_key", ""),
                 "replays": f.get("replays", ""),
+                "origin": f.get("origin", ""),
                 # "1" when its handler refused it for good: the hourly replay leaves it.
                 "discarded": f.get(_DISCARDED_FIELD, ""),
             }
@@ -436,6 +439,8 @@ async def replay_dlq(redis: Redis, *, count: int = 50, delete: bool = True) -> i
             dedupe_key = entry.get("dedupe_key") or ""
             if dedupe_key:
                 fields["dedupe_key"] = str(dedupe_key)
+            if entry.get("origin"):
+                fields["origin"] = str(entry["origin"])
             # Same hard ceiling as enqueue: the soft cap here would trim
             # queued and pending work whenever a backlog exists.
             await append_entry(redis, fields)
@@ -514,6 +519,8 @@ async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bo
     }
     if entry.get("dedupe_key"):
         fields["dedupe_key"] = str(entry["dedupe_key"])
+    if entry.get("origin"):
+        fields["origin"] = str(entry["origin"])
     try:
         await append_entry(redis, fields)
         await redis.xdel(JOBS_DLQ_STREAM, entry_id)

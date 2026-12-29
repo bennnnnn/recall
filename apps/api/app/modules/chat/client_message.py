@@ -58,6 +58,11 @@ class ClientMessageClaim:
     token: str = ""
     identity: tuple[UUID, UUID, UUID] | None = None
 
+    @property
+    def message_id(self) -> UUID | None:
+        """The id the phone gave the message, for the turn's log lines."""
+        return self.identity[2] if self.identity is not None else None
+
     async def settle(self, outcome: TurnOutcome) -> None:
         """Keep the name for a day when the turn saved its message or a reply; else free it.
 
