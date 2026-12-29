@@ -64,7 +64,7 @@ export function ChatQuotaNudge({
       <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
         <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>
       </Pressable>
-      <Pressable onPress={onDismiss} hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }} style={s.quotaNudgeClose} accessibilityRole="button" accessibilityLabel={t("common.cancel")}>
+      <Pressable onPress={onDismiss} hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }} style={s.quotaNudgeClose} accessibilityRole="button" accessibilityLabel={t("common.close")}>
         <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
       </Pressable>
     </Animated.View>

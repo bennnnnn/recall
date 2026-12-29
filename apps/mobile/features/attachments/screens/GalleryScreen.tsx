@@ -256,10 +256,10 @@ export default function GalleryScreen() {
           ListFooterComponent={
             loadingMore ? (
               <View style={s.footer}>
-                <ActivityIndicator color={C.textTertiary} />
+                <ActivityIndicator color={C.primary} />
               </View>
             ) : pageError ? (
-              <StateView variant="error" title={t(pageError === "refresh" ? "common.refresh_failed" : "common.load_more_failed")}
+              <StateView variant="error" compact message={t(pageError === "refresh" ? "common.refresh_failed" : "common.load_more_failed")}
                 onRetry={() => void retryPage()} retryLabel={t("common.retry")} />
             ) : null
           }

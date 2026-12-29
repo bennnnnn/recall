@@ -206,7 +206,7 @@ function ChatScreen() {
   const menuOverlayOpen = isComposerMenuOverlayOpen(send.attachSheetOpen);
   const menuAnchorRef = useRef<HostInstance>(null);
   const bodyProps = useChatScreenBodyProps({
-    styles: s, theme: C, routeChatId, insetsTop: insets.top, router, layout, keyboard, scroll, scrollToLatest,
+    styles: s, theme: C, routeChatId, insetsTop: insets.top, layout, keyboard, scroll, scrollToLatest,
     messages, chatTitle: metadata.chatTitle, titleGenerating: title.titleGenerating,
     routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
