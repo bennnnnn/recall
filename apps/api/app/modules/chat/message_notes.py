@@ -94,7 +94,7 @@ def message_notes(
     # News told in the first person ("i got the job!!!") keeps the full prompt when the read
     # does not call it play, and is chat all the same.
     chat = light or ordinary or is_personal_disclosure_turn(query)
-    chatting = chat and not lesson_like and not school
+    chatting = chat and not lesson_like and question_hint(query) is None
     notes = (
         shared_numbers_hint(query),
         # The problem's values, then what the message asks of them nearer it.

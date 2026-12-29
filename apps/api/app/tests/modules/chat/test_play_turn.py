@@ -55,6 +55,7 @@ def _messages() -> list[dict[str, Any]]:
         ("professional", "my boss yelled at me in front of everyone", {}, True),
         # Any other turn under the full rules is an answer.
         ("casual", "write a letter to my landlord", {}, False),
+        ("casual", "What is the capital of France?", {"ordinary": True}, False),
     ],
 )
 def test_banter_and_news_are_answered_in_a_friends_words(

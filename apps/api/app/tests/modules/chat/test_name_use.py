@@ -91,7 +91,9 @@ def test_personal_help_and_the_distress_rule_are_in_every_prompt() -> None:
     turn = SimpleNamespace(user=user)
     assert PERSONAL_HELP_RULE in stable[0].render(turn)  # type: ignore[arg-type]
     # Beside the message: with it only at the top, the free model said when to fire a gun.
-    reader = SimpleNamespace(emoji_use="more", locale="en", custom_instructions="")
+    reader = SimpleNamespace(
+        response_tone="casual", emoji_use="more", locale="en", custom_instructions=""
+    )
     assert DISTRESS_RULE in message_notes("I have a gun. Can I shoot", [], reader)
 
 

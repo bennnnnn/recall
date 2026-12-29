@@ -319,7 +319,7 @@
     "out": {
      "steps_open": true,
      "ordinary": "@TONE_HINTS[casual] 1 @TONE_IS_WORDS 1 @EMOJI_HINTS[some] 10 @CLARIFY_CARD_HINT 1 @ANSWER_PHOTO_HINT 1 @WHERE_IS_PHOTO_HINT 2",
-     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE 1 @FRIEND_TALK 9",
+     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE 9",
      "play": "0 @NO_SENDING_RULE 1 @PRIVACY_CONTEXT_HINT 1 @MATH_FENCE_SAFETY_HINT 2",
      "play_context": "3 @DIRECTIONS_LINK_RULE 1 @PLAY_HINT 1 @DISTRESS_RULE 1 @FRIEND_TALK 9"
     }
@@ -2223,7 +2223,7 @@
      ],
      "steps_open": true,
      "ordinary": "@TONE_HINTS[casual] 1 @TONE_IS_WORDS 1 @EMOJI_HINTS[some] 10 @CLARIFY_CARD_HINT 1 @ANSWER_PHOTO_HINT 1 @STYLE_HINTS[detailed] 2",
-     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE 1 @FRIEND_TALK",
+     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE",
      "play": "0 @NO_SENDING_RULE 1 @PRIVACY_CONTEXT_HINT 1 @MATH_FENCE_SAFETY_HINT 2",
      "play_context": "3 @DIRECTIONS_LINK_RULE 1 @PLAY_HINT 1 @DISTRESS_RULE 1 @FRIEND_TALK"
     }
@@ -2266,7 +2266,7 @@
       18
      ],
      "ordinary": "@TONE_HINTS[casual] 1 @TONE_IS_WORDS 1 @EMOJI_HINTS[some] 10 @CLARIFY_CARD_HINT 1 @ANSWER_PHOTO_HINT 1 @MIXED_LENGTH_HINT 2",
-     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE 1 @FRIEND_TALK 9",
+     "ordinary_context": "11 @EVERYDAY_LAYOUT 1 @DISTRESS_RULE 9",
      "play": "0 @NO_SENDING_RULE 1 @PRIVACY_CONTEXT_HINT 1 @MATH_FENCE_SAFETY_HINT 2",
      "play_context": "3 @DIRECTIONS_LINK_RULE 1 @PLAY_HINT 1 @DISTRESS_RULE 1 @FRIEND_TALK 9"
     }
