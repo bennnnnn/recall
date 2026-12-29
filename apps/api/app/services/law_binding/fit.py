@@ -102,13 +102,17 @@ class Fit:
 # account for: a question that asks the cost still declines on its ask.
 _PRICE = re.compile(r"(?:[$€£¥]|\bcosts?|\bprice(?:\s+of)?|\bpays?|\bcharges)\s*$", re.IGNORECASE)
 
+# How far before a number its price word may open: looked for from the text's start, a page of
+# numbers read all that came before each one.
+_PRICE_REACH = 40
+
 
 def read_givens(text: str, units: UnitTable) -> tuple[Given, ...]:
     """Stated values, a bare number taking the unit of the range it starts."""
     givens = [
         given
         for given in scan_givens(text, units)
-        if given.unit or not _PRICE.search(text, 0, given.start)
+        if given.unit or not _PRICE.search(text, max(0, given.start - _PRICE_REACH), given.start)
     ]
     read: list[Given] = []
     for index, given in enumerate(givens):

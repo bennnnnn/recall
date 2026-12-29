@@ -12,7 +12,8 @@ _ASK_ROOTS = re.compile(
     rf"(?:(?:both|all|the|distinct|real|complex)\s+){{0,4}}{_ROOTS}\b)",
     re.I,
 )
-_MATH_GAP = r"(?:\s*[,;.!?]\s*|\s+(?:and|then)\s+)"
+# From where a run of blanks opens, never again from each blank of it.
+_MATH_GAP = r"(?<!\s)(?:\s*[,;.!?]\s*|\s+(?:and|then)\s+)"
 _TAIL = re.compile(
     rf"{_MATH_GAP}(?:then\s+)?(?:(?:give|find|state|calculate|compute|determine)\s+)?"
     rf"(?:their\s+|the\s+)?(?P<first>sum|product)"
