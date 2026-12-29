@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import type { Message, User } from "@/lib/api";
@@ -16,8 +15,6 @@ type Params = {
   regenerateResponse: (model?: string | null, clientGeo?: ClientGeo | null) => Promise<void>;
   /** Show typing before geo; optional guard invalidates preparation on Stop/navigation. */
   beginRegenerateUi?: () => (() => boolean) | void;
-  /** Restore the prior assistant when geo is cancelled. */
-  cancelRegenerateUi?: () => void;
 };
 
 export function useChatRegenerate({
@@ -27,9 +24,7 @@ export function useChatRegenerate({
   locationSwitch,
   regenerateResponse,
   beginRegenerateUi,
-  cancelRegenerateUi,
 }: Params) {
-  const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const [regenerating, setRegenerating] = useState(false);
   const inFlightRef = useRef(false);
@@ -47,15 +42,10 @@ export function useChatRegenerate({
         const result = await resolveClientGeoForQuery(
           token,
           lastUser?.content ?? "",
-          t,
           updateUser,
           locationSwitch,
         );
         if (isCurrentAttempt && !isCurrentAttempt()) return;
-        if (!result.ok) {
-          cancelRegenerateUi?.();
-          return;
-        }
         if (result.locationOff) showLocationOff(feedback, result.locationOff);
         await regenerateResponse(model, result.clientGeo);
       } finally {
@@ -68,8 +58,6 @@ export function useChatRegenerate({
       messages,
       regenerateResponse,
       beginRegenerateUi,
-      cancelRegenerateUi,
-      t,
       updateUser,
       locationSwitch,
       feedback,

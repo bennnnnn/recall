@@ -195,8 +195,8 @@ export function useChatSendRoute({
       const authToken = token;
       if (!authToken) return giveBack();
       // The fix goes with the turn; the read decides whether the turn waits for its save.
-      const geo = await resolveClientGeoForQuery(authToken, send.text, t, updateUser, locationSwitch);
-      if (!geo.ok || !stillSending()) return giveBack();
+      const geo = await resolveClientGeoForQuery(authToken, send.text, updateUser, locationSwitch);
+      if (!stillSending()) return giveBack();
       if (geo.locationOff) showLocationOff(feedback, geo.locationOff);
       setSendPhase(attached ? "uploading" : "preparing"); // "Locating…" gives way to the upload, or to nothing
       let attachmentIds: string[] | undefined;

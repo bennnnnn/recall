@@ -559,9 +559,6 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       if (!s.regenerating) onRegenerateUi(s, out, event.messages);
       s.attempt += 1;
       break;
-    case "regenerate_cancelled":
-      restoreRegenerateBackup(s, out);
-      break;
     case "stop":
       onStop(s, out, now);
       break;

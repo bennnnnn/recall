@@ -177,7 +177,7 @@ function ChatScreen() {
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
     token, messages, updateUser, locationSwitch, regenerateResponse: chat.regenerateResponse,
-    beginRegenerateUi: chat.beginRegenerateUi, cancelRegenerateUi: chat.cancelRegenerateUi,
+    beginRegenerateUi: chat.beginRegenerateUi,
   });
   const retryChatError = useChatErrorRecovery({
     error: chatError,

@@ -369,6 +369,14 @@ export function isGeoQuery(text: string): boolean {
   );
 }
 
+/** Opens like a places ask and may name no place near anyone ("where to go to university"). */
+const VAGUE_WHERE = /\bwhere\s+(?:to|(?:should|can|do)\s+(?:I|we))\s+(?:get|find|go|stay)\b/gi;
+
+/** Asks for the user's own location in so many words ("near me", "nearest", "how far"), so the phone may ask for it. */
+export function asksForTheirLocation(text: string): boolean {
+  return isGeoQuery(text.replace(VAGUE_WHERE, " "));
+}
+
 export function isAmbiguousLocalPlacesQuery(text: string): boolean {
   const cleaned = text.trim();
   if (!isProximityQuery(cleaned)) return false;

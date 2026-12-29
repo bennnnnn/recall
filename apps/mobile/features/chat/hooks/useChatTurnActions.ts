@@ -132,10 +132,6 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     return () => isCurrentView() && turn.current.attempt === attempt;
   }, [isCurrentView, step, messagesRef, turn]);
 
-  const cancelRegenerateUi = useCallback(() => {
-    if (isCurrentView()) step({ type: "regenerate_cancelled" });
-  }, [isCurrentView, step]);
-
   const regenerateResponse = useCallback(async (model?: string | null, clientGeo?: ClientGeo | null) => {
     if (!token || !chatId || !isCurrentView() || !canRegenerate(turn.current)) return;
     step({ type: "regenerate", messages: messagesRef.current });
@@ -160,7 +156,6 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     retryRejectedSend,
     restoreRejectedAttachmentDraft,
     beginRegenerateUi,
-    cancelRegenerateUi,
     regenerateResponse,
     stopGeneration,
   };
