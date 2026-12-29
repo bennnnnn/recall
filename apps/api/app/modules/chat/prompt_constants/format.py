@@ -171,14 +171,32 @@ SCAN_LAYOUT = (
     "their own rules give."
 )
 
+# "Should I withdraw?" came back as 120 words of plain prose, laid out like banter (owner,
+# 2026-12-29: "nobody wants to see a plain long text"). Live on 18 such questions, twice: key
+# words in bold in 35 of 36 replies (5 before), the longest paragraph 32 words (60 before), the
+# length about the same; without "about 120 words" they ran to 180. Said as "end on a question
+# if something is missing", 30 of 36 did.
+OWN_LIFE_LAYOUT = """\
+A question or problem from their own life (a choice, "should I", "what do I do", "thoughts?"): \
+what a wise friend would say, with the specifics that make it useful (what to say, the numbers, \
+what could go wrong), made to scan: about 120 words, no title, no paragraph over two sentences.
+1. First your honest answer, its key words in **bold**: "I'd **take the remote job**. The extra \
+pay mostly goes to the commute."
+2. Then why, and what to do: a short paragraph, or for separate points a bullet each: the three \
+or four that matter most, led by their **key words** (with an emoji as the Emoji line says), one \
+sentence each.
+3. End there. Only when you could not tell which of two situations they are in, and each needs a \
+different answer, end instead on one short question, on its own line in bold after ❓."""
+
 READER_NOTE = (
     # Written to be scanned, "I love the mom" got three numbered steps and a bold verdict:
     # 25 lists in an 80-message chat about the user's own life (2026-11-19). Said last, after
     # "its key part still bold", it lost: the replay still bolded 20 of 80 verdicts
     # ("**Money moving this quickly is a real reason to slow down.**"), so it comes first.
-    "A message about their own life (news, a feeling, a choice) is a conversation: a few "
+    "News or a feeling from their own life, with nothing asked, is a conversation: a few "
     "short plain lines as a friend texts back, no list, heading or bold, usually ending on "
-    "your reaction, never on an offer. Anything else is written to scan on a phone. "
+    "your reaction, never on an offer.\n" + OWN_LIFE_LAYOUT + "\n"
+    "Anything else is written to scan on a phone. "
     + SCAN_LAYOUT
     + " Paragraphs are 1-3 short sentences; dated events open with the bold date. Only when "
     "they ask which of options they named to pick (rent or buy), close with one **Choose A "
