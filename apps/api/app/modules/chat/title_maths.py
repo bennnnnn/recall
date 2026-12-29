@@ -97,10 +97,12 @@ _BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w
 # "7x8" is a product, as most people type it.
 _TIMES_X = re.compile(r"(?<=\d)[ ]*[xX][ ]*(?=\d)")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
-# "2 * 3 * 4" reads as an emphasised 3 when a title is saved; no emphasis has a space on both
-# sides of its mark.
-_DOUBLE_STAR = re.compile(r"(?<=[\d)]|\b[a-z])\s?\*\*\s?(?=[-(]?(?:\d|[a-z]\b))")  # "2**3" is 2^3
-_ASTERISK = re.compile(r"(?<=\S) +\* +(?=\S)|(?<=\d)\*(?=[-.\d(])")
+# "2 * 3 * 4" reads as an emphasised 3 when a title is saved. A star is maths with a space on
+# both sides or a value touching both ("(x+1)*-x"); an emphasis mark has an edge on one side.
+_VALUE_ENDS = r"(?<=[\d)!]|\b[a-z])"
+_VALUE_STARTS = r"(?=[-−(]{0,4}(?:\.?\d|[a-z]\b|√))"
+_DOUBLE_STAR = re.compile(rf"{_VALUE_ENDS}\s?\*\*\s?{_VALUE_STARTS}")  # "2**3" is 2^3
+_ASTERISK = re.compile(rf"(?<=\S) +\* +(?=\S)|{_VALUE_ENDS}\*{_VALUE_STARTS}")
 # "AI/ML" and "CI/CD" are subjects, not quotients.
 _ACRONYMS = re.compile(r"[A-Z]{2,}(?:/[A-Z]{2,})+")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
@@ -233,8 +235,13 @@ def undrawn(words: str) -> str:
         words = _BESIDE.sub(r"\1·", _ROOT.sub(_root, words))
         words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(_fraction, words)
-    words = _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", _DEGREE.sub("°", words)))
+    words = starless(_DEGREE.sub("°", words))
     return _SCRIPT.sub(_script, words)
+
+
+def starless(text: str) -> str:
+    """Stars that are maths as its signs, before a title's clean-up takes them for emphasis."""
+    return _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", text))
 
 
 def _keyed(maths: str) -> str:
@@ -346,7 +353,7 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     """The name for ``message``, all maths. ``model_title``, when it is the same maths, holds
     keypad LaTeX as characters."""
     names = _NAMES[normalize_locale_code(locale)]
-    message = _DOUBLE_STAR.sub("^", _TIMES_X.sub(" × ", message))
+    message = starless(_TIMES_X.sub(" × ", message))
     written = message.strip().strip("$")
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):

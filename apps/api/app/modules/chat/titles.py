@@ -127,7 +127,9 @@ _LATEX_INSIDE = re.compile(r"[\\^_{}]")
 # A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
 # "x^25.5" stay as they are (the digits never back off to make a whole number).
 # Not in a tower: "2^3^2" raised is 2³², another number.
-_CARET_POWER = re.compile(r"(?<!\^\w)(?<!\^\w\w)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^)")
+_CARET_POWER = re.compile(
+    r"(?<!\^\w)(?<!\^\w\w)\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d|\s?\^|!)"
+)
 # Bound the queued content and the work of cleaning it.
 TITLE_SOURCE_CHARS = 4000
 _NO_WORDS = "(a photo or file, sent with no words)"
@@ -450,7 +452,7 @@ def finalize_generated_title(
         return _SMALL_TALK
     if raw and len(raw.strip().splitlines()) > 1:
         return None
-    title = normalize_chat_title(raw)
+    title = normalize_chat_title(title_maths.starless(raw)) if raw else None
     title = normalize_chat_title(_without_open_mark(title)) if title else None
     if title is None:
         return None

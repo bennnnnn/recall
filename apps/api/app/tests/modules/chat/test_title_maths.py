@@ -264,6 +264,10 @@ def test_a_title_keeps_the_maths_that_was_sent(
         ("6/(2*3)", "6/(2 × 3)"),
         ("5-(-3)", "5 - (-3)"),
         (".5*.5", ".5 × .5"),
+        ("2**(-3)", "2^(-3)"),
+        ("x**(-2)+1", "x^(-2) + 1"),
+        ("2*x^5!", "2 × x^5!"),
+        ("(x+1)*-x*(x-1)", "(x + 1) × -x × (x - 1)"),
     ],
 )
 def test_a_saved_title_shows_the_maths_that_was_sent(sent: str, shown: str, asked: str) -> None:
