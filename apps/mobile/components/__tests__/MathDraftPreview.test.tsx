@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import { configure, fireEvent, render, within } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
@@ -173,25 +173,26 @@ describe("MathDraftPreview", () => {
     expect(queryByText(/frac\{/)).toBeNull();
   });
 
-  it("marks the box being filled in the calculator's green, one still waiting in grey, and none that is filled", async () => {
-    const green = { backgroundColor: ACCENTS.green.light.primaryLight };
+  it("marks the box being filled in a darker grey than one still waiting, and none that is filled", async () => {
+    const dark = { backgroundColor: lightTheme.borderStrong };
     const grey = { backgroundColor: lightTheme.control };
     const empty = await render(<MathDraftPreview input={String.raw`$\frac{}{}$`} caret={7} />);
-    expect(empty.getByTestId("math-slot-num-active")).toHaveStyle(green);
+    expect(empty.getByTestId("math-slot-num-active")).toHaveStyle(dark);
     expect(empty.getByTestId("math-slot-den-placeholder")).toHaveStyle(grey);
     expect(empty.getByTestId("math-slot-num-caret")).toHaveStyle({ backgroundColor: ACCENTS.green.light.primary });
 
-    const filled = await render(<MathDraftPreview input={String.raw`$\frac{8}{}$`} caret={9} />);
+    const filled = await render(<MathDraftPreview input={String.raw`$\frac{8}{}$`} caret={10} />);
     expect(filled.queryByTestId("math-slot-num-active")).toBeNull();
     expect(filled.queryByTestId("math-slot-num-placeholder")).toBeNull();
-    expect(filled.getByTestId("math-slot-den-active")).toHaveStyle(green);
+    expect(filled.getByTestId("math-slot-den-active")).toHaveStyle(dark);
   });
 
   // The owner, 2026-12-29: a 7 typed over a fraction's bar pushed the bar down, and the 8 under it back up.
   it("gives an empty box the height of the line typed in it", async () => {
     const { getByTestId } = await render(<MathDraftPreview input={String.raw`$\frac{}{}$`} caret={7} size={32} />);
-    expect(getByTestId("math-slot-num")).toHaveStyle({ minHeight: 2 * BODY_LINE_AT_16 });
-    expect(getByTestId("math-slot-den")).toHaveStyle({ minHeight: 2 * BODY_LINE_AT_16 });
+    const line = 2 * BODY_LINE_AT_16 * Dimensions.get("window").fontScale;
+    expect(getByTestId("math-slot-num")).toHaveStyle({ minHeight: line });
+    expect(getByTestId("math-slot-den")).toHaveStyle({ minHeight: line });
   });
 
   it.each([["sum", "Σ"], ["prod", "Π"]])("draws \\%s upright and large, never as a slanted letter", async (name, sign) => {
@@ -206,12 +207,8 @@ describe("MathDraftPreview", () => {
     );
     expect(getByTestId("math-integral-sign")).toHaveStyle({ fontSize: 32, lineHeight: 36 });
     expect(getByTestId("math-integral-limits")).toHaveStyle({ minHeight: 36, marginHorizontal: 4 });
-    expect(getByTestId("math-slot-sub")).toHaveStyle({
-      backgroundColor: lightTheme.primaryLight,
-    });
-    expect(getByTestId("math-slot-sup")).toHaveStyle({
-      backgroundColor: lightTheme.primaryLight,
-    });
+    expect(getByTestId("math-slot-sub-placeholder")).toHaveStyle({ backgroundColor: lightTheme.control });
+    expect(getByTestId("math-slot-sup-placeholder")).toHaveStyle({ backgroundColor: lightTheme.control });
   });
 });
 

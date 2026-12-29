@@ -569,7 +569,7 @@ function EmptyBox({ active, testID }: { active: boolean; testID: string }) {
   const s = useDraftStyles();
   if (!active) return <View style={s.placeholder} testID={`${testID}-placeholder`} />;
   return (
-    <View style={s.placeholderActive} testID={`${testID}-active`}>
+    <View style={[s.placeholder, s.placeholderActive]} testID={`${testID}-active`}>
       <MathComposerCaret testID={`${testID}-caret`} />
     </View>
   );

@@ -10,6 +10,7 @@ import {
 } from "@/features/chat/components/MathKey";
 import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
 import { UI_FONT_FAMILY } from "@/lib/theme/uiFont";
+import { lightTheme } from "@/lib/theme/colors";
 
 describe("math key labels", () => {
   it("draws scripts as raised and lowered text, not Unicode the face may lack", () => {
@@ -70,5 +71,16 @@ describe("math key labels", () => {
       fontFamily: MATH_FONT,
       fontWeight: "400",
     });
+  });
+
+  it("sets a key that is no digit apart on the light theme", async () => {
+    const { getByTestId } = await render(
+      <>
+        <MathKey label="7" testID="digit" accessibilityLabel="7" onPress={() => undefined} height={44} />
+        <MathKey label="sin" testID="function" accessibilityLabel="Sine" onPress={() => undefined} height={44} tinted />
+      </>,
+    );
+    expect(getByTestId("digit")).toHaveStyle({ backgroundColor: lightTheme.surface });
+    expect(getByTestId("function")).toHaveStyle({ backgroundColor: lightTheme.border });
   });
 });

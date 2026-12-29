@@ -49,6 +49,7 @@ export const MathConverterPad = memo(function MathConverterPad({ keyHeight, conv
                 testID={`math-converter-${cell === "." ? "dot" : cell}`}
                 onPress={() => converter.typeKey(cell)}
                 height={keyHeight}
+                tinted={!/^[\d.]$/.test(cell)}
               />
             ),
           )}

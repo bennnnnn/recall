@@ -61,6 +61,10 @@ function keyHold(spec: MathKeyboardSymbol, { page, row, col }: Place, handlers: 
   };
 }
 
+/** On a page with the digits, every key but them and the letters; Symbols and Greek are all symbols to type. */
+const isFunctionKey = (page: SymbolPage, spec: MathKeyboardSymbol) =>
+  page !== "symbols" && page !== "greek" && spec.group !== "pad";
+
 function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnter, onCaret }: {
   cell: PadCell;
   keyHeight: number;
@@ -81,6 +85,7 @@ function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnt
           onInsert(cell.spec);
         }}
         hold={keyHold(cell.spec, place, handlers, onInsert)}
+        tinted={isFunctionKey(place.page, cell.spec)}
         height={keyHeight}
       />
     );
@@ -88,7 +93,7 @@ function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnt
   if (cell.kind === "backspace" || cell.kind === "enter") {
     return (
       <MathKey
-        icon={cell.kind === "enter" ? "new-line" : "backspace"}
+        icon={cell.kind === "enter" ? "new-line" : "backspace"} tinted
         testID={`math-key-${cell.kind}`}
         accessibilityLabel={t(`chat.math_keyboard_${cell.kind}`)}
         onPress={() => {
@@ -102,7 +107,7 @@ function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnt
   const direction = cell.kind;
   return (
     <MathKey
-      icon={direction === "left" ? "caret-left" : "caret-right"}
+      icon={direction === "left" ? "caret-left" : "caret-right"} tinted
       testID={`math-key-${direction}`}
       accessibilityLabel={t(`chat.math_keyboard_${direction}`)}
       onPress={() => {

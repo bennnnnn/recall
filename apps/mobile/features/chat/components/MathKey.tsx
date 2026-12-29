@@ -195,6 +195,8 @@ type Props = {
   span?: number;
   /** The key that sends to the chat: the accent, as the composer's Send. */
   accent?: boolean;
+  /** Not a digit or a letter: on the light theme a darker grey, so the numbers stand out (the owner, 2026-12-29). */
+  tinted?: boolean;
   /** Greyed as the composer's held Send. */
   disabled?: boolean;
   hold?: KeyHold;
@@ -223,6 +225,7 @@ export const MathKey = memo(function MathKey({
   height,
   span = 1,
   accent = false,
+  tinted = false,
   disabled = false,
   hold,
 }: Props) {
@@ -237,9 +240,10 @@ export const MathKey = memo(function MathKey({
       style={({ pressed }) => [
         s.key,
         { height, flex: span },
+        tinted && s.tinted,
         accent && s.accent,
         disabled && s.disabled,
-        Platform.OS === "ios" && pressed && (accent ? s.accentPressed : s.pressed),
+        Platform.OS === "ios" && pressed && (accent ? s.accentPressed : tinted ? s.tintedPressed : s.pressed),
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -303,6 +307,8 @@ const makeStyles = (theme: Theme) =>
       borderColor: theme.border,
     },
     pressed: { backgroundColor: theme.control },
+    tinted: theme.isDark ? {} : { backgroundColor: theme.border },
+    tintedPressed: { backgroundColor: theme.isDark ? theme.control : theme.borderStrong },
     accent: { backgroundColor: theme.primary, borderColor: theme.primary },
     more: {
       position: "absolute",

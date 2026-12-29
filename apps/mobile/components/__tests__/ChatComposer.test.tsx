@@ -812,7 +812,7 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-picker-close")).toHaveStyle({ minWidth: 44, minHeight: 44 });
     expect(getByTestId("math-converter-cat-length")).toHaveStyle({ minHeight: 44 });
   });
-  it("draws every key white with the same ink, delete and clear included", async () => {
+  it("draws digits white and the other keys grey on the light theme, all in the same ink", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     const flat = (style: unknown) =>
@@ -820,11 +820,16 @@ describe("ChatComposer math keyboard", () => {
     const ink = [lightTheme.text, darkTheme.text];
     const white = [lightTheme.surface, darkTheme.surface];
     const back = getByTestId("math-key-backspace");
-    expect(white).toContain(flat(back.props.style).backgroundColor);
+    const grey = [lightTheme.border, darkTheme.surface];
+    expect(white).toContain(flat(getByTestId("math-key-digit-7").props.style).backgroundColor);
+    for (const id of ["math-key-frac", "math-key-plus", "math-key-backspace"]) {
+      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
+    }
     expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    for (const id of ["math-converter-5", "math-converter-AC", "math-converter-±"]) {
-      expect(white).toContain(flat(getByTestId(id).props.style).backgroundColor);
+    expect(white).toContain(flat(getByTestId("math-converter-5").props.style).backgroundColor);
+    for (const id of ["math-converter-AC", "math-converter-±"]) {
+      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
     }
     // Send is no key of the calculation: it wears the accent, as the composer's Send does.
     const send = getByTestId("math-converter-ask");
