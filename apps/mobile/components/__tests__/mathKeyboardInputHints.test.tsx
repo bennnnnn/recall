@@ -115,6 +115,8 @@ describe("the boxes in turn", () => {
   it("the lim key goes with one delete, and a typed limit a piece at a time", () => {
     expect(typed(["digit-2", "plus", "lim", "⌫"])).toEqual(typed(["digit-2", "plus"]));
     expect(typed(["lim", "→", "→", "⌫"]).text).toBe("");
+    expect(typed(["lim", "←", "⌫"]).text).toBe("");
+    expect(typed(["digit-2", "lim", "←", "⌫"]).text).toBe("$\\lim_{\\to }$");
     // From the denominator beside it too.
     const beside = { text: "$\\frac{\\lim_{\\to }}{}$", caret: "$\\frac{\\lim_{\\to }}{".length };
     expect(press(beside, "⌫")).toEqual(typed(["frac"]));
@@ -135,7 +137,7 @@ describe("the boxes in turn", () => {
   });
 
   it("a limit has one arrow however often → is tapped, and a stray one can be deleted", () => {
-    for (const again of [["to", "to"], ["→", "to"], ["to", "digit-0", "to"]]) {
+    for (const again of [["to", "to"], ["→", "to"], ["←", "to"], ["to", "digit-0", "to"]]) {
       expect(typed(["lim", "var-x", ...again]).text.match(/\\to/g)).toHaveLength(1);
     }
     const end = "$\\lim_{x\\to \\to ".length;

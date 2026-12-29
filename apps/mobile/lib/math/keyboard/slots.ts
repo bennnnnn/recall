@@ -289,6 +289,8 @@ function tapAdvancesPair(
 /** In a limit's box. Its arrow is the lim key's: the → key passes it, never writes a second. */
 const IN_LIMIT = /\\lim_\{(?:[^{}$]|\{[^{}]*\})*$/;
 const ARROW = /\\to(?![A-Za-z]) ?/;
+/** What is left of the first side, and the arrow after it. */
+const REST_TO_ARROW = /^(?:[^{}$]|\{[^{}]*\})*?\\to(?![A-Za-z]) ?/;
 
 /** Second tap on a two-box key (□/□, ⁿ√, logₙ, ∫□, ∑, ∏, nCr): first box → empty second box. */
 export function tapAdvancesToNextSlot(text: string, caret: number, specId: string): number | null {
@@ -296,8 +298,8 @@ export function tapAdvancesToNextSlot(text: string, caret: number, specId: strin
     const side = IN_LIMIT.exec(text.slice(0, caret));
     if (!side) return null;
     if (ARROW.test(side[0])) return caret;
-    const arrow = ARROW.exec(text.slice(caret));
-    return arrow?.index === 0 ? caret + arrow[0].length : null;
+    const arrow = REST_TO_ARROW.exec(text.slice(caret));
+    return arrow ? caret + arrow[0].length : null;
   }
   const find = pairsForTap(specId);
   if (!find) return null;
