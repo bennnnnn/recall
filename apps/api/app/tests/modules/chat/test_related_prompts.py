@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.core.validation import LOCALE_NAMES
 from app.models.orm import User
 from app.modules.chat.follow_up_thread import subject_for_related, thread_problem
 from app.modules.chat.related import related_prompts, related_questions
@@ -1462,31 +1463,23 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
 
 
 @pytest.mark.parametrize(
-    "answer",
-    ["**Given**\n$v = 3$ m/s\n\n**Answer**\n\n$t = 2$ s", "A plain answer with no headings."],
-)
-def test_a_reply_with_no_foreign_headings_keeps_the_general_language_line(answer: str) -> None:
-    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
-
-
-@pytest.mark.parametrize(
     ("answer", "language"),
     [
+        ("**Given**\n$3x = 3$\n\n**Answer**\n\n$x = 1$", "English"),
+        ("```answer\nx = 1\n```", "English"),
         ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
         ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
+        # A word Spanish and Portuguese share names neither (review of #2873).
+        ("**Incógnita**\n$c$", "English"),
+        # A word list's "- **Найти** — to find" is no layout (review of #2873).
+        ("- **Найти** — to find\n\n```text\n**Datos**\n```", "English"),
     ],
 )
-def test_a_heading_two_languages_share_does_not_name_one(answer: str, language: str) -> None:
-    """Spanish and Portuguese both write "Incógnita": the givens name the language, and a
-    layout with only the shared word names none (review of #2873)."""
-    assert related_prompts._language_line(answer).startswith(f"Write every question in {language}")
-    assert related_prompts._language_line("**Incógnita**\n$c$") == related_prompts._SAME_LANGUAGE
-
-
-def test_only_a_heading_line_outside_fences_names_the_language() -> None:
-    """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
-    answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
-    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
+def test_the_language_line_names_only_the_chat_s_language(answer: str, language: str) -> None:
+    """Told "Spanish questions in a Spanish chat" as the example, "3x=3" in an English chat got
+    Spanish suggestions (owner's phone, 2026-12-28)."""
+    line = related_prompts._language_line(answer, "en")
+    assert {name for name in LOCALE_NAMES.values() if name in line} == {language}
 
 
 def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:
