@@ -156,19 +156,14 @@ export function makeTodosStyles(C: Theme) {
       gap: Space.sm,
       minHeight: Space.minTouch,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
       borderRadius: Radius.lg,
       backgroundColor: C.bg,
     },
     selectionCount: { flex: 1, ...Type.secondary, color: C.textSecondary },
+    selectionTap: { minHeight: Space.minTouch, justifyContent: "center" },
     selectionAction: { ...Type.secondary, ...Weight.semibold, color: C.primary },
     selectionDelete: { ...Type.secondary, ...Weight.semibold, color: C.danger },
     selectionDisabled: { color: C.textDisabled },
-    sheet: {
-      backgroundColor: C.surface,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
-    },
     sheetBody: { padding: Space.md, paddingBottom: Space.xl, gap: Space.xs },
   });
 }

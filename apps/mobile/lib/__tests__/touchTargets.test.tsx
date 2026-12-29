@@ -33,7 +33,7 @@ describe("touch targets", () => {
     );
     const [, upgrade] = view.getAllByRole("button");
     expect(touchTargetHeight(upgrade!)).toBeGreaterThanOrEqual(MIN_TOUCH);
-    expect(touchTargetHeight(view.getByLabelText("common.cancel"))).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(touchTargetHeight(view.getByLabelText("common.close"))).toBeGreaterThanOrEqual(MIN_TOUCH);
   });
 
   it("a search field's clear button reaches 44pt", async () => {

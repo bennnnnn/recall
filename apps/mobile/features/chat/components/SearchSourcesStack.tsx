@@ -41,6 +41,7 @@ export function SearchSourcesStack({ sources }: Props) {
     <>
       <Pressable
         style={s.chip}
+        hitSlop={Space.xxs}
         onPress={() => setSheetOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -174,7 +175,7 @@ function FaviconCircle({
   if (failed || !uri) {
     return (
       <View style={frame}>
-        <Text style={{ fontSize: size * 0.42, ...Weight.bold, color: theme.primary }}>
+        <Text allowFontScaling={false} style={{ fontSize: size * 0.42, ...Weight.bold, color: theme.primary }}>
           {host.slice(0, 1).toUpperCase()}
         </Text>
       </View>

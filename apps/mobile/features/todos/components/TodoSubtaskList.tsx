@@ -140,7 +140,7 @@ function SubtaskMark({ item, tickable, editable, onTick }: {
   return (
     <Pressable
       disabled={!editable}
-      hitSlop={Space.xs}
+      hitSlop={Space.sm}
       onPress={() => {
         selection();
         onTick();
