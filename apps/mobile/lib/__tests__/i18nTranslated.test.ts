@@ -63,7 +63,6 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "share.default_title",
     "chat.attach_photo",
     "chat.attach_solve_math_camera", // Scanner
-    "onboarding.demo_news_sources", // 3 sources
     "chat.title_image",
     "gallery.filter.images",
     "chat.math_converter_cat_amount", // Moles

@@ -18,7 +18,6 @@
   "features/attachments/model/downloadChatAttachment.ts": 3,
   "features/attachments/model/localAttachmentFile.ts": 1,
   "features/auth/hooks/useAiConsentActions.ts": 1,
-  "features/auth/screens/OnboardingScreen.tsx": 1,
   "features/billing/hooks/useSubscriptionActions.ts": 1,
   "features/chat/hooks/useChatComposerWiring.ts": 1,
   "features/chat/hooks/useChatScroll.ts": 1,

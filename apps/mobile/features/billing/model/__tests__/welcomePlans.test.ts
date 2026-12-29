@@ -1,6 +1,5 @@
 import {
   SECOND_OFFER_AFTER_MS,
-  offerPlansAfterSignIn,
   takePlansOffer,
 } from "@/features/billing/model/welcomePlans";
 
@@ -17,13 +16,18 @@ jest.mock("@/lib/storage/filePrefs", () => ({
 const morning = new Date(2026, 10, 6, 8).getTime();
 const at = (hours: number) => morning + hours * 60 * 60 * 1000;
 
-beforeEach(() => mockFiles.clear());
+beforeEach(() => {
+  mockFiles.clear();
+  mockFiles.set("recall.welcome_plans.txt", "0");
+});
 
-it("offers the plans after the first answer, never before it, as the day's first", async () => {
-  await offerPlansAfterSignIn();
+it.each([undefined, "1"])("on a new phone (%p) offers the plans after the first answer, never before it, and once", async (stored) => {
+  mockFiles.clear();
+  if (stored) mockFiles.set("recall.welcome_plans.txt", stored);
   expect(await takePlansOffer("open", at(0))).toBeNull();
   expect(await takePlansOffer("chatted", at(0))).toBe("welcome");
   expect(await takePlansOffer("open", at(1))).toBeNull();
+  expect(await takePlansOffer("open", at(24))).toBe("nudge");
 });
 
 it("offers on the day's first open, and once more after a chat later that day", async () => {

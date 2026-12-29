@@ -39,7 +39,6 @@ jest.mock("@/lib/auth/session", () => ({
   getToken: jest.fn(), getRefreshToken: jest.fn(async () => "refresh-a"),
   setTokenPair: jest.fn(async () => true),
   clearToken: jest.fn(async () => undefined),
-  getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
   CorruptSessionError: class CorruptSessionError extends Error {},
 }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));

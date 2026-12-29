@@ -27,12 +27,10 @@ import { signInWithGoogleIdToken } from "@/lib/auth/google";
 import { ensureLocale } from "@/lib/i18n";
 import { clearImageCaches } from "@/lib/images/imageCaches";
 import {
-  clearOnboarded,
   clearToken,
   getRefreshToken,
   getSessionGeneration,
   invalidateSession,
-  setOnboarded,
   setTokenPair,
 } from "@/lib/auth/session";
 import { clearCachedUser } from "@/lib/auth/cachedUser";
@@ -71,8 +69,6 @@ type AuthContextValue = {
   refreshUser: (read?: (token: string) => Promise<User>) => Promise<User | null>;
   updateUser: (patch: Partial<User>) => Promise<void>;
   mergeUser: (patch: Partial<User>) => void;
-  onboarded: boolean;
-  completeOnboarding: () => Promise<void>;
   /** Pause 401→session end (account wipe purges sessions before the DELETE finishes). */
   setIgnoreUnauthorized: (value: boolean) => void;
 };
@@ -112,7 +108,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const [token, setTokenState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [startupFailed, setStartupFailed] = useState(false);
-  const [onboarded, setOnboardedState] = useState(false);
   const [profileValidated, setProfileValidated] = useState(false);
   const userRef = useRef<User | null>(null);
   const tokenRef = useRef<string | null>(null);
@@ -158,8 +153,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    // Restoring a stored token skips the onboarding read. A rejected session returns to sign-in.
-    if (reason !== "unreadable") setOnboardedState(reason === "rejected");
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;
@@ -167,7 +160,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const cleanup = Promise.allSettled([
       clearCredentials,
       clearCachedUser(),
-      reason === "signed_out" ? clearOnboarded() : undefined,
       localCleanupRef.current.catch(() => {}),
       clearSignedOutAccount(userId, { keepDrafts: reason !== "signed_out" }),
     ]).then((results) => {
@@ -186,7 +178,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     [endSession],
   );
 
-  /** A launch that could not finish: sign out of what it read; none read keeps the introduction. */
+  /** A launch that could not finish: sign out of what it read. */
   const signOutFromLaunch = useCallback(() => {
     const { userId, accessToken } = launchSessionRef.current;
     return endSession(userId, accessToken, accessToken === null ? "unreadable" : "signed_out");
@@ -194,7 +186,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
 
   const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({
     isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
-    setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
+    setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
   });
 
@@ -273,12 +265,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return me;
   }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead]);
 
-  const completeOnboarding = useCallback(async () => {
-    if (!isCurrent(sessionGeneration)) return;
-    await setOnboarded();
-    if (isCurrent(sessionGeneration)) setOnboardedState(true);
-  }, [sessionGeneration, isCurrent]);
-
   const updateUser = useUpdateUser({
     token, sessionGeneration, profileValidated, isCurrent, userRef, savesWaitingRef, readAtRef,
     revisionRef: updateUserGenRef, setCurrentUser, setProfileValidated,
@@ -299,10 +285,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
 
   const value = useMemo(() => ({
     user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
-    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
+    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, setIgnoreUnauthorized,
   }), [
     user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
-    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
+    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, setIgnoreUnauthorized,
   ]);
 
   const tokenBag = useMemo(() => ({ token }), [token]);
