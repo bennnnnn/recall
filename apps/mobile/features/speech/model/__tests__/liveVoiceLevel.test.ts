@@ -1,59 +1,58 @@
-import { onLiveVoiceLevel, sayLiveVoiceLevel, sayLiveVoiceLevelOf, voiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
+import { followClip, onLiveVoiceLevel, sayLiveVoiceLevel } from "@/features/speech/model/liveVoiceLevel";
 
-const tone = (amplitude: number) => Array.from({ length: 256 }, (_, i) => amplitude * Math.sin(i / 4));
+let heard: number[] = [];
+let stopListening = () => undefined as void;
 
-describe("the voice's level", () => {
-  it("is 0 for silence and for nothing at all", () => {
-    expect(voiceLevelOf([])).toBe(0);
-    expect(voiceLevelOf(new Array(256).fill(0))).toBe(0);
-  });
-
-  it("rests in a pause and fills out for full speech, louder always higher", () => {
-    const whisper = voiceLevelOf(tone(0.004));
-    const quiet = voiceLevelOf(tone(0.03));
-    const speech = voiceLevelOf(tone(0.2));
-    expect(whisper).toBe(0);
-    expect(quiet).toBeGreaterThan(0);
-    expect(speech).toBeGreaterThan(quiet);
-    expect(voiceLevelOf(tone(1))).toBe(1);
-  });
-
-  it("is told to every face listening, until it stops", () => {
-    const heard: number[] = [];
-    const stop = onLiveVoiceLevel((level) => heard.push(level));
-    sayLiveVoiceLevel(0.5);
-    stop();
-    sayLiveVoiceLevel(0.9);
-    expect(heard).toEqual([0.5]);
-  });
+beforeEach(() => {
+  jest.useFakeTimers();
+  heard = [];
+  stopListening = onLiveVoiceLevel((level) => heard.push(level));
+});
+afterEach(() => {
+  stopListening();
+  jest.useRealTimers();
 });
 
-// Audit of 2026-12-20: every run of samples a clip played was measured, though with Reduce
-// Motion (or no face on screen) nothing listened.
-describe("sayLiveVoiceLevelOf", () => {
-  /** Samples that count how often they are read. */
-  function countedFrames(): { frames: readonly number[]; reads: () => number } {
-    let reads = 0;
-    const frames = new Proxy([0.5, -0.5, 0.25], {
-      get(target, key, receiver) {
-        reads += 1;
-        return Reflect.get(target, key, receiver);
-      },
-    });
-    return { frames, reads: () => reads };
-  }
+it("tells every level to who listens, until it stops", () => {
+  sayLiveVoiceLevel(0.5);
+  stopListening();
+  sayLiveVoiceLevel(0.9);
+  expect(heard).toEqual([0.5]);
+});
 
-  it("reads no samples when nothing listens", () => {
-    const { frames, reads } = countedFrames();
-    sayLiveVoiceLevelOf(frames);
-    expect(reads()).toBe(0);
-  });
+it("says the level of the sound being heard, by the player's clock", () => {
+  const clip = followClip([10, 20, 30, 40, 50, 60, 0, 0, 90]);
+  jest.advanceTimersByTime(200);
+  // Loading: nothing is heard yet, so the face rests.
+  expect(new Set(heard)).toEqual(new Set([0]));
+  heard = [];
+  clip.at(0, true);
+  jest.advanceTimersByTime(100);
+  expect(heard).toEqual([0.2, 0.3]);
+  heard = [];
+  // The player is further on than time alone says: the face goes where the voice is.
+  clip.at(0.3, true);
+  jest.advanceTimersByTime(100);
+  expect(heard).toEqual([0, 0.9]);
+  clip.stop();
+});
 
-  it("says the samples' level to a listener", () => {
-    const heard = jest.fn();
-    const stop = onLiveVoiceLevel(heard);
-    sayLiveVoiceLevelOf([0.5, -0.5, 0.5, -0.5]);
-    stop();
-    expect(heard).toHaveBeenCalledWith(voiceLevelOf([0.5, -0.5, 0.5, -0.5]));
-  });
+it("rests when the voice stops, stalls or has no levels", () => {
+  const clip = followClip(new Array(100).fill(80));
+  clip.at(0.1, true);
+  jest.advanceTimersByTime(50);
+  expect(heard.at(-1)).toBe(0.8);
+  clip.at(0.2, false);
+  jest.advanceTimersByTime(50);
+  expect(heard.at(-1)).toBe(0);
+  clip.at(0.2, true);
+  jest.advanceTimersByTime(600); // no word from the player
+  expect(heard.at(-1)).toBe(0);
+  clip.stop();
+  heard = [];
+  const unread = followClip([]);
+  unread.at(0.1, true);
+  jest.advanceTimersByTime(500);
+  unread.stop();
+  expect(new Set(heard)).toEqual(new Set([0]));
 });

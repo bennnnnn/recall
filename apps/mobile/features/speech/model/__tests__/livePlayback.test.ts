@@ -59,11 +59,11 @@ describe("livePlayback", () => {
     const fake = fakePlayer();
     const on = handlers();
     const queue = createLivePlayback(on, fake.player);
-    queue.enqueue("t1", 1, "b", "audio/mpeg");
+    queue.enqueue("t1", 1, "b", "audio/mpeg", []);
     await flush();
     // Clip 1 waits for clip 0.
     expect(fake.played).toEqual([]);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
     await flush();
     expect(fake.played).toEqual(["file:///a"]);
     expect(on.onClipStarted).toHaveBeenCalledWith("t1", true);
@@ -79,8 +79,8 @@ describe("livePlayback", () => {
     const fake = fakePlayer(["file:///a"]);
     const on = handlers();
     const queue = createLivePlayback(on, fake.player);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
-    queue.enqueue("t1", 1, "b", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
+    queue.enqueue("t1", 1, "b", "audio/mpeg", []);
     await flush();
     // Clip 0 never moved: clip 1 is the first heard.
     expect(fake.played).toEqual(["file:///a", "file:///b"]);
@@ -92,7 +92,7 @@ describe("livePlayback", () => {
     const fake = fakePlayer();
     const on = handlers();
     const queue = createLivePlayback(on, fake.player);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
     await flush();
     queue.finishTurn("t1");
     expect(on.onDrained).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe("livePlayback", () => {
   it("skips a clip that never came once the turn has ended", async () => {
     const fake = fakePlayer();
     const queue = createLivePlayback(handlers(), fake.player);
-    queue.enqueue("t1", 2, "c", "audio/mpeg");
+    queue.enqueue("t1", 2, "c", "audio/mpeg", []);
     queue.finishTurn("t1");
     await flush();
     expect(fake.played).toEqual(["file:///c"]);
@@ -120,8 +120,8 @@ describe("livePlayback", () => {
     const fake = fakePlayer();
     const on = handlers();
     const queue = createLivePlayback(on, fake.player);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
-    queue.enqueue("t1", 1, "b", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
+    queue.enqueue("t1", 1, "b", "audio/mpeg", []);
     await flush();
     queue.stop();
     await flush();
@@ -134,10 +134,10 @@ describe("livePlayback", () => {
   it("starts a new turn's voice cleanly after a stop", async () => {
     const fake = fakePlayer();
     const queue = createLivePlayback(handlers(), fake.player);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
     await flush();
     queue.stop();
-    queue.enqueue("t2", 0, "z", "audio/mpeg");
+    queue.enqueue("t2", 0, "z", "audio/mpeg", []);
     await flush();
     expect(fake.played).toEqual(["file:///a", "file:///z"]);
   });
@@ -145,10 +145,10 @@ describe("livePlayback", () => {
   it("never plays an old turn's clip over a new turn's", async () => {
     const fake = fakePlayer();
     const queue = createLivePlayback(handlers(), fake.player);
-    queue.enqueue("t1", 0, "a", "audio/mpeg");
-    queue.enqueue("t1", 1, "b", "audio/mpeg");
+    queue.enqueue("t1", 0, "a", "audio/mpeg", []);
+    queue.enqueue("t1", 1, "b", "audio/mpeg", []);
     await flush();
-    queue.enqueue("t2", 0, "z", "audio/mpeg");
+    queue.enqueue("t2", 0, "z", "audio/mpeg", []);
     await flush();
     expect(fake.played).toEqual(["file:///a", "file:///z"]);
   });
@@ -159,8 +159,8 @@ it("discards a rejected clip and drains the remaining queue", async () => {
   const on = handlers();
   jest.spyOn(fake.player, "play").mockRejectedValueOnce(new Error("native play"));
   const queue = createLivePlayback(on, fake.player);
-  queue.enqueue("t", 0, "failed", "audio/mpeg");
-  queue.enqueue("t", 1, "next", "audio/mpeg");
+  queue.enqueue("t", 0, "failed", "audio/mpeg", []);
+  queue.enqueue("t", 1, "next", "audio/mpeg", []);
   queue.finishTurn("t");
   await flush();
   expect(fake.played).toEqual(["file:///next"]);

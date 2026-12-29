@@ -32,7 +32,7 @@ export type LiveTalkFrame =
   | LiveTalkReady
   | { type: "transcript"; turn_id: string; text: string }
   | { type: "no_speech"; turn_id: string }
-  | { type: "audio"; turn_id: string; seq: number; audio_base64: string; content_type: string; text: string }
+  | { type: "audio"; turn_id: string; seq: number; audio_base64: string; content_type: string; levels?: number[]; text: string }
   | {
       type: "turn_end";
       turn_id: string;

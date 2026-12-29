@@ -134,7 +134,7 @@ frame is JSON text.
 | `listen_failed` | | No transcriber: the phone records each turn |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
-| `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `text` | One spoken sentence, in `seq` order |
+| `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `levels` (the clip's loudness, 0 to 100, one for each 50 ms: the face moves with it, `voice_levels.py`), `text` | One spoken sentence, in `seq` order |
 | `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows; with no reply saved, the user's row only when this turn saved it), `remaining_seconds` (0 when the reply stopped at the month's minutes), `voice_cut_short` (a clip could not be made, so the voice stopped there and the phone says the rest is in the chat) | After the turn's last clip |
 | `status` | `remaining_seconds`, `limit_seconds` | After `end` |
 | `error` | `turn_id`, `code`, `message`, `ends_call` | A refusal; `ends_call` closes the call (`not_in_plan`, `consent_required`, `live_talk_minutes_used`, the spend caps, `quota_exceeded`, `not_found`, `unavailable`); others (`transcription_failed`, `failed`, `invalid_frame`, `speech_rate_limited`) end only the turn |

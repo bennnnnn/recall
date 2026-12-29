@@ -38,6 +38,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.blocking import run_blocking
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.gateways.mp3_stream import mp3_seconds
@@ -51,6 +52,7 @@ from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, OnPiece, SpeechQueue
 from app.modules.speech.spoken_gate import SpokenGate
 from app.modules.speech.spoken_reply import spoken
+from app.modules.speech.voice_levels import voice_levels
 from app.services import quota as quota_service
 from app.services.text.text_language import lead_language, text_language
 
@@ -377,6 +379,7 @@ class SpokenReply:
                 self._on_over()
             return
         self.seconds += length
+        levels = await run_blocking("audio", voice_levels, clip.audio)
         await self._call.send(
             {
                 "type": "audio",
@@ -384,6 +387,7 @@ class SpokenReply:
                 "seq": clip.seq,
                 "audio_base64": base64.b64encode(clip.audio).decode("ascii"),
                 "content_type": clip.content_type,
+                "levels": levels,
                 "text": clip.text,
             }
         )

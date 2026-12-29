@@ -492,7 +492,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
   border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the
-  player's samples, `liveVoiceLevel.ts`; an even swell where there are none), and its eyes
+  clip's own sound, measured by the server, `voice_levels.py`, `liveVoiceLevel.ts`), and its eyes
   look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
   secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
