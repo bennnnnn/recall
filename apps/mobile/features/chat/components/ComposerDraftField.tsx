@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode, type Ref } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
@@ -157,6 +157,7 @@ export function ComposerDraftField(props: Props) {
   const { input, inputRef, prompt, s, stacked, math, layout, onFieldChange, onCloseAttachSheet, converter, hasAttachment } = props;
   const { composerExpanded, inputContentWidth, onTextMeasure, field } = layout;
   const { mathBarOpen, showMathPreview } = math;
+  const padLine = PAD_LINE_HEIGHT * useWindowDimensions().fontScale;
   const showEmptyCaret = mathBarOpen && !converter.active && !showMathPreview && !input.trim();
   return (
     <>
@@ -186,7 +187,7 @@ export function ComposerDraftField(props: Props) {
         <MathDraftPreview
           input={input}
           size={mathBarOpen ? PAD_DRAFT_SIZE : undefined}
-          lineHeight={mathBarOpen ? PAD_LINE_HEIGHT : undefined}
+          lineHeight={mathBarOpen ? padLine : undefined}
           caret={math.selection.start}
           onMoveCaret={(pos) => {
             if (math.mathBarOpen) {
@@ -203,7 +204,7 @@ export function ComposerDraftField(props: Props) {
         />
         </DraftPage>
       ) : null}
-      {showEmptyCaret ? <EmptyMathDraft size={PAD_DRAFT_SIZE} lineHeight={PAD_LINE_HEIGHT} /> : null}
+      {showEmptyCaret ? <EmptyMathDraft size={PAD_DRAFT_SIZE} lineHeight={padLine} /> : null}
       <ComposerTextMeasure
         key={layout.measureKey}
         text={input}

@@ -15,8 +15,8 @@ function rowsAt(text: string, caret: number, { from, to }: { from: number; to: n
   return stacks.find((node) => caret >= node.start && caret <= node.end) ?? stacks.at(-1);
 }
 
-/** A typed word standing alone; two letters beside an operation are a product (`xy = 5`). */
-const TYPED_WORD = /(?<=^|\s)(?:[A-Za-z]{3,}|(?<![=+\-*/^<>]\s*)[A-Za-z]{2}(?!\s*[=+\-*/^<>]))[,.:;?!]*(?=\s|$)/g;
+/** A typed word standing alone. Letters beside an operation are a product (`xyz = 5`, `2 + ab`); "Solve -x=3" opens on a sign, not one. */
+const TYPED_WORD = /(?<=^|\s)(?<![=+\-*/^<>]\s*)[A-Za-z]{2,}(?!\s*(?:[=+*/^<>]|-\s))[,.:;?!]*(?=\s|$)/g;
 
 /** The maths the caret is in, in a draft typed with no `$`: between the words around it ("Solve x+y=5"). */
 function typedMathAt(text: string, caret: number): { from: number; to: number } | null {
@@ -66,4 +66,19 @@ export function spliceMathNewLine(text: string, caret: number): Edit | null {
   const stacked = `${head}}\\end{cases}${close}${text.slice(from + line.length)}`;
   // Half a command typed on the phone's keyboard (`x^{2`) would close no box.
   return rowsAt(stacked, head.length, { from: 0, to: stacked.length }) ? caretAt(stacked, head.length) : null;
+}
+
+/** The draft as it is sent: a line opened with ↵ and left empty at the end goes, and one line left is a formula again. */
+export function withoutEmptyLastLines(text: string): string {
+  let sent = text;
+  for (const node of findDraftNodes(text).reverse()) {
+    if (node.kind !== "cases") continue;
+    const filled = node.rows.findLastIndex((row) => text.slice(row.open + 1, row.close).trim());
+    if (filled < 0 || filled === node.rows.length - 1) continue;
+    const [first, last, end] = [node.rows[0]!, node.rows[filled]!, node.rows.at(-1)!];
+    sent = filled === 0
+      ? sent.slice(0, node.start) + text.slice(first.open + 1, first.close) + sent.slice(node.end)
+      : sent.slice(0, last.close + 1) + sent.slice(end.close + 1);
+  }
+  return sent;
 }

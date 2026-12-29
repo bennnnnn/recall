@@ -1,7 +1,7 @@
 import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
-import { spliceMathNewLine } from "@/lib/math/keyboard/newLine";
+import { spliceMathNewLine, withoutEmptyLastLines } from "@/lib/math/keyboard/newLine";
 import { draftShowsMathPreview, spokenDraft } from "@/lib/math/keyboard/draftText";
 import { isUnfinished } from "@/lib/math/live/serverDraft";
 
@@ -11,6 +11,17 @@ const at = (marked: string) => ({ text: marked.replace("▮", ""), caret: marked
 const shown = (text: string, caret: number) => `${text.slice(0, caret)}▮${text.slice(caret)}`;
 
 describe("equations stacked in rows", () => {
+  it.each([
+    [rows("x+y=5", "x-y=1", ""), rows("x+y=5", "x-y=1")],
+    [`Solve ${rows("x+y=5", "")} now`, "Solve $x+y=5$ now"],
+    [`${rows("a=1", "")} and ${rows("b=2", "c=3", "", "")}`, `$a=1$ and ${rows("b=2", "c=3")}`],
+    [rows("x=1", "", "y=2"), rows("x=1", "", "y=2")],
+    [rows("", ""), rows("", "")],
+    ["2+3", "2+3"],
+  ])("sends %s without the lines left empty at its end", (draft, sent) => {
+    expect(withoutEmptyLastLines(draft)).toBe(sent);
+  });
+
   it("reads each row as a box, templates inside them included", () => {
     const text = rows("\\frac{x}{2}=1", "y=2", "");
     const node = findDraftNodes(text).find((n) => n.kind === "cases");
@@ -66,6 +77,10 @@ describe("equations stacked in rows", () => {
     ["x=1 and y=2▮", `x=1 and ${rows("y=2", "▮")}`],
     ["x=1▮ and y=2", `${rows("x=1", "▮")} and y=2`],
     ["xy = 5▮", rows("xy = 5", "▮")],
+    ["xyz = 5▮", rows("xyz = 5", "▮")],
+    ["2 + abc = d▮", rows("2 + abc = d", "▮")],
+    ["Solve -x=3▮", `Solve ${rows("-x=3", "▮")}`],
+    ["x=1 or y=2▮", `x=1 or ${rows("y=2", "▮")}`],
     ["sin x = 1▮", rows("sin x = 1", "▮")],
     // Beside another formula's stack, the caret's own gets the line.
     [`$x=1▮$ and ${rows("y=2", "z=3")}`, `${rows("x=1", "▮")} and ${rows("y=2", "z=3")}`],
