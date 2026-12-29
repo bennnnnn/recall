@@ -254,7 +254,8 @@ def undrawn(words: str) -> str:
     )
     for command, sign in _SIGNS.items():
         # A sign between two values takes the space after it; "\\pi is" keeps its own.
-        gap = "[ ]?" if sign in "×·÷±" else ""
+        # The key's own space goes before what closes or acts on it: "\\cos(\\pi )".
+        gap = "[ ]?" if sign in "×·÷±" else "(?:[ ](?=[]),/^!%}]))?"
         words = re.sub(rf"\\{command}(?![A-Za-z]){gap}", sign, words)
     words = _UPRIGHT.sub(r"\1", _FUNCTION.sub(r"\1", words))
     before = ""

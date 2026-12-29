@@ -240,6 +240,9 @@ def test_a_double_star_is_named_as_the_power_it_is(sent: str) -> None:
     [
         ("$n!=120$", "n! = 120", "Solving n! = 120"),
         ("n != 120", None, "Solving n ≠ 120"),
+        ("$\\cos(\\pi )$", "cos(π)", "Calculating cos(π)"),
+        ("$\\sin(\\theta )=0.5$", "sin(θ) = 0.5", "Solving sin(θ) = 0.5"),
+        ("$\\sin(\\pi /2)$", None, "Calculating sin(π/2)"),
         ("2x+3=7\nx=?", "2x + 3 = 7", "Solving 2x + 3 = 7"),
         ("2x+3=7. x=?", None, "Solving 2x + 3 = 7"),
         ("x=2, x^2+1=?", "x² + 1", "Calculating x² + 1"),
