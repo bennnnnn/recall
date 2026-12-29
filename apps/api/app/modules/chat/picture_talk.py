@@ -264,12 +264,18 @@ def without_drawing_code(text: str) -> str:
         if presents_only(lead):
             start = cut
         spans.append((start, fence.end))
+    for start, end in reversed(merged_spans(spans)):
+        text = text[:start] + text[end:]
+    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n" if spans else text
+
+
+def merged_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Spans that overlap as one: two flowcharts may each take the paragraph between them,
+    and cut one after the other the second cut's end would run past the text (review)."""
     merged: list[tuple[int, int]] = []
     for start, end in sorted(spans):
         if merged and start <= merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))
         else:
             merged.append((start, end))
-    for start, end in reversed(merged):
-        text = text[:start] + text[end:]
-    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n" if spans else text
+    return merged

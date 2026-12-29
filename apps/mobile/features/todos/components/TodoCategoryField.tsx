@@ -60,6 +60,7 @@ export function TodoCategoryField({
   return (
     <Pressable
       style={s.reviewChip}
+      hitSlop={Space.xxs}
       onPress={open}
       disabled={disabled}
       accessibilityRole="button"
@@ -131,6 +132,8 @@ export function TodoCategoryPicker({
         ) : (
           <Pressable
             style={s.create}
+            // The row's own padding takes the tap too.
+            hitSlop={Space.sm}
             onPress={() => setCreating(true)}
             disabled={disabled}
             accessibilityRole="button"

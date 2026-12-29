@@ -93,66 +93,44 @@ type ErrorActionProps = Pick<Props, "upgradeLabel" | "onUpgrade" | "onStop" | "o
   styles: ReturnType<typeof makeStyles>;
 };
 
-/** The error's one action button, by its kind: Upgrade, Stop, Retry, Regenerate or Restore. */
-function ErrorAction({ error, styles: s, upgradeLabel, onUpgrade, onStop, onRetry }: ErrorActionProps) {
+type Action = { label: string; spoken?: string; onPress: () => void; testID?: string };
+
+/** The error's one action, by its kind: Upgrade, Stop, Retry, Regenerate or Restore. */
+function useErrorAction({ error, upgradeLabel, onUpgrade, onStop, onRetry }: Omit<ErrorActionProps, "styles">): Action | null {
   const { t } = useTranslation();
+  switch (error.kind) {
+    case "quota":
+      return onUpgrade && upgradeLabel ? { label: upgradeLabel, onPress: onUpgrade } : null;
+    case "busy":
+      return onStop
+        ? { label: t("chat.stop"), spoken: t("chat.stop_a11y"), onPress: onStop, testID: "chat-busy-stop" }
+        : null;
+    case "send_rejected":
+      return onRetry ? { label: t("common.retry"), onPress: onRetry, testID: "chat-error-retry" } : null;
+    case "generic":
+      return onRetry
+        ? { label: t("chat.regenerate"), spoken: t("chat.regenerate_a11y"), onPress: onRetry, testID: "chat-error-regenerate" }
+        : null;
+    case "attachment_rejected":
+      return onRetry ? { label: t("chat.restore_draft"), onPress: onRetry, testID: "chat-error-restore" } : null;
+    default:
+      return null;
+  }
+}
+
+function ErrorAction({ styles: s, ...props }: ErrorActionProps) {
+  const action = useErrorAction(props);
+  if (!action) return null;
   return (
-    <>
-      {error.kind === "quota" && onUpgrade && upgradeLabel ? (
-        <Pressable
-          style={s.cta}
-          onPress={onUpgrade}
-          accessibilityRole="button"
-          accessibilityLabel={upgradeLabel}
-        >
-          <Text style={s.ctaText}>{upgradeLabel}</Text>
-        </Pressable>
-      ) : null}
-      {error.kind === "busy" && onStop ? (
-        <Pressable
-          style={s.cta}
-          onPress={onStop}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.stop_a11y")}
-          testID="chat-busy-stop"
-        >
-          <Text style={s.ctaText}>{t("chat.stop")}</Text>
-        </Pressable>
-      ) : null}
-      {error.kind === "send_rejected" && onRetry ? (
-        <Pressable
-          style={s.cta}
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.retry")}
-          testID="chat-error-retry"
-        >
-          <Text style={s.ctaText}>{t("common.retry")}</Text>
-        </Pressable>
-      ) : null}
-      {error.kind === "generic" && onRetry ? (
-        <Pressable
-          style={s.cta}
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.regenerate_a11y")}
-          testID="chat-error-regenerate"
-        >
-          <Text style={s.ctaText}>{t("chat.regenerate")}</Text>
-        </Pressable>
-      ) : null}
-      {error.kind === "attachment_rejected" && onRetry ? (
-        <Pressable
-          style={s.cta}
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.restore_draft")}
-          testID="chat-error-restore"
-        >
-          <Text style={s.ctaText}>{t("chat.restore_draft")}</Text>
-        </Pressable>
-      ) : null}
-    </>
+    <Pressable
+      style={s.cta}
+      onPress={action.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={action.spoken ?? action.label}
+      testID={action.testID}
+    >
+      <Text style={s.ctaText}>{action.label}</Text>
+    </Pressable>
   );
 }
 

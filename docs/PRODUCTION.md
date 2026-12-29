@@ -1642,3 +1642,25 @@ These cannot be finished in a PR. Track them in the app under Lists → **Launch
 3. Landing page + support URL
 4. On-device QA matrix (iOS + Android)
 5. R2 production attachments end-to-end
+
+## Find one turn
+
+"My reply at 14:32 was wrong, or never came." Everything about it from one id:
+
+1. The account's id from its email (`users.id`), then the question's row in `messages`
+   (`user_id`, `role = 'user'`, the time). Its `client_message_id` is the id the phone gave it.
+2. Search the logs for that id. Every line of the turn carries it as `message`, with `turn`,
+   `chat_id`, `user_id` and `request_id`, and so does every line of the jobs the turn queued
+   (title, memory, compress, message index), with their `job` and `job_type`.
+3. A regenerated reply, or one from an old app, has no such id: search `chat_id`, or the reply's
+   own row id, which the turn's `turn_trace` line holds as `message_id`.
+
+| Line | Says |
+|---|---|
+| `turn_trace` | What the turn decided: the route and why, model, tools, solver, passes that changed the text, how it ended |
+| `turn_cost` | Tokens and dollars |
+| `chat_stream_timing` | Where the time went |
+| `job_done` | One background job's run: `outcome` (`ok`, `skipped`, `retried`, `failed`, `gave_up`, `discarded`, `timed_out`), attempt, how long it ran and waited |
+| `slow_query` | A database statement that took a second or longer, without its values |
+
+Sentry tags its events with the same ids. `fly logs` shows only recent lines, so look soon.

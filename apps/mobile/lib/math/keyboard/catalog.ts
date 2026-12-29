@@ -165,7 +165,7 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "infty", label: "∞", insert: "\\infty ", group: "calc" }),
   key({ id: "sum", label: "∑", insert: "\\sum_{}^{}", group: "calc" }),
   key({ id: "prod", label: "∏", insert: "\\prod_{}^{}", group: "calc" }),
-  key({ id: "lim", label: "lim", insert: "\\lim_{}", group: "calc" }),
+  key({ id: "lim", label: "lim", insert: "\\lim_{\\to }", cursorOffset: 6, group: "calc" }),
   key({ id: "lim-right", label: "lim^{+}", insert: "\\lim_{x\\to {}^{+}}", group: "calc" }),
   key({ id: "lim-left", label: "lim^{−}", insert: "\\lim_{x\\to {}^{-}}", group: "calc" }),
   key({ id: "to", label: "→", insert: "\\to ", group: "calc" }),

@@ -55,7 +55,7 @@ from app.modules.chat.quiz_working import (
     worked_to,
     wrong_working,
 )
-from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, fence_with_body, map_fence_blocks
 
 # A card's explanation talking about the card rather than the question: what it builds,
 # never what it teaches ("the options are built on the one-τ value", "check that number
@@ -344,10 +344,7 @@ def held_cards(
         fixed = _relabelled(shuffled(kept), counted)
         if fixed == card:
             return original
-        opener = text[fence.start : fence.body_start]
-        closer = text[fence.body_end : block_end(text, fence)]
-        body_json = json.dumps(fixed, ensure_ascii=False)
-        return f"{opener}{fence.opener.prefix}{body_json}\n{closer}"
+        return fence_with_body(text, fence, json.dumps(fixed, ensure_ascii=False))
 
     held = map_fence_blocks(text, hold, lang=QUIZ_LANG)
     if not gone:

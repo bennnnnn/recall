@@ -8,6 +8,7 @@ ask what the message answered (``practice_asked_for``, ``practice_offer.practisi
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 
@@ -21,7 +22,7 @@ def answered_window(ctx: Any) -> list[Any]:
     return [message for message in recent if getattr(message, "id", None) != redoing]
 
 
-def last_reply(messages: list[Any]) -> str | None:
+def last_reply(messages: Sequence[Any]) -> str | None:
     """The newest assistant row's text in an oldest-first window."""
     for message in reversed(messages):
         if getattr(message, "role", None) == "assistant":

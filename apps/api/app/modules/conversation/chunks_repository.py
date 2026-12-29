@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import Select, and_, delete, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -142,45 +142,64 @@ async def search_semantic(
 async def delete_near(
     session: AsyncSession,
     user_id: UUID,
-    vector: ColumnElement[Any],
+    vectors: Select[Any],
     *,
     max_distance: float,
 ) -> None:
-    """Drop the user's chunks within ``max_distance`` (cosine) of ``vector``.
+    """Drop the user's chunks within ``max_distance`` (cosine) of any of ``vectors``.
 
-    ``vector`` is a SQL expression (memory passes its fact's embedding as a subquery),
-    read inside the statement and never loaded; a NULL deletes nothing. Every chunk of
-    the user is compared, not only the window a search reads: a chat deleted later must
-    not bring an older copy back into it. No commit.
+    ``vectors`` is a SQL select of one column (memory passes its facts' embeddings), read
+    inside the statement and never loaded; a NULL deletes nothing. Every chunk of the user is
+    compared, not only the window a search reads: a chat deleted later must not bring an older
+    copy back into it. No commit.
     """
+    # Every pair is compared, so each vector is unpacked once, to unit length: read from its
+    # row for each pair, 60 facts against 2,000 chunks took six times as long.
+    [vector] = vectors.subquery().c
+    near = select(func.l2_normalize(vector).label("unit")).cte().prefix_with("MATERIALIZED")
+    chunks = (
+        select(MessageChunk.id, func.l2_normalize(MessageChunk.embedding).label("unit"))
+        .where(MessageChunk.user_id == user_id, MessageChunk.embedding.isnot(None))
+        .cte()
+        .prefix_with("MATERIALIZED")
+    )
+    # ``<#>`` is the negative inner product: for unit vectors, cosine distance less one.
+    close = exists().where(chunks.c.unit.op("<#>")(near.c.unit) <= max_distance - 1.0)
     await session.execute(
-        delete(MessageChunk).where(
-            MessageChunk.user_id == user_id,
-            MessageChunk.embedding.isnot(None),
-            MessageChunk.embedding.cosine_distance(vector) <= max_distance,
-        )
+        delete(MessageChunk).where(MessageChunk.id.in_(select(chunks.c.id).where(close)))
     )
 
 
 async def delete_mentioning_all(
     session: AsyncSession,
     user_id: UUID,
-    names: list[str],
+    any_of: list[list[str]],
     *,
     role: str,
     whole_words: bool = False,
 ) -> None:
-    """Drop the user's ``role`` chunks whose text names every one of ``names``; no commit.
-    ``whole_words``: each name only as whole words, its case kept ("React", never
+    """Drop the user's ``role`` chunks whose text names every name of one of ``any_of``; no
+    commit. ``whole_words``: each name only as whole words, its case kept ("React", never
     "reaction")."""
-    if not names:
+
+    def names_it(name: str) -> ColumnElement[bool]:
+        if whole_words:
+            # The plain search first: Postgres keeps 32 patterns ready, and past them it
+            # compiles each one again for every row.
+            return and_(
+                func.strpos(MessageChunk.text, name) > 0,
+                MessageChunk.text.regexp_match(_whole(name)),
+            )
+        return MessageChunk.text.icontains(name, autoescape=True)
+
+    named = [and_(*map(names_it, names)) for names in any_of if names]
+    if not named:
         return
-    filters = [MessageChunk.user_id == user_id, MessageChunk.role == role]
-    if whole_words:
-        filters.extend(MessageChunk.text.regexp_match(_whole(name)) for name in names)
-    else:
-        filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
-    await session.execute(delete(MessageChunk).where(*filters))
+    await session.execute(
+        delete(MessageChunk).where(
+            MessageChunk.user_id == user_id, MessageChunk.role == role, or_(*named)
+        )
+    )
 
 
 def _whole(name: str) -> str:

@@ -66,6 +66,7 @@ _ALLOWED_KEYS = {
     "passes_changed",
     "passes_failed",
     "total_ms",
+    "message_id",
     "resolved_model",
     "fallback_used",
     "model",

@@ -25,6 +25,7 @@ import {
   type Px,
   type Stroke,
 } from "@/lib/math/figurePlacement";
+import { isNumberWithin } from "@/lib/fence/validate";
 
 type FigureLine = { from: Px; to: Px; dashed: boolean };
 type FigureLayout = {
@@ -65,11 +66,7 @@ const TICK_SPACING = 4;
 const ARROW = 6;
 
 function finite(value: unknown): value is number {
-  return (
-    typeof value === "number" &&
-    Number.isFinite(value) &&
-    Math.abs(value) <= MAX_GEOMETRY_DIMENSION
-  );
+  return isNumberWithin(value, MAX_GEOMETRY_DIMENSION);
 }
 
 function name(value: unknown): string | null {

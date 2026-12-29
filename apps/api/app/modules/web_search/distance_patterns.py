@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import re
 
-from app.modules.web_search.patterns import _GEO_PHRASE_GAP, _find_word
+from app.modules.web_search.patterns import _GEO_PHRASE_GAP
+from app.services.text.text_match import whole_word_index
 
 # Distance / travel from the user's location — venue-agnostic.
 # Keep in sync with apps/mobile/lib/places/localPlacesQuery.ts DISTANCE_INTENT.
@@ -148,8 +149,8 @@ def trip_how_many_phrase(text: str) -> bool:
 def distance_between_phrase(text: str) -> bool:
     """True for 'distance … between …' (city A–B), not distance-from-me."""
     low = text.lower()
-    i = _find_word(low, "distance")
+    i = whole_word_index(low, "distance")
     if i == -1:
         return False
     rest = low[i + 8 : i + 8 + _GEO_PHRASE_GAP]
-    return _find_word(rest, "between") != -1
+    return whole_word_index(rest, "between") != -1

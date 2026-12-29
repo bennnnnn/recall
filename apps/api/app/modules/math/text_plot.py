@@ -12,10 +12,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.modules.math.fence_canonical import GRAPH_TYPES
 from app.services.stem.sketches import PLAIN_FENCE_TAGS, could_be_plot_row, is_text_plot
 from app.services.text.md_fence_scan import line_fences
-
-_GRAPH_FENCE_TYPES = frozenset({"function", "vertical", "number_line", "trajectory", "inequality"})
 
 
 def strip_text_plots(content: str) -> str:
@@ -59,7 +58,7 @@ def strip_text_plots(content: str) -> str:
 
 def is_curve_fence(spec: Any) -> bool:
     """A sampled curve the phone draws in a ```graph, not an answer or a diagram."""
-    return isinstance(spec, dict) and spec.get("type") in _GRAPH_FENCE_TYPES
+    return isinstance(spec, dict) and spec.get("type") in GRAPH_TYPES
 
 
 def is_graph_turn(user_text: str, verified: Any) -> bool:

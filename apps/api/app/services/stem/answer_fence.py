@@ -50,7 +50,7 @@ from app.services.text.md_fence_scan import map_closed_fences, read_fence_marker
 VERIFIED_ANSWER_MARKER = "verified: true"
 UNCHECKED_ANSWER_MARKER = "verified: false"  # a card no solver checked ("not checked")
 _CHECK_LINES = frozenset({VERIFIED_ANSWER_MARKER, UNCHECKED_ANSWER_MARKER})
-CHEMISTRY_NOTATION_LINE = "notation: chemistry"
+CHEMISTRY_NOTATION_LINE = "notation: chemistry"  # over a body that is not LaTeX
 # Header lines a client reads off the top of an answer body. Older phone builds
 # also wrote ``label: answer`` when they moved an **Answer** heading inside.
 ANSWER_HEADER_LINES = _CHECK_LINES | {CHEMISTRY_NOTATION_LINE, "label: answer"}

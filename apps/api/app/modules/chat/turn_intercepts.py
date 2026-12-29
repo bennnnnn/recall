@@ -53,13 +53,13 @@ from app.modules.images.lookup_intent import (
     names_a_drawing,
 )
 from app.modules.images.reply_picture import ReplyPicture
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL
 from app.modules.images.schemas import PHOTO_LOOKUP_MODEL as _IMAGE_SEARCH_MODEL
 from app.modules.images.search import ImageSearchError
 from app.modules.images.shape import asked_shape
 from app.services.solving import VerifiedSolveBlock
 from app.services.subjects.dispatch import asks_a_subject_to_show, subject_shows_it
 
-_IMAGE_GEN_MODEL = "image-gen-model"
 _READ_GRACE = 0.5
 
 
@@ -180,7 +180,7 @@ def regenerate_may_paint(
     """Whether a regenerate may be answered by a painted picture: the reply redone is one
     (its words need not name it, ``_image_regenerate_content``), or the line's words could
     ask for one (``may_paint``; the line was read in the pool as the turn loaded)."""
-    if backup is not None and backup.model == _IMAGE_GEN_MODEL:
+    if backup is not None and backup.model == GENERATED_PICTURE_MODEL:
         return True
     return may_paint(deps, settings, user=user, content=content, recent=recent, revisions=True)
 
@@ -240,7 +240,7 @@ async def try_image_gen_for_turn(
         replace_assistant_id=replace_assistant_id,
         replacement=asst_msg,
     )
-    _record(outcome, asst_msg, _IMAGE_GEN_MODEL)
+    _record(outcome, asst_msg, GENERATED_PICTURE_MODEL)
     return True
 
 
@@ -594,7 +594,7 @@ def _image_regenerate_content(
     Its words need not name a picture ("make it blue"); the persisted assistant model
     says what to draw again, and the turn's read whether the line asked for a picture.
     """
-    if backup is None or backup.model != _IMAGE_GEN_MODEL:
+    if backup is None or backup.model != GENERATED_PICTURE_MODEL:
         return content
     for ref_id in deps.image_generation.image_reference_ids(content):
         content = strip_attachment_from_content(content, ref_id)

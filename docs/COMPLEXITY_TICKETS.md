@@ -55,6 +55,8 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
 
 ### CX-1. `writing_request_kind` is quadratic and can run on the event loop — Verified
 
+**Status: done.** Measured 2026-12-28 on a 32k message of that shape: 9 ms.
+
 - **Where:** `apps/api/app/modules/turn_reading/writing_kind.py:334-341`
   (`_find_direct_writing_followup`), `:207-221` (`_starts_direct_writing_request`),
   `:245` (`_next_sentence_tail`).
@@ -86,6 +88,11 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
   (`writing_request_kind.__wrapped__`), plus the module's existing cases unchanged.
 
 ### CX-2. Other loop-side readers that slow down on long messages — Read + timed by the auditor
+
+**Status: done.** Measured 2026-12-28 at 32k: `asks_to_remember` 13 ms, `is_weather_request` 1 ms;
+the patterns named for `whole_question` and `worked_solution` are gone. Every one-string reader of
+`modules/`, `services/` and `core/` was then timed at 4k and 16k on ordinary text: the two that
+slowed a whole message's read are fixed in #3335.
 
 | Where | Pattern | Measured at 32k | Fix |
 |---|---|---|---|
@@ -138,7 +145,7 @@ then the most recently changed. Still open: done to-dos are never deleted.
 | ID | Where | Problem | Fix |
 |---|---|---|---|
 | DB-3 | `modules/memory/writes_repository.py:92` | every memory write loads all the user's memory rows, superseded and muted ones too, which are never pruned | `WHERE status IN ('active','muted')`; retain or cap superseded history |
-| DB-4 | `modules/memory/erase.py:59-72` (`purge_fact_chunks`), from `memory/repository.py:99,245` | deleting a topic runs two DELETEs per fact, each an exact cosine scan over up to 2000 chunks plus an ILIKE, in one request | one `DELETE … USING memories m WHERE m.id = ANY(:ids) AND c.embedding <=> m.embedding <= d` and one combined ILIKE |
+| DB-4 | `modules/memory/erase.py:59-72` (`purge_fact_chunks`), from `memory/repository.py:99,245` | deleting a topic runs two DELETEs per fact, each an exact cosine scan over up to 2000 chunks plus an ILIKE, in one request | **Done in #3327:** a page's facts go in four statements, however many there are |
 | DB-5 | `modules/chat/turn_load.py:87`; `compaction.py` (`message_count`, `messages_page(offset=…)`) | `COUNT(*)` of the chat on every turn once the 20-row window is full; the compress job counts again and pages with OFFSET | keep `message_count` on `chats` (increment in finalize), or anchor by a `(created_at, id)` cursor |
 | DB-6 | `modules/conversation/chunks_repository.py:78-90` (`prune_beyond_window`) | `ORDER BY created_at DESC OFFSET 2000` on every `message_index` job; the `(user_id, created_at)` index lacks `id`, so ~2000 heap fetches | read the cutoff with `OFFSET 2000 LIMIT 1`, delete `created_at < cutoff`; or prune every Nth turn |
 | DB-7 | `modules/notifications/push.py:332`, `modules/todos/due_reminders.py:228` | one UPDATE per delivered to-do, plus a `session.get(User)` per recurring one (a fresh session, so a real SELECT); ~200 round trips per 100-message Expo chunk, on the hour | **Done:** a chunk's pushes are marked in two statements (one stamps the one-off to-dos, one moves the recurring ones) after one read of their users' zones (`todos.mark_reminders_pushed`) |
@@ -149,8 +156,8 @@ then the most recently changed. Still open: done to-dos are never deleted.
 | ID | Where | Problem | Fix |
 |---|---|---|---|
 | DB-9 | `modules/notifications/push.py:391`, `send_backoff.py:78-83` | per-to-do backoff hold, 2 Redis round trips each | one pipeline |
-| DB-10 | `modules/attachments/repository.py:307-330` | gallery search ILIKEs every attachment's linked message plus a correlated subquery, no trigram | an index of its own on what the gallery matches (the file name, the linked message's text), measured first; not `messages.search_text` and its trigram index, which [SCALING](./SCALING.md) item 13 drops now the drawer's search is gone |
-| DB-11 | `modules/conversation/messages_repository.py:340,356` | no `(user_id, created_at)` index on messages; history backfill and account delete sort all the user's messages | replace `ix_messages_user_id` with `(user_id, created_at)` (still serves the cascade) |
+| DB-10 | `modules/attachments/repository.py:307-330` | gallery search ILIKEs every attachment's linked message plus a correlated subquery, no trigram | an index of its own on what the gallery matches (the file name, the linked message's text), measured first; not `messages.search_text`, which [SCALING](./SCALING.md) item 13 drops now the drawer's search is gone |
+| DB-11 | `modules/conversation/messages_repository.py:340,356` | no `(user_id, created_at)` index on messages; history backfill and account delete sort all the user's messages | **Done:** `ix_messages_user_created` replaced it (migration 0156) |
 | DB-12 | `modules/account/lifecycle.py:320` | `SCAN MATCH *<uuid>*` over the whole Redis keyspace per account delete (worker) | a per-user key-registry set, or user-prefixed keys |
 | DB-13 | `background/billing_reconcile_scheduler.py:57` | one RevenueCat call + 0.2 s sleep + lock refresh per paid user, serially; no index on `users.plan`; past ~10k paid users a cycle outlasts the 3600 s interval | partial index `users(id) WHERE plan <> 'free'`, bounded concurrency, one lock refresh per batch |
 | DB-14 | `conversation/chunks_repository.search_semantic` | exact scoring of up to 2000 vectors (~12 MB TOAST) per recall; deliberate (migration 0118) | if it shows in latency: lower `chat_history_rag_search_window` or iterative HNSW |
@@ -228,6 +235,9 @@ no catastrophic-backtracking regex in the parsers.
 
 ## P2: in-memory, backend, smaller
 
+**Status, measured 2026-12-28:** CX-3 and CX-5 are done (6 ms for 150 facts, was 82). CX-4 is left
+as it is: under a millisecond per thousand characters of a reply.
+
 | ID | Where | Problem | Fix |
 |---|---|---|---|
 | CX-3 | `modules/memory/consolidation.py:83-90` (`facts_need_consolidation`) | all-pairs Jaccard over active facts, re-tokenizing both texts per pair (~22k tokenizations at 150 facts): 82 ms on every GET `/memories`, on the loop (`enqueue_policy.list_user_memories` → `request_consolidation`) | token sets once per fact; compare within a type (~20x) |
@@ -264,7 +274,7 @@ history ~1.0-1.3k.
 
 - Backend ReDoS is already gated in CI (`scripts/check_regex_redos.py` with regexploit).
 - Mobile has no regex backtracking lint: `eslint-plugin-regexp`
-  (`regexp/no-super-linear-backtracking`) would catch MX-class regressions in CI. Version 3.3.3
-  flags 54 places in 23 files today. 4 are exponential, at three places: `lib/codeTokenize.ts:434`,
-  `lib/copyBlock.ts:49` and `lib/math/latexStructure.ts:287` (twice). Fix those before turning it on.
+  (`regexp/no-super-linear-backtracking`) would catch MX-class regressions in CI. Each of the
+  phone's 1,540 patterns was run on 18 and 28 repeats of 39 short pieces (2026-12-28): none grew
+  exponentially.
 - For a suspected quadratic, time it at 4k, 8k, 16k, 32k: ~4x per doubling is O(n²).

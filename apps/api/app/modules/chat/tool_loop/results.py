@@ -14,6 +14,7 @@ from typing import Any
 
 from app.gateways.mcp.base import ToolResult
 from app.gateways.web_search_gateway import WebSearchHit
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL
 from app.services.solving import VerifiedMathBlock
 
 
@@ -76,7 +77,7 @@ def _terminal_image_from_tool_result(result: ToolResult) -> TerminalImageResult 
     if not isinstance(message_id, str) or not message_id.strip():
         return None
     model = data.get("resolved_model")
-    resolved = model if isinstance(model, str) and model.strip() else "image-gen-model"
+    resolved = model if isinstance(model, str) and model.strip() else GENERATED_PICTURE_MODEL
     return TerminalImageResult(
         message_id=message_id.strip(),
         final_content=marker.strip(),

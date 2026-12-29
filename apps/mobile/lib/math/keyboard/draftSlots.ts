@@ -100,12 +100,27 @@ function deleteRange(
   return collapseEmptyMath(text.slice(0, from) + text.slice(to), from);
 }
 
+/** The arrow is the lim key's, as a fraction's bar is: a delete passes it to the side before it, and takes an empty limit whole. */
+function deleteBeforeArrow(
+  text: string,
+  cut: number,
+  arrow: RegExpExecArray,
+): { text: string; selection: TextSelection } | null {
+  const box = arrow.index + "\\lim_{".length;
+  if (arrow[1]) return deleteTokenBefore(text, box + arrow[1].length, box);
+  const close = text[cut - 1] === "}" ? cut : cut + 1;
+  if (text[close - 1] !== "}") return { text, selection: { start: cut, end: cut } };
+  return deleteRange(text, arrow.index, close);
+}
+
 function deleteTokenBefore(
   text: string,
   cut: number,
   min: number,
 ): { text: string; selection: TextSelection } | null {
   if (cut <= min) return null;
+  const arrow = AFTER_LIMIT_ARROW.exec(text.slice(0, cut));
+  if (arrow) return deleteBeforeArrow(text, cut, arrow);
   // A template inside the box peels as it does on its own: `\frac{1}{2}` loses the 2 first.
   const template = templateAround(text, cut, min);
   if (template) return templateBackspace(text, template, cut);
@@ -303,6 +318,12 @@ function snapCaretOffRaw(text: string, pos: number): number {
 
 /** The `^{+}` of a one-sided limit goes with the box of the number it stood on. */
 const SIDE_WITHOUT_POINT = /(\\to ?)\^\{[+-]\}(?=\})/;
+/** The lim key's `\lim_{\to }` with neither side typed, the caret in it or just past it: one key, one delete. */
+const BARE_LIMIT = /\\lim_\{\\to \}/g;
+/** Just past a limit's arrow, or past its box with nothing typed after the arrow. */
+const AFTER_LIMIT_ARROW = /\\lim_\{((?:(?!\\to(?![A-Za-z]))[^{}$]|\{[^{}]*\})*)\\to \}?$/;
+/** In a limit's empty first side, before the arrow. */
+const BEFORE_LIMIT_ARROW = /\\lim_\{$/;
 const LIMIT_WITH_SIDE = /\}\^\{[+-]\}\}$/;
 
 function commitBackspace(result: { text: string; selection: TextSelection }): {
@@ -334,6 +355,13 @@ export function spliceMathBackspace(
     return collapseEmptyMath(text.slice(0, start) + text.slice(end), start);
   }
   if (start === 0) return { text, selection: { start, end: start } };
+  for (const bare of text.matchAll(BARE_LIMIT)) {
+    const bareEnd = bare.index + bare[0].length;
+    // In front of it with nothing further left, a delete reaches forward, as before any key.
+    const from = /(?:^|[${])$/.test(text.slice(0, bare.index)) ? bare.index : bare.index + 1;
+    if (start >= from && start <= bareEnd) return deleteRange(text, bare.index, bareEnd);
+  }
+  if (BEFORE_LIMIT_ARROW.test(text.slice(0, start)) && text.startsWith("\\to ", start)) return { text, selection: { start, end: start } };
   // Just past a one-sided limit: into the number's box, not into its `^{+}`.
   const side = LIMIT_WITH_SIDE.exec(text.slice(0, start).replace(/\$$/, ""));
   if (side) return spliceMathBackspace(text, { start: side.index, end: side.index });

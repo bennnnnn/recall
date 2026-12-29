@@ -29,6 +29,7 @@ export function TodoSelectionBar({
       <Pressable
         onPress={onComplete}
         disabled={!ready}
+        style={s.selectionTap}
         accessibilityRole="button"
         accessibilityState={{ disabled: !ready }}
         accessibilityLabel={t("todos.selection_complete")}
@@ -40,6 +41,7 @@ export function TodoSelectionBar({
       <Pressable
         onPress={onDelete}
         disabled={!ready}
+        style={s.selectionTap}
         accessibilityRole="button"
         accessibilityState={{ disabled: !ready }}
         accessibilityLabel={t("common.delete")}

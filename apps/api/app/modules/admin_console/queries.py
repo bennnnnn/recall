@@ -122,7 +122,7 @@ ACCOUNT_BY_EMAIL = text(
     """
 )
 
-# One account's messages are read through ``ix_messages_user_id``. Its time is written as
+# One account's messages are read through ``ix_messages_user_created``. Its time is written as
 # ``created_at + interval '0'``, which no index holds: on ``created_at`` alone the planner may
 # walk ``ix_messages_sent_created`` back through everyone's messages until it reaches this
 # account's last one, which for an account quiet for months reads most of the index (review

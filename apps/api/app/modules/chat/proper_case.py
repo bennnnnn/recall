@@ -20,6 +20,7 @@ import re
 from collections.abc import Iterator
 from functools import lru_cache
 
+from app.services.text.glyphs import SUBSCRIPT_DIGIT_GLYPHS
 from app.services.text.md_fence_scan import iter_fences
 
 _SINGLE = frozenset("hbcnofpskvyiwu")
@@ -32,15 +33,14 @@ _DOUBLE = frozenset(
 # NO₂, HF and PO₄ split.
 _PREFERRED = frozenset({"si", "cu", "pb", "sn", "ni", "sb"})
 _MOLECULES = frozenset({"h₂", "o₂", "n₂", "cl₂", "f₂", "br₂", "i₂", "o₃", "p₄", "s₈"})
-_SUB = "₀₁₂₃₄₅₆₇₈₉"
-_SUBS = re.compile(f"[{_SUB}]+")
-_TOKEN = re.compile(f"([a-z]+)([{_SUB}]*)")
-_PART = re.compile(f"([{_SUB}()]+)")
+_SUBS = re.compile(f"[{SUBSCRIPT_DIGIT_GLYPHS}]+")
+_TOKEN = re.compile(f"([a-z]+)([{SUBSCRIPT_DIGIT_GLYPHS}]*)")
+_PART = re.compile(f"([{SUBSCRIPT_DIGIT_GLYPHS}()]+)")
 # A letter indexed ₁ or ₀ anywhere ("p₁", "n₁") is a variable wherever it appears.
-_INDEXED = re.compile(f"(?<![A-Za-z])([A-Za-z]+)[₀₁](?![{_SUB}])")
+_INDEXED = re.compile(f"(?<![A-Za-z])([A-Za-z]+)[₀₁](?![{SUBSCRIPT_DIGIT_GLYPHS}])")
 # A lowercase word that may be a formula: letters, subscript digits and brackets, read by
 # ``_read``. One flat class, so a long word cannot backtrack.
-_FORMULA = re.compile(rf"(?<![\w$\\])(\d*)([a-z(][a-z(){_SUB}]*)")
+_FORMULA = re.compile(rf"(?<![\w$\\])(\d*)([a-z(][a-z(){SUBSCRIPT_DIGIT_GLYPHS}]*)")
 # No element run in a formula is longer than this ("mgcl", "nahco"); a longer word is prose.
 _MAX_RUN = 8
 _DEGREE = re.compile(r"°([cf])\b")

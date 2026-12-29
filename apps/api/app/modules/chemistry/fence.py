@@ -30,6 +30,7 @@ from app.modules.chemistry.tex import chemistry_tex
 from app.services.stem.answer_check import correction_line, stated_verdict
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
+    CHEMISTRY_NOTATION_LINE,
     answer_fence_value,
     land_answer_card,
     normalize_owned_fences,
@@ -209,10 +210,6 @@ def enrich_chemistry_fences_worker(content: str, named: Mapping[str, str] | None
     return enrich_chemistry_fences(content, named)
 
 
-# Header line of a server ```answer fence whose body is chemistry text, not LaTeX
-# (after ``verified: true`` when the card is marked).
-CHEMISTRY_ANSWER_NOTATION = "notation: chemistry"
-
 # Fences the solver owns on a verified chemistry turn. A model copy is removed
 # and replaced from ChemistryResult so algebra finalization never rewrites it.
 _OWNED_FENCE_LANGS = (
@@ -238,7 +235,7 @@ def _answer_body(answer: str, *, verbatim: bool) -> str:
     if tex is not None:
         return tex
     body = value if verbatim else typeset(value)
-    return f"{CHEMISTRY_ANSWER_NOTATION}\n{body}"
+    return f"{CHEMISTRY_NOTATION_LINE}\n{body}"
 
 
 def format_chemistry_answer_fence(

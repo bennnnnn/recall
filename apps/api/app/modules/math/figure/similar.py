@@ -22,16 +22,12 @@ from app.modules.math.figure import triangles
 from app.modules.math.figure.circle_frame import corner_of
 from app.modules.math.figure.drawing import Drawing, Point, angle_label, length_label
 from app.modules.math.figure.request import ANGLE_WHATS, FigureRequest, Measure
+from app.modules.math.figure.stated import agrees
 from app.modules.math.schemas.figure import FigureSpec
 
-_TOLERANCE = 1e-4
 # The space between two drawn parts, as a share of the larger one's width.
 _GAP = 0.35
 _MAX_OBJECTS = 3
-
-
-def _close(a: float, b: float) -> bool:
-    return abs(a - b) <= _TOLERANCE * max(1.0, abs(b))
 
 
 def _scale(request: FigureRequest, first: str, second: str) -> float | None:
@@ -50,7 +46,7 @@ def _scale(request: FigureRequest, first: str, second: str) -> float | None:
             match = sides.get(frozenset(pairing[letter] for letter in name))
             if match is not None:
                 found.append(m.value / match)
-    if not found or any(not _close(k, found[0]) for k in found):
+    if not found or any(not agrees(k, found[0]) for k in found):
         return None
     return found[0]
 
@@ -129,7 +125,7 @@ def build_shadows(request: FigureRequest) -> FigureSpec | None:
         if not 0 < sun < 90:
             return None
         ratios.append(math.tan(math.radians(sun)))
-    if not ratios or any(not _close(r, ratios[0]) for r in ratios):
+    if not ratios or any(not agrees(r, ratios[0]) for r in ratios):
         return None
     ratio = ratios[0]
     sizes = [_sized(h, s, ratio) for h, s in objects]

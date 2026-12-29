@@ -256,6 +256,7 @@ def turn_record(
     }
     if outcome is not None:
         # The model that answered: a fallback's, or the picture model's.
+        record["message_id"] = _token(outcome.message_id)
         record["resolved_model"] = _token(outcome.resolved_model)
         record["fallback_used"] = outcome.fallback_used
     if ctx is not None:

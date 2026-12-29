@@ -2,7 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import type { IconName } from "@/ui/icons/names";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
-import { api, type Message } from "@/lib/api";
+import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { reportFailure } from "@/lib/sentry";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";

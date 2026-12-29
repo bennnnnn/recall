@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, type MutableRefObject, type ReactElement, type RefObject } from "react";
 import type { HostInstance } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
-import type { useRouter } from "expo-router";
 
 import { WhileDrawerClosed } from "@/contexts/DrawerContext";
 import { ChatHeader } from "@/features/chat/components/ChatHeader";
@@ -42,7 +41,6 @@ type Params = {
   /** The chat the route names: the header keeps its actions while a load briefly clears the thread. */
   routeChatId?: string;
   insetsTop: number;
-  router: Pick<ReturnType<typeof useRouter>, "push">;
   layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" |
     "onHeaderHeightChange" | "emptyHeight" | "listBottomPad" | "restingComposerClearance" | "restingListBottomPad" |
     "onBannerExtraChange">;
@@ -172,7 +170,7 @@ function useComposerProps(p: Params): ChatScreenComposerProps {
 
 /** What floats over the thread: the toast, jump to latest, the quota nudge and an error. */
 function useChromeProps(p: Params): ChatScreenChromeProps {
-  const { scrollToLatest, isPaid, retryChatError, router } = p;
+  const { scrollToLatest, isPaid, retryChatError } = p;
   const { actionBanner, dismissActionBanner } = p.chatActions;
   const { showScrollToBottom, scrollAwayCount } = p.scroll;
   const { show: quotaNudgeVisible, label: quotaLabel, outLabel: quotaOutLabel, dismiss: quotaDismiss } = p.quotaNudge;

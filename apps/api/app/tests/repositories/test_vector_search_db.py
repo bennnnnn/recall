@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -245,11 +245,59 @@ async def test_forgetting_a_fact_drops_the_snippets_that_repeat_it(db_session) -
     assert list(left) == [1]
 
 
+async def test_forgetting_many_facts_takes_no_more_statements_than_one(db_session) -> None:
+    """Clearing a memory page ran up to three deletes a fact while a turn being sent waited."""
+    user = await _user(db_session)
+    chat, message = await _chat_with_message(db_session, user.id)
+    facts = [
+        Memory(
+            user_id=user.id,
+            type="fact",
+            text=f"User met Ana{i} Silva{i} in Porto",
+            embedding=_vector(50 + i) if i else None,
+        )
+        for i in range(12)
+    ]
+    now = datetime.now(UTC)
+    near, other = (_vector(61), _vector(200))
+    said = [
+        (near, "a"),
+        (other, "I met ana3 silva3 in porto"),
+        (other, "Ana3 Silva3"),
+        (other, "b"),
+    ]
+    chunks = [
+        _chunk(user.id, chat.id, message.id, i, vector, created_at=now)
+        for i, (vector, _text) in enumerate(said)
+    ]
+    for chunk, (_vec, text) in zip(chunks, said, strict=True):
+        chunk.text = text
+    db_session.add_all([*facts, *chunks])
+    await db_session.flush()
+    deletes: list[str] = []
+
+    def seen(_conn, _cursor, statement, *_args) -> None:
+        if "DELETE" in statement:
+            deletes.append(statement)
+
+    engine = db_session.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        await purge_fact_chunks(db_session, user.id, facts)
+    finally:
+        event.remove(engine, "before_cursor_execute", seen)
+
+    left = await db_session.execute(
+        select(MessageChunk.text).where(MessageChunk.user_id == user.id)
+    )
+    # Near one of the facts, or naming all of one: gone. One of three names, or none: kept.
+    assert sorted(left.scalars()) == ["Ana3 Silva3", "b"]
+    assert len(deletes) == 3
+
+
 async def test_a_turns_messages_replace_their_chunks_in_one_delete_and_one_insert(
     db_session,
 ) -> None:
-    from sqlalchemy import event
-
     user = await _user(db_session)
     chat, asked = await _chat_with_message(db_session, user.id)
     _, kept = await _chat_with_message(db_session, user.id)

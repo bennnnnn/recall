@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.web_search.weather import is_weather_request as is_weather_request
+from app.services.text.text_match import whole_word_index
 from app.services.text.text_normalize import collapse_ws as collapse_ws
 
 _NEWS = re.compile(
@@ -64,22 +65,6 @@ _NON_GEOGRAPHIC_NEAREST_WORDS = (
 _GEO_PHRASE_GAP = 120
 
 
-def _find_word(haystack: str, word: str, start: int = 0) -> int:
-    """Index of a whole-word match of ``word`` in lowercase ``haystack``, or -1."""
-    n = len(word)
-    i = start
-    while True:
-        i = haystack.find(word, i)
-        if i == -1:
-            return -1
-        before_ok = i == 0 or not haystack[i - 1].isalnum()
-        after = i + n
-        after_ok = after >= len(haystack) or not haystack[after].isalnum()
-        if before_ok and after_ok:
-            return i
-        i = after
-
-
 # A value rounded "to the nearest" something: "the angle of refraction to the nearest degree"
 # got "I don't have your location yet" (physics round, 2026-12-17). What rounds is the target,
 # not the words around it: a place value, a unit or a number right after "nearest", and the
@@ -120,11 +105,11 @@ def non_geographic_nearest(text: str) -> bool:
     for anchor in ("nearest", "closest"):
         start = 0
         while True:
-            i = _find_word(low, anchor, start)
+            i = whole_word_index(low, anchor, start)
             if i == -1:
                 break
             rest = low[i + len(anchor) : i + len(anchor) + _GEO_PHRASE_GAP]
-            if any(_find_word(rest, w) != -1 for w in _NON_GEOGRAPHIC_NEAREST_WORDS):
+            if any(whole_word_index(rest, w) != -1 for w in _NON_GEOGRAPHIC_NEAREST_WORDS):
                 return True
             start = i + 1
     return False
@@ -159,11 +144,11 @@ def best_near_phrase(text: str) -> bool:
     low = text.lower()
     start = 0
     while True:
-        i = _find_word(low, "best", start)
+        i = whole_word_index(low, "best", start)
         if i == -1:
             return False
         rest = text[i + 4 : i + 4 + _GEO_PHRASE_GAP]
-        if any(_find_word(rest.lower(), w) != -1 for w in ("near", "around", "by")):
+        if any(whole_word_index(rest.lower(), w) != -1 for w in ("near", "around", "by")):
             return True
         if _IN_A_NAMED_PLACE.search(rest) or _IN_THEIR_AREA.search(rest):
             return True

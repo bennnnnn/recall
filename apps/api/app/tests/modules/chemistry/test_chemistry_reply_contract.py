@@ -20,7 +20,7 @@ import pytest
 from app.modules.chemistry.block import build_verified_chemistry
 from app.modules.chemistry.direct import format_direct_chemistry_reply
 from app.modules.chemistry.extract import extract_chemistry_intent
-from app.modules.chemistry.fence import CHEMISTRY_ANSWER_NOTATION
+from app.services.stem.answer_fence import CHEMISTRY_NOTATION_LINE
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "chemistry_replies.json"
 
@@ -45,7 +45,7 @@ def _reply(question: str) -> str:
 
 def _current() -> dict[str, Any]:
     return {
-        "answer_notation": CHEMISTRY_ANSWER_NOTATION,
+        "answer_notation": CHEMISTRY_NOTATION_LINE,
         "replies": {
             name: {"question": question, "reply": _reply(question)}
             for name, question in QUESTIONS.items()
@@ -67,13 +67,13 @@ def _stored() -> dict[str, Any]:
 def test_fixture_covers_every_reply_shape_the_clients_read() -> None:
     replies = _stored()["replies"]
     text = "\n".join(entry["reply"] for entry in replies.values())
-    assert "```answer\n" + CHEMISTRY_ANSWER_NOTATION in text
+    assert "```answer\n" + CHEMISTRY_NOTATION_LINE in text
     for kind in ("balance", "vsepr", "cell"):
         assert f'"kind": "{kind}"' in text
 
 
 def test_the_notation_header_is_the_one_the_clients_strip() -> None:
-    assert _stored()["answer_notation"] == CHEMISTRY_ANSWER_NOTATION
+    assert _stored()["answer_notation"] == CHEMISTRY_NOTATION_LINE
 
 
 @pytest.mark.parametrize("name", list(QUESTIONS))

@@ -143,7 +143,7 @@ export function makeConversationListStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: Space.xxs,
-      paddingVertical: Space.xs,
+      minHeight: Space.minTouch,
       paddingHorizontal: Space.sm,
     },
     selectionActionDisabled: {

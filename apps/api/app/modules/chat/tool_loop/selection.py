@@ -17,6 +17,7 @@ from app.gateways.mcp import registry as mcp_registry
 from app.models.orm import User
 from app.modules.billing import plan as plan_service
 from app.modules.chat.tool_loop.parts import open_parts
+from app.services.text.text_match import word_index
 
 
 def last_user_content(messages: list[dict[str, Any]]) -> str:
@@ -43,21 +44,6 @@ def user_words(messages: list[dict[str, Any]], user_text: str | None) -> list[st
     return texts
 
 
-def _has_whole_word(lower: str, word: str) -> bool:
-    start = 0
-    n = len(word)
-    length = len(lower)
-    while True:
-        idx = lower.find(word, start)
-        if idx == -1:
-            return False
-        before_ok = idx == 0 or not lower[idx - 1].isalpha()
-        after_ok = idx + n == length or not lower[idx + n].isalpha()
-        if before_ok and after_ok:
-            return True
-        start = idx + 1
-
-
 def spent_tools(
     *, solve_timed_out: bool, photo_missed: bool, picture_declined: bool = False
 ) -> frozenset[str]:
@@ -81,8 +67,8 @@ def leftover_math_after_verified(content: str) -> bool:
     (or a second ``=`` next to a graph cue) still needs tools.
     """
     lower = content.lower()
-    has_viz = any(_has_whole_word(lower, w) for w in ("graph", "plot", "sketch"))
-    has_solve = _has_whole_word(lower, "solve")
+    has_viz = any(word_index(lower, w) != -1 for w in ("graph", "plot", "sketch"))
+    has_solve = word_index(lower, "solve") != -1
     if has_viz and has_solve:
         return True
     if has_viz and lower.count("=") >= 2:

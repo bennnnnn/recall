@@ -8,6 +8,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Column,
     Computed,
     DateTime,
     ForeignKey,
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 # ``[Image: /attachments/…]`` markers and the file's extracted text follow the words
 # they typed; a typed "[File a bug]" is theirs), a reply without its ``[Image: …]`` lines.
 # Kept by Postgres (migration 0124), so every writer is covered. Nothing reads it since the
-# drawer's search was removed (2026-12-05); a later migration drops it with its index.
+# drawer's search was removed (2026-12-05); a later migration drops it.
 MESSAGE_SEARCH_TEXT_SQL = r"""CASE WHEN role = 'user'
 THEN regexp_replace(content, '(^|\n)\[(File|Image): /attachments/[\s\S]*$', '')
 ELSE regexp_replace(content, '(^|\n)\[Image: /attachments/[^\n]*', '', 'g') END"""
@@ -61,14 +62,6 @@ class Chat(Base):
         ),
         # The hourly delete of abandoned drafts by age (data retention).
         Index("ix_chats_created", "created_at"),
-        # Unread since the drawer's search was removed (2026-12-05); a later migration drops it.
-        # DB index (migration 0021) is actually:
-        #   CREATE INDEX ix_chats_title_trgm ON chats USING gin (title gin_trgm_ops)
-        #   WHERE title IS NOT NULL AND title <> ''
-        # Plain Index() can't express the gin/trgm opclass or the partial predicate;
-        # declared on `title` so autogenerate knows an index with this name exists
-        # here and won't propose dropping it.
-        Index("ix_chats_title_trgm", "title"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -112,7 +105,8 @@ class Message(Base):
             postgresql_where=text("client_message_id IS NOT NULL"),
         ),
         Index("ix_messages_chat_role", "chat_id", "role"),
-        Index("ix_messages_user_id", "user_id"),
+        # One user's newest messages (migration 0156).
+        Index("ix_messages_user_created", "user_id", "created_at", "id"),
         # The messages users sent, by time: the local admin's daily activity (migration 0151).
         Index(
             "ix_messages_sent_created",
@@ -120,14 +114,9 @@ class Message(Base):
             "user_id",
             postgresql_where=text("role = 'user'"),
         ),
-        # DB index (migration 0124) is actually:
-        #   CREATE INDEX ix_messages_user_search_text_trgm ON messages
-        #   USING gin (user_id, search_text gin_trgm_ops)
-        # (btree_gin), so a search read one user's trigrams; unread since the drawer's search
-        # was removed (2026-12-05), a later migration drops it. Plain Index() can't express
-        # the opclass; declared so autogenerate knows an index with this name exists here
-        # and won't propose dropping it.
-        Index("ix_messages_user_search_text_trgm", "user_id", "search_text"),
+        # Unread since the drawer's search went (2026-12-05), and left out of the mapping below,
+        # so no read or write names it and the release after migration 0156's can drop it.
+        Column("search_text", Text, Computed(MESSAGE_SEARCH_TEXT_SQL, persisted=True)),
         CheckConstraint("role IN ('user', 'assistant', 'system')", name="ck_messages_role"),
         CheckConstraint(
             "feedback IS NULL OR feedback IN ('up', 'down')", name="ck_messages_feedback"
@@ -156,6 +145,8 @@ class Message(Base):
     )
 
     # uuid7 so (created_at, id) cursors stay time-stable when created_at ties.
+    __mapper_args__ = {"exclude_properties": ["search_text"]}  # noqa: RUF012 (SQLAlchemy's own name)
+
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     chat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("chats.id", ondelete="CASCADE"), nullable=False
@@ -166,10 +157,6 @@ class Message(Base):
     client_message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     role: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    # Read-only: Postgres derives it from content (MESSAGE_SEARCH_TEXT_SQL).
-    search_text: Mapped[str | None] = mapped_column(
-        Text, Computed(MESSAGE_SEARCH_TEXT_SQL, persisted=True)
-    )
     model: Mapped[str | None] = mapped_column(String)
     feedback: Mapped[str | None] = mapped_column(String)  # 'up' | 'down' | None
     # Why a thumbs down: the ``MessageFeedbackReason`` codes picked, in the order given;

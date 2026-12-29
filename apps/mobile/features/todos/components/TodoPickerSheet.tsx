@@ -56,7 +56,7 @@ function PickerBody({
             style={({ pressed }) => [s.option, pressed && !optionDisabled && s.optionPressed]}
             disabled={optionDisabled}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active, disabled: optionDisabled }}
+            accessibilityState={{ checked: active, disabled: optionDisabled }}
             accessibilityLabel={option.label}
             onPress={() => {
               if (optionDisabled || !onSelect) return;

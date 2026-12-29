@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from app.services.text.text_match import whole_word_index
+
 _HTML_UI_TURN = re.compile(
     r"(?:"
     r"\b(?:html|css)\b|"
@@ -52,20 +54,6 @@ _IMAGE_GEN_MENTION_WORDS = (
 )
 
 
-def _has_whole_word(haystack_lower: str, word: str) -> bool:
-    start = 0
-    n = len(word)
-    while True:
-        idx = haystack_lower.find(word, start)
-        if idx < 0:
-            return False
-        before = haystack_lower[idx - 1] if idx > 0 else " "
-        after = haystack_lower[idx + n] if idx + n < len(haystack_lower) else " "
-        if not before.isalnum() and not after.isalnum():
-            return True
-        start = idx + n
-
-
 def is_image_generation_mention(text: str) -> bool:
     """True when the user turn is about a picture / generator (linear scan)."""
     lower = text.lower()
@@ -74,7 +62,7 @@ def is_image_generation_mention(text: str) -> bool:
     if "dall-e" in lower or "dalle" in lower or "stable diffusion" in lower:
         return True
     for word in _IMAGE_GEN_MENTION_WORDS:
-        if _has_whole_word(lower, word):
+        if whole_word_index(lower, word) != -1:
             return True
     return False
 

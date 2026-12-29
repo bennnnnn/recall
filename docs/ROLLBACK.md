@@ -44,7 +44,9 @@ after it:
    safe with a comment the CI guard looks for:
    `# expand-contract: release <sha/PR> stopped reading users.legacy_flag`.
 
-Contracts waiting for a later release: none. The `embedding_json` columns,
+Contracts waiting for a later release: drop `messages.search_text` (#3334
+stopped naming it; an image from before it still selects it, so none may be rolled back to after
+the drop). The `embedding_json` columns,
 `users.response_style` and the retired `suggestions` table were dropped by migration
 `0134` before any release shipped, so no deployed image could still read them.
 

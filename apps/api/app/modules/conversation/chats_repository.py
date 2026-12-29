@@ -2,7 +2,19 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import TIMESTAMP, delete, exists, func, literal, or_, select, union_all, update
+from sqlalchemy import (
+    TIMESTAMP,
+    ColumnElement,
+    and_,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    union_all,
+    update,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -178,19 +190,8 @@ async def list_recent_page(
 
     Returns the chats and the cursor for the next page (None: the last).
     """
-    has_messages = exists().where(Message.chat_id == Chat.id)
-    stmt = (
-        select(Chat)
-        .options(_LIST_COLUMNS)
-        .where(Chat.user_id == user_id, Chat.pinned.is_(False), Chat.archived.is_(False))
-        .where(has_messages)
-    )
-    if cursor is not None:
-        at, ids = decode_cursor(cursor, ids=1)
-        stmt = stmt.where(after((Chat.updated_at, Chat.id), at, ids))
-    stmt = stmt.order_by(Chat.updated_at.desc(), Chat.id.desc()).limit(limit + 1)
-    rows = list((await session.execute(stmt)).scalars().all())
-    return page_of(rows, limit, lambda chat: encode_cursor(chat.updated_at, chat.id))
+    kept = and_(Chat.pinned.is_(False), Chat.archived.is_(False))
+    return await _page(session, user_id, kept, limit=limit, cursor=cursor)
 
 
 async def list_archived_page(
@@ -201,12 +202,20 @@ async def list_archived_page(
     cursor: str | None = None,
 ) -> tuple[list[Chat], str | None]:
     """One page of archived chats, newest first, and the cursor for the next (None: the last)."""
+    return await _page(session, user_id, Chat.archived.is_(True), limit=limit, cursor=cursor)
+
+
+async def _page(
+    session: AsyncSession,
+    user_id: UUID,
+    kept: ColumnElement[bool],
+    *,
+    limit: int,
+    cursor: str | None,
+) -> tuple[list[Chat], str | None]:
     has_messages = exists().where(Message.chat_id == Chat.id)
     stmt = (
-        select(Chat)
-        .options(_LIST_COLUMNS)
-        .where(Chat.user_id == user_id, Chat.archived.is_(True))
-        .where(has_messages)
+        select(Chat).options(_LIST_COLUMNS).where(Chat.user_id == user_id, kept).where(has_messages)
     )
     if cursor is not None:
         at, ids = decode_cursor(cursor, ids=1)

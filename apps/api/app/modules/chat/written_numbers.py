@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.reply_language import line_language
+from app.services.text.glyphs import SUPERSCRIPT_DIGIT_GLYPHS, SUPERSCRIPT_SIGNED
 from app.services.text.md_fence_scan import without_fences
 
 # The digits of a number: thousands commas, then a decimal part.
@@ -25,14 +26,13 @@ NUMBER_BODY = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 # "1.8 \times 10^{-5}", "6.02 × 10^23", "1.8 x 10^-5", "3*10^8", "1.8 × 10⁻⁵". An exponent
 # without braces is every digit it has ("10^23" is 10 to the 23rd, not 10^2 and 3), ending
 # where the number does (a sentence's full stop may follow).
-_SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 # A space, or TeX's: "1.8\,\times\,10^{-5}" is one number (review of #2592).
 _GAP = r"(?:\s|\\[,;:! ])*"
 _POWER = (
     r"(?:[eE](?P<calculator>[-+]?\d+)"
     rf"|{_GAP}(?P<times>\\times|\\cdot|[×x*·]){_GAP}10\s*"
     r"(?:\^\s*(?:\{\s*(?P<braced>[-+−]?\d+)\s*\}|(?P<bare>[-+−]?\d+)(?!\w|\.\d))"
-    rf"|\^?(?P<sup>[⁻⁺]?[{_SUPERSCRIPTS}]+)))"
+    rf"|\^?(?P<sup>[⁻⁺]?[{SUPERSCRIPT_DIGIT_GLYPHS}]+)))"
 )
 # A number the card writes, its power of ten with it (also a calculator's "1.77e-10": its
 # 10 read as a number of its own was rewritten "1.77e-1.77 \times 10^{-10}", 2026-11-21);
@@ -52,7 +52,6 @@ _ANY_NUMBER_DECIMAL_COMMA = re.compile(
 )
 # The app's languages that write a decimal comma.
 DECIMAL_COMMA_LANGUAGES = frozenset({"es", "fr", "pt", "ru", "tr"})
-_FROM_SUPERSCRIPT = str.maketrans(_SUPERSCRIPTS + "⁻⁺", "0123456789-+")
 # A signed value as a card writes it: "-7", "−1,200", "3.85".
 SIGNED_NUMBER = re.compile(rf"[-−]?(?:{NUMBER_BODY})")
 
@@ -61,7 +60,7 @@ def power_of(match: re.Match[str]) -> str | None:
     """The power of ten a number is written with, or None."""
     exponent = match.group("calculator") or match.group("braced") or match.group("bare")
     if exponent is None and match.group("sup") is not None:
-        exponent = match.group("sup").translate(_FROM_SUPERSCRIPT)
+        exponent = match.group("sup").translate(SUPERSCRIPT_SIGNED)
     return None if exponent is None else exponent.replace("−", "-")
 
 

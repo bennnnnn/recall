@@ -171,7 +171,7 @@ export const TodoEditorSheet = forwardRef<
         ) : (
           <TextInput
             style={s.reviewTitle}
-            placeholder={t("todos.todo_placeholder")}
+            accessibilityLabel={t("todos.todo_label")} placeholder={t("todos.todo_placeholder")}
             placeholderTextColor={C.placeholder}
             value={text}
             onChangeText={setText}

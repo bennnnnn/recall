@@ -6,12 +6,23 @@ import logging
 import sys
 from typing import Any
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
+from fastapi import Depends, FastAPI
+from httpx import ASGITransport, AsyncClient
 
-from app.core import saturation
-from app.core.log_context import bound_log_ids, current_log_ids, new_turn_id
+from app.core import deps, saturation
+from app.core.log_context import (
+    bound_log_ids,
+    current_log_ids,
+    new_turn_id,
+    origin_ids,
+    request_id_context,
+)
 from app.core.logging import _JsonFormatter, _RequestIdFormatter, setup_logging
+from app.core.request_id import RequestIdMiddleware
+from app.models.orm import User
 
 
 @pytest.fixture
@@ -154,6 +165,53 @@ async def test_a_job_s_lines_name_the_job(
     assert said and "'job_type': 'hello-job'" in said[0] and entry_id in said[0]
 
 
+async def test_a_job_s_lines_carry_the_turn_that_queued_it(
+    fake_redis: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A title or a memory that never came was found by nothing: the worker's lines named
+    only the job. They carry the turn's ids, through a dead letter and its replay too."""
+    from app.core import jobs
+    from app.core.config import Settings
+    from app.core.jobs import admin, queue, worker
+
+    runs: list[dict[str, str]] = []
+
+    async def handler(_settings: Settings, _payload: dict[str, Any]) -> None:
+        runs.append(current_log_ids())
+        if len(runs) == 1:
+            raise jobs.JobGaveUpError("the model never answered")
+
+    async def run_next() -> None:
+        entry_id, fields = (await fake_redis.xrange(jobs.JOBS_STREAM))[-1]
+        await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+
+    ids = {"user_id": "u-1", "chat_id": "c-1", "turn": "t-1", "message": "m-1"}
+    with patch.dict(queue._HANDLERS):
+        jobs.register("hello-job", handler)
+        await worker._ensure_group(fake_redis)
+        token = request_id_context.set("r-1")
+        try:
+            with bound_log_ids(**ids, transport="ws"):
+                await jobs.enqueue(fake_redis, "hello-job", {})
+        finally:
+            request_id_context.reset(token)
+        with caplog.at_level(logging.INFO, logger="app.core.jobs"):
+            await run_next()
+            assert await admin.replay_dlq(fake_redis) == 1
+            await run_next()
+    assert len(runs) == 2
+    for seen in runs:
+        assert ids.items() <= seen.items() and seen["request_id"] == "r-1"
+        assert "transport" not in seen and seen["job_type"] == "hello-job"
+    done = [r.getMessage() for r in caplog.records if r.getMessage().startswith("job_done")]
+    assert ["outcome=gave_up" in done[0], "outcome=ok" in done[1]] == [True, True]
+
+
+@pytest.mark.parametrize("raw", [None, "", "not json", "[1]", '{"turn":3}', '{"turn":"a b\\n"}'])
+def test_a_malformed_origin_names_nothing(raw: str | None) -> None:
+    assert origin_ids(raw) == {}
+
+
 def test_a_line_from_a_request_never_forges_another_line() -> None:
     """CodeQL py/log-injection: a newline in a logged value is written escaped, as the JSON
     formatter writes it; a traceback after the message keeps its lines."""
@@ -168,3 +226,34 @@ def test_a_line_from_a_request_never_forges_another_line() -> None:
     first, *traceback = line.split("\n")
     assert first.endswith(r"user said hi\nERROR forged\r")
     assert traceback and traceback[-1] == "ValueError: boom"
+
+
+async def test_a_signed_in_request_s_lines_name_its_user(caplog: pytest.LogCaptureFixture) -> None:
+    """The access line runs in the middleware, above the route: a user's failing calls were
+    found by nothing but the time."""
+    app = FastAPI()
+    app.add_middleware(RequestIdMiddleware)
+    user = User(id=uuid4(), plan="free")
+
+    async def signed_in() -> User:
+        return deps._spending(user)
+
+    async def me() -> dict[str, str]:
+        return {}
+
+    app.add_api_route("/me", me, dependencies=[Depends(signed_in)])
+
+    seen: list[str | None] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: seen.append(  # type: ignore[method-assign]
+        current_log_ids().get("user_id")
+    )
+    access = logging.getLogger("app.http")
+    access.addHandler(handler)
+    try:
+        with caplog.at_level(logging.INFO, logger="app.http"):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+                assert (await client.get("/me")).status_code == 200
+    finally:
+        access.removeHandler(handler)
+    assert seen == [str(user.id)]

@@ -23,6 +23,7 @@ from app.modules.turn_reading.plan import TurnPart, TurnPlan
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.solving import VerifiedSolveBlock
 from app.services.subjects.registry import fence_owner
+from app.services.text.fence_langs import SOLVED_PICTURE_LANGS
 from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
@@ -40,8 +41,6 @@ _TITLE_LABEL = re.compile(
     re.IGNORECASE,
 )
 _RULE = re.compile(r"[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*")
-# Pictures only a solver may put under a question.
-_SOLVER_PICTURES = frozenset({"simulation", "graph", "geometry"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +249,7 @@ _CHECKS_TIMEOUTS = 2
 
 def _without_pictures(text: str) -> str:
     """``text`` without the pictures only a solver draws, where none solved the question."""
-    drawn = [fence for fence in iter_fences(text) if fence.lang in _SOLVER_PICTURES]
+    drawn = [fence for fence in iter_fences(text) if fence.lang in SOLVED_PICTURE_LANGS]
     for fence in reversed(drawn):
         text = f"{text[: fence.start].rstrip()}\n\n{text[fence.end :].lstrip()}"
     return text

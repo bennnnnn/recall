@@ -74,11 +74,6 @@ const menuAnchorRef = { current: null };
 const listBottomPadRef = { current: 0 };
 const keyboardLift = { value: 0 } as never;
 
-const router = {
-  setParams: jest.fn(),
-  push: jest.fn(),
-} as never;
-
 function useHarness(
   streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false, refused = outOfMessages,
 ) {
@@ -87,7 +82,6 @@ function useHarness(
     theme: lightTheme,
     routeChatId: "chat-1",
     insetsTop: 24,
-    router,
     layout: {
       headerMinimumHeight: 72,
       headerInset: 100,

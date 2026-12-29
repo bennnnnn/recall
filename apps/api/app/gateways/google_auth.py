@@ -162,7 +162,8 @@ def _verify_google_id_token_sync(id_token_str: str, settings: Settings) -> dict[
         raise GoogleAuthUnavailableError("Google sign-in is unavailable right now") from exc
     except (ValueError, google_exceptions.GoogleAuthError) as exc:
         # GoogleAuthError covers a wrong issuer, which used to surface as a 500.
-        logger.warning("Google ID token verification failed: %s", exc)
+        # Its class only: google-auth's words can quote the token's claims.
+        logger.warning("Google ID token verification failed (%s)", type(exc).__name__)
         raise GoogleAuthError("Invalid Google ID token", code="google_token_invalid") from exc
 
     if not claim_is_true(payload.get("email_verified")):

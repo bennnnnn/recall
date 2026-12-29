@@ -16,6 +16,7 @@ import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard
 import { cutAtOperations, DRAFT_TEXT_SIZE, draftShowsMathPreview, draftTermBefore, eachSideOf, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
 import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboard/symbols";
+import { inputHints, withInputHints, type DrawnNode } from "@/lib/math/keyboard/inputHints";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
 import { useTheme, type Theme } from "@/lib/theme/colors";
 
@@ -31,17 +32,17 @@ const BIG_SIGNS: Record<string, string> = { sum: "Σ", prod: "Π" };
 /** A run cut from the text before it sits against it: one number, not two. */
 const JOINED = { paddingLeft: 0, marginLeft: -3 };
 
-function isLimitBase(input: string, node: DraftNode): boolean {
+function isLimitBase(input: string, node: DrawnNode): boolean {
   return node.kind === "text" && LIMIT_BASE.test(input.slice(node.start, node.end).replace(/\$/g, ""));
 }
 
-function isIntegralBase(input: string, node: DraftNode): boolean {
+function isIntegralBase(input: string, node: DrawnNode): boolean {
   return node.kind === "text" && INTEGRAL_BASE.test(input.slice(node.start, node.end).replace(/\$/g, ""));
 }
 
 /** A superscript or subscript belongs on the previous symbol, not as the next item in the row. */
-function clusterDraftNodes(nodes: DraftNode[]): { node: DraftNode; scripts: ScriptNode[] }[] {
-  const groups: { node: DraftNode; scripts: ScriptNode[] }[] = [];
+function clusterDraftNodes(nodes: DrawnNode[]): { node: DrawnNode; scripts: ScriptNode[] }[] {
+  const groups: { node: DrawnNode; scripts: ScriptNode[] }[] = [];
   for (let i = 0; i < nodes.length; i += 1) {
     const node = nodes[i]!;
     if (node.kind === "script") {
@@ -141,21 +142,25 @@ function DrawnDraft({
   }, [input, caret]);
   const mathInput = healed.text;
   const viewCaret = healed.start;
-  const nodes = useMemo(
-    () => cutAtOperations(mathInput, findDraftNodes(mathInput)),
-    [mathInput],
-  );
+  const { nodes, hints } = useMemo(() => {
+    const found = findDraftNodes(mathInput);
+    const waiting = sent ? [] : inputHints(mathInput, found, 0, mathInput.length);
+    return { nodes: withInputHints(cutAtOperations(mathInput, found), waiting), hints: waiting };
+  }, [mathInput, sent]);
   const parts = useMemo(() => splitInlineMath(mathInput), [mathInput]);
   const before = caretBeforeExpression(mathInput);
   const after = caretAfterExpression(mathInput);
   const tall = parts.some((p) => p.type === "math" && latexNeedsTallLine(p.value));
   if (!draftShowsMathPreview(input)) return null;
   const liveCaret = showCaret && viewCaret >= 0;
-  const showBeforeCaret = liveCaret && viewCaret <= before && viewCaret < after;
-  const showAfterCaret = liveCaret && viewCaret >= after;
+  // An empty box where an input is still to come draws the caret that stands there.
+  const inHint = hints.includes(viewCaret);
+  const showBeforeCaret = liveCaret && !inHint && viewCaret <= before && viewCaret < after;
+  const showAfterCaret = liveCaret && !inHint && viewCaret >= after;
 
   const pieces = clusterDraftNodes(nodes);
-  const pieceCaret = liveCaret ? viewCaret : -1;
+  const shownCaret = liveCaret ? viewCaret : -1;
+  const pieceCaret = inHint ? -1 : shownCaret;
   return (
     <MathDraftSize.Provider value={sizes}>
     <View
@@ -180,7 +185,7 @@ function DrawnDraft({
           <DraftAtom
             piece={piece}
             input={mathInput}
-            caret={pieceCaret}
+            caret={piece.node.kind === "hint" ? shownCaret : pieceCaret}
             before={before}
             after={after}
             onMoveCaret={onMoveCaret}
@@ -231,7 +236,7 @@ function DraftAtom({
   onMoveCaret,
   top = false,
 }: {
-  piece: { node: DraftNode; scripts: ScriptNode[] };
+  piece: { node: DrawnNode; scripts: ScriptNode[] };
   input: string;
   caret: number;
   before: number;
@@ -376,8 +381,8 @@ type PieceKit = PieceProps & {
   slot: { text: string; caret: number; before: number; after: number; onMoveCaret?: (pos: number) => void };
 } & MathDraftSizes;
 
-type PieceRenderer<K extends DraftNode["kind"]> = (
-  node: Extract<DraftNode, { kind: K }>,
+type PieceRenderer<K extends DrawnNode["kind"]> = (
+  node: Extract<DrawnNode, { kind: K }>,
   kit: PieceKit,
 ) => ReactElement | null;
 
@@ -444,6 +449,7 @@ const fracPiece: PieceRenderer<"frac"> = (node, { s, slot }) => (
 const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot, base, size }) => (
   <DraftRadical
     color={theme.text}
+    indexEmpty={node.index != null && node.index.close - node.index.open === 1}
     index={
       node.index ? (
         <MathDraftSize.Provider value={{ base, size: Math.round(size * RADICAL_INDEX_RATIO) }}>
@@ -518,8 +524,13 @@ const groupPiece: PieceRenderer<"group"> = (node, { s, slot, size }) => (
   </View>
 );
 
+/** An empty box where the draft waits for an input that has none of its own (`\int`, `\frac{d}{dx}`). */
+const hintPiece: PieceRenderer<"hint"> = (node, { slot }) => (
+  <EditSlot {...slot} group={{ open: node.start - 1, close: node.start }} testID="math-slot-hint" />
+);
+
 /** One renderer per draft node kind. */
-const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
+const DRAFT_PIECES: { [K in DrawnNode["kind"]]: PieceRenderer<K> } = {
   text: textPiece,
   frac: fracPiece,
   sqrt: sqrtPiece,
@@ -530,15 +541,34 @@ const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
   cases: casesPiece,
   vec: vecPiece,
   group: groupPiece,
+  hint: hintPiece,
 };
 
-function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, led, script }: PieceProps & { node: DraftNode }) {
+function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, led, script }: PieceProps & { node: DrawnNode }) {
   const theme = useTheme();
   const s = useDraftStyles();
   const { base, size } = useContext(MathDraftSize);
   const slot = { text: input, caret, before, after, onMoveCaret };
-  const render = DRAFT_PIECES[node.kind] as PieceRenderer<DraftNode["kind"]>;
+  const render = DRAFT_PIECES[node.kind] as PieceRenderer<DrawnNode["kind"]>;
   return render(node, { input, caret, before, after, onMoveCaret, top, led, script, s, theme, slot, base, size });
+}
+
+/** What one box of the draft draws, and the places in it still waiting for an input. */
+function drawnInBox(text: string, group: LatexGroup, sent: boolean): { nested: DrawnNode[]; hints: number[] } {
+  const inner = text.slice(group.open + 1, group.close);
+  const found = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
+  const hints = inner && !sent ? inputHints(text, found, group.open + 1, group.close) : [];
+  return { nested: withInputHints(found, hints), hints };
+}
+
+function EmptyBox({ active, testID }: { active: boolean; testID: string }) {
+  const s = useDraftStyles();
+  if (!active) return <View style={s.placeholder} testID={`${testID}-placeholder`} />;
+  return (
+    <View style={s.placeholderActive}>
+      <MathComposerCaret testID={`${testID}-caret`} />
+    </View>
+  );
 }
 
 function EditSlot({
@@ -565,18 +595,21 @@ function EditSlot({
   const theme = useTheme();
   const s = useDraftStyles();
   const { base, size } = useContext(MathDraftSize);
+  const sent = useContext(InSentBubble);
   const widthRef = useRef(0);
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
-  const nested = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
+  const { nested, hints } = drawnInBox(text, group, sent);
+  const inHint = hints.includes(caret);
+  const pieceCaret = inHint ? -1 : caret;
   // Text in the box draws the caret at its own ends; a fraction there leaves it to the box.
   const structured = nested.some((node) => node.kind !== "text");
   const parts = eachSideOf(caret, text, group.open + 1, group.close).map((part) => text.slice(part.start, part.end));
   const focus = innermostSlot(text, caret);
-  const active =
-    focus != null && focus.open === group.open && focus.close === group.close;
-  const atStart = active && caret === group.open + 1;
-  const atEnd = active && caret === group.close;
+  // A hint's box is no group of the text: the caret at its place is in it.
+  const active = empty ? caret === group.close : focus != null && focus.open === group.open && focus.close === group.close;
+  const atStart = active && !inHint && caret === group.open + 1;
+  const atEnd = active && !inHint && caret === group.close;
   return (
     <Pressable
       testID={testID}
@@ -605,11 +638,11 @@ function EditSlot({
             {atStart && nested[0]!.kind !== "text" ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
             {clusterDraftNodes(nested).map((piece, i, pieces) => (
               <Fragment key={`${piece.node.kind}-${piece.node.start}-${i}`}>
-                {caretBetween(pieces, i, caret) ? <MathComposerCaret testID={`${testID}-caret-between`} between /> : null}
+                {caretBetween(pieces, i, pieceCaret) ? <MathComposerCaret testID={`${testID}-caret-between`} between /> : null}
                 <DraftAtom
                   piece={piece}
                   input={text}
-                  caret={caret}
+                  caret={piece.node.kind === "hint" ? caret : pieceCaret}
                   before={before}
                   after={after}
                   onMoveCaret={onMoveCaret}
@@ -626,13 +659,7 @@ function EditSlot({
                 {i > 0 ? <MathComposerCaret testID={`${testID}-caret-inside`} between /> : null}
                 <MathText latex={spacedDraftMath(part, { termBefore: i > 0 && draftTermBefore(text, caret), tight: size < base })} textColor={theme.text} compact={compact} fontSize={size} />
               </Fragment>
-            )) : active ? (
-              <View style={s.placeholderActive}>
-                <MathComposerCaret testID={`${testID}-caret`} />
-              </View>
-            ) : (
-              <View style={s.placeholder} testID={`${testID}-placeholder`} />
-            )}
+            )) : <EmptyBox active={active} testID={testID} />}
             {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
           </>
         )}

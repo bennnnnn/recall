@@ -152,7 +152,7 @@ export function ComposerScanHint({
       <Pressable
         onPress={onDismiss}
         accessibilityRole="button"
-        accessibilityLabel={t("common.cancel")}
+        accessibilityLabel={t("common.close")}
         // A 16pt glyph: 14pt each side makes the 44pt target.
         hitSlop={14}
       >

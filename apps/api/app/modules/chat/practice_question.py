@@ -28,7 +28,13 @@ from typing import TYPE_CHECKING
 from app.modules.chat.quiz_cards import QUIZ_LANG, card_json
 from app.modules.chat.quiz_hold import LEFT_OUT
 from app.modules.chat.turn_prep.reading import plan_of
-from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
+from app.services.text.md_fence_scan import (
+    Fence,
+    block_end,
+    fence_with_body,
+    iter_fences,
+    map_fence_blocks,
+)
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -63,11 +69,9 @@ def plain_questions(text: str, *, plain: bool = True) -> str:
         card, _mended = card_json(body)
         if card is None or (card.get(PLAIN) is True) == plain:
             return original
-        opener = text[fence.start : fence.body_start]
-        closer = text[fence.body_end : block_end(text, fence)]
         fields = {key: value for key, value in card.items() if key != PLAIN}
         marked = json.dumps({**fields, PLAIN: True} if plain else fields, ensure_ascii=False)
-        return f"{opener}{fence.opener.prefix}{marked}\n{closer}"
+        return fence_with_body(text, fence, marked)
 
     return map_fence_blocks(text, replace, lang=QUIZ_LANG)
 
