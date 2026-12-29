@@ -1,16 +1,17 @@
 /**
  * When a free account is offered the plans without asking:
- * - once after the first sign-in on this phone, when its first answer is in, so the plans
- *   come after the user has seen what Recall does (the landing asks for it when it is finished);
+ * - once on this phone, when its first answer is in, so the plans come after the user has
+ *   seen what Raylem does;
  * - on the first open of each day, and once more that day after a chat, ``SECOND_OFFER_AFTER_MS``
  *   after the first, so at most twice a day;
  * The chat's daily limit uses an explicit Upgrade button, never an automatic offer.
- * Device preferences like onboarding (`lib/onboarding.ts`), read from their files each time,
+ * Device preferences, read from their files each time,
  * so no account's data is kept here.
  */
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { prefFilePath, readPrefFile, writePrefFile } from "@/lib/storage/filePrefs";
 
+/** "0" once the first offer is made; "1" (older versions) or no file: still to come. */
 const WELCOME_FILE = "recall.welcome_plans.txt";
 /** "day|shown|lastAt": the day's automatic offers. */
 const OFFERS_FILE = "recall.plans_offers.txt";
@@ -64,10 +65,6 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return done;
 }
 
-export async function offerPlansAfterSignIn(): Promise<void> {
-  await writePrefFile(prefFilePath(WELCOME_FILE), "1");
-}
-
 /** The offer due at this moment, if any; one returned is used up. */
 export function takePlansOffer(
   moment: OfferMoment,
@@ -84,7 +81,7 @@ async function nextPlansOffer(
   const stored = await readOffers();
   const day = localDayKey(new Date(now));
   const offers = stored.day === day ? stored : { ...stored, day, shown: 0 };
-  if ((await readPrefFile(welcome)) === "1") {
+  if ((await readPrefFile(welcome)) !== "0") {
     // Before the first answer, nothing is offered: no plans ahead of any value.
     if (moment !== "chatted") return null;
     await Promise.all([

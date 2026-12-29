@@ -17,14 +17,14 @@ const ROOT = ts.sys.resolvePath(`${__dirname}/../..`);
 
 /**
  * expo-router loads every layout at launch, then the screen it opens on: the
- * chat for a signed-in account, and sign-in, consent or onboarding otherwise.
+ * chat for a signed-in account, and sign-in or consent otherwise.
  */
 function launchEntries(): string[] {
   const layouts = ts.sys
     .readDirectory(`${ROOT}/app`, [".tsx", ".ts"])
     .filter((file) => /\/_layout\.tsx?$/.test(file))
     .map((file) => file.slice(ROOT.length + 1));
-  return [...layouts, "app/index.tsx", "app/login.tsx", "app/consent.tsx", "app/onboarding.tsx"];
+  return [...layouts, "app/index.tsx", "app/login.tsx", "app/consent.tsx"];
 }
 
 /**
@@ -231,7 +231,6 @@ describe("launch imports", () => {
       "app/index.tsx",
       "app/login.tsx",
       "app/consent.tsx",
-      "app/onboarding.tsx",
     ]));
   });
 
