@@ -738,6 +738,8 @@ def test_plain_career_disclosure_gets_short_conversation_contract():
         # Asked with no question mark, as people type on a phone.
         "I'm thinking about quitting my job, thoughts",
         "I'm thinking about quitting my job. Any thoughts...",
+        "I'm thinking about quitting my job, is that a bad idea",
+        "I'm moving in with my girlfriend, is it too soon",
         "I'm moving in with my girlfriend, do u think it's too soon",
         # A topic they are stuck on asks to be taught.
         "I'm confused about pointers in C",
@@ -751,7 +753,8 @@ def test_personal_context_with_a_real_request_is_not_only_a_disclosure(query):
 
 
 @pytest.mark.parametrize(
-    "query", ["I'm having suicidal thoughts", "I have racing thoughts at night", "I have thoughts."]
+    "query",
+    ["I'm having suicidal thoughts", "I have racing thoughts at night", "I'm sad, that is all"],
 )
 def test_a_feeling_named_as_thoughts_is_told_not_asked(query):
     from app.modules.turn_reading.personal import is_personal_disclosure_turn
