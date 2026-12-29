@@ -45,6 +45,8 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("F = ma", "Equation F = ma"),
         ("xy + xy", "Simplifying xy + xy"),
         ("x!=2", "Solving x ≠ 2"),
+        ("x^{10}", "Simplifying x¹⁰"),
+        ("0 < sin x < 1", "Solving 0 < sin x < 1"),
         ("1e-3+2", "Calculating 1e-3 + 2"),
     ],
 )
@@ -99,6 +101,8 @@ def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
         ("Explain why $\\sqrt{2}$ is irrational", None, "Explain why √2 is irrational"),
         ("I got $3\\times 4=12$ is that right", "3 × 4 = 12", "I got 3×4=12 is that right"),
         ("expand $\\frac{x+1}{2}$ for me", "(x+1)/2", "Expand (x+1)/2 for me"),
+        ("what is $2\\frac{1}{2}$ as a decimal", None, "What is 2 1/2 as a decimal"),
+        ("Explain why $\\pi$ is irrational", None, "Explain why π is irrational"),
         ("solve $2x+3=7$", "2x + 3 = 7", "Solve 2x+3=7"),
         ("what is $12+7$", "12 + 7", "What is 12+7"),
         ("it costs $5 and $10 more", None, "It costs $5 and $10 more"),

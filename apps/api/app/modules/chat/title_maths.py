@@ -33,18 +33,20 @@ _SIGNS = {
     "beta": "β", "infty": "∞", "leq?": "≤", "geq?": "≥", "neq?": "≠", "left": "", "right": "",
 }  # fmt: skip
 _FUNCTION = re.compile(r"\\(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)(?![A-Za-z])")
+_SPACED_CALL = re.compile(r"\b(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)[ ]+")
 _DOLLARS = re.compile(r"\$([^$\n]+)\$")
 _ROOT = re.compile(r"\\sqrt\{([^{}]*)\}")
 _FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 # "d/dx x", not "d/dxx".
-_AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])")
+# Nor is "2 1/2" "21/2".
+_AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])|(?<=[\w)])(?=\\[dt]?frac\{)")
 _GREEK = re.compile(r"\\(?:alpha|beta|gamma|delta|theta|lambda|mu|omega|phi|rho|sigma)(?![A-Za-z])")
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
 # or "24/7" is as likely a name,
 _OPERATOR = re.compile(
-    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]"
+    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]|^[\da-z)(]*[a-z)][²³¹⁰⁴-⁹ⁿ]+$"
 )
 # as a date is ("2026-12-28"),
 # and so are a phone number, school years, hours and a speed.
@@ -168,13 +170,15 @@ def undrawn(words: str) -> str:
     (a sum's bounds, a system) stays, for ``is_drawn`` to find."""
     words = _DOLLARS.sub(lambda m: m[1] if only_maths(m[1]) or len(m[1]) == 1 else m[0], words)
     for command, sign in _SIGNS.items():
-        words = re.sub(rf"\\{command}(?![A-Za-z])[ ]?", sign, words)
+        # A sign between two values takes the space after it; "\\pi is" keeps its own.
+        gap = "[ ]?" if sign in "×·÷±" else ""
+        words = re.sub(rf"\\{command}(?![A-Za-z]){gap}", sign, words)
     words = _FUNCTION.sub(r"\1", words)
     before = ""
     while words != before:  # the innermost box first
         before = words
         words = _ROOT.sub(lambda m: f"√{_boxed(m[1])}", words)
-        words = _AGAINST.sub(r"\1 ", words)
+        words = _AGAINST.sub(lambda m: f"{m[1] or ''} ", words)
         words = _FRACTION.sub(lambda m: f"{_boxed(m[1])}/{_boxed(m[2])}", words)
     return words
 
@@ -221,7 +225,8 @@ def _unknowns(text: str) -> set[str]:
 
 def _kind(maths: str) -> tuple[str, str]:
     """The verb the maths goes in, and the name for maths too long or drawn to write out."""
-    if _SYSTEM.search(maths):
+    # "0 < sin x < 1" is one line: the space is the function's.
+    if _SYSTEM.search(_SPACED_CALL.sub(r"\1", maths)):
         return "system", "system"
     for sign, kind in ((_LIMIT, "limit"), (_INTEGRAL, "integral"), (_DERIVATIVE, "derivative")):
         if sign.search(maths):
