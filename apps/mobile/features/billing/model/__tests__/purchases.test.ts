@@ -85,6 +85,7 @@ const {
   restorePurchases,
   renewalPriceOf,
   signOutRevenueCat,
+  storeSetUpState,
   storeTrialOf,
   subscribeStoreReady,
   subscriptionManagementUrl,
@@ -299,10 +300,34 @@ describe("configurePurchases", () => {
     expect(isStoreReady()).toBe(true);
   });
 
-  it("is ready once a set-up that failed has run: the store's own failure is then said", async () => {
+  it("sells and restores nothing after a login that failed, until one gets through", async () => {
     await signOutRevenueCat();
     purchasesMod.default.logIn.mockRejectedValueOnce(new Error("offline"));
     await expect(configurePurchases("user-c")).rejects.toThrow("offline");
+    expect(storeSetUpState()).toBe("failed");
+    expect(isStoreReady()).toBe(false);
+    purchasesMod.default.purchasePackage.mockClear();
+    purchasesMod.default.restorePurchases.mockClear();
+    const monthly = { plan: "pro" as const, period: "monthly" as const, priceString: "$7.99", price: 7.99, productId: "recall_monthly", native: {} as never };
+    await expect(purchasePlanPackage(monthly)).rejects.toThrow("not signed in");
+    await expect(restorePurchases()).rejects.toThrow("not signed in");
+    expect(purchasesMod.default.purchasePackage).not.toHaveBeenCalled();
+    expect(purchasesMod.default.restorePurchases).not.toHaveBeenCalled();
+    // Retry logs in again.
+    await configurePurchases("user-c");
+    expect(purchasesMod.default.logIn).toHaveBeenLastCalledWith("user-c");
+    expect(isStoreReady()).toBe(true);
+  });
+
+  it("stays ready when a set-up that hung fails after a later one got through", async () => {
+    await signOutRevenueCat();
+    let fail!: (error: Error) => void;
+    purchasesMod.default.logIn.mockImplementationOnce(() => new Promise<never>((_resolve, reject) => { fail = reject; }));
+    const hung = configurePurchases("user-g");
+    await Promise.resolve();
+    await configurePurchases("user-g");
+    fail(new Error("timeout"));
+    await expect(hung).rejects.toThrow("timeout");
     expect(isStoreReady()).toBe(true);
   });
 });
@@ -313,6 +338,7 @@ describe("a purchase the store holds for approval", () => {
 
   beforeEach(async () => {
     await signOutRevenueCat();
+    await configurePurchases("user-a");
     purchasesMod.default.purchasePackage.mockReset();
   });
 

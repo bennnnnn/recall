@@ -140,9 +140,11 @@ let configuredAppUserId: string | null = null;
 /**
  * RevenueCat answers no read before it is set up for the signed-in account, and that waits
  * for the server to confirm the account: a read before then came back "store unavailable".
- * True once the set-up has run, whatever it found (a failure then is the store's own).
+ * Ready only once the store holds that account: a purchase made after a login that failed
+ * went to nobody, and the buyer stayed on Free.
  */
-const storeSetUp = createValueStore(false);
+export type StoreSetUp = "waiting" | "ready" | "failed";
+const storeSetUp = createValueStore<StoreSetUp>("waiting");
 
 /** Raised by each sign-out: a set-up still running for the account that left records nothing. */
 let setupGeneration = 0;
@@ -151,7 +153,16 @@ export const subscribeStoreReady = storeSetUp.subscribe;
 
 /** The store can be read now: set up for this account, or not in this build at all. */
 export function isStoreReady(): boolean {
-  return !isPurchasesConfigured() || storeSetUp.get();
+  return storeSetUpState() === "ready";
+}
+
+export function storeSetUpState(): StoreSetUp {
+  return isPurchasesConfigured() ? storeSetUp.get() : "ready";
+}
+
+/** Nothing is bought or restored for an account the store does not hold. */
+function requireStoreAccount(): void {
+  if (!isStoreReady()) throw new Error("The store is not signed in to this account");
 }
 
 export async function configurePurchases(appUserId: string): Promise<void> {
@@ -161,10 +172,11 @@ export async function configurePurchases(appUserId: string): Promise<void> {
   const apiKey = revenueCatApiKey();
   if (!mod || !apiKey) {
     // Nothing to set up: each read reports the store unavailable.
-    if (current()) storeSetUp.set(true);
+    if (current()) storeSetUp.set("ready");
     return;
   }
   if (configuredAppUserId === appUserId) return;
+  storeSetUp.set("waiting");
   try {
     if (configuredAppUserId == null) {
       mod.default.setLogLevel(__DEV__ ? mod.LOG_LEVEL.DEBUG : mod.LOG_LEVEL.WARN);
@@ -175,13 +187,15 @@ export async function configurePurchases(appUserId: string): Promise<void> {
     }
     // Signed out meanwhile: the store was logged out, so the next sign-in logs in again.
     configuredAppUserId = current() ? appUserId : "";
-  } finally {
-    if (current()) {
-      // An Android hold from an earlier launch is in place before anything can be bought.
-      await loadHeldPurchase(appUserId);
-      if (current()) storeSetUp.set(true);
-    }
+  } catch (error) {
+    // Unless a set-up run again meanwhile (Retry) got through.
+    if (current() && configuredAppUserId !== appUserId) storeSetUp.set("failed");
+    throw error;
   }
+  if (!current()) return;
+  // An Android hold from an earlier launch is in place before anything can be bought.
+  await loadHeldPurchase(appUserId);
+  if (current()) storeSetUp.set("ready");
 }
 
 /**
@@ -298,6 +312,7 @@ function isPaymentPending(mod: PurchasesModule, error: unknown): boolean {
 export async function purchasePlanPackage(pkg: PlanPackage): Promise<PlanId | "pending"> {
   const mod = await loadPurchases();
   if (!mod) return "free";
+  requireStoreAccount();
   let result: Awaited<ReturnType<PurchasesModule["default"]["purchasePackage"]>>;
   try {
     result = await mod.default.purchasePackage(pkg.native);
@@ -386,6 +401,7 @@ export async function presentCustomerCenter(): Promise<boolean> {
 export async function restorePurchases(): Promise<PlanId> {
   const mod = await loadPurchases();
   if (!mod) return "free";
+  requireStoreAccount();
   const info = await mod.default.restorePurchases();
   await releaseHeldPurchase();
   return planFromCustomerInfo(info);
@@ -399,7 +415,7 @@ export async function signOutRevenueCat(): Promise<void> {
   // The next account waits for its own set-up, and sees no purchase this one has waiting for
   // approval (its file stays for it: `heldPurchase.ts`).
   setupGeneration += 1;
-  storeSetUp.set(false);
+  storeSetUp.set("waiting");
   forgetHeldPurchase();
   const mod = await loadPurchases();
   if (!mod) return;

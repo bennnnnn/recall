@@ -16,7 +16,7 @@ const mockPurchase = jest.fn();
 const mockRestore = jest.fn();
 let mockPurchasesConfigured = true;
 // The store's set-up and a purchase held for approval, as purchases.ts keeps them.
-const mockStoreReady = { value: true, listeners: new Set<() => void>() };
+const mockStoreReady = { value: "ready", listeners: new Set<() => void>() };
 const mockPending = { value: null as string | null, listeners: new Set<() => void>() };
 function setMockStore(store: { value: unknown; listeners: Set<() => void> }, value: unknown) {
   store.value = value;
@@ -64,7 +64,8 @@ jest.mock("@/features/billing/model/purchases", () => ({
   })),
   purchasePlanPackage: (...args: unknown[]) => mockPurchase(...args),
   restorePurchases: (...args: unknown[]) => mockRestore(...args),
-  isStoreReady: () => mockStoreReady.value,
+  isStoreReady: () => mockStoreReady.value === "ready",
+  storeSetUpState: () => mockStoreReady.value,
   subscribeStoreReady: (listener: () => void) => {
     mockStoreReady.listeners.add(listener);
     return () => mockStoreReady.listeners.delete(listener);
@@ -119,7 +120,7 @@ beforeEach(() => {
   mockRestore.mockReset();
   mockTrack.mockReset();
   mockPurchasesConfigured = true;
-  mockStoreReady.value = true;
+  mockStoreReady.value = "ready";
   mockPending.value = null;
   mockSetUpStore.mockClear();
   mockRecheck.mockClear();
@@ -429,23 +430,37 @@ it("closes from the cross", async () => {
 });
 
 it("waits for the store to be set up before reading it, never saying it is unavailable", async () => {
-  mockStoreReady.value = false;
+  mockStoreReady.value = "waiting";
   const screen = await openSheet();
   expect(getPlanPackages).not.toHaveBeenCalled();
   expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
   expect(screen.getByTestId("upgrade-subscribe").props.accessibilityState.busy).toBe(true);
   await act(async () => {
-    setMockStore(mockStoreReady, true);
+    setMockStore(mockStoreReady, "ready");
   });
   expect(getPlanPackages).toHaveBeenCalledTimes(1);
   expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
+});
+
+it("says at once that the store is unavailable when its login failed, and Retry logs in again", async () => {
+  mockStoreReady.value = "failed";
+  const screen = await openSheet();
+  expect(screen.getByText("upgrade.store_unavailable")).toBeOnTheScreen();
+  expect(getPlanPackages).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText("common.retry"));
+  expect(mockSetUpStore).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    setMockStore(mockStoreReady, "ready");
+  });
+  expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
+  expect(getPlanPackages).toHaveBeenCalledTimes(1);
 });
 
 it("says the store is unavailable when its set-up never came, and Retry sets it up again", async () => {
   // /auth/me failed at launch, or the set-up hung: the store has not been set up.
   jest.useFakeTimers();
   try {
-    mockStoreReady.value = false;
+    mockStoreReady.value = "waiting";
     const screen = await openSheet();
     expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
     await act(async () => {
@@ -458,7 +473,7 @@ it("says the store is unavailable when its set-up never came, and Retry sets it 
     expect(mockSetUpStore).toHaveBeenCalledTimes(1);
     // Confirmed: the store is set up and read.
     await act(async () => {
-      setMockStore(mockStoreReady, true);
+      setMockStore(mockStoreReady, "ready");
     });
     expect(getPlanPackages).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
