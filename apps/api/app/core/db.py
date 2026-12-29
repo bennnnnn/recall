@@ -4,7 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from app.core import pool_liveness
+from app.core import pool_liveness, slow_queries
 from app.core.config import get_settings
 from app.core.database_url import (
     engine_connect_args,
@@ -42,6 +42,7 @@ engine = create_async_engine(
 )
 # Instead of pool_pre_ping's three round trips on every checkout.
 pool_liveness.install(engine.sync_engine, idle_ping_seconds=settings.db_idle_ping_seconds)
+slow_queries.install(engine.sync_engine)
 SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
