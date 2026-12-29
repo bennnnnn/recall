@@ -8,7 +8,7 @@ import type { MemoryDocument } from "@/features/memory/types";
 import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
-/** `began`: each field as the edit opened it, to tell the ones the user changed. */
+/** `began`: each field as the edit opened it, or as a write that landed left it, to tell the ones the user changed. */
 type Draft = { texts: Record<string, string>; began: Record<string, string>; removed: ReadonlySet<string> };
 
 type Params = {
@@ -73,6 +73,9 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
         break;
       }
       if (goes) left -= 1;
+      // A later write may fail: the page then stays in edit, and this field may be put back.
+      const landed = draft.texts[fact.id];
+      setDraft((current) => (current ? { ...current, began: { ...current.began, [fact.id]: landed } } : current));
     }
     // Done before the failure is worded: its connection check takes seconds (`noAnswerKey`).
     setSaving(false);

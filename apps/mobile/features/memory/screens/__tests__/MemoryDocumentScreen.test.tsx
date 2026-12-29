@@ -288,6 +288,31 @@ describe("MemoryDocumentScreen", () => {
     expect(mockEditFact.mock.calls).toEqual([["f1", "User is building Recall alone"]]);
   });
 
+  it("puts a field back to its first words after a save that failed half way", async () => {
+    mockEditFact.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, failure: "refused" });
+    const ui = await render(<MemoryDocumentScreen />);
+    await fireEvent.press(ui.getByTestId("memory-edit"));
+    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Is building Recall alone");
+    await fireEvent.changeText(ui.getByTestId("memory-field-f2"), "Recall uses Django");
+    const save = () => act(async () => {
+      fireEvent.press(ui.getByTestId("memory-edit-save"));
+      await flush();
+    });
+    await save();
+    // The first write landed: the page now holds it.
+    mockDocuments = [
+      { ...mockDocuments[0], facts: mockDocuments[0].facts.map((f) => (f.id === "f1" ? fact("f1", "User is building Recall alone") : f)) },
+    ];
+    await ui.rerender(<MemoryDocumentScreen />);
+    mockEditFact.mockClear().mockResolvedValue({ ok: true });
+    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Is building Recall with Expo");
+    await save();
+    expect(mockEditFact.mock.calls).toEqual([
+      ["f1", "User is building Recall with Expo"],
+      ["f2", "Recall uses Django"],
+    ]);
+  });
+
   it("edits the page: a field per fact, one changed and one removed, saved in one go", async () => {
     mockEditFact.mockResolvedValue({ ok: true });
     mockDeleteFact.mockResolvedValue({ ok: true });
