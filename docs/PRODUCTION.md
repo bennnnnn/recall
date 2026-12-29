@@ -751,8 +751,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] **App Review notes:** sign in with the store-review account: give its
       email and password in the review notes (App Store Connect: App Review
       Information → Sign-In Information; Play Console: App content → App access),
-      and tell the reviewer to tap "Continue with email" under the sign-in buttons, then
-      Sign in, and type the email and password
+      and tell the reviewer to tap "I have an account", then "Continue with email",
+      and type the email and password
       ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
       sign-in buttons says "By continuing, you agree that AI services like OpenAI and
       Anthropic answer your chats, and to the Terms and Privacy Policy", with both
@@ -782,7 +782,7 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 App Review and Play review need an account to sign in with, and they cannot receive our
 emailed codes or use our Google or Apple accounts. The store-review account
 (`modules/account/review_login.py`) is made on its first sign-in: the reviewer taps the login
-screen's "Continue with email", then Sign in, and types its email and password. Turn
+screen's "I have an account", then "Continue with email", and types its email and password. Turn
 it on for each store review and off after. It is off unless both
 `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
 with only one of them, or with a hash that is not one. The account is an ordinary Free
@@ -812,7 +812,7 @@ email.
 
 4. Put the email and password in each store's review notes (App Store Connect: App Review
    Information → Sign-In Information; Play Console: App content → App access, "All or some
-   functionality is restricted", with the instruction to tap "Continue with email").
+   functionality is restricted", with the instruction to tap "I have an account", then "Continue with email").
 5. To change the password, make a new hash and set it again. To turn the password sign-in off once
    the review is done (everyone else's email sign-in stays),
    unset both

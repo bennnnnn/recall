@@ -20,7 +20,9 @@ const CODE_MAY_ARRIVE = new Set(["login.error_code_unsent", "common.unreachable"
 
 /** What the page asks: a new account, a sign-in, the address of a forgotten password, or the
  * code emailed to it with the new password. */
-export type EmailStep = "signup" | "signin" | "forgot" | "reset";
+export type EmailStep = AccountChoice | "forgot" | "reset";
+/** The login screen's first question: a new account, or one the user has. */
+export type AccountChoice = "signup" | "signin";
 type Field = "email" | "code" | "password";
 
 /** The line over the code field: a code sent now, sent again, or none sent because the last
@@ -67,10 +69,10 @@ function missingField(step: EmailStep, { email, code, password }: Record<Field, 
 }
 
 /** The email page's steps and what each sends. */
-export function useEmailSignIn(onClose: () => void) {
+export function useEmailSignIn(choice: AccountChoice, onClose: () => void) {
   const { t } = useTranslation();
   const { signInWithEmail } = useAuth();
-  const [step, setStep] = useState<EmailStep>("signup");
+  const [step, setStep] = useState<EmailStep>(choice);
   const [values, setValues] = useState<Record<Field, string>>({ email: "", code: "", password: "" });
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<{ field: Field; text: string } | null>(null);
@@ -82,15 +84,15 @@ export function useEmailSignIn(onClose: () => void) {
     setError(null);
   };
   // The page stays mounted: a password left in it would be there when it opens again.
-  const leave = () => { change("password", ""); onClose(); };
+  // An address found to have an account turned a sign-up to signing in: the next opening asks afresh.
+  const leave = () => { change("password", ""); setStep(choice); onClose(); };
 
-  /** Another step, with the email as typed. A password goes with it only between creating an
-   * account and signing in: a new one is typed for a code. */
-  const goTo = (next: EmailStep) => {
+  /** Another step, with the email as typed and no password: a new one is typed for a code. */
+  const goTo = (next: "signin" | "forgot") => {
     if (busy) return;
     setStep(next);
     setError(null);
-    if (next !== "signup" && next !== "signin") setValues((current) => ({ ...current, code: "", password: "" }));
+    if (next === "forgot") setValues((current) => ({ ...current, code: "", password: "" }));
   };
 
   const back = () => {
