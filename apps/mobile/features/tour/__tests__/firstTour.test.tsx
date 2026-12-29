@@ -84,6 +84,16 @@ describe("the first tour", () => {
     listen.mockRestore();
   });
 
+  it("goes with its account when that is signed out", async () => {
+    const view = await render(<FirstTour />);
+    await pass(500);
+    expect(screen.getByText("tour playing")).toBeTruthy();
+    mockUser = null;
+    await view.rerender(<FirstTour />);
+    await pass(500);
+    expect(screen.queryByText("tour playing")).toBeNull();
+  });
+
   it("does not open over the answer to something already sent, from the scanner too", async () => {
     mockCovered = true; // the scanner, whose Send this is
     const view = await render(<FirstTour />);

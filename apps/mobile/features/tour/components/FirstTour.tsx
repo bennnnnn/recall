@@ -25,11 +25,13 @@ export function FirstTour() {
   const [visible, setVisible] = useState(false);
   // Another page (the day's plans) is never covered: the tour waits for it to close.
   const covered = useFullScreenOpen();
-  useCountWelcomePage(visible);
   // Someone already typing on the home (its chats were slow to load), or who has sent something,
   // a scanned photo too, is not interrupted.
   const [busyFor, setBusyFor] = useState<string | null>(null);
   const id = useAuthOptional()?.user?.id;
+  // Signed out under it, the page goes with its account.
+  const shown = visible && id === openFor;
+  useCountWelcomePage(shown);
   useEffect(() => {
     if (!id || !onHome || covered) return;
     const sub = Keyboard.addListener("keyboardDidShow", () => setBusyFor(id));
@@ -58,7 +60,7 @@ export function FirstTour() {
   const close = useCallback(() => setVisible(false), []);
   if (!openFor) return null;
   return (
-    <FullScreenModal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={close}>
+    <FullScreenModal visible={shown} animationType="fade" statusBarTranslucent onRequestClose={close}>
       <Suspense fallback={null}>
         <TourPage onClose={close} />
       </Suspense>
