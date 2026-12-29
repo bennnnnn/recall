@@ -11,9 +11,9 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import Select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.core import presence_cache
 from app.core.config import Settings
@@ -592,19 +592,25 @@ def snippet_date(row: MessageChunk, zone: ZoneInfo, today: date) -> str:
 
 
 async def forget_snippets_near(
-    session: AsyncSession, user_id: UUID, vector: ColumnElement[Any], *, max_distance: float
+    session: AsyncSession, user_id: UUID, vectors: Select[Any], *, max_distance: float
 ) -> None:
-    """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact); no commit."""
-    await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance)
+    """Drop the user's past-chat snippets close to any of ``vectors`` (forgotten facts); no
+    commit."""
+    await chunks_repo.delete_near(session, user_id, vectors, max_distance=max_distance)
 
 
 async def forget_snippets_naming(
-    session: AsyncSession, user_id: UUID, names: list[str], *, role: str, whole_words: bool = False
+    session: AsyncSession,
+    user_id: UUID,
+    any_of: list[list[str]],
+    *,
+    role: str,
+    whole_words: bool = False,
 ) -> None:
-    """Drop the user's ``role`` snippets that name every one of ``names`` (each as whole
-    words with ``whole_words``); no commit."""
+    """Drop the user's ``role`` snippets that name every name of one of ``any_of`` (each as
+    whole words with ``whole_words``); no commit."""
     await chunks_repo.delete_mentioning_all(
-        session, user_id, names, role=role, whole_words=whole_words
+        session, user_id, any_of, role=role, whole_words=whole_words
     )
 
 
