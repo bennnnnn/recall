@@ -98,6 +98,8 @@ def test_claim_is_true(value: object, expected: bool) -> None:
         ("google-sub", None, "apple", "google"),
         (None, "apple-sub", "apple", "apple"),
         ("google-sub", "apple-sub", "apple", "google"),
+        (None, None, "google", "email"),
+        (None, None, "apple", "email"),
     ],
 )
 def test_previous_sign_in(google_sub, apple_sub, attempted, expected) -> None:
@@ -117,7 +119,8 @@ def _patch_login(stack: ExitStack, provider: str, payload: dict[str, Any], exist
     for target, value in (
         (f"{service}.verify_{provider}_id_token", AsyncMock(return_value=payload)),
         (f"{service}.users_repo.get_by_{provider}_sub", AsyncMock(return_value=None)),
-        (f"{service}.users_repo.get_by_email", AsyncMock(return_value=existing)),
+        (f"{service}.users_repo.get_by_address", AsyncMock(return_value=existing)),
+        (f"{service}.passwords_repository.delete_unproven", AsyncMock(return_value=False)),
         (f"{service}.users_repo.create", repo.create),
         (f"{service}.users_repo.update", repo.update),
         (f"{service}.users_repo.refresh_for_update", AsyncMock()),

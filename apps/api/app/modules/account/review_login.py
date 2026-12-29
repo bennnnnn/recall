@@ -1,12 +1,11 @@
 """The store-review sign-in: one email and password, for App Review and Play review.
 
 A store reviewer needs an account of their own to try the app with (owner, 2026-12-06),
-and can receive neither our sign-in codes (``email_code.py``) nor a Google or Apple sign-in
-of ours. ``POST /auth/email`` accepts exactly one
-account, set by ``REVIEW_LOGIN_EMAIL`` and ``REVIEW_LOGIN_PASSWORD_HASH``
-(``core/settings/auth.py``); with either unset the route answers 404, as if it were not
-there. The account is an ordinary Free one, so a reviewer tries the purchase in the
-store's sandbox (docs/PRODUCTION.md, "Test purchases and App Review").
+and can receive neither our emailed codes (``email_code.py``) nor a Google or Apple sign-in
+of ours. ``POST /auth/email`` takes the one account set by ``REVIEW_LOGIN_EMAIL`` and
+``REVIEW_LOGIN_PASSWORD_HASH`` (``core/settings/auth.py``); with either unset the address is
+one like any other. The account is an ordinary Free one, so a reviewer tries the purchase in
+the store's sandbox (docs/PRODUCTION.md, "Test purchases and App Review").
 
 * **One answer for every miss.** A wrong email and a wrong password are both 401
   ``email_sign_in_failed`` and take the same time: the password is checked against the
@@ -14,7 +13,7 @@ store's sandbox (docs/PRODUCTION.md, "Test purchases and App Review").
 * **Limited before the check**, per IP and per email typed (``signin_limit.py``).
 * **The password is never kept or logged.** It arrives as a ``SecretStr`` and is read
   only here.
-* **Its own thread.** scrypt is ~50 ms of CPU and runs on the one-thread ``password`` pool
+* **Its own threads.** scrypt is ~50 ms of CPU and runs on the ``password`` pool
   (``core/blocking.py``), never the ``sign_in`` pool Google's verify uses; a try that finds
   it busy answers 503 ``sign_in_unavailable`` rather than queue.
 """
@@ -54,15 +53,15 @@ def _digest(email: str) -> bytes:
 
 
 def is_review_address(settings: Settings, email: str) -> bool:
-    """``email`` is the review account's, while the review sign-in is on: email-code sign-in
-    sends it no code, and the phone asks its password (``email_code.start``)."""
+    """``email`` is the review account's, while the review sign-in is on: it is checked against
+    the configured password, sent no code, and no one can sign up with it."""
     return enabled(settings) and hmac.compare_digest(
         _digest(email), _digest(settings.review_login_email)
     )
 
 
 class PasswordCheckBusyError(Exception):
-    """The password thread is checking another try: answered 503 ``sign_in_unavailable``."""
+    """The password threads are checking other tries: answered 503 ``sign_in_unavailable``."""
 
 
 def refused() -> AuthenticationError:

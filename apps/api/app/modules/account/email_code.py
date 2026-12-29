@@ -1,10 +1,10 @@
-"""Sign-in by a code sent to the account's email: the way back in on a phone without the
-account's Google or Apple sign-in (an Apple account on Android, a lost phone; owner,
-2026-12-22).
+"""A new password by a code sent to the account's email: for a password forgotten, and the
+way back in on a phone without the account's Google or Apple sign-in (an Apple account on
+Android, a lost phone; owner, 2026-12-22 and 2026-12-29).
 
-* **Only an existing account.** A code signs in to the account that holds the address and
-  makes none: an account per address would let one inbox (``a+1@``, ``a+2@``, …) make as
-  many Free accounts as it likes. An address with no account gets an email saying so, with
+* **Only an existing account.** A code sets the password of the account that holds the
+  address (``service.reset_password``) and makes none; sign-up does (``email_password.py``).
+  An address with no account gets an email saying so, with
   how to sign up and where Apple's Hide My Email address is found. Neither step tells
   whether an address has an account: the start answers the same either way, and the address
   with none keeps a code too, one never sent, so its tries answer wrong, then expired, as an
@@ -20,9 +20,7 @@ account's Google or Apple sign-in (an Apple account on Android, a lost phone; ow
   code never spends the new one.
 * **Sending** is limited per IP and per address before anything is read
   (``signin_limit.code_send_allowed``), and the code is checked under the sign-in limits.
-* **The store-review address** (``review_login.py``) gets no code: the start answers
-  ``password`` (``asks_password``, before any send is counted), and the phone asks the
-  review password (``POST /auth/email``).
+* **The store-review address** (``review_login.py``) gets no code.
 
 Redis down fails closed (``RedisUnavailableError``, answered 503 ``sign_in_unavailable``).
 """
@@ -32,7 +30,6 @@ from __future__ import annotations
 import logging
 import secrets
 import time
-from typing import Literal
 from uuid import UUID
 
 from redis import exceptions as redis_exc
@@ -52,8 +49,6 @@ logger = logging.getLogger(__name__)
 
 CODE_DIGITS = 6
 MAX_TRIES = 5
-
-StartNext = Literal["code", "password"]
 
 
 class CodeNotSentError(DomainError):
@@ -95,18 +90,13 @@ def _new_code() -> str:
     return f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}d}"
 
 
-def asks_password(settings: Settings, email: str) -> bool:
-    """The store-review address: asked its password, never sent a code."""
-    return review_login.is_review_address(settings, email)
-
-
 async def start(
     session: AsyncSession, redis: Redis, settings: Settings, email: str, locale: str | None
-) -> StartNext:
+) -> None:
     """Send a code to the account at ``email``, or the no-account email (keeping a code that
-    is never sent); the phone asks the code next. Raises ``CodeNotSentError`` or
+    is never sent). Raises ``CodeNotSentError`` or
     ``AddressRefusedError`` for a send that failed. The review address is the caller's to
-    answer first (``asks_password``)."""
+    answer first."""
     address = normal_address(email)
     user = await users_repo.get_by_address(session, address)
     # What the email needs, read before the read ends: no connection waits on the provider.
@@ -137,7 +127,6 @@ async def start(
         await email_code_store.finish(redis, settings, address, code, user_id, sent=False)
         raise
     await email_code_store.finish(redis, settings, address, code, user_id, sent=True)
-    return "code"
 
 
 async def _send(

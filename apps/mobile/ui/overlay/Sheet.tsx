@@ -48,15 +48,6 @@ type Props = {
   keyboardAvoiding?: boolean;
   /** Render the grabber handle at the top of a bottom sheet. */
   withHandle?: boolean;
-  /** Override the grabber color when using a different sheet surface. */
-  handleColor?: string;
-  /**
-   * Scrim tap, hardware back, and pan-down all honor this. Defaults to true.
-   * Pass false for a blocking sheet — onRequestClose is still wired.
-   */
-  backdropDismiss?: boolean;
-  /** Optional tint for sheets that soften the background instead of dimming it. */
-  backdropColor?: string;
   /** Extra bottom padding on top of the safe-area inset (e.g. 12 for action sheets). */
   minBottomPadding?: number;
   /**
@@ -92,9 +83,6 @@ export function Sheet({
   variant = "bottom",
   keyboardAvoiding = false,
   withHandle,
-  handleColor,
-  backdropDismiss = true,
-  backdropColor,
   minBottomPadding = 0,
   floating = false,
   bottomOffset = 0,
@@ -110,9 +98,8 @@ export function Sheet({
   const keyboardHeight = useKeyboardHeight(keyboardAvoiding && visible);
   const reduceMotion = useReduceMotion();
   const dialogRef = useRef<HostInstance>(null);
-  const dismissible = backdropDismiss;
   const { pan, panStyle } = useSheetPanDismiss(
-    dismissible && variant === "bottom",
+    variant === "bottom",
     reduceMotion,
     onClose,
   );
@@ -127,7 +114,7 @@ export function Sheet({
       : undefined;
 
   const requestClose = () => {
-    if (dismissible) onClose();
+    onClose();
   };
 
   useEffect(() => {
@@ -149,7 +136,7 @@ export function Sheet({
 
   const handle = showHandle ? (
     <View
-      style={[s.handle, handleColor ? { backgroundColor: handleColor } : undefined]}
+      style={s.handle}
       testID="app-sheet-handle"
     />
   ) : null;
@@ -160,7 +147,7 @@ export function Sheet({
       role="dialog" // not accessibilityRole: Android's has no "dialog" (lib/__tests__/accessibilityRoles)
       accessibilityViewIsModal
       // VoiceOver's two-finger scrub closes it, as the scrim and Android back do.
-      onAccessibilityEscape={dismissible ? requestClose : undefined}
+      onAccessibilityEscape={requestClose}
       testID="app-sheet-dialog"
       collapsable={false}
       style={[
@@ -189,7 +176,7 @@ export function Sheet({
         panelMaxHeight != null && { maxHeight: panelMaxHeight },
       ]}
     >
-      {dismissible && variant === "bottom" ? (
+      {variant === "bottom" ? (
         <GestureDetector gesture={pan}>
           <Animated.View style={s.handleHit}>
             {handle ?? <View style={s.handleHitFill} />}
@@ -213,14 +200,14 @@ export function Sheet({
       testID={keyboardAvoiding ? "app-sheet-keyboard-host" : undefined}
     >
       <Pressable
-        style={[s.backdrop, backdropColor ? { backgroundColor: backdropColor } : undefined]}
-        onPress={dismissible ? requestClose : undefined}
-        accessibilityLabel={dismissible ? t("common.close") : undefined}
-        accessibilityRole={dismissible ? "button" : undefined}
-        accessible={dismissible}
+        style={s.backdrop}
+        onPress={requestClose}
+        accessibilityLabel={t("common.close")}
+        accessibilityRole="button"
+        accessible
         testID="app-sheet-backdrop"
       />
-      {dismissible && variant === "bottom" ? (
+      {variant === "bottom" ? (
         <Animated.View style={panStyle}>{panel}</Animated.View>
       ) : (
         panel

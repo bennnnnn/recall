@@ -168,7 +168,13 @@ _ROUTES = [
     ("/auth/apple", {"id_token": "tok", "nonce": "n"}, "login_with_apple"),
     ("/auth/dev", {"email": "dev@recall.local", "name": "Dev"}, "login_dev"),
     # Review of #3199: nothing held the code route to passing these on.
-    ("/auth/email/code", {"email": "a@b.co", "code": "123456"}, "login_with_email_code"),
+    (
+        "/auth/email/code",
+        {"email": "a@b.co", "code": "123456", "password": "a new password"},
+        "reset_password",
+    ),
+    ("/auth/email/signup", {"email": "a@b.co", "password": "a password"}, "sign_up_with_email"),
+    ("/auth/email", {"email": "a@b.co", "password": "a password"}, "login_with_password"),
 ]
 
 

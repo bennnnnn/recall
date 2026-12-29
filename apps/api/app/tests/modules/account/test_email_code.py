@@ -32,9 +32,11 @@ from app.modules.account import (
     email_code_copy,
     email_code_pace,
     email_code_store,
+    passwords_repository,
     signin_limit,
 )
 from app.modules.account import service as auth_service
+from app.repositories import push_tokens as push_tokens_repo
 from app.repositories import users as users_repo
 from app.tests.fakes import fake_session, make_user
 
@@ -126,6 +128,8 @@ def signin(fake_redis) -> Iterator[EmailSignIn]:
         patch.object(users_repo, "get_by_address", by_address),
         patch.object(users_repo, "get_by_id", by_id),
         patch.object(users_repo, "create", created),
+        patch.object(passwords_repository, "save", AsyncMock()),
+        patch.object(push_tokens_repo, "delete_for_user", AsyncMock()),
         patch.object(email_gateway, "deliver_email", mail.deliver),
         patch.object(auth_service.UserOut, "model_validate", side_effect=_user_out),
         patch("app.core.rest_rate_limit.get_redis_client", return_value=fake_redis),
@@ -147,8 +151,12 @@ def _start(client: TestClient, email: str = _ADDRESS, **extra: Any) -> Any:
     return client.post("/auth/email/start", json={"email": email, **extra})
 
 
+_PASSWORD = "a new password"
+
+
 def _redeem(client: TestClient, code: str, email: str = _ADDRESS) -> Any:
-    return client.post("/auth/email/code", json={"email": email, "code": code})
+    body = {"email": email, "code": code, "password": _PASSWORD}
+    return client.post("/auth/email/code", json=body)
 
 
 # ── the code ───────────────────────────────────────────────────────────────────
@@ -156,7 +164,7 @@ def _redeem(client: TestClient, code: str, email: str = _ADDRESS) -> Any:
 
 def test_a_code_signs_in_to_the_account_that_holds_the_address(signin):
     client = signin.client()
-    assert _start(client).json() == {"next": "code", "sent": True}
+    assert _start(client).json() == {"sent": True}
     assert signin.mail.sent[-1]["to"] == "Maya@Example.com"
     response = _redeem(client, signin.mail.code())
     assert response.status_code == 200
@@ -335,7 +343,7 @@ def test_an_address_with_no_account_is_told_so_and_the_form_answers_the_same(sig
     client = signin.client()
     answer = _start(client, email="nobody@example.com", locale="es")
     assert answer.status_code == 200
-    assert answer.json() == {"next": "code", "sent": True}
+    assert answer.json() == {"sent": True}
     message = signin.mail.sent[-1]
     assert message["to"] == "nobody@example.com"
     assert message["subject"] == "Iniciar sesión en Raylem"
@@ -381,7 +389,7 @@ def test_the_code_email_is_in_the_accounts_language(signin):
 # ── the store-review address ───────────────────────────────────────────────────
 
 
-def test_the_review_address_asks_its_password_and_gets_no_email(fake_redis, signin):
+def test_the_review_address_gets_no_email(fake_redis, signin):
     from app.core.password_hash import hash_password
 
     settings = Settings(
@@ -393,10 +401,7 @@ def test_the_review_address_asks_its_password_and_gets_no_email(fake_redis, sign
     # Counted as no send: a reviewer back at the sheet within the minute is asked again
     # (review of #3199).
     for _ in range(3):
-        assert _start(client, email="reviewer@raylem.APP").json() == {
-            "next": "password",
-            "sent": False,
-        }
+        assert _start(client, email="reviewer@raylem.APP").json() == {"sent": False}
     assert signin.mail.sent == []
 
 
@@ -438,7 +443,7 @@ def test_a_second_start_within_the_minute_sends_nothing_and_asks_for_the_code(si
     client = signin.client()
     assert _start(client).status_code == 200
     code = signin.mail.code()
-    assert _start(client).json() == {"next": "code", "sent": False}
+    assert _start(client).json() == {"sent": False}
     assert len(signin.mail.sent) == 1
     assert _redeem(client, code).status_code == 200
 
@@ -468,7 +473,7 @@ async def test_a_code_whose_send_answer_was_lost_still_signs_in(signin, fake_red
     assert _redeem(client, signin.mail.code()).status_code == 200
     # Only the minute was given back: Send new code works at once, the hour stays counted.
     signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.SENT, False
-    assert _start(client).json() == {"next": "code", "sent": True}
+    assert _start(client).json() == {"sent": True}
     hour = [key async for key in fake_redis.scan_iter("rate:auth:signin:email:*:send:hour")]
     assert [int(await fake_redis.get(key)) for key in hour] == [2]
 
@@ -558,7 +563,7 @@ def test_a_start_that_failed_before_the_email_spends_no_send(signin, fake_redis)
 def test_a_code_emailed_before_the_store_failed_still_signs_in(signin, fake_redis):
     client = signin.client()
     with _failing(fake_redis, command="RENAME"):
-        assert _start(client).json() == {"next": "code", "sent": True}
+        assert _start(client).json() == {"sent": True}
     assert _redeem(client, signin.mail.code()).status_code == 200
 
 
@@ -598,13 +603,13 @@ async def test_starts_for_an_address_never_keep_its_owner_from_a_code(signin, fa
         assert _start(signin.client(f"198.51.100.{n}")).status_code == 200
     owner = signin.client("192.0.2.1")
     await _next_window(fake_redis, "minute")
-    assert _start(owner).json() == {"next": "code", "sent": False}
+    assert _start(owner).json() == {"sent": False}
     assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR
     # The code those starts sent works for the owner, and once it is gone (used here, or
     # expired) the next start sends one.
     assert _redeem(owner, signin.mail.code()).status_code == 200
     await _next_window(fake_redis, "minute")
-    assert _start(owner).json() == {"next": "code", "sent": True}
+    assert _start(owner).json() == {"sent": True}
     assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR + 1
     assert _redeem(owner, signin.mail.code()).status_code == 200
 
@@ -615,7 +620,7 @@ async def test_a_code_never_sent_is_not_the_one_to_use(signin, fake_redis):
     hour = signin_limit._address_budgets(_SETTINGS, _ADDRESS)[1][0]
     await fake_redis.set(hour, signin_limit.CODE_SENDS_PER_HOUR)
     await email_code_store.stage(fake_redis, _SETTINGS, _ADDRESS, "111111", None)
-    assert _start(signin.client()).json() == {"next": "code", "sent": True}
+    assert _start(signin.client()).json() == {"sent": True}
     assert _redeem(signin.client(), signin.mail.code()).status_code == 200
 
 
@@ -675,7 +680,7 @@ async def test_no_account_emails_stop_at_their_hourly_cap(signin, fake_redis):
 
     await fake_redis.set("rate:auth:email_code:no_account", signin_limit.NO_ACCOUNT_EMAILS_PER_HOUR)
     client = signin.client()
-    assert _start(client, email="nobody@example.com").json() == {"next": "code", "sent": True}
+    assert _start(client, email="nobody@example.com").json() == {"sent": True}
     assert signin.mail.sent == []
     assert (
         _redeem(client, "999999", email="nobody@example.com").json()["detail"]["code"]

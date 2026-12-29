@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
+import { accountExistsKey } from "@/features/auth/model/accountExistsKey";
 import { isSignInUnreachable, SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { formatAppleSignInError } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
@@ -59,12 +60,6 @@ function sayFailure(
   else show(message);
 }
 
-/** No Apple button off iOS (Android): the account is reached by Continue with email, on the same
- * screen. An iPhone keeps Continue with Apple, a build with no button included (Expo Go, `ios:sim`). */
-function appleAccountKey(): string {
-  return Platform.OS === "ios" ? "login.error_account_exists_apple" : "login.error_account_exists_apple_elsewhere";
-}
-
 export function useLoginActions() {
   const { signInWithApple, signInWithGoogle, signInWithDev } = useAuth();
   const { t } = useTranslation();
@@ -83,7 +78,7 @@ export function useLoginActions() {
   const signInErrorMessage = useCallback(
     (error: unknown, provider: Exclude<LoginProvider, "dev">) => {
       if (error instanceof AccountExistsError) {
-        return t(error.signInWith === "google" ? "login.error_account_exists_google" : appleAccountKey());
+        return t(accountExistsKey(error.signInWith));
       }
       if (error instanceof SignInRefusedError) return t(error.key);
       const key =

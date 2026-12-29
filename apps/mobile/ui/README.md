@@ -19,7 +19,8 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | Pick one of several from a row | `overlay/SelectMenu` (checked popover) | expanding options inline |
 | Pick one of two to four in place | `controls/SegmentedControl` | a row of hand-made chips |
 | Pick a number in a range (an amount, a rate, a term) | `controls/Slider` (label and value above the track; an optional marker for a reference value, tap to jump; screen-reader steps; math in `sliderValue.ts`) | a hand-built track and thumb |
-| A form, the attach sources, sharing | `overlay/Sheet` | a raw `Modal` |
+| A form the user fills in and saves | `overlay/FormSheet`: the fields, then Cancel, the title and Save in one row under them | a `Sheet` with its own title or buttons |
+| The attach sources, a list to pick from | `overlay/Sheet` | a raw `Modal` |
 | Something the user opened in the screen, not in a Modal (an `embedded` Sheet does it itself, the drawer, the math pad, the full-height editor) | `overlay/useAndroidBack(open, close)`: Android Back closes the last one opened before it leaves the screen; a screen that stays mounted under others wraps itself in `AndroidBackScreen` | a `BackHandler` listener of its own |
 | A sheet drawn in the screen (`Sheet embedded`, so a real Modal can open over it) | wrap the screen's content beside it in `overlay/SheetCover covered={open}`: a screen reader skips that content while the sheet is up (iOS also skips the sheet's siblings on its own; Android has no modal flag) | leaving the page behind it in reach |
 | A tab in a row of tabs, or an action row of your own | `controls/a11yRoles` (`tabRole()`, `menuItemRole()`): VoiceOver has no word for `tab` or `menuitem`, so iOS reads a button with "Selected" and TalkBack the real role | a bare `"tab"` or `"menuitem"` role |
@@ -38,7 +39,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | An icon-only action inside content | `controls/IconButton` (`well` fills a round button set in a row of controls, as the composer's Cancel) | a `Pressable` around `Icon` |
 | One choice among several in a scrolling row (Library's filters, the math keyboard's tabs), a chip that opens a choice (a new to-do's category), one that turns a thing on and off (a picker's No time), or one of several picked together (a dislike's reasons) | `controls/Chip` (`radio`, `tab`, `button`, `switch` or `checkbox`, optional `icon`, `compact`: tighter sides in a crowded row, `wrap`: a label that runs onto a second line, in a rounded box rather than a pill, `onPage`: the page's colour, for tabs over white keys) | per-feature chip styles |
 | Any list row | `list/ListRow` in a `list/ListGroup` (grouped) or on its own (plain; `ListSeparator appearance="plain"` draws the line between plain rows) | per-feature row styles |
-| Typing text | `controls/TextField` (label, helper, red error, multiline; `maxLines`: a multiline box that stops growing at that many lines, at the reader's text size, and scrolls inside; `startsShort`: one that starts a line tall, not four) | a styled `TextInput` |
+| Typing text | `controls/TextField` (label, helper, red error, multiline; `maxLines`: a multiline box that stops growing at that many lines, at the reader's text size, and scrolls inside; `startsShort`: one that starts a line tall, not four; `secureTextEntry`: a password, with an eye that shows it) | a styled `TextInput` |
 | Searching a list | `controls/SearchField` | |
 | Icons and logos | `icons/Icon` (Lucide line icons; `IconSize` ladder) and `icons/brand` `BrandMark` | `@expo/vector-icons`, PNG icons |
 | Loading, empty, error | `feedback/StateView`, `feedback/SkeletonLoader` (`SkeletonList` for rows, `SkeletonGrid` for tiles) | |
@@ -52,7 +53,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
   padding that clears it), `a11yRoles.ts` (the tab and menu-row roles per platform).
 - `list/`: ListRow, ListGroup, ListSeparator.
 - `overlay/`: Overlay (the one floating layer), Menu, SelectMenu, Dialog + DialogHost +
-  `dialogs.ts`, Sheet (+ SheetCover), SheetFormHeader, FullScreenModal, lazyOverlay, useAndroidBack, useCloseAfterDiscard.
+  `dialogs.ts`, Sheet (+ SheetCover), FormSheet (+ SheetFormBar), FullScreenModal, lazyOverlay, useAndroidBack, useCloseAfterDiscard.
 - `pickers/`: ClockDial, TimePickerDialog, DatePickerDialog, NumberWheelDialog, NoValueChoice. The
   geometry and calendar rules live in `lib/datetime/clockDial.ts` and `calendarGrid.ts`.
 - `share/`: useCopyText.

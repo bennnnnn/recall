@@ -3,7 +3,7 @@
 The login screen showed the server's English as it came ("Invalid Google ID token",
 "Google sign-in is unavailable right now", "Apple email address is not verified") in
 every language. Each refusal of ``/auth/google``, ``/auth/apple``, ``/auth/dev``,
-``/auth/email`` and the email-code routes (``/auth/email/start``, ``/auth/email/code``) now
+``/auth/email`` and its routes (``/signup``, ``/start``, ``/code``) now
 names a code (``docs/fixtures/error_codes.json``), and the phone shows
 its own line for it:
 
@@ -12,16 +12,17 @@ its own line for it:
   provider has not verified the address. ``google_email_missing``,
   ``apple_email_missing``: a new account, and the provider shared no address.
   ``apple_not_configured``: this server has no Apple client id. ``email_sign_in_failed``:
-  the store-review login's email or password is wrong, one answer for both
-  (``review_login.py``). ``email_code_wrong``, ``email_code_expired``: an emailed code that
-  is not the one sent, or none to check (``email_code.py``).
+  the email or password is wrong, one answer for both (``email_password.py``).
+  ``email_code_wrong``, ``email_code_expired``: an emailed code that is not
+  the one sent, or none to check (``email_code.py``).
 * **403** ``dev_auth_disabled``: dev login is off.
 * **409** ``account_exists`` (``email_authority.py``).
 * **429** ``sign_in_rate_limited``: this identity or address signed in too often
   (``signin_limit.py``), or an email-code start came within the address's minute with no
   code live. ``email_code_limited``: an email-code start past its IP's hour or its
   address's wrong codes for the day, a wait of up to a day the phone words as "later".
-  Each sends the window's own ``Retry-After``.
+  ``sign_in_try_later``: an address's wrong passwords for the day, or an IP's sign-ups for
+  the hour. Each sends the window's own ``Retry-After``.
 * **422** ``email_code_undeliverable``: the email provider refused the address for good.
 * **503** ``email_code_unsent``: the code's email could not be sent.
   ``google_unavailable``, ``apple_unavailable``: the provider's keys could not be
@@ -31,9 +32,8 @@ its own line for it:
   still fail closed, so nothing signs in unlimited; it was answered as a 429 "too many
   attempts", or with an uncoded English 503.
 
-A body that fails validation keeps FastAPI's 422, and a dev login from another host, or an
-email login while the review account is unset, its bare 404: the phone words each as a
-failed sign-in.
+A body that fails validation keeps FastAPI's 422, and a dev login from another host its
+bare 404: the phone words each as a failed sign-in.
 """
 
 from __future__ import annotations
@@ -81,6 +81,16 @@ def code_limited(wait: int) -> SignInRefusedError:
     )
 
 
+def try_later(wait: int) -> SignInRefusedError:
+    """A password sign-in or a sign-up past a window of an hour or a day."""
+    return SignInRefusedError(
+        "Too many tries. Try again later.",
+        status_code=429,
+        code="sign_in_try_later",
+        headers={"Retry-After": str(wait)},
+    )
+
+
 def unavailable() -> SignInRefusedError:
     return SignInRefusedError(
         "Sign-in is unavailable right now. Try again in a moment.",
@@ -101,6 +111,8 @@ def refusals() -> Iterator[None]:
         yield
     except signin_limit.SignInLimitedError as exc:
         raise rate_limited() from exc
+    except signin_limit.SignInHeldError as exc:
+        raise try_later(exc.wait) from exc
     except review_login.PasswordCheckBusyError as exc:
         raise unavailable() from exc
     except (auth_service.GoogleAuthUnavailableError, auth_service.AppleAuthUnavailableError) as exc:

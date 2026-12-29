@@ -42,7 +42,9 @@ async def test_login_with_google_creates_user():
         patch(
             "app.modules.account.service.users_repo.get_by_google_sub", AsyncMock(return_value=None)
         ),
-        patch("app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=None)),
+        patch(
+            "app.modules.account.service.users_repo.get_by_address", AsyncMock(return_value=None)
+        ),
         patch("app.modules.account.service.users_repo.create", AsyncMock(return_value=MagicMock())),
         patch(
             "app.modules.account.service.tokens_service.issue_token_pair",
@@ -163,11 +165,15 @@ async def test_login_with_google_links_existing_account_by_email():
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.modules.account.service.users_repo.get_by_email",
+            "app.modules.account.service.users_repo.get_by_address",
             AsyncMock(return_value=existing),
         ),
         patch("app.modules.account.service.users_repo.create", create_mock),
         patch("app.modules.account.service.users_repo.update", update_mock),
+        patch(
+            "app.modules.account.service.passwords_repository.delete_unproven",
+            AsyncMock(return_value=False),
+        ),
         patch(
             "app.modules.account.service.tokens_service.issue_token_pair",
             AsyncMock(return_value=("linked-tok", "refresh")),
@@ -219,7 +225,9 @@ async def test_login_with_apple_creates_user():
         patch(
             "app.modules.account.service.users_repo.get_by_apple_sub", AsyncMock(return_value=None)
         ),
-        patch("app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=None)),
+        patch(
+            "app.modules.account.service.users_repo.get_by_address", AsyncMock(return_value=None)
+        ),
         patch("app.modules.account.service.users_repo.create", AsyncMock(return_value=MagicMock())),
         patch(
             "app.modules.account.service.tokens_service.issue_token_pair",
@@ -315,10 +323,15 @@ async def test_login_with_apple_links_existing_account_by_email():
             "app.modules.account.service.users_repo.get_by_apple_sub", AsyncMock(return_value=None)
         ),
         patch(
-            "app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=existing)
+            "app.modules.account.service.users_repo.get_by_address",
+            AsyncMock(return_value=existing),
         ),
         patch("app.modules.account.service.users_repo.create", create_mock),
         patch("app.modules.account.service.users_repo.update", update_mock),
+        patch(
+            "app.modules.account.service.passwords_repository.delete_unproven",
+            AsyncMock(return_value=False),
+        ),
         patch(
             "app.modules.account.service.tokens_service.issue_token_pair",
             AsyncMock(return_value=("linked-apple", "refresh")),
@@ -354,7 +367,9 @@ async def test_login_with_apple_requires_email_on_first_sign_in():
         patch(
             "app.modules.account.service.users_repo.get_by_apple_sub", AsyncMock(return_value=None)
         ),
-        patch("app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=None)),
+        patch(
+            "app.modules.account.service.users_repo.get_by_address", AsyncMock(return_value=None)
+        ),
     ):
         with pytest.raises(AuthenticationError, match="did not share an email"):
             await auth_service.login_with_apple(AsyncMock(), settings_obj, "id-token", redis_mock())
@@ -428,7 +443,9 @@ async def test_login_with_apple_accepts_string_true_email_verified():
         patch(
             "app.modules.account.service.users_repo.get_by_apple_sub", AsyncMock(return_value=None)
         ),
-        patch("app.modules.account.service.users_repo.get_by_email", AsyncMock(return_value=None)),
+        patch(
+            "app.modules.account.service.users_repo.get_by_address", AsyncMock(return_value=None)
+        ),
         patch(
             "app.modules.account.service.users_repo.create",
             AsyncMock(return_value=MagicMock(id=uid)),
