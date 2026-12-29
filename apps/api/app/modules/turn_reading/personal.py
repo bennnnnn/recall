@@ -389,6 +389,9 @@ _PERSONAL_DISCLOSURE_PREFIXES = (
 
 
 _PERSONAL_REQUEST_MARKERS = (
+    " do you think ",
+    " do u think ",
+    " any advice ",
     " can you ",
     " could you ",
     " would you ",
@@ -443,10 +446,20 @@ _COLLECTIVE_DISCLOSURE = re.compile(
 )
 
 
+# An ask after a pause, typed with no question mark: "I'm thinking about quitting my job,
+# thoughts.", "…, is that a bad idea". "I'm having suicidal thoughts" tells.
+_ASKS_AFTER_A_PAUSE = re.compile(
+    r"[,;:.!\u2026\u2013\u2014-]\s*(?:(?:and |but )?(?:is|are|am|was|do|does|did|can|could|"
+    r"should|would|will) (?:it|that|this|i|we|he|she|they|you|u|there)\b|(?:thoughts|any \w+)\W*$)"
+)
+
+
 def is_personal_disclosure_turn(text: str) -> bool:
     """True for a first-person fact/goal asking nothing; a topic they're stuck on asks."""
     cleaned = straighten_apostrophes(collapse_ws(text)).casefold()
     if not cleaned or "?" in cleaned or stuck_on_a_topic(cleaned):
+        return False
+    if _ASKS_AFTER_A_PAUSE.search(cleaned):
         return False
     if not cleaned.startswith(_PERSONAL_DISCLOSURE_PREFIXES) and not _COLLECTIVE_DISCLOSURE.match(
         cleaned

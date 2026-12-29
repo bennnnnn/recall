@@ -28,7 +28,7 @@ def test_a_message_about_their_own_life_is_answered_as_a_conversation() -> None:
     # "I love the mom" got three numbered steps and a bold verdict (2026-11-19). Said after
     # "its key part still bold", the own-life sentence lost (20 of 80 replies bolded a
     # verdict): it opens the note, before the scanned layout is asked for.
-    assert READER_NOTE.startswith("A message about their own life")
+    assert READER_NOTE.startswith("News or a feeling from their own life")
     assert READER_NOTE.index("no list, heading or bold") < READER_NOTE.index(SCAN_LAYOUT)
 
 

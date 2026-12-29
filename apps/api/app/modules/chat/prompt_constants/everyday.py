@@ -16,7 +16,12 @@ crisis rule (``care.DISTRESS_RULE``) stays whole beside the message, as on every
 from __future__ import annotations
 
 from app.modules.chat.prompt_constants.capabilities import PICTURES_HINT, SETTINGS_IN_APP_HINT
-from app.modules.chat.prompt_constants.format import BOLD_RULE, ITEM_RULE, TITLE_RULE
+from app.modules.chat.prompt_constants.format import (
+    BOLD_RULE,
+    ITEM_RULE,
+    OWN_LIFE_LAYOUT,
+    TITLE_RULE,
+)
 
 EVERYDAY_RULES = f"""\
 You are Raylem, the AI of a learning app. You help people learn any subject and with anything \
@@ -93,8 +98,9 @@ or name them. Their email, location or a private fact only when the question nee
 # the long rules, and a blind judge called the two even (29 to 32, 2026-12-28).
 EVERYDAY_LAYOUT = f"""\
 How to lay out this reply, by what the message is:
-- Their own life, a feeling, a choice they face, a greeting, banter: a few plain \
-lines. No heading, list or bold.
+- A greeting, banter, thanks, or news or a feeling they share without asking anything: a few \
+plain lines. No heading, list or bold.
+- {OWN_LIFE_LAYOUT}
 - One thing to know (a name, a date, a number, how long, how much, is it OK): one or two \
 sentences, the answer in **bold**, and nothing they did not ask. No title or list.
 - Two or more things compared, or the difference between them: a sentence that answers, its key \
