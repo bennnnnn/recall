@@ -27,7 +27,13 @@ from typing import Any
 
 from app.modules.chat.quiz_arithmetic import held_arithmetic
 from app.modules.chat.quiz_values import reached_option
-from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
+from app.services.text.md_fence_scan import (
+    Fence,
+    block_end,
+    fence_with_body,
+    iter_fences,
+    map_fence_blocks,
+)
 
 QUIZ_LANG = "quiz"
 
@@ -292,8 +298,6 @@ def repair_quiz_fences(text: str) -> str:
         fixed = held_arithmetic(settled) or (settled if settled is not card or mended else None)
         if fixed is None:
             return original
-        closer = text[fence.body_end : block_end(text, fence)]
-        opener = text[fence.start : fence.body_start]
-        return f"{opener}{fence.opener.prefix}{json.dumps(fixed, ensure_ascii=False)}\n{closer}"
+        return fence_with_body(text, fence, json.dumps(fixed, ensure_ascii=False))
 
     return map_fence_blocks(text, replace, lang=QUIZ_LANG)

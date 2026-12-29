@@ -36,7 +36,7 @@ from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awa
 from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
-from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, fence_with_body, map_fence_blocks
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -233,10 +233,6 @@ def _replaced(text: str, bodies: dict[str, str]) -> str:
     def replace(fence: Fence, _body: str) -> str:
         original = text[fence.start : block_end(text, fence)]
         body = pending.pop(_text_of(text, fence) or "", None)
-        if body is None:
-            return original
-        opener = text[fence.start : fence.body_start]
-        closer = text[fence.body_end : block_end(text, fence)]
-        return f"{opener}{fence.opener.prefix}{body}\n{closer}"
+        return original if body is None else fence_with_body(text, fence, body)
 
     return map_fence_blocks(text, replace, lang=QUIZ_LANG)

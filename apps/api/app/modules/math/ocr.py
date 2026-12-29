@@ -22,6 +22,7 @@ from app.modules.math.solve.extract_eq import (
     try_extract_equations_from_text,
     try_extract_inequality_from_text,
 )
+from app.services.text.text_match import word_index
 
 logger = logging.getLogger(__name__)
 
@@ -115,25 +116,13 @@ def _count_long_letter_runs(text: str) -> int:
     return count
 
 
-def _contains_cue(folded: str, cue: str) -> bool:
-    idx = folded.find(cue)
-    while idx >= 0:
-        before_ok = idx == 0 or not folded[idx - 1].isalpha()
-        after = idx + len(cue)
-        after_ok = after >= len(folded) or not folded[after].isalpha()
-        if before_ok and after_ok:
-            return True
-        idx = folded.find(cue, idx + 1)
-    return False
-
-
 def transcription_needs_vision(text: str) -> bool:
     """True when OCR looks like prose, a diagram prompt, or calculus/geometry."""
     folded = text.casefold()
     if _count_long_letter_runs(text) >= 6:
         return True
     for cue in _VISION_CUES:
-        if _contains_cue(folded, cue):
+        if word_index(folded, cue) != -1:
             return True
     return False
 

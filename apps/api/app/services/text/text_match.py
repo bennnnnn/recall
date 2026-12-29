@@ -1,6 +1,6 @@
 """Pure text-scanning primitives with no subject semantics.
 
-Neither of these knows what a "kind" is or what a solver does — they answer
+None of these knows what a "kind" is or what a solver does — they answer
 "is this phrase glued inside a longer word" and "does this look like an
 equals-sign equation," nothing more. Math's extractor layer and physics's
 extractor layer both lean on them heavily, so they live here rather than in
@@ -27,6 +27,20 @@ def word_index(lower: str, phrase: str) -> int:
         if before_ok and after_ok:
             return idx
         start = idx + 1
+
+
+def whole_word_index(lower: str, phrase: str, start: int = 0) -> int:
+    """First index from ``start`` of ``phrase`` beside no letter and no digit: unlike
+    ``word_index``, "2x" does not hold "x"."""
+    size = len(phrase)
+    while True:
+        index = lower.find(phrase, start)
+        if index == -1:
+            return -1
+        after = index + size
+        if not (index and lower[index - 1].isalnum()) and not lower[after : after + 1].isalnum():
+            return index
+        start = index + 1
 
 
 def has_any_word(lower: str, words: tuple[str, ...]) -> bool:

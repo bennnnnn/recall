@@ -41,7 +41,7 @@ from app.modules.chat.whole_question import answers_with
 from app.services.solving import SEVERAL_HOLD
 from app.services.subjects.dispatch import build_subject_augmentation
 from app.services.subjects.registry import fence_owner
-from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, fence_with_body, map_fence_blocks
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -309,10 +309,6 @@ def _first_card_swapped(text: str, card: dict[str, Any]) -> str:
         if swapped:
             return original
         swapped = True
-        opener = text[fence.start : fence.body_start]
-        closer = text[fence.body_end : block_end(text, fence)]
-        # A card in a quote or a list keeps its line's "> " or indent.
-        body = json.dumps(card, ensure_ascii=False)
-        return f"{opener}{fence.opener.prefix}{body}\n{closer}"
+        return fence_with_body(text, fence, json.dumps(card, ensure_ascii=False))
 
     return map_fence_blocks(text, swap, lang=QUIZ_LANG)

@@ -21,6 +21,7 @@ from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import is_writing_deliverable_request
 from app.services.solving import SubjectName
 from app.services.stem.problem_followup import adjacent_problem, message_role_content
+from app.services.text.text_match import whole_word_index
 from app.services.text.text_normalize import collapse_ws
 
 _MAX_CHARS = 80
@@ -366,19 +367,4 @@ def _has_digit(text: str) -> bool:
 
 
 def _has_phrase(text: str, phrases: tuple[str, ...]) -> bool:
-    return any(_contains_phrase(text, phrase) for phrase in phrases)
-
-
-def _contains_phrase(haystack: str, phrase: str) -> bool:
-    lower = haystack.lower()
-    start = 0
-    size = len(phrase)
-    while True:
-        index = lower.find(phrase, start)
-        if index < 0:
-            return False
-        before = lower[index - 1] if index else " "
-        after = lower[index + size] if index + size < len(lower) else " "
-        if not before.isalnum() and not after.isalnum():
-            return True
-        start = index + 1
+    return any(whole_word_index(text.lower(), phrase) != -1 for phrase in phrases)
