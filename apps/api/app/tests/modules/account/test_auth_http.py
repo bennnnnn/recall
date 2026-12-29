@@ -65,8 +65,9 @@ def test_me_patch_refuses_an_emoji_level_that_does_not_exist():
 @pytest.mark.parametrize(
     "column, value, stored",
     [
+        # Casual, no longer professional (owner, 2026-12-29, migration 0158).
+        ("response_tone", "casual", "casual"),
         # The owner's defaults for a new account (2026-11-11, migration 0130).
-        ("response_tone", "professional", "professional"),
         ("emoji_use", "more", "more"),
         # Sensitive memory off for every account (owner, 2026-11-30, migration 0142).
         ("memory_include_sensitive", False, "false"),

@@ -50,7 +50,7 @@ class UserOut(BaseModel):
     name: str | None
     avatar_url: str | None
     plan: str = "free"
-    response_tone: str = "professional"
+    response_tone: str = "casual"
     emoji_use: str = "more"
     memory_enabled: bool
     follow_up_suggestions_enabled: bool = True
