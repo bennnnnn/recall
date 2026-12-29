@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Keyboard, Pressable, ScrollView, StyleSheet, Text, View,
   type ScrollViewInstance, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,7 @@ import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Chip } from "@/ui/controls/Chip";
 import { IconButton } from "@/ui/controls/IconButton";
+import { TextField } from "@/ui/controls/TextField";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import { Sheet } from "@/ui/overlay/Sheet";
@@ -111,7 +112,7 @@ export function TodoQuickAdd({ visible, saving, todos, onClose, onSave }: Props)
         withHandle={false}
         contentContainerStyle={s.sheet}
       >
-        <QuickAddWords styles={s} value={text} onChangeText={setText} onSubmit={save} editable={!saving} />
+        <QuickAddWords value={text} onChangeText={setText} onSubmit={save} editable={!saving} />
         {subtasks.length ? (
           <SubtaskWindow style={s.subtasks} lastKey={subtasks.at(-1)?.key}>
             <TodoSubtaskList items={subtasks} onChange={setSubtasks} focusKey={focusKey} />
@@ -218,35 +219,31 @@ function SubtaskWindow({ style, lastKey, children }: {
 }
 
 /** The to-do's words; the keyboard's Return saves it. */
-function QuickAddWords({ styles: s, value, onChangeText, onSubmit, editable }: {
-  styles: ReturnType<typeof makeStyles>;
+function QuickAddWords({ value, onChangeText, onSubmit, editable }: {
   value: string;
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   editable: boolean;
 }) {
   const { t } = useTranslation();
-  const C = useTheme();
   return (
-    <View style={s.field}>
-      <TextInput
-        style={s.input}
-        placeholder={t("todos.todo_placeholder")}
-        placeholderTextColor={C.placeholder}
-        value={value}
-        onChangeText={onChangeText}
-        autoFocus
-        multiline
-        submitBehavior="submit"
-        returnKeyType="done"
-        onSubmitEditing={onSubmit}
-        maxLength={500}
-        editable={editable}
-        accessibilityLabel={t("todos.todo_label")}
-        underlineColorAndroid="transparent"
-        testID="todo-quick-add-input"
-      />
-    </View>
+    <TextField
+      placeholder={t("todos.todo_placeholder")}
+      value={value}
+      onChangeText={onChangeText}
+      autoFocus
+      multiline
+      startsShort
+      maxLines={6}
+      submitBehavior="submit"
+      returnKeyType="done"
+      onSubmitEditing={onSubmit}
+      maxLength={500}
+      editable={editable}
+      accessibilityLabel={t("todos.todo_label")}
+      underlineColorAndroid="transparent"
+      testID="todo-quick-add-input"
+    />
   );
 }
 
@@ -336,13 +333,6 @@ function makeStyles(C: Theme) {
       paddingTop: 0,
       gap: Space.sm,
     },
-    field: {
-      backgroundColor: C.bg,
-      borderRadius: Radius.lg,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm,
-    },
-    input: { ...Type.body, color: C.text, minHeight: Space.minTouch, maxHeight: 160, textAlignVertical: "top" },
     subtasks: { paddingHorizontal: Space.sm, flexGrow: 0, maxHeight: SUBTASK_WINDOW },
     // One row, no scrolling, set a little apart from the words above it: category, date,
     // sub-task and save spread evenly across it.

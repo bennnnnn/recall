@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
@@ -17,10 +17,10 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
+import { TextField } from "@/ui/controls/TextField";
 import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { StateView } from "@/ui/feedback/StateView";
 import { Icon } from "@/ui/icons/Icon";
@@ -223,11 +223,12 @@ function FactFields({ document, edit, s }: { document: MemoryDocument; edit: Pag
     <View style={s.facts}>
       {document.facts.filter((fact) => !draft.removed.has(fact.id)).map((fact) => (
         <View key={fact.id} style={s.fieldRow}>
-          <TextInput
+          <TextField
             style={s.field}
             value={draft.texts[fact.id] ?? ""}
             onChangeText={(text) => edit.change(fact.id, text)}
             multiline
+            startsShort
             maxLength={MEMORY_TEXT_MAX_LENGTH}
             editable={!edit.saving}
             accessibilityLabel={t("memory.edit_fact")}
@@ -273,17 +274,7 @@ function makeStyles(theme: Theme) {
     bullet: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },
     factText: { ...Type.body, flex: 1, color: theme.text },
     fieldRow: { flexDirection: "row", alignItems: "center", gap: Space.sm },
-    field: {
-      ...Type.body,
-      flex: 1,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      borderRadius: Radius.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-      paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs,
-    },
+    field: { flex: 1 },
     removeButton: { padding: Space.xxs },
   });
 }

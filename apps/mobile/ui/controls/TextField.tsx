@@ -34,12 +34,15 @@ type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
    * view.
    */
   maxLines?: number;
+  /** Multiline only: starts one line tall, not four. */
+  startsShort?: boolean;
   ref?: Ref<TextInputInstance>;
 };
 
 /**
  * The app's text box: one height, one corner, one border that turns indigo
- * while typing and red on an error. Multiline fields grow from four lines.
+ * while typing and red on an error. Multiline fields grow from four lines,
+ * or from one (`startsShort`).
  */
 export function TextField({
   label,
@@ -48,6 +51,7 @@ export function TextField({
   style,
   multiline,
   maxLines,
+  startsShort,
   onFocus,
   onBlur,
   accessibilityLabel,
@@ -80,7 +84,7 @@ export function TextField({
         }}
         style={[
           s.box,
-          multiline && s.multiline,
+          multiline && !startsShort && s.multiline,
           multiline && maxLines ? { maxHeight: boxHeight(maxLines, fontScale) } : null,
           focused && s.focused,
           error ? s.errorBox : null,
