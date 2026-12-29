@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -16,10 +16,13 @@ import { useTranslation } from "react-i18next";
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 import { EmailSignInLink } from "@/features/auth/components/EmailSignInPage";
 import { Button } from "@/ui/controls/Button";
+import { HeaderButton } from "@/ui/controls/HeaderButton";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 import { BrandMark } from "@/ui/icons/brand";
 import { Icon } from "@/ui/icons/Icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { type LoginProvider, useLoginActions } from "@/features/auth/hooks/useLoginActions";
+import type { AccountChoice } from "@/features/auth/hooks/useEmailSignIn";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { ConnectionLine } from "@/components/ConnectionLine";
 import { shouldShowAppleSignInButton } from "@/lib/auth/apple";
@@ -54,6 +57,10 @@ function SignIn() {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  // Asked first, before Apple, Google or email (owner, 2026-12-29).
+  const [choice, setChoice] = useState<AccountChoice | null>(null);
+  const undo = () => setChoice(null);
+  useAndroidBack(choice !== null, undo);
 
   if (loading) {
     return (
@@ -76,16 +83,24 @@ function SignIn() {
       <AuthScrollLayout
         justify="space-between"
         // While the connection is down, said quietly over the ways in: a failed sign-in pops nothing up.
-        footer={<><ConnectionLine /><SignInActions s={s} theme={theme} /></>}
+        footer={<>
+          <ConnectionLine />
+          {choice ? <SignInActions choice={choice} s={s} theme={theme} /> : <AccountQuestion onChoose={setChoice} s={s} />}
+        </>}
       >
+        {choice ? (
+          <HeaderButton icon="arrow-left" variant="plain" onPress={undo} accessibilityLabel={t("common.back")} style={BACK} />
+        ) : null}
         <View style={s.hero}>
           <View style={s.logoGlow}>
             <Image source={APP_ICON} style={s.logo} accessibilityLabel={t("app.name")} />
           </View>
-          <Text style={s.title} accessibilityRole="header">{t("app.name")}</Text>
-          <Text style={s.subtitle} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">
-            {t("onboarding.headline")}
-          </Text>
+          <Text style={s.title} accessibilityRole="header">{t(choice ? TITLE_KEYS[choice] : "app.name")}</Text>
+          {choice ? null : (
+            <Text style={s.subtitle} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">
+              {t("onboarding.headline")}
+            </Text>
+          )}
         </View>
 
       </AuthScrollLayout>
@@ -94,6 +109,20 @@ function SignIn() {
 }
 
 type Styles = ReturnType<typeof makeStyles>;
+
+const BACK: ViewStyle = { alignSelf: "flex-start", marginLeft: -Space.sm };
+const TITLE_KEYS: Record<AccountChoice, string> = { signup: "login.sign_up", signin: "login.email_submit" };
+
+/** The first question: a new account, or one the user has. */
+function AccountQuestion({ onChoose, s }: { onChoose: (choice: AccountChoice) => void; s: Styles }) {
+  const { t } = useTranslation();
+  return (
+    <View style={s.actions}>
+      <Button title={t("login.sign_up")} size="lg" onPress={() => onChoose("signup")} />
+      <Button title={t("login.have_account")} variant="outline" size="lg" onPress={() => onChoose("signin")} />
+    </View>
+  );
+}
 
 type ProviderButtonProps = {
   provider: LoginProvider;
@@ -128,7 +157,7 @@ function ProviderButton({ provider, busyProvider, label, onPress, base, spinnerC
 }
 
 /** The ways in, and the line a tap agrees to: pinned under the hero by `AuthScrollLayout`. */
-function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
+function SignInActions({ choice, s, theme }: { choice: AccountChoice; s: Styles; theme: Theme }) {
   const { t } = useTranslation();
   const { busyProvider, busy, handleApple, handleGoogle, handleDev } = useLoginActions();
   const showDevLogin = config.devAuthEnabled && __DEV__;
@@ -220,7 +249,7 @@ function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
           ) : null}
         </>
       )}
-      <EmailSignInLink disabled={busy} />
+      <EmailSignInLink choice={choice} disabled={busy} />
 
       {/* A tap agrees to what this line says: outside AI services answer, and the Terms and
           Privacy Policy (features/auth/api.ts sends it with the sign-in). */}

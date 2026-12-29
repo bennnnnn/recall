@@ -74,7 +74,7 @@ _NO_ACCOUNT: dict[str, _NoAccountCopy] = {
         "lines": (
             "Someone asked for a new Raylem password with this email, but no Raylem account "
             "uses it.",
-            "To make an account, open Raylem and tap Continue with email, Google or Apple.",
+            "To make an account, open Raylem and tap Sign up.",
             "If you signed up with Apple and chose Hide My Email, your account uses an address "
             "Apple made for you. You'll find it at account.apple.com, under Sign in with Apple.",
             "If you didn't ask for this, ignore this email.",
