@@ -31,6 +31,12 @@ def new_turn_id() -> str:
     return uuid4().hex[:12]
 
 
+def bind_log_user(user_id: object) -> None:
+    """Name the signed-in user on the rest of this request's lines, its access line included.
+    Never reset: a request runs in a context of its own, which ends with it."""
+    _log_ids.set((*_log_ids.get(), ("user_id", str(user_id))))
+
+
 @contextmanager
 def bound_log_ids(**ids: object) -> Iterator[None]:
     """Add ``ids`` (None values skipped) to every log line inside the block.

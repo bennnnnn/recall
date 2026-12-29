@@ -20,6 +20,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.core.log_text import log_safe
 from app.exceptions import RATE_LIMITED_CODE
 from app.modules.chat.transport.stream_events import RATE_LIMITED_MESSAGE
 
@@ -122,6 +123,15 @@ async def safe_send_json(websocket: WebSocket, payload: dict[str, Any]) -> bool:
         return True
     except (WebSocketDisconnect, RuntimeError):
         return False
+
+
+async def refuse_socket(
+    websocket: WebSocket, refusal: SocketRefusal, chat_id: UUID, *, close_code: int = 1000
+) -> None:
+    """Say why, close, and log it: a phone that could not connect left no line at all."""
+    logger.warning("Chat socket refused reason=%s chat_id=%s", refusal, log_safe(chat_id))
+    await safe_send_json(websocket, socket_error_payload(refusal))
+    await close_quietly(websocket, close_code)
 
 
 async def close_flooding_socket(websocket: WebSocket) -> None:

@@ -51,6 +51,7 @@ from app.modules.chat.transport.ws_limits import (
     close_flooding_socket,
     close_quietly,
     receive_frame,
+    refuse_socket,
     safe_send_json,
     socket_error_payload,
     user_socket_slot,
@@ -304,13 +305,11 @@ async def _authenticate(
             timeout=settings.ws_auth_timeout_seconds,
         )
         if not isinstance(auth_message, dict):
-            await websocket.send_json(socket_error_payload("unauthorized"))
-            await websocket.close()
+            await refuse_socket(websocket, "unauthorized", chat_id)
             return None
         token = auth_message.get("token")
         if not isinstance(token, str) or not token.strip():
-            await websocket.send_json(socket_error_payload("missing_token"))
-            await websocket.close()
+            await refuse_socket(websocket, "missing_token", chat_id)
             return None
 
         user_id = await access_tokens.verify_access_token(redis, token, settings)
@@ -321,15 +320,13 @@ async def _authenticate(
         logger.info("WebSocket disconnected before authentication chat_id=%s", log_safe(chat_id))
         return None
     except TimeoutError:
-        await safe_send_json(websocket, socket_error_payload("auth_timeout"))
-        await websocket.close()
+        await refuse_socket(websocket, "auth_timeout", chat_id)
         return None
     except RedisUnavailableError as exc:
         await _close_while_down(websocket, exc)
         return None
     except (AuthenticationError, json.JSONDecodeError, KeyError, TypeError, AttributeError):
-        await safe_send_json(websocket, socket_error_payload("unauthorized"))
-        await websocket.close()
+        await refuse_socket(websocket, "unauthorized", chat_id)
         return None
     return user_id, token, client_timezone
 
@@ -351,6 +348,7 @@ async def chat_websocket(
         await _close_while_down(websocket, exc)
         return
     if not handshake_allowed:
+        logger.warning("Chat socket refused reason=handshake_limit chat_id=%s", log_safe(chat_id))
         await websocket.close(code=1008)
         return
 
@@ -366,8 +364,7 @@ async def chat_websocket(
         await _close_while_down(websocket, exc)
         return
     if not allowed:
-        await websocket.send_json(socket_error_payload("rate_limited"))
-        await websocket.close()
+        await refuse_socket(websocket, "rate_limited", chat_id)
         return
 
     slot = user_socket_slot(redis, user_id, settings.ws_max_sockets_per_user)
@@ -481,10 +478,10 @@ async def _dispatch(conn: _ChatSocket, payload: dict[str, Any]) -> bool:
         await _close_while_down(websocket, exc)
         return False
     except AuthenticationError:
-        await safe_send_json(websocket, socket_error_payload("unauthorized"))
-        await websocket.close(code=1008)
+        await refuse_socket(websocket, "unauthorized", conn.chat_id, close_code=1008)
         return False
     if not allowed:
+        logger.warning("Chat frame refused reason=rate_limited chat_id=%s", conn.chat_id)
         # Coded: a Regenerate over the limit showed the English (no message waits as Retry).
         await websocket.send_json(rate_limited_payload())
         return True

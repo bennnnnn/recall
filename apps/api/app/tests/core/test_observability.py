@@ -6,12 +6,17 @@ import logging
 import sys
 from typing import Any
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
+from fastapi import Depends, FastAPI
+from httpx import ASGITransport, AsyncClient
 
-from app.core import saturation
+from app.core import deps, saturation
 from app.core.log_context import bound_log_ids, current_log_ids, new_turn_id
 from app.core.logging import _JsonFormatter, _RequestIdFormatter, setup_logging
+from app.core.request_id import RequestIdMiddleware
+from app.models.orm import User
 
 
 @pytest.fixture
@@ -168,3 +173,34 @@ def test_a_line_from_a_request_never_forges_another_line() -> None:
     first, *traceback = line.split("\n")
     assert first.endswith(r"user said hi\nERROR forged\r")
     assert traceback and traceback[-1] == "ValueError: boom"
+
+
+async def test_a_signed_in_request_s_lines_name_its_user(caplog: pytest.LogCaptureFixture) -> None:
+    """The access line runs in the middleware, above the route: a user's failing calls were
+    found by nothing but the time."""
+    app = FastAPI()
+    app.add_middleware(RequestIdMiddleware)
+    user = User(id=uuid4(), plan="free")
+
+    async def signed_in() -> User:
+        return deps._spending(user)
+
+    async def me() -> dict[str, str]:
+        return {}
+
+    app.add_api_route("/me", me, dependencies=[Depends(signed_in)])
+
+    seen: list[str | None] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: seen.append(  # type: ignore[method-assign]
+        current_log_ids().get("user_id")
+    )
+    access = logging.getLogger("app.http")
+    access.addHandler(handler)
+    try:
+        with caplog.at_level(logging.INFO, logger="app.http"):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+                assert (await client.get("/me")).status_code == 200
+    finally:
+        access.removeHandler(handler)
+    assert seen == [str(user.id)]
