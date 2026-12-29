@@ -101,8 +101,8 @@ function mathStaysApart(text: string): boolean {
  */
 export function suggestionToSend(text: string): string | null {
   const cleaned = text.replace(/\s+/g, " ").trim();
-  // Letters in any script: a Russian or Amharic follow-up is a question too.
-  const words = cleaned.match(/\p{L}{2,}/gu)?.length ?? 0;
+  // Letters in any script, with the marks written on them: Hindi's vowel signs cut its words up.
+  const words = cleaned.match(/\p{L}[\p{L}\p{M}]+/gu)?.length ?? 0;
   // A sum names its problem in few words ("What is 3 + 5?"), as the server allows.
   const longEnough = words >= MIN_QUESTION_WORDS || (/\d/.test(cleaned) && words >= 2);
   if (!cleaned.endsWith("?") || !longEnough) return null;

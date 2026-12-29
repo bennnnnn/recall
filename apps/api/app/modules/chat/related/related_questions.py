@@ -10,6 +10,7 @@ continues a subject problem (``follow_up_thread``) or is a real general question
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from typing import Any, NamedTuple
 
@@ -44,7 +45,10 @@ _VAGUE_WHAT_IF = re.compile(
     re.IGNORECASE,
 )
 # A word in any script: "Какой", "ዶሮ" and "pâte" count as words, not only ASCII.
-_WORD = re.compile(r"[^\W\d_]{2,}")
+# The marks written on a letter are part of its word, though a pattern takes none for a letter:
+# without them "क्या" and "উত্তর" were cut into pieces too short to count.
+_MARKS = "".join(c for c in map(chr, range(0x300, 0x10000)) if unicodedata.category(c)[0] == "M")
+_WORD = re.compile(rf"[^\W\d_](?:[^\W\d_]|[{_MARKS}])+")
 # A digit glued to a radical (`^5\sqrt{x}`) or to a variable (`x5`).
 _GLUED_RADICAL = re.compile(r"\^\s*\d+\s*\\sqrt")
 _GLUED_VARIABLE = re.compile(r"(?<![A-Za-z\\^_{])[A-Za-z]\d+")

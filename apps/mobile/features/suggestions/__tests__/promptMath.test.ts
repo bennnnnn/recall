@@ -58,6 +58,13 @@ describe("suggestionToSend", () => {
     expect(suggestionToSend("Why 3?")).toBeNull();
   });
 
+  it("counts a word once with its vowel signs", () => {
+    for (const line of ["इसका उत्तर क्या है?", "यह कैसे काम करता है?", "मैं इसे कैसे सीख सकता हूँ?", "এটা কীভাবে কাজ করে?"]) {
+      expect(suggestionToSend(line)).toBe(line);
+    }
+    expect(suggestionToSend("यह क्या है?")).toBeNull();
+  });
+
   it("drops a fragment and a number glued to a letter or a radical", () => {
     expect(suggestionToSend("How")).toBeNull();
     expect(suggestionToSend("Education level")).toBeNull();
