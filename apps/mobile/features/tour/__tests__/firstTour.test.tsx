@@ -105,7 +105,9 @@ describe("a scene", () => {
 
   it.each(["en", "es", "fr", "pt", "ru", "tr", "hi", "am"])("has its own reply in %s, with the right answer", (language) => {
     const { question, scan, answer } = recordedReplies(language);
-    expect(scan.replace(/\s/g, "")).toContain("x=9");
+    // What the reply ends on: its answer box, or its last line.
+    const end = /```answer\n([^`]*)```/.exec(scan)?.[1] ?? scan.trim().split("\n").pop()!;
+    expect(end.replace(/\s/g, "")).toMatch(/x=9(\D|$)/);
     expect(answer.length).toBeGreaterThan(300);
     if (language !== "en") expect(question).not.toBe(recordedReplies("en").question);
   });
