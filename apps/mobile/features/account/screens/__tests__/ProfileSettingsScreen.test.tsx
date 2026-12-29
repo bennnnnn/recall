@@ -46,8 +46,8 @@ jest.mock("@/features/attachments/model/attachments", () => ({
 jest.mock("@/ui/overlay/Sheet", () => {
   const { View: RNView } = jest.requireActual("react-native") as typeof import("react-native");
   return {
-    Sheet: ({ children, visible }: { children: ReactNode; visible: boolean }) =>
-      visible ? <RNView>{children}</RNView> : null,
+    Sheet: ({ children, footer, visible }: { children: ReactNode; footer?: ReactNode; visible: boolean }) =>
+      visible ? <RNView>{children}{footer}</RNView> : null,
   };
 });
 
@@ -85,7 +85,7 @@ it("writes the profile editor's name and Save at the app's body size", async () 
   const { getByDisplayValue, getByLabelText, getByText } = await render(<ProfileSettingsScreen />);
   await fireEvent.press(getByLabelText("settings.edit_profile"));
   expect(getByDisplayValue("bini")).toHaveStyle({ fontSize: Type.body.fontSize });
-  expect(getByText("settings.save_profile")).toHaveStyle({ fontSize: Type.body.fontSize });
+  expect(getByText("common.save")).toHaveStyle({ fontSize: Type.body.fontSize });
 });
 
 it("opens the profile editor from the avatar and saves the name", async () => {
@@ -97,7 +97,7 @@ it("opens the profile editor from the avatar and saves the name", async () => {
   expect(queryByTestId("settings-profile-sheet")).toBeTruthy();
   expect(queryByText("settings.username")).toBeNull();
   await fireEvent.changeText(getByDisplayValue("bini"), "  Bini  ");
-  await fireEvent.press(getByLabelText("settings.save_profile"));
+  await fireEvent.press(getByLabelText("common.save"));
 
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ name: "Bini" }));
   expect(queryByTestId("settings-profile-sheet")).toBeNull();
@@ -112,7 +112,7 @@ it("previews a chosen photo and uploads it only when Save profile is pressed", a
   await fireEvent.press(getByLabelText("settings.change_photo"));
   await waitFor(() => expect(getByTestId("avatar-image", { includeHiddenElements: true }).props.source.uri).toBe(photo.localUri));
   expect(mockUploadPhoto).not.toHaveBeenCalled();
-  await fireEvent.press(getByLabelText("settings.save_profile"));
+  await fireEvent.press(getByLabelText("common.save"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({
     name: "bini",
     avatar_url: "/attachments/11111111-1111-4111-8111-111111111111/file",
