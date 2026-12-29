@@ -735,6 +735,9 @@ def test_plain_career_disclosure_gets_short_conversation_contract():
         "I work at Uber. Write an email to a Google recruiter",
         "I work at Uber; make me a transition plan",
         "Should I leave Uber for Google?",
+        # Asked with no question mark, as people type on a phone.
+        "I'm thinking about quitting my job, thoughts",
+        "I'm moving in with my girlfriend, do u think it's too soon",
         # A topic they are stuck on asks to be taught.
         "I'm confused about pointers in C",
         "I’m lost with derivatives",
