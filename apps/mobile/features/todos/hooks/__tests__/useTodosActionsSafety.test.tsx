@@ -252,3 +252,30 @@ it("Mark done ticks each off, and puts a failed one back", async () => {
   expect(rows.find((row) => row.id === B.id)?.checked).toBe(false);
   expect(refresh).toHaveBeenCalledWith({ silent: true, force: true, afterPending: true });
 });
+
+it.each([
+  ["Mark done", "updateTodo", (ids: string[]) => actions.handleMarkDone(ids), [A, B].map((row) => ({ ...row, checked: true }))],
+  ["Delete", "deleteTodo", (ids: string[]) => actions.handleDeleteMany(ids), []],
+] as const)("%s goes on to the last to-do when the user leaves half way", async (_name, call, run, after) => {
+  const first = deferred<never>();
+  mockApi.updateTodo.mockImplementation(async (_token, id) => ({ ...(id === A.id ? A : B), checked: true }));
+  mockApi[call].mockReturnValueOnce(first.promise);
+  await render(<Probe />);
+  let batch!: Promise<void>;
+  await act(async () => { batch = run([A.id, B.id]); });
+  currentView = false;
+  await act(async () => { first.resolve({ ...A, checked: true } as never); await batch; });
+  expect(mockApi[call]).toHaveBeenCalledTimes(2);
+  expect(rows).toEqual(after);
+});
+
+it("a batch stops when the account changes under it", async () => {
+  const first = deferred<void>();
+  mockApi.deleteTodo.mockReturnValueOnce(first.promise);
+  await render(<Probe />);
+  let batch!: Promise<void>;
+  await act(async () => { batch = actions.handleDeleteMany([A.id, B.id]); });
+  mockSession++;
+  await act(async () => { first.resolve(); await batch; });
+  expect(mockApi.deleteTodo).toHaveBeenCalledTimes(1);
+});
