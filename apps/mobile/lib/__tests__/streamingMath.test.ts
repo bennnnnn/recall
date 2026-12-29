@@ -78,12 +78,12 @@ describe("streaming math preview", () => {
 });
 
 describe("a formula still arriving at the end of a reply", () => {
-  it.each(["3x-2 = 7", "x-2 = 7", "(x+1)(x-1)", "3(x-2)+4", "-5x = 1", "f(x) =", "|x| = 3", "AB = 5", "x, y", "3(9 - 2) + 4 = 3(7)", "1/2", "1/x", "5-10 = -5", "3+x"])(
+  it.each(["3x-2 = 7", "x-2 = 7", "(x+1)(x-1)", "3(x-2)+4", "-5x = 1", "f(x) =", "|x| = 3", "AB = 5", "x, y", "3(9 - 2) + 4 = 3(7)", "1/2", "1/x", "5-10 = -5", "10-2x = 4", "3-2(x+1)", "3+x"])(
     "holds $%s until it closes",
     (body) => expect(prepareStreamingMathText(`so $${body}`)).toEqual({ text: "so ", pending: true }),
   );
   it.each(["5", "5k", "3m", "20 a month", "19.99", "2T", "A-list names", "18**",
-    "100k+ a year", "94.9B (up 6%", "100M (Series C)", "50k-80k for a kitchen", "20/month and", "5-10 each", "100/hr", "20/h plus tips", "100+ per night"])(
+    "100k+ a year", "94.9B (up 6%", "100M (Series C)", "50k-80k for a kitchen", "20/month and", "5-10 each", "5-6k", "5-10 a night", "100/hr", "20/h plus tips", "100+ per night"])(
     "leaves $%s, an amount or a word, on screen",
     (body) => expect(prepareStreamingMathText(`costs $${body}`)).toEqual({ text: `costs $${body}`, pending: false }),
   );
