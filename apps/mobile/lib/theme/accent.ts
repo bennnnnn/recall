@@ -6,11 +6,11 @@
  * Every preset passes, in both schemes (checked in `lib/__tests__/accent.test.tsx`):
  * primary on the page ≥ 4.5:1 (selected text), onPrimary on primary
  * ≥ 4.5:1 (button labels), and the bubble text on userBubble ≥ 7:1.
- * Green, pink and warm hues are welcome, but no preset may read as a status:
+ * Green and warm hues are welcome, but no preset may read as a status:
  * its primary stays a clear step (CIEDE2000 ≥ 12) from success, warning and
  * danger in both schemes, so a primary button never looks like a done check,
  * an overdue time or a warning. Green is a yellower, more vivid green than
- * success's jade; pink is pink, not danger's red; mocha is a muted brown, not
+ * success's jade; mocha is a muted brown, not
  * warning's orange.
  */
 
@@ -153,22 +153,6 @@ export const ACCENTS = {
       onPrimary: "#0F0F10",
     },
   },
-  pink: {
-    light: {
-      primary: "#C4246C",
-      primaryLight: "#FCE4EF",
-      primaryDark: "#A41E5A",
-      userBubble: "#FCE4EF",
-      onPrimary: "#FFFFFF",
-    },
-    dark: {
-      primary: "#FFA6BF",
-      primaryLight: "#63273B",
-      primaryDark: "#FF8BAE",
-      userBubble: "#63273B",
-      onPrimary: "#0F0F10",
-    },
-  },
   mocha: {
     light: {
       primary: "#7E5A42",
@@ -205,14 +189,18 @@ export const ACCENTS = {
   },
 } as const satisfies Record<string, AccentPreset>;
 
-export type AccentPreference = keyof typeof ACCENTS;
+/** The accents offered in Settings, no two alike (the owner, 2026-12-29); the other presets only tint the plans page's icons. */
+export const ACCENT_OPTIONS = ["indigo", "sapphire", "green", "orchid", "mocha", "graphite"] as const satisfies readonly (keyof typeof ACCENTS)[];
+
+export type AccentPreference = (typeof ACCENT_OPTIONS)[number];
 
 export const DEFAULT_ACCENT: AccentPreference = "indigo";
 
-export const ACCENT_OPTIONS = Object.keys(ACCENTS) as AccentPreference[];
+/** An accent no longer offered, saved on a phone: the nearest one that is. */
+const NEAREST = new Map<string, AccentPreference>([["ocean", "sapphire"], ["violet", "indigo"], ["berry", "orchid"], ["pink", "orchid"]]);
 
 export function normalizeAccentPreference(raw: string | null | undefined): AccentPreference {
-  return raw && Object.hasOwn(ACCENTS, raw) ? (raw as AccentPreference) : DEFAULT_ACCENT;
+  return ACCENT_OPTIONS.find((option) => option === raw) ?? NEAREST.get(raw ?? "") ?? DEFAULT_ACCENT;
 }
 
 /** The swatch a picker shows for a preset in the current scheme. */

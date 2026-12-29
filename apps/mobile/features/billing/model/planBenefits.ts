@@ -1,11 +1,11 @@
-import { ACCENTS, type AccentPreference } from "@/lib/theme/accent";
+import { ACCENTS } from "@/lib/theme/accent";
 import type { IconName } from "@/ui/icons/names";
 
 export type PlanBenefit = {
   label: string;
   symbol: `sf:${string}`;
   icon: IconName;
-  accent: (typeof ACCENTS)[AccentPreference];
+  accent: (typeof ACCENTS)[keyof typeof ACCENTS];
 };
 
 /** Display order on the plan page. Allowance upgrades name their backing API settings. */

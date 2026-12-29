@@ -122,6 +122,10 @@ describe("accent presets", () => {
       expect(normalizeAccentPreference(accent)).toBe<AccentPreference>(accent);
     }
   });
+
+  it("a removed accent saved on the phone becomes the nearest one offered", () => {
+    expect(["ocean", "violet", "berry", "pink"].map(normalizeAccentPreference)).toEqual(["sapphire", "indigo", "orchid", "orchid"]);
+  });
 });
 
 describe("BrandAccent", () => {
@@ -132,8 +136,8 @@ describe("BrandAccent", () => {
   }
 
   it("keeps the screens before sign-in indigo when the phone picked another accent", async () => {
-    // Live, 2026-11-07: a Berry pick turned the landing pink.
-    setAccentSnapshot("berry");
+    // Live, 2026-11-07: a Berry pick (an accent since removed) turned the landing pink.
+    setAccentSnapshot("orchid");
     const { getAllByText } = await render(
       <>
         <BrandAccent>
@@ -143,7 +147,7 @@ describe("BrandAccent", () => {
       </>,
     );
     expect(getAllByText(lightTheme.primary)).toHaveLength(1);
-    expect(getAllByText(applyAccent(lightTheme, "berry").primary)).toHaveLength(1);
+    expect(getAllByText(applyAccent(lightTheme, "orchid").primary)).toHaveLength(1);
   });
 });
 

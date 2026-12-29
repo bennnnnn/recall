@@ -1287,7 +1287,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **App preferences** (was Experience) — Appearance (System / Light / Dark), Accent color, Language and
+- ✅ **App preferences** (was Experience) — Appearance (System / Light / Dark), Accent color (six), Language and
   Haptic feedback (off silences every `lib/haptics` call), all on the Settings page itself. Appearance,
   accent and haptics are saved on the device. The Voice row opens its list of voices there too.
 - ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions and Custom instructions (was Instructions for Raylem). Stored tone ids stay
