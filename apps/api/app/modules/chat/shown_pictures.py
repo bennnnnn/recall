@@ -25,13 +25,10 @@ from uuid import UUID
 
 from app.core.readings import keep_for_turn, kept_for_turn
 from app.modules.attachments.markers import image_attachment_ids_from_text
+from app.modules.images.schemas import GENERATED_PICTURE_MODEL, PHOTO_LOOKUP_MODEL
 
 logger = logging.getLogger(__name__)
 
-# The reply rows' model for a generated picture and a looked-up photo
-# (``images.generation``, ``images.schemas.PHOTO_LOOKUP_MODEL``).
-_GENERATED_MODEL = "image-gen-model"
-_PHOTO_MODEL = "image-search-model"
 _KEPT = "shown_pictures"
 # Labels are a hint: a slow read leaves the lines said by the row's model.
 _LOAD_SECONDS = 1.0
@@ -126,10 +123,10 @@ def _said(picture: ShownPicture | None, model: str | None, place: str = "") -> s
     source = picture.source if picture is not None else None
     label = _clip(picture.label if picture is not None else None)
     shown = f"Shown here, {place}" if place else "Shown here"
-    if source == "generated" or (source is None and model == _GENERATED_MODEL):
+    if source == "generated" or (source is None and model == GENERATED_PICTURE_MODEL):
         what = f' from the prompt "{label}"' if label else ""
         return f"({shown}: a picture the app generated for the user{what}.)"
-    if source == "search" or (source is None and model == _PHOTO_MODEL):
+    if source == "search" or (source is None and model == PHOTO_LOOKUP_MODEL):
         what = f' of "{label}"' if label else ""
         return f"({shown}: a photo the app found for the user{what}.)"
     return f"({shown}: a picture.)"

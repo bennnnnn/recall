@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 # reply stores in ``messages.model`` (a web image search found the photo, nothing wrote
 # it). It tells a found photo from a generated picture in history, so it never changes.
 PHOTO_LOOKUP_MODEL = "image-search-model"
+# A drawn picture's, which is the catalog's alias for the image model.
+GENERATED_PICTURE_MODEL = "image-gen-model"
 
 
 class ImageGenerateIn(BaseModel):

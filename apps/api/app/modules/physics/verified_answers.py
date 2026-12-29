@@ -11,6 +11,7 @@ import re
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
+from app.services.text.glyphs import SUPERSCRIPT_SIGNED
 
 
 def verifies(text: str) -> bool:
@@ -54,12 +55,11 @@ def results(text: str) -> list[Given] | None:
 # A card writes a small or large number with a times sign and a raised power ("5 \u00d7
 # 10⁻⁵ F"); the reader reads "5e-5 F".
 _TIMES_TEN = re.compile(r"(\d(?:\.\d+)?)\s*[\u00d7x*]\s*10(?:\^\(?(-?\d+)\)?|([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))")
-_SUPERSCRIPT = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")
 
 
 def plain_number(text: str) -> str:
     def written(match: re.Match[str]) -> str:
-        power = match.group(2) or (match.group(3) or "").translate(_SUPERSCRIPT)
+        power = match.group(2) or (match.group(3) or "").translate(SUPERSCRIPT_SIGNED)
         return f"{match.group(1)}e{power}"
 
     return _TIMES_TEN.sub(written, text)

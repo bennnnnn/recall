@@ -51,6 +51,7 @@ from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     land_answer_card,
 )
+from app.services.text.fence_langs import CHART_LANGS
 from app.services.text.md_fence_scan import (
     has_closed_fence,
     iter_fences,
@@ -71,7 +72,6 @@ _MAX_GEOMETRY_FENCES = 4
 _MAX_GRAPH_FENCES = 2
 _MAX_ARITHMETIC_FENCES = 1
 _ANSWER_FENCE_LANGS = ANSWER_FENCE_LANGS
-_CHART_ALIAS_LANGS = ("chart", "vega", "vega-lite", "plot")
 # A model's own diagram that no solver drew goes without a word: a note saying the app
 # "could not render" it read as the app unable to draw, and stood above the verified
 # picture the same reply carried (the textbook run's y = 2x + 1, 2026-11-13).
@@ -494,7 +494,7 @@ def validate_math_fences(
     if answer_only:
         # “Answer only” means exactly that: do not let a canonical number line,
         # graph, geometry card, or model-authored diagram trail the result.
-        for lang in ("arithmetic", "graph", "geometry", "simulation", *_CHART_ALIAS_LANGS):
+        for lang in ("arithmetic", "graph", "geometry", "simulation", *CHART_LANGS):
             content = strip_closed_fences(content, lang)
     # A tool call written as text (!function_call:{...}) is stripped so unverified
     # graph JSON never ships. Canonical diagrams are appended after rewrite.
@@ -545,7 +545,7 @@ def validate_math_fences(
     # Vega ```chart is a different product from a verified function plot.
     # Drop the model's chart when we already own a ```graph fence.
     if verified is not None and _verified_includes_graph(verified):
-        for lang in _CHART_ALIAS_LANGS:
+        for lang in CHART_LANGS:
             content = strip_closed_fences(content, lang)
         content = strip_closed_fences(content, "mermaid")
         content = strip_gfm_pipe_tables(content)

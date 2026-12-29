@@ -15,6 +15,8 @@ from decimal import Decimal
 from fractions import Fraction
 from functools import cached_property, lru_cache
 
+from app.services.text.glyphs import SUPERSCRIPT_SIGNED, TO_SUPERSCRIPT
+
 logger = logging.getLogger(__name__)
 
 # The dimension of an angle. Pint calls degrees dimensionless, which would let
@@ -85,8 +87,6 @@ def dimension_of(expression: str) -> str | None:
 
 _CARET_POWER = re.compile(r"\^(-?\d)")
 _SUPERSCRIPT_POWER = re.compile(r"⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]")
-_TO_SUPERSCRIPT = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
-_FROM_SUPERSCRIPT = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")
 
 
 def _power_spellings(table: Mapping[str, str]) -> dict[str, str]:
@@ -99,7 +99,7 @@ def _power_spellings(table: Mapping[str, str]) -> dict[str, str]:
     spellings = dict(table)
     for spelling, expression in table.items():
         caret = _SUPERSCRIPT_POWER.sub(
-            lambda match: "^" + match.group(0).translate(_FROM_SUPERSCRIPT), spelling
+            lambda match: "^" + match.group(0).translate(SUPERSCRIPT_SIGNED), spelling
         )
         if "^" not in caret:
             continue
@@ -107,7 +107,7 @@ def _power_spellings(table: Mapping[str, str]) -> dict[str, str]:
         joined = [caret, *(caret.replace(" ", mark) for mark in "·*")] if between_units else [caret]
         for form in joined:
             superscript = _CARET_POWER.sub(
-                lambda match: match.group(1).translate(_TO_SUPERSCRIPT), form
+                lambda match: match.group(1).translate(TO_SUPERSCRIPT), form
             )
             variants = [form, superscript]
             if between_units or "^-" not in form:

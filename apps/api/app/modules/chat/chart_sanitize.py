@@ -18,10 +18,8 @@ import re
 
 from app.modules.chat.chart_bodies import chart_body_draws
 from app.modules.chat.chart_loose import loose_chart_json
+from app.services.text.fence_langs import CHART_LANGS
 from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
-
-# The langs the phone draws as a chart (``lib/fence/registry.ts``).
-CHART_LANGS = frozenset({"chart", "vega", "vega-lite", "plot"})
 
 
 def chart_is_drawable(body: str) -> bool:
