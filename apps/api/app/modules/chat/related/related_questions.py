@@ -44,7 +44,11 @@ _VAGUE_WHAT_IF = re.compile(
     re.IGNORECASE,
 )
 # A word in any script: "Какой", "ዶሮ" and "pâte" count as words, not only ASCII.
-_WORD = re.compile(r"[^\W\d_]{2,}")
+# Hindi's vowel signs are no letters to a pattern, and cut "क्या" and "उत्तर" into pieces too
+# short to count: the marks written on a letter are part of its word.
+_WORD = re.compile(
+    r"[^\W\d_](?:[^\W\d_]|[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963])+"
+)
 # A digit glued to a radical (`^5\sqrt{x}`) or to a variable (`x5`).
 _GLUED_RADICAL = re.compile(r"\^\s*\d+\s*\\sqrt")
 _GLUED_VARIABLE = re.compile(r"(?<![A-Za-z\\^_{])[A-Za-z]\d+")

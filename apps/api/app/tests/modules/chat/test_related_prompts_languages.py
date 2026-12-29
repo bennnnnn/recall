@@ -72,6 +72,12 @@ def test_follow_ups_in_the_users_language_are_kept(
     assert _kept(question, answer, followups) == followups
 
 
+def test_a_hindi_word_counts_once_with_its_vowel_signs() -> None:
+    short = ["इसका उत्तर क्या है?", "यह कैसे काम करता है?", "मैं इसे कैसे सीख सकता हूँ?"]
+    assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", short, None, set()) == short
+    assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", ["यह क्या है?"], None, set()) == []
+
+
 def test_an_off_topic_accented_follow_up_still_leaves() -> None:
     off_topic = "Quelle est la capitale de la Belgique ?"
     assert _kept(PAIN, PAIN_REPLY, [off_topic, *PAIN_FOLLOWUPS]) == PAIN_FOLLOWUPS
