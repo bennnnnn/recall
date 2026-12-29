@@ -46,7 +46,7 @@ from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
 from app.modules.speech.sentences import SentenceSplitter
-from app.modules.speech.speech_queue import Clip, SpeechQueue
+from app.modules.speech.speech_queue import Clip, OnPiece, SpeechQueue
 from app.modules.speech.spoken_gate import SpokenGate
 from app.modules.speech.spoken_reply import spoken
 from app.services import quota as quota_service
@@ -69,6 +69,9 @@ _MAX_CHARS_PER_SECOND = 25
 _MAX_TURN_SECONDS = 120.0
 # The phone starts a clip within this of receiving it, or gives up on it (``livePlayback``).
 _MAX_START_SECONDS = 4.0
+# A voice that drifts from one request to the next (``speech_service.voice_drifts``) is asked
+# for this much of the reply at once: nearly every spoken reply whole.
+_ONE_VOICE_CHARS = 400
 
 
 @dataclass
@@ -184,8 +187,13 @@ class SpokenReply:
         self._language: str | None = None
         self._reading: ListenReading | None = None
         self.queue = SpeechQueue(
-            self._synthesize, self._send_clip, parallel=call.settings.live_talk_tts_parallel
+            self._synthesize,
+            self._send_clip,
+            parallel=call.settings.live_talk_tts_parallel,
+            streamed=self._synthesize,
         )
+        # The reply's pieces waiting to be said together, in one voice.
+        self._together: list[str] = []
         self.seconds = 0.0
         self.usd = 0.0
         # When the user cut the reply off (``cut``); None while it plays on.
@@ -269,7 +277,20 @@ class SpokenReply:
         # A rule line or a lone "…" says nothing: an engine may give no audio for it, which
         # would read as a failed clip and stop the voice (review of #3194).
         if any(char.isalnum() for char in said):
+            self._queue(said)
+
+    def _queue(self, said: str) -> None:
+        if not speech_service.voice_drifts(self._reading):
             self.queue.add(said)
+            return
+        self._together.append(said)
+        if sum(map(len, self._together)) >= _ONE_VOICE_CHARS:
+            self._say_together()
+
+    def _say_together(self) -> None:
+        if self._together:
+            self.queue.add(" ".join(self._together), streamed=True)
+            self._together = []
 
     async def _user_lines(self) -> list[str]:
         """What the user said, this turn first, then their lines just before it."""
@@ -292,7 +313,8 @@ class SpokenReply:
     def retract(self) -> None:
         """The model's text so far is taken back and another answer follows: what was not said
         yet stays unsaid."""
-        unsent = self.queue.drop_unsent()
+        unsent = [*self.queue.drop_unsent(), *self._together]
+        self._together = []
         if self._written:
             self._taken_back = (unsent, self._gate, self._splitter)
         self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
@@ -312,14 +334,17 @@ class SpokenReply:
         if not self._written and self._taken_back is not None:
             unsent, self._gate, self._splitter = self._taken_back
             for text in unsent:
-                self.queue.add(text)
+                self._queue(text)
         await self._say_the_rest()
 
     async def _say_the_rest(self, *, replaced: bool = False) -> None:
         self._say(self._splitter.feed(await self._gate.rest(replaced=replaced)))
         self._say(self._splitter.flush())
+        self._say_together()
 
-    async def _synthesize(self, text: str) -> tuple[bytes, str] | None:
+    async def _synthesize(
+        self, text: str, on_piece: OnPiece | None = None
+    ) -> tuple[bytes, str] | None:
         played: list[speech_service.ListenClip] = []
         audio = await speech_service.synthesize_speech(
             self._call.settings,
@@ -328,6 +353,7 @@ class SpokenReply:
             reply_voice=self._user.reply_voice,
             reading=self._reading,
             on_played=played.append,
+            on_piece=on_piece,
         )
         for clip in played:
             self.usd += clip.usd

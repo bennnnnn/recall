@@ -32,6 +32,7 @@ from app.modules.speech.live_turn import TurnAsk
 from app.modules.speech.service import ListenClip
 from app.tests.api_support import api_user
 
+_BACKUP_VOICE = "speech-tts-gemini-lite-model"
 _SOCKET = "app.modules.speech.live_socket"
 _TURN = "app.modules.speech.live_turn"
 # One second of Gemini's 24 kHz 16-bit mono PCM, as a WAV.
@@ -174,7 +175,7 @@ def test_live_talk_keeps_the_backup_voice_once_a_clip_s_engine_failed() -> None:
     async def synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
         reading = kw["reading"]
         readings.append(reading.alias if reading else None)
-        kw["on_played"](ListenClip(alias="backup-voice", language="en", usd=0.0))
+        kw["on_played"](ListenClip(alias=_BACKUP_VOICE, language="en", usd=0.0))
         return _ONE_SECOND_WAV, "audio/wav"
 
     with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), synthesize=synthesize):
@@ -187,9 +188,8 @@ def test_live_talk_keeps_the_backup_voice_once_a_clip_s_engine_failed() -> None:
         finally:
             ws.__exit__(None, None, None)
 
-    assert len(readings) == 3
-    assert readings[0] != "backup-voice"
-    assert readings[1:] == ["backup-voice", "backup-voice"]
+    # The backup is asked for all that is left at once: its voice changes between requests.
+    assert readings == [None, _BACKUP_VOICE]
 
 
 def test_live_talk_interrupt_stops_the_voice_and_the_reply() -> None:

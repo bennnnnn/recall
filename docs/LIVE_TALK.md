@@ -69,6 +69,11 @@ rather than skip a sentence and say the ones after it (a worked answer heard wit
 step misleads), and `turn_end` carries `voice_cut_short`, so the phone says the rest is in the
 chat. A clip's audio is let go as soon as it is sent (`speech_queue.py`).
 
+A Gemini voice (Amharic, Russian, Turkish) is asked for the reply whole, up to 400 characters at a
+time, not sentence by sentence: its one voice ran from 130 to 286 Hz between requests, a man's pitch
+to a woman's, and 164 to 175 Hz within one (2026-12-29). Its audio is sent as it is made, cut at the
+voice's rests (`gemini_speech_gateway.SaidPieces`), the first piece about 0.6 s after the ask.
+
 ## The call's transcriber
 
 Off by default (owner, 2026-12-18): `ready` carries `live_listen: false`, the phone opens no
