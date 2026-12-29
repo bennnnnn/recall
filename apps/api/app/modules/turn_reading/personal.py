@@ -448,7 +448,7 @@ _COLLECTIVE_DISCLOSURE = re.compile(
 
 # "I'm thinking about quitting my job, thoughts." asks with no question mark; "I'm having
 # suicidal thoughts" tells.
-_ASKS_THOUGHTS = re.compile(r"[,;:.!…–—-]\s*(?:any )?thoughts\W*$")
+_ASKS_THOUGHTS = re.compile(r"[,;:.!\u2026\u2013\u2014-]\s*(?:any )?thoughts\W*$")
 
 
 def is_personal_disclosure_turn(text: str) -> bool:
