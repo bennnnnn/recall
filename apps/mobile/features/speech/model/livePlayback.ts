@@ -1,7 +1,7 @@
 /**
  * The reply's voice in a live talk call: the server sends it a sentence at a time (`audio`
- * frames, numbered from 0), each clip written to a file as it lands, so the next is ready while
- * one plays, and played back to back in order. A clip that lands early waits for the ones before
+ * frames, numbered from 0), each clip written to a file and loaded in a player as it lands, so the
+ * next is ready while one plays, and played back to back in order. A clip that lands early waits for the ones before
  * it; once the turn's `turn_end` is in, nothing more is coming, and a missing number is skipped.
  *
  * `stop()` (a tap, a barge-in, a hang-up) ends the clip playing and drops the rest.
@@ -208,11 +208,24 @@ type Player = {
 /** The phone's player: expo-audio, each clip from a file in the account's cache. */
 function expoClipPlayer(): ClipPlayer {
   let stopCurrent: (() => void) | null = null;
+  /** Players loading a clip not yet played, by its file: made at its turn, the voice waited for it. */
+  const loaded = new Map<string, Player>();
+  const load = (path: string): Player | null => {
+    const Audio = loadExpoAudio();
+    return Audio && (Audio.createAudioPlayer(path, { updateInterval: PLAYBACK_STATUS_MS }) as Player);
+  };
+  const take = (path: string): Player | null => {
+    const ready = loaded.get(path) ?? load(path);
+    loaded.delete(path);
+    return ready;
+  };
   return {
     prepare: async (audioBase64, contentType) => {
       const path = newAccountFile("speech", contentType.includes("wav") ? "wav" : "mp3");
       try {
         await writeAsStringAsync(path, audioBase64, { encoding: EncodingType.Base64 });
+        const ready = load(path);
+        if (ready) loaded.set(path, ready);
         return path;
       } catch (error) {
         reportFailure("live_talk", error);
@@ -220,9 +233,8 @@ function expoClipPlayer(): ClipPlayer {
       }
     },
     play: (path, onMoving) => {
-      const Audio = loadExpoAudio();
-      if (!Audio) return Promise.resolve(false);
-      const player = Audio.createAudioPlayer(path, { updateInterval: PLAYBACK_STATUS_MS }) as Player;
+      const player = take(path);
+      if (!player) return Promise.resolve(false);
       return new Promise<boolean>((resolve) => {
         let sawPlaying = false;
         let moved = false;
@@ -279,6 +291,9 @@ function expoClipPlayer(): ClipPlayer {
     },
     stop: () => stopCurrent?.(),
     discard: (path) => {
+      const unplayed = loaded.get(path);
+      loaded.delete(path);
+      safely(() => unplayed?.remove());
       void deleteAsync(path, { idempotent: true }).catch((error: unknown) => reportFailure("live_talk", error));
     },
   };
