@@ -33,6 +33,7 @@ _SIGNS = {
     "beta": "β", "infty": "∞", "leq?": "≤", "geq?": "≥", "neq?": "≠", "left": "", "right": "",
 }  # fmt: skip
 _FUNCTION = re.compile(r"\\(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)(?![A-Za-z])")
+_DOLLARS = re.compile(r"\$([^$\n]+)\$")
 _ROOT = re.compile(r"\\sqrt\{([^{}]*)\}")
 _FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 # "d/dx x", not "d/dxx".
@@ -165,6 +166,7 @@ def is_drawn(text: str) -> bool:
 def undrawn(words: str) -> str:
     """The keypad's LaTeX in ``words`` as characters: "why is √2 irrational". What has none
     (a sum's bounds, a system) stays, for ``is_drawn`` to find."""
+    words = _DOLLARS.sub(lambda m: m[1] if only_maths(m[1]) or len(m[1]) == 1 else m[0], words)
     for command, sign in _SIGNS.items():
         words = re.sub(rf"\\{command}(?![A-Za-z])[ ]?", sign, words)
     words = _FUNCTION.sub(r"\1", words)
@@ -186,11 +188,6 @@ def maths_in(words: str) -> str:
     """``words`` without their prose."""
     kept = (part for part in words.split() if not _is_word(_COMMAND.sub(" ", part)))
     return " ".join(kept)
-
-
-def states(maths: str) -> bool:
-    """``maths`` is an equation or a comparison."""
-    return _RELATION.search(maths) is not None
 
 
 def _typed(text: str) -> str:

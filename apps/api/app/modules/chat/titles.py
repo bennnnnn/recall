@@ -475,16 +475,13 @@ def finalize_generated_title(
         # user's own words hold that maths and theirs ("Graph x = 2").
         if not words or title_maths.only_maths(words):
             return _maths_title(words or title, title, locale)
-        # A verb read from the maths is a guess beside words: "find the derivative of x³ + 2x"
-        # was "Simplifying x³ + 2x". Only an equation, or a photo's maths, still gets one.
-        words = title_maths.undrawn(words)
-        title = title_maths.without_answer(words, title)
-        if title_maths.holds(words, title):
-            named = len(words) > _FALLBACK_CHARS and title_maths.states(title)
-        else:
-            named = title_maths.states(title) or _at_attachment(user_message) is not None
-        if named:
-            return _maths_title(title, title, locale)
+        # A verb read from the maths is a guess beside words ("find the derivative of x³ + 2x"
+        # was "Simplifying x³ + 2x"), in the app's language and not theirs. Only a photo's
+        # maths, which the caption does not hold, still gets one.
+        maths = title_maths.without_answer(title_maths.undrawn(words), title)
+        photo = _at_attachment(user_message) is not None
+        if photo and not title_maths.holds(title_maths.undrawn(words), maths):
+            return _maths_title(maths, maths, locale)
         return ChatTitle(_superscript_powers(fallback_title(user_message, locale).text))
     return ChatTitle(_superscript_powers(title))
 

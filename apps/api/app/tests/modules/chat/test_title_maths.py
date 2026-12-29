@@ -72,10 +72,16 @@ def test_a_worded_sum_keeps_its_question_and_not_the_answer() -> None:
     assert named == titles.ChatTitle("What is 2+2")
 
 
-def test_a_long_ask_still_gets_a_verb() -> None:
+def test_a_long_ask_keeps_its_own_words() -> None:
     ask = "Please graph y=2x+1 and explain how the slope affects the straight line"
     named = titles.finalize_generated_title("y=2x+1", ask)
-    assert named == titles.ChatTitle("Equation y = 2x + 1")
+    assert named == titles.ChatTitle("Please graph y=2x+1 and explain how the")
+
+
+def test_a_worded_ask_is_named_in_its_own_language() -> None:
+    ask = "¿puedes resolver x^2+5x+6=0 y explicarme cada paso por favor, no entiendo nada?"
+    named = titles.finalize_generated_title("x² + 5x + 6 = 0", ask, locale="en")
+    assert named is not None and named.text.startswith("¿puedes resolver x²+5x+6=0 y")
 
 
 def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
@@ -93,6 +99,9 @@ def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
         ("Explain why $\\sqrt{2}$ is irrational", None, "Explain why √2 is irrational"),
         ("I got $3\\times 4=12$ is that right", "3 × 4 = 12", "I got 3×4=12 is that right"),
         ("expand $\\frac{x+1}{2}$ for me", "(x+1)/2", "Expand (x+1)/2 for me"),
+        ("solve $2x+3=7$", "2x + 3 = 7", "Solve 2x+3=7"),
+        ("what is $12+7$", "12 + 7", "What is 12+7"),
+        ("it costs $5 and $10 more", None, "It costs $5 and $10 more"),
         ("is $\\sin\\left(30\\right)$ a half", None, "Is sin(30) a half"),
         ("what is $\\sum_{n=1}^{3}n$ here", None, "Maths calculation"),
     ],
