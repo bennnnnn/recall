@@ -23,7 +23,8 @@ import {
 } from "@/features/todos/model/reminderTiming";
 import { type User } from "@/lib/api";
 import { createListenerSet } from "@/lib/listenerSet";
-import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
+import { showPermissionOff } from "@/lib/permissionOff";
+import { alertDialog } from "@/ui/overlay/dialogs";
 import { TimePickerDialog } from "@/ui/pickers/TimePickerDialog";
 
 const DEFAULT_QUIET_START = 1320;
@@ -99,9 +100,9 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     return request ? () => finish(request) : null;
   }, [begin, finish]);
   const saveOnlyKind = useCallback((kind: PushKind) => updateUser(onlyKind(kind)), [updateUser]);
-  const reportPushDenied = useCallback(() => {
-    void offerSettings("notifications");
-  }, []);
+  const reportPushDenied = useCallback((askAgain: (() => void) | null) => {
+    showPermissionOff(feedback, "notifications", askAgain);
+  }, [feedback]);
   const reportPushError = useCallback(() => reportError("settings.push_register_failed"), [reportError]);
   const push = usePushSwitches<PushKind>({
     token,

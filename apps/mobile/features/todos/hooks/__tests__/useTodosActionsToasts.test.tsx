@@ -14,7 +14,7 @@ jest.mock("react-i18next", () => {
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key }, ensureLocale: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("@/ui/overlay/dialogs", () => ({
-  confirmDialog: jest.fn(async () => mockConfirm), alertDialog: jest.fn(), offerSettings: jest.fn(),
+  confirmDialog: jest.fn(async () => mockConfirm), alertDialog: jest.fn(),
 }));
 jest.mock("@/lib/haptics", () => ({ notifyDestructive: jest.fn() }));
 jest.mock("@/features/todos/model/reminderSeen", () => ({ markReminderIdsSeen: jest.fn(async () => undefined) }));

@@ -32,6 +32,8 @@ type AppEvents = {
   newChatTapped: Record<string, never>;
   /** Memory changed outside the memory screens (a settings card in a chat). */
   memoryChanged: Record<string, never>;
+  /** Notifications were allowed after a no: the reminders already saved can be scheduled. */
+  alertsAllowed: Record<string, never>;
   /** The server saved a change this device made to these profile fields. */
   userUpdated: { fields: readonly (keyof User)[] };
 };
@@ -50,6 +52,7 @@ const listeners: { [K in AppEventName]: Set<Listener<K>> } = {
   replyRated: new Set(),
   newChatTapped: new Set(),
   memoryChanged: new Set(),
+  alertsAllowed: new Set(),
   userUpdated: new Set(),
 };
 

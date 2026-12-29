@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import type { Message, User } from "@/lib/api";
 import { type LocationSwitch, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
+import { useActionFeedbackOptional } from "@/contexts/ActionFeedbackContext";
+import { showLocationOff } from "@/features/chat/model/locationOff";
 
 type Params = {
   token: string | null;
@@ -28,6 +30,7 @@ export function useChatRegenerate({
   cancelRegenerateUi,
 }: Params) {
   const { t } = useTranslation();
+  const feedback = useActionFeedbackOptional();
   const [regenerating, setRegenerating] = useState(false);
   const inFlightRef = useRef(false);
 
@@ -53,6 +56,7 @@ export function useChatRegenerate({
           cancelRegenerateUi?.();
           return;
         }
+        if (result.locationOff) showLocationOff(feedback, result.locationOff);
         await regenerateResponse(model, result.clientGeo);
       } finally {
         inFlightRef.current = false;
@@ -68,6 +72,7 @@ export function useChatRegenerate({
       t,
       updateUser,
       locationSwitch,
+      feedback,
     ],
   );
 

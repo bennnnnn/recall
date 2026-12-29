@@ -26,9 +26,9 @@ export type LiveTalkGate =
   | "connect_failed"
   /** Recall is down for now (its database or Redis, a deploy): try again in a moment. */
   | "outage"
-  /** The microphone was refused before: the phone shows no prompt, only Settings can allow it. */
+  /** The microphone was refused and the phone shows no more prompts: only Settings can allow it. */
   | "mic_permission"
-  /** The user said no on the phone's microphone prompt just now: an answer, nothing to say. */
+  /** The microphone was refused, and the phone would show its prompt again. */
   | "mic_declined"
   /** The microphone gave no audio (in use, or missing): the device, not the app's age. */
   | "mic_unavailable"

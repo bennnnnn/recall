@@ -36,7 +36,8 @@ import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio, requestVoicePermission } from "@/lib/speech/voiceAudio";
-import { offerSettings } from "@/ui/overlay/dialogs";
+import { showPermissionOff } from "@/lib/permissionOff";
+import { useRetryOnTop } from "@/ui/hooks/useRetryOnTop";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 import { useLiveTalkEvents } from "@/features/speech/hooks/useLiveTalkEvents";
 import { useLiveTalkPersistence } from "@/features/speech/hooks/useLiveTalkPersistence";
@@ -84,9 +85,11 @@ function playCue(kind: "start" | "end"): Promise<void> {
 /** Why live talk did not start, or stopped: the plans, Settings for the mic, or a message. */
 function showLiveTalkGate(
   gate: LiveTalkGate,
-  { feedback, onUpgrade, t }: {
+  { feedback, onUpgrade, onAskAgain, t }: {
     feedback: ReturnType<typeof useActionFeedbackOptional>;
     onUpgrade: () => void;
+    /** Starts the call again, which shows the phone's microphone prompt. */
+    onAskAgain: () => void;
     t: (key: string) => string;
   },
 ): void {
@@ -94,12 +97,10 @@ function showLiveTalkGate(
     onUpgrade();
     return;
   }
-  // The API client already sent the account to the consent step; a no on the phone's microphone
-  // prompt just now is the user's answer.
-  if (gate === "consent" || gate === "mic_declined") return;
-  if (gate === "mic_permission") {
-    // The OS asks only once; after a denial only Settings can turn it on.
-    void offerSettings("microphone");
+  // The API client already sent the account to the consent step.
+  if (gate === "consent") return;
+  if (gate === "mic_permission" || gate === "mic_declined") {
+    showPermissionOff(feedback, "microphone", gate === "mic_declined" ? onAskAgain : null);
     return;
   }
   reportRecoverableError(feedback, t(liveTalkGateMessageKey(gate)));
@@ -116,7 +117,7 @@ async function micGate(): Promise<LiveTalkGate> {
   try {
     const permission = await requestVoicePermission(mod);
     if (permission.granted) return "ok";
-    return permission.askedNow ? "mic_declined" : "mic_permission";
+    return permission.canAskAgain ? "mic_declined" : "mic_permission";
   } catch (error) {
     reportFailure("live_talk", error);
     return "unavailable";
@@ -181,13 +182,15 @@ export function useLiveTalk({
   const startCuedRef = useRef(false);
   const sessionGenRef = useRef(0);
   const closeRef = useRef<() => void>(() => {});
+  const openRef = useRef<() => void>(() => {});
+  const askAgain = useRetryOnTop(openRef);
   /** Aborts the call still connecting: a hang-up leaves nothing half open. A call that ends
    * itself (`onClosed`) closes only while it is still the one open (`sessionGenRef`). */
   const connectingRef = useRef<AbortController | null>(null);
 
   const alertForGate = useCallback(
-    (gate: LiveTalkGate) => showLiveTalkGate(gate, { feedback, onUpgrade, t }),
-    [feedback, onUpgrade, t],
+    (gate: LiveTalkGate) => showLiveTalkGate(gate, { feedback, onUpgrade, onAskAgain: askAgain, t }),
+    [feedback, onUpgrade, askAgain, t],
   );
 
   const applyEvent = useApplyLiveEvent(editThread, chatId);
@@ -213,8 +216,6 @@ export function useLiveTalk({
     setVisible(false);
     if (shouldCueEnd) void playCue("end");
   }, []);
-  // Bound once the render commits: the call's callbacks reach it through the ref.
-  useLayoutEffect(() => { closeRef.current = close; });
 
   const open = useCallback(async () => {
     if (!token) return;
@@ -283,6 +284,8 @@ export function useLiveTalk({
       leave(liveTalkErrorGate(error), error);
     }
   }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow]);
+  // Bound once the render commits: the call's callbacks, and Allow on the microphone's red message.
+  useLayoutEffect(() => { closeRef.current = close; openRef.current = () => void open(); });
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -291,9 +294,7 @@ export function useLiveTalk({
   }, [muted]);
 
   // The face: listening, a tap sends what was said; thinking or speaking, a tap interrupts.
-  const toggle = useCallback(() => {
-    callRef.current?.tap();
-  }, []);
+  const toggle = useCallback(() => { callRef.current?.tap(); }, []);
 
   // Added once when the call opens, so the drawer, opened over it later, hears Back first; and
   // asked only while the chat is the screen on top (AndroidBackScreen).

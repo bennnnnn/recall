@@ -14,6 +14,7 @@ import { startSendUpload } from "@/features/chat/model/sendUpload";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import type { ImageGenSubmit } from "@/features/images/hooks/useImageGeneration";
 import { type LocationSwitch, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
+import { showLocationOff } from "@/features/chat/model/locationOff";
 import type { Message, User } from "@/lib/api";
 import type { Translate } from "@/lib/i18n/translate";
 
@@ -196,8 +197,8 @@ export function useChatSendRoute({
       // The fix goes with the turn; the read decides whether the turn waits for its save.
       const geo = await resolveClientGeoForQuery(authToken, send.text, t, updateUser, locationSwitch);
       if (!geo.ok || !stillSending()) return giveBack();
-      // The fix is in: "Locating…" gives way to the upload, or to nothing.
-      setSendPhase(attached ? "uploading" : "preparing");
+      if (geo.locationOff) showLocationOff(feedback, geo.locationOff);
+      setSendPhase(attached ? "uploading" : "preparing"); // "Locating…" gives way to the upload, or to nothing
       let attachmentIds: string[] | undefined;
       if (attached) {
         const uploaded = await uploadWithProgress(authToken, attached);

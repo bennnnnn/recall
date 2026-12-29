@@ -207,16 +207,16 @@ describe("push gating on user.push_notifications_enabled", () => {
 
   it.each([
     // Android 13+: the prompt is still askable after one no, and a second no is for good.
-    [{ status: "undetermined", canAskAgain: true }],
-    // iOS: refused for good at once; a Settings dialog right after the user's no is not asked for.
-    [{ status: "denied", canAskAgain: false }],
-  ])("a no this launch is the answer for every caller until the next launch (%o)", async (after) => {
+    [{ status: "undetermined", canAskAgain: true }, "declined"],
+    // iOS: refused for good at once, so only Settings can turn them on.
+    [{ status: "denied", canAskAgain: false }, "blocked"],
+  ])("a no this launch is the answer for every caller until the next launch (%o)", async (after, answer) => {
     (Notifications.getPermissionsAsync as jest.Mock)
       .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
       .mockResolvedValue(after);
     (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
     await expect(ensureNotificationPermission()).resolves.toBe(false); // the switch or a trial
-    await expect(requestNotificationPermission()).resolves.toBe("declined"); // a reminder's save
+    await expect(requestNotificationPermission()).resolves.toBe(answer); // a reminder's save
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings since

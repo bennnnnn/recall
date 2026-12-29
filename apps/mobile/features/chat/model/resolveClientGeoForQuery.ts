@@ -4,11 +4,12 @@ import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
 import { isAmbiguousLocalPlacesQuery, isGeoQuery } from "@/lib/places/localPlacesQuery";
 import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
-import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
+import { alertDialog } from "@/ui/overlay/dialogs";
 import type { Translate } from "@/lib/i18n/translate";
 
 type ClientGeoResolveResult =
-  | { ok: true; clientGeo: ClientGeo | null }
+  /** `locationOff`: the phone said no; `canAsk`, whether it would show its prompt again. */
+  | { ok: true; clientGeo: ClientGeo | null; locationOff?: { canAsk: boolean } }
   | { ok: false };
 
 type LocationPatch = { location?: string | null; location_enabled?: true };
@@ -175,14 +176,6 @@ export async function resolveClientGeoForQuery(
     return { ok: true, clientGeo };
   }
 
-  // Refused before: the phone asks no more, so Settings is offered, and the turn goes
-  // without a place as after a fresh no (the server asks where), never handed back unsent.
-  if (result.status === "blocked") {
-    void offerSettings("location");
-    await forgetSavedPlace(locationSwitch, persistLocation);
-    return { ok: true, clientGeo: null };
-  }
-
   if (result.status === "expo_go") {
     void alertDialog({
       title: t("chat.location_required_title"),
@@ -196,8 +189,8 @@ export async function resolveClientGeoForQuery(
     return { ok: false };
   }
 
-  // "Don't Allow" on the sheet just shown is an answer: the turn goes without a place (the
-  // server asks where), never bounced to Settings and never handed back unsent.
+  // The phone said no: the turn goes without a place (the server asks where), never handed back
+  // unsent, and the caller says Location is off.
   await forgetSavedPlace(locationSwitch, persistLocation);
-  return { ok: true, clientGeo: null };
+  return { ok: true, clientGeo: null, locationOff: { canAsk: result.status === "denied" } };
 }

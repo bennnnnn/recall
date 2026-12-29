@@ -483,7 +483,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
-  phase as it changes. A "Don't Allow" on the phone's own microphone prompt says nothing more; a microphone refused before offers Settings ("Microphone is off"). During a call
+  phase as it changes. Without the microphone it says so in red ("Microphone is off") with Allow, which shows the phone's prompt again (Android after a first no), or Open Settings (iPhone, which asks once only); the same message says location or notifications are off (`lib/permissionOff.ts`; owner, 2026-12-29). During a call
   the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
   border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the

@@ -117,9 +117,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   pickImageDocument: jest.fn(async () => null),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    needsSettings = false;
-  },
 }));
 
 jest.mock("react-native-safe-area-context", () => ({

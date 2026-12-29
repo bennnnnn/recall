@@ -150,15 +150,13 @@ export async function readRecordingBase64(uri: string): Promise<string | null> {
  */
 export async function requestVoicePermission(mod: ExpoAudioModule): Promise<VoicePermission> {
   const current = await mod.getRecordingPermissionsAsync();
-  if (current.granted || !current.canAskAgain) return { granted: current.granted, askedNow: false };
-  return { granted: (await mod.requestRecordingPermissionsAsync()).granted, askedNow: true };
+  const { granted, canAskAgain } = current.granted || !current.canAskAgain
+    ? current : await mod.requestRecordingPermissionsAsync();
+  return { granted, canAskAgain };
 }
 
-/**
- * The microphone's answer. `askedNow`: the phone's own Allow prompt showed this time, so a no is
- * the user's answer, left alone; without it a no is an earlier refusal only Settings can undo.
- */
-type VoicePermission = { granted: boolean; askedNow: boolean };
+/** The microphone's answer. After a no, `canAskAgain`: whether the phone would show its prompt again. */
+type VoicePermission = { granted: boolean; canAskAgain: boolean };
 
 /** Switch the session to playback so TTS works after the mic (incl. silent switch). */
 export async function preparePlaybackAudioMode(): Promise<void> {

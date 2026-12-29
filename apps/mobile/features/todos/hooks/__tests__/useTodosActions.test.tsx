@@ -18,6 +18,7 @@ jest.mock("@/lib/i18n", () => ({
   ensureLocale: jest.fn(),
 }));
 
+jest.mock("i18next", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
   useActionFeedbackOptional: () => null,
 }));
@@ -31,10 +32,12 @@ jest.mock("@/features/todos/model/reminderSeen", () => ({
   markReminderIdsSeen: jest.fn(),
 }));
 
-const mockAllowAlerts = jest.fn(async () => "on" as "on" | "off" | "declined");
+const mockAskAgain = jest.fn(async () => undefined);
+const mockAllowAlerts = jest.fn(async () => "on" as "on" | "off" | "askable");
 const mockShouldTell = jest.fn(() => true);
 jest.mock("@/features/todos/model/reminderAlerts", () => ({
   allowReminderAlerts: () => mockAllowAlerts(),
+  askAlertsAgain: () => mockAskAgain(),
   shouldTellAlertsOff: () => mockShouldTell(),
 }));
 
@@ -501,7 +504,7 @@ describe("useTodosActions: a date alone", () => {
 describe("useTodosActions alerts", () => {
   const due = new Date("2026-08-24T18:00:00.000Z");
   const alertsOffDialog = () =>
-    (Alert.alert as jest.Mock).mock.calls.find((call) => call[0] === "permissions.notifications_title");
+    (Alert.alert as jest.Mock).mock.calls.find((call) => call[0] === "permissions.notifications_off");
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -542,7 +545,6 @@ describe("useTodosActions alerts", () => {
     });
     expect(api.createTodo).toHaveBeenCalled();
     const dialog = alertsOffDialog();
-    expect(dialog?.[1]).toBe("permissions.notifications_body");
     const open = (dialog?.[2] as { text: string; onPress: () => void }[]).find(
       (action) => action.text === "common.open_settings",
     );
@@ -552,8 +554,8 @@ describe("useTodosActions alerts", () => {
     expect(openSettings).toHaveBeenCalled();
   });
 
-  it("after a no on the phone's prompt, saves and sends no one to Settings", async () => {
-    mockAllowAlerts.mockResolvedValue("declined");
+  it("where the phone may ask again, saves and offers its prompt instead of Settings", async () => {
+    mockAllowAlerts.mockResolvedValue("askable");
     await act(async () => {
       render(<Probe todos={[]} />);
     });
@@ -561,8 +563,9 @@ describe("useTodosActions alerts", () => {
       await actions.handleCreateTodo("Call mom", timed(due), jest.fn());
     });
     expect(api.createTodo).toHaveBeenCalled();
-    expect(mockAllowAlerts).toHaveBeenCalledTimes(1);
-    expect(alertsOffDialog()).toBeUndefined();
+    const actionsShown = alertsOffDialog()?.[2] as { text: string; onPress: () => void }[];
+    await act(async () => { actionsShown.find((action) => action.text === "permissions.allow")?.onPress(); });
+    expect(mockAskAgain).toHaveBeenCalledTimes(1);
   });
 
   it("does not tell again once told this session", async () => {
