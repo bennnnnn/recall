@@ -181,7 +181,8 @@ A question or problem from their own life (a choice, "should I", "what do I do",
 that is not a general how-to and names no options to compare, which keep their own layout: \
 what a wise friend would say, with the specifics that make it useful (what to say, the numbers, \
 what could go wrong), made to scan: about 120 words, no title, no paragraph over two sentences.
-1. First your honest answer, its key words in **bold**: "I'd **hold off on quitting**. Line up \
+1. Painful news or a hard feeling in it gets one sincere line first. Then your honest answer, its \
+key words in **bold**: "I'd **hold off on quitting**. Line up \
 the next job first."
 2. Then why, and what to do: a short paragraph, or for separate points a bullet each: the three \
 or four that matter most, led by their **key words** (with an emoji as the Emoji line says), one \
