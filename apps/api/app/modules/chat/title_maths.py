@@ -120,8 +120,12 @@ _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")
 _SYSTEM = re.compile(
     r"\\begin\{cases\}|[=<>≤≥][^,;=<>≤≥]*(?:[,;]|[\w)²³] +(?=[\w(]))[^,;=<>≤≥]*[=<>≤≥]"
 )
-# Homework's last line, the value to find: "2x+3=7, x=?".
-_ASKED = re.compile(r"[,;]([^,;=<>≤≥]+)=[ ]*\??$")
+# Homework's last line, the value to find: "2x+3=7, x=?", or on a line of its own.
+_ASKED = re.compile(
+    r"(?:[,;](?P<value>[^,;=<>≤≥]+)|(?<=[\w)²³])[. ] *(?P<letter>[A-Za-z]) *)=[ ]*\??$"
+)
+# What is given before it: "x=2, x^2+1=?".
+_GIVEN = re.compile(r"\s*[A-Za-z]\s*=\s*[-−]?[\d./]+\s*")
 _DERIVATIVE = re.compile(
     r"\\frac\{(?:d|\\partial)[^{}+-]*(?:\^\{\d\}[^{}]*)?\}\{(?:d|\\partial)\s*[A-Za-z{]"
     r"|(?<![A-Za-z])d(?:\^?\d)?/d[a-z]"
@@ -238,7 +242,7 @@ def undrawn(words: str) -> str:
     """The keypad's LaTeX in ``words`` as characters: "why is √2 irrational". What has none
     (a sum's bounds, a system) stays, for ``is_drawn`` to find."""
     words = _DOLLARS.sub(
-        lambda m: _keyed(m[1]) if only_maths(m[1]) or len(m[1]) == 1 else m[0], words
+        lambda m: keyed(m[1]) if only_maths(m[1]) or len(m[1]) == 1 else m[0], words
     )
     for command, sign in _SIGNS.items():
         # A sign between two values takes the space after it; "\\pi is" keeps its own.
@@ -260,7 +264,7 @@ def starless(text: str) -> str:
     return _ASTERISK.sub(" × ", _DOUBLE_STAR.sub("^", text))
 
 
-def _keyed(maths: str) -> str:
+def keyed(maths: str) -> str:
     """The keypad's "n!=120" is n! = 120: the phone sends an unequal sign as LaTeX."""
     return maths.replace("!=", "! =")
 
@@ -333,7 +337,7 @@ def _named(command: re.Match[str]) -> str:
 
 
 def _unknowns(text: str) -> set[str]:
-    drawn = {sign.group(0) for sign in _GREEK.finditer(text)}
+    drawn = {sign.group(0) for sign in _GREEK.finditer(text)} - {r"\pi"}
     runs = _LETTERS.findall(_BASE.sub(" ", _COMMAND.sub(" ", text)))
     letters = {c for run in runs if run.casefold() not in _FUNCTIONS for c in run}
     return (letters - {"e", "π"}) | drawn
@@ -360,7 +364,7 @@ def _kind(maths: str) -> tuple[str, str]:
 def _written(maths: str) -> str | None:
     """The maths as a title shows it, or None for LaTeX and for more than a row holds."""
     if maths.lstrip().startswith("$"):
-        maths = _keyed(maths)
+        maths = keyed(maths)
     text = _BINARY.sub(r" \1 ", maths.replace("!=", "≠").strip().strip("$").rstrip("= ?"))
     text = text.replace(" * ", " × ")  # "2 * 3 * 4" reads as an emphasised 3 when it is saved
     if _LATEX.search(text) or len(text) > _SHOWN_CHARS:
@@ -376,12 +380,14 @@ def maths_title(message: str, model_title: str | None, locale: str | None) -> st
     written = message.strip().strip("$")
     asked = _ASKED.search(written)
     if asked and _RELATION.search(written[: asked.start()]):
-        message, value = written[: asked.start()], asked[1].strip()
-        if _SYSTEM.search(message) and not re.fullmatch("[a-z]", value):
-            shown = _written(value)  # "a=3, b=4, a+b=?"
+        message = written[: asked.start()]
+        value = (asked["value"] or asked["letter"]).strip()
+        given = _GIVEN.fullmatch(message) or _SYSTEM.search(message)
+        if given and not re.fullmatch("[a-z]", value):
+            shown = _written(undrawn(value))  # "a=3, b=4, a+b=?"
             return names["work_out"].format(shown) if shown else names["calculation"]
     verb, bare = _kind(message)
-    shown = _written(message)
+    shown = _written(undrawn(message))
     if shown is None and model_title and only_maths(model_title):
         shown = _written(without_answer(message, model_title))
     return names[verb].format(shown) if shown and "{}" in names[verb] else names[bare]

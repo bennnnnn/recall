@@ -226,7 +226,11 @@ def _own_words(user_message: str) -> str:
     the reply says it shows.
     """
     unwrapped = _DOLLAR_SPAN.sub(
-        lambda span: span.group(2) if _LATEX_INSIDE.search(span.group(2)) else span.group(0),
+        lambda span: (
+            title_maths.keyed(span.group(2))
+            if _LATEX_INSIDE.search(span.group(2))
+            else span.group(0)
+        ),
         words_after_scanner_caption(_bounded_source(user_message)),
     )
     readable = collapse_ws(_without_file_headers(without_attachment_refs(unwrapped)))
