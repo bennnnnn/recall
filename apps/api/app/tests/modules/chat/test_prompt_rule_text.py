@@ -323,9 +323,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the lesson and learning-plan prompts said in 60% of the words.
 # 2026-12-28: the layout contracts and the baseline said in three quarters of the words.
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
-_RULES = 314
-_RULE_GRAMS = 22_312
-_RULE_GRAMS_SHA = "2ff5b9a22cca116c"
+# then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
+# then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
+_RULES = 315
+_RULE_GRAMS = 22_471
+_RULE_GRAMS_SHA = "4e8893b7cd9d7332"
 
 
 def _rules() -> list[str]:

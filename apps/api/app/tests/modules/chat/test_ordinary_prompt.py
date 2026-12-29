@@ -27,7 +27,7 @@ from app.modules.chat.prompt_constants import (
 )
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
-from app.modules.chat.prompt_constants.format import READER_NOTE
+from app.modules.chat.prompt_constants.format import OWN_LIFE_LAYOUT, READER_NOTE
 from app.modules.chat.turn_prep.context import RegenerateBackup, StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
@@ -93,6 +93,15 @@ def test_a_school_exercise_keeps_its_note_and_a_plain_question_does_not() -> Non
     assert note in notes and EVERYDAY_LAYOUT in notes
     plain = message_notes("What is the capital of France?", [], user, ordinary=True)
     assert FACTUAL_QUESTION_NOTE not in plain
+
+
+def test_a_question_from_their_own_life_is_laid_out_to_scan_under_both_prompts() -> None:
+    # "Should I withdraw?" got a page of plain prose, laid out like banter (owner, 2026-12-29).
+    assert OWN_LIFE_LAYOUT in EVERYDAY_LAYOUT
+    assert OWN_LIFE_LAYOUT in READER_NOTE
+    # Banter, and news or a feeling with nothing asked, stay plain lines.
+    assert "without asking anything: a few plain lines" in EVERYDAY_LAYOUT
+    assert "with nothing asked, is a conversation" in READER_NOTE
 
 
 def _shapeless(text: str) -> bool:

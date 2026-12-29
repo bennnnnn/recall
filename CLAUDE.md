@@ -307,7 +307,7 @@ procedure done in order, when the turn's read says so (`modules/chat/steps_turn.
 steps in words ("step by step"); tips and ways ("how to look handsome") get bullets, numbers being only for order,
 and no hint names the kind of turn, which a reply repeats ("It's a how-to"; `test_hints_name_no_turn.py`); a piece of writing to use as it is (an essay, a thesis, a homework paragraph, a letter, a translation of the user's own text; the turn's read says which message asks for one, in any language, `modules/chat/writing_turn.py`, measured on `writing_need_corpus.json`) comes whole in one copy card; a message with several requests puts each under its own
 `###` heading (`prompt_constants/multi_part.py`); a lesson lays out its own sections. A one-line
-fact stays a line or two; a conversation stays plain lines; a yes or no on a figure the chat
+fact stays a line or two; banter, news or a feeling stays plain lines, and a question from the user's own life ("should I withdraw?") opens on its answer with key words bold, then three or four short points (`OWN_LIFE_LAYOUT`; owner, 2026-12-29); a yes or no on a figure the chat
 already worked out is one line, and a young child's homework plain steps with the answer in
 bold (`prompt_constants/worked.py`); a maths, physics or chemistry
 working keeps its worked layout: no answer above the working, the answer once, at the end, in
