@@ -70,11 +70,9 @@ class User(Base):
     # Last processed RevenueCat webhook event_timestamp_ms — ignore older events.
     rc_last_event_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enabled_models: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
-    # A new account's defaults are the owner's (2026-11-11): professional, lots of emoji
-    # ("more") and quiet hours (22:00-07:00) on.
-    response_tone: Mapped[str] = mapped_column(
-        String, default="professional", server_default="professional"
-    )
+    # A new account's defaults are the owner's: a casual tone (2026-12-29), lots of emoji
+    # ("more") and quiet hours (22:00-07:00) on (2026-11-11).
+    response_tone: Mapped[str] = mapped_column(String, default="casual", server_default="casual")
     # How many emoji replies use (Settings → Response preferences): off, some or more.
     emoji_use: Mapped[str] = mapped_column(String, default="more", server_default="more")
     memory_enabled: Mapped[bool] = mapped_column(Boolean, default=True)

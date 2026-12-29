@@ -1292,8 +1292,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   accent and haptics are saved on the device. The Voice row opens its list of voices there too.
 - ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions and Custom instructions (was Instructions for Raylem). Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
-  `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
-  the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
+  `some` / `more`, a new account starts at `more`, "More", and the tone at `casual`,
+  the owner's defaults, migrations 0130 and 0158) is the emoji rule in the prompt
   (`modules/chat/response_tone.emoji_hint`): a few lead headings and list labels, never in
   numbers, maths, code, cards, a worked solution, a draft or a painful reply; no tone
   speaks about emoji. Beside the message, when one of the last two replies ended a sentence

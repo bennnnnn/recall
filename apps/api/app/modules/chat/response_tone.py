@@ -31,9 +31,8 @@ def tone_hint(tone: str | None) -> str:
 
 
 # "In the banter, I want it to use words like man, dude, oh shit, acting like a friend" (owner,
-# 2026-12-29). The Tone line still rules answers: a new account starts at Professional (owner,
-# 2026-11-11), whose "no slang" kept banter stiff, so this goes beside the message under every
-# tone but Soft. Said at the top of the prompt it changed nothing (2 replies of 38 either way).
+# 2026-12-29). The Tone line still rules answers: Professional's "no slang" kept
+# banter stiff, so this goes beside the message under every tone but Soft. Said at the top of the prompt it changed nothing (2 replies of 38 either way).
 FRIEND_TALK = (
     "How a friend talks, unless their own instructions ask for no slang or swearing, which win: "
     "when this message is banter, their news, a story or venting (never "
