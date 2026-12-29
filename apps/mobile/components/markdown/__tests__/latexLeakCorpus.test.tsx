@@ -13,6 +13,7 @@
 import { cleanup, render } from "@testing-library/react-native";
 
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
+import recordedReplies from "@/features/tour/model/recordedReplies.json";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { latexToSvgMath } from "@/lib/math/svgMath";
@@ -100,7 +101,10 @@ function fixtureReplies(): Entry[] {
     Object.entries(json<{ replies: Record<string, { reply: string }> }>("docs", "fixtures", name).replies).map(
       ([id, value]) => ({ id: `${name.replace(/_replies\.json$/, "")}:${id}`, text: value.reply }),
     );
-  return [...presentation, ...replies("physics_replies.json"), ...replies("chemistry_replies.json")];
+  // The first tour streams these to every new account.
+  const tour = Object.entries(recordedReplies as unknown as Record<string, { scan: string }>)
+    .map(([language, reply]) => ({ id: `tour:${language}`, text: reply.scan }));
+  return [...presentation, ...replies("physics_replies.json"), ...replies("chemistry_replies.json"), ...tour];
 }
 
 /** What models write that the corpora above hold too little of. */

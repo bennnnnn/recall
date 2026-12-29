@@ -7,6 +7,7 @@ import { useStreamedText } from "@/features/tour/hooks/useStreamedText";
 import { isNewAccount, resetTouredForTest } from "@/features/tour/model/firstTour";
 import { recordedReplies } from "@/features/tour/model/recordedReplies";
 import type { User } from "@/lib/api";
+import { emitAppEvent } from "@/lib/appEvents";
 
 let mockUser: Partial<User> | null = null;
 let mockNoChats = true;
@@ -81,6 +82,26 @@ describe("the first tour", () => {
     await pass(500);
     expect(screen.queryByText("tour playing")).toBeNull();
     listen.mockRestore();
+  });
+
+  it("goes with its account when that is signed out", async () => {
+    const view = await render(<FirstTour />);
+    await pass(500);
+    expect(screen.getByText("tour playing")).toBeTruthy();
+    mockUser = null;
+    await view.rerender(<FirstTour />);
+    await pass(500);
+    expect(screen.queryByText("tour playing")).toBeNull();
+  });
+
+  it("does not open over the answer to something already sent, from the scanner too", async () => {
+    mockCovered = true; // the scanner, whose Send this is
+    const view = await render(<FirstTour />);
+    await act(async () => emitAppEvent("replyAsked", {}));
+    mockCovered = false;
+    await view.rerender(<FirstTour />);
+    await pass(500);
+    expect(screen.queryByText("tour playing")).toBeNull();
   });
 
   it("waits behind the phone's own prompt for its answer", async () => {

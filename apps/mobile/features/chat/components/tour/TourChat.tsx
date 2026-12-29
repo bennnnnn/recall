@@ -9,6 +9,7 @@ import { USER_COLUMN } from "@/features/chat/components/userColumn";
 import { composerBottom } from "@/features/chat/components/tour/composerPoints";
 import type { Stage } from "@/lib/tourStage";
 import type { Message } from "@/lib/api";
+import { useReduceMotion } from "@/lib/theme/motion";
 import { Space } from "@/lib/theme/space";
 
 const SENT_AT = "2026-12-29T12:00:00Z";
@@ -21,6 +22,7 @@ export function TourChat({ stage, sent, photoUri, reply, done }: {
   reply: string;
   done: boolean;
 }) {
+  const reduceMotion = useReduceMotion();
   const list = useRef<ScrollViewInstance>(null);
   const message = useMemo<Message>(
     () => ({ id: "tour", role: "user", content: sent, model: null, created_at: SENT_AT, local_image_uri: photoUri }),
@@ -33,7 +35,7 @@ export function TourChat({ stage, sent, photoUri, reply, done }: {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.page, { paddingBottom: composerBottom(stage) + COMPOSER_HEIGHT + Space.md }]}
       // The answer is at the end of its working: the page follows it down as it is written.
-      onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+      onContentSizeChange={() => list.current?.scrollToEnd({ animated: !reduceMotion })}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.user}>

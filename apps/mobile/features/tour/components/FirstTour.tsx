@@ -4,6 +4,7 @@ import { usePathname } from "expo-router";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { markToured, useFirstTourDue } from "@/features/tour/model/firstTour";
+import { onAppEvent } from "@/lib/appEvents";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 import { useCountWelcomePage, useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 
@@ -24,16 +25,20 @@ export function FirstTour() {
   const [visible, setVisible] = useState(false);
   // Another page (the day's plans) is never covered: the tour waits for it to close.
   const covered = useFullScreenOpen();
-  useCountWelcomePage(visible);
-  // Someone already typing on the home (its chats were slow to load) is not interrupted.
-  const [typedFor, setTypedFor] = useState<string | null>(null);
+  // Someone already typing on the home (its chats were slow to load), or who has sent something,
+  // a scanned photo too, is not interrupted.
+  const [busyFor, setBusyFor] = useState<string | null>(null);
   const id = useAuthOptional()?.user?.id;
+  // Signed out under it, the page goes with its account.
+  const shown = visible && id === openFor;
+  useCountWelcomePage(shown);
   useEffect(() => {
     if (!id || !onHome || covered) return;
-    const sub = Keyboard.addListener("keyboardDidShow", () => setTypedFor(id));
+    const sub = Keyboard.addListener("keyboardDidShow", () => setBusyFor(id));
     return () => sub.remove();
   }, [covered, id, onHome]);
-  const ready = onHome && !covered && due !== openFor && due !== typedFor ? due : null;
+  useEffect(() => (id ? onAppEvent("replyAsked", () => setBusyFor(id)) : undefined), [id]);
+  const ready = onHome && !covered && due !== openFor && due !== busyFor ? due : null;
   useEffect(() => {
     if (!ready) return;
     const open = () => {
@@ -55,7 +60,7 @@ export function FirstTour() {
   const close = useCallback(() => setVisible(false), []);
   if (!openFor) return null;
   return (
-    <FullScreenModal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={close}>
+    <FullScreenModal visible={shown} animationType="fade" statusBarTranslucent onRequestClose={close}>
       <Suspense fallback={null}>
         <TourPage onClose={close} />
       </Suspense>

@@ -1085,7 +1085,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay atomic rows; `type` follows the topic and still drives prompt priority.
 - ✅ **Reads your recent chats once** — the first time the Memory screen opens, a
   `memory_history_scan` job reads the user lines of the 40 most recent non-quiz chats and
-  records `users.memory_history_scanned_at`; the screen shows "Reading your recent chats…"
+  records `users.memory_history_scanned_at`; the screen shows "Updating memory…"
   until it finishes. Chats are read newest first and a pass only adds facts memory is
   missing, so an old line never overrules a newer fact. Lines written before the user's last
   hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
