@@ -833,3 +833,75 @@ def test_live_talk_in_an_english_app_listens_for_the_amharic_of_its_chat(
     assert [call.kwargs["routes"] for call in calls] == [
         speech_service.live_talk_routes(language) for language in heard
     ]
+
+
+def _early_frame(pcm: bytes, early_id: str = "e1", **over: Any) -> dict[str, Any]:
+    audio = base64.b64encode(pcm).decode()
+    return {"type": "early", "id": early_id, "sample_rate": 16_000, "audio_base64": audio, **over}
+
+
+def _early_turn(turn_id: str = "t1", early_id: str = "e1") -> dict[str, Any]:
+    frame = {"type": "turn", "turn_id": turn_id, "early": early_id, "speech_ms": 2000}
+    return {**frame, "ended_ms_ago": 550, "lead_ms": 0}
+
+
+def test_live_talk_words_of_a_pause_answer_the_turn_and_are_asked_once() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_frame(b"\2\0" * 16_000))
+            socket.send_json(_early_turn())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0] == {
+        "type": "transcript",
+        "turn_id": "t1",
+        "text": "What is the capital of Australia?",
+    }
+    # Once at each pause, the second time with all that was said, and none for the turn.
+    clips = [call.args[1] for call in seen["transcribe"].call_args_list]
+    assert [len(clip) - 44 for clip in clips] == [32_000, 64_000]
+    assert clips[1][44:] == b"\1\0" * 16_000 + b"\2\0" * 16_000
+
+
+def test_live_talk_turn_asks_again_when_its_early_words_failed() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen:
+        seen["transcribe"].side_effect = [RuntimeError("down"), "What is the capital?"]
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(_early_frame(b"\1\0" * 16_000))
+            socket.send_json(_early_turn())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0]["text"] == "What is the capital?"
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        _early_frame(b""),
+        _early_frame(b"\1"),
+        _early_frame(b"\1\0", early_id=""),
+        _early_frame(b"\1\0", sample_rate=1),
+        _early_frame(b"\1\0", audio_base64="%"),
+        _early_turn(early_id="never sent"),
+    ],
+)
+def test_live_talk_refuses_a_bad_early_frame(frame: dict[str, Any]) -> None:
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            socket.send_json(frame)
+            assert socket.receive_json()["code"] == "invalid_frame"
+        finally:
+            ws.__exit__(None, None, None)
+    seen["transcribe"].assert_not_called()

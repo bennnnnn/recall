@@ -8,6 +8,7 @@
  * The frames, both ways, are the server's `modules/speech/live_socket.py`. No reconnect: a socket that
  * drops ends the call, which the user starts again with one tap.
  */
+import type { EarlySpeech } from "@/features/speech/model/liveStreamEar";
 import { withAppVersion } from "@/lib/api/appVersionHeader";
 import { liveTalkWebSocketUrl } from "@/lib/api/connectivity";
 import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
@@ -70,16 +71,16 @@ type LiveTalkTurnUpload = {
   turnId: string;
   speechMs: number;
   endedMsAgo: number;
-} & ({ audioBase64: string; filename: string; leadMs: number } | { text: string });
+} & ({ audioBase64: string; filename: string; leadMs: number } | { early: string; leadMs: number } | { text: string });
 
 /** A turn as the socket's `turn` frame says it (docs/LIVE_TALK.md). */
 function turnFrame(turn: LiveTalkTurnUpload): Record<string, unknown> {
   return {
     type: "turn",
     turn_id: turn.turnId,
-    ...("text" in turn
-      ? { text: turn.text }
-      : { audio_base64: turn.audioBase64, filename: turn.filename, lead_ms: Math.max(0, Math.round(turn.leadMs)) }),
+    ...("text" in turn ? { text: turn.text } : { lead_ms: Math.max(0, Math.round(turn.leadMs)) }),
+    ...("early" in turn ? { early: turn.early } : {}),
+    ...("audioBase64" in turn ? { audio_base64: turn.audioBase64, filename: turn.filename } : {}),
     speech_ms: Math.round(turn.speechMs),
     ended_ms_ago: Math.max(0, Math.round(turn.endedMsAgo)),
   };
@@ -87,6 +88,8 @@ function turnFrame(turn: LiveTalkTurnUpload): Record<string, unknown> {
 
 export type LiveTalkConnection = {
   sendTurn: (turn: LiveTalkTurnUpload) => boolean;
+  /** What the user said so far in an utterance, at a pause: transcribed before the turn comes. */
+  sendEarly: (speech: EarlySpeech) => void;
   /**
    * Open the call's transcriber: the phone's WebRTC offer for OpenAI's answer, which the server
    * trades with the session it mints. Rejects when the server could not open one.
@@ -163,6 +166,8 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
     if (options.signal?.aborted) onAbort(); // hung up while the token refreshed
     const connection: LiveTalkConnection = {
       sendTurn: (turn) => sendJson(socket, turnFrame(turn)),
+      sendEarly: ({ id, sampleRate, audioBase64 }) =>
+        void sendJson(socket, { type: "early", id, sample_rate: sampleRate, audio_base64: audioBase64 }),
       listen: (offerSdp) => new Promise<string>((resolveListen, rejectListen) => {
         if (listenAnswer || !sendJson(socket, { type: "listen_offer", sdp: offerSdp })) {
           rejectListen(new Error("listen_failed"));

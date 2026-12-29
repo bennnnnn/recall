@@ -78,7 +78,7 @@ const RECORDER_START_GRACE_MS = 2_000;
  */
 type MeterKind = "average" | "peak";
 
-function platformMeterKind(): MeterKind {
+export function platformMeterKind(): MeterKind {
   return Platform.OS === "android" ? "peak" : "average";
 }
 

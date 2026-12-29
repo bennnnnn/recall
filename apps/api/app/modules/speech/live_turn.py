@@ -85,6 +85,8 @@ class TurnAsk:
     lead_ms: int = 0
     # The words, when the call's transcriber wrote them (no clip then).
     text: str | None = None
+    # The clip's words, already being written when the turn came (``live_early``).
+    early_words: asyncio.Task[tuple[str | None, float] | None] | None = None
     # A text turn's longest speech: the seconds since the call's turn before it.
     max_speech_seconds: float = _MAX_TURN_SECONDS
 
@@ -94,8 +96,11 @@ class TurnAsk:
 
     @property
     def path(self) -> str:
-        """How the words came: ``live`` (the call's transcriber) or ``clip`` (transcribed here)."""
-        return "clip" if self.text is None else "live"
+        """How the words came: ``live`` (the call's transcriber), ``early`` (transcribed here
+        from the user's pause) or ``clip`` (transcribed here once the turn came)."""
+        if self.text is not None:
+            return "live"
+        return "clip" if self.early_words is None else "early"
 
     def speech_seconds(self, words: str | None = None) -> float:
         """The user's speech to charge: the phone's length, held to what the clip can hold,
@@ -363,6 +368,10 @@ async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
     a text turn's words are already written (the call's transcriber is billed per call)."""
     if ask.text is not None:
         return ask.text, 0.0
+    if ask.early_words is not None:
+        early = await ask.early_words
+        if early is not None and early[0] is not None:
+            return early
     spent: list[float] = []
     text = await speech_service.transcribe_audio(
         call.settings,

@@ -2,13 +2,14 @@
  * One live talk call: the socket (`liveTalkSocket.ts`), the ear, the reply's voice
  * (`livePlayback.ts`) and the reducer that decides between them (`liveTalkTurnState.ts`). The
  * ear is the call's transcriber (`liveListenEar.ts`: the words written as the user speaks) where
- * it opens, else the recorded-clip ear (`liveEar.ts`), which also takes over from a transcriber
- * that fails mid-call.
+ * it opens, else the streaming ear (`liveStreamEar.ts`: what was said goes up at each pause),
+ * else the recorded-clip ear (`liveEar.ts`), which takes over from either when it fails.
  * Each event goes through the reducer, and this runs the commands it returns. The hook
  * (`useLiveTalk`) starts a call, shows its face and hangs it up.
  */
 import { isLiveDictationAvailable } from "@/features/speech/model/liveDictation";
 import { createLiveEar, type EarHandlers, type LiveEar, type Utterance } from "@/features/speech/model/liveEar";
+import { createStreamEar } from "@/features/speech/model/liveStreamEar";
 import { openListenEar } from "@/features/speech/model/liveListenEar";
 import type { LiveTalkSpeakEvent } from "@/features/speech/model/liveTalkEvents";
 import type { LiveTalkGate, LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
@@ -89,8 +90,8 @@ function runner(
     pending.utterance = null;
     const turn = { turnId: command.turnId, speechMs: command.speechMs };
     let sent = false;
-    if (utterance && "text" in utterance) {
-      sent = Boolean(parts.connection?.sendTurn({ ...turn, text: utterance.text, endedMsAgo: Date.now() - command.endedAt }));
+    if (utterance && !("file" in utterance)) {
+      sent = Boolean(parts.connection?.sendTurn({ ...turn, ...utterance, endedMsAgo: Date.now() - command.endedAt }));
     } else if (utterance) {
       const audioBase64 = await readRecordingBase64(utterance.file);
       await deleteVoiceRecording(utterance.file);
@@ -106,7 +107,7 @@ function runner(
     }
     logTiming("sent", {
       turn: command.turnId,
-      stt: utterance && "text" in utterance ? "live" : "clip",
+      stt: !utterance || "file" in utterance ? "clip" : "text" in utterance ? "live" : "early",
       speech_ms: command.speechMs,
       ended_ms_ago: Date.now() - command.endedAt,
     });
@@ -229,8 +230,20 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     onBargeIn: () => dispatch({ type: "barge_in" }),
     onError: () => dispatch({ type: "frame", frame: { type: "error", code: "mic_unavailable", ends_call: true } }),
   };
+  /** The ear in use failed: the recorded clip takes over, listening if the call was. */
+  const clipEar = () => {
+    parts.ear = createLiveEar(earHandlers);
+    dispatch({ type: "no_speech" });
+  };
   const parts: Parts = {
-    ear: createLiveEar(earHandlers),
+    ear: createStreamEar({
+      ...earHandlers,
+      onPause: (speech) => parts.connection?.sendEarly(speech),
+      onFailed: (error) => {
+        reportFailure("live_talk", error);
+        clipEar();
+      },
+    }),
     playback: createLivePlayback({
       onClipStarted: (turnId, first) => dispatch({ type: "clip_started", turnId, first, at: Date.now() }),
       onPlayingChange: (playing) => {
@@ -257,11 +270,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   });
   parts.connection = connection;
   // A server that streams no call to a transcriber: the clip ear, no WebRTC mic opened.
-  const listenEar = ready.live_listen === false ? null : await openTranscriber(connection, earHandlers, () => {
-    // The transcriber failed mid-call: the clip ear takes over, listening if the call was.
-    parts.ear = createLiveEar(earHandlers);
-    dispatch({ type: "no_speech" });
-  });
+  const listenEar = ready.live_listen === false ? null : await openTranscriber(connection, earHandlers, clipEar);
   if (options.signal?.aborted) {
     // Hung up while the transcriber opened: no "ready", so the mic never opens after the end
     // chime; the hook hears the abort as any connect's.

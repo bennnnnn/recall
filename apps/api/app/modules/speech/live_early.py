@@ -1,0 +1,101 @@
+"""Live talk's words before the utterance is over.
+
+The phone sends what the user has said at each short pause (an ``early`` frame: the sound since
+the last one, raw 16-bit mono PCM), and it is transcribed at once, beside the wait that decides
+whether they are done. The turn that follows names the utterance (``early``) in place of a clip,
+and its words are usually written by then: the upload and the transcriber no longer start only
+after that wait. A user who goes on talking sends more, and the whole is transcribed again.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import io
+import logging
+import wave
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES, SPEECH_MAX_B64_CHARS
+
+logger = logging.getLogger(__name__)
+
+_SAMPLE_WIDTH = 2
+_LOWEST_RATE = 8_000
+_HIGHEST_RATE = 48_000
+
+Words = tuple[str | None, float]
+# A clip's words and their cost, or None: not now (too many asked), the turn asks itself.
+Transcribe = Callable[[bytes], Awaitable[Words | None]]
+
+
+def pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
+    """16-bit mono PCM as a WAV file."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(_SAMPLE_WIDTH)
+        wav.setframerate(sample_rate)
+        wav.writeframes(pcm)
+    return out.getvalue()
+
+
+class EarlySpeech:
+    """The utterance being said: its sound so far, and its words being written."""
+
+    def __init__(self, transcribe: Transcribe) -> None:
+        self._transcribe = transcribe
+        self._id = ""
+        self._rate = 0
+        self._pcm = bytearray()
+        self._words: asyncio.Task[Words | None] | None = None
+        # Every transcription asked for: one overtaken by more speech still ends and is billed.
+        self._asked: set[asyncio.Task[Words | None]] = set()
+
+    def take(self, frame: dict[str, Any]) -> bool:
+        """An ``early`` frame: its sound joins the utterance's; False when it is not one."""
+        early_id, raw, rate = frame.get("id"), frame.get("audio_base64"), frame.get("sample_rate")
+        if not isinstance(early_id, str) or not 0 < len(early_id) <= 64:
+            return False
+        if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
+            return False
+        if not isinstance(rate, int) or not _LOWEST_RATE <= rate <= _HIGHEST_RATE:
+            return False
+        try:
+            pcm = base64.b64decode(raw, validate=True)
+        except (binascii.Error, ValueError):
+            return False
+        if early_id != self._id:
+            self._id, self._rate, self._pcm = early_id, rate, bytearray()
+        if (
+            not pcm
+            or len(pcm) % _SAMPLE_WIDTH
+            or rate != self._rate
+            or len(self._pcm) + len(pcm) > SPEECH_MAX_AUDIO_BYTES - 1_024
+        ):
+            return False
+        self._pcm += pcm
+        task = asyncio.create_task(self._write(pcm_wav(bytes(self._pcm), rate)))
+        self._words = task
+        self._asked.add(task)
+        task.add_done_callback(self._asked.discard)
+        return True
+
+    async def _write(self, clip: bytes) -> Words | None:
+        try:
+            return await self._transcribe(clip)
+        except Exception as exc:
+            # The turn asks again, and says what went wrong if it fails too.
+            logger.warning("live talk: early words failed: %s", type(exc).__name__)
+            return None
+
+    def finish(self, early_id: str) -> tuple[bytes, asyncio.Task[Words | None]] | None:
+        """The utterance ended: its whole clip and its words being written; None when this
+        is not the one being said."""
+        if early_id != self._id or self._words is None:
+            return None
+        clip, words = pcm_wav(bytes(self._pcm), self._rate), self._words
+        self._id, self._pcm, self._words = "", bytearray(), None
+        return clip, words
