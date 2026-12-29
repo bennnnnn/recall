@@ -18,9 +18,6 @@ jest.mock("expo-secure-store", () => ({
     mockKeychain.delete(key);
   }),
 }));
-jest.mock("@/lib/onboarding", () => ({
-  getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
-}));
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),

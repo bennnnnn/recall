@@ -25,7 +25,6 @@ const ANY_BOUNDARY = /^export (?:\{[^}]*\bErrorBoundary\b[^}]*\}|(?:function|con
 const ROOT_CATCHES = new Map([
   ["app/index.tsx", "the chat: each message and each block in it has its own boundary"],
   ["app/login.tsx", "the sign-in flow, before any account screen"],
-  ["app/onboarding.tsx", "the sign-in flow, before any account screen"],
   ["app/consent.tsx", "the sign-in flow, before any account screen"],
   ["app/+not-found.tsx", "draws only a link home"],
   ["app/+native-intent.tsx", "no screen: it turns a file another app opened in Recall into the chat route"],

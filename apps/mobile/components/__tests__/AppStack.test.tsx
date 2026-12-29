@@ -52,7 +52,6 @@ const routes = {
   _layout: RootLayout,
   index: ChatScreen,
   login: () => <Text>login screen</Text>,
-  onboarding: () => <Text>onboarding screen</Text>,
   consent: () => <Text>consent screen</Text>,
   todos: () => <Text>todos screen</Text>,
   gallery: () => <Text>library screen</Text>,

@@ -76,13 +76,9 @@ jest.mock("@/lib/auth/session", () => {
     getRefreshToken: jest.fn(async () => mockStoredToken && "refresh-a"),
     setTokenPair: jest.fn(async () => true),
     clearToken: jest.fn(async () => { generation++; }),
-    getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
     CorruptSessionError: class CorruptSessionError extends Error {},
   };
 });
-jest.mock("@/lib/onboarding", () => ({
-  getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
-}));
 jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
   readCachedUser: jest.fn(async () => null), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
@@ -152,7 +148,7 @@ function Chat() {
   return <Text>chat</Text>;
 }
 
-const SIGNED_OUT_ROUTES = ["/login", "/onboarding"];
+const SIGNED_OUT_ROUTES = ["/login"];
 const SIGNED_IN_ROUTES = ["/", "/consent"];
 
 /**
@@ -169,16 +165,6 @@ function useStackGuard(route: string) {
   return loading || guarded;
 }
 
-/** The introduction a sign-out opens on; its Get started goes on to sign-in. */
-function Onboarding() {
-  const { completeOnboarding } = useAuth();
-  const getStarted = async () => {
-    await completeOnboarding();
-    mockGo("/login");
-  };
-  return <Text onPress={() => void getStarted()}>get started</Text>;
-}
-
 function App() {
   const [route, setRoute] = useState(mockRoute);
   useLayoutEffect(() => {
@@ -190,7 +176,7 @@ function App() {
   return (
     <>
       <AiConsentRedirect />
-      {route === "/login" ? <LoginScreen /> : route === "/consent" ? <AiConsentScreen /> : route === "/onboarding" ? <Onboarding /> : <Chat />}
+      {route === "/login" ? <LoginScreen /> : route === "/consent" ? <AiConsentScreen /> : <Chat />}
     </>
   );
 }
@@ -249,8 +235,6 @@ it("an account from before sign-in agreed: signing out from the consent screen a
   expect(view.getByText("onboarding.consent_title")).toBeOnTheScreen();
 
   await act(async () => fireEvent.press(view.getByText("onboarding.consent_decline")));
-  await settle();
-  await act(async () => fireEvent.press(view.getByText("get started")));
   await settle();
   await act(async () => fireEvent.press(view.getByText("login.have_account")));
   expect(view.getByText("login.agree_line")).toBeOnTheScreen();

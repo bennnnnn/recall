@@ -10,7 +10,6 @@ import {
   type ViewStyle,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Redirect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
@@ -53,7 +52,7 @@ export default function LoginScreen() {
 }
 
 function SignIn() {
-  const { token, loading, onboarded } = useAuth();
+  const { token, loading } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -74,7 +73,6 @@ function SignIn() {
   // agrees, so a sign-in comes back agreed; an account the server answers without it (an
   // older API) is sent to the consent screen from there (AiConsentRedirect).
   if (token) return null;
-  if (!onboarded) return <Redirect href="/onboarding" />;
 
   const gradientColors = [theme.primaryLight, theme.bg] as const;
 

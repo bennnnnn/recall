@@ -26,7 +26,7 @@ type Router = ReturnType<typeof useRouter>;
 type Place = { pathname: string; chatId: string | undefined };
 
 /** The sign-in flow, which ends on New chat by itself: the file waits for it there. */
-const SIGN_IN_ROUTES: ReadonlySet<string> = new Set(["/login", "/onboarding", "/consent"]);
+const SIGN_IN_ROUTES: ReadonlySet<string> = new Set(["/login", "/consent"]);
 
 /**
  * Brings New chat to the front, its composer holding the file. On a chat it starts New chat

@@ -76,7 +76,6 @@ jest.mock("@/contexts/AuthContext", () => ({
     user: null,
     ...mockSignedIn,
     loading: false,
-    onboarded: true,
     signInWithApple: () =>
       new Promise<void>((resolve) => {
         resolveApple = resolve;

@@ -52,7 +52,6 @@ export function AppStack({ signedIn }: Props) {
       />
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={stackAuthTransition(reduceMotion)} />
-        <Stack.Screen name="onboarding" options={stackAuthTransition(reduceMotion)} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen
