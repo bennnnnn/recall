@@ -241,6 +241,11 @@ def only_maths(text: str) -> bool:
     return bool(called or _DRAWN.search(text) or _RELATION.search(text) or _OPERATOR.search(text))
 
 
+def states(maths: str) -> bool:
+    """``maths`` is an equation or an inequality, whose verb is no guess."""
+    return _RELATION.search(maths) is not None
+
+
 def is_drawn(text: str) -> bool:
     """``text`` holds keypad LaTeX, which no title shows."""
     return _DRAWN.search(text) is not None

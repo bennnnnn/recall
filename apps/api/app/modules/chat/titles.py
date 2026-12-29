@@ -482,7 +482,9 @@ def finalize_generated_title(
         named = ChatTitle(title_maths.superscript_powers(fallback_title(user_message, locale).text))
         if title_maths.holds(named.text, maths):
             return named
-        return _ask_beside(words, maths) or named
+        if not title_maths.holds(words, maths):
+            return named  # "the square root of 16"
+        return _ask_beside(words, maths) or _maths_title(maths, maths, locale)
     return ChatTitle(title_maths.superscript_powers(title))
 
 
@@ -565,7 +567,9 @@ def _ask_beside(words: str, maths: str) -> ChatTitle | None:
         and len(" ".join(parts[start:end])) <= _FALLBACK_CHARS
     ]
     clause = (start for start in fits if start == 0 or parts[start - 1][-1] in ",;:.?!)-")
-    start = next(clause, fits[0] if fits else None)
+    start = next(clause, None)
+    if start is None and fits and not title_maths.states(maths):
+        start = fits[0]  # a verb guessed from a sum is no better than "find the derivative of"
     named = normalize_chat_title(" ".join(parts[start:end])) if start is not None else None
     return (
         ChatTitle(title_maths.superscript_powers(named[0].upper() + named[1:])) if named else None

@@ -140,12 +140,12 @@ def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str)
         (
             "hey can you help me with this one problem my teacher gave, x+3=5",
             "x + 3 = 5",
-            "Problem my teacher gave, x+3=5",
+            "Solving x + 3 = 5",
         ),
         (
             "Please help me understand how to solve this one: sin x + cos x + tan x = 0",
             "sin x + cos x + tan x = 0",
-            "To solve this one: sin x + cos x + tan x = 0",
+            "Solving sin x + cos x + tan x = 0",
         ),
     ],
 )
@@ -326,6 +326,11 @@ def test_a_photo_s_equation_names_it_whatever_the_caption_s_letters(caption: str
             "hey can you please help me with question 4 - find the derivative of x^3+2x please help",
             "x³ + 2x",
             "Find the derivative of x³+2x",
+        ),
+        (
+            "Hi, I'm in grade 9 and my teacher gave us homework that I can't do. 2x+3=7",
+            "2x + 3 = 7",
+            "Solving 2x + 3 = 7",
         ),
         ("why use SELECT * in SQL", "Using SELECT * in SQL", "Using SELECT * in SQL"),
     ],
