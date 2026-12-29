@@ -228,6 +228,11 @@ def test_a_function_of_a_number_is_calculated(sent: str) -> None:
     assert named is not None and named.text == f"Calculating {sent}"
 
 
+def test_two_numbered_unknowns_are_two() -> None:
+    named = titles.finalize_generated_title("x₁ + x₂ = 5", "x₁ + x₂ = 5")
+    assert named is not None and not named.text.startswith("Solving")
+
+
 def test_a_model_s_own_product_keeps_its_signs() -> None:
     named = titles.finalize_generated_title("Calculating 2 * 3 * 4", "what is 2*3*4")
     assert named is not None and named.text.count("*") + named.text.count("×") == 2

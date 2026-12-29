@@ -54,6 +54,8 @@ _COMMAND = re.compile(r"\\[A-Za-z]+")
 _LETTERS = re.compile(r"[^\W\d_²³¹⁰⁴-⁹⁻ⁿ]+")
 _FUNCTION = re.compile(rf"\\({'|'.join(_CALLS)})(?![A-Za-z])")
 _SPACED_CALL = re.compile(rf"\b({'|'.join(_CALLS)})[ ]+")
+# The base in "log₂8", which is no part of the name.
+_BASE = re.compile(r"(?<=log)[₀-₉]+")
 # "sin 30" and "log₂8", as a calculator's keys write them.
 _CALLED_ON_A_NUMBER = re.compile(rf"\b(?:{'|'.join(_CALLS)})[₀-₉]*[ ]*\d")
 _DOLLARS = re.compile(r"\$([^$\n]+)\$")
@@ -184,7 +186,7 @@ def _is_word(token: str) -> bool:
         return True
     if in_other_script(token):  # a Hindi vowel sign ends a run of letters: "का" is one
         return True
-    runs = _LETTERS.findall(re.sub("[₀-₉]", " ", token))  # "log₂8" is log and a number
+    runs = _LETTERS.findall(_BASE.sub(" ", token))
     prose = [run for run in runs if run.casefold() not in _FUNCTIONS]
     if any(len(run) > 2 for run in prose):
         return True
@@ -299,7 +301,7 @@ def _named(command: re.Match[str]) -> str:
 
 def _unknowns(text: str) -> set[str]:
     drawn = {sign.group(0) for sign in _GREEK.finditer(text)}
-    runs = _LETTERS.findall(_COMMAND.sub(" ", text))
+    runs = _LETTERS.findall(_BASE.sub(" ", _COMMAND.sub(" ", text)))
     letters = {c for run in runs if run.casefold() not in _FUNCTIONS for c in run}
     return (letters - {"e", "π"}) | drawn
 
