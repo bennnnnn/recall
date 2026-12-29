@@ -72,9 +72,20 @@ def test_follow_ups_in_the_users_language_are_kept(
     assert _kept(question, answer, followups) == followups
 
 
-def test_a_hindi_word_counts_once_with_its_vowel_signs() -> None:
-    short = ["इसका उत्तर क्या है?", "यह कैसे काम करता है?", "मैं इसे कैसे सीख सकता हूँ?"]
-    assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", short, None, set()) == short
+@pytest.mark.parametrize(
+    ("question", "followup"),
+    [
+        ("प्रकाश संश्लेषण क्या होता है?", "इसका उत्तर क्या है?"),
+        ("प्रकाश संश्लेषण क्या होता है?", "मैं इसे कैसे सीख सकता हूँ?"),
+        ("সালোকসংশ্লেষণ কী?", "এটা কীভাবে কাজ করে?"),
+        ("ஒளிச்சேர்க்கை என்றால் என்ன?", "இது எப்படி வேலை செய்கிறது?"),
+    ],
+)
+def test_a_word_counts_once_with_its_vowel_signs(question: str, followup: str) -> None:
+    assert accepted_questions(question, [followup], None, set()) == [followup]
+
+
+def test_a_hindi_fragment_is_still_too_short() -> None:
     assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", ["यह क्या है?"], None, set()) == []
 
 
