@@ -19,6 +19,7 @@ from app.core.config import Settings, validate_production_settings
 from app.core.db import engine, warmup_db_pool
 from app.core.document_executor import shutdown_document_executor
 from app.core.logging import setup_logging
+from app.core.preload import load_packages
 from app.core.redis import get_jobs_redis_client, get_redis_client
 from app.core.redis_policy import check_eviction_policy
 from app.core.saturation import start_saturation_monitor, stop_saturation_monitor
@@ -69,6 +70,17 @@ def setup_mcp_adapters(settings: Settings) -> None:
         register(ImageSearchAdapter(settings))
 
 
+# What a turn reads, solves and finishes with (0.5 s and 15 MB, measured 2026-12-29).
+_TURN_PACKAGES = tuple(
+    f"app.modules.{name}" for name in ("math", "physics", "chemistry", "money", "todos", "chat")
+)
+
+
+def load_turn_modules() -> None:
+    """What a turn uses, so no user's first reply waits for it on the event loop."""
+    load_packages(_TURN_PACKAGES)
+
+
 async def initialize_process(settings: Settings) -> None:
     setup_logging(json_output=settings.environment == "production", level=settings.log_level)
     init_sentry(settings)
@@ -82,6 +94,7 @@ async def initialize_process(settings: Settings) -> None:
     await warmup_db_pool()
     start_saturation_monitor({"sockets": open_socket_count})
     if role in ("all", "api"):
+        load_turn_modules()
         await warm_sympy_pool(warm_pool_worker)
         install_chat_stop_on_signal()
 
