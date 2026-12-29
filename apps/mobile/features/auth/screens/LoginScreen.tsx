@@ -58,7 +58,9 @@ function SignIn() {
   const s = useMemo(() => makeStyles(theme), [theme]);
   // Asked first, before Apple, Google or email (owner, 2026-12-29).
   const [choice, setChoice] = useState<AccountChoice | null>(null);
-  const undo = () => setChoice(null);
+  // Owned here, not by the buttons: Back unmounts those, and a sign-in under way must still hold the next.
+  const login = useLoginActions();
+  const undo = () => { if (!login.busy) setChoice(null); };
   useAndroidBack(choice !== null, undo);
 
   if (loading) {
@@ -83,11 +85,11 @@ function SignIn() {
         // While the connection is down, said quietly over the ways in: a failed sign-in pops nothing up.
         footer={<>
           <ConnectionLine />
-          {choice ? <SignInActions choice={choice} s={s} theme={theme} /> : <AccountQuestion onChoose={setChoice} s={s} />}
+          {choice ? <SignInActions choice={choice} login={login} s={s} theme={theme} /> : <AccountQuestion onChoose={setChoice} s={s} />}
         </>}
       >
         {choice ? (
-          <HeaderButton icon="arrow-left" variant="plain" onPress={undo} accessibilityLabel={t("common.back")} style={BACK} />
+          <HeaderButton icon="arrow-left" variant="plain" onPress={undo} accessibilityLabel={t("common.back")} disabled={login.busy} style={BACK} />
         ) : null}
         <View style={s.hero}>
           <View style={s.logoGlow}>
@@ -154,10 +156,12 @@ function ProviderButton({ provider, busyProvider, label, onPress, base, spinnerC
   );
 }
 
+type SignInActionsProps = { choice: AccountChoice; login: ReturnType<typeof useLoginActions>; s: Styles; theme: Theme };
+
 /** The ways in, and the line a tap agrees to: pinned under the hero by `AuthScrollLayout`. */
-function SignInActions({ choice, s, theme }: { choice: AccountChoice; s: Styles; theme: Theme }) {
+function SignInActions({ choice, login, s, theme }: SignInActionsProps) {
   const { t } = useTranslation();
-  const { busyProvider, busy, handleApple, handleGoogle, handleDev } = useLoginActions();
+  const { busyProvider, busy, handleApple, handleGoogle, handleDev } = login;
   const showDevLogin = config.devAuthEnabled && __DEV__;
   const showGoogleLogin =
     !isExpoGo() &&

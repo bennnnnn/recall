@@ -123,6 +123,16 @@ describe("LoginScreen", () => {
     expect(view.queryByText("login.apple")).toBeNull();
   });
 
+  it("stays on the way in while a sign-in is under way, so a second one cannot start beside it", async () => {
+    const view = await renderWays("login.have_account");
+    await act(async () => { fireEvent.press(view.getByText("login.google")); });
+    await act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
+    expect(view.queryByText("login.have_account")).toBeNull();
+    await act(async () => { resolveGoogle?.(); });
+    await act(async () => { fireEvent.press(view.getByLabelText("common.back")); });
+    expect(view.getByText("login.have_account")).toBeOnTheScreen();
+  });
+
   it("says in one sentence that continuing agrees to the outside AI services, with Terms and Privacy Policy as its links", async () => {
     // The tap that signs in is the agreement (features/auth/api.ts sends it with the
     // sign-in), so the line names who answers; the Privacy Policy says what they receive.
