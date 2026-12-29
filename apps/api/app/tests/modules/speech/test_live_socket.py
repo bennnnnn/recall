@@ -25,6 +25,7 @@ from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech import service as speech_service
+from app.modules.speech.live_early import EarlySpeech
 from app.modules.speech.live_listen import Listener
 from app.modules.speech.live_socket import _turn_ask
 from app.modules.speech.live_talk import live_talk_available
@@ -987,3 +988,21 @@ def test_live_talk_counts_an_utterance_once_however_often_it_pauses() -> None:
             ws.__exit__(None, None, None)
     # One for each pause, and none for the turn.
     assert seen["transcribe"].await_count == pauses
+
+
+async def test_an_utterance_id_used_again_is_counted_again() -> None:
+    """Two ids in turn got past the rate: the count was kept by the phone's own id."""
+    numbers: list[int] = []
+
+    async def transcribe(number: int, clip: bytes) -> tuple[str | None, float]:
+        numbers.append(number)
+        return "hi", 0.0
+
+    early = EarlySpeech(transcribe)
+    for _ in range(3):
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+        assert early.take(_early_frame(b"\1\0" * 100, "b", more=True))
+    await asyncio.sleep(0)
+    assert len(numbers) == 6
+    assert len(set(numbers)) == 3

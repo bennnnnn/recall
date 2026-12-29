@@ -31,9 +31,9 @@ _HIGHEST_RATE = 48_000
 _MOST_PAUSES = 30
 
 Words = tuple[str | None, float]
-# An utterance's id and its clip so far, to its words and their cost; it raises when
+# An utterance's number in the call and its clip so far, to its words and their cost; it raises when
 # the account may not ask now.
-Transcribe = Callable[[str, bytes], Awaitable[Words]]
+Transcribe = Callable[[int, bytes], Awaitable[Words]]
 
 
 def pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
@@ -63,6 +63,8 @@ class EarlySpeech:
     def __init__(self, transcribe: Transcribe) -> None:
         self._transcribe = transcribe
         self._id = ""
+        # Counted here, never the phone's word: an id left and used again is a new utterance.
+        self._number = 0
         self._rate = 0
         self._pcm = bytearray()
         self._pauses = 0
@@ -85,6 +87,7 @@ class EarlySpeech:
             return False
         if early_id != self._id:
             self._id, self._rate, self._pcm, self._pauses = early_id, rate, bytearray(), 0
+            self._number += 1
         if (
             not pcm
             or len(pcm) % _SAMPLE_WIDTH
@@ -98,15 +101,15 @@ class EarlySpeech:
         if frame.get("more") is True or self._pauses > _MOST_PAUSES:
             self._words = None  # those written so far lack this sound
             return True
-        task = asyncio.create_task(self._write(early_id, pcm_wav(bytes(self._pcm), rate)))
+        task = asyncio.create_task(self._write(self._number, pcm_wav(bytes(self._pcm), rate)))
         self._words = task
         self._asked.add(task)
         task.add_done_callback(self._asked.discard)
         return True
 
-    async def _write(self, early_id: str, clip: bytes) -> Words | None:
+    async def _write(self, number: int, clip: bytes) -> Words | None:
         try:
-            return await self._transcribe(early_id, clip)
+            return await self._transcribe(number, clip)
         except Exception as exc:
             # Refused (minutes, spend, consent, rate) or failed: the turn asks again, and says
             # what went wrong.

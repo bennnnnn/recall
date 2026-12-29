@@ -249,7 +249,7 @@ class _Call:
         self.listener: Listener | None = None
         self.early = EarlySpeech(self._early_words)
         # The utterance whose place in the rate was taken: its later pauses take no other.
-        self.early_counted = ""
+        self.early_counted = 0
         self.listening: asyncio.Task[None] | None = None
         # When the last turn came (or the call opened): a text turn spoke no longer than this.
         self.last_turn_at = time.monotonic()
@@ -263,18 +263,18 @@ class _Call:
         await access_tokens.check_access(call.redis, self.token, call.settings, expired_ok=True)
         return await _gate(call.redis, call.settings, await _load_user(call.user_id))
 
-    async def _early_words(self, early_id: str, clip: bytes) -> Words:
+    async def _early_words(self, number: int, clip: bytes) -> Words:
         """The words of an utterance not yet over, asked for only where its turn could be."""
         call = self.call
         await self._allowed()
-        if early_id != self.early_counted:
+        if number != self.early_counted:
             await require_speech_rate(
                 call.redis,
                 call.settings,
                 f"speech_early_rl:{call.user_id}",
                 quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
             )
-            self.early_counted = early_id
+            self.early_counted = number
         with bound_log_ids(chat_id=call.chat_id, transport="live_talk"):
             return await transcribe(
                 call,

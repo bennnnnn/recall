@@ -49,12 +49,14 @@ type Take = {
   leadMs: number | null;
   /** The last voice already sent: a pause sends once, and again only after more speech. */
   sentVoiceAt: number | null;
+  /** The last sound of any loudness already sent: soft words after a pause still go up. */
+  sentSoundAt: number | null;
 };
 
 function newTake(id: string, at: number): Take {
   return {
     id, mic: null, vad: startVad(at), settings: LISTENING, done: false,
-    sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null,
+    sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null, sentSoundAt: null,
   };
 }
 
@@ -73,9 +75,13 @@ function keepLead(take: Take, at: number): void {
 }
 
 /** The sound not sent yet, now sent; null when there is none. */
-function takeUnsent(take: Take): EarlySpeech | null {
+function takeUnsent(take: Take, more: boolean): EarlySpeech | null {
+  if (!more) {
+    take.sentVoiceAt = take.vad.lastVoiceAt;
+    take.sentSoundAt = take.vad.lastSoundAt ?? null;
+  }
   if (take.unsent.length === 0) return null;
-  const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent) };
+  const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent), ...(more ? { more } : {}) };
   take.unsent = [];
   take.unsentMs = 0;
   return speech;
@@ -109,7 +115,7 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     if (current.done || (outcome.type !== "no_speech" && outcome.type !== "turn_ended")) return;
     if (take === current) take = null;
     if (outcome.type === "turn_ended") {
-      if (current.sentVoiceAt !== current.vad.lastVoiceAt) sendUnsent(current);
+      if (current.sentSoundAt !== current.vad.lastSoundAt) sendUnsent(current);
       handlers.onUtterance({ early: current.id, leadMs: current.leadMs ?? 0 }, outcome.endedAt, outcome.speechMs);
       void close(current);
       return;
@@ -119,9 +125,8 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
 
   /** `more`: a part of speech still going, transcribed only at its pause. */
   const sendUnsent = (current: Take, more = false) => {
-    if (!more) current.sentVoiceAt = current.vad.lastVoiceAt;
-    const speech = takeUnsent(current);
-    if (speech) handlers.onPause(more ? { ...speech, more } : speech);
+    const speech = takeUnsent(current, more);
+    if (speech) handlers.onPause(speech);
   };
 
   const onReading = (current: Take, sound: Int16Array, at: number) => {

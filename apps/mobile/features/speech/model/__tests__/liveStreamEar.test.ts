@@ -14,7 +14,7 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 const RATE = 16_000;
 /** Heard, but under the level that counts as speech. */
-const SOFT = 370;
+const SOFT = 160;
 let clock = 1_000_000;
 
 /** `ms` of sound at one loudness, a tenth of a second at a time, as the phone hands it over. */
@@ -129,4 +129,16 @@ it("sends a long run of speech in parts, at 16 kHz whatever the phone records", 
   expect(sent.every((speech) => speech.sampleRate === RATE)).toBe(true);
   expect(Math.max(...sent.map((speech) => speech.audioBase64.length))).toBeLessThan(500_000);
   expect(sent.reduce((sum, speech) => sum + seconds(speech), 0)).toBeCloseTo(25.25, 1);
+});
+
+it("sends the soft words that follow a pause before the turn ends", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  speak(1_000);
+  quiet(300);
+  hear(SOFT, 300);
+  expect(heard.onUtterance).toHaveBeenCalledTimes(1);
+  expect(heard.onPause).toHaveBeenCalledTimes(2);
+  expect(seconds(heard.onPause.mock.calls[1]![0])).toBeGreaterThan(0.2);
+  expect(heard.onPause.mock.invocationCallOrder[1]).toBeLessThan(heard.onUtterance.mock.invocationCallOrder[0]!);
 });
