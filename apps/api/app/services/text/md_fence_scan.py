@@ -183,6 +183,14 @@ def block_end(text: str, fence: Fence) -> int:
     return fence.end - 1 if text[fence.end - 1 : fence.end] == "\n" else fence.end
 
 
+def fence_with_body(text: str, fence: Fence, body: str) -> str:
+    """The closed ``fence`` block with ``body`` (one line) in place of its own. In a quote or a
+    list the line keeps the "> " or the indent."""
+    opener = text[fence.start : fence.body_start]
+    closer = text[fence.body_end : block_end(text, fence)]
+    return f"{opener}{fence.opener.prefix}{body}\n{closer}"
+
+
 def without_fences(text: str, replacement: str = "") -> str:
     """The text with every fence, closed or left open, as ``replacement``."""
     pieces: list[str] = []

@@ -16,6 +16,7 @@ from app.modules.math.tools.extractors.stated import (
 from app.modules.math.tools.function_def import substituted_eval_expr
 from app.modules.math.tools.newton_request import parse_newton_guess, strip_newton_leadin
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
+from app.services.text.text_match import word_index
 
 _SOLVE_FOR_VAR_RE = re.compile(
     r"\bsolve\s+for\s+(?:the\s+value\s+of\s+)?([a-zA-Z])(?![a-zA-Z])",
@@ -57,22 +58,6 @@ _TRAILING_OK_WORDS = frozenset({"please", "thanks", "now", "quickly", "briefly",
 _EQ_BIND_PREFIXES = ("let ", "set ", "given ", "if ", "when ", "where ")
 
 
-def _has_whole_word(cleaned: str, word: str) -> bool:
-    lower = cleaned.lower()
-    start = 0
-    n = len(word)
-    while True:
-        idx = lower.find(word, start)
-        if idx == -1:
-            return False
-        before_ok = idx == 0 or not lower[idx - 1].isalpha()
-        after = idx + n
-        after_ok = after >= len(lower) or not lower[after].isalpha()
-        if before_ok and after_ok:
-            return True
-        start = idx + 1
-
-
 def _leading_after_polite(cleaned: str) -> str:
     s = cleaned.strip()
     low = s.lower()
@@ -87,7 +72,7 @@ def _has_solve_cue(cleaned: str, equation_text: str = "") -> bool:
     """True for an imperative solve / requested variable, not a buried cue."""
     if equation_text and _requested_variable(cleaned, equation_text) is not None:
         return True
-    if any(_has_whole_word(cleaned, word) for word in _SOLVE_WORD_CUES):
+    if any(word_index(cleaned.lower(), word) != -1 for word in _SOLVE_WORD_CUES):
         return True
     low = _leading_after_polite(cleaned)
     for cue in _LEADING_SOLVE_CUES:

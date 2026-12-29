@@ -12,6 +12,7 @@ from app.modules.memory.commands import is_explicit_memory_command, is_memory_co
 from app.modules.memory.ops import normalize_memory_text
 from app.modules.turn_reading.routing import REPLY_WORDS, SOCIAL_WORDS
 from app.services.prompt_safety import said_by_user
+from app.services.text.text_match import whole_word_index
 from app.services.text.text_normalize import SENTENCE_BREAK
 
 _AS_OF_PREFIX_RE = re.compile(r"^As of \d{4}-\d{2}-\d{2}:\s*", re.IGNORECASE)
@@ -21,19 +22,7 @@ def contains_phrase(haystack: str, needle: str) -> bool:
     """True when ``needle`` appears with alphanumeric boundaries (CodeQL-safe)."""
     if not haystack or not needle:
         return False
-    h = haystack.lower()
-    n = needle.lower()
-    start = 0
-    while True:
-        index = h.find(n, start)
-        if index < 0:
-            return False
-        before_ok = index == 0 or not h[index - 1].isalnum()
-        after = index + len(n)
-        after_ok = after >= len(h) or not h[after].isalnum()
-        if before_ok and after_ok:
-            return True
-        start = index + 1
+    return whole_word_index(haystack.lower(), needle.lower()) != -1
 
 
 _HEALTH_NEEDLES = (

@@ -22,7 +22,7 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.answered_window import answered_window
+from app.modules.chat.answered_window import answered_window, last_reply
 from app.modules.chat.lesson.lesson_calls import QuizCard, fresh_practice
 from app.modules.chat.lesson.lesson_copy import LessonCopy, lesson_copy, titled_copy
 from app.modules.chat.practice_asked import listed_cards, repeats_asked
@@ -63,7 +63,7 @@ async def retry_parts(
         return None
     recent = answered_window(state.ctx)
     cards = last_reply_cards(recent)
-    last = _last_reply(recent) or ""
+    last = last_reply(recent) or ""
     titles = [
         line.strip()
         for line in last.splitlines()
@@ -81,11 +81,3 @@ async def retry_parts(
     # answer's, and a fix of one word and some maths names none (review of #2963).
     words = titled_copy(titles[-1]) or lesson_copy(text, locale)
     return None if quiz is None else (titles[-1], quiz, words)
-
-
-def _last_reply(recent: Sequence[Any]) -> str | None:
-    for message in reversed(recent):
-        if getattr(message, "role", None) == "assistant":
-            content = getattr(message, "content", None)
-            return content if isinstance(content, str) else None
-    return None

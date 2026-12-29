@@ -6,6 +6,7 @@ import re
 
 from app.modules.turn_reading.chart import is_chart_question
 from app.modules.turn_reading.diagrams import is_mermaid_question
+from app.services.text.text_match import whole_word_index
 
 _COMPARISON_TURN = re.compile(
     r"(?:"
@@ -54,22 +55,6 @@ _TECHNICAL_COMPARE_WORDS = (
 )
 
 
-def _has_whole_word(haystack: str, word: str) -> bool:
-    """Linear whole-word scan — avoid regex over the user turn."""
-    lower = haystack.lower()
-    start = 0
-    n = len(word)
-    while True:
-        idx = lower.find(word, start)
-        if idx < 0:
-            return False
-        before = lower[idx - 1] if idx > 0 else " "
-        after = lower[idx + n] if idx + n < len(lower) else " "
-        if not before.isalnum() and not after.isalnum():
-            return True
-        start = idx + n
-
-
 def is_structured_comparison_question(text: str) -> bool:
     """Table + code-card compare: languages/tools/features, not tea vs coffee."""
     if not is_comparison_question(text):
@@ -91,7 +76,7 @@ def is_structured_comparison_question(text: str) -> bool:
         )
     ):
         return True
-    return any(_has_whole_word(lower, word) for word in _TECHNICAL_COMPARE_WORDS)
+    return any(whole_word_index(lower, word) != -1 for word in _TECHNICAL_COMPARE_WORDS)
 
 
 _CALLOUT_TURN = re.compile(

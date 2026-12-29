@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.core.readings import reads_aside
+from app.modules.chat.answered_window import last_reply
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.quiz_cards import QUIZ_LANG, practice_cards
@@ -140,14 +141,6 @@ def posed_key_note(problem: str, answer: str) -> str:
     )
 
 
-def _last_reply(window: Sequence[Any]) -> str | None:
-    for message in reversed(window):
-        if getattr(message, "role", None) == "assistant":
-            content = getattr(message, "content", None)
-            return content if isinstance(content, str) else None
-    return None
-
-
 async def _key(problem: str, question: str, settings: Settings) -> VerifiedSolveBlock | None:
     """The checked solve of ``problem``, when it answers the whole of ``question`` with a
     value: the bare maths solved stands for the question only when it answers what the
@@ -183,7 +176,7 @@ async def note_the_posed_key(
         return
     if ctx.verified_subject is not None or ctx.money is not None:
         return  # the message's own problem, worked by the server
-    posed = posed_question(_last_reply(window))
+    posed = posed_question(last_reply(window))
     if posed is None:
         return
     sentence, maths = posed
