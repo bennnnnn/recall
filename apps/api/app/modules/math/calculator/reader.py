@@ -38,7 +38,12 @@ from app.modules.math.calculator.operators import (
 )
 from app.modules.math.calculator.symbols import (
     BIG_OPERATORS,
+    CLOSES,
+    DIVIDES,
     GREEK,
+    NO_FACTOR,
+    OPENS,
+    TIMES,
     Unreadable,
     in_bare_exponent,
     names_a_letter,
@@ -49,16 +54,10 @@ from app.modules.math.calculator.symbols import (
 
 MAX_DEPTH = 24
 
-
 _NUMBER = re.compile(r"\d|\.\d")
 # Functions of an angle, and those whose value is one, in radians.
 _OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
 _GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
-_CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
-_TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
-_DIVIDES = frozenset({r"\div", "/", "÷"})
-_OPENS = frozenset({"(", "[", "{"})
-_NO_FACTOR = frozenset({*_CLOSES.values(), "}", "|", ",", "+", "-"})
 
 
 class Reading(NamedTuple):
@@ -187,12 +186,12 @@ class _Reader:
         factors = 1
         while True:
             symbol = self.peek()
-            if symbol in _TIMES:
+            if symbol in TIMES:
                 self.take()
                 value = value * self.signs()
                 start, value = self.at, value * self.power()
                 divided = False
-            elif symbol in _DIVIDES:
+            elif symbol in DIVIDES:
                 self.take()
                 value = value / self.divisor(self.signs() * self.power())
                 divided = True
@@ -225,7 +224,7 @@ class _Reader:
 
     def opens_factor(self) -> bool:
         symbol = self.peek()
-        if symbol is None or symbol in _NO_FACTOR:
+        if symbol is None or symbol in NO_FACTOR:
             return symbol == "|" and not self.bars
         if symbol == "d" and self.integrals and self.differential() is not None:
             return False
@@ -233,7 +232,7 @@ class _Reader:
             _NUMBER.match(symbol) is not None
             or symbol.isalpha()
             or symbol in {"(", "[", "{"}
-            or (symbol.startswith("\\") and symbol not in _TIMES | _DIVIDES | {r"\bmod", r"\to"})
+            or (symbol.startswith("\\") and symbol not in TIMES | DIVIDES | {r"\bmod", r"\to"})
         )
 
     # Powers and what stands after an atom.
@@ -282,7 +281,7 @@ class _Reader:
         symbol = self.take()
         if _NUMBER.match(symbol):
             return self.number(symbol)
-        if symbol in _CLOSES or symbol == "{":
+        if symbol in CLOSES or symbol == "{":
             return self.bracket(symbol)
         if symbol == "|":
             self.bars += 1
@@ -335,7 +334,7 @@ class _Reader:
     def bracket(self, opened: str) -> Any:
         bars, self.bars = self.bars, 0
         value = self.sum()
-        self.take("}" if opened == "{" else _CLOSES[opened])
+        self.take("}" if opened == "{" else CLOSES[opened])
         self.bars = bars
         if opened == r"\{":
             raise Unreadable("a set")
@@ -541,7 +540,7 @@ class _Reader:
         high = self.bound_value()
         index = counted(name, low)
         before = len(self.needs)
-        bracketed = self.peek() in _OPENS
+        bracketed = self.peek() in OPENS
         body = self.body(name, index, decline_rest=True)
         if symbol == r"\prod" and bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``∏ (n) · 2``
@@ -615,7 +614,7 @@ class _Reader:
         outer = self.bound.get(name)
         self.bound[name] = var
         try:
-            bracketed = self.peek() in _OPENS
+            bracketed = self.peek() in OPENS
             value = self.term()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
@@ -694,7 +693,7 @@ class _Reader:
         if not (name in GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
-        bracketed = self.peek() in _OPENS
+        bracketed = self.peek() in OPENS
         body = self.body(name, var, decline_rest=True)
         if bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
