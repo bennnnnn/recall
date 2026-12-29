@@ -103,7 +103,7 @@ def parse_uvicorn(line: str) -> Hit | None:
 
 
 def parse_app_http(line: str) -> Hit | None:
-    """Parse ``app.http`` access: ``GET /path 500 12.3ms``."""
+    """Parse ``app.http`` access: ``GET /path 500 12.3ms``, then a refusal's ``code=``."""
     if "[app.http]" not in line:
         return None
     msg_at = line.rfind("] ")
@@ -116,7 +116,8 @@ def parse_app_http(line: str) -> Hit | None:
     method = msg[:space]
     if method not in _HTTP_METHODS:
         return None
-    rest = msg[space + 1 :]
+    # A refusal's line ends on which one it was: "429 3.2ms code=rate_limited".
+    rest = msg[space + 1 :].partition(" code=")[0]
     status_at = rest.rfind(" ")
     if status_at < 0:
         return None
