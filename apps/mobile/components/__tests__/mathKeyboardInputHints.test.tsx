@@ -109,6 +109,11 @@ describe("the boxes in turn", () => {
     expect(typed(["frac", "int", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\int x}{2}$");
     expect(typed(["frac", "der", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\frac{d}{dx}x}{2}$");
     expect(typed(["frac", "int", "frac", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\int \\frac{x}{2}}{}$");
+    expect(typed(["frac", "lim", "var-x", "→", "digit-0", "→", "frac"]).text).toBe("$\\frac{\\lim_{x\\to 0}\\frac{}{}}{}$");
+    expect(typed(["frac", "dint", "digit-0", "→", "digit-1", "→", "frac"]).text).toBe("$\\frac{\\int_{0}^{1}\\frac{}{}}{}$");
+    // Left empty, the draft is not finished, whatever stands under it.
+    expect(isUnfinished(typed(["frac", "int", "→", "digit-2"]).text)).toBe(true);
+    expect(isUnfinished(typed(["frac", "int", "var-x", "→", "digit-2"]).text)).toBe(false);
     // A whole value still goes straight on.
     expect(typed(["frac", "pi", "digit-2"]).text).toBe("$\\frac{\\pi }{2}$");
   });

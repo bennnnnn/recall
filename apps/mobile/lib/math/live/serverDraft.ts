@@ -1,6 +1,6 @@
 /** Which calculator drafts are worth asking the server (whole, and more than a number), and which are not finished. */
 
-import { OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/operatorSigns";
+import { hasWaitingSign } from "@/lib/math/keyboard/operatorSigns";
 
 /** The server reads no longer one. */
 const MAX_DRAFT = 400;
@@ -34,12 +34,6 @@ const NOTHING_BEFORE = new RegExp(String.raw`(?:^|[(\[{+\-*/]|\\(?:times|div|cdo
 /** Signs that need something after them, at a draft's end (`x\in`) or before a box or bracket closes (`(4+)`, `2^{-}`, `x\to }`). */
 const SIGN_WORDS = String.raw`\\(?:times|div|cdot|pm|mp|bmod|to|leq?|geq?|neq?|approx|equiv|cong|sim|in|notin|subseteq|subset|cup|cap|Rightarrow|Leftrightarrow)`;
 const NOTHING_AFTER = new RegExp(String.raw`(?:[+\-*/^_,<>=:]|${SIGN_WORDS})\s*[)\]}]|(?::|${SIGN_WORDS})\s*$`);
-const BOX = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
-/** ∫, lim, ∑, ∏ or d/dx with nothing to work on. */
-const NOTHING_UNDER = new RegExp(
-  String.raw`(?:${OPERATOR_SIGN_SOURCE}(?:\s*[_^]${BOX})*|` +
-    String.raw`\\frac\{(?:d|\\partial)\s*(?:\^${BOX})?\}\{(?:d|\\partial)\s*(?:[A-Za-z]|\{[A-Za-z]\})(?:\^${BOX})?\})\s*$`,
-);
 /** The `^{+}` of a limit from one side (`\to {0}^{+}`): whole as it stands. */
 const LIMIT_SIDE = /(\\to(?:[^{}^]|\{(?:[^{}]|\{[^{}]*\})*\})*)\^\{\s*[+\-]\s*\}/g;
 
@@ -71,7 +65,7 @@ export function isUnfinished(input: string): boolean {
   const math = plainBrackets(written.replace(ROW_ASKS, "$1$2")).replace(/([^=<>\s])\s*=$/, "$1");
   return (
     UNFINISHED.test(math) || /\.(?:\}|$)/.test(math) || NOTHING_BEFORE.test(math) ||
-    NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || NOTHING_UNDER.test(math) ||
+    NOTHING_AFTER.test(math.replace(LIMIT_SIDE, "$1")) || hasWaitingSign(math) ||
     !bracketsClose(math) || !barsClose(math)
   );
 }
