@@ -107,6 +107,14 @@ describe("chatTitle", () => {
     expect(sanitizeManualChatTitle("x".repeat(81))).toBeNull();
   });
 
+  it.each(["Calculating 5!", "Simplifying (n+1)!", "Simplifying n!"])("keeps the factorial of %s", (title) => {
+    expect(displayChatTitle(title, {}, t)).toBe(title);
+  });
+
+  it("still drops an exclamation mark after a word", () => {
+    expect(displayChatTitle("Trip plan!", {}, t)).toBe("Trip plan");
+  });
+
   it("displayChatTitle unwraps dirty stored titles", () => {
     expect(displayChatTitle('"My Trip Plan".', {}, t)).toBe("My Trip Plan");
   });

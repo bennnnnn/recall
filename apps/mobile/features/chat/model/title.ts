@@ -71,7 +71,11 @@ function stripEdgeQuotes(value: string): string {
   return value.slice(start, end);
 }
 
+/** "Calculating 5!", "Simplifying (n+1)!": the sign is maths, not a sentence's end (the server's rule too). */
+const FACTORIAL_END = /(?:\d|\)|(?<![A-Za-z0-9_])[a-z])!$/;
+
 function stripTrailingPunct(value: string): string {
+  if (FACTORIAL_END.test(value)) return value;
   let end = value.length;
   while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) end -= 1;
   return value.slice(0, end);
