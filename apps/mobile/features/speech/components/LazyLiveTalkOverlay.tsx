@@ -42,19 +42,6 @@ function useWarmOverlay(): void {
   }, []);
 }
 
-/**
- * The overlay animates in when `visible` turns true. Mounted already open it
- * would pop in, so the loaded overlay mounts closed for one commit and opens
- * then, the first time as on every later open.
- */
-function EnteringOverlay(props: Props) {
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    setEntered(true);
-  }, []);
-  return <LiveTalkOverlayLazy {...props} visible={entered && props.visible} />;
-}
-
 export function LazyLiveTalkOverlay(props: Props) {
   const [opened, setOpened] = useState(props.visible);
   useWarmOverlay();
@@ -62,7 +49,7 @@ export function LazyLiveTalkOverlay(props: Props) {
   if (!opened) return null;
   return (
     <Suspense fallback={null}>
-      <EnteringOverlay {...props} />
+      <LiveTalkOverlayLazy {...props} />
     </Suspense>
   );
 }

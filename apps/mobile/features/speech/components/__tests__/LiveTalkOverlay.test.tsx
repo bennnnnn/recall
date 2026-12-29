@@ -1,12 +1,13 @@
-import { AccessibilityInfo, Keyboard } from "react-native";
-import { fireEvent, render } from "@testing-library/react-native";
+import { AccessibilityInfo, Keyboard, StyleSheet } from "react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerProvider } from "@/contexts/DrawerContext";
 import { LiveTalkOverlay } from "@/features/speech/components/LiveTalkOverlay";
 import type { LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
 
+let mockReduceMotion = true;
 jest.mock("@/lib/theme/motion", () => ({
-  useReduceMotion: () => true,
+  useReduceMotion: () => mockReduceMotion,
   Motion: { duration: { soft: 200, snappy: 200 }, easing: { inOut: undefined, in: undefined, out: undefined } },
 }));
 
@@ -31,6 +32,31 @@ const base = { visible: true, headerInset: 96, bottomInset: 34 };
 describe("LiveTalkOverlay", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReduceMotion = true;
+  });
+
+  // On the owner's phone a call went on behind a face nobody saw: shown by a fade in, it stayed
+  // see-through when that fade never ran (2026-12-29).
+  it("shows an open call at once, with no animation to wait for, and again when reopened", async () => {
+    mockReduceMotion = false;
+    jest.useFakeTimers();
+    const call = makeCall();
+    const view = await render(<LiveTalkOverlay {...base} visible={false} call={call} />);
+    expect(view.queryByTestId("live-talk-overlay")).toBeNull();
+    const shown = async () => {
+      await view.rerender(<LiveTalkOverlay {...base} call={call} />);
+      const screen = view.getByTestId("live-talk-overlay");
+      expect(StyleSheet.flatten(screen.props.style).opacity).toBeUndefined();
+      expect(view.getByTestId("live-talk-close")).toBeTruthy();
+    };
+    await shown();
+    await view.rerender(<LiveTalkOverlay {...base} visible={false} call={call} />);
+    expect(view.getByTestId("live-talk-overlay").props.pointerEvents).toBe("none");
+    await shown(); // reopened while it was fading out
+    await view.rerender(<LiveTalkOverlay {...base} visible={false} call={call} />);
+    await act(async () => { jest.advanceTimersByTime(1_000); });
+    expect(view.queryByTestId("live-talk-overlay")).toBeNull();
+    jest.useRealTimers();
   });
 
   it("leaves the header strip open, takes it while the drawer hides the header, and runs to the bottom", async () => {

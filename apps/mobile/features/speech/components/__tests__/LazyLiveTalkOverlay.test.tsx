@@ -35,9 +35,7 @@ describe("LazyLiveTalkOverlay", () => {
 
     await view.rerender(<LazyLiveTalkOverlay visible {...props} />);
     expect(await screen.findByText("open recording")).toBeOnTheScreen();
-    // Mounted closed, then opened: its entrance animation runs the first time too.
-    expect(mockVisibleSeen[0]).toBe(false);
-    expect(mockVisibleSeen.at(-1)).toBe(true);
+    expect(mockVisibleSeen[0]).toBe(true);
 
     await view.rerender(<LazyLiveTalkOverlay visible={false} {...props} call={{ ...call, phase: "idle" }} />);
     expect(screen.getByTestId("live-talk-overlay")).toHaveTextContent("closed idle");
