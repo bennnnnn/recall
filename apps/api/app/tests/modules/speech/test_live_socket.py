@@ -8,9 +8,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -23,6 +24,7 @@ from app.core.config import Settings
 from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
+from app.modules.speech import service as speech_service
 from app.modules.speech.live_listen import Listener
 from app.modules.speech.live_socket import _turn_ask
 from app.modules.speech.live_talk import live_talk_available
@@ -34,7 +36,7 @@ _SOCKET = "app.modules.speech.live_socket"
 _TURN = "app.modules.speech.live_turn"
 # One second of Gemini's 24 kHz 16-bit mono PCM, as a WAV.
 _ONE_SECOND_WAV = b"\0" * 44 + b"\0" * 48_000
-_ROWS = {"user_message": {"id": "u"}, "assistant_message": {"id": "a"}}
+_ROWS = {"user_message": {"id": "u"}, "assistant_message": {"id": "a", "content": "Canberra."}}
 
 
 def _settings() -> Settings:
@@ -48,6 +50,8 @@ def _call(
     reply: Any,
     words: str | None = "What is the capital of Australia?",
     synthesize: Any = None,
+    lines: Sequence[Any] = (),
+    rows: dict[str, Any] = _ROWS,
 ) -> Iterator[dict[str, Any]]:
     seen: dict[str, Any] = {}
 
@@ -64,8 +68,11 @@ def _call(
         enter(patch(f"{_SOCKET}.access_tokens.check_access", AsyncMock()))
         enter(patch(f"{_SOCKET}._load_user", AsyncMock(return_value=user)))
         enter(patch(f"{_SOCKET}.chat_history.get_chat", AsyncMock(return_value=MagicMock())))
-        enter(patch(f"{_SOCKET}.saved_rows", AsyncMock(return_value=_ROWS)))
-        enter(patch(f"{_TURN}.speech_service.transcribe_audio", AsyncMock(return_value=words)))
+        enter(patch(f"{_SOCKET}.chat_history.recent_messages", AsyncMock(return_value=list(lines))))
+        enter(patch(f"{_SOCKET}.saved_rows", AsyncMock(return_value=rows)))
+        seen["transcribe"] = enter(
+            patch(f"{_TURN}.speech_service.transcribe_audio", AsyncMock(return_value=words))
+        )
         enter(
             patch(
                 f"{_TURN}.speech_service.synthesize_speech",
@@ -144,7 +151,7 @@ def test_live_talk_turn_is_transcribed_answered_spoken_in_order_and_charged() ->
     ]
     end = frames[-1]
     assert end["interrupted"] is False
-    assert end["assistant_message"] == {"id": "a"}
+    assert end["assistant_message"] == _ROWS["assistant_message"]
     # Charged its audio: 2 s of speech and 2 s of reply.
     assert end["remaining_seconds"] == 3600 - 4
     # The words ran as the chat's own turn, in this chat (which saves it).
@@ -791,3 +798,38 @@ def test_a_call_signed_out_on_another_device_ends_at_its_next_turn() -> None:
     assert frames[-1]["code"] == "unauthorized" and frames[-1]["ends_call"] is True
     assert check.call_args.kwargs == {"expired_ok": True}
     reply.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("line", "reply_text", "heard"),
+    [
+        ("ሰላም እንዴት ነህ?", "Canberra.", ["am", "am"]),
+        ("Hello there", "ሰላም! ምን ልርዳህ?", ["en", "am"]),
+        ("Hello there", "Canberra.", ["en", "en"]),
+    ],
+)
+def test_live_talk_in_an_english_app_listens_for_the_amharic_of_its_chat(
+    line: str, reply_text: str, heard: list[str]
+) -> None:
+    """From the chat's last lines as the call opens, then from each saved reply."""
+    rows = {**_ROWS, "assistant_message": {"id": "a", "content": reply_text}}
+    with _call(
+        user=_pro_user(),
+        reply=AsyncMock(side_effect=_one_clip_reply),
+        lines=[SimpleNamespace(role="user", content=line)],
+        rows=rows,
+    ) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            for turn_id in ("t1", "t2"):
+                socket.send_json(_turn_frame(turn_id))
+                _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    calls = seen["transcribe"].call_args_list
+    assert [call.kwargs["language"] for call in calls] == heard
+    assert [call.kwargs["routes"] for call in calls] == [
+        speech_service.live_talk_routes(language) for language in heard
+    ]

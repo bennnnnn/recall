@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
 
 import pytest
 
@@ -824,3 +825,32 @@ def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> Non
     reply._add(piece)
     reply._add("It is Canberra.")
     assert queued == [spoken("It is Canberra.", "en")]
+
+
+@pytest.mark.parametrize(
+    ("role", "text", "amharic"),
+    [
+        ("user", "ሰላም እንዴት ነህ?", True),
+        ("user", "OK እሺ, tell me about photosynthesis", True),
+        ("assistant", "ሰላም! ምን ልርዳህ?", True),
+        ("assistant", "In Amharic, hello is ሰላም, and people say it all day long.", False),
+        ("user", "How do I say hello in Amharic?", False),
+        ("user", "", False),
+    ],
+)
+def test_a_call_with_amharic_in_it_is_listened_to_in_amharic(role, text, amharic):
+    """In an English app Whisper wrote the owner's Amharic as English (2026-12-29)."""
+    call = live_turn.LiveCall(
+        redis=MagicMock(),
+        settings=Settings(),
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        client_timezone=None,
+        language="en",
+        model=None,
+        send=AsyncMock(),
+    )
+    call.note(role, text)
+    assert call.spoken_language == ("am" if amharic else "en")
+    call.note("user", "And in English?")
+    assert call.spoken_language == ("am" if amharic else "en")

@@ -106,6 +106,8 @@ _MAX_TURN_TEXT = 4_000
 # (a stalled timer) is held to it rather than dropped: dropped, the whole lead was charged as
 # speech (review of #3198); any phone may already claim just under it.
 _MAX_LEAD_MS = 41_000
+# The chat's last lines, read as the call opens: is Amharic spoken here (``LiveCall.note``).
+_LINES_READ = 8
 _MAX_SDP_CHARS = 20_000
 
 
@@ -341,6 +343,8 @@ class _Call:
         rows = await saved_rows(
             call.chat_id, turn.message_id, words=words, user_saved=turn.user_saved
         )
+        if rows["assistant_message"]:
+            call.note("assistant", rows["assistant_message"]["content"])
         await call.send(
             {
                 "type": "turn_end",
@@ -447,6 +451,7 @@ async def _authenticate(
             if await chat_history.get_chat(session, chat_id, user_id) is None:
                 await send(_error("not_found", "Chat not found."))
                 return None
+            lines = await chat_history.recent_messages(session, chat_id, limit=_LINES_READ)
     except WebSocketDisconnect:
         return None
     except TimeoutError:
@@ -467,6 +472,8 @@ async def _authenticate(
         model=model if isinstance(model, str) and model else None,
         send=send,
     )
+    for line in lines:
+        call.note(line.role, line.content)
     cycle = quota_service.live_talk_cycle(user, settings)
     await send(
         {

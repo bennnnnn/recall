@@ -36,7 +36,12 @@ def can_transcribe_with(model: str) -> bool:
 
 
 def _payload(
-    model: str, audio_bytes: bytes, audio_format: str, *, with_language: bool
+    model: str,
+    audio_bytes: bytes,
+    audio_format: str,
+    *,
+    with_language: bool,
+    language: str | None = None,
 ) -> dict[str, object]:
     # No ``language``: Whisper writes the clip in the language it is told, so a code that is
     # not the one spoken translates it. Russian told "en" came back as English, and a Spanish
@@ -44,7 +49,10 @@ def _payload(
     # one-word English ("Good.", "Yes.") as spoken (2026-12-01). The app's language only
     # chooses Whisper for the clip (``speech.service.STT_ROUTES``). Gemini 3.5 Transcribe
     # never translated, but told "en" wrote an Amharic clip in Latin letters; told nothing it
-    # wrote all seven app languages as spoken (2026-12-18), so it is told nothing either.
+    # wrote all seven app languages as spoken (2026-12-18). Short Amharic sentences it then wrote
+    # in Arabic, Urdu or Romanian (1 of 8 right; told "am", 8 of 8, and English stayed English,
+    # 2026-12-29), but Arabic, Hindi and Swahili told "am" came back in Ethiopic: ``language``
+    # is given only for a user known to speak it (``speech.service.GEMINI_TOLD``).
     payload: dict[str, object] = {
         "model": model,
         "input_audio": {
@@ -53,6 +61,8 @@ def _payload(
         },
         "provider": provider_preferences(),
     }
+    if language is not None:
+        payload["language"] = language
     if with_language:
         # Whisper's verbose answer adds the language it heard (``language``, a code).
         payload["response_format"] = "verbose_json"
@@ -74,9 +84,11 @@ async def transcribe_via_openrouter(
     filename: str,
     model: str,
     heard_in: frozenset[str] | None = None,
+    language: str | None = None,
 ) -> str | None:
     """The clip's transcript, in the language spoken ("" for silence), or None when the
-    provider failed. Whisper and Gemini detect the language themselves (``_payload``).
+    provider failed. Whisper and Gemini detect the language themselves (``_payload``), but for
+    a ``language`` the caller knows the user speaks.
 
     ``heard_in``, for a Whisper model: the languages it writes right. A clip it says is in
     another is None, a failure, so the next route reads it: an Amharic sentence, said with the
@@ -92,7 +104,13 @@ async def transcribe_via_openrouter(
                 "Authorization": f"Bearer {settings.openrouter_api_key}",
                 "Content-Type": "application/json",
             },
-            json=_payload(model, audio_bytes, audio_format, with_language=heard_in is not None),
+            json=_payload(
+                model,
+                audio_bytes,
+                audio_format,
+                with_language=heard_in is not None,
+                language=language,
+            ),
         )
         if response.status_code >= 400:
             logger.warning(
