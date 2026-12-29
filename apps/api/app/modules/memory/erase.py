@@ -90,24 +90,24 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
     # The reply to that line speaks to it ("With asthma, start slowly"), too long to sit near
     # the fact and with no name to find it by.
     await chat_history_rag.forget_reply_snippets(session, user_id, sources)
-    for fact in facts:
-        vector = select(Memory.embedding).where(Memory.id == fact.id).scalar_subquery()
-        await chat_history_rag.forget_snippets_near(
-            session, user_id, vector, max_distance=1.0 - _PURGE_MIN_SIMILARITY
-        )
-        names = fact_names(str(getattr(fact, "text", "") or ""))
-        if names:
-            # Any line that names all of it: the user's own, and the assistant's restating
-            # it. "Here's everything I have on you: … Job: Sip & Grind in Pilsen" is too long
-            # to sit near the fact, and brought a deleted job back as "I can also see from
-            # your earlier chats" (live chat round 2, 2026-12-06, jordan#152).
-            await chat_history_rag.forget_snippets_naming(session, user_id, names, role="user")
-            if len(names) >= _REPLY_NAMES_MIN:
-                # A reply only by two names or more, each a whole word: one short name
-                # ("React") would take every reply that says "reaction" (review of #2876).
-                await chat_history_rag.forget_snippets_naming(
-                    session, user_id, names, role="assistant", whole_words=True
-                )
+    # One statement for all the facts, not one each: a full page of them held every turn being
+    # sent for up to three deletes a fact.
+    vectors = select(Memory.embedding).where(Memory.id.in_([fact.id for fact in facts]))
+    await chat_history_rag.forget_snippets_near(
+        session, user_id, vectors, max_distance=1.0 - _PURGE_MIN_SIMILARITY
+    )
+    named_by = [names for fact in facts if (names := fact_names(fact.text or ""))]
+    # Any line that names all of a fact: the user's own, and the assistant's restating it.
+    # "Here's everything I have on you: … Job: Sip & Grind in Pilsen" is too long to sit near
+    # the fact, and brought a deleted job back as "I can also see from your earlier chats"
+    # (live chat round 2, 2026-12-06, jordan#152).
+    await chat_history_rag.forget_snippets_naming(session, user_id, named_by, role="user")
+    # A reply only by two names or more, each a whole word: one short name ("React") would
+    # take every reply that says "reaction" (review of #2876).
+    enough = [names for names in named_by if len(names) >= _REPLY_NAMES_MIN]
+    await chat_history_rag.forget_snippets_naming(
+        session, user_id, enough, role="assistant", whole_words=True
+    )
 
 
 def fact_names(text: str) -> list[str]:
