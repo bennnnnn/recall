@@ -7,6 +7,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { useLatestRef } from "@/lib/latestRef";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { reportFailure } from "@/lib/sentry";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
 import { realtimeMicOpen } from "@/features/speech/model/openMics";
@@ -96,7 +97,8 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     if (!active) return null;
     try {
       return await active.stop();
-    } catch {
+    } catch (error) {
+      reportFailure("dictation", error);
       return null;
     }
   }, [tap, meterLevel, clearMaxTimer]);
@@ -124,8 +126,10 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
 
   useEffect(() => { setVoiceInputAvailable(isVoiceInputAvailable()); }, []);
 
+  /** Says there is no mic here; false, the start's answer. */
   const showUnavailable = useCallback(() => {
     reportRecoverableError(feedback, t("chat.voice_unavailable_body"));
+    return false;
   }, [feedback, t]);
 
   const startRecording = useCallback(async (): Promise<boolean> => {
@@ -137,10 +141,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     const gen = captureGenRef.current;
     try {
       const mod = loadExpoAudio();
-      if (!mod) {
-        showUnavailable();
-        return false;
-      }
+      if (!mod) return showUnavailable();
       // A reply read aloud stops first: the mic took down Recall's own voice as the message.
       stopReadAloud();
       const permission = await requestVoicePermission(mod);
@@ -155,10 +156,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
         if (next) void next.stop().then(deleteVoiceRecording).catch(() => undefined);
         return false;
       }
-      if (!next) {
-        showUnavailable();
-        return false;
-      }
+      if (!next) return showUnavailable();
       tap.attach(next, (level) => meterLevel.set(level));
       setRecording(true);
       clearMaxTimer();
@@ -168,7 +166,8 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       // The call opens beside the recording, and takes the mic once it is up.
       void live.start();
       return true;
-    } catch {
+    } catch (error) {
+      reportFailure("dictation", error);
       if (gen === captureGenRef.current) {
         setRecording(false);
         reportRecoverableError(feedback, t("chat.voice_start_failed"));

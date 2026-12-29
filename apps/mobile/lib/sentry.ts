@@ -490,6 +490,8 @@ export type FailureArea =
   | "push_unregister"
   /** Continue under a cut-off reply could not be sent; the button comes back to try again. */
   | "reply_continue"
+  /** The composer's mic would not start, or its recording was lost at the stop. */
+  | "dictation"
   /**
    * A live dictation's call could not be made (the composer recorded the clip instead) or
    * dropped mid-take (what was heard landed).
