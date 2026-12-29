@@ -22,7 +22,6 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from app.core.readings import reading
-from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.turn_prep.clauses import (
     Clause,
     Cut,
@@ -66,10 +65,10 @@ from app.services.subjects.registry import adapter_named, subject_adapter
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
 # Requests whose path decides them alone: what follows one is not a follow-up to it.
-_OWNED_KINDS: frozenset[PartKind] = frozenset({"settings", "image", "photo", "reminder", "solve"})
+_OWNED_KINDS: frozenset[PartKind] = frozenset({"image", "photo", "reminder", "solve"})
 _PLAN_CACHE = 256
 # The requests a comma alone sets apart from a task beside them (``Cut.LIST``).
-_LIST_KINDS: frozenset[PartKind] = frozenset({"reminder", "settings"})
+_LIST_KINDS: frozenset[PartKind] = frozenset({"reminder"})
 # A calculation asked of the problem just stated: "find the total current", "work out
 # how fast it lands". "Find me a book" is a request of its own.
 _WORKS_ON_PROBLEM = re.compile(
@@ -86,16 +85,9 @@ def asks_a_reminder(text: str) -> bool:
     return asks_in_english(request_body(text))
 
 
-def asks_a_setting(text: str) -> bool:
-    """The request asks to change a setting (``part_kind``'s "settings")."""
-    return bool(extract_settings_changes(request_body(text)))
-
-
 def part_kind(text: str, *, chemistry_enabled: bool = True) -> PartKind:
     """Which existing path owns this request, read with that path's own rules."""
     body = request_body(text)
-    if asks_a_setting(text):
-        return "settings"
     if extract_image_lookup_query(body):
         return "photo"
     stem = stem_subject_claims(body, chemistry_enabled=chemistry_enabled)
@@ -621,8 +613,6 @@ def cuts_after_picture(text: str, is_picture: Callable[[str], bool]) -> bool:
     def kind(clause: Clause) -> PartKind:
         if is_picture(request_body(clause.text)):
             return "image"
-        if asks_a_setting(clause.text):
-            return "settings"
         return "reminder" if asks_a_reminder(clause.text) else "ask"
 
     clauses = request_clauses(text).clauses

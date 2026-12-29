@@ -167,30 +167,6 @@ export async function writeCachedChatMessages(
   });
 }
 
-export async function patchCachedChatMessage(
-  chatId: string,
-  messageId: string,
-  patch: Partial<Message>,
-): Promise<void> {
-  const kept = keptPage(chatId);
-  if (kept) {
-    const messages = kept.page.messages.map((m) => (m.id === messageId ? { ...m, ...patch } : m));
-    kept.page = { ...kept.page, messages };
-  }
-  const path = cachePath(chatId);
-  if (!path) return;
-  const isCurrent = cacheIsCurrent(chatId);
-  return mutateDisk(async () => {
-    if (!isCurrent()) return;
-    const cached = await readCachedChatMessages(chatId);
-    if (!cached || !isCurrent()) return;
-    const messages = cached.messages.map((m) =>
-      m.id === messageId ? { ...m, ...patch } : m,
-    );
-    await writeAsStringAsync(path, JSON.stringify({ ...cached, messages }));
-  });
-}
-
 export async function clearCachedChatMessages(chatId: string): Promise<void> {
   chatClearGenerations.set(chatId, (chatClearGenerations.get(chatId) ?? 0) + 1);
   keptPages.delete(chatId);

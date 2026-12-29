@@ -408,15 +408,3 @@ class AccountDeleteRequest(DeleteConfirmation):
     # A fresh Sign in with Apple code (Apple-linked accounts on iOS); the
     # server trades it for the user's Apple token and revokes that.
     apple_authorization_code: str | None = Field(default=None, max_length=2048)
-
-
-class SettingsChangeOut(BaseModel):
-    field: str
-    value: str
-    label: str
-
-
-class SettingsConfirmOut(BaseModel):
-    user: UserOut
-    appearance: str | None = None
-    applied: list[SettingsChangeOut]

@@ -24,7 +24,6 @@ from app.modules.account.email_code import (
     CodeMaybeSentError,
     CodeNotSentError,
 )
-from app.modules.account.settings_proposal import SettingsProposalError
 from app.modules.account.signin_refusals import SignInRefusedError
 from app.modules.attachments.upload import AttachmentUploadError
 from app.modules.attachments.workflow import AttachmentWorkflowError
@@ -47,7 +46,6 @@ CASES: list[tuple[DomainError, int, str]] = [
     (PinLimitError(), 409, "pin_limit"),
     (TodosError("recurrence_rule requires due_at", status_code=422), 422, "invalid"),
     (TodoLimitError("You have 1000 open to-dos."), 409, "todo_limit"),
-    (SettingsProposalError("That's already set."), 400, "invalid"),
     (ImageGenerationError("Not available", status_code=404, code="not_available"), 404, "not_available"),
     (ImageSearchError("Could not link reference photo", status_code=500), 500, "failed"),
     (AttachmentUploadError("Unsupported content type", status_code=400, code="unsupported_type"), 400, "unsupported_type"),

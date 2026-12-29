@@ -1,6 +1,6 @@
 /**
  * The clipboard lint (eslint.config.js, `no-restricted-imports`): the clipboard is written
- * in lib/clipboard.ts only. The Mermaid editor link, Gmail compose and the copy hook each
+ * in lib/clipboard.ts only. The Mermaid editor link and the copy hook each
  * called expo-clipboard themselves. Runs the real config.
  */
 import { ROOT } from "@/lib/__tests__/support/sourceFiles";
@@ -26,7 +26,6 @@ function flagged(file: string): boolean {
 describe("clipboard lint", () => {
   it.each([
     "components/rich/MermaidBlock.tsx",
-    "features/drafts/model/openGmailCompose.ts",
     "ui/share/useCopyText.ts",
     "ui/overlay/Sheet.tsx",
   ])("flags expo-clipboard in %s", (file) => {

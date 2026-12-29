@@ -130,16 +130,42 @@ def non_geographic_nearest(text: str) -> bool:
     return False
 
 
+# Times written with a capital: the calendar's months and weekdays, the parts of a day,
+# and the holidays a meal or an outing is planned around.
+A_TIME = re.compile(
+    r"(?:January|February|March|April|May|June|July|August|September|October|November"
+    r"|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Morning|Afternoon"
+    r"|Evening|Night|Tonight|Today|Tomorrow|Weekend|Christmas|Easter|Thanksgiving|Halloween"
+    r"|Ramadan|Eid|Diwali|Hanukkah|Passover|Lent|Valentine|New\s+Year|Meskel|Timkat|Genna)\b"
+)
+
+
+# "best … in": a place by its name, or the user's own area. Any other "in" is no place near
+# them: "what is the best country to live in?" got "I don't have your location yet", as "the
+# best player in the world?" would (live, 2026-12-28), and "in the NBA" names no place, nor
+# "to visit Japan in April".
+_IN_A_NAMED_PLACE = re.compile(rf"\b[Ii][Nn]\s+(?!(?:The|A|I)\b|{A_TIME.pattern})[A-Z]")
+_IN_THEIR_AREA = re.compile(
+    r"\bin\s+(?:(?:down|mid|up)?town\b|(?:the|this|my|our)\s+(?:[a-z]+\s+)?(?:area|city|town|cent(?:er|re)|neighbou?rhood"
+    r"|region|vicinity|location|locality|district|zip\s?code|postcode|suburb|village|community|part\s+of\s+town)\b"
+    r"|(?:this|my|our)\s+(?:state|county|province|country|hometown|street)\b"
+    r"|a\s+[\w-]+\s+(?:\w+\s+)?radius\b)",
+    re.IGNORECASE,
+)
+
+
 def best_near_phrase(text: str) -> bool:
-    """True for 'best … in/near/around/by …' without ``best.+near`` ReDoS."""
+    """True for 'best … near/around/by …' or 'best … in <a place>' without ``best.+near`` ReDoS."""
     low = text.lower()
     start = 0
     while True:
         i = _find_word(low, "best", start)
         if i == -1:
             return False
-        rest = low[i + 4 : i + 4 + _GEO_PHRASE_GAP]
-        if any(_find_word(rest, w) != -1 for w in ("in", "near", "around", "by")):
+        rest = text[i + 4 : i + 4 + _GEO_PHRASE_GAP]
+        if any(_find_word(rest.lower(), w) != -1 for w in ("near", "around", "by")):
+            return True
+        if _IN_A_NAMED_PLACE.search(rest) or _IN_THEIR_AREA.search(rest):
             return True
         start = i + 1
 

@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from app.core.aio import settled_result
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.writing_turn import EMPHASIS, keeps_markdown, markdown_in_hand
+from app.modules.turn_reading.coding import is_programming_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
 from app.services.text.md_fence_scan import iter_fences
@@ -158,6 +159,53 @@ def plain_copy_cards(text: str) -> str:
     return "".join(out) + text[done:]
 
 
+# An email's first lines, in the words the phone's card reads (docs/fixtures/email_header_labels.json).
+_EMAIL_HEADERS = re.compile(
+    r"\s*(?:(?:To|Para|À|An|A|Кому|Kime|प्रति|सेवा में|ለ|Gara|收件人|致|宛先|받는 사람)[ \u00a0]?:[^\n]*\n)?"
+    r"(?:Subject|Asunto|Objet|Betreff|Oggetto|Assunto|Тема|Konu|विषय|ርዕስ|Dhimma|主题|件名|제목)[ \u00a0]?:[ \t]*\S",
+    re.IGNORECASE,
+)
+
+
+def emails_in_their_card(text: str) -> str:
+    """``text`` with an email the model fenced without its label in the email card: 3 of 13
+    came as a plain box, with no Copy as an email or To line (2026-12-28). One left open is
+    closed after this pass (``close_fences``)."""
+    out: list[str] = []
+    done = 0
+    for fence in iter_fences(text):
+        if fence.lang or not _EMAIL_HEADERS.match(text, fence.body_start):
+            continue
+        opened = text[done : fence.body_start].rstrip()
+        out += (opened, "email\n")
+        done = fence.body_start
+    return "".join(out) + text[done:]
+
+
+# The card each request's draft goes in; a piece the read alone calls one takes ``copy``.
+_CARD_OF = {"prose": "copy", "message": "message", "social": "social", "email": "email"}
+
+
+def draft_in_its_card(text: str, asked: str, *, writes: bool | None = None) -> str:
+    """``text`` with the boxes the model left without a label in the card its request asks
+    for: a cover letter or a text to a friend came as a plain box in 8 of 56, and a reply's
+    Yes and No, or two versions, as two (2026-12-28). The read's no has the last word: "what
+    does this error message for my router mean?" has the words of a message."""
+    kind = writing_request_kind(asked) or ("prose" if writes else None)
+    if kind is None or writes is False or is_programming_turn(asked) or has_draft(text):
+        return text
+    boxes = list(iter_fences(text))
+    # Several boxes are drafts only for a message: a correction's "Original" is theirs.
+    if any(box.lang for box in boxes) or (len(boxes) > 1 and kind != "message"):
+        return text
+    card = _CARD_OF.get(kind) or ("copy" if writes else None)
+    if card is None:
+        return text
+    for box in reversed(boxes):
+        text = f"{text[: box.body_start].rstrip()}{card}\n{text[box.body_start :]}"
+    return text
+
+
 def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (the read's
     ``writes``, or ``asked``'s words when it gave no answer) that paragraph is the piece's
@@ -170,9 +218,11 @@ def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> 
 
 def loose_draft_pass(state: FinalizeState) -> str:
     ctx = state.ctx
+    text = emails_in_their_card(state.text)
     read = settled_result(ctx.live_read)
     # No card's note went in: the words say, unless the read said no writing was asked for.
     writes = True if ctx.writes_piece else (False if read and read.writes is False else None)
+    text = draft_in_its_card(text, ctx.user_message_content or "", writes=writes)
     if writes is None and markdown_in_hand(ctx):
-        return without_bold_paragraphs(state.text)
-    return settle_loose_draft(state.text, ctx.user_message_content or "", writes=writes)
+        return without_bold_paragraphs(text)
+    return settle_loose_draft(text, ctx.user_message_content or "", writes=writes)

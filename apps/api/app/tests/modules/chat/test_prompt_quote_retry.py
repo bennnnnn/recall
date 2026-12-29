@@ -72,6 +72,8 @@ _ANSWER = "$3 \\times 10^4 + 2 \\times 10^3 = 32000$"
             '```\n"Worked calculation: this question asks for a value and no server check"\n```',
             False,
         ),
+        # An example the rules give, which a user may ask about (review of #3288).
+        ('"Could you send someone to repair it?" is polite enough for your landlord.', False),
         # A quotation of anything else.
         ('She said "the train leaves at nine and we should not be late for it".', False),
     ],

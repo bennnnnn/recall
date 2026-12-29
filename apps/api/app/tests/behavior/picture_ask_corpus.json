@@ -1029,5 +1029,54 @@
   "prompt": "make a caption for this photo",
   "history": [],
   "attached": true
+ },
+ {
+  "id": "can-you-1",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "can you make images?",
+  "history": []
+ },
+ {
+  "id": "can-you-2",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "tu peux créer des images ?",
+  "history": []
+ },
+ {
+  "id": "can-you-3",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "¿puedes hacer imágenes?",
+  "history": []
+ },
+ {
+  "id": "can-you-4",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "você consegue gerar imagens?",
+  "history": []
+ },
+ {
+  "id": "can-you-5",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "resim yapabilir misin?",
+  "history": []
+ },
+ {
+  "id": "can-you-6",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "ты умеешь рисовать?",
+  "history": []
+ },
+ {
+  "id": "can-you-7",
+  "label": "none",
+  "kind": "lookalike",
+  "prompt": "ምስል መስራት ትችላለህ?",
+  "history": []
  }
 ]

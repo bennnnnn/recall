@@ -325,19 +325,6 @@ async def test_a_cleared_rating_is_counted_and_a_repeat_is_not(fake_session, fak
 
 
 @pytest.mark.asyncio
-async def test_update_content(fake_session):
-    from app.modules.conversation.messages_repository import update_content
-
-    mock_message = MagicMock()
-    result = await update_content(fake_session, mock_message, "new body")
-
-    assert result is mock_message
-    assert mock_message.content == "new body"
-    fake_session.commit.assert_awaited_once()
-    fake_session.refresh.assert_awaited_once_with(mock_message)
-
-
-@pytest.mark.asyncio
 async def test_list_user_contents_since_sql_is_user_only():
     from sqlalchemy.dialects import postgresql
 

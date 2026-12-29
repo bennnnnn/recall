@@ -838,7 +838,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   via native SVG.
 - ✅ **Charts** — `chart` / `vega` / `vega-lite` fences render inline via a sandboxed WebView
   (Vega; needs a dev build). One contract: the chart hint shows bar, line, scatter with a
-  regression best-fit layer, histogram, pie and box plot (`prompt_constants/chart_shapes.json`, every one
+  regression best-fit layer, histogram, pie and box plot (`docs/fixtures/chart_shapes.json`, every one
   drawn in the phone's tests); the phone also reads a `series` chart and a Chart.js config. Data
   must be inline: a body it cannot draw, or one Vega draws no marks for, shows a note, the data as
   a table and the source, never a blank card. A chart of a formula is sampled by SymPy into a
@@ -876,8 +876,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Fonts — not open `https:`.
 - ✅ **Rich blocks** — callouts only for a real `> Warning:` or a short `> Note:`
   (GitHub `[!WARNING]` / `[!NOTE]` too), key-value, comparison, step lists, and
-  email/message/social "copy" cards. EmailCard edits persist into the stored
-  ` ```email ` fence so Copy, follow-ups, and reopen see the same draft.
+  email/message/social "copy" cards. Each is read and copied, never edited in place
+  (owner, 2026-12-28): a change is asked for in chat.
 - ✅ **Fence ownership** — [fence/registry.ts](apps/mobile/lib/fence/registry.ts) marks each
   fence `model` / `server` / `legacy`. New turns: Markdown plus a small model-facing
   set (`copy` / drafts, `mermaid`, `chart`, `math`, lesson `quiz` / `array`, `steps` for
@@ -902,10 +902,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`comparison`, `keyvalue`, `quote`, `clock`, `callout`)
   still render for history; the prompt must not choose them. A `>` quote card is
   only a citation whose last line is `— Name`. `details` / `collapse` / `summary`
-  and HTML `<details>` unwrap to a bold title plus markdown. The settings
-  (`settings_proposal`) control fence stays outside the registry; a leftover
-  `calendar_proposal` or `reminder_proposal` (chat no longer offers one) in an old message
-  is stripped for display.
+  and HTML `<details>` unwrap to a bold title plus markdown. A leftover
+  `calendar_proposal`, `reminder_proposal` or `settings_proposal` (chat no longer offers one)
+  in an old message is stripped for display.
   Leftover `vocab_quiz` fences in old messages are stripped for display.
 - ✅ **Answer photos** — an answer mainly about something worth seeing (a place,
   landmark, animal, plant, person, food, product) gets one real photo above the text,
@@ -1043,7 +1042,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   out. A deleted fact's past-chat snippets go, and so do the replies that name it by two of
   its whole names (`modules/memory/erase.py`). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
+  pointing to Settings → Memory: chat changes no setting. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
   server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
   and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing
@@ -1989,7 +1988,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | Library (drawer grid of generated + uploaded images and files; lookup photos stay on the chat) | ✅ Shipped (local blobs under `~/.recall/attachments`, not `/tmp`) |
 | PDF / doc upload + server text extract into prompt | ✅ Text-layer PDFs / DOCX + scanned-PDF OCR (page render → vision) |
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
-| Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
+| Open with Raylem (a photo, PDF, Word, Excel, PowerPoint, text, CSV or JSON file shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android checked with a PDF on an S23 (My Files, cold, warm, from a chat). Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
 | Live talk (voice chain, Pro, 60 min/month) | ✅ Started from a chat's ⋮ menu (its first row, owner 2026-12-23). Server chain: a recorded clip per utterance (phone VAD) → Whisper Turbo first (Gemini 3.5 Transcribe for Amharic, Hindi and the rest) → the chat's own turn → TTS sentence by sentence; a tap interrupts the reply (speaking over it does only with the streamed transcriber, off since 2026-12-18, and on iOS); device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
@@ -2163,9 +2162,8 @@ weakness. No video generation. Native share is enough unless we later decide we 
    excerpt/page caps are disclosed to the model; image follow-ups rehydrate prior
    photos; frozen table rows share height; grouped bars keep their offset. No new
    cards, chips, or surfaces.
-6. ✅ **EmailCard one draft** — edits on Done (and a debounce / send flush) rewrite
-   the first ` ```email ` fence on that assistant message. Card Copy, whole-reply
-   Copy, “make that shorter”, and reopen agree. Not user-message edit.
+6. ❌ **Editing a drafted email in its card** — removed (owner, 2026-12-28), with its Gmail
+   button: the email card shows the draft and copies it, as the message card does.
 7. ✅ **Advice memory on ordinary phrasing** — “I need a quick dinner tonight”
    and “plan a workout for me” load the same memory-only path as
    “what should I eat” / “recommend a workout”.

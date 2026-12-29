@@ -86,14 +86,14 @@ describe("renderFence draft opener", () => {
   it("draws an email the server fenced past its quoted code as the email card", async () => {
     const lengthened: FenceNode = { ...node(draft, "email"), markup: "````" };
     const { getByLabelText } = await render(<>{renderFence(lengthened)}</>);
-    expect(getByLabelText("Edit email")).toBeOnTheScreen();
+    expect(getByLabelText("Copy email")).toBeOnTheScreen();
   });
 
   it("keeps a ``` fence nested in a ``` draft as prose", async () => {
     const { queryByLabelText, getByText } = await render(
       <>{renderFence({ ...node(draft, "email"), markup: "```" })}</>,
     );
-    expect(queryByLabelText("Edit email")).toBeNull();
+    expect(queryByLabelText("Copy email")).toBeNull();
     expect(getByText(/npm test/)).toBeOnTheScreen();
   });
 });
@@ -301,6 +301,14 @@ describe("renderFence edge cases", () => {
     expect(queryByText(/fence!/i)).toBeNull();
     expect(getByText(/paste their number/i)).toBeOnTheScreen();
     expect(queryByText("rich.message_draft")).toBeNull();
+  });
+
+  it("keeps an essay's copy card when it opens on a subject line, in any language", async () => {
+    for (const essay of ["विषय: जलवायु परिवर्तन\n\nजलवायु बदल रही है।", "Subject: Climate\n\nIt is changing."]) {
+      const view = await render(<>{renderFence(node(essay, "copy"))}</>);
+      expect(view.queryByLabelText("Copy email")).toBeNull();
+      await view.unmount();
+    }
   });
 
   it("falls back to CodeBlock for a plain code fence with an explicit language", async () => {

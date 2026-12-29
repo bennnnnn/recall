@@ -149,7 +149,7 @@ export type Theme = {
     linkedin: string;
     /** Google "G" blue — vendor-mandated, same in light & dark. */
     google: string;
-    /** The other three Google logo colors (four-color "G", Gmail "M"). */
+    /** The other three Google logo colors (the four-color "G"). */
     googleRed: string;
     googleYellow: string;
     googleGreen: string;

@@ -2,68 +2,38 @@
 
 The phone draws a ```chart fence with Vega-Lite whose data is written inline
 (``apps/mobile/lib/chart/spec.ts``); anything else shows the chart's data as a table
-instead. ``CHART_FORMAT_HINT`` names only the shapes it draws. Their examples are
-``chart_shapes.json``, and the phone's tests draw every one of them
-(``apps/mobile/lib/__tests__/chartShapes.test.ts``), so the hint cannot promise a
-shape the phone leaves blank. A curve y = f(x) is not one of them: the server samples
+instead. ``CHART_FORMAT_HINT`` names only the shapes it draws: ``docs/fixtures/chart_shapes.json``
+holds one of each, and the phone's tests draw every one
+(``apps/mobile/lib/__tests__/chartShapes.test.ts``). A curve y = f(x) is not one of them: the server samples
 it with SymPy (``modules/math/chart_formula.py``).
 """
 
-import json
-from pathlib import Path
-
-CHART_SHAPES: dict[str, dict[str, object]] = json.loads(
-    Path(__file__).with_name("chart_shapes.json").read_text(encoding="utf-8")
-)
-
-
-def _shape_lines() -> str:
-    return "\n".join(
-        f"{name}:\n```chart\n{json.dumps(spec, separators=(',', ':'), ensure_ascii=False)}\n```"
-        for name, spec in CHART_SHAPES.items()
-    )
-
-
-CHART_FORMAT_HINT = (
-    "Raylem renders Vega-Lite in the bubble — "
-    "you CAN draw this chart. NEVER say you cannot draw / cannot literally "
-    "draw a chart. NEVER substitute a markdown table, mermaid, or ASCII bars.\n"
-    "Lead with a ```chart fence of Vega-Lite JSON. At most one short sentence "
-    "before the fence. No joke setup. No leftover bare numbers and no "
-    "```answer / ```result fence.\n"
-    "If they gave numbers, use those as data.values in that order. "
-    "If they asked for an example or a generic chart with no series, a short "
-    "labelled sample is fine — say it is sample data in that one sentence. "
-    "If they asked to chart their real/my data and gave no numbers, ask ONE "
-    "question for the values. Do not invent a sample and treat that as the answer.\n"
-    "If they also asked for a statistic or explanation, put that after the fence. "
-    "Do not stop immediately after the chart unless they only asked for the drawing.\n"
-    "The app draws only these shapes; use the one asked for and keep its structure:\n"
-    '- bar: named categories (months, items) on y with "sort": null (horizontal bars) '
-    "so labels stay visible; grouped series dodge with yOffset.\n"
-    '- line or area: x in data order ("sort": null on a named x), one line per series '
-    "by color.\n"
-    "- scatter: mark point, x and y quantitative. A best-fit or trend line is a second "
-    "layer with the regression transform: the app fits it to the data, so never compute "
-    "or write the line's points yourself.\n"
-    '- histogram: the raw values as data.values, x with "bin", y '
-    '{"aggregate": "count"}. Never pre-bin the values, never "bin": "binned". Under ten '
-    "values are bars, one per value, and called bars, unless they ask for a histogram, a "
-    "distribution, a spread or how often each value comes up.\n"
-    "- pie: mark arc, theta is the number, color is the category.\n"
-    "- box plot: mark boxplot over the raw values as data.values, one row per value; a "
-    "category on x gives one box per group, no x gives one box. Never compute the "
-    "quartiles or whiskers yourself.\n"
-    "Every chart: first key "
-    '"$schema": "https://vega.github.io/schema/vega-lite/v5.json"; every value inline '
-    "in data.values (no url, no data.sequence, no column computed from a formula); "
-    "no tooltip; one complete JSON object with nothing after its closing brace; never "
-    "Chart.js or another format.\n"
-    "A curve y = f(x) is not data: never sample or compute its points. Write it as "
-    '```chart {"type":"function","series":[{"name":"y = sin(x)","fn":"sin(x)"}],'
-    '"domain":[0,6.2832]} (one or two series) and Raylem draws it from the formula.\n'
-    f"{_shape_lines()}"
-)
+CHART_FORMAT_HINT = """\
+The app draws Vega-Lite in the chat: you can draw this chart. Never say you can't, and never use \
+a table, mermaid or ASCII bars in its place.
+Open with one ```chart fence, at most one short sentence before it. A statistic or explanation \
+they also asked for goes after it. No ```answer fence.
+Numbers they gave are data.values, in that order. An example or a generic chart takes a short \
+sample, said to be sample data. Asked to chart their own data with no numbers given, ask one \
+question for the values and draw nothing.
+The JSON: first key "$schema": "https://vega.github.io/schema/vega-lite/v5.json"; every value \
+inline in data.values (no url, no sequence, no computed column); no tooltip; one complete object, \
+nothing after its last brace; never Chart.js. Use the shape asked for:
+- bar: categories on y with "sort": null, numbers on x, so labels stay readable; grouped series \
+by yOffset.
+- line or area: x in data order ("sort": null on a named x), one line per series by color.
+- scatter: mark point, both axes quantitative. A best-fit or trend line is a second layer the app \
+fits: "layer": [{"mark": "point"}, {"mark": "line", "transform": [{"regression": "y", "on": \
+"x"}]}]. Never work out its points.
+- histogram: raw values, never pre-binned or "bin": "binned": x {"field": "score", "bin": {"maxbins": 10}}, y \
+{"aggregate": "count"}. Under ten values are bars, one per value, and called bars, unless they \
+ask for a histogram, a distribution or a spread.
+- pie: mark arc, theta the number, color the category.
+- box plot: mark {"type": "boxplot", "extent": 1.5} over the raw values, one row per value, a \
+group on x. Never work out quartiles.
+A curve y = f(x) is no data: write ```chart {"type":"function","series":[{"name":"y = \
+sin(x)","fn":"sin(x)"}],"domain":[0,6.2832]} (one or two series) and the app draws it from the \
+formula."""
 
 
 def with_chart_followup(layout: str | None, data: str | None) -> str | None:

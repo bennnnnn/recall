@@ -37,7 +37,6 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
 jest.mock("@/features/chat/model/messageCache", () => ({
   clearCachedChatMessages: jest.fn(),
   writeCachedChatMessages: jest.fn(async () => undefined),
-  patchCachedChatMessage: jest.fn(async () => undefined),
 }));
 jest.mock("@/features/chat/model/exportMessagePdf", () => ({ exportConversationAsPdf: jest.fn() }));
 jest.mock("@/features/sharing/model/shareChatLink", () => ({ shareChatLink: jest.fn(async () => undefined) }));

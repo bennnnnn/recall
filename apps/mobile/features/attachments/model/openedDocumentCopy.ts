@@ -1,15 +1,14 @@
 import { File } from "expo-file-system";
 
 import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
-import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { assetToPending, type PendingAttachment } from "@/features/attachments/model/attachments";
+import { MAX_ATTACHMENT_BYTES, MAX_PICKED_IMAGE_BYTES } from "@/features/attachments/model/attachmentLimits";
+import { assetToPending, normalizeContentType, type PendingAttachment } from "@/features/attachments/model/attachments";
 import { copyIntoCache } from "@/features/attachments/model/composerFileCopy";
+import { extensionForContentType } from "@/features/attachments/model/gallery";
+import { boundedPickerCopy } from "@/features/attachments/model/pickerCopy";
 
 /** What Android's module read beside the URI, off the JS thread: a content URI carries none of it. */
 export type OpenedFileInfo = { name?: string; size?: number; type?: string };
-
-/** The extension a type gives a name that has none (an Android provider's "1000123"). */
-const EXTENSIONS: Readonly<Record<string, string>> = { "application/pdf": "pdf" };
 
 function lastSegment(uri: string): string {
   const path = uri.split(/[?#]/)[0] ?? "";
@@ -29,7 +28,8 @@ function lastSegment(uri: string): string {
  */
 export function openedFileName(uri: string, name: string | undefined, contentType: string): string {
   const given = (name?.trim() || lastSegment(uri)).replace(/[\\/]/g, "_").trim();
-  const extension = EXTENSIONS[contentType];
+  // For a name that has none (an Android provider's "1000123").
+  const extension = extensionForContentType(contentType);
   if (!given) return `file-${Date.now()}${extension ? `.${extension}` : ""}`;
   return extension && !/\.[a-z0-9]+$/i.test(given) ? `${given}.${extension}` : given;
 }
@@ -56,17 +56,23 @@ function facts(source: File, uri: string, info: OpenedFileInfo): { size: number;
 }
 
 /**
- * A file another app opened in Recall, as a composer attachment: copied into the cache
- * (expo-file-system reads an Android content URI as well as a file, off the JS thread), then
- * prepared and checked as a pick is (`assetToPending`). One larger than the API takes is
- * refused before it is copied when its size is known, and after otherwise; a refused copy
- * is deleted.
+ * A file another app opened in Raylem, as a composer attachment: copied into the cache as the
+ * attach button's pick is (Android's module streams a content URI and stops at the limit), then
+ * prepared and checked as one (`assetToPending`). One larger than the API takes is refused
+ * before it is copied when its size is known, and after otherwise; a photo has the room a
+ * picked one has, as it is shrunk first. A refused copy is deleted.
  */
 export async function copyOpenedDocument(uri: string, info: OpenedFileInfo = {}): Promise<PendingAttachment> {
   const source = new File(uri);
   const { size, type } = facts(source, uri, info);
-  if (size > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");
   const fileName = openedFileName(uri, info.name, type);
-  const copy = await copyIntoCache(source, fileName);
-  return assetToPending({ uri: copy.uri, contentType: type, fileName });
+  const contentType = normalizeContentType(type, fileName);
+  const image = contentType.startsWith("image/");
+  const limit = image ? MAX_PICKED_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
+  if (size > limit) throw new AttachmentError("too_large", limit);
+  const copy = /^content:/i.test(uri) ? boundedPickerCopy() : null;
+  const localUri = copy
+    ? await copy({ uri, size, name: fileName }, image)
+    : (await copyIntoCache(source, fileName)).uri;
+  return assetToPending({ uri: localUri, contentType, fileName });
 }

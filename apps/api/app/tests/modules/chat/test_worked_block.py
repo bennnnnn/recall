@@ -813,3 +813,31 @@ def test_percentage_points_card_names_its_unit() -> None:
         ]
     )
     assert r"15\,\text{percentage points}" in render_worked(_solution(block), OTHER)
+
+
+# DeepSeek opened its block with "```" alone, and the student saw "given: d_1 | 100 | m |
+# …" as code (prompt round, 2026-12-28).
+@pytest.mark.parametrize("size", [1, 7, 4000])
+@pytest.mark.parametrize("first", ["", "language: en\n"])
+def test_a_block_without_its_label_is_laid_out(first: str, size: int) -> None:
+    unnamed = DISPLACEMENT.replace("```worked\n", "```\n" + first)
+    sent, seen, accum = _stream(unnamed, size)
+    assert sent.strip() == DISPLACEMENT_LAID_OUT
+    assert not accum.rewritten and not any("```" in text for text in seen)
+
+
+@pytest.mark.parametrize("size", [1, 7, 4000])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Run it:\n\n```\nprint(3)\nlanguage: en\n```\nDone.",
+        "```python\nx = 1\n```\n\nThen:\n\n```\nx: 2\n```",
+        "```python\nx = 1\n```\nanswer: x | 1 | m\n",
+        "```\n```\nlanguage: en",
+        "It ends on\n```",
+        "It ends on\n```\n",
+    ],
+)
+def test_a_code_block_stays_as_written(reply: str, size: int) -> None:
+    sent, _seen, accum = _stream(reply, size, OTHER)
+    assert sent == reply and not accum.rewritten

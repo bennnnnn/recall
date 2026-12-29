@@ -19,7 +19,6 @@ const BUNDLES: Record<string, string>[] = [en, am, es, fr, hi, pt, ru, tr];
 /** Keys with one text in every language that stay apart, and why. */
 const KEPT_APART: Record<string, string> = {
   "chat.attach_file chat.title_file": "the attach sheet's row, and a chat a file opened is titled with",
-  "chat.email_card_subject chat.email_card_subject_placeholder": "a field's label, and its placeholder",
   "chat.status.answer_photo chat.status.finding_photo": "a status line per step, named by its id",
   "chat.status.chemistry_1 chat.status.physics_1": "each subject's own steps",
   "chat.status.chemistry_2 chat.status.physics_2": "each subject's own steps",
@@ -31,7 +30,6 @@ const KEPT_APART: Record<string, string> = {
   "rich.diagram_title_wave rich.scene_title_wave": "a diagram and a scene, each named by its kind",
   "rich.diagram_title_field rich.scene_title_electric_field": "a diagram named by its kind, and the title the server names by its key",
   "chat.math_converter_cat_time rich.motion_quantity_time": "a converter's unit group, and a motion graph's axis the server names by its key",
-  "settings.appearance settings.field_appearance": "a Settings row, and a field a settings card names by its id",
   "settings.chat share.default_title": "a Settings section, and a shared chat's default title",
   "chat.continue_reply login.email_next": "a cut-off reply's button, and email sign-in's step from the email to its code",
   "login.code_label preview.code_tab": "an emailed sign-in code's field, and a preview's source tab",

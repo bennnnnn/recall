@@ -328,8 +328,6 @@ def test_70_day_learning_plan_gets_complete_roadmap_policy():
 
 def test_programming_lesson_requires_a_tagged_code_example():
     joined = "\n".join(_hints("Teach me Python dictionaries step by step"))
-    assert "language-tagged blocks" in joined
-    assert "line by line" in joined
     assert "HARD PROGRAMMING-LESSON ACCEPTANCE CHECK" in joined
     assert "```python" in joined
 
@@ -341,12 +339,6 @@ def test_lesson_hints_follow_the_chatgpt_lesson_shape(hint):
     assert "Your turn" in hint and "```quiz" in hint
     assert "```array" in hint and "```steps" in hint
     assert "$O(n^2)$" in hint
-    assert "Once you get this, we'll move to" in hint
-    assert "No course outline" in hint
-    assert "Since you already know some Python basics" in hint
-    assert "never group lines" in hint and "Never write `>>>` prompts" in hint
-    assert "`Test it:`" in hint and "`Output:`" in hint and "`**How it works:**`" in hint
-    assert '"caption": "2 + 7 = 9"' in hint and '"title": "Think of a Python list' in hint
     assert '"label": "Exercise 1"' in hint and '"code":' in hint
 
 
@@ -676,7 +668,6 @@ def test_practice_heading_fits_the_subject_and_the_quiz_fence_stands_alone(hint)
     # "Teach me american history" ended on "Your turn — predict the output" and a
     # ```quiz line with its JSON glued on.
     assert "`### N. Your turn — predict the output`" not in hint
-    assert "history: `— check your understanding`" in hint
     assert "```quiz alone on its line and the JSON on the next" in hint
 
 

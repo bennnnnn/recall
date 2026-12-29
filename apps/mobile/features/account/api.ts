@@ -4,18 +4,6 @@ import { apiPath, withQuery } from "@/lib/api/path";
 import type { AuthSession, User } from "@/lib/api/types";
 import type { PaidPlanId } from "@/lib/plan";
 
-type SettingsProposalApplied = {
-  field: string;
-  value: string;
-  label: string;
-};
-
-type SettingsConfirmResult = {
-  user: User;
-  appearance: string | null;
-  applied: SettingsProposalApplied[];
-};
-
 export const accountApi = {
   /** Read at launch, on returns and on Settings focus: an unchanged account is a 304 by its ETag. */
   me: (token: string) => requestRevalidated<User>("/auth/me", token),
@@ -24,12 +12,6 @@ export const accountApi = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
-  confirmSettingsProposal: (token: string, proposalId: string) =>
-    request<SettingsConfirmResult>(
-      apiPath`/auth/me/settings-proposals/${proposalId}/confirm`,
-      token,
-      { method: "POST" },
-    ),
   devUpgradePro: (token: string, plan: PaidPlanId = "pro") =>
     request<User>(withQuery("/auth/me/pro-dev", { plan }), token, { method: "POST" }),
   syncSubscription: (token: string) =>

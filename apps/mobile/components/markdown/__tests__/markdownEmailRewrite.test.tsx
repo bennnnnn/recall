@@ -1,8 +1,8 @@
 /**
- * An email card saved with code in its body, as the server stores it
+ * An email with code in its body, in a fence longer than any run it holds
  * (docs/fixtures/fence_body_rewrites.json): the whole reply, through the real markdown
- * pipeline, still draws one email card. Before, a ```` fence holding ``` lines drew as prose,
- * and the draft lost its card, its edit and its Send.
+ * pipeline, draws one email card. Before, a ```` fence holding ``` lines drew as prose, and
+ * the draft lost its card and its Copy.
  */
 import { render } from "@testing-library/react-native";
 
@@ -18,7 +18,7 @@ jest.mock("@/components/markdown/LinkPreviewCard", () => {
 
 type Rewrite = { name: string; expected: string };
 
-it.each(cases as Rewrite[])("$name: the saved reply draws one email card", async ({ expected }) => {
+it.each(cases as Rewrite[])("$name: the reply draws one email card", async ({ expected }) => {
   const { getAllByLabelText } = await render(<MarkdownContent content={expected} />);
-  expect(getAllByLabelText("Edit email")).toHaveLength(1);
+  expect(getAllByLabelText("Copy email")).toHaveLength(1);
 });

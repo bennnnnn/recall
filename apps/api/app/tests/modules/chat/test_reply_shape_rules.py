@@ -15,13 +15,11 @@ from app.modules.chat.prompt_constants.routing import LIGHTWEIGHT_REPLY_HINT
 
 def test_an_example_is_a_sentence_not_a_quote_or_a_fence() -> None:
     assert "*For example,*" in FORMAT_CONTRACT
-    assert "Never a `>`, a callout, or a code fence for an example" in FORMAT_CONTRACT
 
 
 def test_a_reply_ends_on_its_point_and_offers_only_a_concrete_next_step() -> None:
     # An 80-message chat ended 65 replies on a question or an offer (2026-11-19); the
     # wording that asked for one is gone (the golden test holds the new words).
-    assert "never bold" in FORMAT_CONTRACT
     assert "Let me know if you have any other questions" in FORMAT_CONTRACT
     assert "a question or an offer of one concrete next step" not in FORMAT_CONTRACT
 
@@ -52,18 +50,5 @@ def test_a_greeting_gets_no_closing_offer() -> None:
 def test_an_answer_that_rests_on_an_unstated_detail_names_its_assumption() -> None:
     # One rule, the clarification hint's: assume, say it, answer (review, 2026-11-27: it also
     # said "ask instead of guessing" against the format contract's "state the assumption").
-    assert "assume a sensible default, say it in one short clause and" in CLARIFICATION_HINT
     assert "ask instead of guessing" not in CLARIFICATION_HINT
     assert "state the assumption" not in FORMAT_CONTRACT
-    assert "no stacked disclaimers" in FORMAT_CONTRACT
-
-
-def test_no_hint_asks_for_a_generic_offer_line() -> None:
-    from app.modules.chat.prompt_constants import FACT_GROUNDING_HINT
-    from app.modules.chat.prompt_constants.writing import EMAIL_DRAFT_HINT
-
-    # A draft ends at its fence; a line after it only names a gap or an assumption.
-    assert "offering to adjust tone or length" not in EMAIL_DRAFT_HINT
-    assert "No offer to adjust tone or length" in EMAIL_DRAFT_HINT
-    # The "may be out of date" line is for facts that change, never for settled ones.
-    assert "Settled facts (a capital, a formula, history), ideas, plans" in (FACT_GROUNDING_HINT)

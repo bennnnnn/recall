@@ -145,3 +145,18 @@ def emoji_note(level: str | None, memory_block: str) -> str | None:
     if competing:
         note += " A saved memory about emoji is out of date and does not change it."
     return note
+
+
+# Every note ``emoji_note`` writes, the longest first (one is another with a line more).
+EMOJI_NOTES: tuple[str, ...] = tuple(
+    sorted(
+        {
+            note
+            for level in EMOJI_HINTS
+            for memory in ("", "Prefers no emoji")
+            if (note := emoji_note(level, memory))
+        },
+        key=len,
+        reverse=True,
+    )
+)

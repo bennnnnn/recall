@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -28,7 +27,7 @@ async def _instant(content: str, recent: list[tuple[str, str]], locale: str = "e
         local_tz="UTC",
         geo=SimpleNamespace(user_location=None),
     )
-    return await resolve_instant_reply(request, identity, Settings(), AsyncMock())
+    return await resolve_instant_reply(request, identity, Settings())
 
 
 @pytest.mark.asyncio

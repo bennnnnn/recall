@@ -57,7 +57,6 @@ async def test_chat_routes_answer_404_for_another_users_chat(world: World) -> No
     c, a, b, data = world.client, world.a, world.b, world.a_data
     chat = data.chat_id
     msg = data.assistant_message_id
-    email = {"to": "evil@example.com", "subject": "pwned", "body": "pwned"}
 
     attempts = [
         ("GET", f"/chats/{chat}", None),
@@ -67,10 +66,8 @@ async def test_chat_routes_answer_404_for_another_users_chat(world: World) -> No
         ("GET", f"/chats/{chat}/messages", None),
         ("GET", f"/chats/{chat}/messages?before={msg}", None),
         ("PATCH", f"/chats/{chat}/messages/{msg}/feedback", {"feedback": "down"}),
-        ("PATCH", f"/chats/{chat}/messages/{msg}/email", email),
         # A's message id under B's own chat is still not B's message.
         ("PATCH", f"/chats/{world.b_chat_id}/messages/{msg}/feedback", {"feedback": "down"}),
-        ("PATCH", f"/chats/{world.b_chat_id}/messages/{msg}/email", email),
         ("DELETE", f"/chats/{chat}", None),
     ]
     for method, path, body in attempts:
@@ -197,18 +194,6 @@ async def test_todo_routes_never_touch_another_users_items(world: World) -> None
     assert row is not None and row.checked is False
     assert row.sort_order == 0 and row.topic == data.todo_topic
     assert data.secret_word in (await c.get("/todos/page", headers=a.headers)).text
-
-
-@pytest.mark.asyncio
-async def test_settings_card_of_another_user_cannot_be_confirmed(world: World) -> None:
-    c, b, data = world.client, world.b, world.a_data
-    pid = data.settings_proposal_id
-    path = "/auth/me/settings-proposals/{}/confirm"
-    theirs = await c.post(path.format(pid), headers=b.headers)
-    nothing = await c.post(path.format(uuid4()), headers=b.headers)
-    assert theirs.status_code == nothing.status_code
-    assert theirs.json() == nothing.json()
-    assert await world.redis.exists(f"settings:proposal:{world.a.id}:{pid}") == 1
 
 
 # ── attachments ──────────────────────────────────────────────────────────────

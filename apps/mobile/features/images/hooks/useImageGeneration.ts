@@ -17,9 +17,6 @@ import { NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 import { notifyWarning } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import {
-  IMAGE_GEN_PENDING_ASSISTANT_ID,
-} from "@/features/images/model/imageGenMessages";
-import {
   applyImageGenFailure,
   applyImageGenSuccess,
   applyImageGenPending,
@@ -82,9 +79,7 @@ export type ImageGenSubmit = {
   aspectRatio?: string | null;
   referenceAttachmentIds?: string[];
   referenceAttachment?: PendingAttachment;
-  /** Already-running persistence gate; optimistic image UI does not wait on it. */
-  persistenceReady?: Promise<boolean>;
-  /** Restores the composer draft when the persistence gate rejects the turn. */
+  /** Restores the composer draft when the picture cannot start. */
   onPersistenceFailure?: () => void;
   /**
    * The composer already painted this request's bubble: the picture is drawn
@@ -186,26 +181,7 @@ export function useImageGeneration({
       let owner: string | undefined;
       const edit = (update: (rows: Message[]) => Message[]) => editThread(update, "image_turn", owner);
       try {
-        const persistenceReady = input.persistenceReady
-          ? await input.persistenceReady.catch(() => false)
-          : true;
-        checkCancelled(abort.signal);
-        if (!persistenceReady) {
-          editThread(
-            (prev) => prev.filter((row) => row.id !== optimisticUserId && row.id !== IMAGE_GEN_PENDING_ASSISTANT_ID),
-            "image_turn",
-          );
-          if (adoptedId || !priorUserId) {
-            newMessageCountRef.current = Math.max(0, newMessageCountRef.current - 2);
-          }
-          optimisticUserIdRef.current = null;
-          lastSubmitRef.current = null;
-          input.onPersistenceFailure?.();
-          return;
-        }
-        const persistedInput = {
-          ...input, persistenceReady: undefined, onPersistenceFailure: undefined, userMessageId: undefined,
-        };
+        const persistedInput = { ...input, onPersistenceFailure: undefined, userMessageId: undefined };
         lastSubmitRef.current = persistedInput;
 
         const activeChatId = await ensureChatId();

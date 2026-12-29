@@ -8,7 +8,6 @@ import {
   keepCachedChatPage,
   markCachedChatPageStale,
   markCachedChatPagesStale,
-  patchCachedChatMessage,
   peekCachedChatPage,
   readCachedChatMessages,
   sweepCachedChatPages,
@@ -66,10 +65,9 @@ describe("chat page files take only a server id", () => {
     );
   });
 
-  it.each(LINK_IDS)("reads, writes, patches and deletes no file for %j", async (id) => {
+  it.each(LINK_IDS)("reads, writes and deletes no file for %j", async (id) => {
     await expect(readCachedChatMessages(id)).resolves.toBeNull();
     await writeCachedChatMessages(id, messages, false);
-    await patchCachedChatMessage(id, "m1", { content: "x" });
     await clearCachedChatMessages(id);
     const touched = [getInfoAsync, readAsStringAsync, writeAsStringAsync, deleteAsync]
       .flatMap((fn) => (fn as jest.Mock).mock.calls.map(([path]) => String(path)))
@@ -142,28 +140,6 @@ describe("chatMessageCache", () => {
     expect(deleteAsync).toHaveBeenCalledWith("/mock-cache/chat-pages/", { idempotent: true });
   });
 
-  it("patches one cached message without dropping has_more", async () => {
-    (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
-    (readAsStringAsync as jest.Mock).mockResolvedValue(
-      JSON.stringify({
-        messages: [
-          { id: "m1", role: "assistant", content: "old", model: null, created_at: "2026-01-01T00:00:00Z" },
-        ],
-        has_more: true,
-        cached_at: "2026-01-01T00:00:00.000Z",
-      }),
-    );
-    await patchCachedChatMessage(CHAT_1, "m1", { content: "new" });
-    expect(writeAsStringAsync).toHaveBeenCalledWith(
-      `/mock-cache/chat-pages/${CHAT_1}.json`,
-      expect.stringContaining('"content":"new"'),
-    );
-    expect(writeAsStringAsync).toHaveBeenCalledWith(
-      `/mock-cache/chat-pages/${CHAT_1}.json`,
-      expect.stringContaining('"has_more":true'),
-    );
-  });
-
   it("parses cached_at for the silent-refetch stale window", () => {
     expect(cachedChatPageFetchedAt({ cached_at: "2026-01-01T00:00:00.000Z" })).toBe(
       Date.parse("2026-01-01T00:00:00.000Z"),
@@ -234,30 +210,6 @@ describe("saved history invalidation", () => {
     info.resolve({ exists: true });
     await writing;
     expect(writeAsStringAsync).not.toHaveBeenCalled();
-  });
-
-  it("does not let an older message patch overwrite a newer fetched page", async () => {
-    const disk = deferred<string>();
-    (readAsStringAsync as jest.Mock).mockReturnValueOnce(disk.promise);
-    const patching = patchCachedChatMessage(CHAT_1, "m1", { content: "Patched" });
-    for (let i = 0; i < 10; i++) await Promise.resolve();
-    const latest = [...messages, { ...messages[0], id: "m2", content: "Latest saved reply" }];
-    const writing = writeCachedChatMessages(CHAT_1, latest, false);
-    disk.resolve(JSON.stringify({ messages, has_more: true, cached_at: "2026-01-01" }));
-    await Promise.all([patching, writing]);
-    const writes = (writeAsStringAsync as jest.Mock).mock.calls;
-    expect(JSON.parse(writes[writes.length - 1][1]).messages).toEqual(latest);
-  });
-
-  it("preserves the page fetch time when patching one message", async () => {
-    (readAsStringAsync as jest.Mock).mockResolvedValue(JSON.stringify({
-      messages, has_more: true, cached_at: "2026-01-01T00:00:00Z",
-    }));
-    await patchCachedChatMessage(CHAT_1, "m1", { content: "Updated" });
-    expect(JSON.parse((writeAsStringAsync as jest.Mock).mock.calls[0][1])).toEqual({
-      messages: [{ ...messages[0], content: "Updated" }], has_more: true,
-      cached_at: "2026-01-01T00:00:00Z",
-    });
   });
 });
 
@@ -425,12 +377,6 @@ describe("kept chat pages", () => {
     mockSession++;
     expect(peekCachedChatPage(CHAT_1)).toBeNull();
     expect(isCachedChatPageFresh(CHAT_1, undefined)).toBe(false);
-  });
-
-  it("patches a kept page with a saved edit", async () => {
-    keepCachedChatPage(CHAT_1, turn(1), false, FETCHED);
-    await patchCachedChatMessage(CHAT_1, uuid(3), { content: "Edited" });
-    expect(peekCachedChatPage(CHAT_1)?.messages[1].content).toBe("Edited");
   });
 });
 

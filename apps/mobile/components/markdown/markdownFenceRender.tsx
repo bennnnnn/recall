@@ -122,12 +122,10 @@ function renderFenceInner(
     if (isNeverCodeBlockLang(lang)) return neverCodeBlockFallback(key, content);
   }
 
-  const copyStyle = renderCopyStyleBlock(lang, content, key, tokenIndex);
+  const copyStyle = renderCopyStyleBlock(lang, content, key);
   if (copyStyle) return copyStyle;
 
   if (decision.kind === "copy") {
-    const styled = renderCopyStyleBlock("copy", content, key, tokenIndex);
-    if (styled) return styled;
     return <CopyBlock key={key} text={content} labelKey={copyBlockLabelKey(lang)} />;
   }
 

@@ -161,18 +161,24 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "LSApplicationQueriesSchemes": [
-          "googlegmail",
-          "gmail",
           "mailto",
           "https"
         ],
         "CFBundleDocumentTypes": [
           {
-            "CFBundleTypeName": "PDF document",
+            "CFBundleTypeName": "Document or photo",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": [
-              "com.adobe.pdf"
+              "com.adobe.pdf",
+              "public.image",
+              "public.plain-text",
+              "net.daringfireball.markdown",
+              "public.comma-separated-values-text",
+              "public.json",
+              "org.openxmlformats.wordprocessingml.document",
+              "org.openxmlformats.spreadsheetml.sheet",
+              "org.openxmlformats.presentationml.presentation"
             ]
           }
         ],
@@ -198,7 +204,51 @@
           "data": [
             {
               "scheme": "content",
+              "mimeType": "image/*"
+            },
+            {
+              "scheme": "content",
               "mimeType": "application/pdf"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/plain"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/markdown"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/csv"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/comma-separated-values"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/csv"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/x-markdown"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/json"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             }
           ]
         },
@@ -209,7 +259,37 @@
           ],
           "data": [
             {
+              "mimeType": "image/*"
+            },
+            {
               "mimeType": "application/pdf"
+            },
+            {
+              "mimeType": "text/markdown"
+            },
+            {
+              "mimeType": "text/csv"
+            },
+            {
+              "mimeType": "text/comma-separated-values"
+            },
+            {
+              "mimeType": "application/csv"
+            },
+            {
+              "mimeType": "text/x-markdown"
+            },
+            {
+              "mimeType": "application/json"
+            },
+            {
+              "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            },
+            {
+              "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            },
+            {
+              "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             }
           ]
         }

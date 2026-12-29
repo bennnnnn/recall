@@ -1,7 +1,7 @@
 """A reply's text rewritten while its late photo is put above it keeps both (real Postgres).
 
-Review 2026-11-09: the email draft edit and a to-do card's tap read a reply's whole text and
-wrote it back without the row lock ``put_above`` takes. A read before the photo's commit and a
+Review 2026-11-09: an edit of a reply's card read the reply's whole text and wrote it
+back without the row lock ``put_above`` takes. A read before the photo's commit and a
 write after it dropped the photo's marker: the photo stayed linked and was never shown. Every
 writer that rewrites the text from a read of it now reads it under the row lock.
 
@@ -21,14 +21,10 @@ import pytest
 from app.core.db import SessionLocal, engine
 from app.models.orm import Message, User
 from app.modules.account import lifecycle as account_lifecycle
-from app.modules.chat import service as chats_service
 from app.modules.conversation import chats_repository, history
 from app.modules.conversation import service as conversation_service
-from app.tests.fakes import make_user, redis_mock
 
 MARKER = f"[Image: /attachments/{uuid4()}/file]"
-EMAIL = "Here is a draft.\n\n```email\nTo: a@b.com\nSubject: Hi\n\nHello\n```"
-CARD = "Saved?\n\n```reminder_card\nCall mom\n```"
 
 
 @pytest.fixture
@@ -83,26 +79,19 @@ async def _while_the_photo_lands(
 
 
 @pytest.mark.asyncio
-async def test_an_email_draft_edited_as_the_photo_lands_keeps_the_photo(
+async def test_a_text_rewritten_as_the_photo_lands_keeps_the_photo(
     reply: tuple[UUID, UUID, UUID],
 ) -> None:
     user_id, chat_id, message_id = reply
-    await _set_text(message_id, chat_id, EMAIL)
+    await _set_text(message_id, chat_id, "Hello")
 
-    async def edit(session: Any) -> object:
-        return await chats_service.update_message_email(
-            session,
-            redis_mock(),
-            make_user(id=user_id),
-            chat_id,
-            message_id,
-            to="b@c.com",
-            subject="Bye",
-            body="Shorter",
-        )
+    async def rewrite(session: Any) -> None:
+        message = await history.message_for_user(session, message_id, user_id, for_update=True)
+        assert message is not None
+        message.content = message.content.replace("Hello", "Bye")
+        await session.commit()
 
-    await _while_the_photo_lands(chat_id, message_id, edit)
+    await _while_the_photo_lands(chat_id, message_id, rewrite)
 
     text = await _text(message_id, chat_id)
-    assert text.startswith(MARKER)
-    assert "Subject: Bye" in text and "Shorter" in text and "Hello" not in text
+    assert text.startswith(MARKER) and text.endswith("Bye")

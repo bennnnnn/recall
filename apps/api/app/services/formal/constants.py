@@ -43,6 +43,7 @@ CONSTANTS: tuple[tuple[float, str], ...] = (
     (6.371e6, "m"),  # Earth's radius
     (1.989e30, "kg"),  # the Sun's mass
     (7.35e22, "kg"),  # the Moon's mass
+    (1.737e6, "m"),  # the Moon's radius
     (1.496e11, "m"),  # one astronomical unit
 )
 

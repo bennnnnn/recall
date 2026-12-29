@@ -634,8 +634,8 @@
   "area": "settings",
   "prompt": "switch to dark mode",
   "history": [],
-  "reply": "Done — dark mode is on. 🌙",
-  "expect": "settings"
+  "reply": "You can change the theme in Settings → Appearance. I can't change it here.",
+  "expect": "answer"
  },
  {
   "id": "hi-063",
@@ -666,8 +666,8 @@
   "area": "settings",
   "prompt": "set the theme to light pls",
   "history": [],
-  "reply": "Done — switched to light mode. ☀️",
-  "expect": "settings"
+  "reply": "You can change the theme in Settings → Appearance. I can't change it here.",
+  "expect": "answer"
  },
  {
   "id": "hi-067",
@@ -682,8 +682,8 @@
   "area": "settings",
   "prompt": "make the app theme follow my phone's setting",
   "history": [],
-  "reply": "Done — the app theme now follows your phone's system setting, switching between light and dark automatically.",
-  "expect": "settings"
+  "reply": "You can change the theme in Settings → Appearance. I can't change it here.",
+  "expect": "answer"
  },
  {
   "id": "hi-069",

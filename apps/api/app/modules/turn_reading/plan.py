@@ -9,11 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-PartKind = Literal["settings", "image", "photo", "reminder", "solve", "ask"]
+PartKind = Literal["image", "photo", "reminder", "solve", "ask"]
 
-# Requests the server carries out itself (a settings card, a picture, a photo): the
+# Requests the server carries out itself (a picture, a photo): the
 # tool loop never takes them, and the reply only makes room for them.
-HANDLED_KINDS: frozenset[PartKind] = frozenset({"settings", "image", "photo"})
+HANDLED_KINDS: frozenset[PartKind] = frozenset({"image", "photo"})
 
 
 def shown_label(label: str) -> str:

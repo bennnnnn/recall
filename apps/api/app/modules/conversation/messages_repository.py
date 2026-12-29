@@ -504,22 +504,6 @@ async def count_for_chat(session: AsyncSession, chat_id: UUID) -> int:
     return result.scalar_one()
 
 
-async def update_content(
-    session: AsyncSession,
-    message: Message,
-    content: str,
-    *,
-    commit: bool = True,
-) -> Message:
-    message.content = content
-    if commit:
-        await session.commit()
-        await session.refresh(message)
-    else:
-        await session.flush()
-    return message
-
-
 async def put_above(
     session: AsyncSession, message_id: UUID, chat_id: UUID, lines: str
 ) -> str | None:

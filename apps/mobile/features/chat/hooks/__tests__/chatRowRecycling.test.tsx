@@ -8,7 +8,6 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { View } from "react-native";
 
-import { EmailDraftPersistProvider } from "@/features/drafts/context/emailDraftPersist";
 import { useChatMessageList } from "@/features/chat/hooks/useChatMessageList";
 import type { Message } from "@/lib/api";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
@@ -24,7 +23,6 @@ jest.mock("@/features/chat/components/MessageActions", () => ({
   MESSAGE_ACTION_ROW_HEIGHT: 44,
 }));
 jest.mock("@/features/suggestions/components/RelatedPromptLines", () => ({ RelatedPromptLines: () => null }));
-jest.mock("@/features/chat/components/SettingsProposalCard", () => ({ SettingsProposalCard: () => null }));
 jest.mock("@/features/attachments/components/ChatMessageImageStrip", () => ({ ChatMessageImageStrip: () => null }));
 jest.mock("@/features/images/components/ImageGenPlaceholder", () => ({ ImageGenPlaceholder: () => null }));
 jest.mock("@/ui/feedback/ActionShimmer", () => ({ ActionShimmer: () => null }));
@@ -61,8 +59,6 @@ const reply = (id: string, content: string): Message =>
   ({ id, role: "assistant", content, model: "free-chat", created_at: "2026-10-01T10:00:01Z" }) as Message;
 const quiz = (question: string, options: string[], answer: number) =>
   `${FENCE}quiz\n${JSON.stringify({ question, options, answer, explanation: "Because." })}\n${FENCE}\n`;
-const email = (subject: string, body: string) =>
-  `Here is a draft.\n\n${FENCE}email\nSubject: ${subject}\n\n${body}\n${FENCE}\n`;
 
 /** One pool cell: whichever message it is handed, under the same key. */
 function Cell({ item, streaming = false }: { item: Message; streaming?: boolean }) {
@@ -119,42 +115,6 @@ describe("a list cell reused for another message", () => {
       view.rerender(<Cell item={b} />);
     });
     expect(view.getByTestId("tap-to-load-image")).toBeTruthy();
-  });
-
-  it("neither shows nor saves an email edit from the other reply", async () => {
-    jest.useFakeTimers();
-    try {
-      const save = jest.fn(async () => true);
-      const a = reply(A_ID, email("Rent for October", "Hi Sam, ..."));
-      const b = reply(B_ID, email("Dinner on Friday", "Hey Alex, ..."));
-      const view = await render(
-        <EmailDraftPersistProvider save={save}>
-          <Cell item={a} />
-        </EmailDraftPersistProvider>,
-      );
-      await act(async () => {
-        fireEvent.press(view.getByLabelText("chat.email_card_edit"));
-      });
-      await act(async () => {
-        fireEvent.changeText(view.getByPlaceholderText("chat.email_card_subject_placeholder"), "Private edit for A");
-      });
-
-      await act(async () => {
-        view.rerender(
-          <EmailDraftPersistProvider save={save}>
-            <Cell item={b} />
-          </EmailDraftPersistProvider>,
-        );
-      });
-      expect(view.queryByPlaceholderText("chat.email_card_subject_placeholder")).toBeNull();
-      expect(view.queryByDisplayValue("Private edit for A")).toBeNull();
-      await act(async () => {
-        jest.advanceTimersByTime(5_000);
-      });
-      expect(save.mock.calls.filter((call) => (call as unknown[])[0] === B_ID)).toEqual([]);
-    } finally {
-      jest.useRealTimers();
-    }
   });
 });
 

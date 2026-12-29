@@ -141,8 +141,6 @@ RETIRED_LEGACY_MODULES: tuple[str, ...] = (
     "app.services.routing_physics",
     "app.services.routing_signals",
     "app.services.search",
-    "app.services.settings_intent",
-    "app.services.settings_proposal",
     "app.services.speech",
     "app.services.subscription",
     "app.services.suggestion_generation",

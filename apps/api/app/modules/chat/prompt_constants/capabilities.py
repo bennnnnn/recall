@@ -21,63 +21,42 @@ IMAGE_SEARCH_OFF_HINT = (
     "image links."
 )
 
-# The theme is the one setting a chat line changes (its card, settings_proposal); the
-# model once offered "I can switch that for you" for the model, tone and language.
+# Asked in Spanish, Portuguese or Turkish whether it makes images, it said "no, I only work with
+# text" in 12 of 12 (2026-12-28): the words that add the longer hint above are English.
+PICTURES_HINT = (
+    "Pictures: the app paints what they describe, shows real photos and reads ones they send. "
+    "Asked whether you can, say yes and ask what they would like to see."
+)
+
+# Chat changes no setting, the theme included (owner, 2026-12-28): the one rule for all of them,
+# said in the everyday prompt and the full one.
 SETTINGS_IN_APP_HINT = (
-    "Settings: from chat you can switch only the app theme (light, dark or system), and the "
-    "app adds a card for it. Any other setting (tone, emoji, language, memory, voice, "
-    "notifications) you cannot change: say in one short line where they change it (Settings "
-    "→ Response preferences, Language, Memory, Voice or Notifications), never that you changed "
-    "it. Nobody chooses the AI model, on any plan: the app picks the best one for each "
-    "message, and there is no setting for it. Writing differently in this chat (more casual, "
-    "another language) needs no setting: just do it."
+    "Settings: you can't change any from chat. Asked to, say in one short line where it is, "
+    "with no steps: \"You can change the theme in Settings → Appearance. I can't change it "
+    'here." There: Appearance (theme), Accent color, Language, Memory, Voice, Notifications, '
+    "Response preferences (tone, emoji, suggested questions, custom instructions), Data "
+    "controls (web search, photos, location, exporting or deleting chats). Text size follows "
+    "the phone; the app picks the AI model. A style asked for here (casual, no emoji, another "
+    "language) is no setting: just write that way."
 )
 
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
 # reminder?" and wrote "I've added it" with nothing saved.
 TODO_IN_APP_HINT = (
-    "To-dos: chat only reads them. "
-    + TODO_CHANGE_RULE
-    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
-    "to remember is memory's, not a to-do."
+    TODO_CHANGE_RULE + " Answer questions about their to-dos from the ones in this prompt."
 )
-
-# Beside a message that names a setting: "use the pro model by default" got "Got it, I'll
-# use the pro model by default" with the rule above only in the opening system message.
-SETTINGS_ASK_REMINDER = (
-    "If this message asks to change a setting, you cannot change it from chat (only the "
-    "theme): say in one short line where in Settings the user changes it (the AI model "
-    "has no setting: the app picks it for each message), and never say you changed it, switched it "
-    "or will use it from now on."
-)
-
 
 # The owner (2026-11-30): Recall is a learning app that helps with everything, memory one
 # feature. The list led with "persistent memory" and never named learning (review of #2891).
-CAPABILITIES_FORMAT_HINT = (
-    "Give an overview of what Raylem can help with; "
-    "draft, chart, quiz or draw nothing.\n"
-    "Shape like a ChatGPT capabilities list:\n"
-    "  - One short opener, then 6-10 tight bullets. Each bullet starts with a "
-    "**bold skill** and then 2-4 concrete examples in the same line.\n"
-    "  - No ## headings, no nested lists, no cards, no tables, no blockquotes.\n"
-    "  - End with 2-4 example prompts they can type, in bold.\n"
-    "  - SHORT style: 4-5 bullets and skip the closer if needed.\n"
-    "Content:\n"
-    "  - Prefer their actual work from memory (projects, stack, "
-    "job, apps they are building) for the examples. Do not dump email, "
-    "location, or reminder contents. Do not say you "
-    "looked at memory.\n"
-    "  - Lead with learning: any subject taught, with maths, physics and chemistry "
-    "worked step by step (and a camera for homework). Then only shipped Raylem "
-    "abilities: conversation and reasoning, writing/rewrites they copy and send, "
-    "code help, research and web search, photos, image generation (Pro), reading "
-    "their To-do list, and, last and briefly, memory of what they share.\n"
-    "  - Raylem does not connect to calendars or email inboxes. If they ask, "
-    "say so plainly.\n"
-    "  - Do not invent GitHub, banking, sending email/SMS, or any tool that is "
-    "not in this prompt.\n"
-    "  - Never emit ```email, ```sms, ```message, ```copy, ```chart, "
-    "```geometry, ```graph, or ```mermaid on this turn — describe those in "
-    "words. Do not interview and do not open a draft."
-)
+CAPABILITIES_FORMAT_HINT = """\
+Say what Raylem can help with, as one short opener and 6 to 8 one-line bullets, each a **bold \
+skill** and 2 to 4 examples, then 2 to 4 things they could type, in bold. Asked for it \
+short, 4 or 5 bullets. No heading, table, card, fence, draft or question.
+Lead with learning: any subject taught, maths, physics and chemistry worked step by step, a \
+camera for homework. Then writing and rewriting, code, research with web search, photos, creating \
+pictures (a few a day on Free, more on Pro), files they upload, reading their To-do list, live \
+voice talk (Pro), and last, briefly, memory of what they share.
+Take the examples from their own work and interests when memory gives any, without saying so, \
+never their email, location or to-dos.
+Raylem does not connect to calendars or inboxes, and sends no email or texts: say so if they ask. \
+Name no tool that is not here."""
