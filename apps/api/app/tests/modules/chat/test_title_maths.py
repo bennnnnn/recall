@@ -185,6 +185,8 @@ def test_an_ask_in_other_signs_still_names_a_greeting_chat(
         (r"what is $\frac{x}{2}^{2}$", "What is (x/2)²"),
         (r"simplify $\frac{1}{2}\frac{3}{4}$", "Simplify 1/2·3/4"),
         (r"what is $2/\frac{1}{2}$", "What is 2/(1/2)"),
+        (r"what is $\frac{6}{2}!$", "What is (6/2)!"),
+        ("what is 2 * -3 * -4", "What is 2 × -3 × -4"),
         ("AI/ML", "AI/ML"),
         (r"convert $2\pi \mathrm{rad}$ to degrees", "Convert 2π rad to degrees"),
     ],
