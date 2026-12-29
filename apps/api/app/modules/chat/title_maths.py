@@ -10,43 +10,62 @@ alone; no word of the user's is looked for.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import MATHS_FUNCTION_WORDS, in_other_script
 from app.services.stem.symbolic_text import fold_superscripts
 
-_FUNCTIONS = MATHS_FUNCTION_WORDS | set(
-    "lim mean median mode mod max min range sum count stdev variance gcd lcm pi".split()
+_CALLS = (
+    "sin cos tan cot sec csc sinh cosh tanh coth sech csch arcsin arccos arctan log ln exp".split()
 )
+_FUNCTIONS = (
+    MATHS_FUNCTION_WORDS
+    | set(_CALLS)
+    | set("lim mean median mode mod max min range sum count stdev variance gcd lcm pi".split())
+)
+# The keypad's commands with one character of their own.
+_GREEK_NAMES = (
+    "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau"
+    " upsilon phi chi psi omega"
+).split()
+_SIGNS = {
+    "times": "×", "cdot": "·", "div": "÷", "pm": "±", "mp": "∓", "infty": "∞", "leq?": "≤",
+    "geq?": "≥", "neq?": "≠", "left": "", "right": "", "circ": "°", "prime": "′", "to": "→",
+    "varepsilon": "ε", "partial": "∂", "nabla": "∇", "approx": "≈", "equiv": "≡", "cong": "≅",
+    "sim": "~", "in": "∈", "notin": "∉", "subseteq": "⊆", "subset": "⊂", "cup": "∪", "cap": "∩",
+    "emptyset": "∅", "forall": "∀", "exists": "∃", "therefore": "∴", "angle": "∠",
+    "triangle": "△", "perp": "⊥", "parallel": "∥", "Rightarrow": "⇒", "Leftrightarrow": "⇔",
+    "bmod": "mod", "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
+    **{
+        written: unicodedata.lookup(f"GREEK {size} LETTER {name.replace('lambda', 'lamda')}")
+        for name in _GREEK_NAMES
+        for written, size in ((name, "SMALL"), (name.capitalize(), "CAPITAL"))
+    },
+}  # fmt: skip
 # Maths the keypad draws. "C:\\Users" and "\\d+" are no maths for their backslash.
 _DRAWN = re.compile(
-    r"\\(?:[dt]?frac|sqrt|i{1,3}nt|oint|sum|prod|lim|binom|operatorname|begin\{cases|times|cdot|div"
-    r"|pm|pi|theta|alpha|beta|sin|cos|tan|cot|sec|csc|arc[a-z]{3}|log|ln|vec|infty|leq?|geq?|neq?"
-    r"|lfloor|lceil|left|circ|prime)(?![A-Za-z])"
+    r"\\(?:[dt]?frac|sqrt|i{1,3}nt|oint|sum|prod|lim|binom|operatorname|begin\{cases|vec|mathbb"
+    rf"|{'|'.join([*_CALLS, *_SIGNS])})(?![A-Za-z])"
 )
 _COMMAND = re.compile(r"\\[A-Za-z]+")
 # A raised digit is a letter to ``\w``: "x²y" is two letters.
 _LETTERS = re.compile(r"[^\W\d_²³¹⁰⁴-⁹⁻ⁿ]+")
-# The commands with one character of their own.
-_SIGNS = {
-    "times": "×", "cdot": "·", "div": "÷", "pm": "±", "pi": "π", "theta": "θ", "alpha": "α",
-    "beta": "β", "infty": "∞", "leq?": "≤", "geq?": "≥", "neq?": "≠", "left": "", "right": "",
-}  # fmt: skip
-_FUNCTION = re.compile(r"\\(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)(?![A-Za-z])")
-_SPACED_CALL = re.compile(r"\b(arc[a-z]{3}|sin|cos|tan|cot|sec|csc|log|ln)[ ]+")
+_FUNCTION = re.compile(rf"\\({'|'.join(_CALLS)})(?![A-Za-z])")
+_SPACED_CALL = re.compile(rf"\b({'|'.join(_CALLS)})[ ]+")
 _DOLLARS = re.compile(r"\$([^$\n]+)\$")
 _ROOT = re.compile(r"\\sqrt\{([^{}]*)\}")
 _FRACTION = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 # "d/dx x", not "d/dxx".
 # Nor is "2 1/2" "21/2".
 _AGAINST = re.compile(r"(\\[dt]?frac\{[^{}]*\}\{[^{}]*\})(?=[\w(√])|(?<=[\w)])(?=\\[dt]?frac\{)")
-_GREEK = re.compile(r"\\(?:alpha|beta|gamma|delta|theta|lambda|mu|omega|phi|rho|sigma)(?![A-Za-z])")
+_GREEK = re.compile(rf"\\(?:{'|'.join(_GREEK_NAMES)})(?![A-Za-z])", re.IGNORECASE)
 _DIFFERENTIAL = re.compile(r"d[a-z]")
 _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
 # or "24/7" is as likely a name,
 _OPERATOR = re.compile(
-    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|[√∫∑∏]|^[\da-z)(]*[a-z)][²³¹⁰⁴-⁹ⁿ]+$"
+    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|^[a-z]!$|[√∫∑∏]|^[\da-z)(]*[a-z)][²³¹⁰⁴-⁹ⁿ]+$"
 )
 # as a date is ("2026-12-28"),
 # and so are a phone number, school years, hours and a speed.
@@ -187,7 +206,8 @@ def undrawn(words: str) -> str:
 
 def _boxed(inner: str) -> str:
     inner = inner.strip()
-    return inner if re.fullmatch(r"[\w.√^²³]+", inner) else f"({inner})"
+    # "√16x" would be √16 times x, and "1/2x" half of x; "dx" is one sign.
+    return inner if re.fullmatch(r"[\d.]+|d?[^\W\d_][²³]?", inner) else f"({inner})"
 
 
 def maths_in(words: str) -> str:

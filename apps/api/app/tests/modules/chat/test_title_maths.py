@@ -1,5 +1,8 @@
 """A chat that is only maths is named by what is asked, never by a copy of the maths."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from app.core.config import Settings
@@ -47,6 +50,8 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("x!=2", "Solving x ≠ 2"),
         ("x^{10}", "Simplifying x¹⁰"),
         ("0 < sin x < 1", "Solving 0 < sin x < 1"),
+        ("n!", "Simplifying n!"),
+        ("sinh(1)", "Calculating sinh(1)"),
         ("1e-3+2", "Calculating 1e-3 + 2"),
     ],
 )
@@ -103,6 +108,9 @@ def test_a_caption_names_the_chat_before_the_file_s_maths() -> None:
         ("expand $\\frac{x+1}{2}$ for me", "(x+1)/2", "Expand (x+1)/2 for me"),
         ("what is $2\\frac{1}{2}$ as a decimal", None, "What is 2 1/2 as a decimal"),
         ("Explain why $\\pi$ is irrational", None, "Explain why π is irrational"),
+        ("what is $\\sqrt{16x}$", None, "What is √(16x)"),
+        ("simplify $\\frac{1}{2x}$", None, "Simplify 1/(2x)"),
+        ("explain $\\sinh(1)$", None, "Explain sinh(1)"),
         ("solve $2x+3=7$", "2x + 3 = 7", "Solve 2x+3=7"),
         ("what is $12+7$", "12 + 7", "What is 12+7"),
         ("it costs $5 and $10 more", None, "It costs $5 and $10 more"),
@@ -114,6 +122,24 @@ def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str)
     assert titles._superscript_powers(titles.fallback_title(message).text) == title
     if model is not None:
         assert titles.finalize_generated_title(model, message) == titles.ChatTitle(title)
+
+
+def test_a_file_s_maths_gets_a_verb_under_a_vague_caption() -> None:
+    file = PHOTO.replace("[Image", "[File")
+    named = titles.finalize_generated_title("x² - 4 = 0", f"Solve this\n\n{file}\nx^2-4=0")
+    assert named == titles.ChatTitle("Solving x² - 4 = 0")
+
+
+def test_no_command_the_keypad_types_reaches_a_title() -> None:
+    keys = Path(__file__).parents[5] / "mobile/lib/math/keyboard"
+    source = "".join((keys / name).read_text() for name in ("catalog.ts", "symbols.ts"))
+    commands = {
+        c for c in re.findall(r"\\\\([A-Za-z]+)", source) if c not in {"begin", "end", "mathrm"}
+    }
+    assert len(commands) > 80
+    for command in commands:
+        shown = titles.fallback_title(f"tell me about $\\{command} x$ now").text
+        assert "\\" not in shown, command
 
 
 def test_a_bounded_sum_is_no_equation() -> None:
