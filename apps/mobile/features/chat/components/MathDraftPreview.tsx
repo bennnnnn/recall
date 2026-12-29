@@ -553,6 +553,24 @@ function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, led, 
   return render(node, { input, caret, before, after, onMoveCaret, top, led, script, s, theme, slot, base, size });
 }
 
+/** What one box of the draft draws, and the places in it still waiting for an input. */
+function drawnInBox(text: string, group: LatexGroup, sent: boolean): { nested: DrawnNode[]; hints: number[] } {
+  const inner = text.slice(group.open + 1, group.close);
+  const found = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
+  const hints = inner && !sent ? inputHints(text, found, group.open + 1, group.close) : [];
+  return { nested: withInputHints(found, hints), hints };
+}
+
+function EmptyBox({ active, testID }: { active: boolean; testID: string }) {
+  const s = useDraftStyles();
+  if (!active) return <View style={s.placeholder} testID={`${testID}-placeholder`} />;
+  return (
+    <View style={s.placeholderActive}>
+      <MathComposerCaret testID={`${testID}-caret`} />
+    </View>
+  );
+}
+
 function EditSlot({
   text,
   group,
@@ -581,9 +599,7 @@ function EditSlot({
   const widthRef = useRef(0);
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
-  const found = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
-  const hints = inner && !sent ? inputHints(text, found, group.open + 1, group.close) : [];
-  const nested = withInputHints(found, hints);
+  const { nested, hints } = drawnInBox(text, group, sent);
   const inHint = hints.includes(caret);
   const pieceCaret = inHint ? -1 : caret;
   // Text in the box draws the caret at its own ends; a fraction there leaves it to the box.
@@ -643,13 +659,7 @@ function EditSlot({
                 {i > 0 ? <MathComposerCaret testID={`${testID}-caret-inside`} between /> : null}
                 <MathText latex={spacedDraftMath(part, { termBefore: i > 0 && draftTermBefore(text, caret), tight: size < base })} textColor={theme.text} compact={compact} fontSize={size} />
               </Fragment>
-            )) : active ? (
-              <View style={s.placeholderActive}>
-                <MathComposerCaret testID={`${testID}-caret`} />
-              </View>
-            ) : (
-              <View style={s.placeholder} testID={`${testID}-placeholder`} />
-            )}
+            )) : <EmptyBox active={active} testID={testID} />}
             {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
           </>
         )}

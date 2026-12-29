@@ -8,7 +8,7 @@ import { DERIVATIVE_SOURCE, OPERATOR_SIGN_SOURCE } from "@/lib/math/keyboard/ope
 import { endsOnValue } from "@/lib/math/keyboard/lastValue";
 
 /** An empty box drawn at `start`, with nothing of the draft under it. */
-export type HintNode = { kind: "hint"; start: number; end: number };
+type HintNode = { kind: "hint"; start: number; end: number };
 export type DrawnNode = DraftNode | HintNode;
 
 const OPERATOR_SIGN = new RegExp(String.raw`${OPERATOR_SIGN_SOURCE}\s*`, "g");

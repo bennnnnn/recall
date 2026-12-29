@@ -283,7 +283,9 @@ function tapAdvancesPair(
   findPairs: (text: string) => SlotPair[],
 ): number | null {
   const pair = pairAtCaret(text, caret, findPairs);
-  return pair && slotFilled(pair.first) && slotEmpty(pair.second) ? pair.second.close : null;
+  if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
+  // "∫" alone still waits for its input: the key goes in there.
+  return endsOnWaitingSign(text.slice(pair.first.open + 1, pair.first.close)) ? null : pair.second.close;
 }
 
 /** In a limit's box. Its arrow is the lim key's: the → key passes it, never writes a second. */

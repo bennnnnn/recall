@@ -108,6 +108,7 @@ describe("the boxes in turn", () => {
   it("a sign in a numerator takes the next key, then → goes on to the denominator", () => {
     expect(typed(["frac", "int", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\int x}{2}$");
     expect(typed(["frac", "der", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\frac{d}{dx}x}{2}$");
+    expect(typed(["frac", "int", "frac", "var-x", "→", "digit-2"]).text).toBe("$\\frac{\\int \\frac{x}{2}}{}$");
     // A whole value still goes straight on.
     expect(typed(["frac", "pi", "digit-2"]).text).toBe("$\\frac{\\pi }{2}$");
   });
