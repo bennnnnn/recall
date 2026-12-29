@@ -206,7 +206,7 @@ function templateBackspace(
     const forward = deleteTokenAfter(text, slot.open + 1, slot.close);
     if (forward) return forward;
   }
-  const fewer = node.kind === "cases" ? withoutEmptyRow(text, slots, slots.indexOf(slot)) : null;
+  const fewer = node.kind === "cases" ? withoutEmptyRow(text, node, slots.indexOf(slot)) : null;
   if (fewer) return fewer;
 
   for (let i = slots.indexOf(slot) - 1; i >= 0; i -= 1) {
@@ -219,9 +219,16 @@ function templateBackspace(
   return deleteTemplate(text, node);
 }
 
-/** Three equations' key and only two to type: the empty row goes, the caret at the end of the one above. */
-function withoutEmptyRow(text: string, rows: LatexGroup[], at: number): { text: string; selection: TextSelection } | null {
-  if (rows.length < 3 || rows.every((row) => !text.slice(row.open + 1, row.close).trim())) return null;
+/** A line of equations with nothing in it goes, the caret at the end of the one above; one line left is a formula again. */
+function withoutEmptyRow(text: string, node: DraftTemplate, at: number): { text: string; selection: TextSelection } | null {
+  const rows = nodeSlots(node);
+  if (rows.every((row) => !text.slice(row.open + 1, row.close).trim())) return null;
+  if (rows.length < 3) {
+    const left = rows[at > 0 ? 0 : 1]!;
+    const line = text.slice(left.open + 1, left.close);
+    const alone = at > 0 ? node.start + line.length : node.start;
+    return { text: text.slice(0, node.start) + line + text.slice(node.end), selection: { start: alone, end: alone } };
+  }
   const [from, to] = at > 0 ? [rows[at - 1]!.close + 1, rows[at]!.close + 1] : [rows[0]!.open, rows[1]!.open];
   const caret = at > 0 ? from - 1 : from + 1;
   return { text: text.slice(0, from) + text.slice(to), selection: { start: caret, end: caret } };

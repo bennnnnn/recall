@@ -43,7 +43,7 @@ type Props = {
    * a card's, so two lines make a rounded box, not an oval.
    */
   wrap?: boolean;
-  /** Off, the page's own colour: a row of tabs over white keys, which then stand out as the keys. */
+  /** The math keyboard's tabs, over its keys: the page's own colour, the open one a darker grey, no outline and no accent (the owner, 2026-12-29). */
   onPage?: boolean;
   testID?: string;
 };
@@ -55,7 +55,7 @@ export function Chip({
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = selected ? theme.primary : theme.text;
+  const ink = selected && !onPage ? theme.primary : theme.text;
 
   // A filter is a selection, like a segment: one tick when the choice changes. A button
   // opens something and a switch or checkbox flips, so every press ticks.
@@ -67,7 +67,7 @@ export function Chip({
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, onPage && s.onPage, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, onPage && s.onPage, icon && s.withIcon, muted && !selected && s.muted, selected && (onPage ? s.onPageSelected : s.on), pressed && s.pressed]}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
@@ -103,7 +103,8 @@ function makeStyles(t: Theme) {
     // Two lines in a pill read as an oval: a wrapping chip is a rounded box (as ActionBanner).
     wrap: { borderRadius: Radius.card },
     withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
-    onPage: { backgroundColor: t.bg },
+    onPage: { backgroundColor: t.bg, borderWidth: 0 },
+    onPageSelected: { backgroundColor: t.borderStrong },
     muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },
     pressed: { opacity: 0.72 },

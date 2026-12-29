@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import {
   Platform, Pressable, StyleSheet, Text, View,
-  type AccessibilityActionEvent, type GestureResponderEvent, type TextStyle,
+  type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle,
 } from "react-native";
 
 import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
@@ -102,49 +102,49 @@ export function keyLabelSize(segments: Segment[]): number {
 /** Letters for unknowns are set in math italic; e and i are constants and stay upright. */
 const VARIABLE_LABEL = /^[abcntxyz]$/;
 
-/** `{□□`: equations together, a brace beside a stack of boxes. */
-const ROWS_LABEL = /^\{(□+)$/;
-
 export function KeyLabel({ label, color }: { label: string; color: string }) {
-  const rows = ROWS_LABEL.exec(label)?.[1]?.length;
-  return rows ? <RowsLabel rows={rows} color={color} /> : <TextLabel label={label} color={color} />;
+  return label === "□/□" ? <FractionLabel color={color} /> : <TextLabel label={label} color={color} />;
 }
 
-function RowsLabel({ rows, color }: { rows: number; color: string }) {
+/** A box over a box, as the key draws. */
+function FractionLabel({ color }: { color: string }) {
+  const box = <View style={[styles.box, { borderColor: color }]} />;
   return (
-    <View style={styles.labelRow} pointerEvents="none">
-      <RunText run={{ text: "{", family: MATH_FONT, scale: 1 }} size={ROWS_BRACE} color={color} />
-      <View style={styles.rows}>
-        {Array.from({ length: rows }, (_, k) => (
-          <View key={k} style={[styles.row, { borderColor: color, height: rows > 2 ? Space.xs : Space.sm }]} />
-        ))}
-      </View>
+    <View style={styles.fraction} pointerEvents="none" testID="math-key-fraction">
+      {box}
+      <View style={[styles.bar, { backgroundColor: color }]} />
+      {box}
     </View>
   );
 }
+
+/** Raises or lowers a script by part of the base size, from the base's midline. */
+const scriptShift = (script: Script, size: number) =>
+  script === "sup" ? { marginBottom: size * SCRIPT_SHIFT } : script === "sub" ? { marginTop: size * SCRIPT_SHIFT } : null;
 
 function TextLabel({ label, color }: { label: string; color: string }) {
   const segments = useMemo(() => keyLabelSegments(label), [label]);
   const size = keyLabelSize(segments);
   const variable = VARIABLE_LABEL.test(label);
+  const draw = (seg: Segment, style: StyleProp<ViewStyle>) => (
+    <View key={seg.script + seg.text} style={[styles.segment, style]}>
+      {keyLabelRuns(seg.text, variable).map((run, r) => (
+        <RunText key={r} run={run} size={seg.script === "base" ? size : Math.round(size * SCRIPT_SCALE)} color={color} />
+      ))}
+    </View>
+  );
+  const lower = segments.findIndex((seg, k) => seg.script === "sub" && segments[k + 1]?.script === "sup");
   return (
     <View style={styles.labelRow} pointerEvents="none">
       {segments.map((seg, k) => {
-        const segSize = seg.script === "base" ? size : Math.round(size * SCRIPT_SCALE);
-        // Raise or lower a script by part of the base size, from the base's midline.
-        const shift =
-          seg.script === "sup"
-            ? { marginBottom: size * SCRIPT_SHIFT }
-            : seg.script === "sub"
-              ? { marginTop: size * SCRIPT_SHIFT }
-              : null;
-        return (
-          <View key={k} style={[styles.segment, shift]}>
-            {keyLabelRuns(seg.text, variable).map((run, r) => (
-              <RunText key={r} run={run} size={segSize} color={color} />
-            ))}
+        if (lower < 0 || k < lower || k > lower + 1) return draw(seg, scriptShift(seg.script, size));
+        // Both limits of one sign (`∫_{a}^{b}`): one over the other, each against the sign.
+        return k === lower ? (
+          <View key="limits" style={styles.limits} testID="math-key-limits">
+            {draw(segments[lower + 1]!, styles.upper)}
+            {draw(seg, null)}
           </View>
-        );
+        ) : null;
       })}
     </View>
   );
@@ -195,6 +195,8 @@ type Props = {
   span?: number;
   /** The key that sends to the chat: the accent, as the composer's Send. */
   accent?: boolean;
+  /** An operation or a key that edits: on the light theme a darker grey. */
+  tinted?: boolean;
   /** Greyed as the composer's held Send. */
   disabled?: boolean;
   hold?: KeyHold;
@@ -223,12 +225,13 @@ export const MathKey = memo(function MathKey({
   height,
   span = 1,
   accent = false,
+  tinted = false,
   disabled = false,
   hold,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = disabled ? theme.textTertiary : accent ? theme.onPrimary : theme.text;
+  const ink = disabled ? theme.textTertiary : icon === "backspace" ? theme.danger : accent ? theme.onPrimary : theme.text;
   return (
     <Pressable
       onPress={onPress}
@@ -237,9 +240,10 @@ export const MathKey = memo(function MathKey({
       style={({ pressed }) => [
         s.key,
         { height, flex: span },
+        tinted && s.tinted,
         accent && s.accent,
         disabled && s.disabled,
-        Platform.OS === "ios" && pressed && (accent ? s.accentPressed : s.pressed),
+        Platform.OS === "ios" && pressed && (accent ? s.accentPressed : tinted ? s.tintedPressed : s.pressed),
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -265,9 +269,6 @@ export const MathKey = memo(function MathKey({
   );
 });
 
-/** The brace is as tall as its stack of boxes. */
-const ROWS_BRACE = 24;
-
 /** The corner dot of a key that holds more. */
 const MORE_DOT = Space.xxs;
 
@@ -280,8 +281,12 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   segment: { flexDirection: "row", alignItems: "center" },
-  rows: { gap: 2, marginLeft: 2 },
-  row: { width: Space.sm, borderWidth: 1 },
+  fraction: { alignItems: "center", gap: 2 },
+  box: { width: 9, height: 9, borderWidth: 1.25, borderRadius: 1 },
+  bar: { width: 16, height: 1.5 },
+  // `∫` leans: its upper limit stands a little further right than its lower one.
+  limits: { justifyContent: "center" },
+  upper: { marginLeft: Space.xxs },
   text: {
     textAlign: "center",
     ...(Platform.OS === "android" ? { includeFontPadding: false, textAlignVertical: "center" } : null),
@@ -302,6 +307,8 @@ const makeStyles = (theme: Theme) =>
       borderColor: theme.border,
     },
     pressed: { backgroundColor: theme.control },
+    tinted: theme.isDark ? {} : { backgroundColor: theme.border },
+    tintedPressed: { backgroundColor: theme.isDark ? theme.control : theme.borderStrong },
     accent: { backgroundColor: theme.primary, borderColor: theme.primary },
     more: {
       position: "absolute",

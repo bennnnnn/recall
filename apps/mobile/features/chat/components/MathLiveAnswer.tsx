@@ -7,9 +7,9 @@ import { reportMathDraftCrash } from "@/lib/sentry";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText, mathHeight } from "@/components/rich/MathText";
+import { calculatorTones } from "@/features/chat/components/calculatorTones";
 import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
-import { ACCENTS } from "@/lib/theme/accent";
 import { useServerMathAnswer } from "@/features/chat/hooks/useServerMathAnswer";
 import { useUnfinishedDraft } from "@/features/chat/hooks/useUnfinishedDraft";
 import { liveAnswer } from "@/lib/math/live/answer";
@@ -151,7 +151,7 @@ function LiveAnswerRow(props: LiveAnswerProps) {
   const answer = useDraftAnswer(props);
   const unfinished = useUnfinishedDraft(props.input) && !answer;
   const spoken = answer ? t("chat.math_live_answer_a11y", { value: answer.spoken }) : undefined;
-  const color = ACCENTS.green[theme.scheme].primary;
+  const color = calculatorTones(theme).primary;
   const { fontScale } = useWindowDimensions();
   // A value a larger system text size makes too tall for the row (`\frac{1}{3}` at 1.3) takes the
   // smaller size, as ± branches always do; at the standard size the row is drawn for it.

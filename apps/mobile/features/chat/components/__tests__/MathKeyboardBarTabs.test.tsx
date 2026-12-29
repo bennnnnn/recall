@@ -19,6 +19,7 @@ function Pad({ group = "basics" }: { group?: MathKeyboardGroup }) {
       onStop={noop}
       streaming={false} askHeld={false}
       onBackspace={noop}
+      onEnter={noop}
       group={group}
       onGroupChange={noop}
       converter={useUnitConverter(false)}
@@ -78,6 +79,6 @@ describe("math keyboard tab row", () => {
     const view = await render(<Pad />);
     expect(view.getByTestId("math-key-digit-7")).toHaveStyle({ backgroundColor: lightTheme.surface });
     expect(view.getByTestId("math-keyboard-tab-trig")).toHaveStyle({ backgroundColor: lightTheme.bg });
-    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.primaryLight });
+    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.borderStrong, borderWidth: 0 });
   });
 });

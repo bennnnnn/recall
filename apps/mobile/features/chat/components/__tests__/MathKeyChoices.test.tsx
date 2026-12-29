@@ -17,7 +17,7 @@ function Pad({ open = true, group = "basics" }: { open?: boolean; group?: MathKe
   return (
     <MathKeyboardBar
       open={open} height={330} group={group} onGroupChange={noop}
-      onInsert={(spec) => inserted.push(spec.id)} onCaret={noop} onBackspace={noop}
+      onInsert={(spec) => inserted.push(spec.id)} onCaret={noop} onBackspace={noop} onEnter={noop}
       onAsk={noop} onStop={noop} streaming={false} askHeld={false} converter={useUnitConverter(false)}
     />
   );
@@ -59,7 +59,7 @@ describe("a held key", () => {
     const { left, top, width } = Object.assign({}, ...place) as { left: number; top: number; width: number };
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: left + width - 10, pageY: top + 20 } });
     await fireEvent(key, "touchEnd");
-    expect(inserted).toEqual(["system-3"]);
+    expect(inserted).toEqual(["approx"]);
   });
 
   it("finds the finger where the pad stands on the page, not in the window", async () => {
@@ -73,7 +73,7 @@ describe("a held key", () => {
     await fireEvent(key, "touchMove", { nativeEvent: { pageX: 12 + left + width - 10, pageY: 440 + top + 20 } });
     await fireEvent(key, "touchEnd");
     measure.mockRestore();
-    expect(inserted).toEqual(["system-3"]);
+    expect(inserted).toEqual(["approx"]);
   });
 
   it("types the choice a quick flick ended on, lifted before the pad drew it", async () => {
@@ -85,7 +85,7 @@ describe("a held key", () => {
       for (const pageX of [left + 10, left + width - 10]) touch.onTouchMove({ nativeEvent: { pageX, pageY: top + 20 } });
       touch.onTouchEnd({ nativeEvent: {} });
     });
-    expect(inserted).toEqual(["system-3"]);
+    expect(inserted).toEqual(["approx"]);
     expect(screen.queryByTestId("math-key-choices")).toBeNull();
   });
 

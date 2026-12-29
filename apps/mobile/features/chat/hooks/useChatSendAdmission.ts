@@ -12,6 +12,7 @@ import { notifyWarning, tap } from "@/lib/haptics";
 import { notifyOfflineSendBlocked } from "@/lib/offlineSendFeedback";
 import type { OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import { emitAppEvent } from "@/lib/appEvents";
+import { withoutEmptyLastLines } from "@/lib/math/keyboard/newLine";
 import { reportFailure } from "@/lib/sentry";
 
 type SendLineOptions = {
@@ -124,7 +125,7 @@ export function useChatSendAdmission({
     const tappedAt = Date.now();
     const version = viewRef.current.version;
     const composerText = overrideText ?? inputRef.current;
-    const text = composerText.trim();
+    const text = withoutEmptyLastLines(composerText).trim();
     const waited = overrideText !== undefined && options?.waited === true;
     // A tapped line, or a message that waited: the composer's draft and file are the next message.
     const leavesComposer = overrideText !== undefined && (options?.leaveComposer === true || waited);

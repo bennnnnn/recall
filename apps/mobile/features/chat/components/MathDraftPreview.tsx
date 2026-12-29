@@ -1,5 +1,5 @@
 import { Fragment, memo, useContext, useMemo, useRef, type ReactElement } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
@@ -18,6 +18,7 @@ import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboard/symbols";
 import { inputHints, withInputHints, type DrawnNode } from "@/lib/math/keyboard/inputHints";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
+import { BODY_LINE_AT_16, SQRT_LINE_AT_16 } from "@/lib/math/layout";
 import { useTheme, type Theme } from "@/lib/theme/colors";
 
 type ScriptNode = Extract<DraftNode, { kind: "script" }>;
@@ -561,11 +562,14 @@ function drawnInBox(text: string, group: LatexGroup, sent: boolean): { nested: D
   return { nested: withInputHints(found, hints), hints };
 }
 
+/** One line of maths as `MathText` lays it out: an empty box stands as tall, so what fills it moves nothing. */
+const lineBox = (size: number, compact: boolean) => ((compact ? SQRT_LINE_AT_16 : BODY_LINE_AT_16) * size) / 16;
+
 function EmptyBox({ active, testID }: { active: boolean; testID: string }) {
   const s = useDraftStyles();
   if (!active) return <View style={s.placeholder} testID={`${testID}-placeholder`} />;
   return (
-    <View style={s.placeholderActive}>
+    <View style={[s.placeholder, s.placeholderActive]} testID={`${testID}-active`}>
       <MathComposerCaret testID={`${testID}-caret`} />
     </View>
   );
@@ -597,6 +601,7 @@ function EditSlot({
   const { base, size } = useContext(MathDraftSize);
   const sent = useContext(InSentBubble);
   const widthRef = useRef(0);
+  const { fontScale } = useWindowDimensions();
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
   const { nested, hints } = drawnInBox(text, group, sent);
@@ -629,7 +634,7 @@ function EditSlot({
         onMoveCaret?.(structured || width <= 0 ? nearer : stopNearest(text, group.open + 1, group.close, x, width));
       }}
       // A filled script hugs its text: the tap-target width read as a gap after the base.
-      style={[s.slot, !empty && size < base && s.slotTight, empty && s.slotActive]}
+      style={[s.slot, !empty && size < base && s.slotTight, empty && { minHeight: lineBox(size, compact) * fontScale }]}
       accessible={false}
     >
       <View style={s.slotRow}>

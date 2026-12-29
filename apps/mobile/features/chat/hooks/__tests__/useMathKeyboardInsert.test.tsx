@@ -67,10 +67,11 @@ describe("useMathKeyboardInsert", () => {
     const { result } = await renderHook(() => useHarness());
     const press = (id: string) => act(() => result.current.math.insertSymbol(MATH_KEYBOARD_SYMBOLS.find((key) => key.id === id)!));
     await act(() => result.current.math.openMathBar());
-    for (const id of ["system-2", "system-3", "system-3"]) {
-      await press(id);
+    for (const line of ["$\\begin{cases}{x^{}}\\\\{}\\end{cases}$", "$\\begin{cases}{x^{}}\\\\{x^{}}\\\\{}\\end{cases}$"]) {
+      await press("sup");
+      await act(() => result.current.math.newLine());
+      expect(result.current.input).toBe(line);
       expect(result.current.math.showMathPreview).toBe(true);
-      await act(() => result.current.math.moveCaret(result.current.input.length - 1));
     }
   });
 

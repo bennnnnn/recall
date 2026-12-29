@@ -50,12 +50,7 @@ export function MathKeyChoices({ frame, choices, picked, onChoose, onClose }: Pr
                 accessibilityLabel={symbolA11yLabel(spec)}
                 testID={`math-choice-${spec.id}`}
               >
-                {({ pressed }) => (
-                  <KeyLabel
-                    label={spec.label}
-                    color={line + place === picked || pressed ? theme.onPrimary : theme.text}
-                  />
-                )}
+                <KeyLabel label={spec.label} color={theme.text} />
               </Pressable>
             ))}
           </View>
@@ -76,5 +71,5 @@ const makeStyles = (theme: Theme) =>
     },
     line: { flexDirection: "row" },
     choice: { height: CHOICE_HEIGHT, borderRadius: Radius.xs, alignItems: "center", justifyContent: "center" },
-    picked: { backgroundColor: theme.primary },
+    picked: { backgroundColor: theme.borderStrong },
   });

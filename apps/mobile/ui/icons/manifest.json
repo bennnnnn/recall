@@ -40,6 +40,7 @@
     "download": "download",
     "edit": "square-pen",
     "enter": "corner-down-right",
+    "new-line": "corner-down-left",
     "expand": "maximize-2",
     "external-link": "external-link",
     "eye": "eye",

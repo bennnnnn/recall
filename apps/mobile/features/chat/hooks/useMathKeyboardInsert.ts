@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   Keyboard,
   Platform,
@@ -34,6 +34,7 @@ import {
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
+import { spliceMathNewLine } from "@/lib/math/keyboard/newLine";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
@@ -84,6 +85,28 @@ function caretOnPad(text: string, caret: TextSelection): TextSelection | null {
   if (!hasEditableMath(text) || caret.start !== caret.end) return null;
   const at = caret.start === text.length && closes ? caretAfterExpression(text) : caretOnStop(text, caret.start);
   return at === caret.start ? null : { start: at, end: at };
+}
+
+/** The pad's ⌫ and ↵, at the caret. */
+function useLineKeys({ selection, pinRef, textRef, commitMathEdit, setPreview }: {
+  selection: TextSelection;
+  pinRef: RefObject<TextSelection | null>;
+  textRef: RefObject<string>;
+  commitMathEdit: (text: string, caret: TextSelection) => void;
+  setPreview: (on: boolean) => void;
+}) {
+  const backspace = useCallback(() => {
+    const result = spliceMathBackspace(textRef.current, pinRef.current ?? selection);
+    const healed = healDroppedCommandSlash(result.text, result.selection.start, result.selection.end);
+    commitMathEdit(healed.text, { start: healed.start, end: healed.end });
+  }, [commitMathEdit, pinRef, selection, textRef]);
+  const newLine = useCallback(() => {
+    const next = spliceMathNewLine(textRef.current, (pinRef.current ?? selection).start);
+    if (!next) return;
+    setPreview(true);
+    commitMathEdit(next.text, next.selection);
+  }, [commitMathEdit, pinRef, selection, setPreview, textRef]);
+  return { backspace, newLine };
 }
 
 export function useMathKeyboardInsert(options: {
@@ -303,12 +326,7 @@ export function useMathKeyboardInsert(options: {
     [commitMathEdit, pinSelection, selection, setPreview, textRef],
   );
 
-  const backspace = useCallback(() => {
-    const sel = pinRef.current ?? selection;
-    const result = spliceMathBackspace(textRef.current, sel);
-    const healed = healDroppedCommandSlash(result.text, result.selection.start, result.selection.end);
-    commitMathEdit(healed.text, { start: healed.start, end: healed.end });
-  }, [commitMathEdit, selection, textRef]);
+  const { backspace, newLine } = useLineKeys({ selection, pinRef, textRef, commitMathEdit, setPreview });
 
   const stepCaret = useCallback(
     (direction: "left" | "right") => {
@@ -354,6 +372,7 @@ export function useMathKeyboardInsert(options: {
     onChangeText,
     insertSymbol,
     backspace,
+    newLine,
     moveCaret,
     stepCaret,
     symbols: MATH_KEYBOARD_SYMBOLS,

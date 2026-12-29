@@ -5,6 +5,7 @@ import { mathHeight } from "@/components/rich/MathText";
 import type { CalculatorAnswer } from "@/features/chat/api";
 import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 
 jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn() } }));
 
@@ -107,9 +108,9 @@ describe("MathLiveAnswer", () => {
   });
 
   it("draws a value at the draft's size, and the two branches of ± smaller", async () => {
-    expect(await sizeOf("$2+1$")).toBe(28);
+    expect(await sizeOf("$2+1$")).toBe(PAD_DRAFT_SIZE);
     expect(await sizeOf("$2\\pm 1$")).toBe(20);
-    expect(await sizeOf("$1\\div 3$")).toBe(28);
+    expect(await sizeOf("$1\\div 3$")).toBe(PAD_DRAFT_SIZE);
     // A larger system text size grows a stacked fraction past the row: the smaller size.
     atTextSize(1.3);
     expect(await sizeOf("$1\\div 3$")).toBe(20);

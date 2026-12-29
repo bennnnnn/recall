@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor, within } from "@testing-library/react-
 import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest";
 import { ChatComposer, COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { api } from "@/lib/api";
+import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 import { MATH_LIVE_ANSWER_HEIGHT } from "@/features/chat/components/MathLiveAnswer";
 import { KEY_HEIGHT_MIN, mathPadHeight, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import { darkTheme, lightTheme } from "@/lib/theme/colors";
@@ -235,7 +236,7 @@ describe("ChatComposer math keyboard", () => {
       expect(queryByTestId(id, HIDDEN_TOO)).toBeNull();
     }
     expect(queryByTestId("composer-math-clear")).toBeNull();
-    // The top row is there before the first key, so typing never moves the draft.
+    // Its place is there before the first key, so typing never moves the draft.
     expect(getByTestId("composer-math-top-row")).toBeTruthy();
     await fireEvent.press(getByTestId("math-key-digit-3"));
     await fireEvent.press(getByTestId("math-key-digit-4"));
@@ -811,7 +812,7 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-picker-close")).toHaveStyle({ minWidth: 44, minHeight: 44 });
     expect(getByTestId("math-converter-cat-length")).toHaveStyle({ minHeight: 44 });
   });
-  it("draws every key white with the same ink, delete and clear included", async () => {
+  it("draws the operations and the editing keys grey on the light theme and the rest white, delete in red", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();
     const flat = (style: unknown) =>
@@ -819,11 +820,20 @@ describe("ChatComposer math keyboard", () => {
     const ink = [lightTheme.text, darkTheme.text];
     const white = [lightTheme.surface, darkTheme.surface];
     const back = getByTestId("math-key-backspace");
-    expect(white).toContain(flat(back.props.style).backgroundColor);
-    expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
+    const grey = [lightTheme.border, darkTheme.surface];
+    // Delete is red (the owner, 2026-12-29).
+    const red = [lightTheme.danger, darkTheme.danger];
+    for (const id of ["digit-7", "frac", "eq", "lt", "pi"]) {
+      expect(white).toContain(flat(getByTestId(`math-key-${id}`).props.style).backgroundColor);
+    }
+    for (const id of ["math-key-plus", "math-key-div", "math-key-enter", "math-key-left", "math-key-backspace"]) {
+      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
+    }
+    expect(red).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    for (const id of ["math-converter-5", "math-converter-AC", "math-converter-±"]) {
-      expect(white).toContain(flat(getByTestId(id).props.style).backgroundColor);
+    expect(white).toContain(flat(getByTestId("math-converter-5").props.style).backgroundColor);
+    for (const id of ["math-converter-AC", "math-converter-back"]) {
+      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
     }
     // Send is no key of the calculation: it wears the accent, as the composer's Send does.
     const send = getByTestId("math-converter-ask");
@@ -834,7 +844,7 @@ describe("ChatComposer math keyboard", () => {
     expect(ink).toContain(flat(clear.props.style).color);
     const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
     expect(backIcon.props.name).toBe("backspace");
-    expect(ink).toContain(backIcon.props.color);
+    expect(red).toContain(backIcon.props.color);
   });
   it("draws the first key where the caret of the empty page stood", async () => {
     const { getByTestId, queryByTestId } = await render(
@@ -947,7 +957,10 @@ describe("ChatComposer math keyboard", () => {
     // as plain letters.
     expect(answer()).toContain("mathliveundefined");
     expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("chat.math_live_answer_a11y");
-    await press("backspace", "backspace", "pm", "digit-1");
+    await press("backspace", "backspace");
+    await fireEvent(getByTestId("math-key-plus"), "longPress");
+    await fireEvent.press(getByTestId("math-choice-pm"));
+    await press("digit-1");
     expect(answer()).toBe("1 − 1 = 0, 1 + 1 = 2");
   });
 
@@ -1173,7 +1186,7 @@ describe("ChatComposer math keyboard", () => {
       expect(queryByTestId("math-key-digit-7") !== null).toBe(digits);
     }
     await fireEvent.press(getByTestId("math-keyboard-tab-trig"));
-    for (const id of ["cot", "sec", "theta", "deg", "pi-over-4", "digit-7", "plus"]) {
+    for (const id of ["cot", "sec", "theta", "deg", "frac", "digit-7", "plus"]) {
       expect(getByTestId(`math-key-${id}`)).toBeTruthy();
     }
     await fireEvent.press(getByTestId("math-keyboard-tab-calc"));
@@ -1267,7 +1280,7 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     const view = await render(<DraftHarness input={"$1+2+3$"}><ChatComposer {...baseProps} /></DraftHarness>);
     await openMathKeyboard();
     const page = view.getByTestId("math-draft-page", HIDDEN_TOO);
-    expect(view.getAllByText(/3/, HIDDEN_TOO).some((node) => StyleSheet.flatten(node.props.style)?.fontSize === 28)).toBe(true);
+    expect(view.getAllByText(/3/, HIDDEN_TOO).some((node) => StyleSheet.flatten(node.props.style)?.fontSize === PAD_DRAFT_SIZE)).toBe(true);
     await fireEvent(page, "layout", { nativeEvent: { layout: { height: 200 } } });
     const placed = async (y: number, scrolled: number) => {
       scrollTo.mockClear();
@@ -1278,7 +1291,10 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
       return scrollTo.mock.calls.map(([to]) => (to as { y: number }).y);
     };
     expect(await placed(400, 0)).toEqual([254]);
+    // Only what has scrolled up fades out under the back arrow.
+    expect(view.queryByTestId("math-draft-page-fade", HIDDEN_TOO)).toBeNull();
     expect(await placed(100, 254)).toEqual([76]);
+    expect(view.getByTestId("math-draft-page-fade", HIDDEN_TOO)).toBeTruthy();
     expect(await placed(100, 40)).toEqual([]);
     // At the draft's end the page keeps the end in view as the draft grows.
     const toEnd = jest.spyOn(ScrollView.prototype, "scrollToEnd").mockImplementation(() => undefined);
