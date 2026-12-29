@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import type { EmailSecret } from "@/features/auth/api";
@@ -8,6 +9,10 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
 jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
+const mockKeyboardHeight = jest.fn<number, [boolean]>(() => 0);
+jest.mock("@/ui/hooks/useKeyboardHeight", () => ({
+  useKeyboardHeight: (enabled: boolean) => mockKeyboardHeight(enabled),
+}));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 const mockSignInWithEmail = jest.fn<Promise<void>, [string, EmailSecret]>();
 jest.mock("@/contexts/AuthContext", () => ({
@@ -34,6 +39,17 @@ async function sent(email = "  maya@example.com ") {
 it("is always on the login screen: anyone may have an account to get back into", async () => {
   const view = await render(<EmailSignInLink disabled={false} />);
   expect(view.getByText("login.email_link")).toBeOnTheScreen();
+});
+
+it("keeps the agreement line over Android's keyboard, which resizes nothing", async () => {
+  const os = Platform.OS;
+  Platform.OS = "android";
+  mockKeyboardHeight.mockReturnValue(300);
+  const view = await render(<EmailSignInPage visible onClose={jest.fn()} />);
+  expect(mockKeyboardHeight).toHaveBeenLastCalledWith(true);
+  expect(view.getByTestId("email-sign-in-page")).toHaveStyle({ paddingBottom: 300 });
+  Platform.OS = os;
+  mockKeyboardHeight.mockReturnValue(0);
 });
 
 it("says what the email is for, and repeats the agreement line", async () => {

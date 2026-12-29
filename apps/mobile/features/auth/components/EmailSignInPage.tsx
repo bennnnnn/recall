@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +14,7 @@ import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { TextField } from "@/ui/controls/TextField";
+import { useKeyboardHeight } from "@/ui/hooks/useKeyboardHeight";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 type Props = {
@@ -174,10 +175,12 @@ export function EmailSignInPage({ visible, onClose }: Props) {
   const themed = useMemo(() => makeStyles(theme), [theme]);
   const flow = useEmailSignIn(onClose);
   const { step, busy, back, submit } = flow;
+  // The layout lifts itself over the keyboard on iOS; Android resizes nothing (edge to edge).
+  const keyboardHeight = useKeyboardHeight(Platform.OS === "android" && visible);
 
   return (
     <FullScreenModal visible={visible} onRequestClose={back}>
-      <View style={themed.page}>
+      <View style={[themed.page, { paddingBottom: keyboardHeight }]} testID="email-sign-in-page">
         <AuthScrollLayout footer={<AgreeLine style={themed.line} linkStyle={themed.link} />}>
           <View style={s.body}>
             <HeaderButton
