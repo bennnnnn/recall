@@ -36,7 +36,6 @@ from app.models.schemas.chats import (
 from app.models.schemas.classification import ConversationReference
 from app.models.schemas.common import (
     MemoryType,
-    ModelInfo,
     UsageOut,
 )
 from app.models.schemas.push import PushTokenDeleteIn, PushTokenIn
@@ -67,7 +66,6 @@ __all__ = [
     "MemoryType",
     "MessageOut",
     "MessagePageOut",
-    "ModelInfo",
     "PinUpdate",
     "ProductEventBatchIn",
     "ProductEventIn",

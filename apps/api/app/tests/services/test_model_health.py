@@ -60,7 +60,6 @@ async def _health(redis: Any, alias: str) -> model_health.ModelHealthSnapshot:
 async def test_no_samples_is_healthy() -> None:
     snap = await _health(_redis(), "free-chat")
     assert snap.healthy is True
-    assert snap.latency_p50_ms is None
     assert snap.sample_count == 0
 
 
@@ -73,7 +72,6 @@ async def test_record_and_p50() -> None:
     snap = await _health(redis, "free-chat")
     assert snap.sample_count == 3
     assert snap.healthy is True
-    assert snap.latency_p50_ms == 200
 
 
 @pytest.mark.asyncio

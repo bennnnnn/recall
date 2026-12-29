@@ -988,8 +988,6 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Multi-provider** — a **model catalog** (`models/model_catalog.py`) defines provider, model,
   key, base URL, and pricing per entry. All chat aliases route through **OpenRouter** via LiteLLM
   (`gateways/litellm_gateway.py`). Adding a model is a catalog entry + OpenRouter slug.
-- ✅ **Model availability** — `GET /models` reports each model's availability (key present)
-  and price.
 - ✅ **Live latency/health** — a breaker per provider model (aliases on one model share it)
   over Redis rolling samples: every model a turn tried leaves one, blamed on the model that
   failed (partway through a reply too), with how fast its provider started. Timeouts, 5xx,
@@ -1003,9 +1001,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   answers"). All models, the photo lanes included, are read in one
   round trip per turn. An open model is skipped by Auto, fallbacks and the photo lane; after
   a 30 s cool-down a turn about to try it claims its one probe first, so only a turn that
-  tries it uses the probe up. `GET /models` exposes `healthy`, `latency_p50_ms`, and sample
-  count. Settings shows degraded on the model list; detailed timing remains available
-  through the API.
+  tries it uses the probe up.
 - ✅ **Fast failover** — a model that shows nothing gives way to the next in its chain after
   3 s on the everyday lane, or 8 s on a paid reasoning lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
   bound the rest. Prompts past ~24k characters get a second more per 40k; a request with an

@@ -29,7 +29,6 @@ _NOT_PAGED = {
     "/shares/{share_id}": "one shared link's copy of a chat, made whole when it was shared",
     "/memories": "the user's facts on one screen; at most 150 are active",
     "/memories/documents": "one entry per memory document",
-    "/models": "the model catalog",
 }
 
 

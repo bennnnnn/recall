@@ -60,7 +60,7 @@ recall/
 ```
 
 Backend ownership (`apps/api/app/`) is a modular monolith: every product domain is a module
-under `modules/`. Only the legacy admin, health, legal and models routers stay in `routers/`:
+under `modules/`. Only the legacy admin, health and legal routers stay in `routers/`:
 
 ```
 app/
@@ -127,7 +127,7 @@ What exists in code today. Product caveats: FEATURES.md.
 | Chat history | `modules/chat/` (HTTP `/chats`) | drawer history; `features/chat/api.ts` |
 | Chat stream | `modules/chat/` (`transport/ws_api.py` WebSocket, `transport/stream_api.py` SSE; `transport/stream_entry.py`, `turn_deps.py`, `turn_prep/`, `transport/stream_pipeline.py`, `transport/stream_paths.py`, `finalize/finalize_passes.py`, `turn_settle.py`, `post_turn.py`; a picture or photo lookup turn saves through conversation's `turn_record` and chat's `finish_turn`; a live talk turn is the chat's own streamed turn, `transport/spoken_turn.py`) | `features/chat/` (`screens/ChatScreen.tsx`, `hooks/useChat*.ts`, `components/`, `model/` stream, socket and cache); `app/index.tsx` route only |
 | Memory | `modules/memory/` (HTTP `/memories`, `/memories/documents`, `/memories/instruct`) | `features/memory/`; `app/memory/` routes only (list + `[key]` page) |
-| Models / quota | `routers/models.py`, `models/model_catalog.py`, `services/quota/`; the plan's pool in `modules/billing/plan.py`, Auto's pick and the reasoning pass in `modules/chat/model_routing/` (the turn's read decides them, `decided.py`; word rules only without it) | (none: nobody chooses a model; every message is sent on Auto (owner, 2026-12-27)) |
+| Models / quota | `models/model_catalog.py`, `services/quota/`; the plan's pool in `modules/billing/plan.py`, Auto's pick and the reasoning pass in `modules/chat/model_routing/` (the turn's read decides them, `decided.py`; word rules only without it) | (none: nobody chooses a model; every message is sent on Auto (owner, 2026-12-27)) |
 | Clarifying questions | `modules/chat/clarify_card.py` (the `clarify` card checked at finalize), `clarify_turn.py` (history line, the turn after a card), `prompt_constants/clarify.py`; [docs/clarify.md](./docs/clarify.md) | `components/rich/ClarifyCard.tsx` (the card), `lib/clarify/clarifyCard.ts` (the sent message, read back onto its card) |
 | Follow-up questions | `modules/chat/related/related_prompts.py` (after `done`; rules in `related_questions.py`; the old `/suggestions` routes, job and table are removed) | `features/suggestions/` (`RelatedPromptLines`) |
 | Todos / reminders | `modules/todos/` (HTTP `/todos`, the To-do screen's only writer; chat and live talk only read to-dos (owner, 2026-11-27): a read is answered from the rows, the turn's read saying which message only asks that (`modules/chat/decision/beside_questions.py`; `read_asks.py`'s word rules when it has no answer) + `reading.py`; an ask to add or change one, in any language, gets the server's line and the Open To-do button, `write_asks.py` + `chat_language.py`; a reply saying one changed becomes that line, `reply_claims.py`, and an offer to set one goes, `reply_offers.py`; chat side `modules/chat/finalize/finalize_todos.py`) | `features/todos/` (`TodoLinkButton`); `app/todos.tsx` route only |
@@ -154,7 +154,7 @@ What exists in code today. Product caveats: FEATURES.md.
 | Rich fences | prompt constants + post-stream fence rewrite | `lib/fence/registry.ts`, `components/rich/` |
 | i18n | locale on user + prompt | `lib/i18n/*.json` (8 locales; tests hold key parity, placeholders and translation: a value equals English only if `lib/__tests__/i18nTranslated.test.ts` allows it) |
 
-**HTTP surfaces registered in** `main.py`: the module-owned Memory, To-do, Chat history, Attachments, Images, Speech, Account (`/auth`), Billing webhooks, Notifications push-token (`/users`), Analytics, Link preview, the calculator page's answers (`/math/calculate`) and Shared links (`/chats/{id}/share`, `/chats/shares`, `/shares/{id}`, and the public page `/s/{id}`) APIs plus the legacy health, legal, admin, and models routers. Chat history (`/chats`) and the chat stream (`/ws/chat`, SSE) are both `modules/chat/`.
+**HTTP surfaces registered in** `main.py`: the module-owned Memory, To-do, Chat history, Attachments, Images, Speech, Account (`/auth`), Billing webhooks, Notifications push-token (`/users`), Analytics, Link preview, the calculator page's answers (`/math/calculate`) and Shared links (`/chats/{id}/share`, `/chats/shares`, `/shares/{id}`, and the public page `/s/{id}`) APIs plus the legacy health, legal and admin routers. Chat history (`/chats`) and the chat stream (`/ws/chat`, SSE) are both `modules/chat/`.
 
 **Domain packages:** every product domain lives under `modules/`. `services/` holds only what several owners share, grouped by what it is about: `services/stem/` (the STEM text leaves), `services/text/`, `services/time/`, `quota/`, `subjects/`, `law_binding/`, `formal/`, `part/`; a root file one owner uses moves into that owner (`apps/api/app/tests/architecture/test_services_root.py`). The model catalog is `models/model_catalog.py`. New chat-loop code belongs in `modules/chat/`; new external IO belongs in a gateway, not an API surface.
 
