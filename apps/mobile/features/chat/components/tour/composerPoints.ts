@@ -1,23 +1,9 @@
-import type { EdgeInsets } from "react-native-safe-area-context";
-
-import type { Point } from "@/features/tour/components/Finger";
+/** Where the tour's finger taps on the message box and its calculator. */
 import { CHAT_COMPOSER_MIN_BOTTOM_PAD, COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
-import { SCANNER_SHUTTER_PX } from "@/features/scanner/model/scannerRegion";
 import { PAD_GAP, TAB_ROW_HEIGHT, padKeyHeight } from "@/lib/math/keyboard/pad";
 import { padRows } from "@/lib/math/keyboard/pages";
 import { Space } from "@/lib/theme/space";
-
-/** The phone-size page a scene is drawn on (`TourStage` scales it to the room it has). */
-export type Stage = { width: number; height: number; insets: EdgeInsets };
-
-export type SceneProps = {
-  stage: Stage;
-  /** On screen, with nothing over it. */
-  playing: boolean;
-  /** Reduce Motion: the scene's end, with no waits. */
-  instant: boolean;
-  onDone: () => void;
-};
+import type { Point, Stage } from "@/lib/tourStage";
 
 /** The composer's own padding above and below its card (chatComposerStyles). */
 const COMPOSER_PAD_V = 6;
@@ -47,17 +33,6 @@ export const calculatorRowPoint = (stage: Stage): Point => ({
   y: stage.height - composerBottom(stage) - MENU_ROW * 2.5 - Space.md,
 });
 const MENU_ROW = Space.xl + Space.gutter;
-
-/** The scanner's bottom controls (MathScannerChrome). */
-const scannerPad = ({ insets }: Stage) => Math.max(insets.bottom, Space.md) + Space.sm;
-export const shutterPoint = (stage: Stage): Point => ({
-  x: stage.width / 2,
-  y: stage.height - scannerPad(stage) - SCANNER_SHUTTER_PX / 2,
-});
-export const scanSendPoint = (stage: Stage): Point => ({
-  x: stage.width * 0.75,
-  y: stage.height - scannerPad(stage) - Space.minTouch / 2,
-});
 
 /** The middle of a key on the calculator's first page, its pad `padHeight` tall. */
 export function keyPoint(stage: Stage, padHeight: number, id: string): Point {

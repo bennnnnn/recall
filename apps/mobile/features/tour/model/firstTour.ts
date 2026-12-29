@@ -3,11 +3,10 @@
  * one that agreed to the AI notice, which signing up records, within the last day and holds no
  * chat, so signing in again on another phone never plays it.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
-import { getCachedChatList, getChatListFetchedAt, subscribeChatList } from "@/features/chat/model/chatListCache";
-import { allChatsFromGroups } from "@/features/chat/model/listSections";
+import { useNoChatsYet } from "@/features/chat/model/firstRun";
 import type { User } from "@/lib/api";
 import { createFilePref } from "@/lib/storage/filePrefs";
 
@@ -35,9 +34,7 @@ export async function markToured(id: string): Promise<void> {
 export function useFirstTourDue(): string | null {
   const user = useAuthOptional()?.user ?? null;
   const fresh = isNewAccount(user) ? user!.id : null;
-  const list = useSyncExternalStore(subscribeChatList, getCachedChatList, getCachedChatList);
-  // The server's own list, not one kept from the last launch.
-  const noChats = list != null && getChatListFetchedAt() != null && allChatsFromGroups(list).length === 0;
+  const noChats = useNoChatsYet();
   const [untoured, setUntoured] = useState<string | null>(null);
   useEffect(() => {
     if (!fresh) return;

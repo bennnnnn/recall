@@ -6,7 +6,7 @@ import { MathScannerCropOverlay } from "@/features/scanner/components/MathScanne
 import { ScannerPreviewImage } from "@/features/scanner/components/ScannerPreviewImage";
 import { useMathScannerCrop } from "@/features/scanner/hooks/useMathScannerCrop";
 import { containedPhotoRegion, photoBoxToViewRegion, scanChromeInset } from "@/features/scanner/model/scannerRegion";
-import type { Stage } from "@/features/tour/components/stage";
+import type { Stage } from "@/lib/tourStage";
 import { useTheme } from "@/lib/theme/colors";
 import { useReduceMotion } from "@/lib/theme/motion";
 

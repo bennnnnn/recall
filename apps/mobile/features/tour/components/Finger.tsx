@@ -4,10 +4,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 
 import { Layer } from "@/lib/theme/layer";
 import { Motion } from "@/lib/theme/motion";
+import type { Point } from "@/lib/tourStage";
 import { Radius } from "@/lib/theme/radius";
 import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
-
-export type Point = { x: number; y: number };
 
 const SIZE = 44;
 /** The finger's glide from one control to the next. */

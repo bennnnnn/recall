@@ -11,7 +11,8 @@ import { MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathL
 import { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLayout";
 import type { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
-import { composerBottom, type Stage } from "@/features/tour/components/stage";
+import { composerBottom } from "@/features/chat/components/tour/composerPoints";
+import type { Stage } from "@/lib/tourStage";
 import { useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 

@@ -3,15 +3,15 @@ import { act, render, screen } from "@testing-library/react-native";
 import { AskScene, CalculatorScene, ScanScene } from "@/features/tour/components/scenes";
 
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token", useAuthOptional: () => null }));
-jest.mock("@/features/tour/components/TourComposer", () => {
+jest.mock("@/features/chat/components/tour/TourComposer", () => {
   const { Text } = jest.requireActual("react-native");
   return { TourComposer: ({ input }: { input: string }) => <Text testID="draft">{input}</Text> };
 });
-jest.mock("@/features/tour/components/TourScanner", () => {
+jest.mock("@/features/scanner/components/tour/TourScanner", () => {
   const { Text } = jest.requireActual("react-native");
   return { TourScanner: ({ phase }: { phase: string }) => <Text>{`scanner ${phase}`}</Text> };
 });
-jest.mock("@/features/tour/components/TourChat", () => {
+jest.mock("@/features/chat/components/tour/TourChat", () => {
   const { Text } = jest.requireActual("react-native");
   return { TourChat: ({ sent, reply }: { sent: string; reply: string }) => <Text testID="chat">{`${sent}|${reply}`}</Text> };
 });

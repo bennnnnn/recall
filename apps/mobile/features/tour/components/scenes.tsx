@@ -7,18 +7,28 @@ import { Image } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
-import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
+import { calculatorRowPoint, keyPoint, plusPoint, scanPoint, sendPoint } from "@/features/chat/components/tour/composerPoints";
+import { TourChat } from "@/features/chat/components/tour/TourChat";
+import { TourComposer } from "@/features/chat/components/tour/TourComposer";
+import { useTourDraft } from "@/features/chat/components/tour/useTourDraft";
+import { scanSendPoint, shutterPoint } from "@/features/scanner/components/tour/scannerPoints";
+import { TourScanner, type ScanPhase } from "@/features/scanner/components/tour/TourScanner";
 import { Finger } from "@/features/tour/components/Finger";
-import { calculatorRowPoint, keyPoint, plusPoint, scanPoint, scanSendPoint, sendPoint, shutterPoint, type SceneProps } from "@/features/tour/components/stage";
-import { TourChat } from "@/features/tour/components/TourChat";
-import { TourComposer } from "@/features/tour/components/TourComposer";
-import { TourScanner, type ScanPhase } from "@/features/tour/components/TourScanner";
 import { useScript, type Step } from "@/features/tour/hooks/useScript";
 import { useStreamedText } from "@/features/tour/hooks/useStreamedText";
 import { useTourFinger } from "@/features/tour/hooks/useTourFinger";
 import { recordedReplies } from "@/features/tour/model/recordedReplies";
 import { useLatestRef } from "@/lib/latestRef";
-import { mathKeySpec } from "@/lib/math/keyboard/pages";
+import type { Stage } from "@/lib/tourStage";
+
+export type SceneProps = {
+  stage: Stage;
+  /** On screen, with nothing over it. */
+  playing: boolean;
+  /** Reduce Motion: the scene's end, with no waits. */
+  instant: boolean;
+  onDone: () => void;
+};
 
 /** The end of a scene stays this long before the next. */
 const REST_MS = 2600;
@@ -36,12 +46,6 @@ function useDone(done: boolean, { playing, instant, onDone }: SceneProps): void 
     const timer = setTimeout(() => finish.current(), REST_MS);
     return () => clearTimeout(timer);
   }, [done, finish, instant, playing]);
-}
-
-function useTourDraft() {
-  const [input, setInput] = useState("");
-  const math = useMathKeyboardInsert({ input, setInput });
-  return { input, setInput, math };
 }
 
 export function ScanScene(props: SceneProps) {
@@ -80,11 +84,11 @@ const KEYS = ["digit-3", "var-x", "plus", "digit-5", "eq", "digit-2", "digit-0"]
 
 export function CalculatorScene(props: SceneProps) {
   const { stage, playing, instant } = props;
-  const { input, math } = useTourDraft();
+  const { input, math, pressKey } = useTourDraft();
   const { finger, tap, lift } = useTourFinger();
   const [menuOpen, setMenuOpen] = useState(false);
   const [done, setDone] = useState(false);
-  const typed = KEYS.flatMap((id): Step[] => tap(id === KEYS[0] ? 600 : 40, keyPoint(stage, math.padHeight, id), () => math.insertSymbol(mathKeySpec(id))));
+  const typed = KEYS.flatMap((id): Step[] => tap(id === KEYS[0] ? 600 : 40, keyPoint(stage, math.padHeight, id), () => pressKey(id)));
   useScript([
     ...tap(700, plusPoint(stage), () => setMenuOpen(true)),
     ...tap(700, calculatorRowPoint(stage), () => {

@@ -8,18 +8,13 @@ import { recordedReplies } from "@/features/tour/model/recordedReplies";
 import type { User } from "@/lib/api";
 
 let mockUser: Partial<User> | null = null;
-let mockChats: unknown[] = [];
+let mockNoChats = true;
 let mockCovered = false;
 let mockPath = "/";
 jest.mock("expo-file-system/legacy", () => ({ documentDirectory: null }));
 jest.mock("expo-router", () => ({ usePathname: () => mockPath }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ user: mockUser }) }));
-jest.mock("@/features/chat/model/chatListCache", () => ({
-  subscribeChatList: () => () => {},
-  getCachedChatList: () => mockChats,
-  getChatListFetchedAt: () => 1,
-}));
-jest.mock("@/features/chat/model/listSections", () => ({ allChatsFromGroups: (list: unknown[]) => list }));
+jest.mock("@/features/chat/model/firstRun", () => ({ useNoChatsYet: () => mockNoChats }));
 jest.mock("@/ui/overlay/fullScreenOpen", () => ({ useFullScreenOpen: () => mockCovered, useCountFullScreenOpen: () => {} }));
 jest.mock("@/features/tour/components/TourPage", () => {
   const { Text } = jest.requireActual("react-native");
@@ -36,7 +31,7 @@ async function pass(ms: number) {
 beforeEach(async () => {
   jest.useFakeTimers();
   mockUser = newUser("a");
-  mockChats = [];
+  mockNoChats = true;
   mockCovered = false;
   mockPath = "/";
   await resetTouredForTest();
@@ -61,7 +56,7 @@ describe("the first tour", () => {
   it.each([
     ["nobody signed in", () => void (mockUser = null)],
     ["an account from before", () => void (mockUser = { id: "a", ai_data_consent_at: hoursAgo(48) })],
-    ["an account with a chat", () => void (mockChats = [{}])],
+    ["an account with a chat", () => void (mockNoChats = false)],
     ["another page over the home", () => void (mockCovered = true)],
     ["a screen that is not the home", () => void (mockPath = "/consent")],
   ])("does not play for %s", async (_, arrange) => {

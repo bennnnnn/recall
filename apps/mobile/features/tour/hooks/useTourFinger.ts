@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 
-import { GLIDE_MS, type Point } from "@/features/tour/components/Finger";
+import { GLIDE_MS } from "@/features/tour/components/Finger";
 import type { Step } from "@/features/tour/hooks/useScript";
+import type { Point } from "@/lib/tourStage";
 
 /** The scene's finger, and the two steps a tap takes: glide there, then press as it lands. */
 export function useTourFinger() {

@@ -6,7 +6,8 @@ import { MarkdownErrorBoundary } from "@/components/markdown/MarkdownErrorBounda
 import { COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { UserMessageContent } from "@/features/chat/components/UserMessageContent";
 import { USER_COLUMN } from "@/features/chat/components/userColumn";
-import { composerBottom, type Stage } from "@/features/tour/components/stage";
+import { composerBottom } from "@/features/chat/components/tour/composerPoints";
+import type { Stage } from "@/lib/tourStage";
 import type { Message } from "@/lib/api";
 import { Space } from "@/lib/theme/space";
 

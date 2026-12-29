@@ -3,8 +3,7 @@ import { type LayoutChangeEvent, StyleSheet, Text, useWindowDimensions, View } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
-import { AskScene, CalculatorScene, ScanScene } from "@/features/tour/components/scenes";
-import type { SceneProps } from "@/features/tour/components/stage";
+import { AskScene, CalculatorScene, ScanScene, type SceneProps } from "@/features/tour/components/scenes";
 import { useAppActive } from "@/hooks/useAppActive";
 import { useScreenReader } from "@/hooks/useScreenReader";
 import { useReduceMotionSetting } from "@/lib/theme/motion";
