@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/session";
 
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
+import { rememberFailedCall } from "@/lib/api/failedCall";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/api/requestId";
 import { refusal, responseHeader } from "@/lib/api/refusal";
 import { isRefusedApiPath } from "@/lib/api/path";
@@ -332,6 +333,7 @@ async function fetchApi(path: string, init: RequestInit, generation: number): Pr
     // report sent says which call it was. An expected refusal (401, 404, 409) does not.
     else if (unreachable || (status !== null && status >= 500)) {
       noteApiFailure(init.method ?? "GET", path, status, requestId);
+      if (status !== null) rememberFailedCall(requestId, generation);
     }
   }
 }

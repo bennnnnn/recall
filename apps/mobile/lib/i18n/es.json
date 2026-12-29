@@ -997,6 +997,7 @@
   "settings.storage_kb": "{{size}} KB",
   "settings.storage_mb": "{{size}} MB",
   "settings.storage_value": "{{used}} de {{total}}",
+  "settings.support_reference": "Referencia",
   "settings.support_unavailable": "El soporte no está configurado en esta versión de la app.",
   "settings.sessions": "Dispositivos con sesión iniciada",
   "settings.last_active": "Última actividad {{when}}",

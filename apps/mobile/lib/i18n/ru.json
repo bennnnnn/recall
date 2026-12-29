@@ -1010,6 +1010,7 @@
   "settings.storage_kb": "{{size}} КБ",
   "settings.storage_mb": "{{size}} МБ",
   "settings.storage_value": "{{used}} из {{total}}",
+  "settings.support_reference": "Номер для поддержки",
   "settings.support_unavailable": "Поддержка не настроена в этой версии приложения.",
   "settings.sessions": "Устройства со входом",
   "settings.last_active": "Последняя активность {{when}}",
