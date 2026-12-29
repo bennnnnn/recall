@@ -238,4 +238,4 @@ it after a change to the chat path, the pools or `fly.toml`.
 | `chats` with no message | `ABANDONED_DRAFT_CHAT_HOURS` (168) | Never listed; the hourly data-retention cycle (`background/data_retention_scheduler.py`) deletes them in batches |
 | `usage_daily` | `USAGE_DAILY_RETENTION_DAYS` (400) | Quota reads today's row; the same cycle deletes older ones |
 | `product_events` | `ANALYTICS_EVENT_RETENTION_DAYS` (90) | An hourly worker cycle counts each older day into `product_event_daily` (events and distinct accounts per bucket, no user ids), then deletes it in batches |
-| `messages` search | Removed (2026-12-05) | Nothing reads it: the drawer's search and `GET /search` are gone. Its trigram index and `messages.search_text` wait for a later migration (item 13 above) |
+| `messages` search | Removed (2026-12-05) | Nothing reads it: the drawer's search and `GET /search` are gone. Its trigram indexes went in migration 0156; `messages.search_text` waits for a later one (item 13 above) |
