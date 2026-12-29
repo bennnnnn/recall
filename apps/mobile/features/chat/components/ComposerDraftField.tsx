@@ -1,6 +1,7 @@
-import { useCallback, useRef, type ReactNode, type Ref } from "react";
+import { useCallback, useRef, useState, type ReactNode, type Ref } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from "react-native";
 
+import { LinearGradient } from "expo-linear-gradient";
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { ConverterPage } from "@/features/chat/components/ConverterPage";
 import { ComposerPlaceholder } from "@/features/chat/components/ComposerControls";
@@ -15,6 +16,8 @@ import type { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboar
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { composerNativeInputTraits } from "@/features/chat/model/composerLogic";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
+import { useTheme, withAlpha } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
 import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 
 type Props = {
@@ -89,6 +92,7 @@ function ComposerNativeInput({
   );
 }
 
+const PAGE_FADE = Space.lg;
 /** Room kept between the caret and the page's edge as the page follows it. */
 const CARET_MARGIN = 24;
 
@@ -108,8 +112,11 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
       else if (down > top) ref.current?.scrollTo({ y: down, animated: false });
     });
   }, []);
+  const { bg } = useTheme();
+  const [scrolled, setScrolled] = useState(false);
   if (!scrolls) return children;
   return (
+    <View style={styles.page}>
     <ScrollView
       ref={ref}
       testID="math-draft-page"
@@ -117,7 +124,10 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
       bounces={false}
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
-      onScroll={(event) => { shown.current.top = event.nativeEvent.contentOffset.y; }}
+      onScroll={(event) => {
+        shown.current.top = event.nativeEvent.contentOffset.y;
+        setScrolled(shown.current.top > 0);
+      }}
       onLayout={(event) => { shown.current.height = event.nativeEvent.layout.height; }}
       onContentSizeChange={() => {
         if (caretAtEnd) ref.current?.scrollToEnd({ animated: false });
@@ -127,11 +137,15 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
         <View ref={content} collapsable={false}>{children}</View>
       </CaretPlaced.Provider>
     </ScrollView>
+    {/* One page with the row above: what scrolls up fades out, never cut by an edge. */}
+    {scrolled ? <LinearGradient colors={[bg, withAlpha(bg, 0)]} style={styles.fade} pointerEvents="none" testID="math-draft-page-fade" /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flexGrow: 0, flexShrink: 1 },
+  fade: { position: "absolute", top: 0, left: 0, right: 0, height: PAGE_FADE },
   // Laid out as it was, so the draft and the field's focus are there when its page is back.
   underConverter: { ...StyleSheet.absoluteFill, opacity: 0 },
 });

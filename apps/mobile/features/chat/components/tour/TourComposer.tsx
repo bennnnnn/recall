@@ -110,6 +110,7 @@ export function TourComposer({ stage, input, math, streaming }: { stage: Stage; 
                 streaming={false}
                 askHeld={false}
                 onBackspace={nothing}
+                onEnter={nothing}
                 group="basics"
                 onGroupChange={nothing}
                 converter={converter}

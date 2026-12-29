@@ -169,7 +169,8 @@ export function ComposerScanHint({
   );
 }
 
-const topRowStyles = StyleSheet.create({ apart: { justifyContent: "space-between" } });
+/** In the page's corners, where the app's other back arrows stand. */
+const topRowStyles = StyleSheet.create({ apart: { justifyContent: "space-between", marginHorizontal: -Space.sm } });
 
 /**
  * The top of the math keyboard's page: back to the phone's keyboard on the left, clear-all on the

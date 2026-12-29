@@ -7,6 +7,7 @@ import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
 import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
 import { heldKeys } from "@/lib/math/keyboard/holds";
+import { spliceMathNewLine } from "@/lib/math/keyboard/newLine";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { appendConverterDigit, CONVERTER_DEFAULT_DIGITS } from "@/features/chat/model/unitConverter";
 
@@ -21,12 +22,17 @@ function press(text: string, caret: number, spec: MathKeyboardSymbol) {
   return { text: result.text, caret: advanced ?? result.selection.start };
 }
 
-/** Key ids, or `→` to step right, typed from an empty composer. */
+/** Key ids, `→` to step right or `↵` for a new line, typed from an empty composer. */
 function typeKeys(keys: string[]): string {
   let state = { text: "", caret: 0 };
   for (const id of keys) {
     if (id === "→") {
       state = { text: state.text, caret: caretStepRight(state.text, state.caret) };
+      continue;
+    }
+    if (id === "↵") {
+      const next = spliceMathNewLine(state.text, state.caret);
+      if (next) state = { text: next.text, caret: next.selection.start };
       continue;
     }
     state = press(state.text, state.caret, SPECS.find((spec) => spec.id === id)!);
@@ -236,6 +242,7 @@ describe("math keyboard keys", () => {
         onStop={() => inserted.push("stop")}
         streaming={false} askHeld={false}
         onBackspace={() => inserted.push("backspace")}
+        onEnter={() => inserted.push("enter")}
         group={group}
         onGroupChange={() => undefined}
       />
@@ -269,7 +276,8 @@ describe("math keyboard keys", () => {
       pressTestId("math-key-backspace");
       pressTestId("math-key-left");
       pressTestId("math-key-right");
-      expect(ids.size).toBe(33);
+      pressTestId("math-key-enter");
+      expect(ids.size).toBe(32);
     }
     expect(inserted).toContain("backspace");
     expect(inserted).toContain("left");
@@ -302,7 +310,7 @@ describe("math keyboard keys", () => {
     ["π/2 over 3", ["frac", "frac", "pi", "digit-2", "→", "→", "digit-3"], "$\\frac{\\frac{\\pi }{2}}{3}$"],
     ["1 over ½", ["frac", "digit-1", "frac", "frac", "digit-1", "frac", "digit-2"], "$\\frac{1}{\\frac{1}{2}}$"],
     ["π/6 jumps on", ["frac", "pi", "digit-6"], "$\\frac{\\pi }{6}$"],
-    ["two equations", ["system-2", "var-x", "plus", "var-y", "eq", "digit-5", "→", "var-x", "eq", "digit-1", "→"], "$\\begin{cases}{x+y=5}\\\\{x=1}\\end{cases}$"],
+    ["two equations", ["var-x", "plus", "var-y", "eq", "digit-5", "↵", "var-x", "eq", "digit-1", "→"], "$\\begin{cases}{x+y=5}\\\\{x=1}\\end{cases}$"],
     ["nCr 5 2", ["binom", "digit-5", "binom", "digit-2"], "$\\binom{5}{2}$"],
     ["lim x→0 of x", ["lim", "var-x", "to", "digit-0", "→", "var-x"], "$\\lim_{x\\to 0}x$"],
     ["1/x from the right of 0", ["lim-right", "digit-0", "→", "frac", "digit-1", "frac", "var-x"], "$\\lim_{x\\to {0}^{+}}\\frac{1}{x}$"],

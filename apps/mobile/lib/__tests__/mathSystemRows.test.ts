@@ -1,6 +1,7 @@
 import { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { spliceMathNewLine } from "@/lib/math/keyboard/newLine";
 import { draftShowsMathPreview, spokenDraft } from "@/lib/math/keyboard/draftText";
 import { isUnfinished } from "@/lib/math/live/serverDraft";
 
@@ -37,7 +38,7 @@ describe("equations stacked in rows", () => {
       caret = next.selection.start;
       seen.push(text);
     }
-    expect(seen).toEqual([rows("x", ""), rows("", ""), ""]);
+    expect(seen).toEqual([rows("x", ""), "$x$", ""]);
   });
 
   it.each([
@@ -49,6 +50,26 @@ describe("equations stacked in rows", () => {
     const next = spliceMathBackspace(text, { start: caret, end: caret });
     expect(shown(next.text, next.selection.start)).toBe(rows(...after));
     expect(isUnfinished(next.text)).toBe(false);
+  });
+
+  it.each([
+    ["$x+y=5▮$", rows("x+y=5", "▮")],
+    // From anywhere in the line, a fraction's box included: the line stays whole.
+    ["$\\frac{x▮}{2}=1$", rows("\\frac{x}{2}=1", "▮")],
+    [rows("x+y=5", "x-y=1▮"), rows("x+y=5", "x-y=1", "▮")],
+    [rows("x+y▮=5", "x-y=1"), rows("x+y=5", "▮", "x-y=1")],
+    [rows("x+y=5▮", ""), rows("x+y=5", "▮")],
+    ["Solve $x=2▮$ now", `Solve ${rows("x=2", "▮")} now`],
+    ["x+y=5▮", rows("x+y=5", "▮")],
+  ])("starts a new line under the caret's: %s", (before, after) => {
+    const { text, caret } = at(before);
+    const next = spliceMathNewLine(text, caret)!;
+    expect(shown(next.text, next.selection.start)).toBe(after);
+  });
+
+  it.each(["▮", "$▮$", "$x^{2▮$", "Solve this for me▮", rows("x+y=5", "▮"), rows("▮", "x+y=5")])("starts none where a line is empty or there is no maths: %s", (draft) => {
+    const { text, caret } = at(draft);
+    expect(spliceMathNewLine(text, caret)).toBeNull();
   });
 
   it("deletes three empty rows whole", () => {
@@ -67,11 +88,12 @@ describe("equations stacked in rows", () => {
     expect(spokenDraft(rows(...of))).toBe(said);
   });
 
-  it("keeps the rows under an empty first one", () => {
-    const { text, caret } = at(rows("▮", "x-y=1"));
-    const inFront = { text, selection: { start: 1, end: 1 } };
-    expect(spliceMathBackspace(text, { start: caret, end: caret })).toEqual(inFront);
-    expect(spliceMathBackspace(text, inFront.selection)).toEqual(inFront);
+  it("keeps the one line left when the other is empty", () => {
+    for (const [draft, after] of [[rows("▮", "x-y=1"), "$▮x-y=1$"], [rows("x-y=1", "▮"), "$x-y=1▮$"]] as const) {
+      const { text, caret } = at(draft);
+      const next = spliceMathBackspace(text, { start: caret, end: caret });
+      expect(shown(next.text, next.selection.start)).toBe(after);
+    }
   });
 
   it.each([

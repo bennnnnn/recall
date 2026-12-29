@@ -1,6 +1,7 @@
 import { useContext, useMemo } from "react";
 import { StyleSheet } from "react-native";
 
+import { calculatorTones } from "@/features/chat/components/calculatorTones";
 import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { fractionBar } from "@/lib/math/keyboard/draftRowWidth";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
@@ -118,10 +119,6 @@ const makeStyles = (theme: Theme, size: number) => {
       minWidth: 0,
       paddingHorizontal: 0,
     },
-    slotActive: {
-      backgroundColor: theme.primaryLight,
-      borderRadius: Radius.row,
-    },
     slotRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -131,13 +128,18 @@ const makeStyles = (theme: Theme, size: number) => {
       minHeight: at(22),
       justifyContent: "center",
     },
+    // An empty box still to fill, and the one the next key fills.
     placeholder: {
-      width: at(10),
-      height: at(14),
+      width: at(12),
+      height: at(16),
+      borderRadius: Radius.row,
+      backgroundColor: theme.control,
     },
     placeholderActive: {
-      width: at(10),
-      height: at(14),
+      width: at(12),
+      height: at(16),
+      borderRadius: Radius.row,
+      backgroundColor: calculatorTones(theme).primaryLight,
       alignItems: "center",
       justifyContent: "center",
     },

@@ -9,7 +9,8 @@ export type PadCell =
   | { kind: "insert"; spec: MathKeyboardSymbol }
   | { kind: "left" }
   | { kind: "right" }
-  | { kind: "backspace" };
+  | { kind: "backspace" }
+  | { kind: "enter" };
 
 /** Every page is the same 6 × 6 grid, so every key is the same size. */
 export const PAD_ROWS = 6;
@@ -17,7 +18,7 @@ export const PAD_ROWS = 6;
 export type SymbolPage = Exclude<MathKeyboardGroup, "converter" | "pad">;
 
 /**
- * Key ids, row by row. The last row holds three keys and then ← → ⌫, which
+ * Key ids, row by row. The last row holds two keys and then ↵ ← → ⌫, which
  * sit in the same place on every page.
  *
  * Basics, Trig, Calc and Stats are calculators: the page's own keys on top and down the
@@ -31,7 +32,7 @@ const PAGES: Record<SymbolPage, readonly (readonly string[])[]> = {
     ["lt", "gt", "digit-4", "digit-5", "digit-6", "times"],
     ["leq", "geq", "digit-1", "digit-2", "digit-3", "minus"],
     ["pi", "comma", "digit-0", "digit-dot", "eq", "plus"],
-    ["ln", "percent", "pm"],
+    ["ln", "percent"],
   ],
   symbols: [
     ["neq", "approx", "equiv", "imag", "ratio", "var-z"],
@@ -39,15 +40,15 @@ const PAGES: Record<SymbolPage, readonly (readonly string[])[]> = {
     ["angle", "triangle", "perp", "parallel", "cong", "sim"],
     ["in", "notin", "subset", "subseteq", "cup", "cap"],
     ["emptyset", "naturals", "integers", "rationals", "reals", "forall"],
-    ["exists", "implies", "iff"],
+    ["exists", "implies"],
   ],
   trig: [
     ["sin", "cos", "tan", "cot", "sec", "csc"],
     ["arcsin", "arccos", "digit-7", "digit-8", "digit-9", "div"],
     ["arctan", "theta", "digit-4", "digit-5", "digit-6", "times"],
     ["deg", "sqrt", "digit-1", "digit-2", "digit-3", "minus"],
-    ["pi", "pi-over-4", "digit-0", "digit-dot", "eq", "plus"],
-    ["var-x", "sup", "frac"],
+    ["pi", "frac", "digit-0", "digit-dot", "eq", "plus"],
+    ["var-x", "sup"],
   ],
   calc: [
     ["int", "dint", "der", "lim", "sum", "dx"],
@@ -55,23 +56,23 @@ const PAGES: Record<SymbolPage, readonly (readonly string[])[]> = {
     ["euler", "ln", "digit-4", "digit-5", "digit-6", "times"],
     ["sup", "sqrt", "digit-1", "digit-2", "digit-3", "minus"],
     ["parens", "frac", "digit-0", "digit-dot", "eq", "plus"],
-    ["partial-x", "prime", "to"],
+    ["partial-x", "prime"],
   ],
   stats: [
     ["stat-mean", "stat-median", "stat-sum", "stat-min", "stat-max", "stat-count"],
     ["stat-stdev", "stat-variance", "digit-7", "digit-8", "digit-9", "div"],
     ["sqrt", "sup", "digit-4", "digit-5", "digit-6", "times"],
     ["parens", "comma", "digit-1", "digit-2", "digit-3", "minus"],
-    ["binom", "percent", "digit-0", "digit-dot", "eq", "plus"],
-    ["perm", "frac", "fact"],
+    ["binom", "perm", "digit-0", "digit-dot", "eq", "plus"],
+    ["fact", "frac"],
   ],
   greek: [
     ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"],
     ["eta", "theta", "iota", "kappa", "lambda", "mu"],
     ["nu", "xi", "pi", "rho", "sigma", "tau"],
-    ["upsilon", "phi", "chi", "psi", "omega", "Gamma"],
-    ["Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma"],
-    ["Phi", "Psi", "Omega"],
+    ["phi", "chi", "psi", "omega", "Gamma", "Delta"],
+    ["Theta", "Lambda", "Xi", "Pi", "Sigma", "Phi"],
+    ["Psi", "Omega"],
   ],
 };
 
@@ -85,9 +86,9 @@ export function mathKeySpec(id: string): MathKeyboardSymbol {
   return found;
 }
 
-const CONTROLS: readonly PadCell[] = [{ kind: "left" }, { kind: "right" }, { kind: "backspace" }];
+const CONTROLS: readonly PadCell[] = [{ kind: "enter" }, { kind: "left" }, { kind: "right" }, { kind: "backspace" }];
 
-/** The page's rows, with ← → ⌫ closing the last one. */
+/** The page's rows, with ↵ ← → ⌫ closing the last one. */
 export function padRows(page: SymbolPage): PadCell[][] {
   const rows = PAGES[page];
   return rows.map((ids, r) => {

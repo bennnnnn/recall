@@ -19,6 +19,7 @@ function Pad({ group = "basics" }: { group?: MathKeyboardGroup }) {
       onStop={noop}
       streaming={false} askHeld={false}
       onBackspace={noop}
+      onEnter={noop}
       group={group}
       onGroupChange={noop}
       converter={useUnitConverter(false)}

@@ -36,6 +36,7 @@ type Props = {
   streaming: boolean;
   askHeld: boolean;
   onBackspace: () => void;
+  onEnter: () => void;
   group: MathKeyboardGroup;
   onGroupChange: (group: MathKeyboardGroup) => void;
   converter: UnitConverter;
@@ -60,12 +61,12 @@ function keyHold(spec: MathKeyboardSymbol, { page, row, col }: Place, handlers: 
   };
 }
 
-function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onCaret }: {
+function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onEnter, onCaret }: {
   cell: PadCell;
   keyHeight: number;
   place: Place;
   handlers: HoldHandlers;
-} & Pick<Props, "onInsert" | "onBackspace" | "onCaret">) {
+} & Pick<Props, "onInsert" | "onBackspace" | "onEnter" | "onCaret">) {
   const { t } = useTranslation();
   if (cell.kind === "insert") {
     return (
@@ -84,15 +85,15 @@ function PadKey({ cell, keyHeight, place, handlers, onInsert, onBackspace, onCar
       />
     );
   }
-  if (cell.kind === "backspace") {
+  if (cell.kind === "backspace" || cell.kind === "enter") {
     return (
       <MathKey
-        icon="backspace"
-        testID="math-key-backspace"
-        accessibilityLabel={t("chat.math_keyboard_backspace")}
+        icon={cell.kind === "enter" ? "new-line" : "backspace"}
+        testID={`math-key-${cell.kind}`}
+        accessibilityLabel={t(`chat.math_keyboard_${cell.kind}`)}
         onPress={() => {
           hapticSelection();
-          onBackspace();
+          (cell.kind === "enter" ? onEnter : onBackspace)();
         }}
         height={keyHeight}
       />
@@ -143,6 +144,7 @@ function MathPad({
   streaming,
   askHeld,
   onBackspace,
+  onEnter,
   group,
   onGroupChange,
   converter,
@@ -195,6 +197,7 @@ function MathPad({
                   handlers={handlers}
                   onInsert={onInsert}
                   onBackspace={onBackspace}
+                  onEnter={onEnter}
                   onCaret={onCaret}
                 />
               ))}

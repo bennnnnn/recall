@@ -34,6 +34,7 @@ import {
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
+import { spliceMathNewLine } from "@/lib/math/keyboard/newLine";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
@@ -310,6 +311,14 @@ export function useMathKeyboardInsert(options: {
     commitMathEdit(healed.text, { start: healed.start, end: healed.end });
   }, [commitMathEdit, selection, textRef]);
 
+  /** The ↵ key: the next line of equations written together. */
+  const newLine = useCallback(() => {
+    const next = spliceMathNewLine(textRef.current, (pinRef.current ?? selection).start);
+    if (!next) return;
+    setPreview(true);
+    commitMathEdit(next.text, next.selection);
+  }, [commitMathEdit, selection, setPreview, textRef]);
+
   const stepCaret = useCallback(
     (direction: "left" | "right") => {
       const sel = pinRef.current ?? selection;
@@ -354,6 +363,7 @@ export function useMathKeyboardInsert(options: {
     onChangeText,
     insertSymbol,
     backspace,
+    newLine,
     moveCaret,
     stepCaret,
     symbols: MATH_KEYBOARD_SYMBOLS,

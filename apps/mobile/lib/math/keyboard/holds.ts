@@ -9,8 +9,8 @@ const HOLDS: Readonly<Record<string, readonly string[]>> = {
   parens: ["abs", "brackets", "braces"],
   "var-x": ["var-a", "var-b", "var-c", "var-n", "var-t"],
   "var-y": ["var-z"],
-  times: ["cdot"],
-  eq: ["neq", "approx", "system-2", "system-3"],
+  plus: ["pm"],
+  eq: ["neq", "approx"],
   log: ["logn", "tenpow"],
   ln: ["euler", "e-const"],
   sin: ["sinh", "arcsinh"],
@@ -20,17 +20,19 @@ const HOLDS: Readonly<Record<string, readonly string[]>> = {
   sec: ["arcsec", "sech"],
   csc: ["arccsc", "csch"],
   deg: ["rad"],
-  "pi-over-4": [
-    "pi-over-6", "pi-over-3", "pi-over-2", "two-pi-over-3",
+  pi: [
+    "pi-over-6", "pi-over-4", "pi-over-3", "pi-over-2", "two-pi-over-3",
     "three-pi-over-4", "five-pi-over-6", "three-pi-over-2", "two-pi",
   ],
   int: ["iint", "iiint", "oint"],
   der: ["der2", "ddt", "ddv"],
-  lim: ["lim-right", "lim-left"],
+  lim: ["lim-right", "lim-left", "to"],
   sum: ["prod"],
   dx: ["dy", "dt"],
-  euler: ["e-const", "exp", "tenpow"],
+  euler: ["e-const", "tenpow"],
   "partial-x": ["partial-y", "partial", "nabla", "vec"],
+  implies: ["iff"],
+  nu: ["upsilon"],
 };
 
 /** Where a page lacks a key its neighbours have in sight: y and z beside x, log beside ln. */

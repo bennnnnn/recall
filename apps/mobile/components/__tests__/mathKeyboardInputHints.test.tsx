@@ -47,8 +47,7 @@ const BOXES: Record<string, number> = {
   deg: 1, prime: 1, sqrt: 1, cbrt: 1, nroot: 2, sup: 1, sub: 1, frac: 2, parens: 1, abs: 1, brackets: 1, braces: 1,
   int: 1, iint: 1, iiint: 1, oint: 1, dint: 3, sum: 3, prod: 3, lim: 3, "lim-right": 2, "lim-left": 2,
   der: 1, der2: 1, ddt: 1, ddv: 2, "partial-x": 1, "partial-y": 1, vec: 1,
-  "system-2": 2, "system-3": 3,
-  euler: 1, exp: 1, tenpow: 1, ln: 1, log: 1, logn: 2,
+  euler: 1, tenpow: 1, ln: 1, log: 1, logn: 2,
 };
 
 const KEYS = (["trig", "calc"] as const).flatMap((page) =>
