@@ -32,8 +32,11 @@ export async function markToured(id: string): Promise<void> {
 
 /** The new account whose tour is due, or null; null until what it needs has been read. */
 export function useFirstTourDue(): string | null {
-  const user = useAuthOptional()?.user ?? null;
-  const fresh = isNewAccount(user) ? user!.id : null;
+  const auth = useAuthOptional();
+  const user = auth?.user ?? null;
+  // The profile kept on the phone does not say how the account signed in: until the server has
+  // answered, the name page may still be due, and it comes first.
+  const fresh = auth?.profileValidated && isNewAccount(user) ? user!.id : null;
   const noChats = useNoChatsYet();
   const [untoured, setUntoured] = useState<string | null>(null);
   useEffect(() => {
