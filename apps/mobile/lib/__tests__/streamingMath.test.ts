@@ -78,7 +78,7 @@ describe("streaming math preview", () => {
 });
 
 describe("a formula still arriving at the end of a reply", () => {
-  it.each(["3x-2 = 7", "x-2 = 7", "(x+1)(x-1)", "3(x-2)+4", "-5x = 1", "f(x) =", "|x| = 3", "AB = 5", "x, y", "3(9 - 2) + 4 = 3(7)", "1/2", "1/x", "5-10 = -5", "10-2x = 4", "3-2(x+1)", "3+x"])(
+  it.each(["3x-2 = 7", "x-2 = 7", "(x+1)(x-1)", "3(x-2)+4", "-5x = 1", "f(x) =", "|x| = 3", "AB = 5", "x, y", "3(9 - 2) + 4 = 3(7)", "1/2", "1/x", "3-2", "5-10 = -5", "10-2x = 4", "3-2(x+1)", "3+x"])(
     "holds $%s until it closes",
     (body) => expect(prepareStreamingMathText(`so $${body}`)).toEqual({ text: "so ", pending: true }),
   );
