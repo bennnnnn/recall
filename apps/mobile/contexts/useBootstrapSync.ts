@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import {
   configurePurchases,
   isPurchasesConfigured,
+  isStoreReady,
   registerPlanChangeListener,
+  subscribeStoreReady,
   type StoreTrialEnd,
 } from "@/features/billing/model/purchases";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -161,16 +163,19 @@ type StorePlanSync = {
 
 /** RevenueCat is set up once per signed-in user; the plan sync reads the newest token. */
 function useStorePlanSync({ signedIn, userId, setUser, tokenRef, serverPlanRef }: StorePlanSync): void {
+  // Ready later than here when a set-up that failed is run again (the plans page's Retry).
+  const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
   useEffect(() => {
-    if (!signedIn || !userId) return;
+    if (signedIn && userId && isPurchasesConfigured()) void configurePurchases(userId).catch(() => {});
+  }, [signedIn, userId]);
+  useEffect(() => {
+    if (!signedIn || !userId || !storeReady) return;
     const generation = getSessionGeneration();
     let cancelled = false;
     const active = () => !cancelled && generation === getSessionGeneration();
     let cleanup: (() => void) | undefined;
     void (async () => {
       if (!active() || !isPurchasesConfigured()) return;
-      await configurePurchases(userId);
-      if (!active()) return;
       // Keep the backend plan in sync when the store's entitlement differs
       // from the server's (a purchase / restore / expiry it has not heard of).
       // The webhook may fail or lag; this listener closes the gap without
@@ -206,5 +211,5 @@ function useStorePlanSync({ signedIn, userId, setUser, tokenRef, serverPlanRef }
       cancelled = true;
       cleanup?.();
     };
-  }, [signedIn, userId, setUser, tokenRef, serverPlanRef]);
+  }, [signedIn, userId, storeReady, setUser, tokenRef, serverPlanRef]);
 }

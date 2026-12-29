@@ -549,6 +549,17 @@ describe("subscriptionManagementUrl", () => {
 });
 
 describe("presentCustomerCenter", () => {
+  beforeEach(() => configurePurchases("user-a"));
+
+  it("never opens for an account the store did not log in: a restore there would take its plan away", async () => {
+    await signOutRevenueCat();
+    purchasesMod.default.logIn.mockRejectedValueOnce(new Error("offline"));
+    await expect(configurePurchases("user-a")).rejects.toThrow("offline");
+    mockPresentCustomerCenter.mockClear();
+    await expect(presentCustomerCenter()).resolves.toBe(false);
+    expect(mockPresentCustomerCenter).not.toHaveBeenCalled();
+  });
+
   it("opens RevenueCat's Customer Center", async () => {
     mockPresentCustomerCenter.mockClear();
     await expect(presentCustomerCenter()).resolves.toBe(true);

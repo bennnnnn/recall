@@ -384,7 +384,8 @@ export async function presentCustomerCenter(): Promise<boolean> {
   try {
     // RevenueCat UI does not check that the store is set up: before `configurePurchases` has
     // run (a launch offline), the native Customer Center would crash the app. The store page then.
-    if (!(await mod.default.isConfigured())) return false;
+    // Nor for an account the store does not hold: a restore there would take its plan away.
+    if (!isStoreReady() || !(await mod.default.isConfigured())) return false;
     const { default: RevenueCatUI } = await import("react-native-purchases-ui");
     await RevenueCatUI.presentCustomerCenter();
     return true;
