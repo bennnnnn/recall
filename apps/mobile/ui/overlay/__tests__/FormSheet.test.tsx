@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Text } from "react-native";
 import { fireEvent, render, within } from "@testing-library/react-native";
 
@@ -23,4 +24,12 @@ it("saves nothing while there is nothing to save, but still closes", async () =>
   expect(props.onSave).not.toHaveBeenCalled();
   await fireEvent.press(view.getByTestId("sheet-form-cancel"));
   expect(props.onClose).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the fields mounted, and their keyboard up, when a save starts", async () => {
+  const mounted = jest.fn();
+  const Field = () => { useEffect(() => { mounted(); }, []); return <Text>field</Text>; };
+  const view = await render(<FormSheet {...props}><Field /></FormSheet>);
+  await view.rerender(<FormSheet {...props} saving><Field /></FormSheet>);
+  expect(mounted).toHaveBeenCalledTimes(1);
 });

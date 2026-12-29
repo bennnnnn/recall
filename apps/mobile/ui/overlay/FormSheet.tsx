@@ -10,6 +10,7 @@ import { SheetFormBar } from "./SheetFormBar";
 type Props = {
   visible: boolean;
   title: string;
+  /** Ignores a close while saving: turning the sheet's dismissal off remounts its fields. */
   onClose: () => void;
   onSave: () => void;
   /** Save's word when it is another one ("Submit", "Sign in"). */
@@ -37,7 +38,6 @@ export function FormSheet({
       onClose={onClose}
       keyboardAvoiding
       withHandle={false}
-      backdropDismiss={!saving}
       footer={
         <>
           {pinned ? <View style={s.pinned}>{pinned}</View> : null}
