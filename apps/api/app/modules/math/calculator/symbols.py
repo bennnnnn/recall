@@ -17,6 +17,13 @@ GREEK = frozenset(
     "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
     "Omega".split()
 )
+# What closes each bracket, the signs that multiply and divide, and where a written product ends.
+CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
+TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
+DIVIDES = frozenset({r"\div", "/", "÷"})
+OPENS = frozenset({"(", "[", "{"})
+NO_FACTOR = frozenset({*CLOSES.values(), "}", "|", ",", "+", "-"})
+
 # Each takes what follows it as its own.
 BIG_OPERATORS = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 

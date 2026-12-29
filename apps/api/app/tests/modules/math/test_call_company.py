@@ -440,6 +440,49 @@ def test_what_counts_as_company(message: str, company: bool) -> None:
 
 
 @pytest.mark.parametrize(
+    ("message", "value"),
+    [
+        (r"$5(1\bmod 3)$", None),
+        (r"$-(48\bmod 9)$", None),
+        (r"Find $(41\bmod 6)^{5}$", None),
+        (r"$41\bmod 6$", "5"),
+        ("Solve 3x = 1 mod 7", None),
+        (r"$x+4\equiv 1\bmod 7$", None),
+        ("Solve x^2 = 2 mod 7", None),
+        ("x = 17 mod 5", "2"),
+        ("$.5+1$", "1.5"),
+        ("What is .5+1?", "1.5"),
+        ("Calculate .5+1 using carrying", "1.5"),
+        ("Show your work.2x+3=7", "x = 2"),
+        ("Step by step.3+4", "7"),
+        ("Show your work .5+1", "1.5"),
+        (".5*2 using long multiplication", "1"),
+        ("$3^{2}2$", "18"),
+        (r"$\sqrt{3}^{2}2$", "6"),
+        ("$|-3|^{2}2$", "18"),
+        ("$3^{2}.2$", "1.8"),
+        (r"$\pi ^{2}2$", r"2 \pi^{2}"),
+        ("$3!^{2}2$", "72"),
+        (r"$\mathrm{i}^{2}2$", "-2"),
+        (r"$\frac{2}{3}^{2}2$", r"\frac{8}{9}"),
+        ("$2^{x}3=12$", "x = 2"),
+        ("$1/107$", r"\frac{1}{107}\approx 0.00935"),
+        ("$2/54$", r"\frac{1}{27}\approx 0.0370"),
+        (r"$3<9\pi $", None),
+        (r"$5<\sinh(6)$", None),
+        (r"$|2\pi |<21$", None),
+        (r"$\sum_{n=1}^{4}n!$", "33"),
+        (r"$\lim_{x\to 3}x!$", "6"),
+        (r"$2^{10}\bmod 7$", "2"),
+        (r"$\log(17.91)$", "1.25309558585"),
+        (r"$12\div 1-e/1.68$", "10.3819751021"),
+    ],
+)
+def test_a_formula_is_answered_whole(message: str, value: str | None) -> None:
+    assert _checked(message) == value
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "Solve 2x = 3! + 1",

@@ -38,7 +38,12 @@ from app.modules.math.calculator.operators import (
 )
 from app.modules.math.calculator.symbols import (
     BIG_OPERATORS,
+    CLOSES,
+    DIVIDES,
     GREEK,
+    NO_FACTOR,
+    OPENS,
+    TIMES,
     Unreadable,
     in_bare_exponent,
     names_a_letter,
@@ -49,16 +54,10 @@ from app.modules.math.calculator.symbols import (
 
 MAX_DEPTH = 24
 
-
 _NUMBER = re.compile(r"\d|\.\d")
 # Functions of an angle, and those whose value is one, in radians.
 _OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
 _GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
-_CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
-_TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
-_DIVIDES = frozenset({r"\div", "/", "÷"})
-_OPENS = frozenset({"(", "[", "{"})
-_NO_FACTOR = frozenset({*_CLOSES.values(), "}", "|", ",", "+", "-"})
 
 
 class Reading(NamedTuple):
@@ -79,13 +78,15 @@ class Reading(NamedTuple):
         return bool(self.unknowns)
 
 
-def read_expression(latex: str) -> Reading:
-    return _Reader(latex).read()
+def read_expression(latex: str, *, radians: bool = False) -> Reading:
+    """``radians``: SymPy's own maths read back, whose bare angle is in radians."""
+    return _Reader(latex, radians=radians).read()
 
 
 class _Reader:
-    def __init__(self, latex: str) -> None:
+    def __init__(self, latex: str, *, radians: bool = False) -> None:
         self.symbols = symbols_of(latex)
+        self.radians = radians
         self.at = 0
         self.depth = 0
         # Open integrals: inside one a `d` before a letter closes it.
@@ -156,6 +157,8 @@ class _Reader:
         while self.peek() in ("+", "-"):
             value = value + self.added_term()
             terms += 1
+            if self.symbols[self.at - 1] == r"\%" and self.factors == 1:
+                raise Unreadable("200 + 10%")  # 220 on a phone calculator, 200.1 to SymPy
         # An antiderivative that is the draft's one term: nothing before, beside or after it.
         self.alone = terms == 1 and start == 0 and self.symbols[0] == r"\int" and self.factors == 1
         self.depth -= 1
@@ -183,12 +186,12 @@ class _Reader:
         factors = 1
         while True:
             symbol = self.peek()
-            if symbol in _TIMES:
+            if symbol in TIMES:
                 self.take()
                 value = value * self.signs()
                 start, value = self.at, value * self.power()
                 divided = False
-            elif symbol in _DIVIDES:
+            elif symbol in DIVIDES:
                 self.take()
                 value = value / self.divisor(self.signs() * self.power())
                 divided = True
@@ -221,7 +224,7 @@ class _Reader:
 
     def opens_factor(self) -> bool:
         symbol = self.peek()
-        if symbol is None or symbol in _NO_FACTOR:
+        if symbol is None or symbol in NO_FACTOR:
             return symbol == "|" and not self.bars
         if symbol == "d" and self.integrals and self.differential() is not None:
             return False
@@ -229,7 +232,7 @@ class _Reader:
             _NUMBER.match(symbol) is not None
             or symbol.isalpha()
             or symbol in {"(", "[", "{"}
-            or (symbol.startswith("\\") and symbol not in _TIMES | _DIVIDES | {r"\bmod", r"\to"})
+            or (symbol.startswith("\\") and symbol not in TIMES | DIVIDES | {r"\bmod", r"\to"})
         )
 
     # Powers and what stands after an atom.
@@ -278,7 +281,7 @@ class _Reader:
         symbol = self.take()
         if _NUMBER.match(symbol):
             return self.number(symbol)
-        if symbol in _CLOSES or symbol == "{":
+        if symbol in CLOSES or symbol == "{":
             return self.bracket(symbol)
         if symbol == "|":
             self.bars += 1
@@ -331,7 +334,7 @@ class _Reader:
     def bracket(self, opened: str) -> Any:
         bars, self.bars = self.bars, 0
         value = self.sum()
-        self.take("}" if opened == "{" else _CLOSES[opened])
+        self.take("}" if opened == "{" else CLOSES[opened])
         self.bars = bars
         if opened == r"\{":
             raise Unreadable("a set")
@@ -421,7 +424,7 @@ class _Reader:
         """A numeric angle as the phone and the chat read it: a bare number is degrees
         (``sin(30)`` is ½), one with ° , π, rad or an inverse function says its unit. A sum or a
         root of plain numbers (``sin(1+1)``), or degrees beside a plain number, says none."""
-        if not value.is_number or value == 0:
+        if self.radians or not value.is_number or value == 0:
             return value
         bare = [symbol for symbol in written if symbol not in {*"()[]{}+-"}]
         if len(bare) == 1 and _NUMBER.match(bare[0]):
@@ -537,7 +540,7 @@ class _Reader:
         high = self.bound_value()
         index = counted(name, low)
         before = len(self.needs)
-        bracketed = self.peek() in _OPENS
+        bracketed = self.peek() in OPENS
         body = self.body(name, index, decline_rest=True)
         if symbol == r"\prod" and bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``∏ (n) · 2``
@@ -611,7 +614,7 @@ class _Reader:
         outer = self.bound.get(name)
         self.bound[name] = var
         try:
-            bracketed = self.peek() in _OPENS
+            bracketed = self.peek() in OPENS
             value = self.term()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
@@ -690,7 +693,7 @@ class _Reader:
         if not (name in GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
-        bracketed = self.peek() in _OPENS
+        bracketed = self.peek() in OPENS
         body = self.body(name, var, decline_rest=True)
         if bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``d/dx (x²) · x``

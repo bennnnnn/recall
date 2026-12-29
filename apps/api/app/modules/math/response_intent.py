@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.services.stem.question_form import asks_for_hint
+from app.services.text.text_normalize import trim_marks
 
 _MAX_REQUEST = 1000
 _WORD = re.compile(r"[a-z0-9']+")
@@ -414,15 +415,22 @@ def strip_ask_frame(text: str) -> str:
     """The question without its frame: openers, actors, answer format and presentation."""
     result = _ACTOR.sub("", text)
     for pattern in _ASK_FRAME_PATTERNS:
-        result = pattern.sub(" ", result)
+        result = _without(pattern, result)
     return strip_math_response_wrappers(result)
+
+
+def _without(pattern: re.Pattern[str], text: str) -> str:
+    """The text with the pattern's words out, a space in their place. "Show your work.2x+3=7":
+    the stop of the sentence taken out is no decimal point."""
+    marked = pattern.sub(lambda match: " " if match[0][-1:].isspace() else "\0", text)
+    return re.sub(r"\0\.?", " ", marked)
 
 
 def strip_math_response_wrappers(text: str) -> str:
     """Remove presentation metadata without changing the mathematical task."""
     result = text
     for pattern in _PRESENTATION_PATTERNS:
-        result = pattern.sub(" ", result)
+        result = _without(pattern, result)
     result = " ".join(result.split())
     result = re.sub(r"^\s*(?:and|then)\b", "", result, flags=re.IGNORECASE)
     # Wrapper removal can leave punctuation around a now-orphaned conjunction
@@ -437,4 +445,4 @@ def strip_math_response_wrappers(text: str) -> str:
     # Do not strip ``-`` or ``!``: they may be unary minus and factorial.
     # Direct-reply completeness checks decide whether a trailing exclamation
     # mark was punctuation; extraction must never silently change the math.
-    return result.strip(" :;,.?")
+    return trim_marks(result, " :;,.?")
