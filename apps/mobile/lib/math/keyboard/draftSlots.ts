@@ -358,7 +358,7 @@ export function spliceMathBackspace(
   for (const bare of text.matchAll(BARE_LIMIT)) {
     const bareEnd = bare.index + bare[0].length;
     // In front of it with nothing further left, a delete reaches forward, as before any key.
-    const from = /^\$?$/.test(text.slice(0, bare.index)) ? bare.index : bare.index + 1;
+    const from = /(?:^|[${])$/.test(text.slice(0, bare.index)) ? bare.index : bare.index + 1;
     if (start >= from && start <= bareEnd) return deleteRange(text, bare.index, bareEnd);
   }
   if (BEFORE_LIMIT_ARROW.test(text.slice(0, start)) && text.startsWith("\\to ", start)) return { text, selection: { start, end: start } };

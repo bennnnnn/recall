@@ -103,6 +103,9 @@ describe("the boxes in turn", () => {
     const draft = typed(["dint", "digit-0", "→", "sqrt", "frac", "digit-1", "frac", "digit-2", "→", "→", "→"]);
     expect(draft.text).toBe("$\\int_{0}^{\\sqrt{\\frac{1}{2}}}$");
     expect(await drawn(draft)).toEqual({ boxes: 1, here: 1, carets: 1 });
+    expect(isUnfinished(draft.text)).toBe(true);
+    const inside = typed(["frac", "dint", "digit-0", "→", "sqrt", "frac", "digit-1", "frac", "digit-2", "→", "→", "→", "frac"]);
+    expect(inside.text).toBe("$\\frac{\\int_{0}^{\\sqrt{\\frac{1}{2}}}\\frac{}{}}{}$");
   });
 
   it("a sign in a numerator takes the next key, then → goes on to the denominator", () => {
@@ -122,6 +125,7 @@ describe("the boxes in turn", () => {
     expect(typed(["digit-2", "plus", "lim", "⌫"])).toEqual(typed(["digit-2", "plus"]));
     expect(typed(["lim", "→", "→", "⌫"]).text).toBe("");
     expect(typed(["lim", "←", "⌫"]).text).toBe("");
+    expect(typed(["frac", "lim", "←", "⌫"])).toEqual(typed(["frac"]));
     expect(typed(["digit-2", "lim", "←", "⌫"]).text).toBe("$\\lim_{\\to }$");
     // From the denominator beside it too.
     const beside = { text: "$\\frac{\\lim_{\\to }}{}$", caret: "$\\frac{\\lim_{\\to }}{".length };
