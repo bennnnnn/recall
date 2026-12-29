@@ -20,7 +20,6 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.request_id import note_refusal
 from app.core.unavailable import UNAVAILABLE_CODE
 from app.exceptions import DomainError, status_code_name
 
@@ -42,10 +41,9 @@ def domain_error_response(exc: DomainError) -> JSONResponse:
     )
 
 
-async def _domain_error(request: Request, exc: Exception) -> JSONResponse:
+async def _domain_error(_request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, DomainError):  # registered for DomainError only
         raise exc
-    note_refusal(request.scope, exc.body())
     return domain_error_response(exc)
 
 
@@ -70,17 +68,15 @@ def http_error_detail(status_code: int, detail: object) -> dict[str, object]:
     return {"code": _plain_code(status_code), "message": message or _status_phrase(status_code)}
 
 
-async def _http_error(request: Request, exc: Exception) -> Response:
+async def _http_error(_request: Request, exc: Exception) -> Response:
     if not isinstance(exc, StarletteHTTPException):  # registered for HTTPException only
         raise exc
-    detail = http_error_detail(exc.status_code, exc.detail)
-    note_refusal(request.scope, detail)
     headers = dict(exc.headers) if exc.headers else None
     if not is_body_allowed_for_status_code(exc.status_code):
         return Response(status_code=exc.status_code, headers=headers)
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": detail},
+        content={"detail": http_error_detail(exc.status_code, exc.detail)},
         headers=headers,
     )
 

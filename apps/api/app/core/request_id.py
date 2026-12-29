@@ -13,10 +13,9 @@ formatter picks up automatically.
 
 from __future__ import annotations
 
-import logging
+import json
 import re
 import time
-from collections.abc import Mapping
 from urllib.parse import parse_qs
 from uuid import uuid4
 
@@ -27,8 +26,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.client_version import app_version_context, client_app_version
 from app.core.log_context import request_id_context
 from app.core.logging import log_http_request
-
-logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -51,11 +48,16 @@ def route_path(scope: Scope) -> str:
 _REFUSAL_CODE = re.compile(r"[a-z0-9_]{1,64}")
 
 
-def note_refusal(scope: Scope, body: Mapping[str, object]) -> None:
-    """Keep a refusal's ``code`` for the access line: a 409 or 429 alone could be any of several."""
-    code = body.get("code")
-    if isinstance(code, str) and _REFUSAL_CODE.fullmatch(code):
-        scope.setdefault("state", {})["error_code"] = code
+def refusal_code(body: bytes) -> str | None:
+    """The ``code`` of a refusal's body (``{"detail": {"code": …}}``), for the access line: a
+    409 or 429 alone could be any of several. Read from the reply, so every way of sending one
+    has it: an exception handler's, the rate limit's, the version gate's, a route's own."""
+    try:
+        detail = json.loads(body)["detail"]
+        code = detail["code"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return code if isinstance(code, str) and _REFUSAL_CODE.fullmatch(code) else None
 
 
 def client_request_id(scope: Scope) -> str | None:
@@ -96,22 +98,26 @@ class RequestIdMiddleware:
         version_token = app_version_context.set(client_app_version(scope))
         started = time.perf_counter()
         status_code = 500
-        responding = False
+        responding = crashed = False
+        code: str | None = None
 
         async def send_with_id(message: Message) -> None:
-            nonlocal status_code, responding
+            nonlocal status_code, responding, code
             if message["type"] == "http.response.start":
                 responding = True
                 status_code = int(message["status"])
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
+            elif status_code >= 400 and message["type"] == "http.response.body":
+                code = code or refusal_code(message.get("body", b""))
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_id if scope["type"] == "http" else send)
         except Exception:
-            # Logged here, where the id is still bound: the server's own line for it, and
-            # Starlette's 500, come after the reset and carried no id.
-            logger.exception("Unhandled error on %s", route_path(scope))
+            # The ids stay bound for the server's own line for it and Sentry's report, both
+            # written above this, in the request's own task, which ends with it.
+            crashed = True
+            # Starlette's own 500 carries no id for the phone to report.
             if scope["type"] == "http" and not responding:
                 await PlainTextResponse("Internal Server Error", status_code=500)(
                     scope, receive, send_with_id
@@ -123,8 +129,9 @@ class RequestIdMiddleware:
                     method=str(scope.get("method", "")),
                     path=route_path(scope),
                     status=status_code,
-                    code=scope["state"].get("error_code"),
+                    code=code,
                     duration_ms=round((time.perf_counter() - started) * 1000, 1),
                 )
-            app_version_context.reset(version_token)
-            request_id_context.reset(token)
+            if not crashed:
+                app_version_context.reset(version_token)
+                request_id_context.reset(token)
