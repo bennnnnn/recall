@@ -5,6 +5,7 @@ The API's limits per IP go through the whole app; everything else through the se
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -15,6 +16,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.db import SessionLocal
 from app.core.deps import get_redis, get_settings_dep
 from app.exceptions import AuthenticationError, RedisUnavailableError
 from app.main import create_app
@@ -25,6 +27,7 @@ from app.modules.account import service as auth_service
 from app.modules.account import tokens as tokens_service
 from app.modules.account.email_authority import AccountExistsError
 from app.modules.account.lifecycle import erase_user_rows
+from app.modules.account.review_login import PasswordCheckBusyError
 from app.repositories import users
 
 pytestmark = pytest.mark.asyncio
@@ -278,3 +281,47 @@ async def test_a_short_password_is_refused_and_never_echoed(fake_redis: Redis, p
         answer = _client(fake_redis).post(path, json=body)
     assert answer.status_code == 422
     assert "s3cret!" not in answer.text
+
+
+async def test_no_welcome_goes_to_an_address_nobody_proved(
+    db_session: AsyncSession, fake_redis: Redis
+) -> None:
+    settings = _SETTINGS.model_copy(update={"email_enabled": True})
+    with patch("app.modules.account.service.enqueue_welcome_email", AsyncMock()) as welcome:
+        await auth_service.sign_up_with_email(
+            db_session, settings, fake_redis, email=_address(), password=_PASSWORD
+        )
+        welcome.assert_not_awaited()
+
+
+async def test_a_try_that_finds_no_free_thread_is_refused_not_queued(
+    db_session: AsyncSession, fake_redis: Redis
+) -> None:
+    email = _address()
+    await _sign_up(db_session, fake_redis, email)
+    with (
+        patch("app.modules.account.email_password.has_room", return_value=False),
+        patch("app.modules.account.email_password._THREAD_WAIT_SECONDS", 0.0),
+        pytest.raises(PasswordCheckBusyError),
+    ):
+        await _sign_in(db_session, fake_redis, email)
+
+
+async def test_a_new_password_waits_for_a_sign_in_with_the_old_one_and_ends_it(
+    fake_redis: Redis,
+) -> None:
+    """The old password checked just before it is replaced must not leave a session behind."""
+    email = _address()
+    async with SessionLocal() as signing_in, SessionLocal() as resetting:
+        made = await _sign_up(signing_in, fake_redis, email)
+        old = await _sign_in(signing_in, fake_redis, email)
+        reset = asyncio.create_task(_reset(resetting, fake_redis, email))
+        await asyncio.sleep(0.3)
+        assert not reset.done()
+        await signing_in.rollback()
+        new = await reset
+        await erase_user_rows(resetting, made.user.id)
+        await resetting.commit()
+    assert new.user.id == made.user.id
+    assert not await _signed_in(fake_redis, old)
+    assert await _signed_in(fake_redis, new)

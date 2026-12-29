@@ -81,6 +81,8 @@ export function useEmailSignIn(onClose: () => void) {
     setValues((current) => ({ ...current, [field]: text }));
     setError(null);
   };
+  // The page stays mounted: a password left in it would be there when it opens again.
+  const leave = () => { change("password", ""); onClose(); };
 
   /** Another step, with the email as typed. A password goes with it only between creating an
    * account and signing in: a new one is typed for a code. */
@@ -95,13 +97,11 @@ export function useEmailSignIn(onClose: () => void) {
     if (busy) return;
     if (step === "reset") goTo("forgot");
     else if (step === "forgot") goTo("signin");
-    else onClose();
+    else leave();
   };
 
-  const refused = (refusal: unknown, field: Field) => {
-    const key = refusal instanceof SignInRefusedError ? refusal.key : SIGN_IN_GENERIC_KEY;
-    setError({ field, text: t(key) });
-  };
+  const refused = (refusal: unknown, field: Field) =>
+    setError({ field, text: t(refusal instanceof SignInRefusedError ? refusal.key : SIGN_IN_GENERIC_KEY) });
 
   const sendCode = async (again: boolean) => {
     const email = values.email.trim();

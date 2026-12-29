@@ -72,7 +72,8 @@ async def _signed_in(
         updates["locale"] = locale
     if updates:
         user = await users_repo.update(session, user, **updates)
-    if is_new_user and settings.email_enabled:
+    # Not to an address typed at an email sign-up: it may be a stranger's.
+    if is_new_user and settings.email_enabled and (user.google_sub or user.apple_sub):
         # Best-effort: never let a welcome email block signup.
         await enqueue_welcome_email(redis, user.id)
 
@@ -151,9 +152,8 @@ async def _link_identity(
     if unproven:
         # Before the commit: a purge Redis refuses links nothing, and the retry comes back here.
         await tokens_service.purge_user_sessions(redis, user.id, settings)
+        await push_tokens_repo.delete_for_user(session, user.id, commit=False)
     await _commit_with_carried_usage(session, redis, settings, user, provider=provider, sub=sub)
-    if unproven:
-        await push_tokens_repo.delete_for_user(session, user.id)
     await user_cache.publish_change(user.id)
     return user
 
@@ -561,8 +561,8 @@ async def reset_password(
     )
     # Before the commit: a purge Redis refuses changes no password.
     await tokens_service.purge_user_sessions(redis, user.id, settings)
+    await push_tokens_repo.delete_for_user(session, user.id, commit=False)
     await session.commit()
-    await push_tokens_repo.delete_for_user(session, user.id)
     await signin_limit.clear_wrong_passwords(redis, settings, address)
     return await _signed_in(
         session,

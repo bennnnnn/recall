@@ -16,6 +16,11 @@ async def get(session: AsyncSession, user_id: UUID) -> UserPassword | None:
     return await session.get(UserPassword, user_id)
 
 
+async def get_locked(session: AsyncSession, user_id: UUID) -> UserPassword | None:
+    """The password, which nobody replaces or drops until the caller's transaction ends."""
+    return await session.get(UserPassword, user_id, with_for_update=True)
+
+
 async def save(
     session: AsyncSession, user_id: UUID, password_hash: str, *, email_proven_at: datetime | None
 ) -> None:

@@ -77,6 +77,20 @@ describe("creating an account or signing in", () => {
     expect(mockSendCode).not.toHaveBeenCalled();
   });
 
+  it("forgets the password and its error when left, and keeps the email", async () => {
+    const view = await open();
+    await pick(view, "signin");
+    mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_email_credentials"));
+    await type(view, EMAIL, "maya@example.com");
+    await type(view, PASSWORD, "wrong");
+    await submit(view);
+    expect(view.getByText("login.error_email_credentials")).toBeOnTheScreen();
+    await back(view);
+    expect(view.getByLabelText(PASSWORD).props.value).toBe("");
+    expect(view.getByLabelText(EMAIL).props.value).toBe("maya@example.com");
+    expect(view.queryByText("login.error_email_credentials")).toBeNull();
+  });
+
   it("keeps what was typed when the choice changes", async () => {
     const view = await open();
     await type(view, EMAIL, "maya@example.com");
