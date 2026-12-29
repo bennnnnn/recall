@@ -21,6 +21,7 @@ import {
   type SeriesValue,
 } from "@/lib/chart/seriesSpec";
 import { isJsonRecord as isRecord } from "@/lib/fence/json";
+import { isFiniteNumber } from "@/lib/fence/validate";
 
 const LABEL_KEYS = ["labels", "categories", "x"];
 const AXIS_LABEL_KEYS = ["labels", "categories", "values", "data"];
@@ -35,10 +36,6 @@ type Label = string | number;
 type Point = { x: Label; y: number };
 type Series = { name: string; values: unknown[]; type?: unknown; color?: string };
 
-function finite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function firstArray(block: JsonRecord | undefined, keys: string[]): unknown[] | undefined {
   if (!block) return undefined;
   for (const key of keys) {
@@ -52,7 +49,7 @@ function firstArray(block: JsonRecord | undefined, keys: string[]): unknown[] | 
 function categoryLabels(spec: JsonRecord): Label[] | null | undefined {
   const labels = firstArray(spec, LABEL_KEYS) ?? firstArray(axisBlock(spec, "x"), AXIS_LABEL_KEYS);
   if (!labels) return undefined;
-  return labels.every((label) => typeof label === "string" || finite(label)) ? (labels as Label[]) : null;
+  return labels.every((label) => typeof label === "string" || isFiniteNumber(label)) ? (labels as Label[]) : null;
 }
 
 /** `series` / `datasets` items with `values` / `data` / `y`, or one series written at the top level. */
@@ -85,13 +82,13 @@ function seriesList(spec: JsonRecord): Series[] | null {
 function labelledPoint(value: unknown): Point | null {
   const pair = readPoint(value);
   if (pair) return { x: pair[0], y: pair[1] };
-  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && finite(value[1])) {
+  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && isFiniteNumber(value[1])) {
     return { x: value[0], y: value[1] };
   }
   if (!isRecord(value)) return null;
   const x = value.x ?? value.name ?? value.label ?? value.category;
   const y = value.y ?? value.value;
-  return (typeof x === "string" || finite(x)) && finite(y) ? { x, y } : null;
+  return (typeof x === "string" || isFiniteNumber(x)) && isFiniteNumber(y) ? { x, y } : null;
 }
 
 /**
@@ -106,7 +103,7 @@ function readValues(values: unknown[], labels: Label[] | undefined, asCategory: 
   for (const [at, value] of values.entries()) {
     if (value === null) continue;
     if (typeof value === "number") {
-      if (!finite(value) || !labels) return null;
+      if (!isFiniteNumber(value) || !labels) return null;
       points.push({ x: asCategory ? String(labels[at]) : labels[at], y: value });
       continue;
     }
@@ -130,8 +127,8 @@ function withValueRange(
   if (!yAxis) return spec;
   const ys = values.map((row) => row.y);
   const scale: JsonRecord = {};
-  if (finite(yAxis.min) && yAxis.min <= Math.min(...ys)) scale.domainMin = yAxis.min;
-  if (finite(yAxis.max) && !stacks && yAxis.max >= Math.max(...ys)) scale.domainMax = yAxis.max;
+  if (isFiniteNumber(yAxis.min) && yAxis.min <= Math.min(...ys)) scale.domainMin = yAxis.min;
+  if (isFiniteNumber(yAxis.max) && !stacks && yAxis.max >= Math.max(...ys)) scale.domainMax = yAxis.max;
   if (Object.keys(scale).length === 0) return spec;
   const encoding = spec.encoding as JsonRecord;
   return { ...spec, encoding: { ...encoding, y: { ...(encoding.y as JsonRecord), scale } } };

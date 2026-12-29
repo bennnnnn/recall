@@ -18,11 +18,11 @@ import { selection } from "@/lib/haptics";
 import i18n from "@/lib/i18n";
 import { isUnfinishedJson } from "@/lib/fence/json";
 import { plainFenceText } from "@/lib/lesson/lessonFences";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
+import { RadioMark } from "./RadioMark";
 
 type Props = { content: string };
 
@@ -157,7 +157,7 @@ function Choice({
       accessibilityState={{ checked, disabled: !live }}
       style={({ pressed }) => [s.option, pressed && s.pressed, !live && !checked && s.faded]}
     >
-      <View style={[s.radio, checked && s.marked]}>{checked ? <View style={s.radioDot} /> : null}</View>
+      <RadioMark picked={checked} />
       <Text style={s.optionText}>{label}</Text>
     </Pressable>
   );
@@ -183,22 +183,6 @@ function makeStyles(t: Theme) {
     },
     pressed: { opacity: 0.6 },
     faded: { opacity: 0.55 },
-    radio: {
-      width: 22,
-      height: 22,
-      borderRadius: Radius.full,
-      borderWidth: 1.5,
-      borderColor: t.textSecondary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    marked: { borderColor: t.primary, backgroundColor: t.primary },
-    radioDot: {
-      width: 8,
-      height: 8,
-      borderRadius: Radius.full,
-      backgroundColor: t.onPrimary,
-    },
     optionText: { flex: 1, ...Type.body, color: t.text },
     submit: { alignSelf: "stretch" },
     plain: { marginBottom: PARAGRAPH_GAP },

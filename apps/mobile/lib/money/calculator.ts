@@ -8,6 +8,7 @@
 
 import { compileFormula, evaluateFormula, type Formula } from "@/lib/money/formulaTree";
 import { isJsonRecord } from "@/lib/fence/json";
+import { isFiniteNumber } from "@/lib/fence/validate";
 
 const FORMATS = ["money", "percent", "years", "months", "number"] as const;
 export type ValueFormat = (typeof FORMATS)[number];
@@ -57,10 +58,6 @@ export type Calculator = {
   readouts: CalculatorReadout[];
 };
 
-function finite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
 function key(value: unknown): string | null {
   return typeof value === "string" && KEY.test(value) ? value : null;
 }
@@ -73,7 +70,7 @@ function format(value: unknown): ValueFormat | null {
 
 function readMarker(raw: unknown): CalculatorMarker | null | undefined {
   if (raw === undefined || raw === null) return null;
-  if (!isJsonRecord(raw) || !finite(raw.value)) return undefined;
+  if (!isJsonRecord(raw) || !isFiniteNumber(raw.value)) return undefined;
   const labelKey = key(raw.label_key);
   if (!labelKey) return undefined;
   const asOf = typeof raw.as_of === "string" && DAY.test(raw.as_of) ? raw.as_of : null;
@@ -91,7 +88,7 @@ function readControl(raw: unknown): CalculatorControl | null {
   const kind = format(raw.format);
   const { min, max, step, value } = raw;
   if (!name || !labelKey || !kind) return null;
-  if (!finite(min) || !finite(max) || !finite(step) || !finite(value)) return null;
+  if (!isFiniteNumber(min) || !isFiniteNumber(max) || !isFiniteNumber(step) || !isFiniteNumber(value)) return null;
   if (!(max > min) || !(step > 0) || step > max - min) return null;
   const marker = readMarker(raw.marker);
   if (marker === undefined) return null;

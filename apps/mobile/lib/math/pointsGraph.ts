@@ -7,6 +7,7 @@
  */
 import { jsonRows, parseJsonRecord } from "@/lib/fence/json";
 import { MAX_GEOMETRY_DIMENSION } from "@/lib/math/geometryTypes";
+import { isNumberWithin } from "@/lib/fence/validate";
 
 /** The question's own shape, the image a transformation makes of it, or a guide line. */
 export type PlaneRole = "shape" | "image" | "guide";
@@ -55,7 +56,7 @@ const ROLES: readonly PlaneRole[] = ["shape", "image", "guide"];
 const SIDES: readonly LabelSide[] = ["ne", "nw", "se", "sw"];
 
 function finite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_GEOMETRY_DIMENSION;
+  return isNumberWithin(value, MAX_GEOMETRY_DIMENSION);
 }
 
 function role(raw: unknown): PlaneRole {
