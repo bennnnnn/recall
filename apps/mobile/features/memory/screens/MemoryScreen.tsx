@@ -103,13 +103,7 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         style={s.scroll}
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refresh()}
-            tintColor={theme.primary}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.primary} />}
         testID="memory-documents"
       >
         <PageNotices scanning={scanning} full={full} s={s} spinner={theme.primary} />
