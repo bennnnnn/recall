@@ -19,9 +19,9 @@ from collections.abc import Iterable
 
 from app.modules.math.figure.drawing import Drawing, angle_label, length_label
 from app.modules.math.figure.request import FigureRequest
+from app.modules.math.figure.stated import agrees
 from app.modules.math.schemas.figure import FigureSpec
 
-_TOLERANCE = 1e-4
 OPPOSITE = "opposite_sides"
 SAME = "same_side"
 _SIDE_WORDS = {
@@ -53,10 +53,6 @@ def sides_as_said(request: FigureRequest, texts: Iterable[str]) -> FigureRequest
     return request.model_copy(update={"parts": [*parts, *said]})
 
 
-def _close(a: float, b: float) -> bool:
-    return abs(a - b) <= _TOLERANCE * max(1.0, abs(b))
-
-
 def build_two_points(
     request: FigureRequest, scene: str, angles: list[float], height: float | None
 ) -> FigureSpec | None:
@@ -73,7 +69,7 @@ def build_two_points(
     gap, stated = request.first("gap"), height
     if gap is not None:
         found = gap / spread
-        if height is not None and not _close(found, height):
+        if height is not None and not agrees(found, height):
             return None
         height = found
     if height is None:

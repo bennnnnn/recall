@@ -23,7 +23,7 @@ def _turn(o: Exact, a: Exact, b: Exact) -> Fraction:
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 
 
-def _crosses(p: Exact, q: Exact, r: Exact, s: Exact) -> bool:
+def crosses(p: Exact, q: Exact, r: Exact, s: Exact) -> bool:
     """Segments pq and rs meet (touching or overlapping counts)."""
     d1, d2, d3, d4 = _turn(r, s, p), _turn(r, s, q), _turn(p, q, r), _turn(p, q, s)
     if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)) and 0 not in (d1, d2, d3, d4):
@@ -57,7 +57,7 @@ def simple(corners: Sequence[Exact]) -> bool:
         for j in range(i + 1, n):
             if j == i + 1 or (i == 0 and j == n - 1):
                 continue
-            if _crosses(*edges[i], *edges[j]):
+            if crosses(*edges[i], *edges[j]):
                 return False
     return True
 

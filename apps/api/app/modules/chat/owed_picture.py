@@ -37,6 +37,7 @@ from app.modules.chat.picture_section import HEADING, NAMES_A_PICTURE, reply_blo
 from app.modules.chat.picture_talk import Kind as TalkKind
 from app.modules.chat.picture_talk import (
     asks_for_code,
+    merged_spans,
     without_drawing_code,
     without_picture_talk,
 )
@@ -222,21 +223,9 @@ def without_flowcharts(text: str) -> str:
             if not lead and tail and len(tail) < _SHORT and _SPEAKS_OF_IT.search(tail):
                 end += stop if stop >= 0 else len(rest)
         spans.append((start, end))
-    for start, end in reversed(_merged(spans)):
+    for start, end in reversed(merged_spans(spans)):
         text = text[:start] + text[end:]
     return re.sub(r"\n{3,}", "\n\n", text) if spans else text
-
-
-def _merged(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Spans that overlap as one: two flowcharts may each take the paragraph between them,
-    and cut one after the other the second cut's end would run past the text (review)."""
-    merged: list[tuple[int, int]] = []
-    for start, end in sorted(spans):
-        if merged and start <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
-        else:
-            merged.append((start, end))
-    return merged
 
 
 def held_to_the_ask(

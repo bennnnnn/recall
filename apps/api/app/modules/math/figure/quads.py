@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 from app.modules.math.figure.drawing import Drawing, Point, angle_label, length_label, polar
 from app.modules.math.figure.request import FigureRequest
+from app.modules.math.figure.stated import angle_corner
 from app.modules.math.schemas.figure import FigureSpec
 
 # Proportions for what a question leaves open: a 6 by 4 shape leaning 65°, a trapezium's
@@ -63,11 +64,6 @@ def _side_index(name: str, names: list[str]) -> int | None:
     return None
 
 
-def _vertex(name: str) -> str:
-    letters = name.strip()
-    return letters[1] if len(letters) == 3 else letters[:1]
-
-
 class _Values:
     """A shape's stated values: named sides and angles placed, the rest by role."""
 
@@ -82,7 +78,7 @@ class _Values:
         self.height: float | None = None
         for measure in request.measures:
             if measure.what == "angle":
-                vertex = _vertex(measure.name)
+                vertex = angle_corner(measure.name)
                 if vertex and vertex in names:
                     self.angles[names.index(vertex)] = measure.value
                 else:

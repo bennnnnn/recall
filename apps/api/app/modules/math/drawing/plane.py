@@ -13,6 +13,7 @@ from app.modules.math.drawing.arrows import axis
 from app.modules.math.drawing.question import Question
 from app.modules.math.drawing.vocabulary import ShapePart
 from app.modules.math.figure.drawing import Drawing, number_text
+from app.modules.math.figure.plane_parts import crosses
 
 _PAST = 0.2
 _ARROW = 0.04
@@ -26,32 +27,12 @@ def _coordinates(x: float, y: float) -> str:
 Pair = tuple[Fraction, Fraction]
 
 
-def _turn(a: Pair, b: Pair, c: Pair) -> Fraction:
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-
-def _meet(p: Pair, q: Pair, r: Pair, s: Pair) -> bool:
-    """Segments pq and rs share a point (touching counts)."""
-    d1, d2, d3, d4 = _turn(r, s, p), _turn(r, s, q), _turn(p, q, r), _turn(p, q, s)
-    if ((d1 > 0) != (d2 > 0) and d1 and d2) and ((d3 > 0) != (d4 > 0) and d3 and d4):
-        return True
-
-    def on(a: Pair, b: Pair, c: Pair) -> bool:
-        return (
-            _turn(a, b, c) == 0
-            and min(a[0], b[0]) <= c[0] <= max(a[0], b[0])
-            and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
-        )
-
-    return on(r, s, p) or on(r, s, q) or on(p, q, r) or on(p, q, s)
-
-
 def _crossed(corners: list[Pair]) -> bool:
     """The outline through the corners in order crosses or touches itself (a bow tie)."""
     edges = list(zip(corners, corners[1:] + corners[:1], strict=True))
     count = len(edges)
     return any(
-        _meet(*edges[i], *edges[j])
+        crosses(*edges[i], *edges[j])
         for i in range(count)
         for j in range(i + 1, count)
         if j != i + 1 and not (i == 0 and j == count - 1)
