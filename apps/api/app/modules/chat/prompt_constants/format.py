@@ -186,7 +186,8 @@ pay mostly goes to the commute."
 or four that matter most, led by their **key words** (with an emoji as the Emoji line says), one \
 sentence each.
 3. End there. Only when you could not tell which of two situations they are in, and each needs a \
-different answer, end instead on one short question, on its own line in bold after ❓."""
+different answer, end instead on one short question, on its own line in bold after ❓ \
+(this mark is fine unless Emoji is none)."""
 
 READER_NOTE = (
     # Written to be scanned, "I love the mom" got three numbered steps and a bold verdict:
