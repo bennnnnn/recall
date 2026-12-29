@@ -34,7 +34,7 @@ _SOCKET = "app.modules.speech.live_socket"
 _TURN = "app.modules.speech.live_turn"
 # One second of Gemini's 24 kHz 16-bit mono PCM, as a WAV.
 _ONE_SECOND_WAV = b"\0" * 44 + b"\0" * 48_000
-_ROWS = {"user_message": {"id": "u"}, "assistant_message": {"id": "a"}}
+_ROWS = {"user_message": {"id": "u"}, "assistant_message": {"id": "a", "content": "Canberra."}}
 
 
 def _settings() -> Settings:
@@ -64,6 +64,7 @@ def _call(
         enter(patch(f"{_SOCKET}.access_tokens.check_access", AsyncMock()))
         enter(patch(f"{_SOCKET}._load_user", AsyncMock(return_value=user)))
         enter(patch(f"{_SOCKET}.chat_history.get_chat", AsyncMock(return_value=MagicMock())))
+        enter(patch(f"{_SOCKET}.chat_history.recent_messages", AsyncMock(return_value=[])))
         enter(patch(f"{_SOCKET}.saved_rows", AsyncMock(return_value=_ROWS)))
         enter(patch(f"{_TURN}.speech_service.transcribe_audio", AsyncMock(return_value=words)))
         enter(
@@ -144,7 +145,7 @@ def test_live_talk_turn_is_transcribed_answered_spoken_in_order_and_charged() ->
     ]
     end = frames[-1]
     assert end["interrupted"] is False
-    assert end["assistant_message"] == {"id": "a"}
+    assert end["assistant_message"] == _ROWS["assistant_message"]
     # Charged its audio: 2 s of speech and 2 s of reply.
     assert end["remaining_seconds"] == 3600 - 4
     # The words ran as the chat's own turn, in this chat (which saves it).

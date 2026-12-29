@@ -3,8 +3,8 @@
 1. **Listen.** The phone ends the turn at a short silence. Where the call's transcriber is open
    (``live_listen``: the words written as they are spoken) it sends the turn's text; else it
    sends the clip, which the server transcribes with the recorded clip's transcribers and their
-   language routing (``service.transcribe_audio``: Whisper, gpt-4o-mini-transcribe for Hindi,
-   gpt-4o-transcribe for Amharic).
+   language routing (``service.live_talk_routes``), Amharic's once the user is known to
+   speak it (``LiveCall.note``).
 2. **Think.** The words run as the chat's own turn (``chat.run_spoken_turn``): the same model,
    memory, checked answers and save as a typed message, with a voice note in the user's line.
 3. **Speak.** The reply is cut into sentences as it streams (``sentences``), each said as words
@@ -127,6 +127,20 @@ class LiveCall:
     language: str | None
     model: str | None
     send: Send
+    # The user speaks Amharic in this chat, whatever the app's language: Whisper wrote it as
+    # English ("But I'm going to sit down", 2026-12-29), so Gemini listens first, told so.
+    amharic: bool = False
+
+    def note(self, role: str, text: str) -> None:
+        """A line of the chat: one the user said with Amharic in it, or a reply in Amharic
+        (to a greeting heard as "Selam"), and the rest of the call is listened to in it."""
+        said = role == "user" and any("\u1200" <= char <= "\u139f" for char in text)
+        self.amharic = self.amharic or said or text_language(text) == "am"
+
+    @property
+    def spoken_language(self) -> str | None:
+        """The language the call's transcribers are chosen by."""
+        return "am" if self.amharic else self.language
 
 
 def clip_seconds(audio: bytes, content_type: str) -> float:
@@ -354,12 +368,13 @@ async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
         call.settings,
         ask.audio,
         filename=ask.filename,
-        language=call.language,
+        language=call.spoken_language,
         on_spend=spent.append,
-        routes=speech_service.live_talk_routes(call.language),
+        routes=speech_service.live_talk_routes(call.spoken_language),
     )
     if spent:
         await quota_service.record_voice_spend(call.redis, sum(spent))
+    call.note("user", text or "")
     return text, sum(spent)
 
 

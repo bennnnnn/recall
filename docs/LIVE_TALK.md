@@ -12,8 +12,8 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    clip (AAC) goes up whole.
 2. **Transcribe.** A text turn is already written. A clip is transcribed on the server by the
    recorded clip's transcribers and their language routing (`speech.service.transcribe_audio`):
-   Whisper large-v3 turbo for en/es/fr/pt/ru/tr, gpt-4o-mini-transcribe for Hindi and the
-   fallback, gpt-4o-transcribe for Amharic.
+   Whisper large-v3 turbo for en/es/fr/pt/ru/tr, Gemini 3.5 Transcribe for Amharic and Hindi ("The
+   call's transcriber" below).
 3. **Think** (server). The words run as the chat's own turn (`chat.run_spoken_turn` over
    `stream_entry.stream_chat_response`): the same model choice, memory, history, checked
    answers, quota, spend limits and save as a typed message, with `VOICE_TURN_NOTE` in the
@@ -78,7 +78,12 @@ Whisper Large v3 Turbo first in English, Spanish, French, Portuguese, Russian an
 other language, Amharic and Hindi included, which Whisper writes wrong; then the language's
 recorded-clip routes (`speech.service.live_talk_routes`). Whisper names the language it heard,
 and a clip in one outside its six goes on to Gemini, so Amharic said with the app in English
-is still written in Ethiopic (`transcription_gateway.transcribe_via_openrouter`, `heard_in`). The streamed session below cost $0.017 a minute of call,
+is still written in Ethiopic (`transcription_gateway.transcribe_via_openrouter`, `heard_in`). Once Amharic is in the chat (one
+of its last 8 lines as the call opens, or a turn of the call: `LiveCall.note`), the rest of the call
+goes to Gemini first, told `language: am`, whatever the app's language: on 2026-12-29 Whisper wrote
+an Amharic call as English ("But I'm going to sit down"), and Gemini left to find the language wrote
+1 of 8 short Amharic sentences right, told it 8 of 8, English still as English. No other language is
+told: Arabic, Hindi and Swahili told `am` came back in Ethiopic. The streamed session below cost $0.017 a minute of call,
 silence included, and wrote Portuguese and Amharic wrong; a clip bills only the speech and
 reads all seven app languages, about a second slower to the reply. With the session off, iOS
 interrupts by tap, as Android does.

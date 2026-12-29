@@ -110,6 +110,9 @@ _WHISPER_ROUTE = SttRoute(
     # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
     try_seconds=8.0,
 )
+# The languages Gemini is told, not left to find: short Amharic it wrote as another language
+# (``transcription_gateway._payload``).
+GEMINI_TOLD = frozenset({"am"})
 STT_ROUTES: tuple[SttRoute, ...] = (
     _WHISPER_ROUTE,
     _GEMINI_ROUTE,
@@ -162,13 +165,21 @@ async def _transcribe_with(
     """One route's transcript of the clip, in the language spoken.
 
     ``language`` is the app's, never the clip's: a user may speak another one. It chose this
-    route (``stt_routes_for``); Whisper is not told it, OpenAI's transcribers only as a hint
-    they do not translate to (each gateway's payload says what was measured)."""
+    route (``stt_routes_for``); Whisper is not told it, Gemini only Amharic (``GEMINI_TOLD``),
+    OpenAI's transcribers only as a hint they do not translate to (each gateway's payload says
+    what was measured)."""
     model = resolve_stt_model(settings, route.alias)
     # The catalog entry's key names the provider, and so the gateway that calls it.
     if model_catalog.get(route.alias).api_key_field == model_catalog.OPENROUTER_KEY:
+        code = speech_gateway.stt_language_code(language)
+        told = code if route is _GEMINI_ROUTE and code in GEMINI_TOLD else None
         return await transcription_gateway.transcribe_via_openrouter(
-            settings, audio_bytes, filename=filename, model=model, heard_in=route.languages
+            settings,
+            audio_bytes,
+            filename=filename,
+            model=model,
+            heard_in=route.languages,
+            language=told,
         )
     return await speech_gateway.transcribe_via_openai(
         settings, audio_bytes, filename=filename, model=model, language=language

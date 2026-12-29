@@ -469,9 +469,8 @@ def test_every_route_names_a_catalog_alias_and_the_last_takes_any_language():
 
 
 @pytest.mark.asyncio
-async def test_amharic_is_read_by_gemini_through_openrouter_told_no_language():
-    """Gemini 3.5 Transcribe wrote an Amharic clip right and in Ethiopic, the only one of
-    seven; told "en" it wrote Latin letters, so it is told nothing (2026-12-18)."""
+async def test_amharic_is_read_by_gemini_through_openrouter_told_so():
+    """Left to find the language it wrote short Amharic as Arabic or Romanian (2026-12-29)."""
     gemini = _client(_response(200, {"text": "ሰላም አዲስ አበባ", "usage": {"seconds": 2.0}}))
     openai = _client()
     spent: list[float] = []
@@ -484,9 +483,28 @@ async def test_amharic_is_read_by_gemini_through_openrouter_told_no_language():
     assert text == "ሰላም አዲስ አበባ"
     body = gemini.post.call_args.kwargs["json"]
     assert body["model"] == "google/gemini-3.5-transcribe"
-    assert "language" not in body
+    assert body["language"] == "am"
     openai.post.assert_not_called()
     assert spent == [_clip(spend.STT_GEMINI_SPEND_USD)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["hi", None])
+async def test_gemini_is_told_no_other_language(language):
+    """Told "am", Hindi and Arabic came back in Ethiopic letters (2026-12-29)."""
+    gemini = _client(_response(200, {"text": "आज आप कैसे हैं?"}))
+
+    with patch(_WHISPER_CLIENT, return_value=gemini):
+        await transcribe_audio(
+            _settings(),
+            b"audio-bytes",
+            language=language,
+            routes=speech_service.live_talk_routes(language),
+        )
+
+    body = gemini.post.call_args.kwargs["json"]
+    assert body["model"] == "google/gemini-3.5-transcribe"
+    assert "language" not in body
 
 
 @pytest.mark.parametrize("language", ["am", "hi", None])
