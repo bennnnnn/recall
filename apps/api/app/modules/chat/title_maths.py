@@ -67,7 +67,7 @@ _RELATION = re.compile(r"[=<>≤≥≠]|\\(?:leq?|geq?|neq?)(?![A-Za-z])")
 # An operator with something on both sides: "C++", "A+" and "F-16" are no sum. A lone "9/11"
 # or "24/7" is as likely a name,
 _OPERATOR = re.compile(
-    r"[\w)}²³!%][ ]*[+*×÷·^/−][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|^[a-z]!$|[√∫∑∏]|^[\da-z)(]*[a-z)][²³¹⁰⁴-⁹ⁿ]+$"
+    r"[\w)}²³!%][ ]*[+*×÷·^/−±∓][ ]*[\w({√\\]|[\da-z)][ ]*-[ ]*[\w({√\\]|\d!|^[a-z]!$|[√∫∑∏]|^[\da-z)(]*[a-z)][²³¹⁰⁴-⁹ⁿ]+$"
 )
 # as a date is ("2026-12-28"),
 # and so are a phone number, school years, hours and a speed.
@@ -80,7 +80,7 @@ _QUANTITY = re.compile(r"[^\W\d_]\w?\s*=\s*[-−]?[\d.,]+(?:\s+[^\W\d_]|[^\W\d_]
 # The bounds of a sum or a limit, whose "=" is no equation.
 _BOUNDS = re.compile(r"[_^]\{[^{}]*\}")
 # Not the sign of "1e-3".
-_BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−-])\s*(?=[\w(√])")
+_BINARY = re.compile(r"(?<!\d[eE])(?<=[\w)²³!])\s*([+×÷*−±∓-])\s*(?=[\w(√])")
 _CALL = re.compile(r"([A-Za-z]+)[ ]*\(")
 # A formula of elements ("CO2 + H2O", "NaOH → …") is chemistry's, named by the model.
 _CHEMISTRY = re.compile(r"[→⟶⇌]|->|(?<![A-Za-z\d])\d*[A-Z][a-z]?\d")

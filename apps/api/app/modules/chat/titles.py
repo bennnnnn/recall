@@ -559,11 +559,13 @@ def _ask_beside(words: str, maths: str) -> ChatTitle | None:
     parts = words.split()
     ends = (n for n in range(1, len(parts) + 1) if title_maths.holds(" ".join(parts[:n]), maths))
     end = next(ends, 0)
-    for start in range(end):
-        tail = parts[start:end]
-        prose = sum(map(title_quality.is_prose, tail))
-        if prose <= _ASK_WORDS and len(" ".join(tail)) <= _FALLBACK_CHARS:
-            named = normalize_chat_title(" ".join(tail))
+    begins = (n for n in range(end - 1, -1, -1) if title_maths.holds(" ".join(parts[n:end]), maths))
+    begin = next(begins, 0)
+    for start in range(begin + 1 if end else 0):
+        prose = sum(map(title_quality.is_prose, parts[start:begin]))
+        tail = " ".join(parts[start:end])
+        if prose <= _ASK_WORDS and len(tail) <= _FALLBACK_CHARS:
+            named = normalize_chat_title(tail)
             return ChatTitle(_superscript_powers(named[0].upper() + named[1:])) if named else None
     return None
 

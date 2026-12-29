@@ -51,6 +51,7 @@ PHOTO = image_marker("11111111-1111-1111-1111-111111111111")
         ("x^{10}", "Simplifying x¹⁰"),
         ("0 < sin x < 1", "Solving 0 < sin x < 1"),
         ("n!", "Simplifying n!"),
+        ("2±1", "Calculating 2 ± 1"),
         ("2x+3=7, x=?", "Solving 2x + 3 = 7"),
         ("f(x)=2x+1, f(3)=?", "Equation f(x) = 2x + 1"),
         ("a=3, b=4, a+b=?", "Calculating a + b"),
@@ -140,6 +141,11 @@ def test_the_user_s_own_ask_is_kept(message: str, model: str | None, title: str)
             "hey can you help me with this one problem my teacher gave, x+3=5",
             "x + 3 = 5",
             "Problem my teacher gave, x+3=5",
+        ),
+        (
+            "Please help me understand how to solve this one: sin x + cos x + tan x = 0",
+            "sin x + cos x + tan x = 0",
+            "To solve this one: sin x + cos x + tan x = 0",
         ),
     ],
 )
