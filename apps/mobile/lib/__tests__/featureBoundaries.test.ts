@@ -55,10 +55,16 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/trialReminder.ts",
   ],
   chat: [
+    // The message box, thread and calculator the first tour plays.
+    "components/tour/TourChat.tsx",
+    "components/tour/TourComposer.tsx",
+    "components/tour/composerPoints.ts",
+    "components/tour/useTourDraft.ts",
     "model/chatListCache.ts",
     "model/composerDraftFile.ts",
     "model/composerDraftReset.ts",
     "model/emojiPlacement.ts",
+    "model/firstRun.ts",
     "model/messageCache.ts",
     "model/quotaNudgeDismissal.ts",
     "model/sendUpload.ts",
@@ -87,7 +93,11 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/pushedQuestion.ts",
   ],
   rating: [],
-  scanner: ["components/LazyMathEquationScanner.tsx"],
+  scanner: [
+    "components/LazyMathEquationScanner.tsx",
+    "components/tour/TourScanner.tsx",
+    "components/tour/scannerPoints.ts",
+  ],
   sharing: ["hooks/useShareChatLink.ts"],
   speech: [
     "components/LazyLiveTalkOverlay.tsx",
@@ -117,6 +127,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/todoLink.ts",
     "model/todoReminders.ts",
   ],
+  tour: [],
 };
 
 /** Shared files that compose features, and why. Shrink only: move the rest into a feature. */

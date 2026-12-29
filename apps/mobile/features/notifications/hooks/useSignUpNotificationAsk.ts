@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 
 import { reportFailure } from "@/lib/sentry";
 import { createFilePref } from "@/lib/storage/filePrefs";
+import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 
 /** Whether this install has had its one ask at sign-up, answered either way. */
 const askedAtSignUp = createFilePref<boolean>(
@@ -16,8 +17,8 @@ const ASK_AFTER_MS = 800;
 
 /**
  * After the first sign-in on an install, the phone's own Allow notifications prompt, once, over
- * the first screen of the app (the owner, 2026-12-27). Nothing of Raylem's comes before it, and
- * no answer is followed by a dialog. Location, the microphone, the camera and photos are asked
+ * the first screen of the app (the owner, 2026-12-27), once no page of ours (the name, the tour)
+ * covers it. No answer is followed by a dialog. Location, the microphone, the camera and photos are asked
  * for only when the user does something that needs them.
  */
 export function useSignUpNotificationAsk(
@@ -25,7 +26,9 @@ export function useSignUpNotificationAsk(
   ready: boolean,
   pathname: string | null,
 ): void {
-  const due = Platform.OS !== "web" && ready && pathname === "/";
+  // After the name page and the tour: one thing at a time.
+  const covered = useFullScreenOpen();
+  const due = Platform.OS !== "web" && !covered && ready && pathname === "/";
   useEffect(() => {
     if (!due) return;
     const timer = setTimeout(() => void ask().catch((error: unknown) => reportFailure("notification_ask", error)), ASK_AFTER_MS);

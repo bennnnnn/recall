@@ -1194,5 +1194,11 @@
   "common.rate_limited": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.",
   "update_required.title": "Raylem'i güncelleyin",
   "update_required.body": "Bu sürüm artık çalışmıyor. Raylem'i kullanmaya devam etmek için uygulamayı güncelleyin.",
-  "update_required.action": "Güncelle"
+  "update_required.action": "Güncelle",
+  "tour.scan_title": "Bir soruyu tarayın",
+  "tour.calculator_title": "Hesap makinesini kullanın",
+  "tour.ask_title": "İstediğinizi sorun",
+  "tour.skip": "Atla",
+  "tour.next": "İleri",
+  "tour.start": "Başla"
 }

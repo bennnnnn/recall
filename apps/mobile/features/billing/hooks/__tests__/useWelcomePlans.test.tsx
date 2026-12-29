@@ -33,6 +33,9 @@ jest.mock("@/features/billing/model/welcomePlans", () => ({
   takePlansOffer: jest.fn(async () => "nudge"),
 }));
 
+let mockWelcomePage = false;
+jest.mock("@/ui/overlay/fullScreenOpen", () => ({ isWelcomePageOpen: () => mockWelcomePage }));
+
 const cachedPro = { id: "u1", plan: "free" } as User;
 const freeUser = { id: "u1", plan: "free" } as User;
 const proUser = { id: "u1", plan: "pro" } as User;
@@ -85,6 +88,28 @@ it("offers a free account the plans only once the store can sell them", async ()
   });
   expect(takePlansOffer).toHaveBeenCalledWith("open");
   expect(open).toHaveBeenCalledWith("nudge");
+});
+
+it("keeps the offer while a new account's tour is open", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  mockWelcomePage = true;
+  const { open } = await mountHook(freeUser);
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  mockWelcomePage = false;
+});
+
+it("does not open the plans over a tour that opened while the offer was read", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (offer: "nudge") => void;
+  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  const { open } = await mountHook(freeUser);
+  mockWelcomePage = true;
+  await act(async () => { resolve("nudge"); });
+  mockWelcomePage = false;
+  expect(open).not.toHaveBeenCalled();
 });
 
 it("keeps automatic offers away when the daily limit is reached", async () => {

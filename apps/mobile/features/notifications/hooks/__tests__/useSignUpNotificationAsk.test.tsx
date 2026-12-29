@@ -15,6 +15,8 @@ jest.mock("expo-file-system/legacy", () => ({
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ requestNotificationPermission: jest.fn() }));
+let mockCovered = false;
+jest.mock("@/ui/overlay/fullScreenOpen", () => ({ useFullScreenOpen: () => mockCovered }));
 /** A screen settles before the prompt covers it. */
 const ASK_AFTER_MS = 800;
 const ask = jest.mocked(requestNotificationPermission);
@@ -68,6 +70,17 @@ it("asks again next time when the prompt never got an answer", async () => {
   await at({ ready: true, path: "/" });
   await settle();
   expect(ask).toHaveBeenCalledTimes(2);
+});
+
+it("waits for a page over the first screen to close", async () => {
+  mockCovered = true;
+  const view = await at({ ready: true, path: "/" });
+  await settle();
+  expect(ask).not.toHaveBeenCalled();
+  mockCovered = false;
+  await view.rerender({ ready: true, path: "/" });
+  await settle();
+  expect(ask).toHaveBeenCalledTimes(1);
 });
 
 it("asks nothing on the web", async () => {

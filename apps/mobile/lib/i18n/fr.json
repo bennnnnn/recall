@@ -1215,5 +1215,11 @@
   "common.rate_limited": "Trop de tentatives. Attendez une minute et réessayez.",
   "update_required.title": "Mettez à jour Raylem",
   "update_required.body": "Cette version ne fonctionne plus. Mettez l'app à jour pour continuer à utiliser Raylem.",
-  "update_required.action": "Mettre à jour"
+  "update_required.action": "Mettre à jour",
+  "tour.scan_title": "Scannez un problème",
+  "tour.calculator_title": "Utilisez la calculatrice",
+  "tour.ask_title": "Posez vos questions",
+  "tour.skip": "Passer",
+  "tour.next": "Suivant",
+  "tour.start": "Commencer"
 }

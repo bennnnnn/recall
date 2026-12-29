@@ -71,6 +71,8 @@ When the user says **remove**, leave it removed. Do **not** bring these back in 
   types examples of what to ask (“Teach me calculus”; `features/chat/hooks/useTypedExamples.ts`,
   `features/chat/model/firstRun.ts`), until it is tapped or holds anything, and gone for good
   once a chat exists or a first reply comes. They replaced the starter rows under the greeting.
+- A new account's first home opens the tour once (owner, 2026-12-29; `features/tour/`): the
+  app's own parts, never drawn look-alikes, a title per scene and no line under it.
 - Otherwise do **not** show starter chips (`welcomeStarters`, “Help me think”, “What can you
   do?”, time, memory or calendar chips), or more than the one last-chat card.
 - Do **not** show a progress bar, due-soon stack, or “For you” personalized chips.
