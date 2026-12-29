@@ -1248,5 +1248,14 @@
   "common.rate_limited": "Слишком много попыток. Подождите минуту и попробуйте ещё раз.",
   "update_required.title": "Обновите Raylem",
   "update_required.body": "Эта версия больше не работает. Обновите приложение, чтобы продолжить пользоваться Raylem.",
-  "update_required.action": "Обновить"
+  "update_required.action": "Обновить",
+  "tour.scan_title": "Отсканируйте задачу",
+  "tour.scan_body": "Нажмите сканер, затем «Отправить».",
+  "tour.calculator_title": "Откройте калькулятор",
+  "tour.calculator_body": "Нажмите +, затем «Калькулятор».",
+  "tour.ask_title": "Спросите о чём угодно",
+  "tour.ask_body": "Напишите вопрос, и Raylem ответит.",
+  "tour.skip": "Пропустить",
+  "tour.next": "Далее",
+  "tour.start": "Начать"
 }
