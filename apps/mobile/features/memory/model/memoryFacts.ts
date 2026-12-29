@@ -30,3 +30,24 @@ export function factDisplayText(text: string): string {
   if (/^(?:and|or|with|&)\s/i.test(subject[1])) return `You ${subject[1]}`;
   return subject[1].charAt(0).toUpperCase() + subject[1].slice(1);
 }
+
+/**
+ * An edited fact as it is saved: typed in the page's words (`factDisplayText`), kept in the
+ * server's, which reads every fact as written about "User". The subject goes back on while the
+ * line still opens on the word it hid it from; a line begun afresh is kept as typed.
+ */
+export function savedFactText(typed: string, saved: string): string {
+  const text = typed.trim();
+  const before = stripMemoryAsOf(saved);
+  if (text === factDisplayText(saved)) return before;
+  const line = withoutLessonBookkeeping(before);
+  if (line !== before) {
+    return /^Learning .+: reached Lesson \d+/.test(text) ? text + before.slice(line.length) : text;
+  }
+  if (/^your\s/i.test(text)) return `User's${text.slice("your".length)}`;
+  if (/^you\s/i.test(text)) return `User${text.slice("you".length)}`;
+  const first = /^(?:the )?user\s+(\S+)/i.exec(before)?.[1];
+  const opens = /^\S+/.exec(text)?.[0] ?? "";
+  if (!first || opens.toLowerCase() !== first.toLowerCase()) return text;
+  return `User ${first}${text.slice(opens.length)}`;
+}
