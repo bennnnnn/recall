@@ -21,6 +21,7 @@ const mockPurchase = jest.fn();
 const mockRestore = jest.fn();
 jest.mock("@/features/billing/model/purchases", () => ({
   purchasePlanPackage: (...args: unknown[]) => mockPurchase(...args),
+  isStoreReady: () => true,
   restorePurchases: () => mockRestore(),
   isPurchaseCancelled: (error: { userCancelled?: boolean }) => error?.userCancelled === true,
   currentStoreTrial: async () => ({ ends: new Date(2026, 11, 10) }),

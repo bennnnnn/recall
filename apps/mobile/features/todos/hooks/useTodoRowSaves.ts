@@ -24,8 +24,10 @@ export function useTodoRowSaves(
     id: string, change: (snapshot: Todo) => Todo | null,
     request: (snapshot: Todo) => Promise<Todo | null>, errorKey: string,
     kind: "row" | "toggle" = "row",
+    // A batch begun on this screen goes on to its last row if the user leaves.
+    allowed: () => boolean = canAct,
   ): Promise<boolean> => {
-    if (!canAct() || owner.mutations.waitingIds.has(id)) return false;
+    if (!allowed() || owner.mutations.waitingIds.has(id)) return false;
     if (owner.mutations.checklistSaves.has(id)) {
       // Busy while it waits; begun on this screen, it still saves if the user leaves it.
       await untilChecklistSaved(owner.mutations, id);

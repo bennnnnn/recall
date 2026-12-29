@@ -104,7 +104,6 @@ const mockChat = {
   retryRejectedSend: mockNoop,
   restoreRejectedAttachmentDraft: mockNoop,
   beginRegenerateUi: mockNoop,
-  cancelRegenerateUi: mockNoop,
   regenerateResponse: mockAsyncNoop,
   stopGeneration: mockNoop,
   connect: mockNoop,

@@ -55,13 +55,16 @@ export function completeStreamingLatex(body: string): string {
 }
 
 /** How a formula starts, when it does not start like TeX: `x = 3`, `x-2`, `3^2`, `3x-2`, `(x+1)`,
- * `-5x`, `AB = 5`. Not `A-list`, `5k` or `3m`, which are words and amounts. */
+ * `-5x`, `AB = 5`. Not `A-list`, nor a price and what it is for: `5k`, `94.9B (up 6%`, `100+ a
+ * year`, `20/month`, `5-10 each`. */
 const FORMULA_STARTS = [
   /^\\(?:[A-Za-z]|$)/, /^\{/, /^\|/,
   /^[a-zA-Z](?:[\s_^=',]|$|[-+*/<>(](?![a-zA-Z]{2}))/,
   // `**` after an amount is bold ("**$18**"), not a product.
-  /^\d+(?:[_^+/=-]|\*(?!\*)|\((?:$|[-\d.]*[a-zA-Z\\]))/,
-  /^[\d.]+(?:[a-zA-Z](?=\s*[-+=^_(])|[ac-jln-su-zACD-JLN-SU-Z]$)/,
+  /^\d+(?:[_^=]|\*(?!\*)|\((?:[-\d.\s+*/=()]*$|[-\d.]*[a-zA-Z\\]))/,
+  /^\d+[+/](?:$|[-\d.({\\]|(?!h)[a-zA-Z](?![a-zA-Z]))/,
+  /^\d+-(?:[\d.]*$|[({\\]|[a-zA-Z](?![a-zA-Z])|[\d.]+(?:\s*(?:[=+^]|\*(?!\*))|\(|[ac-jln-su-zACD-JLN-SU-Z](?![a-zA-Z])))/,
+  /^[\d.]+[ac-jln-su-zACD-JLN-SU-Z](?=\s*[-+=^_(]|$)/,
   /^-(?:$|[\d.]*(?:$|[a-zA-Z(\\]))/, /^\((?:$|[-\d.]*[a-zA-Z\\])/, /^[A-Z]{2,3}\s*=/,
 ];
 

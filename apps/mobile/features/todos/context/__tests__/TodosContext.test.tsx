@@ -172,6 +172,14 @@ it("reads the list again once the lead time, quiet hours or time zone is saved, 
   await waitFor(() => expect(jest.mocked(syncTodoReminders).mock.calls.at(-1)?.[0]).toEqual([moved]));
 });
 
+it("schedules the saved reminders once notifications are allowed after a no", async () => {
+  await render(<Screen />);
+  await waitFor(() => expect(syncTodoReminders).toHaveBeenCalledWith([todo], expect.anything()));
+  jest.mocked(syncTodoReminders).mockClear();
+  await act(async () => { emitAppEvent("alertsAllowed", {}); });
+  expect(syncTodoReminders).toHaveBeenCalledWith([todo], expect.anything());
+});
+
 it("marks seen the reminders the badge counts: those whose notify_at has come", async () => {
   // Due in 30 minutes: one reminder went out a minute ago, the other waits out quiet hours.
   const gone = { ...todo, notify_at: new Date(now - 60_000).toISOString() };

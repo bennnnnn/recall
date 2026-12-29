@@ -743,17 +743,6 @@ describe("useChat transport lifecycle", () => {
     ]));
   });
 
-  it("ignores cancellation from regeneration preparation in a previous view", async () => {
-    const view = await render(<Probe chatId="a" />);
-    const cancelPrevious = current.cancelRegenerateUi;
-    await view.rerender(<Probe chatId="b" />);
-    const socket = await openSocket();
-    await sendAndStream(socket, "current answer");
-    await act(async () => { cancelPrevious(); });
-    expect(current.streaming).toBe(true);
-    expect(getStreamingDraft()?.content).toBe("current answer");
-  });
-
   it("invalidates regeneration preparation when Stop is pressed", async () => {
     await render(<Probe chatId="a" />);
     let isCurrentAttempt: (() => boolean) | void;

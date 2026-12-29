@@ -22,7 +22,7 @@ import {
   startVoiceRecording,
   VOICE_MAX_RECORDING_MS,
 } from "@/lib/speech/voiceAudio";
-import { offerSettings } from "@/ui/overlay/dialogs";
+import { showPermissionOff } from "@/lib/permissionOff";
 
 export type { TakeLanding };
 
@@ -37,6 +37,8 @@ type Options = {
   t: (key: string) => string;
   /** The server said the plan has no voice input (403 `not_in_plan`): show the plans. */
   onPlanRequired?: () => void;
+  /** Allow was tapped after a no to the microphone: start again, as a tap on the mic would now. */
+  onAskAgain: () => void;
 };
 
 /**
@@ -68,7 +70,7 @@ function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promi
  * recording's words go before the call's; elsewhere, when that call cannot be made, or when
  * the stop comes before it is up, the recording is the take and is uploaded at the stop.
  */
-export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Options) {
+export function useVoiceInput({ token, onTranscript, t, onPlanRequired, onAskAgain }: Options) {
   const feedback = useActionFeedbackOptional();
   const [tap] = useState(createTapRecorder);
   const captureGenRef = useRef(0);
@@ -147,8 +149,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       const permission = await requestVoicePermission(mod);
       if (gen !== captureGenRef.current) return false;
       if (!permission.granted) {
-        // A no on the phone's prompt just now is an answer; only an earlier one needs Settings.
-        if (!permission.askedNow) void offerSettings("microphone");
+        showPermissionOff(feedback, "microphone", permission.canAskAgain ? onAskAgain : null);
         return false;
       }
       const next = await startVoiceRecording();
@@ -176,7 +177,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     } finally {
       startingRef.current = false;
     }
-  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live, clearMaxTimer, tap]);
+  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live, clearMaxTimer, tap, onAskAgain]);
 
   const finishRecording = useCallback(async (): Promise<string | null> => {
     if (!token) return null;

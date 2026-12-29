@@ -4,7 +4,7 @@ import { useLocationSwitch } from "@/features/account/hooks/useLocationSwitch";
 
 const mockSave = jest.fn();
 const mockGeo = jest.fn();
-const mockOfferSettings = jest.fn();
+const mockPermissionOff = jest.fn();
 const mockReportError = jest.fn();
 const mockAlert = jest.fn();
 let mockCurrent = true;
@@ -22,8 +22,8 @@ jest.mock("@/lib/reportRecoverableError", () => ({
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({
   alertDialog: (...args: unknown[]) => mockAlert(...args),
-  offerSettings: (...args: unknown[]) => mockOfferSettings(...args),
 }));
+jest.mock("@/lib/permissionOff", () => ({ showPermissionOff: (...args: unknown[]) => mockPermissionOff(...args) }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -40,21 +40,21 @@ async function turnOn(result: unknown) {
 it("saves the place the phone gives", async () => {
   await turnOn({ status: "granted", geo: { label: "Lyon" } });
   expect(mockSave).toHaveBeenCalledWith({ location_enabled: true, location: "Lyon" });
-  expect(mockOfferSettings).not.toHaveBeenCalled();
+  expect(mockPermissionOff).not.toHaveBeenCalled();
 });
 
-// A "Don't Allow" on the phone's own prompt is an answer: nothing follows it (owner, 2026-12-19).
-it("says nothing after a no on the phone's own prompt", async () => {
+// A no is said in red, with a way to allow it (owner, 2026-12-29).
+it("says Location is off after a no, and Allow asks the phone again", async () => {
   const hook = await turnOn({ status: "denied" });
-  expect(mockOfferSettings).not.toHaveBeenCalled();
-  expect(mockReportError).not.toHaveBeenCalled();
-  expect(mockAlert).not.toHaveBeenCalled();
+  expect(mockPermissionOff).toHaveBeenCalledWith(null, "location", expect.any(Function));
   expect(hook.current.on).toBe(false);
+  await act(async () => mockPermissionOff.mock.calls[0][2]());
+  expect(mockGeo).toHaveBeenCalledTimes(2);
 });
 
 it("offers Settings only when the phone will not ask again", async () => {
   await turnOn({ status: "blocked" });
-  expect(mockOfferSettings).toHaveBeenCalledWith("location");
+  expect(mockPermissionOff).toHaveBeenCalledWith(null, "location", null);
   expect(mockReportError).not.toHaveBeenCalled();
 });
 
@@ -65,7 +65,7 @@ it.each([
 ])("says no place was found for %p", async (result, key) => {
   await turnOn(result);
   expect(mockReportError).toHaveBeenCalledWith(null, key);
-  expect(mockOfferSettings).not.toHaveBeenCalled();
+  expect(mockPermissionOff).not.toHaveBeenCalled();
 });
 
 it("still saves a place found after the visit ended, but says nothing else then", async () => {
@@ -75,7 +75,7 @@ it("still saves a place found after the visit ended, but says nothing else then"
   jest.clearAllMocks();
   await turnOn({ status: "blocked" });
   await turnOn({ status: "no_fix" });
-  expect(mockOfferSettings).not.toHaveBeenCalled();
+  expect(mockPermissionOff).not.toHaveBeenCalled();
   expect(mockReportError).not.toHaveBeenCalled();
 });
 

@@ -47,8 +47,14 @@ const mockFollowStoreTrial = jest.fn();
 jest.mock("@/features/billing/model/trialReminder", () => ({
   followStoreTrial: (trial: unknown) => mockFollowStoreTrial(trial),
 }));
+const mockStoreReady = { value: true, listeners: new Set<() => void>() };
 jest.mock("@/features/billing/model/purchases", () => ({
-  configurePurchases: jest.fn(), isPurchasesConfigured: () => true,
+  configurePurchases: jest.fn(async () => undefined), isPurchasesConfigured: () => true,
+  isStoreReady: () => mockStoreReady.value,
+  subscribeStoreReady: (listener: () => void) => {
+    mockStoreReady.listeners.add(listener);
+    return () => mockStoreReady.listeners.delete(listener);
+  },
   registerPlanChangeListener: jest.fn(),
 }));
 
@@ -164,6 +170,20 @@ it("keeps one RevenueCat setup across an access-token refresh", async () => {
   await rendered.rerender(<Probe user={{ ...userA, timezone: userB.timezone }} token="a-refreshed" />);
   await act(async () => {});
   expect(configurePurchases).toHaveBeenCalledTimes(1);
+  expect(registerPlanChangeListener).toHaveBeenCalledTimes(1);
+});
+
+it("follows the store's plan once a set-up that failed is run again and gets through", async () => {
+  const { configurePurchases } = jest.requireMock("@/features/billing/model/purchases") as { configurePurchases: jest.Mock };
+  mockStoreReady.value = false;
+  configurePurchases.mockRejectedValueOnce(new Error("offline"));
+  await render(<Probe user={{ ...userA, timezone: userB.timezone }} token="a" />);
+  await act(async () => {});
+  expect(registerPlanChangeListener).not.toHaveBeenCalled();
+  await act(async () => {
+    mockStoreReady.value = true;
+    mockStoreReady.listeners.forEach((listener) => listener());
+  });
   expect(registerPlanChangeListener).toHaveBeenCalledTimes(1);
 });
 

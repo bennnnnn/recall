@@ -1,9 +1,9 @@
 import { waitFor } from "@testing-library/react-native";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 
 import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
 import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
-import { isGeoQuery } from "@/lib/places/localPlacesQuery";
+import { asksForTheirLocation, isGeoQuery } from "@/lib/places/localPlacesQuery";
 import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 
 jest.mock("react-native", () => ({
@@ -21,6 +21,7 @@ jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession
 
 jest.mock("@/lib/places/localPlacesQuery", () => ({
   isGeoQuery: jest.fn(),
+  asksForTheirLocation: jest.fn(),
   isAmbiguousLocalPlacesQuery: jest.fn(() => false),
 }));
 
@@ -29,7 +30,6 @@ jest.mock("@/lib/storage/syncRecords", () => ({
   recordSync: jest.fn(async () => undefined),
 }));
 
-const t = (key: string) => key;
 const persistLocation = jest.fn().mockResolvedValue(undefined);
 
 describe("resolveClientGeoForQuery", () => {
@@ -38,6 +38,7 @@ describe("resolveClientGeoForQuery", () => {
     mockSessionGeneration = 0;
     (Alert.alert as jest.Mock).mockReset();
     (isGeoQuery as jest.Mock).mockReturnValue(true);
+    (asksForTheirLocation as jest.Mock).mockReturnValue(true);
     // The phone has not been asked yet: a geo ask shows the system sheet.
     (hasLocationPermission as jest.Mock).mockResolvedValue(false);
     (recentSyncAt as jest.Mock).mockResolvedValue(null);
@@ -52,7 +53,6 @@ describe("resolveClientGeoForQuery", () => {
     const result = await resolveClientGeoForQuery(
       "tok",
       "Best coffee shops near me",
-      t,
       persistLocation,
       "never_chosen",
     );
@@ -64,7 +64,6 @@ describe("resolveClientGeoForQuery", () => {
       location_enabled: true,
     });
     expect(result).toEqual({
-      ok: true,
       clientGeo: {
         label: "Oakland, CA",
         latitude: 37.8,
@@ -82,13 +81,11 @@ describe("resolveClientGeoForQuery", () => {
     const result = await resolveClientGeoForQuery(
       "tok",
       "Where am I right now",
-      t,
       persistLocation,
       "never_chosen",
     );
 
     expect(result).toEqual({
-      ok: true,
       clientGeo: {
         label: "San Francisco, CA",
         latitude: 37.7,
@@ -102,33 +99,11 @@ describe("resolveClientGeoForQuery", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("offers Open Settings only when permission is blocked", async () => {
+  it("says the phone will not ask again when permission is blocked, and still sends the turn", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
-
-    const result = await resolveClientGeoForQuery(
-      "tok",
-      "Where am I right now",
-      t,
-      persistLocation,
-      "never_chosen",
-    );
-
-    // Refused before: Settings offered, and the turn still goes, as after a fresh no.
-    expect(result).toEqual({ ok: true, clientGeo: null });
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "permissions.location_title",
-      "permissions.location_body",
-      expect.arrayContaining([
-        expect.objectContaining({ text: "common.not_now" }),
-        expect.objectContaining({ text: "common.open_settings" }),
-      ]),
-    );
-    const openSettingsAction = (Alert.alert as jest.Mock).mock.calls[0][2].find(
-      (a: { text: string }) => a.text === "common.open_settings",
-    );
-    openSettingsAction.onPress();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(Linking.openSettings).toHaveBeenCalled();
+    await expect(resolveClientGeoForQuery("tok", "Where am I right now", persistLocation, "never_chosen"))
+      .resolves.toEqual({ clientGeo: null, locationOff: { canAsk: false } });
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
   it("sends the turn without a place, and says nothing, when the user says no on the system sheet", async () => {
@@ -137,62 +112,47 @@ describe("resolveClientGeoForQuery", () => {
     const result = await resolveClientGeoForQuery(
       "tok",
       "Where am I right now",
-      t,
       persistLocation,
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: true, clientGeo: null });
+    expect(result).toEqual({ clientGeo: null, locationOff: { canAsk: true } });
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(persistLocation).not.toHaveBeenCalled();
   });
 
-  it("says the place could not be found when the phone fails to read it", async () => {
-    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "error" });
-
-    const result = await resolveClientGeoForQuery(
-      "tok",
-      "Best coffee shops near me",
-      t,
-      persistLocation,
-      "never_chosen",
-    );
-
-    expect(result).toEqual({ ok: false });
-    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe("settings.location_not_found");
+  it.each(["error", "expo_go"])("sends the turn without a place, and no popup, when the phone reads none (%s)", async (status) => {
+    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status });
+    await expect(resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen"))
+      .resolves.toEqual({ clientGeo: null });
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(persistLocation).not.toHaveBeenCalled();
   });
 
-  it("alerts in Expo Go instead of sending without a fix", async () => {
-    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "expo_go" });
-
-    const result = await resolveClientGeoForQuery(
-      "tok",
-      "Best coffee shops near me",
-      t,
-      persistLocation,
-      "never_chosen",
-    );
-
-    expect(result).toEqual({ ok: false });
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "chat.location_required_title",
-      "settings.location_expo_go",
-    );
-    expect(persistLocation).not.toHaveBeenCalled();
+  it("never asks for the location for a message that only opens like a places ask", async () => {
+    (asksForTheirLocation as jest.Mock).mockReturnValue(false);
+    await expect(resolveClientGeoForQuery("tok", "Where to go for a degree", persistLocation, "never_chosen"))
+      .resolves.toEqual({ clientGeo: null });
+    expect(requestDeviceGeo).not.toHaveBeenCalled();
+    // Already allowed, its place goes with the turn as before.
+    (hasLocationPermission as jest.Mock).mockResolvedValue(true);
+    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "granted", geo: { label: "Oakland, CA", latitude: 37.8, longitude: -122.27 } });
+    const { clientGeo } = await resolveClientGeoForQuery("tok", "Where can I get coffee", persistLocation, "on");
+    expect(clientGeo?.label).toBe("Oakland, CA");
   });
 
   it("reads quickly: a recent fix serves, and the waits are bounded", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "no_fix" });
-    await resolveClientGeoForQuery("tok", "Where am I right now", t, persistLocation, "never_chosen");
+    await resolveClientGeoForQuery("tok", "Where am I right now", persistLocation, "never_chosen");
     expect(requestDeviceGeo).toHaveBeenCalledWith({ quick: true });
   });
 
   it("sends the turn without a fix when none comes in time, saving nothing", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "no_fix" });
 
-    const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
+    const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
 
-    expect(result).toEqual({ ok: true, clientGeo: null });
+    expect(result).toEqual({ clientGeo: null });
     expect(persistLocation).not.toHaveBeenCalled();
     expect(Alert.alert).not.toHaveBeenCalled();
   });
@@ -210,7 +170,7 @@ describe("resolveClientGeoForQuery", () => {
     let saved!: () => void;
     const save = jest.fn(() => new Promise<void>((resolve) => { saved = resolve; }));
     let done = false;
-    const resolving = resolveClientGeoForQuery("tok", "Best coffee shops near me", t, save, locationSwitch).then((result) => {
+    const resolving = resolveClientGeoForQuery("tok", "Best coffee shops near me", save, locationSwitch).then((result) => {
       done = true;
       return result;
     });
@@ -218,7 +178,7 @@ describe("resolveClientGeoForQuery", () => {
     expect(save).toHaveBeenCalledWith(patch);
     expect(done).toBe(goesFirst);
     saved();
-    await expect(resolving).resolves.toMatchObject({ ok: true, clientGeo: { label: "Oakland, CA" } });
+    await expect(resolving).resolves.toMatchObject({ clientGeo: { label: "Oakland, CA" } });
   });
 
   describe("the user's Location switch", () => {
@@ -226,9 +186,9 @@ describe("resolveClientGeoForQuery", () => {
 
     it("switched off in Data controls is never turned back on: nothing is read, saved or sent", async () => {
       (hasLocationPermission as jest.Mock).mockResolvedValue(true);
-      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "off");
+      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "off");
       // The turn goes without a place; the server's reply asks for one.
-      expect(result).toEqual({ ok: true, clientGeo: null });
+      expect(result).toEqual({ clientGeo: null });
       expect(requestDeviceGeo).not.toHaveBeenCalled();
       expect(persistLocation).not.toHaveBeenCalled();
       expect(Alert.alert).not.toHaveBeenCalled();
@@ -241,8 +201,8 @@ describe("resolveClientGeoForQuery", () => {
     ])("never chosen, a fix is used and turns it on when %s", async (_case, allowed) => {
       (hasLocationPermission as jest.Mock).mockResolvedValue(allowed);
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
-      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
-      expect(result).toMatchObject({ ok: true, clientGeo: { label: "Oakland, CA" } });
+      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
+      expect(result).toMatchObject({ clientGeo: { label: "Oakland, CA" } });
       expect(persistLocation).toHaveBeenCalledWith({ location: "Oakland, CA", location_enabled: true });
     });
 
@@ -250,10 +210,10 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
       persistLocation.mockRejectedValueOnce(new Error("offline"));
       await expect(
-        resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen"),
-      ).resolves.toMatchObject({ ok: true });
+        resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen"),
+      ).resolves.toMatchObject({ clientGeo: { label: "Oakland, CA" } });
       // The server still has it never chosen: the next question asks the same way.
-      await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
+      await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
       expect(persistLocation).toHaveBeenCalledTimes(2);
       expect(persistLocation).toHaveBeenLastCalledWith({ location: "Oakland, CA", location_enabled: true });
     });
@@ -265,8 +225,8 @@ describe("resolveClientGeoForQuery", () => {
         status: "granted",
         geo: { label: null, latitude: 37.8, longitude: -122.27, lateLabel: new Promise((resolve) => { named = resolve; }) },
       });
-      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "unknown");
-      expect(result).toMatchObject({ ok: true, clientGeo: { latitude: 37.8, longitude: -122.27 } });
+      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "unknown");
+      expect(result).toMatchObject({ clientGeo: { latitude: 37.8, longitude: -122.27 } });
       named("Oakland, CA");
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(persistLocation).not.toHaveBeenCalled();
@@ -274,7 +234,7 @@ describe("resolveClientGeoForQuery", () => {
 
     it("before the server has said, the system sheet's Allow is the user's yes", async () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
-      await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "unknown");
+      await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "unknown");
       expect(persistLocation).toHaveBeenCalledWith({ location: "Oakland, CA", location_enabled: true });
     });
 
@@ -299,8 +259,8 @@ describe("resolveClientGeoForQuery", () => {
       // profile every time (2026-11-08); the server reads the saved place instead.
       (recentSyncAt as jest.Mock).mockResolvedValue(Date.now() - 60_000);
       (hasLocationPermission as jest.Mock).mockResolvedValue(true);
-      const result = await resolveClientGeoForQuery(token, "What's the best restaurant near me?", t, persistLocation, "on");
-      expect(result).toEqual({ ok: true, clientGeo: null });
+      const result = await resolveClientGeoForQuery(token, "What's the best restaurant near me?", persistLocation, "on");
+      expect(result).toEqual({ clientGeo: null });
       expect(recentSyncAt).toHaveBeenCalledWith("location", "acct-1", 15 * 60_000);
       expect(requestDeviceGeo).not.toHaveBeenCalled();
       expect(persistLocation).not.toHaveBeenCalled();
@@ -308,8 +268,8 @@ describe("resolveClientGeoForQuery", () => {
 
     it("older, the phone reads and saves its place again, and notes when", async () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
-      const result = await resolveClientGeoForQuery(token, "coffee near me", t, persistLocation, "on");
-      expect(result).toMatchObject({ ok: true, clientGeo: { label: "Oakland, CA" } });
+      const result = await resolveClientGeoForQuery(token, "coffee near me", persistLocation, "on");
+      expect(result).toMatchObject({ clientGeo: { label: "Oakland, CA" } });
       expect(persistLocation).toHaveBeenCalledWith({ location: "Oakland, CA" });
       expect(recordSync).toHaveBeenCalledWith("location", "acct-1");
     });
@@ -319,7 +279,7 @@ describe("resolveClientGeoForQuery", () => {
       async (locationSwitch) => {
         (recentSyncAt as jest.Mock).mockResolvedValue(Date.now() - 60_000);
         (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
-        await resolveClientGeoForQuery(token, "coffee near me", t, persistLocation, locationSwitch);
+        await resolveClientGeoForQuery(token, "coffee near me", persistLocation, locationSwitch);
         expect(requestDeviceGeo).toHaveBeenCalledWith({ quick: true });
       },
     );
@@ -327,7 +287,7 @@ describe("resolveClientGeoForQuery", () => {
     it("notes nothing when the fix saved no place", async () => {
       (hasLocationPermission as jest.Mock).mockResolvedValue(true);
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
-      await resolveClientGeoForQuery(token, "coffee near me", t, persistLocation, "unknown");
+      await resolveClientGeoForQuery(token, "coffee near me", persistLocation, "unknown");
       expect(persistLocation).not.toHaveBeenCalled();
       expect(recordSync).not.toHaveBeenCalled();
     });
@@ -338,9 +298,9 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
       const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
       const failing = jest.fn(() => Promise.reject(new Error("offline")));
-      const result = await resolveClientGeoForQuery(token, "coffee near me", t, failing, "on");
+      const result = await resolveClientGeoForQuery(token, "coffee near me", failing, "on");
       await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(result).toMatchObject({ ok: true, clientGeo: { label: "Oakland, CA" } });
+      expect(result).toMatchObject({ clientGeo: { label: "Oakland, CA" } });
       expect(recordSync).not.toHaveBeenCalled();
       warn.mockRestore();
     });
@@ -349,7 +309,7 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
       let saved!: () => void;
       const save = jest.fn(() => new Promise<void>((resolve) => { saved = resolve; }));
-      await resolveClientGeoForQuery(token, "coffee near me", t, save, "on");
+      await resolveClientGeoForQuery(token, "coffee near me", save, "on");
       expect(recordSync).not.toHaveBeenCalled();
       saved();
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -360,7 +320,7 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue(oakland);
       let saved!: () => void;
       const save = jest.fn(() => new Promise<void>((resolve) => { saved = resolve; }));
-      await resolveClientGeoForQuery(token, "coffee near me", t, save, "on");
+      await resolveClientGeoForQuery(token, "coffee near me", save, "on");
       mockSessionGeneration += 1;
       saved();
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -373,9 +333,9 @@ describe("resolveClientGeoForQuery", () => {
       (recentSyncAt as jest.Mock).mockResolvedValue(Date.now() - 60_000);
       (hasLocationPermission as jest.Mock).mockResolvedValue(false);
       (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
-      const result = await resolveClientGeoForQuery(token, "What's the weather tomorrow?", t, persistLocation, "on");
+      const result = await resolveClientGeoForQuery(token, "What's the weather tomorrow?", persistLocation, "on");
       expect(requestDeviceGeo).toHaveBeenCalled();
-      expect(result).toEqual({ ok: true, clientGeo: null });
+      expect(result).toEqual({ clientGeo: null, locationOff: { canAsk: false } });
     });
 
     it.each([
@@ -396,7 +356,7 @@ describe("resolveClientGeoForQuery", () => {
             }),
         );
         let settled = false;
-        const turn = resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, locationSwitch).then(
+        const turn = resolveClientGeoForQuery(token, "restaurants near me", persistLocation, locationSwitch).then(
           (result) => {
             settled = true;
             return result;
@@ -406,13 +366,13 @@ describe("resolveClientGeoForQuery", () => {
         // The turn waits for the place to be cleared.
         expect(settled).toBe(false);
         saved();
-        expect(await turn).toEqual({ ok: true, clientGeo: null });
+        expect(await turn).toEqual({ clientGeo: null, locationOff: { canAsk: status === "denied" } });
       },
     );
 
     it("with Location never chosen, a no clears nothing", async () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "denied" });
-      await resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, "never_chosen");
+      await resolveClientGeoForQuery(token, "restaurants near me", persistLocation, "never_chosen");
       expect(persistLocation).not.toHaveBeenCalled();
     });
 
@@ -422,7 +382,7 @@ describe("resolveClientGeoForQuery", () => {
         status: "granted",
         geo: { label: null, latitude: 37.8, longitude: -122.27, lateLabel: new Promise((resolve) => { named = resolve; }) },
       });
-      await resolveClientGeoForQuery(token, "coffee near me", t, persistLocation, "on");
+      await resolveClientGeoForQuery(token, "coffee near me", persistLocation, "on");
       expect(recordSync).not.toHaveBeenCalled();
       named("Oakland, CA");
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -444,9 +404,8 @@ describe("resolveClientGeoForQuery", () => {
 
     it("sends the coordinates with the turn but never saves them as the profile's place", async () => {
       slowName();
-      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
+      const result = await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
       expect(result).toEqual({
-        ok: true,
         clientGeo: { label: "37.8000, -122.2700", latitude: 37.8, longitude: -122.27 },
       });
       expect(persistLocation).toHaveBeenCalledTimes(1);
@@ -455,7 +414,7 @@ describe("resolveClientGeoForQuery", () => {
 
     it("saves the name when the lookup finishes", async () => {
       const name = slowName();
-      await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
+      await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
       name("Oakland, CA, United States");
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(persistLocation).toHaveBeenLastCalledWith({ location: "Oakland, CA, United States" });
@@ -466,7 +425,7 @@ describe("resolveClientGeoForQuery", () => {
       ["another account", () => { mockSessionGeneration += 1; return "Oakland, CA"; }],
     ])("saves nothing more for %s", async (_case, outcome) => {
       const name = slowName();
-      await resolveClientGeoForQuery("tok", "Best coffee shops near me", t, persistLocation, "never_chosen");
+      await resolveClientGeoForQuery("tok", "Best coffee shops near me", persistLocation, "never_chosen");
       name(outcome());
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(persistLocation).toHaveBeenCalledTimes(1);

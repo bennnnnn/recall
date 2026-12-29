@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useTodosList } from "@/features/todos/hooks/useTodosList";
@@ -43,6 +43,9 @@ export function TodosProvider({ children }: { children: ReactNode }) {
     todos, loading, error, loaded, retainedOpenIds, olderCompleted, showOlderCompleted, setTodos, getTodos, refresh,
     isCurrentSession, readTodosAt,
   } = list;
+  // Notifications allowed after a no: the same list, scheduled now that it can be.
+  const [timesAllowed, setTimesAllowed] = useState(0);
+  useEffect(() => onAppEvent("alertsAllowed", () => setTimesAllowed((times) => times + 1)), []);
   useEffect(() => {
     // Turned off, what an earlier run scheduled goes at once, whether or not the list loads.
     if ((!loaded && remindersEnabled) || !isCurrentSession()) return;
@@ -50,7 +53,7 @@ export function TodosProvider({ children }: { children: ReactNode }) {
     // reads the lead time or quiet hours.
     void syncTodoReminders(todos, { remotePush, remindersEnabled, session })
       .catch(() => { if (isCurrentSession()) console.warn("[todos] device reminder sync failed"); });
-  }, [todos, loaded, isCurrentSession, remotePush, remindersEnabled, session, alertFormat]);
+  }, [todos, loaded, isCurrentSession, remotePush, remindersEnabled, session, alertFormat, timesAllowed]);
   // The lead time, quiet hours or time zone saved: every reminder's instant moved on the server.
   useEffect(() => onAppEvent("userUpdated", ({ fields }) => {
     if (fields.some((field) => REMINDER_TIME_FIELDS.has(field))) void refresh({ silent: true, force: true, afterPending: true });

@@ -12,10 +12,10 @@ type DeviceGeoRequestResult =
   | { status: "granted"; geo: DeviceGeo }
   /** A quick read found no recent fix and no new one in time: go without one. */
   | { status: "no_fix" }
-  /** No permission and none asked for now: a no on the system sheet just shown (even one
-   * after which iOS asks no more), or a read that may not ask (`ask: false`). */
+  /** No permission: a no on the system sheet that the phone would show again (Android's first),
+   * or a read that may not ask (`ask: false`). */
   | { status: "denied" }
-  /** Refused before this ask, and the OS shows no sheet again: only Settings can turn it on. */
+  /** Refused, and the OS shows no sheet again (iOS after one no): only Settings can turn it on. */
   | { status: "blocked" }
   /** Running in Expo Go (no native location entitlement). */
   | { status: "expo_go" }
@@ -58,9 +58,7 @@ async function runWithLocationPermission<T>(
       if (req.status === "granted") {
         return { status: "granted", value: await read(Location) };
       }
-      // A no on the phone's prompt just now is the user's answer, never a Settings dialog,
-      // though iOS will not ask again after it (`canAskAgain` false).
-      return { status: "denied" };
+      return { status: req.canAskAgain ? "denied" : "blocked" };
     }
 
     return { status: "blocked" };

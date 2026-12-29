@@ -1,15 +1,12 @@
 import { getSessionGeneration } from "@/lib/auth/session";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
-import { isAmbiguousLocalPlacesQuery, isGeoQuery } from "@/lib/places/localPlacesQuery";
+import { asksForTheirLocation, isAmbiguousLocalPlacesQuery, isGeoQuery } from "@/lib/places/localPlacesQuery";
 import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
-import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
-import type { Translate } from "@/lib/i18n/translate";
 
-type ClientGeoResolveResult =
-  | { ok: true; clientGeo: ClientGeo | null }
-  | { ok: false };
+/** `locationOff`: the phone said no; `canAsk`, whether it would show its prompt again. */
+type ClientGeoResolveResult = { clientGeo: ClientGeo | null; locationOff?: { canAsk: boolean } };
 
 type LocationPatch = { location?: string | null; location_enabled?: true };
 
@@ -119,6 +116,9 @@ async function forgetSavedPlace(locationSwitch: LocationSwitch, persist: Persist
  * Resolve device geo for nearby / where-am-I asks.
  * Show the system permission sheet immediately — do not ask the model for a city,
  * and do not insert an in-app "Turn on" alert in front of the OS prompt.
+ * A message is never held back for its place: with none it goes without one, and the server
+ * asks where. One that only opens like a places ask ("where to go", "where can I find") uses
+ * the location already allowed and never brings the sheet up (owner, 2026-12-29).
  * Location switched off is the user's choice, never undone here: nothing is read or
  * sent, and the server's reply asks for the place. Before the server has said
  * (`unknown`), a fix the phone already allows goes with the turn and nothing is
@@ -133,22 +133,26 @@ async function forgetSavedPlace(locationSwitch: LocationSwitch, persist: Persist
 export async function resolveClientGeoForQuery(
   token: string,
   queryText: string,
-  t: Translate,
   persistLocation: PersistLocation,
   locationSwitch: LocationSwitch,
 ): Promise<ClientGeoResolveResult> {
   if (!queryNeedsClientGeo(queryText) || locationSwitch === "off") {
-    return { ok: true, clientGeo: null };
+    return { clientGeo: null };
   }
   const account = tokenSubject(token);
-  if (await savedPlaceIsFresh(locationSwitch, account)) return { ok: true, clientGeo: null };
+  if (await savedPlaceIsFresh(locationSwitch, account)) return { clientGeo: null };
 
+  if (!asksForTheirLocation(queryText) && !(await hasLocationPermission())) {
+    await forgetSavedPlace(locationSwitch, persistLocation);
+    return { clientGeo: null };
+  }
   const allowedBefore = locationSwitch !== "unknown" || (await hasLocationPermission());
   const session = getSessionGeneration();
   const result = await requestDeviceGeo({ quick: true });
 
-  if (result.status === "no_fix") {
-    return { ok: true, clientGeo: null };
+  // No fix in time, none at all, or a build that reads no location (Expo Go).
+  if (result.status === "no_fix" || result.status === "error" || result.status === "expo_go") {
+    return { clientGeo: null };
   }
 
   if (result.status === "granted") {
@@ -160,7 +164,7 @@ export async function resolveClientGeoForQuery(
       longitude: geo.longitude,
     };
     const patch = locationPatch(locationSwitch, !allowedBefore, place);
-    if (!patch && locationSwitch !== "on") return { ok: true, clientGeo };
+    if (!patch && locationSwitch !== "on") return { clientGeo };
     try {
       if (patch) await saveFixPlace(patch, persistLocation, account);
     } catch {
@@ -172,32 +176,11 @@ export async function resolveClientGeoForQuery(
         if (name && session === getSessionGeneration()) return saveFixPlace({ location: name }, persistLocation, account);
       })
       .catch(() => undefined);
-    return { ok: true, clientGeo };
+    return { clientGeo };
   }
 
-  // Refused before: the phone asks no more, so Settings is offered, and the turn goes
-  // without a place as after a fresh no (the server asks where), never handed back unsent.
-  if (result.status === "blocked") {
-    void offerSettings("location");
-    await forgetSavedPlace(locationSwitch, persistLocation);
-    return { ok: true, clientGeo: null };
-  }
-
-  if (result.status === "expo_go") {
-    void alertDialog({
-      title: t("chat.location_required_title"),
-      message: t("settings.location_expo_go"),
-    });
-    return { ok: false };
-  }
-
-  if (result.status === "error") {
-    void alertDialog({ title: t("settings.location_not_found") });
-    return { ok: false };
-  }
-
-  // "Don't Allow" on the sheet just shown is an answer: the turn goes without a place (the
-  // server asks where), never bounced to Settings and never handed back unsent.
+  // The phone said no: the turn goes without a place (the server asks where), never handed back
+  // unsent, and the caller says Location is off.
   await forgetSavedPlace(locationSwitch, persistLocation);
-  return { ok: true, clientGeo: null };
+  return { clientGeo: null, locationOff: { canAsk: result.status === "denied" } };
 }

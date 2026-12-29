@@ -22,7 +22,7 @@ export function useTodoBatchActions(
 
   /** Ticks each off; a failure reports its error and puts that one back. */
   const handleMarkDone = useCallback(async (ids: string[]): Promise<void> => {
-    if (!token) return;
+    if (!token || !canAct()) return;
     let done = 0;
     for (const id of ids) {
       const current = latestTodo(id);
@@ -31,13 +31,13 @@ export function useTodoBatchActions(
         ...snapshot,
         checked: true,
         updated_at: new Date().toISOString(),
-      }), () => api.updateTodo(token, id, { checked: true }), "todos.error_update", "toggle");
+      }), () => api.updateTodo(token, id, { checked: true }), "todos.error_update", "toggle", isSameOwner);
       if (ok) done += 1;
     }
     // One toast for the batch; a failure already said so.
     if (done === 1 && ids.length === 1) tell(t("todos.toast_done"), "check");
     else if (done > 0) tell(t("todos.toast_done_many", { count: done }), "check");
-  }, [token, latestTodo, mutateRow, tell, t]);
+  }, [token, canAct, isSameOwner, latestTodo, mutateRow, tell, t]);
 
   // "Clear all done to-dos": asked first; the done ones leave the list at once and come back if
   // the server refuses. The server deletes older done ones the phone never read as well.
@@ -79,21 +79,21 @@ export function useTodoBatchActions(
   }, [token, canAct, t, getTodos, todosRef, owner, applyTodos, tell, reportError, isSameOwner, refresh]);
 
   const handleDeleteMany = useCallback(async (ids: string[]) => {
-    if (!token) return;
+    if (!token || !canAct()) return;
     let deletedAll = ids.length > 0;
     let deletedCount = 0;
     for (const id of ids) {
       const deleted = await mutateRow(id, () => null, async () => {
         await api.deleteTodo(token, id);
         return null;
-      }, "todos.error_delete");
+      }, "todos.error_delete", "row", isSameOwner);
       deletedAll &&= deleted;
       if (deleted) deletedCount += 1;
     }
     // One haptic and one toast for the batch; a failure already says so.
     if (deletedAll) notifyDestructive();
     if (deletedCount > 0) tell(t("todos.toast_deleted_many", { count: deletedCount }), "trash");
-  }, [token, mutateRow, tell, t]);
+  }, [token, canAct, isSameOwner, mutateRow, tell, t]);
 
   return { handleMarkDone, handleClearDone, handleDeleteMany };
 }

@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import {
   NativePickerBusyError,
   NativePickerTimeoutError,
-  PhotoLibraryPermissionError,
   uploadChatAttachment,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
@@ -27,13 +26,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   uploadChatAttachment: jest.fn(),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    needsSettings: boolean;
-    constructor(needsSettings: boolean) {
-      super("permission");
-      this.needsSettings = needsSettings;
-    }
-  },
 }));
 jest.mock("@/features/account/model/profilePhoto", () => ({ pickProfilePhoto: jest.fn(), discardProfilePhoto: jest.fn() }));
 
@@ -216,27 +208,6 @@ it.each([
   await setup();
   await act(async () => { await editor.choosePhoto(); });
   expect(editor).toMatchObject({ picking: false, error: key, visible: true });
-});
-
-it("asks before opening Settings for photo library access, and opens them on Open Settings", async () => {
-  jest.mocked(pickProfilePhoto).mockRejectedValue(new PhotoLibraryPermissionError(true));
-  await setup();
-  await act(async () => { await editor.choosePhoto(); });
-  expect(Alert.alert).toHaveBeenCalledWith("permissions.photos_title", "permissions.photos_body", expect.any(Array));
-  expect(Linking.openSettings).not.toHaveBeenCalled();
-  const action = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.[1]?.onPress;
-  await act(async () => { action?.(); });
-  expect(Linking.openSettings).toHaveBeenCalledTimes(1);
-  expect(editor).toMatchObject({ picking: false, error: null });
-});
-
-it("says nothing after a no on the phone's photo prompt just now", async () => {
-  jest.mocked(pickProfilePhoto).mockRejectedValue(new PhotoLibraryPermissionError(false));
-  await setup();
-  await act(async () => { await editor.choosePhoto(); });
-  expect(Alert.alert).not.toHaveBeenCalled();
-  expect(Linking.openSettings).not.toHaveBeenCalled();
-  expect(editor).toMatchObject({ picking: false, error: null });
 });
 
 it("locks cancellation while picking and discards a late selection after an account switch", async () => {

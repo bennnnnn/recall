@@ -15,6 +15,9 @@ export function AndroidBackScreen({ isOnTop, children }: { isOnTop: () => boolea
   return <ScreenOnTop.Provider value={isOnTop}>{children}</ScreenOnTop.Provider>;
 }
 
+/** Asks whether the caller's screen is the one on top, now. */
+export const useIsOnTop = (): (() => boolean) => useContext(ScreenOnTop);
+
 /**
  * Android Back closes what the user opened in the screen before it leaves the screen: a
  * sheet drawn in it, the drawer, the math pad, the full-height editor. A Modal gets Back

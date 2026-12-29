@@ -82,9 +82,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   discardDraftAttachment: (...args: unknown[]) => mockDiscardDraftAttachment(...args),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    needsSettings = false;
-  },
 }));
 const mockDiscardDraftAttachment = jest.fn();
 const mockImageIntent = jest.fn();
@@ -117,7 +114,7 @@ const mockTap = tap as jest.Mock;
 const mockNotifyWarning = notifyWarning as jest.Mock;
 jest.mock("@/features/chat/model/resolveClientGeoForQuery", () => ({
   queryNeedsClientGeo: jest.fn(() => false),
-  resolveClientGeoForQuery: jest.fn(async () => ({ ok: true, clientGeo: null })),
+  resolveClientGeoForQuery: jest.fn(async () => ({ clientGeo: null })),
 }));
 jest.mock("@/lib/scheduleIdle", () => ({
   scheduleIdlePromise: () => Promise.resolve(),
@@ -228,7 +225,7 @@ describe("useChatSend", () => {
     inputRef.current = "hello";
     mockThreadKey = "new";
     needsGeo.mockReturnValue(false);
-    resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
+    resolveGeo.mockResolvedValue({ clientGeo: null });
     mockImageIntent.mockResolvedValue(verdict());
   });
 
@@ -812,7 +809,7 @@ describe("useChatSend", () => {
   it("paints the user bubble before geo resolves, and sends once it has", async () => {
     inputRef.current = "coffee near me";
     needsGeo.mockReturnValue(true);
-    let finishGeo: (value: { ok: true; clientGeo: null }) => void = () => undefined;
+    let finishGeo: (value: { clientGeo: null }) => void = () => undefined;
     resolveGeo.mockReturnValue(
       new Promise((resolve) => {
         finishGeo = resolve;
@@ -839,7 +836,7 @@ describe("useChatSend", () => {
     expect(current.sendPhase).toBe("locating");
 
     await act(async () => {
-      finishGeo({ ok: true, clientGeo: null });
+      finishGeo({ clientGeo: null });
       await sendPromise;
     });
 
@@ -1012,35 +1009,6 @@ describe("useChatSend", () => {
     expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("chat-1", "and then?");
   });
 
-  it("gives the draft back when geo is cancelled", async () => {
-    inputRef.current = "coffee near me";
-    needsGeo.mockReturnValue(true);
-    resolveGeo.mockResolvedValue({ ok: false });
-    const setMessages = jest.fn((updater) =>
-      typeof updater === "function" ? updater([]) : updater,
-    );
-    const sendMessage = sent();
-    await act(async () => {
-      render(<Probe chatId="chat-1" sendMessage={sendMessage} setMessages={setMessages} />);
-    });
-
-    await act(async () => {
-      await current.handleSend();
-    });
-
-    expect(sendMessage).not.toHaveBeenCalled();
-    // The painted bubble and its dots go; the text is back in the composer.
-    const rows = setMessages.mock.calls.reduce(
-      (prev: Message[], [update]) => (typeof update === "function" ? update(prev) : update),
-      [],
-    );
-    expect(rows).toEqual([]);
-    expect(cancelDots).toHaveBeenCalledTimes(1);
-    expect(mockSetInput).toHaveBeenNthCalledWith(1, "");
-    expect(mockSetInput).toHaveBeenLastCalledWith("coffee near me");
-    expect(current.sendPhase).toBe("idle");
-  });
-
   it("clears the composer attachment before upload finishes", async () => {
     let finishUpload: (id: string) => void = () => undefined;
     uploadAttachment.mockReturnValue(
@@ -1172,7 +1140,7 @@ describe("useChatSend", () => {
 
   it("stashes a failed send on the originating thread after a switch", async () => {
     mockThreadKey = "chat-1";
-    let finishGeo: (value: { ok: false }) => void = () => undefined;
+    let finishGeo: (value: { clientGeo: null }) => void = () => undefined;
     resolveGeo.mockReturnValue(
       new Promise((resolve) => {
         finishGeo = resolve;
@@ -1194,7 +1162,7 @@ describe("useChatSend", () => {
     });
 
     await act(async () => {
-      finishGeo({ ok: false });
+      finishGeo({ clientGeo: null });
       await sendPromise;
     });
 
@@ -1205,14 +1173,14 @@ describe("useChatSend", () => {
   });
 
   it("does not replace a newer draft when the failed send restores", async () => {
-    let finishGeo: (value: { ok: false }) => void = () => undefined;
+    let finishGeo: (value: { clientGeo: null }) => void = () => undefined;
     resolveGeo.mockReturnValue(
       new Promise((resolve) => {
         finishGeo = resolve;
       }),
     );
     await act(async () => {
-      render(<Probe chatId="chat-1" sendMessage={sent()} />);
+      render(<Probe chatId="chat-1" sendMessage={jest.fn(async () => false)} />);
     });
 
     let sendPromise: Promise<boolean> = Promise.resolve(true);
@@ -1223,7 +1191,7 @@ describe("useChatSend", () => {
     inputRef.current = "follow-up";
 
     await act(async () => {
-      finishGeo({ ok: false });
+      finishGeo({ clientGeo: null });
       await sendPromise;
     });
 
@@ -1260,7 +1228,7 @@ describe("useChatSend", () => {
 
   it("does not dispatch a prepared send after switching chats", async () => {
     mockThreadKey = "chat-1";
-    let finishGeo!: (value: { ok: true; clientGeo: null }) => void;
+    let finishGeo!: (value: { clientGeo: null }) => void;
     resolveGeo.mockReturnValue(new Promise((resolve) => { finishGeo = resolve; }));
     const sendMessage = sent();
     const view = await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} />);
@@ -1272,7 +1240,7 @@ describe("useChatSend", () => {
     mockThreadKey = "chat-2";
     await view.rerender(<Probe chatId="chat-2" routeChatId="chat-2" sendMessage={sendMessage} />);
     await act(async () => {
-      finishGeo({ ok: true, clientGeo: null });
+      finishGeo({ clientGeo: null });
       await sending;
     });
     expect(sendMessage).not.toHaveBeenCalled();
@@ -1490,24 +1458,6 @@ it("does not move a late picker result into another chat", async () => {
   expect(mockDiscardDraftAttachment).toHaveBeenCalledWith(null, expect.objectContaining({ localUri: "file://report.pdf" }));
 });
 
-it("does not upload when geo fails, and gives the file back", async () => {
-  // Top-level its sit outside the describe's clearAllMocks beforeEach — clear
-  // the upload mock so the previous test's call doesn't leak in.
-  uploadAttachment.mockClear();
-  resolveGeo.mockResolvedValueOnce({ ok: false });
-  await render(<Probe chatId="chat-1" routeChatId="chat-1" />);
-  await act(async () => {
-    current.setPendingAttachment({ localUri: "file://report.pdf", contentType: "application/pdf", fileName: "report.pdf", kind: "file" });
-  });
-  inputRef.current = "hello";
-  await act(async () => { await current.handleSend(); });
-  // Geo comes before the upload, so nothing uploads and the file is back in
-  // the composer for a retry.
-  expect(uploadAttachment).not.toHaveBeenCalled();
-  expect(current.pendingAttachment?.localUri).toBe("file://report.pdf");
-  expect(current.pendingAttachment?.existingAttachmentId).toBeUndefined();
-});
-
 it("does not attach a previous account's picker result", async () => {
   let finish!: (value: unknown) => void;
   (pickDocument as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
@@ -1568,7 +1518,7 @@ it("does not restore the previous account's failed attachment or text", async ()
 it("continues an attachment send through an access-token refresh in the same session", async () => {
   let finish!: (id: string) => void;
   uploadAttachment.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-  resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
+  resolveGeo.mockResolvedValue({ clientGeo: null });
   const sendMessage = sent();
   const view = await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} />);
   await act(async () => {
@@ -1643,7 +1593,7 @@ describe("useChatSend math scans", () => {
     jest.clearAllMocks();
     inputRef.current = "";
     needsGeo.mockReturnValue(false);
-    resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
+    resolveGeo.mockResolvedValue({ clientGeo: null });
   });
 
   async function settle() {
@@ -1724,7 +1674,7 @@ describe("useChatSend send steps", () => {
     inputRef.current = "hello";
     mockThreadKey = "chat-1";
     needsGeo.mockReturnValue(false);
-    resolveGeo.mockResolvedValue({ ok: true, clientGeo: null });
+    resolveGeo.mockResolvedValue({ clientGeo: null });
     mockImageIntent.mockResolvedValue(verdict());
   });
 
@@ -2099,10 +2049,10 @@ describe("useChatSend send steps", () => {
     const clientGeo = { latitude: 1, longitude: 2 };
     inputRef.current = "  coffee near me ";
     needsGeo.mockReturnValue(true);
-    resolveGeo.mockResolvedValue({ ok: true, clientGeo });
+    resolveGeo.mockResolvedValue({ clientGeo });
     await render(<Probe chatId="chat-1" setMessages={setMessages} sendMessage={sendMessage} />);
     await send();
-    expect(resolveGeo).toHaveBeenCalledWith("token", "coffee near me", expect.any(Function), expect.any(Function), "unknown");
+    expect(resolveGeo).toHaveBeenCalledWith("token", "coffee near me", expect.any(Function), "unknown");
     const [bubble] = setMessages.mock.calls[0][0]([]);
     expect(bubble).toMatchObject({ id: expect.stringMatching(/^local-/), role: "user", content: "coffee near me" });
     expect(sendMessage).toHaveBeenCalledWith("coffee near me", {
@@ -2246,13 +2196,13 @@ describe("useChatSend send steps", () => {
       inputRef.current = "coffee near me";
       needsGeo.mockReturnValue(true);
       const updateUser = jest.fn(async () => undefined);
-      resolveGeo.mockResolvedValue({ ok: true, clientGeo: { label: "Oakland, CA", latitude: 1, longitude: 2 } });
+      resolveGeo.mockResolvedValue({ clientGeo: { label: "Oakland, CA", latitude: 1, longitude: 2 } });
       const sendMessage = sent();
       await render(
         <Probe chatId="chat-1" sendMessage={sendMessage} updateUser={updateUser} locationSwitch={locationSwitch} />,
       );
       await send();
-      expect(resolveGeo).toHaveBeenCalledWith(expect.any(String), "coffee near me", expect.any(Function), updateUser, locationSwitch);
+      expect(resolveGeo).toHaveBeenCalledWith(expect.any(String), "coffee near me", updateUser, locationSwitch);
       expect(sendMessage).toHaveBeenCalledWith(
         "coffee near me",
         expect.objectContaining({ clientGeo: { label: "Oakland, CA", latitude: 1, longitude: 2 } }),
@@ -2333,15 +2283,15 @@ describe("useChatSend send steps", () => {
   });
 
   it("says why a given-back draft stays out of a composer that has newer text", async () => {
-    let finishGeo!: (value: { ok: false }) => void;
+    let finishGeo!: (value: { clientGeo: null }) => void;
     needsGeo.mockReturnValue(true);
     resolveGeo.mockReturnValue(new Promise((resolve) => { finishGeo = resolve; }));
     inputRef.current = "coffee near me";
-    await render(<Probe chatId="chat-1" />);
+    await render(<Probe chatId="chat-1" sendMessage={jest.fn(async () => false)} />);
     let sending!: Promise<boolean>;
     await act(async () => { sending = current.handleSend(); });
     inputRef.current = "follow-up";
-    await act(async () => { finishGeo({ ok: false }); await sending; });
+    await act(async () => { finishGeo({ clientGeo: null }); await sending; });
     expect(mockSetInput).not.toHaveBeenCalledWith("coffee near me");
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.restore_draft_blocked");
     expect(current.sendPhase).toBe("idle");
@@ -2349,7 +2299,7 @@ describe("useChatSend send steps", () => {
 
   it("drops Locating… once the fix is in, while the turn still waits on the last reply", async () => {
     needsGeo.mockReturnValue(true);
-    let finishGeo!: (value: { ok: true; clientGeo: null }) => void;
+    let finishGeo!: (value: { clientGeo: null }) => void;
     resolveGeo.mockReturnValue(new Promise((resolve) => { finishGeo = resolve; }));
     beginDots.mockReturnValueOnce(null);
     let replySaved!: () => void;
@@ -2360,7 +2310,7 @@ describe("useChatSend send steps", () => {
     let sending!: Promise<boolean>;
     await act(async () => { sending = current.handleSend(); });
     expect(current.sendPhase).toBe("locating");
-    await act(async () => { finishGeo({ ok: true, clientGeo: null }); });
+    await act(async () => { finishGeo({ clientGeo: null }); });
     expect(current.sendPhase).toBe("preparing");
     expect(sendMessage).not.toHaveBeenCalled();
     await act(async () => { replySaved(); await sending; });
@@ -2369,7 +2319,7 @@ describe("useChatSend send steps", () => {
   });
 
   it("moves from locating to uploading for a geo question with a photo", async () => {
-    let finishGeo!: (value: { ok: true; clientGeo: null }) => void;
+    let finishGeo!: (value: { clientGeo: null }) => void;
     let finishUpload!: (id: string) => void;
     needsGeo.mockReturnValue(true);
     resolveGeo.mockReturnValue(new Promise((resolve) => { finishGeo = resolve; }));
@@ -2382,7 +2332,7 @@ describe("useChatSend send steps", () => {
     expect(current.sendPhase).toBe("locating");
     // The photo left the composer with the bubble.
     expect(current.pendingAttachment).toBeNull();
-    await act(async () => { finishGeo({ ok: true, clientGeo: null }); });
+    await act(async () => { finishGeo({ clientGeo: null }); });
     expect(current.sendPhase).toBe("uploading");
     await act(async () => { finishUpload("att-1"); await sending; });
     expect(current.sendPhase).toBe("idle");

@@ -10,6 +10,7 @@ import { useVoiceInput } from "@/features/speech/hooks/useVoiceInput";
 import { reportFailure } from "@/lib/sentry";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
 
+const mockAskAgain = jest.fn();
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 // The recorded path: a build without WebRTC (live takes: useComposerLiveDictation.test.tsx).
 jest.mock("@/features/speech/model/liveDictation", () => ({
@@ -19,7 +20,7 @@ jest.mock("@/features/speech/model/liveDictation", () => ({
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
-jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => false) }));
+jest.mock("@/lib/permissionOff", () => ({ showPermissionOff: jest.fn() }));
 jest.mock("@/lib/speech/voiceAudio", () => ({
   VOICE_MAX_RECORDING_MS: 45_000,
   isVoiceInputAvailable: () => true,
@@ -45,7 +46,7 @@ function fakeRecorder() {
 
 let voice: ReturnType<typeof useVoiceInput>;
 function Probe() {
-  const value = useVoiceInput({ token: "tok", onTranscript: jest.fn(), t: (key) => key });
+  const value = useVoiceInput({ token: "tok", onTranscript: jest.fn(), onAskAgain: mockAskAgain, t: (key) => key });
   React.useLayoutEffect(() => { voice = value; });
   return null;
 }
@@ -166,7 +167,7 @@ describe("useVoiceInput permission and transcription errors (F8.2)", () => {
   const { reportRecoverableError } = jest.requireMock("@/lib/reportRecoverableError") as {
     reportRecoverableError: jest.Mock;
   };
-  const { offerSettings } = jest.requireMock("@/ui/overlay/dialogs") as { offerSettings: jest.Mock };
+  const { showPermissionOff } = jest.requireMock("@/lib/permissionOff") as { showPermissionOff: jest.Mock };
   const { requestVoicePermission } = jest.requireMock("@/lib/speech/voiceAudio") as {
     requestVoicePermission: jest.Mock;
   };
@@ -211,26 +212,25 @@ describe("useVoiceInput permission and transcription errors (F8.2)", () => {
     expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///rec.m4a");
   });
 
-  // A "Don't Allow" on the phone's own prompt is an answer (owner, 2026-12-19).
-  it("says nothing and opens no recorder after a no on the prompt just shown", async () => {
-    requestVoicePermission.mockResolvedValueOnce({ granted: false, askedNow: true });
+  it("says the microphone is off, and Allow taps the mic again where the phone still may ask", async () => {
+    requestVoicePermission.mockResolvedValueOnce({ granted: false, canAskAgain: true });
     await render(<Probe />);
     let started!: boolean;
     await act(async () => { started = await voice.startRecording(); });
 
     expect(started).toBe(false);
-    expect(offerSettings).not.toHaveBeenCalled();
+    expect(showPermissionOff).toHaveBeenCalledWith(null, "microphone", mockAskAgain);
     expect(startMock).not.toHaveBeenCalled();
   });
 
   it("offers Settings and opens no recorder when access was refused before", async () => {
-    requestVoicePermission.mockResolvedValueOnce({ granted: false, askedNow: false });
+    requestVoicePermission.mockResolvedValueOnce({ granted: false, canAskAgain: false });
     await render(<Probe />);
     let started!: boolean;
     await act(async () => { started = await voice.startRecording(); });
 
     expect(started).toBe(false);
-    expect(offerSettings).toHaveBeenCalledWith("microphone");
+    expect(showPermissionOff).toHaveBeenLastCalledWith(null, "microphone", null);
     expect(startMock).not.toHaveBeenCalled();
     expect(voice.voiceRecording).toBe(false);
   });
@@ -273,6 +273,7 @@ describe("useVoiceInput plan refusal", () => {
         token: "tok",
         onTranscript: jest.fn(),
         onPlanRequired,
+        onAskAgain: jest.fn(),
         t: (key) => key,
       });
       React.useLayoutEffect(() => { planVoice = value; });
