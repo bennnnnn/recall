@@ -126,6 +126,16 @@ describe("a scene", () => {
     expect(ran).toEqual(["one", "two"]);
   });
 
+  it("never shows half an emoji", async () => {
+    const reply = "\u{1F9E0}".repeat(40);
+    const { result } = await renderHook(() => useStreamedText(reply, { started: true, playing: true, instant: false, ms: 1000 }));
+    for (let step = 0; step < 10; step += 1) {
+      await pass(60);
+      expect(result.current.shown.isWellFormed()).toBe(true);
+    }
+    expect(result.current.shown.length).toBeGreaterThan(0);
+  });
+
   it("streams a reply to its end, or shows it whole under Reduce Motion", async () => {
     const reply = "a".repeat(200);
     const options = { started: true, playing: true, ms: 600 };

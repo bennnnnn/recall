@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /** Between two pieces: a reply's own pace on the phone, light enough to lay out each one. */
 const TICK_MS = 60;
@@ -9,12 +9,14 @@ export function useStreamedText(
   { started, playing, instant, ms }: { started: boolean; playing: boolean; instant: boolean; ms: number },
 ): { shown: string; done: boolean } {
   const [chars, setChars] = useState(0);
-  const done = started && (instant || chars >= text.length);
+  // Whole characters: an emoji is two units, and half of one shows as a box.
+  const letters = useMemo(() => Array.from(text), [text]);
+  const done = started && (instant || chars >= letters.length);
   useEffect(() => {
     if (!started || !playing || done) return;
-    const piece = Math.max(1, Math.ceil((text.length * TICK_MS) / ms));
+    const piece = Math.max(1, Math.ceil((letters.length * TICK_MS) / ms));
     const timer = setInterval(() => setChars((shown) => shown + piece), TICK_MS);
     return () => clearInterval(timer);
-  }, [done, ms, playing, started, text.length]);
-  return { shown: started ? (done ? text : text.slice(0, chars)) : "", done };
+  }, [done, ms, playing, started, letters.length]);
+  return { shown: started ? (done ? text : letters.slice(0, chars).join("")) : "", done };
 }
