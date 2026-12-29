@@ -24,6 +24,7 @@ from dataclasses import dataclass
 
 from app.modules.math.figure.drawing import Drawing, angle_label, length_label
 from app.modules.math.figure.request import FigureRequest, Measure
+from app.modules.math.figure.stated import agrees
 from app.modules.math.figure.two_points import build_two_points, sides_as_said
 from app.modules.math.schemas.figure import FigureSpec
 
@@ -71,15 +72,11 @@ class _Right:
         return math.degrees(math.atan2(self.height, self.distance))
 
 
-def _close(a: float, b: float) -> bool:
-    return abs(a - b) <= _TOLERANCE * max(1.0, abs(b))
-
-
 def _ground_angle(request: FigureRequest) -> float | None:
     angle = request.first("angle")
     from_vertical = request.first("angle_from_vertical")
     if from_vertical is not None:
-        if angle is not None and not _close(angle, 90 - from_vertical):
+        if angle is not None and not agrees(angle, 90 - from_vertical):
             return None
         angle = 90 - from_vertical
     return angle if angle is None or 0 < angle < 90 else -1.0
@@ -113,10 +110,10 @@ def _solve(
     else:
         return None
     holds = (
-        (length is None or _close(found.length, length))
+        (length is None or agrees(found.length, length))
         and (angle is None or abs(found.angle - angle) < 0.05)
-        and (height is None or _close(found.height, height))
-        and (distance is None or _close(found.distance, distance))
+        and (height is None or agrees(found.height, height))
+        and (distance is None or agrees(found.distance, distance))
     )
     return found if holds else None
 

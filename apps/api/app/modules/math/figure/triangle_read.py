@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app.modules.math.figure.request import FigureRequest, Measure
+from app.modules.math.figure.stated import angle_corner
 
 SIDE_ROLES = frozenset({"side", "base", "leg", "hypotenuse", "equal_side"})
 ANGLE_ROLES = frozenset({"angle", "apex_angle", "base_angle"})
@@ -58,12 +59,6 @@ def _letters(request: FigureRequest) -> tuple[list[str], bool]:
     return ["A", "B", "C"], False
 
 
-def _vertex(name: str) -> str:
-    """ "A" for angle A; the middle letter of "ABC" (the angle at B)."""
-    letters = name.strip()
-    return letters[1] if len(letters) == 3 else letters[:1]
-
-
 def _opposite(name: str, letters: list[str]) -> str | None:
     pair = name.strip()
     if len(pair) != 2 or pair[0] == pair[1] or not set(pair) <= set(letters):
@@ -83,7 +78,7 @@ def _right_letter(request: FigureRequest, letters: list[str]) -> tuple[bool, str
     for m in request.measures:
         name = m.name.strip()
         if m.what in ANGLE_ROLES and abs(m.value - 90) < _TOLERANCE and name:
-            found.add(_vertex(name))
+            found.add(angle_corner(name))
         elif m.what == "hypotenuse" and (opposite := _opposite(name, letters)):
             found.add(opposite)
         elif m.what == "leg" and _opposite(name, letters):
@@ -115,9 +110,9 @@ def _apex_letter(request: FigureRequest, letters: list[str]) -> tuple[bool, str 
         if m.what == "base" and (opposite := _opposite(name, letters)):
             found.add(opposite)
         elif m.what == "apex_angle" and name:
-            found.add(_vertex(name))
+            found.add(angle_corner(name))
         elif m.what == "base_angle" and name:
-            banned.add(_vertex(name))
+            banned.add(angle_corner(name))
     if len(found) == 3:
         found = set()  # three equal sides: any corner is an apex
     return _single(found, banned, letters)
@@ -287,7 +282,7 @@ def _plain_sides(t: Triangle, plain: list[float]) -> bool:
 def _angle(t: Triangle, m: Measure, names: list[str]) -> bool:
     name = m.name.strip()
     if name:
-        vertex = _vertex(name)
+        vertex = angle_corner(name)
         if vertex not in names:
             return False
         index = names.index(vertex)
