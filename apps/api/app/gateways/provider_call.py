@@ -52,12 +52,15 @@ _CHAT_MODEL_UNAVAILABLE_MSG = (
 )
 
 
-# A maths, physics or chemistry reply on a model that allows it (``stem_hosts_by_price``):
-# the cheapest host, never one serving the model at fp4 (or lower), which may slip on the
-# arithmetic a worked answer is about. Half of DeepSeek's cheapest hosts ran fp4 on
-# 2026-12-19 (GET /api/v1/models/…/endpoints).
+# A maths, physics or chemistry reply on a model that allows it (``stem_hosts_by_price``): one
+# cheap, reliable host first, then a second, then any other under the price cap; never one
+# serving the model at fp4 (or lower), which may slip on the arithmetic a worked answer is
+# about. A named host keeps the prompt's cached start: by price alone OpenRouter moved between
+# six hosts, and 1,000 replies cost $0.14 against Pareto's $0.05, as right and as soon to end
+# (2026-12-29: 40 of 40 right at 10 at a time, up 100% of the day; Baidu, cheaper still,
+# refused 8 of 18).
 STEM_HOSTS: dict[str, object] = {
-    "sort": "price",
+    "order": ["pareto-inference/fp8", "ornn/fp8"],
     "quantizations": ["fp8", "fp16", "bf16", "fp32"],
 }
 
@@ -97,7 +100,7 @@ def litellm_kwargs(
         # Background jobs keep the default routing; tool selection is also
         # on the critical path before the user-visible stream. Every call asks
         # for providers that keep no data (``openrouter_privacy``).
-        # A STEM reply on a model that allows it goes by price (``STEM_HOSTS``) instead.
+        # A STEM reply on a model that allows it goes to ``STEM_HOSTS`` instead.
         # A model with a price cap always takes its fastest host under it, and one with
         # ``first_hosts`` tries those first (OpenRouter goes on to the others when they fail).
         cap = route.host_price_cap
@@ -107,7 +110,8 @@ def litellm_kwargs(
         if latency_sensitive and route.first_hosts:
             routing = {"order": list(route.first_hosts)}
         if stem and route.stem_hosts_by_price:
-            routing = dict(STEM_HOSTS)
+            most = {"max_price": routing["max_price"]} if cap else {}
+            routing = {**STEM_HOSTS, **most}
         kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
     # Ordinary questions must not wait on a thinking pass; a hard one gets the
     # cheapest level that thinks, and a disputed answer one level more. Each

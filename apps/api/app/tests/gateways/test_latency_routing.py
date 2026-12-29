@@ -173,8 +173,9 @@ def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
 
 
 _CHEAPEST_FULL_PRECISION = {
-    "sort": "price",
+    "order": ["pareto-inference/fp8", "ornn/fp8"],
     "quantizations": ["fp8", "fp16", "bf16", "fp32"],
+    "max_price": {"prompt": 0.11, "completion": 0.45},
     "data_collection": "deny",
 }
 
@@ -250,7 +251,7 @@ async def test_stem_hosts_refused_ask_the_same_model_on_its_usual_hosts() -> Non
     async def completion(**kwargs):
         provider = kwargs["extra_body"]["provider"]
         sent.append((kwargs["model"], provider))
-        if provider.get("sort") == "price":
+        if "quantizations" in provider:
             raise NoEndpoints("No endpoints found matching your data policy")
         return _one_chunk("ok")
 
@@ -331,7 +332,7 @@ async def test_a_stem_hosts_refusal_leaves_a_one_model_user_their_retry() -> Non
     async def completion(**kwargs):
         provider = kwargs["extra_body"]["provider"]
         sent.append(provider)
-        if provider.get("sort") == "price":
+        if "quantizations" in provider:
             raise _NoEndpoints("No endpoints found")
         if len(sent) == 2:
             raise _ServerDown("upstream error")
@@ -359,7 +360,7 @@ async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_he
     async def completion(**kwargs):
         provider = kwargs["extra_body"]["provider"]
         sent.append(provider)
-        if provider.get("sort") == "price":
+        if "quantizations" in provider:
             raise error
         return _one_chunk("ok")
 
@@ -525,7 +526,7 @@ async def test_a_one_model_stem_attempt_gives_way_to_its_usual_hosts(
         return thinking
 
     async def completion(**kwargs):
-        if kwargs["extra_body"]["provider"].get("sort") == "price":
+        if "quantizations" in kwargs["extra_body"]["provider"]:
             raise TimeoutError  # the stream did not open in its wait
         return _one_chunk("ok")
 
@@ -588,7 +589,7 @@ async def test_a_stem_try_after_thinking_ran_out_uses_no_second_retry() -> None:
 
     async def completion(**kwargs):
         provider = kwargs["extra_body"]["provider"]
-        sent.append((provider, provider.get("sort") == "price"))
+        sent.append((provider, "quantizations" in provider))
         if len(sent) == 1:
             return _thought_out()
         raise _ServerDown("upstream error")
@@ -738,7 +739,7 @@ async def _rests_after(cheap: Exception, usual: Exception | None) -> tuple[list[
         rests.append(alias)
 
     async def completion(**kwargs):
-        if kwargs["extra_body"]["provider"].get("sort") == "price":
+        if "quantizations" in kwargs["extra_body"]["provider"]:
             raise cheap
         if usual is not None:
             raise usual
@@ -815,7 +816,7 @@ async def test_a_reply_the_filter_withheld_with_no_error_rests_no_stem_hosts() -
         rests.append(alias)
 
     async def completion(**kwargs):
-        sent.append(kwargs["extra_body"]["provider"].get("sort") == "price")
+        sent.append("quantizations" in kwargs["extra_body"]["provider"])
         return _withheld()
 
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
