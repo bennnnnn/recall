@@ -80,8 +80,12 @@ policy" means that model has no eligible host.
 
 Which host answers: a reply the user watches asks for the fastest (`"sort": "latency"`),
 except a maths, physics or chemistry reply on a model marked `stem_hosts_by_price` (DeepSeek),
-which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `"sort":
-"price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
+which asks a cheap host at fp8 or better (`provider_call.STEM_HOSTS`: `order` Pareto Inference,
+then Ornn, then any other, each only up to $0.08 / $0.30 per 1M tokens, `quantizations`
+fp8/fp16/bf16/fp32; owner,
+2026-12-19: "stem slow and chat fast", and 2026-12-29: a reliable host that does not cost much).
+Until 2026-12-29 it was `"sort": "price"`, which moved between six hosts and lost the prompt's
+cached start: $0.14 per 1,000 short homework replies on a 6,700-token prompt, Pareto $0.05.
 Any model so marked goes there on a STEM turn, as the first model or a backup; any other
 (Free's maths model, a backup not so marked) runs on its usual hosts, and a
 spoken turn (live talk) is never sent there: the call would wait in silence for its first
