@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import type { EmailSecret } from "@/features/auth/api";
-import { EmailSignInLink, EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
+import { EmailSignInLink, EmailSignInPage } from "@/features/auth/components/EmailSignInPage";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -21,9 +21,9 @@ beforeEach(() => {
   mockStart.mockReset().mockResolvedValue({ next: "code", sent: true });
 });
 
-/** The sheet, its email typed and Continue pressed. */
+/** The page, its email typed and Continue pressed. */
 async function sent(email = "  maya@example.com ") {
-  const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
+  const view = await render(<EmailSignInPage visible onClose={jest.fn()} />);
   await fireEvent.changeText(view.getByLabelText("login.email_label"), email);
   await act(async () => {
     fireEvent.press(view.getByLabelText("login.email_next"));
@@ -37,7 +37,7 @@ it("is always on the login screen: anyone may have an account to get back into",
 });
 
 it("says what the email is for, and repeats the agreement line", async () => {
-  const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
+  const view = await render(<EmailSignInPage visible onClose={jest.fn()} />);
   expect(view.getByText("login.email_help")).toBeOnTheScreen();
   // The test i18n answers each key with itself: the sentence is one plain run here.
   expect(view.getByText("login.agree_line")).toBeOnTheScreen();
@@ -208,7 +208,7 @@ it("shows a failed resend's refusal and starts no new wait", async () => {
 it("keeps a previous address's cooldown out of another address's failed send", async () => {
   const view = await sent();
   expect(view.getByLabelText("login.code_resend")).toBeDisabled();
-  await fireEvent.press(view.getByLabelText("common.cancel"));
+  await fireEvent.press(view.getByLabelText("common.back"));
   await fireEvent.changeText(view.getByLabelText("login.email_label"), "other@example.com");
   mockStart.mockRejectedValueOnce(new SignInRefusedError("login.error_code_unsent"));
   await fireEvent.press(view.getByLabelText("login.email_next"));
@@ -268,18 +268,22 @@ it("sends nothing while the password is empty", async () => {
   expect(mockSignInWithEmail).not.toHaveBeenCalled();
 });
 
-it("starts again from the email after closing", async () => {
+it("goes back from the code to the email typed, and from the email out", async () => {
   const onClose = jest.fn();
-  const view = await render(<EmailSignInSheet visible onClose={onClose} />);
+  const view = await render(<EmailSignInPage visible onClose={onClose} />);
   await fireEvent.changeText(view.getByLabelText("login.email_label"), "maya@example.com");
   await act(async () => {
     fireEvent.press(view.getByLabelText("login.email_next"));
   });
   await act(async () => {
-    fireEvent.press(view.getByLabelText("common.cancel"));
+    fireEvent.press(view.getByLabelText("common.back"));
   });
-  expect(onClose).toHaveBeenCalled();
-  expect(view.getByLabelText("login.email_label")).toBeOnTheScreen();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(view.getByLabelText("login.email_label").props.value).toBe("maya@example.com");
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("common.back"));
+  });
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 // Checking a code disabled the field: Android drops a disabled field's focus and keyboard, and a

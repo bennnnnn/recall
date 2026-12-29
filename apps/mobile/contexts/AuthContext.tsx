@@ -61,7 +61,7 @@ type AuthContextValue = {
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
   /** An existing account by the code emailed to it, or the store-review account by its
-   * password (features/auth/components/EmailSignInSheet.tsx). */
+   * password (features/auth/components/EmailSignInPage.tsx). */
   signInWithEmail: (email: string, secret: EmailSecret) => Promise<void>;
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,

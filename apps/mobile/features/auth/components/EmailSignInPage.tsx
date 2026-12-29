@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { startEmailSignIn } from "@/features/auth/api";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
+import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 import { CODE_LENGTH, type CodeSelection, enteredCode } from "@/features/auth/model/codeEntry";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
+import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { TextField } from "@/ui/controls/TextField";
-import { Sheet } from "@/ui/overlay/Sheet";
-import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
+import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 type Props = {
   visible: boolean;
@@ -50,7 +51,7 @@ export function EmailSignInLink({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         style={s.link}
       />
-      <EmailSignInSheet visible={open} onClose={() => setOpen(false)} />
+      <EmailSignInPage visible={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -93,13 +94,14 @@ function useEmailSignIn(onClose: () => void) {
   const [busy, setBusy] = useState(false);
   const [resendReady, codeSent] = useResendWait(email);
 
-  const close = () => {
+  /** Back from the code or password is the email, as typed; back from the email leaves. */
+  const back = () => {
     if (busy) return;
+    if (step === "email") onClose();
     setStep("email");
     setSecret("");
     setNote(null);
     setError(null);
-    onClose();
   };
 
   const refused = (refusal: unknown) =>
@@ -140,7 +142,7 @@ function useEmailSignIn(onClose: () => void) {
     setBusy(true);
     setError(null);
     try {
-      // Signed in, the login screen is left for the chat and this sheet goes with it.
+      // Signed in, the login screen is left for the chat and this page goes with it.
       await signInWithEmail(email.trim(), step === "code" ? { code: typed } : { password: typed });
     } catch (refusal) {
       if (step === "code" && refusal instanceof SignInRefusedError && CODE_SPENT.has(refusal.key)) setSecret("");
@@ -153,58 +155,61 @@ function useEmailSignIn(onClose: () => void) {
   const submit = () => void (step === "email" ? sendCode(false) : signIn(secret));
 
   return {
-    step, email, setEmail, secret, setSecret, note, error, setError, busy, resendReady, close, sendCode, signIn, submit,
+    step, email, setEmail, secret, setSecret, note, error, setError, busy, resendReady, back, sendCode, signIn, submit,
   };
 }
 
 /**
  * Email, then the code the server emailed to the account at it (`POST /auth/email/start`,
  * `POST /auth/email/code`). It makes no account: an address with none is told so by email, and
- * the sheet asks for the code either way, so it never says whether an address has an account.
+ * the page asks for the code either way, so it never says whether an address has an account.
  * The store-review address alone is asked its password (modules/account/review_login.py): App
  * Review and Play review cannot receive our codes. A refusal shows under the field, as the
  * sign-in buttons word it (`signInRefusal.ts`). Its Sign in is a sign-in tap like the buttons',
  * so the agreement line they sit over is repeated here, where the keyboard cannot hide it.
  */
-export function EmailSignInSheet({ visible, onClose }: Props) {
+export function EmailSignInPage({ visible, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const agree = useMemo(() => agreeStyles(theme), [theme]);
+  const themed = useMemo(() => makeStyles(theme), [theme]);
   const flow = useEmailSignIn(onClose);
-  const { step, busy, close, submit } = flow;
+  const { step, busy, back, submit } = flow;
 
   return (
-    <Sheet
-      visible={visible}
-      onClose={close}
-      variant="bottom"
-      keyboardAvoiding
-      withHandle={false}
-      contentContainerStyle={s.sheet}
-    >
-      <SheetFormHeader
-        title={t("login.email_title")}
-        onCancel={close}
-        onSave={submit}
-        cancelLabel={t("common.cancel")}
-        saveLabel={t(step === "email" ? "login.email_next" : "login.email_submit")}
-        saving={busy}
-      />
-      <View style={s.body}>
-        <StepField flow={flow} />
-        {step === "code" ? (
-          <Button
-            title={t("login.code_resend")}
-            variant="ghost"
-            size="sm"
-            onPress={() => void flow.sendCode(true)}
-            disabled={busy || !flow.resendReady}
-            style={s.link}
-          />
-        ) : null}
-        <AgreeLine style={agree.line} linkStyle={agree.link} />
+    <FullScreenModal visible={visible} onRequestClose={back}>
+      <View style={themed.page}>
+        <AuthScrollLayout footer={<AgreeLine style={themed.line} linkStyle={themed.link} />}>
+          <View style={s.body}>
+            <HeaderButton
+              icon="arrow-left"
+              onPress={back}
+              disabled={busy}
+              accessibilityLabel={t("common.back")}
+              style={s.back}
+            />
+            <Text style={themed.title} accessibilityRole="header">{t("login.email_title")}</Text>
+            <StepField flow={flow} />
+            <Button
+              title={t(step === "email" ? "login.email_next" : "login.email_submit")}
+              size="lg"
+              onPress={submit}
+              loading={busy}
+              disabled={busy}
+            />
+            {step === "code" ? (
+              <Button
+                title={t("login.code_resend")}
+                variant="ghost"
+                size="sm"
+                onPress={() => void flow.sendCode(true)}
+                disabled={busy || !flow.resendReady}
+                style={s.link}
+              />
+            ) : null}
+          </View>
+        </AuthScrollLayout>
       </View>
-    </Sheet>
+    </FullScreenModal>
   );
 }
 
@@ -291,9 +296,11 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
   );
 }
 
-/** The login screen's agreement line, as it is drawn under the buttons. */
-function agreeStyles(theme: Theme) {
+function makeStyles(theme: Theme) {
   return StyleSheet.create({
+    page: { flex: 1, backgroundColor: theme.bg },
+    title: { ...Type.display, color: theme.text },
+    // The login screen's agreement line, as it is drawn under the buttons.
     line: { ...Type.caption, ...Weight.regular, color: theme.textSecondary, textAlign: "center" },
     link: { ...Type.caption, ...Weight.medium, color: theme.primary },
   });
@@ -301,9 +308,6 @@ function agreeStyles(theme: Theme) {
 
 const s = StyleSheet.create({
   link: { alignSelf: "center" },
-  sheet: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-  },
-  body: { padding: Space.md, gap: Space.sm },
+  body: { gap: Space.md },
+  back: { alignSelf: "flex-start" },
 });

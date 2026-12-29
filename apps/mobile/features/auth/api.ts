@@ -29,7 +29,7 @@ import i18n from "@/lib/i18n";
  * answer the user's chats (`login.agree_line`): the tap is the
  * account's AI-data consent, and the server records it with the sign-in, so the reply comes
  * back agreed. Only those buttons call these functions, and the email sheet, which repeats
- * the line above its own Sign in (`EmailSignInSheet.tsx`). The page's language goes with it:
+ * the line above its own Sign in (`EmailSignInPage.tsx`). The page's language goes with it:
  * a new account starts in it (the server keeps an existing account's own).
  */
 function signInFields(): { ai_data_consent: true; locale: string } {
