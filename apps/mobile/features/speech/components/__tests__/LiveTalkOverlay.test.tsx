@@ -100,6 +100,16 @@ describe("LiveTalkOverlay", () => {
     expect(view.getByTestId("live-talk-cover")).toBeTruthy();
   });
 
+  it("keeps the face at the bottom while a call hung up from the chat view fades out", async () => {
+    mockReduceMotion = false;
+    const call = { ...makeCall(), docked: true };
+    const view = await render(<LiveTalkOverlay {...base} call={call} />);
+    await view.rerender(<LiveTalkOverlay {...base} visible={false} call={call} />);
+    const { transform } = StyleSheet.flatten(view.getByTestId("live-talk-face-place").props.style);
+    // Not measured yet, as on the fading screen's first frame.
+    expect((transform as { translateY?: number }[]).find((step) => "translateY" in step)?.translateY).toBeGreaterThan(300);
+  });
+
   it("mutes while listening, stops Raylem while thinking or speaking, and only end closes the call", async () => {
     const call = makeCall("recording");
     const view = await render(<LiveTalkOverlay {...base} call={call} />);
