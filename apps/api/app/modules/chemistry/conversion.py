@@ -69,6 +69,11 @@ _FORMAT_LEAD = re.compile(
 )
 _LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
+# Only the conjunction between two measurements is punctuation. Keep the
+# entire rate clause for the ordinary substance, target and label checks.
+_RATE_JOIN = re.compile(
+    rf"(?i:\band\b)(?= (?:(?i:use|using|given|with)\b|(?:(?i:a|the|its) )?{_LABEL.pattern}))"
+)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
 _QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
@@ -241,6 +246,8 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
                 return None
         if end:
             before = _JOIN.sub("", before)
+            if given.dimension == dimension_of(_RATE):
+                before = _RATE_JOIN.sub(",", before, count=1)
         rest.append(before)
         measured.extend((" " * (given.start - end), text[given.start : stop]))
         end = stop

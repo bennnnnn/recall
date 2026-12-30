@@ -437,3 +437,50 @@ async def test_saved_answer_only_respects_requested_precision(thread_sympy_execu
     reply = await saved_reply(route)
     assert "**Given**" not in reply and "**Substitution**" not in reply
     assert "verified: true" in reply and r"36.03\,\mathrm{g}" in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("ask", "answer"),
+    [
+        ("Find the mass of 2 mol of H2O", r"40\,\mathrm{g}"),
+        ("Find the number of moles in 40 g of water", r"2.0\,\mathrm{mol}"),
+    ],
+)
+@pytest.mark.parametrize(
+    "rate",
+    [
+        "use a molar mass of 20 g/mol",
+        "use 20 g/mol",
+        "use M = 20 g/mol",
+        "the molecular weight is 20 g/mol",
+    ],
+)
+async def test_conjoined_rate_reaches_the_checked_reply(
+    ask: str, answer: str, rate: str, thread_sympy_executor: None
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    question = f"{ask} and {rate}."
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.params["molar_mass"] == 20
+    route = await route_case(Case("joined-rate", "chemistry", question, Expect(), ""))
+    assert route.solved and route.instant_text
+    reply = await saved_reply(route)
+    card = reply.partition("```answer")[2].split("```")[0]
+    assert "verified: true" in card and answer in card
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "NaCl and use a molar mass of 20 g/mol",
+        "calculate the pH and use a molar mass of 20 g/mol",
+        "use the molar mass of NaCl, 58 g/mol",
+        "do not use a molar mass of 20 g/mol",
+        "use 18 g/mol and 20 g/mol",
+    ],
+)
+def test_rate_conjunction_cannot_drop_another_condition(clause: str) -> None:
+    assert extract_chemistry_intent(f"Find the mass of 2 mol of H2O and {clause}.") is None
