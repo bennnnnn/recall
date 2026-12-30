@@ -31,6 +31,7 @@ from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
 from app.services.stem.question_form import REQUEST_OPENER, without_answer_only
+from app.services.stem.school_rounding import asked_rounding
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
 _RATE = "gram / mole"
@@ -59,6 +60,12 @@ _GIVEN_LABEL = re.compile(
     rf"\b(?:(?P<symbol>{longest_first(_SYMBOLS)})|(?P<name>(?i:{_QUANTITY})))\b"
     rf"\s*(?i:of|{LABEL_LINK})\s*$"
 )
+_LAST_CLAUSE = re.compile(r"[.?!,;:]\s*(?=[a-z])", re.I)
+_ROUND_LEAD = re.compile(
+    r"\b(?:round(?:ed)?|give|express|write|report)(?: (?:the|your))?(?: final)?"
+    r"(?: answer| result| it)?\s*$",
+    re.I,
+)
 _LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
@@ -72,6 +79,7 @@ _ATOM_FACT = re.compile(
 _ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:['\u2019]?s)?|convert|"
+    r"(?:would|will|should|could|can|might|must) be|"
     r"please|the|an?|are|is|there|present|does|do|that|(?:i|we|you) have|"
     r"found in|equivalent to|contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
@@ -236,15 +244,33 @@ def _without_request_lead(text: str) -> str:
     return text[start:]
 
 
+def _calculation(text: str) -> str:
+    """Presentation belongs to the original prompt, never to the measured inputs.
+
+    Keep conditions, extra tasks and quantities. Only a whole explanation clause
+    or the answer precision recognized by the shared card reader can be omitted.
+    """
+    text = _without_request_lead(" ".join(without_answer_only(text).split()))
+    figures, places, span = asked_rounding(text)
+    if span and (figures or places >= 0):
+        start, end = span
+        if not text[end:].strip(" .!?,;:"):
+            text = _ROUND_LEAD.sub("", text[:start]).rstrip()
+    clauses = list(_LAST_CLAUSE.finditer(text))
+    if clauses:
+        last = clauses[-1]
+        clause = text[last.end() :].strip(" .!?").lower()
+        if not any(c.isdigit() for c in clause) and EXPLAIN_RE.fullmatch(clause):
+            text = text[: last.start()]
+    return _normalize_units(fold_scientific(text))
+
+
 def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
-    text = _normalize_units(" ".join(fold_scientific(without_answer_only(text)).split()))
-    text = _without_request_lead(text)
-    question_text, separator, trailing = text.partition("?")
-    if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
-        text = question_text
+    text = _calculation(text)
+    question_text, _, trailing = text.partition("?")
     # Keep all sample context unless the formula independently confirms it.
     annotation = _ATOM_FACT.fullmatch(trailing.strip())
     if annotation:

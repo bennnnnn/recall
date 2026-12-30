@@ -149,3 +149,32 @@ def test_conversion_answer_only_keeps_the_result(frame: str, problem: str, value
 )
 def test_presentation_does_not_remove_sample_context(prompt: str) -> None:
     assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize("ending", [".", "?", "!", ",", ";"])
+@pytest.mark.parametrize("instruction", ["Show the steps.", "Explain it.", "Give me the working."])
+def test_conversion_working_instruction(ending: str, instruction: str) -> None:
+    question = f"Find the mass of 2 mol of H2O{ending} {instruction}"
+    verified = _verified(question)
+    reply = maybe_direct_chemistry_reply(verified, has_image_attachment=False, user_text=question)
+    assert reply and "**Solution**" in reply and r"36\,\mathrm{g}" in reply
+
+
+@pytest.mark.parametrize("predicate", ["would be", "will be", "should be", "could be"])
+@pytest.mark.parametrize("ask", ["mass of 2 mol of H2O", "amount in moles of 36 g of water"])
+def test_conversion_modal_predicates(predicate: str, ask: str) -> None:
+    verified = _verified(f"What {predicate} the {ask}?")
+    assert verified.result.answer_value == ("36 g" if ask.startswith("mass") else "2.0 mol")
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "to 3 significant figures using a sample with dissolved salt.",
+        "to 2 decimal places and report the density.",
+        ". Show the steps for the volume instead.",
+        ". Show the working. The sample contains salt.",
+    ],
+)
+def test_format_instruction_preserves_context(tail: str) -> None:
+    assert extract_chemistry_intent(f"Find the mass of 2 mol of H2O {tail}") is None

@@ -134,6 +134,30 @@ def _chemistry(question: str) -> VerifiedChemistry:
     return verified
 
 
+@pytest.mark.parametrize(
+    ("tail", "shown"),
+    [
+        ("to 3 significant figures.", "36.0"),
+        ("to two decimal places.", "36.03"),
+        (". Round your answer to 2 decimal places.", "36.03"),
+        (", rounded to three significant figures.", "36.0"),
+    ],
+)
+def test_conversion_precision_reaches_the_checked_card(tail: str, shown: str) -> None:
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.chemistry.direct import maybe_direct_chemistry_reply
+    from app.services.stem.answer_fence import mark_server_answer_fences
+
+    question = f"Find the mass of 2.00 mol of H2O {tail}"
+    verified = _chemistry(question)
+    reply = maybe_direct_chemistry_reply(verified, has_image_attachment=False, user_text=question)
+    assert reply
+    state = _state(mark_server_answer_fences(reply), question, verified)
+    rendered = format_card_numbers(state)  # type: ignore[arg-type]
+    card = rendered.partition("```answer")[2]
+    assert "verified: true" in card and rf"{shown}\,\mathrm{{g}}" in card
+
+
 _TITRATION = (
     "25.00 mL of HCl is titrated with 0.1000 M NaOH and it takes 32.45 mL to reach the "
     "endpoint. What is the concentration of HCl?"
