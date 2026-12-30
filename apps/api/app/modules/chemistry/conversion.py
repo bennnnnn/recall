@@ -60,7 +60,8 @@ _GIVEN_LABEL = re.compile(
     rf"\b(?:(?P<symbol>{longest_first(_SYMBOLS)})|(?P<name>(?i:{_QUANTITY})))\b"
     rf"\s*(?i:of|{LABEL_LINK})\s*$"
 )
-_LAST_CLAUSE = re.compile(r"[.?!,;:]\s*(?=[a-z])", re.I)
+_LAST_CLAUSE = re.compile(r"(?:^|[.?!,;:]|\band\b)\s*(?:then\s+)?(?=[a-z])", re.I)
+_PRESENTATION_GROUP = re.compile(r"(?<!\w)\(([^()]*)\)[.!?]*$")
 _FORMAT_LEAD = re.compile(
     r"\b(?:round(?:ed)?|give|express|write|report)(?: (?:the|your))?(?: final)?"
     r"(?: answer| result| it)?\s*$",
@@ -254,13 +255,13 @@ def _without_working_request(text: str) -> str:
     return text
 
 
-def _calculation(text: str) -> str:
+def _without_presentation(text: str) -> str:
     """Remove presentation clauses from the end in the order the student wrote them.
 
     The card readers supply the spans. Conditions, extra tasks and measurements
     between instructions stop removal. The original prompt still formats the card.
     """
-    text = _without_request_lead(" ".join(without_answer_only(text).split()))
+    text = without_answer_only(text)
     figures, places, precision = asked_rounding(text)
     spans = [power_form_span(text)]
     if figures or places >= 0:
@@ -270,7 +271,19 @@ def _calculation(text: str) -> str:
         if end > len(text) or text[end:].strip(" .!?,;:"):
             break
         text = _JOIN.sub("", _FORMAT_LEAD.sub("", text[:start])).rstrip()
-    return _normalize_units(fold_scientific(_without_working_request(text)))
+    return _without_working_request(text)
+
+
+def _calculation(text: str) -> str:
+    """Treat a parenthesized request as a unit. Keep the entire group if it
+    includes a sample, a condition or anything other than presentation.
+    """
+    text = re.sub(r"[^\S\n]+", " ", text.strip())
+    text = _without_presentation(_without_request_lead(text))
+    group = _PRESENTATION_GROUP.search(text)
+    if group and not _without_presentation(group[1].strip()).strip(" .!?,;:"):
+        text = _without_presentation(text[: group.start()].rstrip())
+    return _normalize_units(" ".join(fold_scientific(text).split()))
 
 
 def read_conversion(text: str) -> Conversion | None:

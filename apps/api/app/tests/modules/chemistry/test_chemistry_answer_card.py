@@ -151,7 +151,7 @@ def test_presentation_does_not_remove_sample_context(prompt: str) -> None:
     assert extract_chemistry_intent(prompt) is None
 
 
-@pytest.mark.parametrize("ending", [".", "?", "!", ",", ";"])
+@pytest.mark.parametrize("ending", [".", "?", "!", ",", ";", " and", " and then", ", then"])
 @pytest.mark.parametrize("instruction", ["Show the steps.", "Explain it.", "Give me the working."])
 def test_conversion_working_instruction(ending: str, instruction: str) -> None:
     question = f"Find the mass of 2 mol of H2O{ending} {instruction}"
@@ -171,6 +171,10 @@ def test_conversion_modal_predicates(predicate: str, ask: str) -> None:
     "tail",
     [
         "to 3 significant figures using a sample with dissolved salt.",
+        "(to 3 significant figures with dissolved salt).",
+        "(the sample contains ethanol, to 3 significant figures).",
+        "and show the steps for a different compound.",
+        "and show the steps and calculate its volume.",
         "in scientific notation using a sample with dissolved salt.",
         "in scientific notation and find its volume.",
         "and explain polarity in scientific notation.",
