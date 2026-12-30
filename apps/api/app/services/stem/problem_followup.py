@@ -61,7 +61,10 @@ _IN_UNIT = re.compile(
     re.IGNORECASE,
 )
 
-_VALUE_LINK = r"(?:in|after|for|within|over|at|of|from|to|with)"
+# Only a measurement context can introduce an absolute value on its own.
+# Complements of a noun or comparison ("a mass of ...", "equal to ...")
+# describe that phrase, which can itself be a delta or another object.
+_MEASURE_LINK = r"(?:in|after|for|within|over|at|from|with)"
 _CHANGE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
 
 # "and after 10 s", "what if it's dropped from 80 m", "and 0.001 M": one new value.
@@ -69,7 +72,7 @@ _NEW_VALUE = re.compile(
     _LEAD + r"(?:(?:what about|how about|what if|try|with|instead)[ ,]+)?"
     r"(?:(?:it|she|he|they)(?:'s|'re| is| was| were| are)? )?"
     r"(?:[a-z]+ )?"
-    rf"(?:{_VALUE_LINK} )?"
+    rf"(?:{_MEASURE_LINK} )?"
     r"(?P<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?) ?"
     r"(?P<unit>[a-zμµ°/][a-zμµ°/^0-9.]{0,11})"
     r"(?: instead)?",
@@ -158,7 +161,7 @@ _CLOCK_UNITS = frozenset({"am", "pm", "a.m", "p.m", "a.m.", "p.m.", "oclock", "o
 # The preceding verb cannot simply be discarded: a quantity acted on (a load
 # acquired or removed, fuel consumed) need not be the resulting total.
 _REPLACEMENT = re.compile(
-    rf"(?:\A|[=:,]|\b(?:is|was|were|are|be|as|{_VALUE_LINK}"
+    rf"(?:\A|[=:,]|\b(?:is|was|were|are|be|as|{_MEASURE_LINK}"
     r"|if|about|try|instead|and|now|then|but|so|takes?|took|going)\b"
     r"|(?:it|she|he)'s|they're)\s*(?:a\s+|an\s+)?\Z",
     re.IGNORECASE,
@@ -287,7 +290,7 @@ def changes_relatively(line: str) -> bool:
 
 
 # A word that only introduces a value ("stops in 4 s"), left behind when the value goes.
-_INTRODUCER = re.compile(rf"(?:{_VALUE_LINK}|by)[ \t]+$")
+_INTRODUCER = re.compile(rf"(?:{_MEASURE_LINK}|of|to|by)[ \t]+$")
 
 
 def same_quantities(line: str, names: Mapping[str, object]) -> list[str]:

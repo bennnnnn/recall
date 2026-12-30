@@ -17,6 +17,10 @@ _SAMPLE = "How many moles are in 36 g of water?"
             "6 kg",
             "500 g",
         ),
+        (_TROLLEY, "What if it loses a mass of 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it sheds a package with a mass of 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it gains a load equal to 2 kg?", "6 kg", "2 kg"),
+        (_SAMPLE, "What if it absorbs a total of 9 g?", "36 g", "9 g"),
         (_TROLLEY, "What if it loses 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "What if there is a change of 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it sheds 350 g?", "6 kg", "350 g"),
@@ -42,3 +46,11 @@ def test_new_absolute_values_still_replace_the_given(
 ) -> None:
     result = resolve_posed_followup(line, problem, "Done", [(old, value)])
     assert value in (result.physics or result.chemistry or result.asked or "")
+
+
+@pytest.mark.parametrize("action", ["acquires", "drops", "carries away", "picks up"])
+@pytest.mark.parametrize("object_phrase", ["", "a mass of ", "a package of ", "a load equal to "])
+def test_the_object_of_an_action_is_no_mass_assignment(action: str, object_phrase: str) -> None:
+    line = f"What if it {action} {object_phrase}2 kg?"
+    result = resolve_posed_followup(line, _TROLLEY, "42 N", [("6 kg", "2 kg")])
+    assert not result.found
