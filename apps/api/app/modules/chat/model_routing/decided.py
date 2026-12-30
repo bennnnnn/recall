@@ -47,6 +47,14 @@ def fast_effort(subject: str | None, effort: Effort, *, fast: bool) -> Effort:
     return "none" if fast and subject not in _STEM else effort
 
 
+def fast_level(subject: str | None, level: bool | str, *, fast: bool) -> bool | str:
+    """The thinking of a fast turn: none for everyday talk, where it is only silence before the
+    voice. Maths, physics and chemistry keep their light thinking (about half a second): with
+    none, DeepSeek told a user who said "two plus three is five" in Amharic that it is four, and
+    agreed that ten minus three is six (2026-12-29)."""
+    return "off" if fast and level == "light" and subject not in _STEM else level
+
+
 def decided_lane(
     subject: str,
     effort: Effort,
