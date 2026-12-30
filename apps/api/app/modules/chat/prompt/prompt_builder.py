@@ -152,6 +152,7 @@ async def fetch_subject(
         else None
     )
     resolved = math_followup_problem or chemistry_followup_problem or physics_followup_problem
+    mixed_motion = subject == "physics" and subject_text and not resolved
     solving = build_subject_augmentation(
         subject_user_content,
         settings,
@@ -159,7 +160,7 @@ async def fetch_subject(
         has_image_attachment=has_image_attachment,
         image_math_extract=image_math_extract,
         prior_user_messages=prior_user_messages,
-        response_intent_text=user_content if math_followup_problem is not None else None,
+        response_intent_text=user_content if math_followup_problem or mixed_motion else None,
         detected_subject=subject,
         show_motion=show_motion,
         redis=redis,

@@ -102,7 +102,7 @@ class SubjectRequest:
     # What maths read off a photo, when the turn has one.
     image_math_extract: MathImageExtract | None = None
     prior_user_messages: list[str] | None = None
-    # The follow-up whose wording asks for the answer's shape ("how?", "graph it").
+    # The follow-up or complete mixed request that specifies the presentation ("how?", "graph it").
     response_intent_text: str | None = None
     show_motion: bool = False
     redis: Redis | None = None

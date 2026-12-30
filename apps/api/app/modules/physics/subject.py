@@ -507,13 +507,18 @@ class PhysicsSubject:
         return nullcontext([])
 
     async def solve(self, request: SubjectRequest, settings: Settings) -> SubjectAugmentation:
+        from app.modules.physics.solvers.line_scenes import SEES_MOTION
+
         text = _physics_request_text(request.text)
+        show_motion = request.show_motion or bool(
+            SEES_MOTION.search(request.response_intent_text or "")
+        )
         checks = cross_check_on(settings)
         # A line the turn already solved to a checked answer (routing asked it) gets its
         # cross-check's reading started now, beside the solve, not after it.
         early = (
             start_reading(text, settings)
-            if checks and solved_already(text, settings, show_motion=request.show_motion)
+            if checks and solved_already(text, settings, show_motion=show_motion)
             else None
         )
         try:
@@ -521,7 +526,7 @@ class PhysicsSubject:
                 text,
                 settings,
                 needs_subject=True,
-                show_motion=request.show_motion,
+                show_motion=show_motion,
             )
             if isinstance(physics_verified, VerifiedPhysicsBlock) and checks:
                 # A second reading that differs: the model answers, unchecked (``cross_check``).

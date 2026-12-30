@@ -402,3 +402,42 @@ async def test_checking_a_student_result_and_playing_the_motion(replay: bool) ->
         assert not resolve_subject_followup(
             changed, [], problem, asked=True, checking_answer=True
         ).found
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("motion", [True, False])
+async def test_separate_presentation_part_keeps_motion_out_of_the_solver_data(motion: bool) -> None:
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.followups import SubjectFollowup
+    from app.modules.chat.turn_prep.reading import plan_of
+    from app.modules.chat.turn_prep.request import TurnRequest
+
+    problem = (
+        "A car starts at 12 m/s and brakes uniformly to rest in 6 seconds. How far does it travel?"
+    )
+    line = problem + (
+        " Show the calculation and animate the motion."
+        if motion
+        else " Show the calculation and explain the formula."
+    )
+    settings = Settings()
+    plan = plan_of(line, settings)
+    assert plan.multi and plan.of_kind("solve")[0].text == problem
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        content=line,
+        model="auto",
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+    )
+    result = await augment._fetch_subject_with_priors(
+        request, MagicMock(), settings, MagicMock(), [], SubjectFollowup(), plan, None
+    )
+    assert result.verified
+    assert bool(replay_scene(result.verified)) is motion
+    if motion:
+        path = _path(result.verified)
+        assert [path[i][0] for i in (0, len(path) // 2, -1)] == [0, 27, 36]
