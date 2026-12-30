@@ -30,7 +30,7 @@ from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
-from app.services.stem.question_form import REQUEST_OPENER, without_answer_only
+from app.services.stem.question_form import REQUEST_OPENER, power_form_span, without_answer_only
 from app.services.stem.school_rounding import asked_rounding
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
@@ -61,7 +61,7 @@ _GIVEN_LABEL = re.compile(
     rf"\s*(?i:of|{LABEL_LINK})\s*$"
 )
 _LAST_CLAUSE = re.compile(r"[.?!,;:]\s*(?=[a-z])", re.I)
-_ROUND_LEAD = re.compile(
+_FORMAT_LEAD = re.compile(
     r"\b(?:round(?:ed)?|give|express|write|report)(?: (?:the|your))?(?: final)?"
     r"(?: answer| result| it)?\s*$",
     re.I,
@@ -244,25 +244,33 @@ def _without_request_lead(text: str) -> str:
     return text[start:]
 
 
-def _calculation(text: str) -> str:
-    """Presentation belongs to the original prompt, never to the measured inputs.
-
-    Keep conditions, extra tasks and quantities. Only a whole explanation clause
-    or the answer precision recognized by the shared card reader can be omitted.
-    """
-    text = _without_request_lead(" ".join(without_answer_only(text).split()))
-    figures, places, span = asked_rounding(text)
-    if span and (figures or places >= 0):
-        start, end = span
-        if not text[end:].strip(" .!?,;:"):
-            text = _ROUND_LEAD.sub("", text[:start]).rstrip()
+def _without_working_request(text: str) -> str:
     clauses = list(_LAST_CLAUSE.finditer(text))
     if clauses:
         last = clauses[-1]
         clause = text[last.end() :].strip(" .!?").lower()
         if not any(c.isdigit() for c in clause) and EXPLAIN_RE.fullmatch(clause):
-            text = text[: last.start()]
-    return _normalize_units(fold_scientific(text))
+            return text[: last.start()].rstrip()
+    return text
+
+
+def _calculation(text: str) -> str:
+    """Remove presentation clauses from the end in the order the student wrote them.
+
+    The card readers supply the spans. Conditions, extra tasks and measurements
+    between instructions stop removal. The original prompt still formats the card.
+    """
+    text = _without_request_lead(" ".join(without_answer_only(text).split()))
+    figures, places, precision = asked_rounding(text)
+    spans = [power_form_span(text)]
+    if figures or places >= 0:
+        spans.append(precision)
+    for start, end in sorted((span for span in spans if span), reverse=True):
+        text = _without_working_request(text)
+        if end > len(text) or text[end:].strip(" .!?,;:"):
+            break
+        text = _JOIN.sub("", _FORMAT_LEAD.sub("", text[:start])).rstrip()
+    return _normalize_units(fold_scientific(_without_working_request(text)))
 
 
 def read_conversion(text: str) -> Conversion | None:

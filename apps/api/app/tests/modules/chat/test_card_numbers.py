@@ -138,6 +138,12 @@ def _chemistry(question: str) -> VerifiedChemistry:
     ("tail", "shown"),
     [
         ("to 3 significant figures.", "36.0"),
+        ("in scientific notation.", r"3.60 \times 10^{1}"),
+        ("to 3 significant figures in scientific notation.", r"3.60 \times 10^{1}"),
+        ("in scientific notation to 3 significant figures.", r"3.60 \times 10^{1}"),
+        ("and write the answer in standard index form.", r"3.60 \times 10^{1}"),
+        (". Show the working. Give the answer in scientific notation.", r"3.60 \times 10^{1}"),
+        ("in scientific notation. Show the steps.", r"3.60 \times 10^{1}"),
         ("to two decimal places.", "36.03"),
         (". Round your answer to 2 decimal places.", "36.03"),
         (", rounded to three significant figures.", "36.0"),

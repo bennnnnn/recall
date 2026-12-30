@@ -171,6 +171,10 @@ def test_conversion_modal_predicates(predicate: str, ask: str) -> None:
     "tail",
     [
         "to 3 significant figures using a sample with dissolved salt.",
+        "in scientific notation using a sample with dissolved salt.",
+        "in scientific notation and find its volume.",
+        "and explain polarity in scientific notation.",
+        "in scientific notation. Show the steps for the volume instead.",
         "to 2 decimal places and report the density.",
         ". Show the steps for the volume instead.",
         ". Show the working. The sample contains salt.",

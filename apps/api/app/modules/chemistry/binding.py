@@ -378,9 +378,13 @@ def bind_chemistry_intent(text: str) -> ChemistryIntent | None:
 
 @lru_cache(maxsize=128)
 def _bind(text: str) -> ChemistryIntent | None:
-    if _SECOND_REQUEST.search(text):
-        return None
-    intent = _bind_conversion(text) or _bind_laws(text, _OTHER_LAWS)
+    # The conversion reader checks every remaining phrase, so it can distinguish
+    # a second task from a request to write the same result in a specific form.
+    intent = _bind_conversion(text)
+    if intent is None:
+        if _SECOND_REQUEST.search(text):
+            return None
+        intent = _bind_laws(text, _OTHER_LAWS)
     if intent is None:
         standard = without_standard_acid_base_temperature(text)
         intent = None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)

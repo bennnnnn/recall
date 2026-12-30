@@ -41,9 +41,15 @@ _ANSWER_ONLY = re.compile(
 )
 
 
+def power_form_span(text: str) -> tuple[int, int] | None:
+    """The instruction to use scientific notation, without any surrounding conditions."""
+    match = _POWER_FORM.search(text)
+    return match.span() if match else None
+
+
 def asks_power_form(text: str) -> bool:
     """The question asks its answer in scientific notation."""
-    return _POWER_FORM.search(text) is not None
+    return power_form_span(text) is not None
 
 
 def asks_interval(text: str) -> bool:
