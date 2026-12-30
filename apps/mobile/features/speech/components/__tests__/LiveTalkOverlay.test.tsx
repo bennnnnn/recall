@@ -140,13 +140,11 @@ describe("LiveTalkOverlay", () => {
     dismiss.mockRestore();
   });
 
-  it("names the orb's mode for listening and speaking, with the eyes on the face", async () => {
+  it("names the orb's mode for listening and speaking", async () => {
     const listen = await render(<LiveTalkOverlay {...base} call={makeCall("recording")} />);
     expect(listen.getByTestId("live-talk-orb-listen")).toBeTruthy();
-    expect(listen.getByTestId("live-talk-orb-eyes")).toBeTruthy();
     const speak = await render(<LiveTalkOverlay {...base} call={makeCall("speaking")} />);
     expect(speak.getByTestId("live-talk-orb-speak")).toBeTruthy();
-    expect(speak.getByTestId("live-talk-orb-eyes")).toBeTruthy();
   });
 
   // S7.13: one label served listening and speaking, and no change was announced.

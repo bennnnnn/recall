@@ -21,10 +21,6 @@ function faceScale(view: Awaited<ReturnType<typeof render>>): number {
   return transformOf(view, "live-talk-orb-face").find((step) => "scale" in step)?.scale ?? 1;
 }
 
-function eyesScaleY(view: Awaited<ReturnType<typeof render>>): number {
-  return transformOf(view, "live-talk-orb-eyes").find((step) => "scaleY" in step)?.scaleY ?? 1;
-}
-
 /** The test reanimated mock lands each animation on its first target; a render reads it. */
 async function orb(phase: LiveTalkPhase, speaking: boolean, reduceMotion = false) {
   const element = (p: LiveTalkPhase, s: boolean) => (
@@ -43,7 +39,7 @@ describe("LiveTalkOrb", () => {
     jest.useRealTimers();
   });
 
-  it("is only the face: no halo, glow or ring around it", async () => {
+  it("is only the ball: no halo, glow or ring around it", async () => {
     const { view } = await orb("recording", false);
     const stage = view.getByTestId("live-talk-orb-listen");
     expect(stage.children).toHaveLength(1);
@@ -104,30 +100,10 @@ describe("LiveTalkOrb", () => {
     expect(faceScale(view)).toBe(1);
   });
 
-  it("keeps the eyes centred, with no gaze offset", async () => {
-    const { view } = await orb("recording", false);
-    const eyes = transformOf(view, "live-talk-orb-eyes");
-    expect(eyes.some((step) => "translateX" in step || "translateY" in step)).toBe(false);
-  });
-
-  it("blinks within six seconds, by its own schedule", async () => {
-    const { view, element } = await orb("recording", false);
-    expect(eyesScaleY(view)).toBe(1);
-    await act(async () => {
-      jest.advanceTimersByTime(6_000);
-    });
-    await view.rerender(element("recording", false));
-    expect(eyesScaleY(view)).toBeLessThan(0.5);
-  });
-
-  it("never moves or blinks with reduce motion on", async () => {
+  it("never swells with reduce motion on", async () => {
     const { view, element } = await orb("speaking", true, true);
-    expect(faceScale(view)).toBe(1);
-    await act(async () => {
-      jest.advanceTimersByTime(30_000);
-    });
+    await act(async () => sayLiveVoiceLevel(1));
     await view.rerender(element("speaking", true));
     expect(faceScale(view)).toBe(1);
-    expect(eyesScaleY(view)).toBe(1);
   });
 });
