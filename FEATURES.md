@@ -494,10 +494,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (✕) at the bottom, both white with a grey border; only ✕ ends the call. A tap on the face takes
   it down between those two and shows the chat: your words appear at each short pause, Raylem's a
   sentence at a time, with no buttons under the replies until the call ends; another tap takes it
-  back to the middle (owner, 2026-12-29). The orb is a still face: it moves
-  only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the
-  clip's own sound, measured by the server, `voice_levels.py`, `liveVoiceLevel.ts`), and its eyes
-  look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
+  back to the middle (owner, 2026-12-29). The orb is a glass
+  ball in the user's accent, soft colors always drifting slowly inside it (one Skia shader,
+  `fluidOrb.ts`; owner, 2026-12-29); it swells and brightens only while Raylem's voice plays,
+  with its loudness, and rests in its pauses (the clip's own sound, measured by the server,
+  `voice_levels.py`, `liveVoiceLevel.ts`). With reduce motion on nothing moves. No OpenAI key or
   secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
   the app's (`services/text/text_language.py`), and which engine reads each language is one

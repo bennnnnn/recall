@@ -247,6 +247,7 @@ const NO_ACCOUNT_DATA = [
   "lib/api/client.ts#validatorFilesLoad",
   "features/home/model/homeOnScreen.ts#homeOnScreen",
   "features/images/components/dotField.ts#compiled",
+  "features/speech/components/fluidOrb.ts#compiled",
   // The realtime mics open now: a closing dictation call leaves the audio session to them.
   "features/speech/model/openMics.ts#open",
   "features/speech/model/liveTalkSfx.ts#cueEpoch",
