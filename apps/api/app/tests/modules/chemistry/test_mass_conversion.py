@@ -1,0 +1,138 @@
+"""Conversions bind the substance and the quantities independently of clause order."""
+
+import pytest
+
+from app.modules.chemistry.binding import bind_chemistry_intent
+from app.modules.chemistry.elements import BY_SYMBOL
+from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.chemistry.solvers import solve_chemistry
+from app.services.subjects.dispatch import detect_subject
+
+
+@pytest.mark.parametrize("symbol", sorted(BY_SYMBOL))
+def test_element_symbol_in_both_directions(symbol: str) -> None:
+    for prompt, op in (
+        (f"How many moles are in 48.0 g of {symbol}?", "mass_to_moles"),
+        (f"Convert 0.50 mol of {symbol} to grams.", "moles_to_mass"),
+    ):
+        assert detect_subject(prompt) == "chemistry"
+        intent = extract_chemistry_intent(prompt)
+        assert intent is not None
+        assert (intent.formula, intent.chemistry_op) == (symbol, op)
+        assert solve_chemistry(intent).answer_value
+
+
+@pytest.mark.parametrize(
+    ("substance", "formula", "mass", "molar"),
+    [
+        ("Mg", "Mg", "48.0 g", "24.0"),
+        ("magnesium", "Mg", "0.0480 kg", "24.0"),
+        ("water", "H2O", "36000 mg", "18.0"),
+        ("H₂O", "H2O", "36.0 grams", "18.0"),
+        ("sodium chloride", "NaCl", "117 g", "58.5"),
+        ("CuSO4·5H2O", "CuSO4·5H2O", "500. g", "250"),
+    ],
+)
+@pytest.mark.parametrize(
+    "template",
+    [
+        "How many moles are in {mass} of {substance}? Use a molar mass of {molar} g/mol.",
+        "Given M = {molar} g/mol, convert {mass} of {substance} to moles.",
+        "{mass} {substance} (M = {molar} g/mol). Find the amount in moles.",
+        "The molar mass of {substance} is {molar} g/mol. How many moles are in {mass}?",
+    ],
+)
+def test_supplied_mass_is_a_given(
+    substance: str, formula: str, mass: str, molar: str, template: str
+) -> None:
+    prompt = template.format(substance=substance, mass=mass, molar=molar)
+    assert detect_subject(prompt) == "chemistry"
+    extracted = extract_chemistry_intent(prompt)
+    assert extracted is not None
+    for intent in (bind_chemistry_intent(prompt), extracted):
+        assert intent is not None
+        assert (intent.formula, intent.chemistry_op) == (formula, "mass_to_moles")
+        assert intent.params == pytest.approx(
+            {"mass": 2 * float(molar), "molar_mass": float(molar)}
+        )
+    answer = solve_chemistry(extracted)
+    assert answer.answer_value == "2.00 mol"
+    assert f"M({formula}) = {molar} g/mol" in answer.given
+    assert any(f"{molar} g/mol" in row for row in answer.substitution)
+
+
+@pytest.mark.parametrize(
+    ("prompt", "answer"),
+    [
+        ("How many mmol in 0.0480 g Mg? Use 24.0 grams per mole.", "2.00 mmol"),
+        ("Convert 2.00 mol of Mg to kg. M = 24.0 g/mol.", "0.0480 kg"),
+        ("How many moles in 3.60 × 10^4 mg of water? M = 18.0 g/mol.", "2.00 mol"),
+        ("Find the mass of 2.00 mol of Mg (M = 24.0 g/mol)", "48.0 g"),
+        ("Using 0.0240 kg/mol, convert 2.00 mol of magnesium to grams.", "48.0 g"),
+        ("How many mg is 2.00 mmol of Mg? M(Mg) = 24.0 g/mol.", "48.0 mg"),
+        ("How many moles in 48.0 g Mg? M = 24.0 g mol⁻¹", "2.00 mol"),
+        ("What is the mass of 0.500 mol of oxygen gas?", "16.0 g"),
+        ("Convert 0.0480 kg of magnesium to moles.", "1.97 mol"),
+        ("How many moles are in 48.0 g of Mg?", "1.97 mol"),
+        ("How many moles are in 36 g of water? Show the steps.", "2.0 mol"),
+        ("What is the mass of 2 mol of carbon dioxide?", "88 g"),
+    ],
+)
+def test_units_and_table_fallback(prompt: str, answer: str) -> None:
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Given the molar mass of Mg is 24 g/mol, how many moles are present?",
+        "How many moles in 48 g of Mg? M = 24 g/mol. M = 25 g/mol.",
+        "How many moles in 48 g of Mg? Use the molar mass of NaCl, 58 g/mol.",
+        "How many moles in 48 g of Mg? M = 0 g/mol.",
+        "How many moles in 48 g of Mg? M = -24 g/mol.",
+        "How many moles in 48 g of Mg? M = 1e500 g/mol.",
+        "How many moles in 1e-500 g of Mg?",
+        "How many moles in 48 g of Mg? M = 24 g/L.",
+        "How many moles in 48 g of Mg? M = 24.",
+        "How many moles in 48 g of Mg? M = 24 g/mol or 25 g/mol.",
+        "How many moles in 48 g of Mg? Do not use 24 g/mol.",
+        "How many moles in 48 g of Mg? Use 24 g/mol for Na.",
+        "How many moles in 48 g of NaCl and 12 g of Mg?",
+        "How many moles in 48 g of Mg? Also calculate the yield.",
+        "How many moles in 48 g of Mg? Use 24 g/mol. How much gas is produced?",
+        "How many moles in 48 g of Xx?",
+        "How many moles in 48 g of mg?",
+        "How many moles in 48 g of carbon monoxide and water?",
+        "Translate 'How many moles are in 48 g of Mg?'",
+        "How many moles are in my garden?",
+    ],
+)
+def test_partial_or_conflicting_readings_decline(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prompt", "mass", "answer"),
+    [
+        ("How many moles are in 48.0 g of Mg?", "24.305", "1.97"),
+        ("How many moles are in 48.0 g of Mg? Use 24.0 g/mol.", "24.0", "2.00"),
+        ("M = 24.0 g/mol. Convert 48.0 g magnesium to moles.", "24.0", "2.00"),
+    ],
+)
+async def test_saved_card_uses_the_same_molar_mass(
+    prompt: str, mass: str, answer: str, thread_sympy_executor: None
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    route = await route_case(Case("mass-conversion", "chemistry", prompt, Expect(), ""))
+    assert route.solved and route.instant_text
+    reply = await saved_reply(route)
+    assert reply.count(rf"{mass}\,\mathrm{{g/mol}}") == 2
+    _, marker, card = reply.partition("```answer")
+    assert marker and "verified: true" in card
+    assert rf"{answer}\,\mathrm{{mol}}" in card.split("```")[0]

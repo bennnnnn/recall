@@ -321,13 +321,14 @@ SOLUTIONS: tuple[ChemistryLaw, ...] = (
     ),
 )
 
-AMOUNTS: tuple[ChemistryLaw, ...] = (
+MASS_CONVERSIONS: tuple[ChemistryLaw, ...] = (
     _law(
         "mass_to_moles",
         "amounts",
         ("how many moles", "moles", "amount"),
         "mole",
-        (var("mass", "m", "gram"),),
+        (var("mass", "m", "gram"), var("molar_mass", "M", "gram / mole")),
+        inputs=(frozenset({"mass"}), frozenset({"mass", "molar_mass"})),
         species="compound",
         labels=(("mass", "g"),),
     ),
@@ -336,10 +337,15 @@ AMOUNTS: tuple[ChemistryLaw, ...] = (
         "amounts",
         ("how many grams", "grams", "mass"),
         "gram",
-        (var("moles", "n", "mole"),),
+        (var("moles", "n", "mole"), var("molar_mass", "M", "gram / mole")),
+        inputs=(frozenset({"moles"}), frozenset({"moles", "molar_mass"})),
         species="compound",
         labels=(("moles", "mol"),),
     ),
+)
+
+AMOUNTS: tuple[ChemistryLaw, ...] = (
+    *MASS_CONVERSIONS,
     _law(
         "molecular_formula",
         "amounts",

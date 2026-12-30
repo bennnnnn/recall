@@ -1,0 +1,183 @@
+"""Read both directions of n = m/M as one sample, one target and an optional rate.
+
+The givens scanner owns the numbers and units. Only the text outside those spans
+can name the requested unit or substance. A formula's digits stay in its name.
+The binder fits the measured quantities to the law by dimension, in either order.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from app.modules.chemistry.elements import BY_SYMBOL
+from app.modules.chemistry.given_units import CHEMISTRY_UNITS
+from app.modules.chemistry.nomenclature import salt_from_name
+from app.modules.chemistry.questions import asks_several
+from app.modules.chemistry.species_facts import NAMED_COMPOUNDS, is_formula
+from app.modules.chemistry.species_words import substance_mentions
+from app.services.law_binding.fit import Question, value_end
+from app.services.law_binding.givens import Given, scan_givens
+from app.services.law_binding.units import dimension_of
+from app.services.stem.problem_followup import EXPLAIN_RE
+from app.services.text.number_text import bounded_decimal, fold_scientific
+
+_SAMPLE = frozenset({"gram", "mole"})
+_RATE = "gram / mole"
+_NUMBER = re.compile(bounded_decimal(40, exponent_digits=2))
+# Both the slash and a negative power denote a unit, never another requested amount.
+_PER_MOLE = re.compile(r"(?<=\d)\s*(kg|mg|g)\s*(?:/\s*mol\b|mol\s*\^?-1\b)")
+_LABEL = re.compile(r"\b(?:(?i:molar mass|molecular weight)|M)\b")
+# These are links between the slots. Unread text (another task, negation, an
+# unknown substance or a unit suffix) invalidates the whole conversion.
+_LINK = re.compile(
+    r"\b(?:how many|how much|what(?:'s)?|find|determine|calculate|compute|convert|"
+    r"please|the|an?|number|are|is|there|present|contained|does|do|weigh|"
+    r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
+    re.IGNORECASE,
+)
+_UNITS = {
+    "gram": "g",
+    "milligram": "mg",
+    "kilogram": "kg",
+    "mole": "mol",
+    "millimole": "mmol",
+}
+
+
+def _measurements(text: str) -> list[Given]:
+    # A count after a group or hydrate dot, e.g. (NH4)2 or ·5H2O, carries no unit.
+    # Leave every such digit in its original phrase for the substance reader.
+    return [given for given in scan_givens(text, CHEMISTRY_UNITS) if given.unit]
+
+
+def has_conversion_given(text: str) -> bool:
+    """A separate molar-mass question in a worksheet can still answer its own part."""
+    if asks_several(text):
+        return False
+    dimensions = {dimension_of(unit) for unit in _SAMPLE}
+    dimensions.add(dimension_of(_RATE))
+    return any(g.dimension in dimensions for g in _measurements(text))
+
+
+def _substance(name: str) -> str | None:
+    if len(name) > 100:
+        return None
+    if name in BY_SYMBOL or is_formula(name):
+        return name
+    if known := NAMED_COMPOUNDS.get(name.lower()):
+        return known
+    mentions = substance_mentions(name)
+    if mentions and len(mentions) == 1 and (mentions[0].start, mentions[0].end) == (0, len(name)):
+        return mentions[0].formula
+    salt = salt_from_name(name)
+    return salt.formula if salt else None
+
+
+@dataclass(frozen=True)
+class Conversion:
+    formula: str
+    question: Question
+    answer_unit: str | None
+
+
+def _phrases(rest: str) -> Iterator[str]:
+    # A symbol immediately after the sample (or "of") keeps its case, even if it
+    # spells a linking word. Elsewhere a sentence-initial capital is ordinary prose.
+    start = 0
+    previous = ""
+    for match in _LINK.finditer(rest):
+        phrase = rest[start : match.start()].strip()
+        if not phrase and previous in {",", "of"} and match[0] in BY_SYMBOL:
+            continue
+        yield phrase
+        previous = match[0].lower()
+        start = match.end()
+    yield rest[start:].strip()
+
+
+def _slots(rest: str) -> tuple[str, str, str | None] | None:
+    """Every substance reference must agree, as must the target and its unit."""
+    substances: set[str] = set()
+    targets: set[str] = set()
+    units: set[str] = set()
+    for word in _phrases(rest):
+        if not word:
+            continue
+        if word.lower() in {"mass", "amount"}:
+            targets.add("gram" if word.lower() == "mass" else "mole")
+        elif unit := _UNITS.get(CHEMISTRY_UNITS.expression(word) or ""):
+            units.add(unit)
+            targets.add("mole" if unit.endswith("mol") else "gram")
+        elif formula := _substance(word):
+            substances.add(formula)
+        else:
+            return None
+    if len(substances) != 1 or len(targets) != 1 or len(units) > 1:
+        return None
+    return substances.pop(), targets.pop(), next(iter(units), None)
+
+
+def _separate(text: str) -> tuple[str, str, list[Given]] | None:
+    """Partition the question into its measured quantities and the remaining phrases."""
+    quantities = _measurements(text)
+    if not 1 <= len(quantities) <= 2:
+        return None
+    rest = []
+    measured: list[str] = []
+    end = 0
+    for given in quantities:
+        if not _NUMBER.fullmatch(text[given.start : given.end]) or given.value < 0:
+            return None
+        stop = value_end(text.lower(), given)
+        if stop == given.end:
+            return None
+        rest.append(text[end : given.start])
+        measured.extend((" " * (given.start - end), text[given.start : stop]))
+        end = stop
+    rest.append(text[end:])
+    outside = ",".join(rest)
+    rate = [g for g in quantities if g.dimension == dimension_of(_RATE)]
+    if rate and (len(rate) != 1 or rate[0].value <= 0):
+        return None
+    outside, labels = _LABEL.subn(" ", outside)
+    if labels and (not rate or labels != 1):
+        return None
+    # Parentheses on a given or its label are punctuation. Preserve groups in a formula.
+    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", outside)
+    return outside, "".join(measured), quantities
+
+
+def read_conversion(text: str) -> Conversion | None:
+    """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
+    if not re.search(r"\d", text) or not re.search(r"mol|amount", text, re.I):
+        return None
+    text = _PER_MOLE.sub(r" \1/mol", " ".join(fold_scientific(text).split()))
+    question_text, separator, trailing = text.partition("?")
+    if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
+        text = question_text
+    # A parenthetical fact about the same substance can follow a complete ask.
+    # Keep instructions, additional questions and measured values in the reading.
+    annotation = re.fullmatch(
+        r"\((\w+) (?:has|contains) [a-z ]{1,100}\.?\)", trailing.strip(), re.I
+    )
+    if annotation:
+        text = question_text
+    parts = _separate(text)
+    if not parts:
+        return None
+    outside, measured, quantities = parts
+    slots = _slots(outside)
+    if not slots:
+        return None
+    formula, target, unit = slots
+    if annotation and _substance(annotation[1]) != formula:
+        return None
+    dimension = dimension_of(target)
+    if not dimension:
+        return None
+    # Keep the scanner's offsets and dimensions. The words describing the target
+    # and substance have already been accounted for and must not label a given.
+    question = Question(measured, measured.lower(), tuple(quantities), frozenset(), dimension, 0)
+    return Conversion(formula, question, unit)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chemistry.conversion import has_conversion_given
 from app.modules.chemistry.elements import BY_SYMBOL, DIATOMIC_ELEMENTS
 from app.modules.chemistry.equations import written_is_balanced
 from app.modules.chemistry.extractors.parsing import (
@@ -136,19 +137,6 @@ def _particles_from_moles(match: re.Match[str]) -> ChemistryIntent | None:
     )
 
 
-_MASS_UNITS = {
-    "mg": "mg",
-    "milligram": "mg",
-    "milligrams": "mg",
-    "kg": "kg",
-    "kilogram": "kg",
-    "kilograms": "kg",
-}
-_MOLES_IN_UNIT = re.compile(
-    r"\bhow\s+many\s+(?P<unit>mg|milligrams?|kg|kilograms?)\s+(?:is|are|in|of|does|do)\s+"
-    rf"(?P<moles>{_N})\s*mol(?:e|es)?\s+(?:of\s+)?(?P<formula>{SAMPLE_FORMULA}){FORMULA_END}",
-    re.IGNORECASE,
-)
 # "the molar mass of Ca(NO3)2", "the molar mass of glucose": a formula, or a compound's name.
 _MOLAR_MASS_OF = re.compile(
     r"(?:molar\s+mass|molecular\s+weight)\s+(?:of\s+)?(?:the\s+)?"
@@ -197,7 +185,8 @@ def _extract_amounts(text: str) -> ChemistryIntent | None:
     if economy is not None:
         return economy
     mass_formula = _MOLAR_MASS_OF.search(text)
-    if mass_formula:
+    # A molar mass stated beside a sample is a given, not the answer being asked for.
+    if mass_formula and not has_conversion_given(text):
         token = mass_formula.group("formula")
         if ("[" in token or "]" in token) and not parse_formula(token):
             return None  # brackets that do not close into one formula (it reads as none)
@@ -220,47 +209,6 @@ def _extract_amounts(text: str) -> ChemistryIntent | None:
                 chemistry_op="percent_yield",
                 params={"actual": actual, "theoretical": theoretical},
             )
-
-    mass_to_moles = re.search(
-        rf"(?:how many|calculate|find|determine)?\s*(?:the\s+)?moles?\s+"
-        rf"(?:are\s+)?(?:in|from|of)?\s*({_N})\s*g(?:rams?)?\s+(?:of\s+)?"
-        rf"({SAMPLE_FORMULA}){FORMULA_END}",
-        text,
-        re.IGNORECASE,
-    )
-    if mass_to_moles:
-        return ChemistryIntent(
-            kind="amounts",
-            chemistry_op="mass_to_moles",
-            params={"mass": float(mass_to_moles.group(1))},
-            units={"mass": "g"},
-            formula=mass_to_moles.group(2),
-        )
-
-    moles_to_mass = re.search(
-        rf"(?:mass|grams?)\s+(?:of\s+)?({_N})\s*mol(?:e|es)?\s+(?:of\s+)?"
-        rf"({SAMPLE_FORMULA}){FORMULA_END}",
-        text,
-        re.IGNORECASE,
-    )
-    if moles_to_mass:
-        return ChemistryIntent(
-            kind="amounts",
-            chemistry_op="moles_to_mass",
-            params={"moles": float(moles_to_mass.group(1))},
-            units={"moles": "mol"},
-            formula=moles_to_mass.group(2),
-        )
-    # "How many mg is 0.0150 mol of NaOH?": the mass asked in milligrams or kilograms.
-    in_unit = _MOLES_IN_UNIT.search(text)
-    if in_unit:
-        return ChemistryIntent(
-            kind="amounts",
-            chemistry_op="moles_to_mass",
-            params={"moles": float(in_unit.group("moles"))},
-            units={"moles": "mol", "answer": _MASS_UNITS[in_unit.group("unit").lower()]},
-            formula=in_unit.group("formula"),
-        )
 
     moles_to_particles = _MOLES_TO_PARTICLES.search(text)
     if moles_to_particles:

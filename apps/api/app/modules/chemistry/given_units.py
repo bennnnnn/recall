@@ -71,6 +71,8 @@ _SYMBOLS: dict[str, str] = {
     "mol/L": "mole / liter",
     "mol/kg": "mole / kilogram",
     "g/mol": "gram / mole",
+    "kg/mol": "kilogram / mole",
+    "mg/mol": "milligram / mole",
     # A density: a gas in g/L, a liquid in g/mL.
     "g/L": "gram / liter",
     "g/mL": "gram / milliliter",
@@ -147,8 +149,14 @@ _SYMBOLS: dict[str, str] = {
 
 # Spelled-out units, matched without case.
 _WORDS: dict[str, str] = {
+    "grams per mole": "gram / mole",
+    "gram per mole": "gram / mole",
     "grams": "gram",
     "gram": "gram",
+    "milligrams": "milligram",
+    "milligram": "milligram",
+    "millimoles": "millimole",
+    "millimole": "millimole",
     "kilograms": "kilogram",
     "kilogram": "kilogram",
     "liters": "liter",

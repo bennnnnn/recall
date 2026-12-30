@@ -14,6 +14,7 @@ from app.modules.chemistry.solvers.display import (
     atomic_mass,
     carried,
     const,
+    given_row,
     inp,
     mean,
     molar_mass_text,
@@ -21,6 +22,8 @@ from app.modules.chemistry.solvers.display import (
     num,
     qty,
     table_num,
+    typed_unit,
+    used,
     verified,
 )
 from app.modules.chemistry.solvers.params import require
@@ -31,8 +34,10 @@ from app.modules.chemistry.stoichiometry import (
 )
 from app.services.solving import SolveServiceError
 
-# A mass in grams, in the unit a question asks it in.
-_GRAMS_IN = {"mg": 1000.0, "kg": 0.001}
+# A spoken or written prefix changes the input and output in opposite directions.
+_MASS_SCALES = (("mg", 0.001), ("kg", 1000.0))
+_AMOUNT_SCALES = (("mmol", 0.001),)
+_MOLAR_SCALES = tuple((f"{unit}/mol", size) for unit, size in _MASS_SCALES)
 
 
 def _molar_mass(formula: str) -> float:
@@ -91,40 +96,46 @@ def _per_unit(formula: str, per_formula: int) -> tuple[str, ...]:
     return () if per_formula == 1 else (f"atoms per {formula} = {per_formula}",)
 
 
-def _mass_to_moles(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
-    """``n = m / M``."""
-    mass = require(intent, "mass", non_negative=True)
-    moles = mass / molar
-    value = f"{num(moles)} mol"
-    return verified(
-        "Verified amount of substance",
-        (f"m = {inp(mass)} g", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-        "Amount, n",
-        *stated("mass_to_moles"),
-        (f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol",),
-        f"n({formula}) = {value}",
-        value,
-    )
+def _convert_amount(intent: ChemistryIntent, formula: str) -> ChemistryResult:
+    """One molar mass for the givens, working and answer in either direction."""
+    label = f"M({formula})"
+    if "molar_mass" in intent.params:
+        molar = require(intent, "molar_mass", positive=True)
+        shown = used(molar)
+        given = given_row(label, molar, "g/mol", typed_unit(molar, _MOLAR_SCALES))
+    else:
+        molar = _molar_mass(formula)
+        shown = molar_mass_working(molar)
+        given = f"{label} = {shown} g/mol"
 
+    scales: tuple[tuple[str, float], ...]
+    if intent.chemistry_op == "mass_to_moles":
+        mass = require(intent, "mass", non_negative=True)
+        sample = given_row("m", mass, "g", typed_unit(mass, _MASS_SCALES))
+        result, symbol, unit, scales = mass / molar, "n", "mol", _AMOUNT_SCALES
+        title, find = "Verified amount of substance", "Amount, n"
+        rows = [f"n = {used(mass)} g / {shown} g/mol"]
+    else:
+        moles = require(intent, "moles", non_negative=True)
+        sample = given_row("n", moles, "mol", typed_unit(moles, _AMOUNT_SCALES))
+        result, symbol, unit, scales = moles * molar, "m", "g", _MASS_SCALES
+        title, find = "Verified mass", "Mass, m"
+        rows = [f"m = ({used(moles)} mol)({shown} g/mol)"]
 
-def _moles_to_mass(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
-    """``m = n M``, then in the unit asked when that is not grams."""
-    moles = require(intent, "moles", non_negative=True)
-    mass = moles * molar
-    value = f"{num(mass)} g"
-    rows = [f"m = ({qty(moles, 'mol')})({molar_mass_working(molar)} g/mol)"]
+    value = f"{num(result)} {unit}"
     asked = intent.units.get("answer")
-    if asked in _GRAMS_IN:
-        # "How many mg is 0.0150 mol of NaOH?": the grams, then the unit asked.
-        rows.append(f"m = {value} = {num(mass * _GRAMS_IN[asked])} {asked}")
-        value = f"{num(mass * _GRAMS_IN[asked])} {asked}"
+    for target, size in scales:
+        if target == asked:
+            converted = f"{num(result / size)} {target}"
+            rows.append(f"{symbol} = {value} = {converted}")
+            value = converted
     return verified(
-        "Verified mass",
-        (f"n = {inp(moles)} mol", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-        "Mass, m",
-        *stated("moles_to_mass"),
+        title,
+        (sample, given),
+        find,
+        *stated(intent.chemistry_op),
         rows,
-        f"m({formula}) = {value}",
+        f"{symbol}({formula}) = {value}",
         value,
     )
 
@@ -218,11 +229,9 @@ def _particles_to_moles(
 def solve_amount(intent: ChemistryIntent) -> ChemistryResult:
     op = intent.chemistry_op
     formula = _formula(intent)
+    if op in {"mass_to_moles", "moles_to_mass"}:
+        return _convert_amount(intent, formula)
     molar = _molar_mass(formula)
-    if op == "mass_to_moles":
-        return _mass_to_moles(intent, formula, molar)
-    if op == "moles_to_mass":
-        return _moles_to_mass(intent, formula, molar)
     per_formula, noun = _particles_per_formula(intent, formula)
     if op == "moles_to_particles":
         return _moles_to_particles(intent, formula, per_formula, noun)

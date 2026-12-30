@@ -73,6 +73,7 @@ _ANIONS: tuple[Ion, ...] = (
     Ion("HSO4", "hydrogen sulfate", -1, polyatomic=True),
     Ion("CO3", "carbonate", -2, polyatomic=True),
     Ion("HCO3", "hydrogen carbonate", -1, polyatomic=True),
+    Ion("HC8H4O4", "hydrogen phthalate", -1, polyatomic=True),
     Ion("PO4", "phosphate", -3, polyatomic=True),
     Ion("HPO4", "hydrogen phosphate", -2, polyatomic=True),
     Ion("H2PO4", "dihydrogen phosphate", -1, polyatomic=True),

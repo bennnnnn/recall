@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache, partial
 
+from app.modules.chemistry.conversion import read_conversion
 from app.modules.chemistry.dilution import fit_dilution
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
@@ -33,7 +34,7 @@ from app.modules.chemistry.formula_laws import FORMULA_LAWS
 from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import HYDRATE_DOT, read_chemistry_text
-from app.modules.chemistry.laws import LAWS, ChemistryLaw
+from app.modules.chemistry.laws import LAWS, MASS_CONVERSIONS, ChemistryLaw
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import STANDARD_REDUCTION, STANDARD_TEMPERATURE_K
 from app.modules.chemistry.species_facts import (
@@ -69,6 +70,7 @@ from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 logger = logging.getLogger(__name__)
 
+_OTHER_LAWS = tuple(law for law in LAWS if law not in MASS_CONVERSIONS)
 _ACID_BASE_LAWS = tuple(law for law in LAWS if law.kind == "acid_base")
 _VERBS = re.compile(
     r"\b(?:find|calculate|compute|determine|work\s+out|estimate|evaluate|whats?|convert|"
@@ -378,7 +380,7 @@ def bind_chemistry_intent(text: str) -> ChemistryIntent | None:
 def _bind(text: str) -> ChemistryIntent | None:
     if _SECOND_REQUEST.search(text):
         return None
-    intent = _bind_laws(text, LAWS)
+    intent = _bind_conversion(text) or _bind_laws(text, _OTHER_LAWS)
     if intent is None:
         standard = without_standard_acid_base_temperature(text)
         intent = None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)
@@ -459,10 +461,37 @@ def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | N
     if strongest is None:
         return None
     (law, formula), filled = strongest
+    return _intent(law, filled, formula if isinstance(formula, str) else None)
+
+
+def _bind_conversion(text: str) -> ChemistryIntent | None:
+    conversion = read_conversion(text)
+    if conversion is None:
+        return None
+    prepared = Prepared(text, (conversion.formula,), text)
+    subject = Subject(
+        units=CHEMISTRY_UNITS, fallback=partial(_fallback, prepared), unit_of=_declared
+    )
+    match = only_strongest_fit(
+        [(law, law.spec, 1) for law in MASS_CONVERSIONS], conversion.question, subject
+    )
+    if not match:
+        return None
+    law, filled = match
+    return _intent(law, filled, conversion.formula, conversion.answer_unit)
+
+
+def _intent(
+    law: ChemistryLaw, filled: Fit, formula: str | None, answer_unit: str | None = None
+) -> ChemistryIntent | None:
     converted = _converted(law, filled)
     if converted is None:
         return None
     params, units = converted
+    if answer_unit and answer_unit not in {"g", "mol"}:
+        units["answer"] = answer_unit
+    if law in MASS_CONVERSIONS and "molar_mass" in params:
+        units["molar_mass"] = "g/mol"
     try:
         return ChemistryIntent(
             # The catalog's kind is a str; the model validates it against its Literal.
@@ -470,7 +499,7 @@ def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | N
             chemistry_op=law.op,
             params=params,
             units=units,
-            formula=formula if isinstance(formula, str) else None,
+            formula=formula,
         )
     except ValueError:
         return None
