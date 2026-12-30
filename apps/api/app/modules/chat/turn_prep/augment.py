@@ -346,6 +346,32 @@ def _prior_user_lines(
     return _prompt_prior_user_messages(prompt_messages, request.content)[-_PRIOR_USER_LINES:]
 
 
+async def _reply_for_followup(
+    request: TurnRequest,
+    settings: Settings,
+    followup: SubjectFollowup,
+    referent: Referent | None,
+    augmented: Augmentation,
+) -> str | None:
+    """Replay a verified scene when requested, leaving extra questions to the model."""
+    if (
+        referent
+        and referent.replay
+        and (followup.physics or followup.chemistry)
+        and not augmented.asks_more
+    ):
+        from app.modules.chat.drawn_picture import replay_scene
+
+        scene = replay_scene(augmented.verified_subject)
+        if scene is not None:
+            return scene
+    # A general request to see the problem, recognized only by the read, gets a
+    # picture with the model's explanation instead of the solver's working again.
+    if referent is not None and followup.found and not asks_for_a_referent(request.content):
+        return None
+    return await augmented.direct_reply(request, followup, settings)
+
+
 async def augment_after_prompt(
     request: TurnRequest,
     identity: TurnIdentity,
@@ -403,23 +429,8 @@ async def augment_after_prompt(
     if timing is not None:
         timing.mark_phase("augment_done")
         timing.mark_prompt_ready()
-    # A problem worked again because the read alone says the line asks to see it ("can u
-    # show me a picture") is the model's to present around its picture, told so beside the
-    # line (``SHOWN_IT_NOTE``): a solver's own reply would be its working again, the scene
-    # it answers "draw it" with being for the words alone (review, 2026-11-22).
-    if (
-        instant_reply is None
-        and referent is not None
-        and referent.replay
-        and (followup.physics or followup.chemistry)
-        and not augmented.asks_more
-    ):
-        from app.modules.chat.drawn_picture import replay_scene
-
-        instant_reply = replay_scene(augmented.verified_subject)
-    shown_by_read = referent is not None and not asks_for_a_referent(request.content)
-    if instant_reply is None and not (shown_by_read and followup.found):
-        instant_reply = await augmented.direct_reply(request, followup, settings)
+    if instant_reply is None:
+        instant_reply = await _reply_for_followup(request, settings, followup, referent, augmented)
     subject = augmented.subject or followup.subject
     # A question with no answer as written is answered by the note that says why.
     answered = bool(

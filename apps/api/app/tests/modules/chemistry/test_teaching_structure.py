@@ -7,6 +7,7 @@ RDKit holds it to one molecule worth drawing. Anything else draws nothing.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -226,3 +227,30 @@ async def test_explicit_comparisons_keep_both_verified_structures_or_neither() -
             await figure.draw_structure("Draw CO2.", ["Show H2O."], _settings(), asked=True) is None
         )
         lookup.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def lookup(name: str) -> str:
+        if name == "CO2":
+            await started.wait()
+            raise OSError("lookup failed")
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "O"
+
+    with (
+        patch.object(figure, "read_compound", AsyncMock(return_value=("CO2", "H2O"))),
+        patch.object(figure, "_condensed", AsyncMock(return_value=None)),
+        patch.object(figure, "pubchem_structure", lookup),
+        pytest.raises(OSError, match="lookup failed"),
+    ):
+        await figure.draw_structure("Compare CO2 and H2O.", [], _settings(), asked=True)
+    assert cancelled.is_set()

@@ -13,13 +13,13 @@ mixture, a lone atom, no read, or no record: nothing is drawn, and the reply sta
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
+from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 
@@ -218,7 +218,7 @@ async def draw_structure(
     if isinstance(name, tuple):
         if not asked or not all(written_by_user(item, [question]) for item in name):
             return None
-        pair = await asyncio.gather(*(_structure(item, settings, True) for item in name))
+        pair = await gather_or_cancel(*(_structure(item, settings, True) for item in name))
         return "\n\n".join(f for f in pair if f) if all(pair) else None
     if name is None or not written_by_user(name, [question, *earlier]):
         return None
