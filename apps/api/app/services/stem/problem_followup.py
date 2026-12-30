@@ -61,12 +61,15 @@ _IN_UNIT = re.compile(
     re.IGNORECASE,
 )
 
+_VALUE_LINK = r"(?:in|after|for|within|over|at|of|from|to|with)"
+_CHANGE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
+
 # "and after 10 s", "what if it's dropped from 80 m", "and 0.001 M": one new value.
 _NEW_VALUE = re.compile(
     _LEAD + r"(?:(?:what about|how about|what if|try|with|instead)[ ,]+)?"
     r"(?:(?:it|she|he|they)(?:'s|'re| is| was| were| are)? )?"
     r"(?:[a-z]+ )?"
-    r"(?:(?:after|for|from|at|with|over|of|to|in) )?"
+    rf"(?:{_VALUE_LINK} )?"
     r"(?P<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?) ?"
     r"(?P<unit>[a-zμµ°/][a-zμµ°/^0-9.]{0,11})"
     r"(?: instead)?",
@@ -151,10 +154,36 @@ def asked_unit(line: str) -> str | None:
 _CLOCK_UNITS = frozenset({"am", "pm", "a.m", "p.m", "a.m.", "p.m.", "oclock", "o'clock"})
 
 
+# A standalone value, assignment, measurement or an item in a list of replacements.
+# The preceding verb cannot simply be discarded: a quantity acted on (a load
+# acquired or removed, fuel consumed) need not be the resulting total.
+_REPLACEMENT = re.compile(
+    rf"(?:\A|[=:,]|\b(?:is|was|were|are|be|as|{_VALUE_LINK}"
+    r"|if|about|try|instead|and|now|then|but|so|takes?|took|going)\b"
+    r"|(?:it|she|he)'s|they're)\s*(?:a\s+|an\s+)?\Z",
+    re.IGNORECASE,
+)
+
+
+def _plain_values(text: str) -> str:
+    """Fold scientific notation before stripping markup so positions and exponents agree."""
+    return without_markup(fold_scientific(text))
+
+
+def replacement_value(line: str, start: int) -> bool:
+    """The value at this position has an absolute binding in the follow-up."""
+    prefix = line[:start]
+    return _CHANGE.search(prefix) is None and _REPLACEMENT.search(prefix) is not None
+
+
 def new_value(line: str) -> tuple[str, str] | None:
     """``and after 10 s`` → ``("10", "s")``: one value with its unit, nothing else."""
     match = _NEW_VALUE.fullmatch(line)
-    if match is None or match.group("unit").lower() in _CLOCK_UNITS:
+    if (
+        match is None
+        or match.group("unit").lower() in _CLOCK_UNITS
+        or not replacement_value(line, match.start("value"))
+    ):
         return None
     return match.group("value"), match.group("unit")
 
@@ -258,7 +287,7 @@ def changes_relatively(line: str) -> bool:
 
 
 # A word that only introduces a value ("stops in 4 s"), left behind when the value goes.
-_INTRODUCER = re.compile(r"(?:in|after|for|within|over|at|of|from|to|with|by)[ \t]+$")
+_INTRODUCER = re.compile(rf"(?:{_VALUE_LINK}|by)[ \t]+$")
 
 
 def same_quantities(line: str, names: Mapping[str, object]) -> list[str]:
@@ -513,14 +542,18 @@ class GivenRewriter:
         of two would solve with a charge the user never gave), and the line asks nothing of
         its own or what the rewrite asks ("What is the momentum of a 5 kg ball?" is a new
         question, not a change to a kinetic energy problem)."""
-        taken = [given for value in new for given in self._values(value)]
+        taken = [given for value in new for given in self._values(_plain_values(value))]
         # Every value the line states must be the problem's kind: a quantity the problem
         # lacks ("thrown downward at 10 m/s" after a drop) is another problem, which no
         # rewrite of the old one solves. A pure number counts as a decimal one: "diamond
         # (n = 2.42)" is a change the rewrite must take, never one it drops.
-        kinds = {given.dimension for given in self._values(prior)}
-        stated_all = self._values(line)
-        if any(given.dimension not in kinds for given in stated_all):
+        kinds = {given.dimension for given in self._values(_plain_values(prior))}
+        plain = _plain_values(line)
+        stated_all = self._values(plain)
+        if any(
+            given.dimension not in kinds or not replacement_value(plain, given.start)
+            for given in stated_all
+        ):
             return False
         # One to one: "3.0 pC and 3.0 pC" are two values, which one named change never takes.
         left = list(taken)
@@ -556,19 +589,16 @@ class GivenRewriter:
     def states_new(self, prior: str, line: str) -> bool:
         """``line`` states a value ``prior`` does not, read with its unit: "20 minutes" after
         "20 seconds" is new, "Solve 1" names an item and states nothing."""
-        stated = self._values(prior)
+        stated = self._values(_plain_values(prior))
         return any(
-            not any(_same_value(given, old) for old in stated) for given in self._values(line)
+            not any(_same_value(given, old) for old in stated)
+            for given in self._values(_plain_values(line))
         )
 
-    def _values(self, text: str) -> list[Given]:
-        """The values ``text`` states: each with its unit, and each pure number that is a
+    def _values(self, plain: str) -> list[Given]:
+        """The values ``plain`` states: each with its unit, and each pure number that is a
         value (``pure_value``: an index, a coefficient, "n = 2"); never a count or an
         item's number."""
-        # Scientific notation folded first, before markup comes off ("$2 \\times 10^{-6}$"
-        # loses its caret and braces), so "2 x 10^-6 C" is one value, in any spelling;
-        # "$T_C = 200\\,\\mathrm{K}$" is 200 K.
-        plain = without_markup(fold_scientific(text))
         return [
             given
             for given in read_givens(plain, self.units)
@@ -634,7 +664,6 @@ def fully_read(prior: str) -> bool:
 _KELVIN = frozenset({"k", "kelvin", "kelvins"})
 # What every body has, so "the mass" of a two-body problem may be either's.
 _EVERY_BODYS = ("mass", "speed", "charge")
-_CHANGE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
 
 
 def _scales(prior: str, given: Given) -> bool:
