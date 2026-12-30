@@ -492,7 +492,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   phase as it changes. Without the microphone it says so in red ("Microphone is off") with Allow, which shows the phone's prompt again (Android after a first no), or Open Settings (iPhone, which asks once only); the same message says location or notifications are off (`lib/permissionOff.ts`; owner, 2026-12-29). A call
   has the whole screen: no header, no composer, no drawer swipe, only the face, and mute and end
   (✕) at the bottom, both white with a grey border; only ✕ ends the call. A tap on the face takes
-  it down between those two and shows the chat: your words appear at each short pause, Raylem's a
+  it down between those two and shows the chat: your words appear as you say them, Raylem's a
   sentence at a time, with no buttons under the replies until the call ends; another tap takes it
   back to the middle (owner, 2026-12-29). The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the

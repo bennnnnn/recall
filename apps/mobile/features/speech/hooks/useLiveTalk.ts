@@ -157,7 +157,7 @@ function useHangUpOnLeave(closeRef: RefObject<() => void>) {
 function useDock() {
   const [docked, setDocked] = useState(false);
   const toggleDocked = useCallback(() => setDocked((now) => !now), []);
-  return { docked, setDocked, toggleDocked };
+  return { docked, setDocked, toggleDocked, dockedNow: useLatestRef(docked) };
 }
 
 export function useLiveTalk({
@@ -182,7 +182,7 @@ export function useLiveTalk({
   const mutedNow = useLatestRef(muted);
   /** The reply's audio is playing on the phone: the only time the orb moves. */
   const [voicePlaying, setVoicePlaying] = useState(false);
-  const { docked, setDocked, toggleDocked } = useDock();
+  const { docked, setDocked, toggleDocked, dockedNow } = useDock();
   const callRef = useRef<LiveTalkCall | null>(null);
   const turnChatIdRef = useRef<string | null>(null);
   const visibleRef = useRef(false);
@@ -276,7 +276,7 @@ export function useLiveTalk({
         model,
         clientTimezone: getDeviceTimezone(),
         signal: connecting.signal,
-        mutedAtStart: () => mutedNow.current,
+        mutedAtStart: () => mutedNow.current, wordsShown: () => dockedNow.current,
         onView,
         onThread: (turnId, event) => onThread(turnId, event, activeChatId), // its chat's, even once left
         onSay: (key) => reportRecoverableError(feedback, t(key)),
@@ -292,7 +292,7 @@ export function useLiveTalk({
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow, setDocked]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow, setDocked, dockedNow]);
   // Bound once the render commits: the call's callbacks, and Allow on the microphone's red message.
   useLayoutEffect(() => { closeRef.current = close; openRef.current = () => void open(); });
 

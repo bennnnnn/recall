@@ -168,8 +168,8 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
     if (options.signal?.aborted) onAbort(); // hung up while the token refreshed
     const connection: LiveTalkConnection = {
       sendTurn: (turn) => sendJson(socket, turnFrame(turn)),
-      sendEarly: ({ id, sampleRate, audioBase64, more }) =>
-        void sendJson(socket, { type: "early", id, sample_rate: sampleRate, audio_base64: audioBase64, more }),
+      sendEarly: ({ id, sampleRate, audioBase64, more, show }) =>
+        void sendJson(socket, { type: "early", id, sample_rate: sampleRate, audio_base64: audioBase64, more, show }),
       listen: (offerSdp) => new Promise<string>((resolveListen, rejectListen) => {
         if (listenAnswer || !sendJson(socket, { type: "listen_offer", sdp: offerSdp })) {
           rejectListen(new Error("listen_failed"));

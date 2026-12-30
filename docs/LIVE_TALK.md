@@ -129,7 +129,7 @@ frame is JSON text.
 |---|---|---|
 | `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error`. The token's expiry is checked here; each later turn checks only that no sign-out or deletion revoked it, so a call outlives its token's hour. The phone refreshes an hour-old token before it connects |
 | `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
-| `early` | `id` (1-64 chars), `sample_rate`, `audio_base64` (16-bit mono PCM: the sound since the last one with this `id`), `more` (true: speech still going, a 10 s part, only kept) | What the user has said by a pause, transcribed at once (`modules/speech/live_early.py`); more speech sends more, and the whole is transcribed again |
+| `early` | `id` (1-64 chars), `sample_rate`, `audio_base64` (16-bit mono PCM: the sound since the last one with this `id`), `more` (true: speech still going, a 10 s part, only kept), `show` (true, with `more`: sent about every 0.7 s of speech while the chat shows; its words come back as `words` and answer no turn) | What the user has said by a pause, transcribed at once (`modules/speech/live_early.py`); more speech sends more, and the whole is transcribed again |
 | `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open), `early` (the utterance sent as it was said) + `lead_ms`, or `audio_base64` + `filename` + `lead_ms` (a recorded clip, and how long it ran before the speech began), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
 | `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard`; it also sets when an interrupted reply's voice starts counting toward the month's minutes (at most 4 s after the first clip was sent) |
@@ -142,7 +142,7 @@ frame is JSON text.
 | `ready` | `remaining_seconds`, `limit_seconds` | The call may start |
 | `listen_answer` | `sdp` | OpenAI's answer: the call's transcriber is open |
 | `listen_failed` | | No transcriber: the phone sends each turn's sound itself |
-| `words` | `id` (the `early` frame's), `text` | What the user has said so far, at each pause; none once the turn is sent |
+| `words` | `id` (the `early` frame's), `text` | What the user has said so far, at each pause and, while the chat shows, as they speak; none once the turn is sent |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
 | `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `levels` (the clip's loudness, 0 to 100, one for each 50 ms: the face moves with it, `voice_levels.py`), `text` | One spoken sentence, in `seq` order |
