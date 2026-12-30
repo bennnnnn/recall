@@ -592,6 +592,16 @@ class _RoundHooks:
     stem: bool
 
 
+def _round_messages(ctx: StreamContext, settings: Settings) -> list[dict[str, Any]]:
+    """Apply turn instructions to each model call without editing saved messages."""
+    messages = ctx.prompt_messages
+    if ctx.guided_hint:
+        messages = with_note_in_user_line(messages, GUIDED_HINT)
+    if settings.spoken_turn:
+        messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
+    return messages
+
+
 async def _stream_round(
     deps: ChatTurnDeps,
     settings: Settings,
@@ -605,16 +615,10 @@ async def _stream_round(
     scaffold: ReplyFilter,
 ) -> AsyncGenerator[str]:
     """One model call's tokens, added to the reply; its tool calls land on the round."""
-    # A spoken turn's voice note rides in the user's line of each call (``VOICE_TURN_NOTE``).
-    messages = ctx.prompt_messages
-    if ctx.guided_hint:
-        messages = with_note_in_user_line(messages, GUIDED_HINT)
-    if settings.spoken_turn:
-        messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
     llm_stream = deps.llm.stream_chat_completion(
         settings=settings,
         model_alias=ctx.model,
-        messages=messages,
+        messages=_round_messages(ctx, settings),
         max_tokens=ctx.max_output_tokens,
         usage=usage,
         fallback_aliases=ctx.fallback_models,
