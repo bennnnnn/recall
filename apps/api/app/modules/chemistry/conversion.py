@@ -58,7 +58,7 @@ _SYMBOLS = {
 }
 _GIVEN_LABEL = re.compile(
     rf"\b(?:(?P<symbol>{longest_first(_SYMBOLS)})|(?P<name>(?i:{_QUANTITY})))\b"
-    rf"\s*(?i:of|{LABEL_LINK})\s*$"
+    rf"\s*(?i:of|(?:of (?P<sample>[\w()\[\]· -]{{1,100}}?))?{LABEL_LINK})\s*$"
 )
 _LAST_CLAUSE = re.compile(r"(?:^|[.?!,;:]|\band\b)\s*(?:then\s+)?(?=[a-z])", re.I)
 _PRESENTATION_GROUP = re.compile(r"(?<!\w)\(([^()]*)\)[.!?]*$")
@@ -230,6 +230,13 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
             unit = _SYMBOLS[symbol] if symbol else _TARGETS[label["name"].lower()]
             if dimension_of(unit) == given.dimension:
                 before = before[: label.start()]
+                if label["sample"]:
+                    # A setup can put its substance between the quantity and the
+                    # assignment. Keep it subject to the same agreement check.
+                    sample = label["sample"].strip()
+                    if not _substance(sample):
+                        return None
+                    before += f",{sample}"
             elif symbol:
                 return None
         if end:

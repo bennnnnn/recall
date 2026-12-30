@@ -399,3 +399,41 @@ def test_molar_mass_label_wraps_a_complete_formula(formula: str) -> None:
 def test_molar_mass_label_must_match_the_sample(label: str) -> None:
     prompt = f"Find the mass of 2 mol of Ca(OH)2. {label} = 74 g/mol."
     assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize(
+    ("setup", "ask", "answer"),
+    [
+        ("The mass of H2O is 36 g", "the number of moles", "2.0 mol"),
+        ("The amount of H2O is 2 mol", "the mass", "36 g"),
+        ("The amount of substance of water = 2 mol", "the mass", "36 g"),
+        ("The mass of sodium chloride: 58.44 g", "the amount", "1.000 mol"),
+        ("The number of moles of Ca(OH)2 is 2 mol", "the mass", "1.5 × 10^2 g"),
+    ],
+)
+@pytest.mark.parametrize("order", ["{setup}. Find {ask}.", "Find {ask}. {setup}."])
+def test_given_quantity_can_name_its_substance(
+    setup: str, ask: str, answer: str, order: str
+) -> None:
+    question = order.format(setup=setup, ask=ask)
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize("name", ["water and NaCl", "NaCl in solution", "water with added salt"])
+def test_given_label_keeps_other_substances_and_conditions(name: str) -> None:
+    assert extract_chemistry_intent(f"The mass of {name} is 36 g. Find the moles.") is None
+
+
+@pytest.mark.asyncio
+async def test_saved_answer_only_respects_requested_precision(thread_sympy_executor: None) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    question = "Find the mass of 2.00 mol of H2O to 2 decimal places, just the answer."
+    route = await route_case(Case("answer-only", "chemistry", question, Expect(), ""))
+    assert route.solved and route.instant_text
+    reply = await saved_reply(route)
+    assert "**Given**" not in reply and "**Substitution**" not in reply
+    assert "verified: true" in reply and r"36.03\,\mathrm{g}" in reply

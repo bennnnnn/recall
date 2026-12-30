@@ -9,8 +9,14 @@ from typing import ClassVar, Literal
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers import ChemistryResult, solve_chemistry
 from app.modules.chemistry.solvers.display import verified
+from app.modules.chemistry.tex import chemistry_tex
 from app.services.solving import ImpossibleProblemError, SolveServiceError, VerifiedSolveBlock
-from app.services.stem.workout import WORKOUT_PROMPT_RULE, formula_heading, method_heading
+from app.services.stem.workout import (
+    WORKOUT_PROMPT_RULE,
+    formula_heading,
+    math_line,
+    method_heading,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +32,27 @@ class VerifiedChemistry(VerifiedSolveBlock):
     # writes it, never the two decimal places of physics' and maths' cards.
     card_precision_own: ClassVar[bool] = True
 
-    @property
-    def answer_for_options(self) -> str | None:
-        """Compare a measured answer before rounding to the data's significant figures."""
+    def _before_rounding(self) -> str | None:
+        """A single measured result before rounding to the data's significant figures."""
         answer = self.canonical_answer
         if not answer or answer.count(" = ") != 1:
             return answer
         return self.result.unrounded_value(answer)
+
+    @property
+    def answer_for_options(self) -> str | None:
+        return self._before_rounding()
+
+    def working_for_card(self, value: str) -> str | None:
+        """Use the same calculation as a worked answer, only for its own typeset card."""
+        answer = self.canonical_answer
+        worked = self._before_rounding()
+        if not answer or not worked or worked == answer or self.result.verbatim:
+            return None
+        if chemistry_tex(answer) != value:
+            return None
+        tex = chemistry_tex(worked)
+        return math_line(tex) if tex else None
 
     @property
     def prompt_text(self) -> str:

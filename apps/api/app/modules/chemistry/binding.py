@@ -408,6 +408,10 @@ def _misses_asked_element(text: str, intent: ChemistryIntent) -> bool:
         return False
     for match in _ELEMENT_ASKED.finditer(text):
         word = match.group("word")
+        # The word before a group in the complete formula (Ca in Ca(OH)2)
+        # does not name a separate requested element.
+        if len(word) < len(intent.formula) and text.startswith(intent.formula, match.start("word")):
+            continue
         symbol = element_symbol(word)
         if symbol is None or _names_compound(word, match.group("rest").split()):
             continue

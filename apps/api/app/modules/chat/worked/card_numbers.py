@@ -228,7 +228,13 @@ def _format_cards(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
     shown = card_numbers(
-        text, precision, keep_checked=True, solver_numbers=unchecked, own=own, comma=comma
+        text,
+        precision,
+        keep_checked=True,
+        solver_numbers=unchecked,
+        own=own,
+        comma=comma,
+        solver=verified,
     )
     return shown if comma else working_zeros(shown, question, plain_numbers)
 
@@ -238,6 +244,7 @@ def card_numbers(
     precision: Precision,
     *,
     keep_checked: bool = False,
+    solver: VerifiedSolveBlock | None = None,
     solver_numbers: frozenset[str] = frozenset(),
     model_cards: bool = True,
     own: OwnPrecision | None = None,
@@ -281,6 +288,10 @@ def card_numbers(
             changes.append((fence.body_start, fence.body_end, cents))
             continue
         if keep_checked and _solver_card(body, solver_numbers):
+            # An answer-only reply hides the calculation. It can still supply
+            # digits for an explicit precision, without adding prose to the reply.
+            if not ruled and solver is not None and above.strip() == _heading_above(above):
+                above = solver.working_for_card(answer_header_and_value(body)[1]) or above
             # A form asked (scientific notation) is no precision: a checked card keeps its
             # data's figures, shown in the form (146 g is 1.46 x 10^2 g; review of #2716).
             if (ruled and not precision.power) or (
