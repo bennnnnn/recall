@@ -193,14 +193,15 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
       onScrollToLatest: scrollToLatest, quotaNudgeVisible: quotaNudgeVisible && !outOfMessages, quotaLabel, quotaOut: outOfMessages, quotaOutLabel,
       onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
       onQuotaDismiss: quotaDismiss,
-      // A send refused for the day's messages is said in the chat too, never as the banner.
-      chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
+      // A send refused for the day's messages is said in the chat too, never as the banner. During a
+      // call it waits: its Retry would start a text reply the call has no Stop for.
+      chatError: p.liveTalkActive || (outOfMessages && chatError?.outOfMessages) ? null : chatError,
       isPaid, onUpgrade, onRetryChatError: retryChatError, onDismissChatError: dismissChatError,
       offlineFoot: p.offlineFoot,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
       quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError,
-      dismissChatError, p.offlineFoot],
+      dismissChatError, p.offlineFoot, p.liveTalkActive],
   );
 }
 

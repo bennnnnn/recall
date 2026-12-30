@@ -75,7 +75,7 @@ const listBottomPadRef = { current: 0 };
 const keyboardLift = { value: 0 } as never;
 
 function useHarness(
-  streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false, refused = outOfMessages,
+  streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false, refused = outOfMessages, call?: { up: boolean; docked: boolean },
 ) {
   const bodyProps = useChatScreenBodyProps({
     styles,
@@ -158,7 +158,7 @@ function useHarness(
       outOfMessages,
     },
     errors: {
-      chatError: refused ? { kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true } : null,
+      chatError: call ? { kind: "generic", message: "chat.model_unavailable" } : refused ? { kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true } : null,
       dismissChatError,
     },
     retryChatError,
@@ -167,6 +167,7 @@ function useHarness(
     isOffline,
     onOfflineBlocked,
     offlineFoot: null,
+    liveTalkActive: call?.up, liveTalkDocked: call?.docked,
     streaming,
     replySaving,
     sendBusy: false,
@@ -309,6 +310,18 @@ describe("useChatScreenBodyProps", () => {
     expect(result.current.bodyProps.sheets).toMatchObject({
       upgradeVisible: false, upgradeSource: "other", onCloseUpgrade: closeUpgrade,
     });
+  });
+
+  it("shows no header and no error to retry during a live talk call, and has them back after", async () => {
+    const { result, rerender } = await renderHook(
+      ({ up }: { up: boolean }) => useHarness(false, [message], false, false, false, false, false, { up, docked: up }),
+      { initialProps: { up: true } },
+    );
+    expect(result.current.bodyProps.list.header).toBeNull();
+    expect(result.current.bodyProps.chrome.chatError).toBeNull();
+    await rerender({ up: false });
+    expect(result.current.bodyProps.list.header).not.toBeNull();
+    expect(result.current.bodyProps.chrome.chatError).toMatchObject({ message: "chat.model_unavailable" });
   });
 
   it("hides header chrome while the drawer is open without dropping the measured list inset", async () => {
