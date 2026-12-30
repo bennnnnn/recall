@@ -31,12 +31,16 @@ const SEND_RATE = 16_000;
  * frame is 1.8 MB: under the server's 2 MiB `--ws-max-size`.
  */
 const PART_MS = 10_000;
+/** While the chat shows, speech goes up this often, so its words are written as it is said. */
+const SHOW_MS = 700;
 
-export type EarlySpeech = { id: string; sampleRate: number; audioBase64: string; more?: boolean };
+export type EarlySpeech = { id: string; sampleRate: number; audioBase64: string; more?: boolean; show?: boolean };
 
 type StreamEarHandlers = EarHandlers & {
   /** What the user said since the last pause: the utterance `id`'s next sound. */
   onPause: (speech: EarlySpeech) => void;
+  /** The chat shows, so the words are wanted while they are said. */
+  wordsShown?: () => boolean;
   /** This phone cannot stream its microphone. */
   onFailed: (error: unknown) => void;
 };
@@ -61,13 +65,15 @@ type Take = {
    * speech; `softWords` once there were enough to send again. */
   softRun: number;
   softWords: boolean;
+  /** When the last sound went up. */
+  sentAt: number;
 };
 
 function newTake(id: string, at: number): Take {
   return {
     id, mic: null, vad: startVad(at), settings: LISTENING, done: false,
     sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null,
-    roomDb: null, softRun: 0, softWords: false,
+    roomDb: null, softRun: 0, softWords: false, sentAt: 0,
   };
 }
 
@@ -85,15 +91,19 @@ function keepLead(take: Take, at: number): void {
   }
 }
 
+/** The words before a `pause`, a `part` of a long run, or a part whose words are to be `shown` now. */
+type Due = "pause" | "part" | "shown";
+
 /** The sound not sent yet, now sent; null when there is none. */
-function takeUnsent(take: Take, more: boolean): EarlySpeech | null {
+function takeUnsent(take: Take, due: Due): EarlySpeech | null {
+  const more = due !== "pause";
   if (!more) {
     take.sentVoiceAt = take.vad.lastVoiceAt;
     take.softRun = 0;
     take.softWords = false;
   }
   if (take.unsent.length === 0) return null;
-  const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent), ...(more ? { more } : {}) };
+  const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent), ...(more ? { more } : {}), ...(due === "shown" ? { show: true } : {}) };
   take.unsent = [];
   take.unsentMs = 0;
   return speech;
@@ -108,15 +118,17 @@ function hearSoftWords(take: Take, db: number, level: number): void {
   if (take.softRun >= SPEECH_START_READINGS) take.softWords = true;
 }
 
-/** What goes up after a reading: the words before a `pause`, a `part` of a long run, or nothing. */
-function dueNow(take: Take, at: number): "pause" | "part" | null {
+/** What goes up after a reading, if anything. */
+function dueNow(take: Take, at: number, wordsShown: boolean): Due | null {
   const { speechAt, lastVoiceAt } = take.vad;
   if (speechAt == null) {
     keepLead(take, at);
     return null;
   }
   take.leadMs ??= Math.max(0, take.unsentMs - (at - speechAt));
-  if (lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && take.sentVoiceAt !== lastVoiceAt) return "pause";
+  const newWords = lastVoiceAt != null && take.sentVoiceAt !== lastVoiceAt;
+  if (newWords && at - lastVoiceAt >= PAUSE_MS) return "pause";
+  if (lastVoiceAt === at && wordsShown && at - Math.max(speechAt, take.sentAt) >= SHOW_MS) return "shown";
   return take.unsentMs >= PART_MS ? "part" : null;
 }
 
@@ -176,9 +188,9 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     void close(current).then(() => handlers.onNoSpeech());
   };
 
-  /** `more`: a part of speech still going, transcribed only at its pause. */
-  const sendUnsent = (current: Take, more = false) => {
-    const speech = takeUnsent(current, more);
+  const sendUnsent = (current: Take, due: Due = "pause") => {
+    current.sentAt = now();
+    const speech = takeUnsent(current, due);
     if (speech) handlers.onPause(speech);
   };
 
@@ -193,8 +205,8 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
       restart: () => undefined,
       finish: (outcome) => finish(current, outcome),
     });
-    const due = dueNow(current, at);
-    if (due && !current.done) sendUnsent(current, due === "part");
+    const due = dueNow(current, at, handlers.wordsShown?.() ?? false);
+    if (due && !current.done) sendUnsent(current, due);
   };
 
   const onSamples = (current: Take, samples: Int16Array, sampleRate: number) => {
