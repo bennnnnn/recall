@@ -35,9 +35,12 @@ const HOLDS: Readonly<Record<string, readonly string[]>> = {
   nu: ["upsilon"],
 };
 
-/** Where a page lacks a key its neighbours have in sight: y and z beside x, log beside ln. */
+/** Where a page lacks a key its neighbours have in sight: y and z beside x, log beside ln, the letters angles go by beside θ (the Greek page has them all). */
 const ON_PAGE: Partial<Record<SymbolPage, Readonly<Record<string, readonly string[]>>>> = {
-  trig: { "var-x": ["var-y", "var-t", "var-n", "var-a", "var-b", "var-c"] },
+  trig: {
+    "var-x": ["var-y", "var-t", "var-n", "var-a", "var-b", "var-c"],
+    theta: ["alpha", "beta", "gamma", "delta", "phi", "omega", "lambda", "mu", "Delta"],
+  },
   calc: { "var-x": ["var-y", "var-t", "var-n", "var-a", "var-b", "var-c"], ln: ["log", "logn"] },
 };
 
