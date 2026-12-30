@@ -77,15 +77,6 @@ it("sends only the new sound when the user goes on after a pause", async () => {
   expect(heard.onUtterance).toHaveBeenCalledTimes(1);
 });
 
-it("a tap mid-word sends the rest and ends the turn", async () => {
-  const { ear: live, heard } = ear();
-  await live.listen("listening");
-  speak(800);
-  live.endNow();
-  expect(heard.onPause).toHaveBeenCalledTimes(1);
-  expect(heard.onUtterance).toHaveBeenCalledTimes(1);
-});
-
 it("hands over to the recorded clip where the microphone cannot be streamed", async () => {
   const { ear: live, heard } = ear();
   mockStart.mockRejectedValueOnce(new Error("mic_stream_unavailable"));

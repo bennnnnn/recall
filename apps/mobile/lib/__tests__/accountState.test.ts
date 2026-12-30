@@ -236,6 +236,8 @@ const NO_ACCOUNT_DATA = [
   // The plans offers' read-and-write queue: the offers file is the phone's, not an account's.
   "features/billing/model/welcomePlans.ts#pending",
   "features/chat/drawer/drawer.ts#_onTitlePendingChange",
+  // Whether a live talk call holds the drawer shut: gone with the chat screen.
+  "features/chat/drawer/heldTouch.ts#drawerHeld",
   "features/chat/hooks/useMathKeyboardInsert.ts#lastSystemKeyboardHeight",
   "features/chat/model/messageCache.ts#swept",
   "lib/api/validatorFiles.ts#swept",

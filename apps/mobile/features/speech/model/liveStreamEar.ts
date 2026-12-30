@@ -7,7 +7,7 @@
  */
 import type { EarHandlers, LiveEar } from "@/features/speech/model/liveEar";
 import {
-  LISTENING, onEarLevel, SOUND_LEVEL, SPEECH_START_READINGS, startVad, vadTap, type VadOutcome, type VadState,
+  LISTENING, onEarLevel, SOUND_LEVEL, SPEECH_START_READINGS, startVad, type VadOutcome, type VadState,
 } from "@/features/speech/model/liveVad";
 import { pcm16AtRate, pcm16Base64, pcm16Db } from "@/lib/audio/pcm";
 import { reportFailure } from "@/lib/sentry";
@@ -220,9 +220,6 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
       }
     },
     keep: () => undefined,
-    endNow: () => {
-      if (take) finish(take, vadTap(take.vad, now()));
-    },
     stop,
     close: stop,
   };

@@ -21,11 +21,13 @@ const call = {
   phase: "recording" as const,
   voicePlaying: false,
   muted: false,
-  toggle: jest.fn(),
+  stop: jest.fn(),
+  docked: false,
+  toggleDocked: jest.fn(),
   toggleMute: jest.fn(),
   close: jest.fn(),
 };
-const props = { call, headerInset: 0, bottomInset: 0 };
+const props = { call, bottomInset: 0 };
 
 describe("LazyLiveTalkOverlay", () => {
   it("loads the overlay when Live Talk first opens and keeps it for its exit", async () => {

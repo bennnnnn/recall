@@ -247,7 +247,7 @@ class _Call:
         self.reply: SpokenReply | None = None
         self.ended = False
         self.listener: Listener | None = None
-        self.early = EarlySpeech(self._early_words)
+        self.early = EarlySpeech(self._early_words, self._show_words)
         # The utterance whose place in the rate was taken: its later pauses take no other.
         self.early_counted = 0
         self.listening: asyncio.Task[None] | None = None
@@ -280,6 +280,9 @@ class _Call:
                 call,
                 TurnAsk(turn_id="", audio=clip, filename="turn.wav", speech_ms=0, ended_ms_ago=0),
             )
+
+    async def _show_words(self, early_id: str, text: str) -> None:
+        await self.call.send({"type": "words", "id": early_id, "text": text})
 
     def heard(self, turn_id: str, first_audio_ms: int) -> None:
         """The phone began playing ``turn_id``'s reply: its voice is counted from then."""

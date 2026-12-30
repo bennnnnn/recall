@@ -9,7 +9,7 @@
  *
  * On iOS the call's voice-processing mic lets the user be heard over Raylem's own voice, so
  * speaking over a reply interrupts it; on Android it does not listen while Raylem speaks
- * (`hearsOverReply`), and a tap interrupts. A session that fails mid-call says so (`onFailed`)
+ * (`hearsOverReply`), and the stop button interrupts. A session that fails mid-call says so (`onFailed`)
  * and the call goes on with the recorded-clip ear (`liveEar.ts`); Expo Go, which has no WebRTC,
  * only ever has that one.
  */
@@ -30,7 +30,7 @@ import {
   OVER_PLAYBACK,
   onEarLevel,
   startVad,
-  vadTap,
+  vadCutOff,
   type VadOutcome,
   type VadSettings,
   type VadState,
@@ -217,7 +217,7 @@ export async function openListenEar(options: {
     if (closed) return;
     // Words already heard are the turn, not lost with the session: the take that ended and
     // waits for its final text, or the one the user is still speaking (review of #3111).
-    const current = take && !take.done ? vadTap(take.vad, now()) : null;
+    const current = take && !take.done ? vadCutOff(take.vad, now()) : null;
     const heard = ending ?? (current?.type === "turn_ended" ? current : null);
     const text = heard ? words.text() : "";
     void close();
@@ -235,10 +235,6 @@ export async function openListenEar(options: {
     },
     keep: () => {
       if (take) take.settings = LISTENING;
-    },
-    endNow: () => {
-      const current = take;
-      if (current) void finish(current, vadTap(current.vad, now()));
     },
     stop: async () => {
       if (take) take.done = true;

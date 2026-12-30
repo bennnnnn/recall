@@ -84,18 +84,21 @@ type Params = {
   sendStatus?: string;
   stopGeneration: () => void;
   liveTalkActive?: boolean;
+  /** The call shows the chat, its face at the bottom. */
+  liveTalkDocked?: boolean;
 };
 
-/** The collapsible header; hidden while the drawer is open, which it reads itself, so this screen never re-renders for it. */
-function useHeader(p: Params): ReactElement {
+/** The collapsible header; none during a call (owner, 2026-12-29), and hidden while the drawer is open, which it reads itself, so this screen never re-renders for it. */
+function useHeader(p: Params): ReactElement | null {
   const { insetsTop, routeChatId, menuOverlayOpen, menuAnchorRef, chatTitle, titleGenerating } = p;
   const { headerMinimumHeight, onHeaderHeightChange } = p.layout;
   const { headerTitleLabel } = p.messageList;
   const { startNewChat } = p.routeLoader;
   const { setMenuVisible } = p.chatActions;
   const messagesLength = p.messages.length;
+  const call = p.liveTalkActive === true;
   return useMemo(
-    () => (
+    () => call ? null : (
       <WhileDrawerClosed>
         <ChatHeader
           paddingTop={insetsTop}
@@ -115,13 +118,13 @@ function useHeader(p: Params): ReactElement {
         />
       </WhileDrawerClosed>
     ),
-    [insetsTop, headerMinimumHeight, onHeaderHeightChange, menuOverlayOpen, headerTitleLabel, titleGenerating,
+    [call, insetsTop, headerMinimumHeight, onHeaderHeightChange, menuOverlayOpen, headerTitleLabel, titleGenerating,
       chatTitle, messagesLength, routeChatId, startNewChat, setMenuVisible, menuAnchorRef],
   );
 }
 
 /** The thread: its rows, paging and scroll handlers, kept identity-stable for FlashList. */
-function useListProps(p: Params, header: ReactElement): ChatScreenListProps {
+function useListProps(p: Params, header: ReactElement | null): ChatScreenListProps {
   const { messages, routeChatId } = p;
   const { listRef, handleScroll, handleScrollEnd, listScroll } = p.scroll;
   const { hasMoreOlder, loadingOlder, newerPage, chatLoading, loadOlderMessages, setOlderSeen, setSeenRows } = p.routeLoader;
@@ -138,7 +141,7 @@ function useListProps(p: Params, header: ReactElement): ChatScreenListProps {
 
 /** The composer's props. Its text lives in ComposerDraftContext, so keystrokes rebuild none of them. */
 function useComposerProps(p: Params): ChatScreenComposerProps {
-  const { streaming, replySaving, sendBusy, sendStatus, handleSend, stopGeneration, isOffline, liveTalkActive = false } = p;
+  const { streaming, replySaving, sendBusy, sendStatus, handleSend, stopGeneration, isOffline, liveTalkActive = false, liveTalkDocked = false } = p;
   const quotaBlocked = p.quotaBlocked ?? false;
   const keyboard = p.keyboard.composerKeyboard;
   const onNotice = p.chatActions.showActionBanner;
@@ -158,13 +161,13 @@ function useComposerProps(p: Params): ChatScreenComposerProps {
       onOpenMathScanner,
       onMathChromeHeightChange, onInputFrameExtraChange, onSend: handleSend, onStop: stopGeneration, isOffline, quotaBlocked,
       voiceAvailable, voiceRecording, voiceTranscribing, voiceSending, voiceMeterLevel, onVoicePress: toggleVoiceInput,
-      onSendVoice: sendVoiceTake, onCancelVoice: cancelVoiceInput, liveTalkActive,
+      onSendVoice: sendVoiceTake, onCancelVoice: cancelVoiceInput, liveTalkActive, liveTalkDocked,
     }),
     [keyboard, streaming, replySaving, attachPicking, sendBusy, sendStatus, pendingAttachment, removePendingAttachment,
       attachPastedText, onNotice, handlePickAttachment, onOpenMathScanner, onMathChromeHeightChange, onInputFrameExtraChange, handleSend,
       stopGeneration, isOffline, quotaBlocked, voiceAvailable, voiceRecording, voiceTranscribing, voiceSending, voiceMeterLevel,
       toggleVoiceInput,
-      sendVoiceTake, cancelVoiceInput, liveTalkActive],
+      sendVoiceTake, cancelVoiceInput, liveTalkActive, liveTalkDocked],
   );
 }
 

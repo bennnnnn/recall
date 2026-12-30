@@ -153,6 +153,13 @@ function useHangUpOnLeave(closeRef: RefObject<() => void>) {
   useFocusEffect(useCallback(() => () => closeRef.current(), [closeRef]));
 }
 
+/** Whether the face is at the bottom and the chat shows; every call opens full screen. */
+function useDock() {
+  const [docked, setDocked] = useState(false);
+  const toggleDocked = useCallback(() => setDocked((now) => !now), []);
+  return { docked, setDocked, toggleDocked };
+}
+
 export function useLiveTalk({
   token,
   chatId,
@@ -175,6 +182,7 @@ export function useLiveTalk({
   const mutedNow = useLatestRef(muted);
   /** The reply's audio is playing on the phone: the only time the orb moves. */
   const [voicePlaying, setVoicePlaying] = useState(false);
+  const { docked, setDocked, toggleDocked } = useDock();
   const callRef = useRef<LiveTalkCall | null>(null);
   const turnChatIdRef = useRef<string | null>(null);
   const visibleRef = useRef(false);
@@ -232,7 +240,8 @@ export function useLiveTalk({
     stopReadAloud();
     visibleRef.current = true;
     setMuted(false);
-    setPhase("thinking");
+    setPhase("connecting");
+    setDocked(false);
     setVisible(true);
     /** Leaves the screen, saying why when a gate stopped the call, unless it was closed meanwhile. */
     const leave = (gate: LiveTalkGate | null, error?: unknown) => {
@@ -283,7 +292,7 @@ export function useLiveTalk({
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow, setDocked]);
   // Bound once the render commits: the call's callbacks, and Allow on the microphone's red message.
   useLayoutEffect(() => { closeRef.current = close; openRef.current = () => void open(); });
 
@@ -293,11 +302,9 @@ export function useLiveTalk({
     callRef.current?.setMuted(next);
   }, [muted]);
 
-  // The face: listening, a tap sends what was said; thinking or speaking, a tap interrupts.
-  const toggle = useCallback(() => { callRef.current?.tap(); }, []);
+  const stop = useCallback(() => { callRef.current?.stop(); }, []);
 
-  // Added once when the call opens, so the drawer, opened over it later, hears Back first; and
-  // asked only while the chat is the screen on top (AndroidBackScreen).
+  // Asked only while the chat is the screen on top (AndroidBackScreen).
   useAndroidBack(visible, close);
 
   useEffect(() => {
@@ -327,7 +334,7 @@ export function useLiveTalk({
     muted,
     open,
     close,
-    toggle,
+    stop, docked, toggleDocked,
     toggleMute,
   };
 }

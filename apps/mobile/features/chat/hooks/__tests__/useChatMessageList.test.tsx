@@ -79,7 +79,7 @@ const live = {
   created_at: "2026-10-01T10:00:01Z",
 } as Message;
 
-function Rows({ messages, streaming, older }: { messages: Message[]; streaming: boolean; older?: boolean }) {
+function Rows({ messages, streaming, older, callUp }: { messages: Message[]; streaming: boolean; older?: boolean; callUp?: boolean }) {
   const { renderItem } = useChatMessageList({
     messages,
     streaming,
@@ -92,6 +92,7 @@ function Rows({ messages, streaming, older }: { messages: Message[]; streaming: 
     regenerateResponse: () => {},
     handleFeedback: () => false,
     onSelectSuggestion: () => {},
+    callUp,
   });
   // As FlashList does: one cell per key, the row inside it.
   return (
@@ -120,6 +121,18 @@ it("offers Regenerate and suggestions only at the actual end of the chat", async
   expect(view.queryByTestId("related-prompts")).toBeNull();
   await view.rerender(<Rows messages={messages} streaming={false} />);
   expect(view.getByTestId("regenerate")).toBeOnTheScreen();
+  expect(view.getByTestId("related-prompts")).toBeOnTheScreen();
+});
+
+// Listen would talk over the call, and Try again or a follow-up would send into it.
+it("shows no reply actions or suggestions during a live talk call, and has them back after", async () => {
+  const messages = [user, { ...live, id: "saved", content: "Done", related_prompts: ["More?"] }];
+  const view = await render(<Rows messages={messages} streaming={false} callUp />);
+  expect(view.getByText("Done")).toBeOnTheScreen();
+  expect(view.queryByTestId("assistant-actions")).toBeNull();
+  expect(view.queryByTestId("related-prompts")).toBeNull();
+  await view.rerender(<Rows messages={messages} streaming={false} />);
+  expect(view.getByTestId("assistant-actions")).toBeOnTheScreen();
   expect(view.getByTestId("related-prompts")).toBeOnTheScreen();
 });
 

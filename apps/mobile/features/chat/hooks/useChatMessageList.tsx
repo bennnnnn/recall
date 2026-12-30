@@ -48,6 +48,8 @@ type Options = {
   onSelectSuggestion?: (prompt: string) => void;
   imageGenerating?: boolean;
   onRetryImageGen?: () => void;
+  /** A live talk call is up: the replies' actions and follow-ups would talk or send over it. */
+  callUp?: boolean;
 };
 
 export function useChatMessageList({
@@ -63,7 +65,7 @@ export function useChatMessageList({
   handleFeedback,
   onSelectSuggestion,
   imageGenerating = false,
-  onRetryImageGen,
+  onRetryImageGen, callUp = false,
 }: Options) {
   useEffect(() => {
     if (messages.length === 0) setMenuVisible(false);
@@ -88,9 +90,9 @@ export function useChatMessageList({
       selectedModel,
       onRegenerate: regenerateResponse,
       onFeedback: handleFeedback,
-      onRetryImageGen,
+      onRetryImageGen, actionsHidden: callUp,
     }),
-    [emojiUse, selectedModel, regenerateResponse, handleFeedback, onRetryImageGen],
+    [emojiUse, selectedModel, regenerateResponse, handleFeedback, onRetryImageGen, callUp],
   );
 
   // Rows get strings, never the list: a reply's feedback, follow-ups or saved text changes
@@ -132,7 +134,7 @@ export function useChatMessageList({
       const showRelated =
         !streaming &&
         !finalizing &&
-        !imageGenerating &&
+        !imageGenerating && !callUp &&
         relatedPrompts.length > 0 &&
         Boolean(onSelectSuggestion);
       return (
@@ -148,7 +150,7 @@ export function useChatMessageList({
       sharedRowProps,
       streaming,
       finalizing,
-      imageGenerating,
+      imageGenerating, callUp,
       lastAssistantId,
       highlightedMessageId,
       sendingMessageId,

@@ -66,10 +66,8 @@ type Props = {
   /** After the last message, inside the scroll content (the keyboard spacer). */
   footer?: ReactElement | null;
   /**
-   * Live talk's call is drawn over the thread, under the header: a screen reader skips the
-   * messages it covers, as it skips a page under a sheet, and the thread is not drawn, since
-   * the header strip is see-through and the call's turns scrolled up behind it (owner,
-   * 2026-12-18). It stays mounted, so it is where it was when the call ends.
+   * Live talk's call is drawn over the thread, its face in the middle: a screen reader skips
+   * the messages it covers, as it skips a page under a sheet, and the thread is not drawn. It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
   /** What sits under the home's greeting: the last-chat card. */

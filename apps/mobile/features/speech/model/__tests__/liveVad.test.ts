@@ -4,7 +4,7 @@ import {
   OVER_PLAYBACK,
   startVad,
   vadLevel,
-  vadTap,
+  vadCutOff,
   type VadOutcome,
   type VadSettings,
   type VadState,
@@ -103,10 +103,10 @@ describe("liveVad", () => {
     expect(ended && "speechMs" in ended ? ended.speechMs : 0).toBeGreaterThanOrEqual(MAX_TURN_MS - READING_MS);
   });
 
-  it("ends the turn on a tap, or drops it when nothing was said", () => {
+  it("ends the turn when the ear fails, or drops it when nothing was said", () => {
     const spoken = feed([LOUD, LOUD, LOUD]).state;
-    expect(vadTap(spoken, 1_000)).toEqual({ type: "turn_ended", endedAt: 1_000, speechMs: 1_000 - READING_MS, leadMs: READING_MS });
-    expect(vadTap(startVad(0), 1_000)).toEqual({ type: "no_speech" });
+    expect(vadCutOff(spoken, 1_000)).toEqual({ type: "turn_ended", endedAt: 1_000, speechMs: 1_000 - READING_MS, leadMs: READING_MS });
+    expect(vadCutOff(startVad(0), 1_000)).toEqual({ type: "no_speech" });
   });
 
   it("needs a louder, longer voice over Raylem's own before it counts", () => {

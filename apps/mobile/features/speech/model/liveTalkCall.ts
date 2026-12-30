@@ -51,7 +51,8 @@ type CallOptions = {
 };
 
 export type LiveTalkCall = {
-  tap: () => void;
+  /** Raylem stops thinking or speaking, and listens. */
+  stop: () => void;
   setMuted: (muted: boolean) => void;
   hangUp: () => void;
 };
@@ -71,7 +72,7 @@ const LISTEN_OPEN_TIMEOUT_MS = 6_000;
 
 /**
  * Runs a command; the ear's are queued one after another (a stop before the next listen).
- * `turnOpen` says whether a turn is still the call's own: a tap or a hang-up while its clip
+ * `turnOpen` says whether a turn is still the call's own: a stop or a hang-up while its clip
  * was read sends nothing.
  */
 function runner(
@@ -124,9 +125,6 @@ function runner(
         return;
       case "stop_listening":
         onEar(() => parts.ear.stop());
-        return;
-      case "end_utterance":
-        parts.ear.endNow();
         return;
       case "upload":
         void upload(command);
@@ -238,7 +236,10 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   const parts: Parts = {
     ear: createStreamEar({
       ...earHandlers,
-      onPause: (speech) => parts.connection?.sendEarly(speech),
+      onPause: (speech) => {
+        parts.connection?.sendEarly(speech);
+        dispatch({ type: "said_so_far", id: speech.id });
+      },
       onFailed: (error) => {
         reportFailure("live_talk", error);
         clipEar();
@@ -287,7 +288,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   if (options.mutedAtStart?.()) dispatch({ type: "mute", muted: true });
   dispatch({ type: "ready" });
   return {
-    tap: () => dispatch({ type: "tap" }),
+    stop: () => dispatch({ type: "stop" }),
     setMuted: (muted) => dispatch({ type: "mute", muted }),
     hangUp: () => dispatch({ type: "hang_up" }),
   };

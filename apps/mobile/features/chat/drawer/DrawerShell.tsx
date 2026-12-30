@@ -33,7 +33,7 @@ import Animated, {
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import { DrawerProvider } from "@/contexts/DrawerContext";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
-import { onTouchHeld } from "@/features/chat/drawer/heldTouch";
+import { drawerHeld, onTouchHeld } from "@/features/chat/drawer/heldTouch";
 import { cappedDrawerWidth } from "@/features/chat/drawer/drawerPan";
 import { tap } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
@@ -59,11 +59,16 @@ const SPRING = {
   overshootClamping: true,
 } as const;
 
-/** 1 while the touch now down holds a key: its slide is the key's, until the next touch. */
-function useTouchHeld() {
+/**
+ * What keeps an edge swipe from opening the drawer. `touchHeld`: 1 while the touch now down
+ * holds a key, whose slide is the key's until the next touch. `shut`: 1 during a live talk call.
+ */
+function useDrawerHeld() {
   const touchHeld = useSharedValue(0);
+  const shut = useSharedValue(drawerHeld.get() ? 1 : 0);
   useEffect(() => onTouchHeld(() => { touchHeld.value = 1; }), [touchHeld]);
-  return touchHeld;
+  useEffect(() => drawerHeld.subscribe(() => { shut.value = drawerHeld.get() ? 1 : 0; }), [shut]);
+  return { touchHeld, shut };
 }
 
 /** A screen reader moves into the panel when it opens, as it does into a Sheet. */
@@ -76,6 +81,14 @@ function usePanelFocus(open: boolean, panelRef: RefObject<HostInstance | null>) 
     });
     return () => cancelAnimationFrame(frame);
   }, [open, panelRef]);
+}
+
+/** Keeps the drawer shut while `held` (a live talk call is up). */
+export function useDrawerHeldBy(held: boolean): void {
+  useEffect(() => {
+    drawerHeld.set(held);
+    return () => drawerHeld.set(false);
+  }, [held]);
 }
 
 export function DrawerShell({ children }: { children: ReactNode }) {
@@ -93,7 +106,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
   const isOpenSV = useSharedValue(0);
   const touchStartX = useSharedValue(0);
   const touchStartY = useSharedValue(0);
-  const touchHeld = useTouchHeld();
+  const { touchHeld, shut } = useDrawerHeld();
   const didActivate = useSharedValue(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenRef = useLatestRef(drawerOpen);
@@ -176,7 +189,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           const onPanel = openNow && touchStartX.value < w && dx < 0;
           if (onPanel && -dx < PANEL_DRAG) return;
           const onScrimClose = openNow && touchStartX.value >= w && dx < 0;
-          const onEdgeOpen = !openNow && touchHeld.value === 0 && touchStartX.value <= EDGE_WIDTH && dx > 0;
+          const onEdgeOpen = !openNow && touchHeld.value === 0 && shut.value === 0 && touchStartX.value <= EDGE_WIDTH && dx > 0;
           if (onPanel || onScrimClose || onEdgeOpen) {
             didActivate.value = 1;
             manager.activate();
@@ -231,7 +244,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
       animateTo,
       overlayOpacity,
       syncDrawer,
-      touchHeld,
+      touchHeld, shut,
       touchStartX,
       touchStartY,
       translateX,

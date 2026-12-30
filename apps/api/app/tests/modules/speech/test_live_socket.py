@@ -841,6 +841,15 @@ def _early_frame(pcm: bytes, early_id: str = "e1", **over: Any) -> dict[str, Any
     return {"type": "early", "id": early_id, "sample_rate": 16_000, "audio_base64": audio, **over}
 
 
+async def _shown_nowhere(early_id: str, text: str) -> None:
+    pass
+
+
+def _of_the_turn(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``frames`` without the words shown while the user still spoke."""
+    return [frame for frame in frames if frame["type"] != "words"]
+
+
 def _early_turn(turn_id: str = "t1", early_id: str = "e1") -> dict[str, Any]:
     frame = {"type": "turn", "turn_id": turn_id, "early": early_id, "speech_ms": 2000}
     return {**frame, "ended_ms_ago": 550, "lead_ms": 0}
@@ -859,7 +868,7 @@ def test_live_talk_words_of_a_pause_answer_the_turn_and_are_asked_once() -> None
             frames = _until(socket, "turn_end")
         finally:
             ws.__exit__(None, None, None)
-    assert frames[0] == {
+    assert _of_the_turn(frames)[0] == {
         "type": "transcript",
         "turn_id": "t1",
         "text": "What is the capital of Australia?",
@@ -868,6 +877,54 @@ def test_live_talk_words_of_a_pause_answer_the_turn_and_are_asked_once() -> None
     clips = [call.args[1] for call in seen["transcribe"].call_args_list]
     assert [len(clip) - 44 for clip in clips] == [32_000, 64_000]
     assert clips[1][44:] == b"\1\0" * 16_000 + b"\2\0" * 16_000
+
+
+def test_live_talk_shows_the_words_of_each_pause_while_the_user_speaks() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        seen["transcribe"].side_effect = ["What is the", "What is the capital?"]
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            _until(socket, "ready")
+            shown = []
+            for _ in range(2):
+                socket.send_json(_early_frame(b"\1\0" * 16_000))
+                shown.append(socket.receive_json())
+        finally:
+            ws.__exit__(None, None, None)
+    assert shown == [
+        {"type": "words", "id": "e1", "text": "What is the"},
+        {"type": "words", "id": "e1", "text": "What is the capital?"},
+    ]
+
+
+async def test_words_written_late_are_not_shown_over_newer_ones_or_after_the_turn() -> None:
+    writing: list[asyncio.Future[str]] = []
+    shown: list[tuple[str, str]] = []
+
+    async def transcribe(number: int, clip: bytes) -> tuple[str | None, float]:
+        writing.append(asyncio.get_running_loop().create_future())
+        return await writing[-1], 0.0
+
+    async def show(early_id: str, text: str) -> None:
+        shown.append((early_id, text))
+
+    async def written(which: int, text: str) -> None:
+        writing[which].set_result(text)
+        await asyncio.sleep(0.01)
+
+    early = EarlySpeech(transcribe, show)
+    for _ in range(3):
+        assert early.take(_early_frame(b"\1\0" * 100, "a"))
+        await asyncio.sleep(0.01)
+    await written(1, "How fast")
+    await written(0, "How")
+    assert shown == [("a", "How fast")]
+    said = early.finish("a")
+    await written(2, "How fast is it?")
+    assert shown == [("a", "How fast")]
+    assert said is not None and said.words is not None
+    assert await said.words == ("How fast is it?", 0.0)
 
 
 def test_live_talk_turn_asks_again_when_its_early_words_failed() -> None:
@@ -882,7 +939,7 @@ def test_live_talk_turn_asks_again_when_its_early_words_failed() -> None:
             frames = _until(socket, "turn_end")
         finally:
             ws.__exit__(None, None, None)
-    assert frames[0]["text"] == "What is the capital?"
+    assert _of_the_turn(frames)[0]["text"] == "What is the capital?"
 
 
 @pytest.mark.parametrize(
@@ -998,7 +1055,7 @@ async def test_an_utterance_id_used_again_is_counted_again() -> None:
         numbers.append(number)
         return "hi", 0.0
 
-    early = EarlySpeech(transcribe)
+    early = EarlySpeech(transcribe, _shown_nowhere)
     for _ in range(3):
         assert early.take(_early_frame(b"\1\0" * 100, "a"))
         assert early.take(_early_frame(b"\1\0" * 100, "a"))
@@ -1019,7 +1076,7 @@ async def test_early_words_under_way_are_few_and_the_turn_asks_for_the_whole() -
         await hold.wait()
         return "words", 0.0
 
-    early = EarlySpeech(transcribe)
+    early = EarlySpeech(transcribe, _shown_nowhere)
     for _ in range(10):
         assert early.take(_early_frame(b"\1\0" * 100, "a"))
     await asyncio.sleep(0)

@@ -3,13 +3,12 @@
  * (`startVoiceRecording`), its level read by the VAD (`liveVad.ts`). The call uses it where
  * the phone cannot stream its microphone (`liveStreamEar.ts`). It says when the user finished an utterance (with the
  * clip's file) and when it heard nothing worth sending. It never listens while Raylem speaks: the
- * recorder's mic would hear the speaker, so a tap on the face interrupts.
+ * recorder's mic would hear the speaker, so the stop button interrupts.
  */
 import {
   LISTENING,
   onEarLevel,
   startVad,
-  vadTap,
   type VadOutcome,
   type VadSettings,
   type VadState,
@@ -42,8 +41,6 @@ export type LiveEar = {
   listen: (mode: EarMode) => Promise<void>;
   /** The recording over playback becomes the user's turn (its speech already began). */
   keep: () => void;
-  /** The user tapped: the utterance ends now. */
-  endNow: () => void;
   /** Stop and drop the recording, if any. */
   stop: () => Promise<void>;
   /** The call is over: let the mic go. */
@@ -148,11 +145,6 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
     },
     keep: () => {
       if (take) take.settings = LISTENING;
-    },
-    endNow: () => {
-      const current = take;
-      if (!current) return;
-      void finish(current, vadTap(current.vad, now()));
     },
     stop,
     close: stop,

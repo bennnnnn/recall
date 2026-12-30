@@ -84,4 +84,11 @@ describe("liveTalkEvents", () => {
     const after = applyLiveTalkChatEvent(shown, "t1", { type: "done", user_message: user, assistant_message: reply });
     expect(after.map((row) => row.id)).toEqual(["u1", "a1"]);
   });
+
+  it("takes back words that were never sent, and only those", () => {
+    const said = applyLiveTalkChatEvent([], "c-1", { type: "user", text: "How fast is it?" });
+    const both = applyLiveTalkChatEvent(said, "c-2", { type: "user", text: "And how" });
+    expect(applyLiveTalkChatEvent(both, "c-2", { type: "unsaid" })).toEqual(said);
+    expect(applyLiveTalkChatEvent(said, "c-2", { type: "unsaid" })).toBe(said);
+  });
 });

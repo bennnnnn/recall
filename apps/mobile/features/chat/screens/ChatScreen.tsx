@@ -18,11 +18,12 @@ import { ChatScreenBody } from "@/features/chat/components/ChatScreenBody";
 import { ChatScreenMenuSheets } from "@/features/chat/components/ChatScreenMenuSheets";
 import { chatMenuSheetProps } from "@/features/chat/components/chatMenuSheetProps";
 import { liveTalkFromMenu } from "@/features/chat/model/liveTalkFromMenu";
+import { LIVE_TALK_BAR_HEIGHT } from "@/features/speech/model/liveTalkBar";
 import { LazyLiveTalkOverlay } from "@/features/speech/components/LazyLiveTalkOverlay";
 import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyles";
 import { COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
 import { composerAttachmentExtra } from "@/features/attachments/components/ComposerAttachmentPreview";
-import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
+import { DrawerShell, useDrawerHeldBy } from "@/features/chat/drawer/DrawerShell";
 import { ComposerDraftProvider, useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
 import { ClarifyActionsProvider } from "@/components/rich/clarifyContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -61,6 +62,9 @@ import { useScreenHeight } from "@/features/chat/hooks/useScreenHeight";
 import { sendStatusLine } from "@/features/chat/model/sendUpload";
 import { useKeyboardInset } from "@/features/chat/hooks/useKeyboardInset";
 import { firstUserText } from "@/features/chat/model/firstReply";
+
+/** What a live talk call's row takes in the composer's place. */
+const CALL_ROOM = { composerHeight: LIVE_TALK_BAR_HEIGHT, attachmentExtra: 0, mathBarExtra: 0 };
 
 /**
  * The route's chat and the message a Library item opens it at; anything but one server id names
@@ -168,6 +172,7 @@ function ChatScreen() {
     }),
   });
   const { liveTalk } = composerWiring;
+  useDrawerHeldBy(liveTalk.visible);
 
   useEffect(() => setActiveChatIdGlobal(chatId), [chatId]);
   useEffect(() => registerNewChat((opts) => {
@@ -194,12 +199,12 @@ function ChatScreen() {
     setMenuVisible: chatActions.setMenuVisible, regenerateResponse: handleRegenerate, regenerating,
     handleFeedback: chatActions.handleFeedback,
     onSelectSuggestion: user?.follow_up_suggestions_enabled === false ? undefined : sendTappedLine,
-    imageGenerating: imageGen.generating, onRetryImageGen: imageGen.retry,
+    imageGenerating: imageGen.generating, onRetryImageGen: imageGen.retry, callUp: liveTalk.visible,
   });
+  const composerRoom = liveTalk.visible ? CALL_ROOM : { composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra, attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra };
   const layout = useChatLayoutMetrics({
     insetsTop: insets.top, insetsBottom: insets.bottom, windowHeight, fontScale,
-    keyboardHeight: keyboard.keyboardHeight, composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra,
-    attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra,
+    keyboardHeight: keyboard.keyboardHeight, ...composerRoom,
     messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id,
   });
 
@@ -212,7 +217,7 @@ function ChatScreen() {
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
     isOffline, onOfflineBlocked: offline.notifyOfflineTap, offlineFoot: offline.offlineFoot, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
-    liveTalkActive: liveTalk.visible,
+    liveTalkActive: liveTalk.visible, liveTalkDocked: liveTalk.docked,
   });
   useWelcomePlans({ user, busy: streamActive || regenerating, usageReady: quotaNudge.usageReady, outOfCredit: quotaNudge.outOfMessages || chatError?.outOfMessages === true, open: upgrade.open });
 
@@ -220,13 +225,12 @@ function ChatScreen() {
 
   const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { streaming: streamActive, callUp: liveTalk.visible, historyPending, sendPhase, attachPicking: composerWiring.attachments.attachPicking, voiceRecording: composerWiring.voice.voiceRecording, voiceTranscribing: composerWiring.voice.voiceTranscribing, offline: isOffline });
   return (
-    <ClarifyActionsProvider send={sendTappedLine} busy={streamActive || regenerating}>
+    <ClarifyActionsProvider send={sendTappedLine} busy={streamActive || regenerating || liveTalk.visible}>
       <View style={{ flex: 1 }}>
         <ChatScreenBody {...bodyProps} />
         <LazyLiveTalkOverlay
           visible={liveTalk.visible}
           call={liveTalk}
-          headerInset={layout.headerInset}
           bottomInset={idleComposerBottomPad}
         />
 

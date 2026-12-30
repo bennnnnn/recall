@@ -5,7 +5,7 @@
  *
  * Speech starts once the level stays over the threshold for `SPEECH_START_READINGS` readings in
  * a row (a cough or a tap on the table is one). The turn ends after `END_SILENCE_MS` of quiet
- * after speech, when the user taps, or when its speech runs `MAX_TURN_MS`. A listen that hears no
+ * after speech, or when its speech runs `MAX_TURN_MS`. A listen that hears no
  * speech for `QUIET_RESTART_MS` starts its recording over, so a long silence never grows a file.
  */
 
@@ -63,7 +63,7 @@ export type VadSettings = { level: number; readings: number };
  * Whether the call's transcriber ear listens while Raylem's voice plays, so the user can cut it
  * off by speaking. Not on Android (owner, 2026-12-18): Raylem's voice plays through expo-audio,
  * which the call's WebRTC echo canceller does not hear, so on the S23 the mic took Raylem's own
- * words for the user's and the call answered itself turn after turn. There a tap on the face
+ * words for the user's and the call answered itself turn after turn. There the stop button
  * interrupts, as it does for the recorded-clip ear (`liveEar.ts`) on every phone.
  */
 export function hearsOverReply(os: string): boolean {
@@ -73,7 +73,7 @@ export function hearsOverReply(os: string): boolean {
 export const LISTENING: VadSettings = { level: SPEECH_LEVEL, readings: SPEECH_START_READINGS };
 export const OVER_PLAYBACK: VadSettings = { level: BARGE_IN_LEVEL, readings: BARGE_IN_READINGS };
 
-/** What a reading or a tap means for the turn. */
+/** What a reading means for the turn. */
 export type VadOutcome =
   | { type: "none" }
   | { type: "speech_started" }
@@ -126,8 +126,8 @@ export function vadLevel(
   return { state: next, outcome: { type: "none" } };
 }
 
-/** The user tapped to say they are done: the turn ends now, or holds nothing worth sending. */
-export function vadTap(state: VadState, at: number): VadOutcome {
+/** The ear failed mid-listen: the turn ends now, or holds nothing worth sending. */
+export function vadCutOff(state: VadState, at: number): VadOutcome {
   return ended(state, at);
 }
 

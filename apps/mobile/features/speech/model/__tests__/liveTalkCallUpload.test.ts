@@ -19,14 +19,14 @@ jest.mock("@/features/speech/model/liveEar", () => ({
   createLiveEar: (handlers: EarHandlers) => {
     earHandlers = handlers;
     const idle = async () => undefined;
-    return { hearsOverPlayback: false, listen: idle, keep: () => undefined, endNow: () => undefined, stop: idle, close: idle };
+    return { hearsOverPlayback: false, listen: idle, keep: () => undefined, stop: idle, close: idle };
   },
 }));
 jest.mock("@/features/speech/model/liveStreamEar", () => ({
   createStreamEar: (handlers: Parameters<typeof createStreamEar>[0]) => {
     streamHandlers = handlers;
     const idle = async () => undefined;
-    return { hearsOverPlayback: false, listen: idle, keep: () => undefined, endNow: () => undefined, stop: idle, close: idle };
+    return { hearsOverPlayback: false, listen: idle, keep: () => undefined, stop: idle, close: idle };
   },
 }));
 jest.mock("@/features/speech/model/livePlayback", () => ({
@@ -85,9 +85,9 @@ it("sends a clip whose turn is still open once it is read", async () => {
   expect(mockSendTurn.mock.calls[0]?.[0]).toMatchObject({ audioBase64: "QUJD", leadMs: 300 });
 });
 
-it("sends nothing when the user tapped while the clip was read, and deletes the clip", async () => {
+it("sends nothing when the user stopped it while the clip was read, and deletes the clip", async () => {
   const call = await callWithClipBeingRead();
-  call.tap();
+  call.stop();
   expect(mockInterrupt).toHaveBeenCalledTimes(1);
   await readFinishes();
   expect(mockSendTurn).not.toHaveBeenCalled();

@@ -4,9 +4,10 @@
  * show in the thread, hang up). `liveTalkCall.ts` holds it and runs the commands; tests drive it
  * with events alone.
  *
- * A turn is the user's utterance and the reply to it. The phone ends the utterance (the ear's
- * quiet, or a tap), sends it, and the server answers with the transcript, the reply's voice a
- * sentence at a time, and `turn_end` with the saved rows. A tap while Raylem speaks or thinks
+ * A turn is the user's utterance and the reply to it. While the user speaks, their words so far
+ * show at each pause as the next turn's line. The phone ends the utterance at the ear's
+ * quiet, sends it, and the server answers with the transcript, the reply's voice a
+ * sentence at a time, and `turn_end` with the saved rows. Stop while Raylem speaks or thinks
  * interrupts: the voice stops, the server stops the reply, and the ear listens again. Where the
  * ear hears the user over Raylem's voice (`hearsOverPlayback`: the call's transcriber, not on
  * Android, `hearsOverReply`), speaking over Raylem does the same.
@@ -36,10 +37,16 @@ export type LiveCallState = {
   muted: boolean;
   /** The reply's words so far, for its bubble while it speaks. */
   replyText: string;
+  /** The utterance being said, as the ear names it (`early`): only its words show. */
+  saying: string | null;
+  /** The user's line is shown from those words, with no transcript yet: it goes if none comes. */
+  draft: boolean;
 };
 
 export type LiveCallEvent =
   | { type: "ready" }
+  /** What was said by a pause went up, as the utterance `id`: its words so far may come. */
+  | { type: "said_so_far"; id: string }
   /** The ear heard the utterance end (`endedAt`: when the user stopped). */
   | { type: "speech_ended"; endedAt: number; speechMs: number }
   /** The ear heard nothing worth sending: it listens again. */
@@ -47,7 +54,8 @@ export type LiveCallEvent =
   | { type: "frame"; frame: LiveTalkFrame }
   | { type: "clip_started"; turnId: string; first: boolean; at: number }
   | { type: "drained"; turnId: string }
-  | { type: "tap" }
+  /** The stop button, while Raylem thinks or speaks. */
+  | { type: "stop" }
   /** Speech over Raylem's voice (an ear that `hearsOverPlayback` only). */
   | { type: "barge_in" }
   | { type: "mute"; muted: boolean }
@@ -61,8 +69,6 @@ export type LiveCallCommand =
   /** The recording running over playback is now the user's turn. */
   | { type: "keep_listening" }
   | { type: "stop_listening" }
-  /** The user tapped to say they are done: the ear ends the utterance now. */
-  | { type: "end_utterance" }
   | { type: "upload"; turnId: string; speechMs: number; endedAt: number }
   | { type: "interrupt" }
   | { type: "enqueue"; turnId: string; seq: number; audioBase64: string; contentType: string; levels: readonly number[] }
@@ -88,6 +94,8 @@ const LIVE_CALL_START: LiveCallState = {
   timeUp: false,
   muted: false,
   replyText: "",
+  saying: null,
+  draft: false,
 };
 
 /** A call about to connect; `callKey` is unique to it (its start time will do). */
@@ -95,33 +103,46 @@ export function liveCallStart(callKey: string): LiveCallState {
   return { ...LIVE_CALL_START, callKey };
 }
 
-/** The face's phase: listening is "recording", a call still connecting is "thinking". */
+/** The screen's phase: listening is "recording". */
 export function liveCallFacePhase(state: LiveCallState): LiveTalkPhase {
   if (state.phase === "listening") return "recording";
   if (state.phase === "speaking") return "speaking";
   if (state.phase === "closed") return "idle";
-  return "thinking";
+  return state.phase;
+}
+
+/** The turn the user's words belong to: the one in flight, or the next while they speak. */
+function userTurn(state: LiveCallState): string {
+  return state.turnId ?? `${state.callKey}-${state.sent + 1}`;
+}
+
+/** The user's line, when only their words so far made it, goes: no turn holds them. */
+function unsaid(state: LiveCallState): LiveCallCommand[] {
+  return state.draft ? [{ type: "thread", turnId: userTurn(state), event: { type: "unsaid" } }] : [];
 }
 
 /** Listening again, a fresh recording unless the mic is muted. */
 function listening(state: LiveCallState, commands: LiveCallCommand[] = []): LiveCallStep {
-  const next: LiveCallState = { ...state, phase: "listening", turnId: null, speechEndedAt: null, replyText: "" };
-  return { state: next, commands: state.muted ? commands : [...commands, { type: "listen", mode: "listening" }] };
+  const next: LiveCallState = {
+    ...state, phase: "listening", turnId: null, speechEndedAt: null, replyText: "", saying: null, draft: false,
+  };
+  const before = [...unsaid(state), ...commands];
+  return { state: next, commands: state.muted ? before : [...before, { type: "listen", mode: "listening" }] };
 }
 
 function closed(state: LiveCallState, gate: LiveTalkGate | null): LiveCallStep {
   return {
-    state: { ...state, phase: "closed", turnId: null },
-    commands: [{ type: "stop_playback" }, { type: "stop_listening" }, { type: "close", gate }],
+    state: { ...state, phase: "closed", turnId: null, saying: null, draft: false },
+    commands: [...unsaid(state), { type: "stop_playback" }, { type: "stop_listening" }, { type: "close", gate }],
   };
 }
 
 function onSpeechEnded(state: LiveCallState, endedAt: number, speechMs: number): LiveCallStep {
   if (state.phase !== "listening") return { state, commands: [] };
   const sent = state.sent + 1;
-  const turnId = `${state.callKey}-${sent}`;
+  const turnId = userTurn(state);
   return {
-    state: { ...state, phase: "thinking", turnId, sent, speechEndedAt: endedAt, heardSent: false, turnEnded: false, replyText: "" },
+    state: { ...state, phase: "thinking", turnId, sent, speechEndedAt: endedAt, heardSent: false, turnEnded: false, replyText: "", saying: null },
     commands: [{ type: "upload", turnId, speechMs, endedAt }],
   };
 }
@@ -139,15 +160,21 @@ function onTurnEnd(state: LiveCallState, frame: Extract<LiveTalkFrame, { type: "
   }
   const said: LiveCallCommand[] = frame.voice_cut_short ? [{ type: "say", key: "chat.live_talk_voice_cut_short" }] : [];
   return {
-    state: { ...state, turnEnded: true, timeUp },
-    commands: [thread, { type: "finish_playback", turnId: frame.turn_id }, ...said],
+    state: { ...state, turnEnded: true, timeUp, draft: false },
+    // Its saved line takes the draft's place; a turn saved without one leaves none.
+    commands: [thread, ...(frame.user_message ? [] : unsaid(state)), { type: "finish_playback", turnId: frame.turn_id }, ...said],
   };
 }
 
 function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
   switch (frame.type) {
+    case "words": {
+      if (state.phase !== "listening" || frame.id !== state.saying) return { state, commands: [] };
+      const event: LiveTalkSpeakEvent = { type: "user", text: frame.text };
+      return { state: { ...state, draft: true }, commands: [{ type: "thread", turnId: userTurn(state), event }] };
+    }
     case "transcript":
-      return { state, commands: [{ type: "thread", turnId: frame.turn_id, event: { type: "user", text: frame.text } }] };
+      return { state: frame.turn_id === state.turnId ? { ...state, draft: false } : state, commands: [{ type: "thread", turnId: frame.turn_id, event: { type: "user", text: frame.text } }] };
     case "no_speech":
       return frame.turn_id === state.turnId ? listening(state) : { state, commands: [] };
     case "audio": {
@@ -175,14 +202,22 @@ function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
   }
 }
 
-function onTap(state: LiveCallState): LiveCallStep {
-  if (state.phase === "listening") return { state, commands: state.muted ? [] : [{ type: "end_utterance" }] };
-  if (state.phase === "thinking" || state.phase === "speaking") {
-    // The reply stops here; the turn's rows still come with its `turn_end`, unless the tap
-    // came while its clip was still being read: no turn was sent, so none come.
-    return listening(state, [{ type: "stop_playback" }, { type: "stop_listening" }, { type: "interrupt" }]);
-  }
-  return { state, commands: [] };
+function onStop(state: LiveCallState): LiveCallStep {
+  if (state.phase !== "thinking" && state.phase !== "speaking") return { state, commands: [] };
+  // The reply stops here; the turn's rows still come with its `turn_end`, unless the stop
+  // came while its clip was still being read: no turn was sent, so none come.
+  return listening(state, [{ type: "stop_playback" }, { type: "stop_listening" }, { type: "interrupt" }]);
+}
+
+function onMute(state: LiveCallState, muted: boolean): LiveCallStep {
+  if (muted === state.muted) return { state, commands: [] };
+  if (state.phase !== "listening" && state.phase !== "speaking") return { state: { ...state, muted }, commands: [] };
+  // Muted mid-sentence: what was said so far is dropped with its recording.
+  if (muted) return { state: { ...state, muted, saying: null, draft: false }, commands: [...unsaid(state), { type: "stop_listening" }] };
+  return {
+    state: { ...state, muted },
+    commands: [{ type: "listen", mode: state.phase === "speaking" ? "over_playback" : "listening" }],
+  };
 }
 
 export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): LiveCallStep {
@@ -203,12 +238,12 @@ export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): Live
   switch (event.type) {
     case "ready":
       return state.phase === "connecting" ? listening(state) : { state, commands: [] };
+    case "said_so_far":
+      return { state: state.phase === "listening" && !state.muted ? { ...state, saying: event.id } : state, commands: [] };
     case "speech_ended":
       return onSpeechEnded(state, event.endedAt, event.speechMs);
     case "no_speech":
-      return state.phase === "listening" && !state.muted
-        ? { state, commands: [{ type: "listen", mode: "listening" }] }
-        : { state, commands: [] };
+      return state.phase === "listening" && !state.muted ? listening(state) : { state, commands: [] };
     case "frame":
       return onFrame(state, event.frame);
     case "clip_started": {
@@ -225,8 +260,8 @@ export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): Live
       if (event.turnId !== state.turnId || !state.turnEnded) return { state, commands: [] };
       if (state.timeUp) return closed(state, "limit");
       return listening(state, [{ type: "stop_listening" }]);
-    case "tap":
-      return onTap(state);
+    case "stop":
+      return onStop(state);
     case "barge_in":
       if (state.phase !== "speaking") return { state, commands: [] };
       return {
@@ -234,13 +269,7 @@ export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): Live
         commands: [{ type: "stop_playback" }, { type: "interrupt" }, { type: "keep_listening" }],
       };
     case "mute":
-      if (event.muted === state.muted) return { state, commands: [] };
-      if (state.phase !== "listening" && state.phase !== "speaking") return { state: { ...state, muted: event.muted }, commands: [] };
-      if (event.muted) return { state: { ...state, muted: true }, commands: [{ type: "stop_listening" }] };
-      return {
-        state: { ...state, muted: false },
-        commands: [{ type: "listen", mode: state.phase === "speaking" ? "over_playback" : "listening" }],
-      };
+      return onMute(state, event.muted);
     case "dropped":
       return closed(state, "connect_failed");
     case "hang_up":

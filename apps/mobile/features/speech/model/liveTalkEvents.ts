@@ -1,7 +1,10 @@
 import type { Message } from "@/lib/api/types";
 
 export type LiveTalkSpeakEvent =
+  /** The user's words: so far, while they speak, then all of them. */
   | { type: "user"; text: string }
+  /** Those words so far were never sent as a turn: their line goes. */
+  | { type: "unsaid" }
   /** The reply's words so far, as its voice is sent a sentence at a time. */
   | { type: "assistant"; text: string }
   /** The turn's saved rows: they take the place of the lines shown while it ran. */
@@ -48,6 +51,9 @@ export function applyLiveTalkChatEvent(
   }
   if (event.type === "assistant" && event.text.trim()) {
     return upsertLiveTalkMessage(messages, ids.assistant, "assistant", event.text, null);
+  }
+  if (event.type === "unsaid") {
+    return messages.some((row) => row.id === ids.user) ? messages.filter((row) => row.id !== ids.user) : messages;
   }
   if (event.type !== "done") return messages;
   // A late persistence response must replace its placeholders where they

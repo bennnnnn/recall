@@ -61,6 +61,7 @@ type Props = {
   highlighted?: boolean;
   isSending?: boolean;
   onRetryImageGen?: () => void;
+  actionsHidden?: boolean;
 };
 
 function userMessageCopyText(content: string): string {
@@ -84,7 +85,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   onFeedback,
   highlighted = false,
   isSending = false,
-  onRetryImageGen,
+  onRetryImageGen, actionsHidden = false,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -261,7 +262,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         </View>
       )}
 
-      {showActionSlot && actionsReady && !imageGenFailure && !message.pendingSaveId ? (
+      {showActionSlot && !actionsHidden && actionsReady && !imageGenFailure && !message.pendingSaveId ? (
         <View style={b.actionRowSlot}>
           <AssistantActions
             messageId={message.id}

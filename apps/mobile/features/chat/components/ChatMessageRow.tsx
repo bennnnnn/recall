@@ -45,6 +45,8 @@ type Props = {
   regenerating?: boolean;
   onFeedback: RateReply;
   onRetryImageGen?: () => void;
+  /** A call is up: no copy, Listen, thumbs or Try again under a reply. */
+  actionsHidden?: boolean;
 };
 
 export const ChatMessageRow = memo(function ChatMessageRow({
@@ -63,6 +65,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   regenerating = false,
   onFeedback,
   onRetryImageGen,
+  actionsHidden = false,
 }: Props) {
   // Already throttled once at the store→UI boundary (useStreamingDraft) —
   // read directly; a second throttle here would only add latency.
@@ -105,6 +108,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         onFeedback={onFeedback}
         highlighted={highlighted}
         isSending={isSending}
+        actionsHidden={actionsHidden}
       />
       {stalled ? <StreamSilenceHint /> : null}
     </MessageRowErrorBoundary>

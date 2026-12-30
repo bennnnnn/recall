@@ -1,7 +1,7 @@
 import { AccessibilityInfo, Keyboard, StyleSheet } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { DrawerProvider } from "@/contexts/DrawerContext";
+import { LIVE_TALK_BAR_HEIGHT } from "@/features/speech/model/liveTalkBar";
 import { LiveTalkOverlay } from "@/features/speech/components/LiveTalkOverlay";
 import type { LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
 
@@ -21,13 +21,15 @@ function makeCall(phase: LiveTalkPhase = "recording") {
     phase,
     voicePlaying: false,
     muted: false,
-    toggle: jest.fn(),
+    docked: false,
+    toggleDocked: jest.fn(),
+    stop: jest.fn(),
     toggleMute: jest.fn(),
     close: jest.fn(),
   };
 }
 
-const base = { visible: true, headerInset: 96, bottomInset: 34 };
+const base = { visible: true, bottomInset: 34 };
 
 describe("LiveTalkOverlay", () => {
   beforeEach(() => {
@@ -59,36 +61,66 @@ describe("LiveTalkOverlay", () => {
     jest.useRealTimers();
   });
 
-  it("leaves the header strip open, takes it while the drawer hides the header, and runs to the bottom", async () => {
+  it("takes the whole screen, and covers the chat until the face is tapped", async () => {
     const call = makeCall();
-    const view = await render(
-      <DrawerProvider isOpen={false}>
-        <LiveTalkOverlay {...base} call={call} />
-      </DrawerProvider>,
-    );
-    expect(view.getByTestId("live-talk-overlay")).toHaveStyle({ top: 96, bottom: 0 });
-
-    await view.rerender(
-      <DrawerProvider isOpen>
-        <LiveTalkOverlay {...base} call={call} />
-      </DrawerProvider>,
-    );
+    const view = await render(<LiveTalkOverlay {...base} call={call} />);
     expect(view.getByTestId("live-talk-overlay")).toHaveStyle({ top: 0, bottom: 0 });
+    expect(view.getByTestId("live-talk-cover")).toHaveStyle({ top: 0, bottom: 0 });
+
+    await fireEvent.press(view.getByTestId("live-talk-orb"));
+    expect(call.toggleDocked).toHaveBeenCalledTimes(1);
+    expect(call.stop).not.toHaveBeenCalled();
   });
 
-  it("puts mute and end where the composer row was, and only end closes the call", async () => {
-    const call = makeCall("speaking");
+  it("takes the face down between mute and end and shows the chat, and back up", async () => {
+    mockReduceMotion = false;
+    const call = makeCall();
+    const place = (view: Awaited<ReturnType<typeof render>>) =>
+      Object.assign({}, ...(StyleSheet.flatten(view.getByTestId("live-talk-face-place").props.style).transform ?? [])) as Record<string, number>;
+    const at = async (docked: boolean) => {
+      const element = <LiveTalkOverlay {...base} call={{ ...call, docked }} />;
+      await view.rerender(element);
+      await view.rerender(<LiveTalkOverlay {...base} call={{ ...call, docked }} />);
+      return place(view);
+    };
     const view = await render(<LiveTalkOverlay {...base} call={call} />);
+    await fireEvent(view.getByTestId("live-talk-screen"), "layout", { nativeEvent: { layout: { height: 800 } } });
+    expect(await at(false)).toMatchObject({ translateY: 0, scale: 1 });
 
-    expect(view.getByTestId("live-talk-controls")).toBeTruthy();
+    const down = await at(true);
+    expect(view.queryByTestId("live-talk-cover")).toBeNull();
+    // From the middle above the bar to the middle of the buttons' row, over the home indicator.
+    expect(400 - (LIVE_TALK_BAR_HEIGHT + 34) / 2 + down.translateY!).toBe(800 - 34 - LIVE_TALK_BAR_HEIGHT / 2);
+    expect(down.scale).toBeLessThan(0.5);
+    expect(view.getByTestId("live-talk-orb").props.accessibilityHint).toBe("chat.live_talk_full_screen_a11y");
+    expect(view.getByTestId("live-talk-mute")).toBeTruthy();
+    expect(view.getByTestId("live-talk-close")).toBeTruthy();
+
+    expect(await at(false)).toMatchObject({ translateY: 0, scale: 1 });
+    expect(view.getByTestId("live-talk-cover")).toBeTruthy();
+  });
+
+  it("mutes while listening, stops Raylem while thinking or speaking, and only end closes the call", async () => {
+    const call = makeCall("recording");
+    const view = await render(<LiveTalkOverlay {...base} call={call} />);
     await fireEvent.press(view.getByTestId("live-talk-mute"));
-    await fireEvent.press(view.getByTestId("live-talk-orb"));
     expect(call.toggleMute).toHaveBeenCalledTimes(1);
-    // The face interrupts the reply; it never ends the call.
+
+    for (const phase of ["thinking", "speaking"] as const) {
+      await view.rerender(<LiveTalkOverlay {...base} call={{ ...call, phase }} />);
+      expect(view.queryByTestId("live-talk-mute")).toBeNull();
+      await fireEvent.press(view.getByTestId("live-talk-stop"));
+    }
+    expect(call.stop).toHaveBeenCalledTimes(2);
     expect(call.close).not.toHaveBeenCalled();
 
     await fireEvent.press(view.getByTestId("live-talk-close"));
     expect(call.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be muted while it connects", async () => {
+    const view = await render(<LiveTalkOverlay {...base} call={makeCall("connecting")} />);
+    expect(view.getByTestId("live-talk-mute")).toBeTruthy();
   });
 
   it("puts the keyboard away when the call opens", async () => {
@@ -96,17 +128,6 @@ describe("LiveTalkOverlay", () => {
     await render(<LiveTalkOverlay {...base} call={makeCall()} />);
     expect(dismiss).toHaveBeenCalled();
     dismiss.mockRestore();
-  });
-
-  it("interrupts Raylem from the face, saying so to a screen reader, with no Listening/Speaking copy", async () => {
-    const call = makeCall("speaking");
-    const { getByTestId, queryByText } = await render(<LiveTalkOverlay {...base} call={call} />);
-
-    expect(queryByText("chat.live_talk_speaking")).toBeNull();
-    expect(queryByText("chat.live_talk_listening")).toBeNull();
-    expect(getByTestId("live-talk-orb").props.accessibilityHint).toBe("chat.live_talk_interrupt_a11y");
-    await fireEvent.press(getByTestId("live-talk-orb"));
-    expect(call.toggle).toHaveBeenCalledTimes(1);
   });
 
   it("names the orb's mode for listening and speaking, with the eyes on the face", async () => {

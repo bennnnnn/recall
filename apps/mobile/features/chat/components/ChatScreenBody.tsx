@@ -113,6 +113,8 @@ export interface ChatScreenComposerProps {
   onCancelVoice?: () => void;
   /** A live talk call is up: the composer steps aside for the call's own controls. */
   liveTalkActive?: boolean;
+  /** The call's face is at the bottom: the thread shows. */
+  liveTalkDocked?: boolean;
 }
 
 export interface ChatScreenChromeProps {
@@ -217,7 +219,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             scroll={list.scroll}
             header={list.header}
             footer={listFooter}
-            covered={composer.liveTalkActive}
+            covered={composer.liveTalkActive && !composer.liveTalkDocked}
             homeFoot={homeFoot}
             emptyReply={emptyReply}
             emptyHasMessage={emptyHasMessage}
