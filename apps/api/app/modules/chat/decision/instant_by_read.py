@@ -101,7 +101,7 @@ def _exchange(ctx: StreamContext) -> list[object]:
     return [row for row in rows if getattr(row, "id", None) != redone or redone is None]
 
 
-def _without_the_solve(ctx: StreamContext, rule: str) -> None:
+def set_aside_solve(ctx: StreamContext, rule: str) -> None:
     """The line's solve goes: no card, no picture, and no result told to the reply. The
     subject's reply policy the block carried stays (the rules message gave its copy up for
     it), the scan-layout note the solve took away comes back, and the tool loop is not offered
@@ -148,9 +148,15 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     # solve, its numbers the reply's (review of #2896).
     carded = bool(practice_cards(last))
     answered = own and (said_back or carded or poses_a_question(last))
-    # A hint request can have a checked result even without an instant reply.
-    # The finalizer would append the answer and its pictures after the hint.
+    # A hint request without a result yet can still get one from the tool
+    # loop. Use a settled read here. A late read guards the tool result in
+    # decided_turn, without adding a wait to ordinary chat.
     if not location_ask and ctx.verified_subject is None:
+        if reply or not task.done():
+            return
+        read = settled_result(task)
+        if read is not None and read.hint_only:
+            ctx.solve_set_aside = True
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
@@ -176,14 +182,14 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         ):
             return
         ctx.instant_reply = None
-        _without_the_solve(ctx, "read.hint_only")
+        set_aside_solve(ctx, "read.hint_only")
         return
     if not answered and not reply:
         return
     if read.follow in ANSWERS_IT and (carded if read.follow == "pick" else answered):
         # The student's answer to the reply's card or question: graded, never solved.
         ctx.instant_reply = None
-        _without_the_solve(ctx, "read.answer_not_solved")
+        set_aside_solve(ctx, "read.answer_not_solved")
         return
     # A practice problem's working asked for keeps the server's own layout, as the chat's
     # first working had it (``practice_shown``).
@@ -199,4 +205,4 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         ctx.instant_reply = None
         note_prompt_rule("read.explain_not_instant")
     if said_back:
-        _without_the_solve(ctx, "read.explain_not_solved")
+        set_aside_solve(ctx, "read.explain_not_solved")

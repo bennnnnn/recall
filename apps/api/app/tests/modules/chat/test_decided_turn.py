@@ -1575,3 +1575,26 @@ async def test_guidance_is_scoped_to_the_model_call(guide: bool) -> None:
     assert tokens == ["ok"]
     assert sent == [f"{line}\n\n[{GUIDED_HINT}]" if guide else line]
     assert ctx.prompt_messages[-1]["content"] == line
+
+
+@pytest.mark.parametrize("guide", [True, False])
+async def test_hint_without_an_initial_solve_gates_tools_and_drops_late_results(
+    guide: bool,
+) -> None:
+    from app.modules.chat.decision.instant_by_read import instant_reply_by_read
+    from app.modules.chat.transport.stream_paths import _LoopGate
+    from app.services.solving import VerifiedMathBlock
+
+    line = "Graph y=2x+5 and solve 2x+5=17. Let me do the calculations."
+    read = _read("maths", False).model_copy(update={"hint_only": guide})
+    ctx = _turn(line, read)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ("sympy" in _LoopGate.of(ctx).skip_tools) is guide
+
+    # The decision can also first become available after the tool loop.
+    block = VerifiedMathBlock(text="Checked solution: x=6", canonical_answer="x=6")
+    late = _turn(line, read, verified_subject=block)
+    late.prompt_messages.insert(0, dict(role="system", content=block.text))
+    await decide_from_the_read(late, _SETTINGS)
+    assert (late.verified_subject is None) is guide
+    assert (block.text in str(late.prompt_messages)) is not guide

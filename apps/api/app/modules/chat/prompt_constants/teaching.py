@@ -231,7 +231,8 @@ STANDING_PREFERENCE_HINT = (
 GUIDED_HINT = (
     "For this whole turn give just one small hint, even if the problem has several parts. "
     "Use at most two short sentences, ending with one question, then wait. "
-    "Respond to the student's actual working. If they gave only a guess, ask how they "
-    "got it or suggest one check. Never assume which steps they took. Leave the next "
+    "If the student gives a guess without working, respond only with a single question "
+    "asking them to show their first step. Do not infer a method from the number. "
+    "If they show working, address their first unresolved step. Leave the next "
     "calculation to them. No result, headings, lists, cards, solutions or lesson outline."
 )

@@ -54,6 +54,7 @@ from app.modules.chat.decision.decider_read import (
     READ_SUBJECTS,
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
+from app.modules.chat.decision.instant_by_read import set_aside_solve
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.self_answer import answer_a_self_question
@@ -168,6 +169,9 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
     if read is not None and read.hint_only:
+        # The decision can arrive after a tool has supplied a verified answer.
+        if ctx.verified_subject is not None:
+            set_aside_solve(ctx, "read.hint_only")
         _without_worked_layout(ctx)
         ctx.guided_hint = True
         ctx.prompt_messages = without_lesson(ctx.prompt_messages, ctx.user_message_content or "")
