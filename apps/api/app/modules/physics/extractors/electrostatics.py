@@ -14,10 +14,11 @@ from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
     ordered_values,
 )
-from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, NUMBER
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.units import dimension_of
+from app.services.text.number_text import fold_scientific
 from app.services.text.text_match import has_equation
 
 _ELECTROSTATICS_CUES = (
@@ -32,16 +33,24 @@ _ELECTROSTATICS_CUES = (
     "electric potential energy",
 )
 
-_TWO_CHARGES_RE = re.compile(r"\btwo\s+(?:point\s+)?charges?\b", re.IGNORECASE)
-# "two 1 µC charges", "two identical 2 nC charges": one value, said of both.
+_PAIR = r"\b(?:two|2)\s+(?:(?:positive|negative)\s+)?(?:point\s+)?charges\b"
+_TWO_CHARGES_RE = re.compile(_PAIR, re.I)
+_AMOUNT = rf"\+?{NUMBER}\s*(?:{_COULOMB_PATTERN})\b"
+# A shared amount must belong to the pair. "Each" in a later question
+# about the force on each charge does not supply a missing second charge.
 _TWO_EQUAL_CHARGES_RE = re.compile(
-    r"\btwo\s+(?:(?:identical|equal|like|similar)\s+)?"
-    r"(?:(?:identical|equal|like|similar)\s+)?"
-    r"[-+]?\d[\d.,]*(?:\s*(?:\u00d7|x|\*)\s*10\s*\^?\s*[-\u2212]?\d+)?\s*"
-    r"(?:[µμunmp]|micro|nano|milli|pico)?\s*c(?:oulombs?)?\s+(?:point\s+)?charges?\b"
-    r"|\btwo\s+(?:identical|equal)\s+(?:point\s+)?charges?\b",
-    re.IGNORECASE,
+    rf"{_PAIR}(?:\s+of\s+{_AMOUNT}\s+each\b|,?\s+each\s+(?:of\s+)?{_AMOUNT})"
+    rf"|\b(?:two|2)\s+(?:(?:identical|equal|like|similar|positive|negative)\s+){{0,2}}"
+    rf"{_AMOUNT}\s+(?:point\s+)?charges\b"
+    r"|\b(?:two|2)\s+(?:identical|equal)\s+(?:point\s+)?charges\b",
+    re.I,
 )
+
+
+def shared_charge_pair(text: str) -> bool:
+    """Whether one stated amount describes both charges in the solve and the field."""
+    return _TWO_EQUAL_CHARGES_RE.search(fold_scientific(text)) is not None
+
 
 _ELECTROSTATICS_CUE_RES: tuple[re.Pattern[str], ...] = (_TWO_CHARGES_RE, _TWO_EQUAL_CHARGES_RE)
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
@@ -59,10 +68,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     if "dipole" in lower:
         return None
     charges = ordered_values(cleaned, _COULOMB_PATTERN)
-    if len(charges) == 1 and (
-        ("each" in lower and _TWO_CHARGES_RE.search(cleaned))
-        or _TWO_EQUAL_CHARGES_RE.search(cleaned)
-    ):
+    if len(charges) == 1 and shared_charge_pair(cleaned):
         charges = [charges[0], charges[0]]
     separation = find_value_with_specific_unit(
         cleaned,

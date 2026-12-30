@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from app.modules.physics.extractors.electrostatics import shared_charge_pair
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.stem.question_parts import PART_LETTER
@@ -67,7 +68,10 @@ def stated_charges(texts: Sequence[str], part: str | None = None) -> list[Charge
     if span is not None:
         stem, start, end = span
         text = f"{text[:stem]} {text[start:end]}"
-    return _in_units(text) + _in_q(text)
+    charges = _in_units(text) + _in_q(text)
+    if len(charges) == 1 and charges[0].kind == "unit" and shared_charge_pair(text):
+        return charges * 2
+    return charges
 
 
 def part_named(text: str, part: str | None) -> bool:

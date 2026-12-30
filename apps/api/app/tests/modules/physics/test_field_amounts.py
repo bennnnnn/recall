@@ -348,3 +348,29 @@ def test_a_sentence_that_asks_for_the_picture_is_never_an_explanation() -> None:
     stating = "Explain the field of a -2 nC charge. Draw it."
     negative = _charges({"sign": "-", "amount": "2 nC"})
     assert read_description(negative, [stating]) is not None
+
+
+@pytest.mark.parametrize(
+    ("pair", "sign"),
+    [
+        ("Two positive point charges of 2 microcoulombs each", "+"),
+        ("Two negative charges, each of 2 µC", "-"),
+        ("Two identical 2 µC charges", "+"),
+        ("Two charges of 2e-6 C each", "+"),
+    ],
+)
+def test_a_shared_charge_is_checked_against_both_sources(pair: str, sign: str) -> None:
+    text = f"{pair} are 0.3 m apart. Find the force and draw the field lines."
+    one = {"sign": sign, "amount": "2 μC"}
+    fences = field_fences([_charges(one, one)], [text])
+    assert len(fences) == 1 and "microcoulombs" not in fences[0]
+    assert not field_fences([_charges(one)], [text])
+    assert not field_fences([_charges(one, {**one, "amount": "2 nC"})], [text])
+
+
+def test_the_question_cannot_supply_a_missing_charge_by_asking_about_each() -> None:
+    from app.modules.physics.extractors.electrostatics import shared_charge_pair
+
+    text = "Two charges are 0.3 m apart. One is 2 nC. Find the force on each."
+    assert not shared_charge_pair(text)
+    assert len(stated_charges([text])) == 1

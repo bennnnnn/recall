@@ -28,6 +28,7 @@ from app.modules.physics.field_lines.stated import (
     plates_of,
     stated_charges,
 )
+from app.modules.physics.numbers import unit_names_as_symbols
 
 # The most one charge may be of another and still be drawn with a line count that says so.
 _MOST_RATIO = 6.0
@@ -169,7 +170,9 @@ def _charges(
 
 
 def _label(charge: Charge) -> str:
-    return ("+" if charge.sign > 0 else "\u2212") + charge.written
+    # Keep long unit names out of the space between neighbouring charges.
+    amount = unit_names_as_symbols(charge.written) if charge.kind == "unit" else charge.written
+    return ("+" if charge.sign > 0 else "\u2212") + amount
 
 
 def _signs_named(signs: list[Literal[1, -1]], texts: Sequence[str], part: str | None) -> bool:
