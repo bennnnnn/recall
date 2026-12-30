@@ -92,3 +92,9 @@ export function placeLabels(options: FigureLabel[][], strokes: Stroke[]): Figure
 export function strokesOf(points: Px[]): Stroke[] {
   return points.slice(1).map((p, i) => [points[i], p]);
 }
+
+/** Whether two strokes cross between their ends. */
+export function strokesCross([a, b]: Stroke, [c, d]: Stroke): boolean {
+  const side = (p: Px, q: Px, r: Px): number => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+}
