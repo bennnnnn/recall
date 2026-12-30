@@ -75,10 +75,13 @@ describe("math keyboard tab row", () => {
   });
 
   // Owner, 2026-12-26: white keys, the tabs in the app's background colour.
-  it("draws white keys under tabs of the page's colour, the open tab in the accent", async () => {
+  // Owner, 2026-12-29: the open tab black, the dot of a key that holds more in the accent.
+  it("draws white keys under tabs of the page's colour, the open tab black, a held key's dot in the accent", async () => {
     const view = await render(<Pad />);
     expect(view.getByTestId("math-key-digit-7")).toHaveStyle({ backgroundColor: lightTheme.surface });
     expect(view.getByTestId("math-keyboard-tab-trig")).toHaveStyle({ backgroundColor: lightTheme.bg });
-    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.borderStrong, borderWidth: 0 });
+    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.text, borderWidth: 0 });
+    expect(view.getByText("chat.math_keyboard_group_basics")).toHaveStyle({ color: lightTheme.bg });
+    expect(view.getByTestId("math-key-ln-more")).toHaveStyle({ backgroundColor: lightTheme.primary });
   });
 });

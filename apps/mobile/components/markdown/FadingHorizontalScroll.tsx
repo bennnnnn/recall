@@ -105,6 +105,9 @@ export function FadingHorizontalScroll({
         scrollEnabled={scrollable}
         scrollEventThrottle={32}
         onScroll={scrollable ? onScroll : undefined}
+        // Throttled, a swipe's last frame can go unsaid: the fade stayed over a row back at its start.
+        onScrollEndDrag={scrollable ? onScroll : undefined}
+        onMomentumScrollEnd={scrollable ? onScroll : undefined}
         onLayout={givenViewport == null ? (e) => measure("viewport", e.nativeEvent.layout.width) : undefined}
         onContentSizeChange={(width) => {
           if (givenContent == null) measure("content", width);
