@@ -110,3 +110,42 @@ def test_a_direct_reply_finalizes_to_its_marked_self_and_stays_there() -> None:
 def test_the_failure_fallback_card_is_marked_too() -> None:
     out = replace_unclosed_chemistry_fences_safe("pH is 2.", _verified(_HCL))
     assert VERIFIED_ANSWER_MARKER in out
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        "{problem}, just the answer.",
+        "Answer only: {problem}.",
+        "{problem}? Please give me only the final answer with units.",
+        "{problem}; no steps.",
+        "{problem}\nNo working.",
+    ],
+)
+@pytest.mark.parametrize(
+    ("problem", "value"),
+    [
+        ("Find the mass of 2 mol of H2O", r"36\,\mathrm{g}"),
+        ("Convert 48.0 g Mg to moles. M = 24.0 g/mol", r"2.00\,\mathrm{mol}"),
+    ],
+)
+def test_conversion_answer_only_keeps_the_result(frame: str, problem: str, value: str) -> None:
+    question = frame.format(problem=problem)
+    reply = maybe_direct_chemistry_reply(
+        _verified(question), has_image_attachment=False, user_text=question
+    )
+    assert reply is not None
+    assert reply.startswith("```answer\n") and reply.endswith("\n```\n")
+    assert value in reply and "**Solution**" not in reply
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Find the mass of 2 mol of H2O, just the answer and explain polarity.",
+        "Just the answer: how many moles in 36 g of water? (water contains salt.)",
+        "How many moles in 36 g of water and ethanol? No steps.",
+    ],
+)
+def test_presentation_does_not_remove_sample_context(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None

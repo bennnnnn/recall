@@ -56,6 +56,19 @@ def asks_answer_only(text: str) -> bool:
     return _ANSWER_ONLY.search(text) is not None
 
 
+def without_answer_only(text: str) -> str:
+    """Remove a separate presentation instruction at either end of a problem.
+
+    Keep the original text for display decisions. Never join fragments of a
+    measurement across an instruction inside the calculation.
+    """
+
+    def remove(match: re.Match[str]) -> str:
+        return "" if match.start() == 0 or match.end() == len(text) else match[0]
+
+    return _ANSWER_ONLY.sub(remove, text).strip()
+
+
 _HINT_NEGATIONS = frozenset({"no", "not", "without", "don't", "dont", "never"})
 _HINT_ANSWER_NOUNS = frozenset(
     {"answer", "answers", "solution", "solutions", "root", "roots", "number", "value"}

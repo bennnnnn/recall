@@ -30,7 +30,7 @@ from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
-from app.services.stem.question_form import REQUEST_OPENER
+from app.services.stem.question_form import REQUEST_OPENER, without_answer_only
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
 _RATE = "gram / mole"
@@ -240,7 +240,7 @@ def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
-    text = _normalize_units(" ".join(fold_scientific(text).split()))
+    text = _normalize_units(" ".join(fold_scientific(without_answer_only(text)).split()))
     text = _without_request_lead(text)
     question_text, separator, trailing = text.partition("?")
     if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
