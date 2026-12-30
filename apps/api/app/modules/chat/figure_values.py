@@ -71,6 +71,9 @@ _UNIT_WORDS = {
     "centimetre": "cm",
     "centimeters": "cm",
     "centimeter": "cm",
+    "feet": "ft",
+    "foot": "ft",
+    "inches": "in",
     "seconds": "s",
     "second": "s",
     "kilograms": "kg",
@@ -88,26 +91,26 @@ Value = tuple[float, float, str]  # the value, half its last place, its unit
 def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     """The figure ``fence`` labels values the reply works without (the module docstring)."""
     labels = [
-        value for label in fence_labels(fence_spec(fence)) for value in _label_values(_plain(label))
+        value for label in fence_labels(fence_spec(fence)) for value in label_values(_plain(label))
     ]
     if not labels:
         return False
-    said = _plain(_words(reply))
-    stated, own = _values(said), _values(_plain(line))
-    named = {(name, unit): (value, place) for name, value, place, unit in _statements(said)}
+    said = plain_words(reply)
+    stated, own = stated_values(said), stated_values(_plain(line))
+    named = {(name, unit): (value, place) for name, value, place, unit in statements(said)}
     for unit in {unit for _name, _value, _place, unit in labels}:
         drawn = [(value, place) for _name, value, place, kind in labels if kind == unit]
         others = [value for value in stated if value[2] == unit]
         known = others + [value for value in own if value[2] == unit]
-        if others and not any(_same(label, value) for label in drawn for value in known):
+        if others and not any(same_value(label, value) for label in drawn for value in known):
             return True  # none of the figure's values of this unit is one the reply works with
     for name, value, place, unit in labels:
         given = named.get((name, unit)) if name else None
-        if given is not None and not _same((value, place), given):
+        if given is not None and not same_value((value, place), given):
             return True  # the reply gives the name another value
         mine = [number for number in stated if number[2] == unit]
         if any(_near(value, number[0]) for number in mine) and not any(
-            _same((value, place), number) for number in mine
+            same_value((value, place), number) for number in mine
         ):
             return True  # another reading of a value the reply states: 10.4 m for 10.0 m
     return False
@@ -120,7 +123,7 @@ def _number(text: str) -> tuple[float, float]:
     return float(text), 0.5 * 10.0**-decimals
 
 
-def _statements(text: str) -> Iterator[tuple[str, float, float, str]]:
+def statements(text: str) -> Iterator[tuple[str, float, float, str]]:
     """Each "name = … = value unit" chain: its name and the first number with a unit that
     opens one of its "=" before the chain ends, at its line's end or at the next statement's
     name (``_next_statement``): "R = √(F_1² + F_2²) with F_1 = 3 N" gives R no value, never
@@ -154,8 +157,8 @@ def _next_statement(text: str, at: int, end: int) -> int:
     return end
 
 
-def _label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
-    named = list(_statements(label))
+def label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
+    named = list(statements(label))
     if named:
         yield from named
         return
@@ -163,11 +166,11 @@ def _label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
         yield ("", *_number(number), unit)
 
 
-def _values(text: str) -> list[Value]:
+def stated_values(text: str) -> list[Value]:
     return [(*_number(number), unit) for number, unit in _VALUE.findall(text)]
 
 
-def _same(first: tuple[float, float], second: tuple[float, float] | Value) -> bool:
+def same_value(first: tuple[float, float], second: tuple[float, float] | Value) -> bool:
     """One value at the coarser of two roundings (2.02 and the reply's "2.0"), and a label's
     size of a signed value ("4 m/s" for v = -4 m/s, left positive)."""
     return abs(abs(first[0]) - abs(second[0])) <= max(first[1], second[1]) * (1 + 1e-9)
@@ -187,6 +190,11 @@ def _plain(text: str) -> str:
     text = _TEX_WORD.sub(r"\1", text)
     text = _TEX_SPACE.sub(" ", text).replace("$", " ").replace("\\times", "×")
     return _UNIT_WORD.sub(lambda m: _UNIT_WORDS[m[1].lower()], text)
+
+
+def plain_words(reply: str) -> str:
+    """The reply's words with their TeX made plain, its pictures out."""
+    return _plain(_words(reply))
 
 
 def _words(reply: str) -> str:
