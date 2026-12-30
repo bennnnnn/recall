@@ -71,6 +71,7 @@ def test_supplied_mass_is_a_given(
         ("Using 0.0240 kg/mol, convert 2.00 mol of magnesium to grams.", "48.0 g"),
         ("How many mg is 2.00 mmol of Mg? M(Mg) = 24.0 g/mol.", "48.0 mg"),
         ("How many moles in 48.0 g Mg? M = 24.0 g mol⁻¹", "2.00 mol"),
+        ("How much does 0.500 mol of water weigh?", "9.01 g"),
         ("What is the mass of 0.500 mol of oxygen gas?", "16.0 g"),
         ("Convert 0.0480 kg of magnesium to moles.", "1.97 mol"),
         ("How many moles are in 48.0 g of Mg?", "1.97 mol"),
@@ -136,3 +137,39 @@ async def test_saved_card_uses_the_same_molar_mass(
     _, marker, card = reply.partition("```answer")
     assert marker and "verified: true" in card
     assert rf"{answer}\,\mathrm{{mol}}" in card.split("```")[0]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "unit"),
+    [("the amount of substance", "mol"), ("the number of moles", "mol"), ("the mass", "g")],
+)
+@pytest.mark.parametrize(
+    "frame",
+    [
+        "Determine {quantity} in {given} of water.",
+        "Given {label} of {given} of water, calculate {quantity}.",
+        "What is {quantity} of water corresponding to {given}?",
+        "I have {given} of water. What is {quantity}?",
+        "Using 18.0 g/mol, work out {quantity} in {given} of water.",
+    ],
+)
+def test_quantity_phrases_and_given_labels(quantity: str, unit: str, frame: str) -> None:
+    given, label = ("36 g", "a mass") if unit == "mol" else ("2 mol", "an amount of substance")
+    prompt = frame.format(quantity=quantity, given=given, label=label)
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == ("2.0 mol" if unit == "mol" else "36 g")
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Determine the amount of substance in 36 g of water and alcohol.",
+        "Determine the amount of substance in 36 g of water using a molar mass of 18 g/L.",
+        "Find the mass and amount of substance in 36 g of water.",
+        "Determine the amount of substance in 36 g of water and explain the decay.",
+    ],
+)
+def test_a_complete_quantity_name_is_not_permission_to_discard_text(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None

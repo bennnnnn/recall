@@ -13,13 +13,16 @@ from dataclasses import dataclass
 
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
+from app.modules.chemistry.laws import MASS_CONVERSIONS
 from app.modules.chemistry.nomenclature import salt_from_name
 from app.modules.chemistry.questions import asks_several
-from app.modules.chemistry.species_facts import NAMED_COMPOUNDS, is_formula
+from app.modules.chemistry.species_facts import NAMED_COMPOUNDS, is_formula, longest_first
 from app.modules.chemistry.species_words import substance_mentions
+from app.services.law_binding.ask import FIND_VERBS
 from app.services.law_binding.fit import Question, value_end
 from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
+from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
 from app.services.text.number_text import bounded_decimal, fold_scientific
 
@@ -29,11 +32,21 @@ _NUMBER = re.compile(bounded_decimal(40, exponent_digits=2))
 # Both the slash and a negative power denote a unit, never another requested amount.
 _PER_MOLE = re.compile(r"(?<=\d)\s*(kg|mg|g)\s*(?:/\s*mol\b|mol\s*\^?-1\b)")
 _LABEL = re.compile(r"\b(?:(?i:molar mass|molecular weight)|M)\b")
-# These are links between the slots. Unread text (another task, negation, an
-# unknown substance or a unit suffix) invalidates the whole conversion.
+# Recognize a complete quantity name before splitting on its internal prepositions.
+# The same noun can label a given or request an answer. Only a dimensionally
+# matching measurement can take the label, e.g. "a mass of 36 g" vs "mass of 2 mol".
+_TARGETS = {
+    phrase: law.spec.binding.result[0]
+    for law in MASS_CONVERSIONS
+    if law.spec.binding is not None
+    for phrase in law.spec.binding.asks
+}
+_QUANTITY = longest_first(_TARGETS)
+_GIVEN_LABEL = re.compile(rf"\b({_QUANTITY})\s+(?:of|{LABEL_LINK})\s*$", re.I)
 _LINK = re.compile(
-    r"\b(?:how many|how much|what(?:'s)?|find|determine|calculate|compute|convert|"
-    r"please|the|an?|number|are|is|there|present|contained|does|do|weigh|"
+    rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:'s)?|convert|"
+    r"please|the|an?|are|is|there|present|does|do|that|i have|we have|"
+    r"contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
     re.IGNORECASE,
 )
@@ -92,6 +105,8 @@ def _phrases(rest: str) -> Iterator[str]:
         if not phrase and previous in {",", "of"} and match[0] in BY_SYMBOL:
             continue
         yield phrase
+        if match["quantity"]:
+            yield match["quantity"]
         previous = match[0].lower()
         start = match.end()
     yield rest[start:].strip()
@@ -105,11 +120,11 @@ def _slots(rest: str) -> tuple[str, str, str | None] | None:
     for word in _phrases(rest):
         if not word:
             continue
-        if word.lower() in {"mass", "amount"}:
-            targets.add("gram" if word.lower() == "mass" else "mole")
-        elif unit := _UNITS.get(CHEMISTRY_UNITS.expression(word) or ""):
+        if unit := _UNITS.get(CHEMISTRY_UNITS.expression(word) or ""):
             units.add(unit)
             targets.add("mole" if unit.endswith("mol") else "gram")
+        elif target := _TARGETS.get(word.lower()):
+            targets.add(target)
         elif formula := _substance(word):
             substances.add(formula)
         else:
@@ -133,7 +148,11 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
         stop = value_end(text.lower(), given)
         if stop == given.end:
             return None
-        rest.append(text[end : given.start])
+        before = text[end : given.start]
+        label = _GIVEN_LABEL.search(before)
+        if label and dimension_of(_TARGETS[label[1].lower()]) == given.dimension:
+            before = before[: label.start()]
+        rest.append(before)
         measured.extend((" " * (given.start - end), text[given.start : stop]))
         end = stop
     rest.append(text[end:])
@@ -151,7 +170,7 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
 
 def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
-    if not re.search(r"\d", text) or not re.search(r"mol|amount", text, re.I):
+    if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
     text = _PER_MOLE.sub(r" \1/mol", " ".join(fold_scientific(text).split()))
     question_text, separator, trailing = text.partition("?")
