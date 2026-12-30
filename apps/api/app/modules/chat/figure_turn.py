@@ -143,6 +143,20 @@ def shows_it(decision: TurnDecision | None) -> bool:
     )
 
 
+def checking_motion_answer() -> bool:
+    """The student's response and a request for a physics picture in the same turn."""
+    from app.core.readings import kept_for_turn
+
+    task = kept_for_turn(LIVE_READ)
+    decision = settled_result(task) if isinstance(task, asyncio.Task) else None
+    return (
+        decision is not None
+        and decision.follow == "answer"
+        and decision.subject == "physics"
+        and decision.picture == "diagram"
+    )
+
+
 async def read_shows_it(settings: Settings) -> bool:
     """Whether the turn's read, waited on for at most its own budget, says the message asks
     to see what the conversation is about: the one decider, beside the words, of a request
@@ -160,7 +174,14 @@ async def read_shows_it(settings: Settings) -> bool:
     # after a reply asks (``augment._asks_to_see_by_read``).
     await asyncio.wait([read], timeout=settings.live_read_timeout_seconds)
     decision = settled_result(read)
-    return decision is not None and shows_it(decision)
+    # A student can submit an answer or ask for the working and also
+    # request a picture. Keep the main purpose for the tutor's response.
+    return shows_it(decision) or (
+        decision is not None
+        and decision.follow in {"answer", "solve", "explain"}
+        and decision.subject in READ_SUBJECTS
+        and decision.picture in {"diagram", "graph", "molecule"}
+    )
 
 
 def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | None] | None:

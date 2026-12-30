@@ -129,7 +129,7 @@ def chat_before(recent: Sequence[Any], line: str) -> list[tuple[str, str]]:
 
 
 def _same_picture(prior: str, request: str, reply: str) -> bool:
-    """A repeated picture alone, optionally with the very same verified answer card."""
+    """A repeated picture or the first playback of the same verified result."""
     picture = reply.strip()
     fences = list(iter_fences(picture))
     if not fences or any(not f.closed for f in fences):
@@ -151,9 +151,21 @@ def _same_picture(prior: str, request: str, reply: str) -> bool:
             or (heading and answer_heading(heading) != "")
             or picture[answer.end : scene.start].strip()
             or stated_numbers(request)
-            or picture not in prior
         ):
             return False
+        if picture not in prior:
+            # A numerical solve may have no animation until playback is requested.
+            # Only bridge a bare view request with the identical verified result
+            # and no existing scene that the new one could contradict.
+            previous = list(iter_fences(prior))
+            answers = [
+                prior[f.start : f.end].strip() for f in previous if f.closed and f.lang == "answer"
+            ]
+            return (
+                asks_to_see(request)
+                and answers == [picture[answer.start : answer.end].strip()]
+                and not any(f.lang in {"simulation", "chem_scene"} for f in previous)
+            )
     else:
         return False
     card = picture[scene.start :]

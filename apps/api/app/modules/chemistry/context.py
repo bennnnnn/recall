@@ -315,6 +315,16 @@ def _read_locally(content: str) -> _LocalReading:
             if is_chemistry_question(content)
             else None
         )
+        if lookup is None and _SEE_STRUCTURE.search(content) and extract_compound_name(content):
+            # Only the figure reader sees every target and presentation constraint.
+            return replace(
+                reading,
+                context=(
+                    "The app handles molecular drawings. Do not duplicate them in text. "
+                    "Keep the explanation to the requested structures and comparisons. "
+                    "If a name is ambiguous, state which structure you mean."
+                ),
+            )
         return replace(reading, lookup=lookup)
     return reading
 

@@ -51,8 +51,8 @@ _OPENING = (
 _AGENTS = frozenset({"i", "we", "you"})
 _THROWS = frozenset({"thrown", "kicked", "launched"})
 # "the cliff was", "it's", "the ball were": a subject and the verb that carries an adjective.
-_COPULA = r"(?:'s| is| was| were| be| are| had been| has been| became| becomes| got| gets)"
-_SUBJECT = rf"(?:(?:it|she|he|they)|{_ARTICLE} {_NOUN}){_COPULA}"
+COPULA = r"(?:'s| is| was| were| be| are| had been| has been| became| becomes| got| gets)"
+_SUBJECT = rf"(?:(?:it|she|he|they)|{_ARTICLE} {_NOUN}){COPULA}"
 # The motion a speed belongs to: "it was thrown twice as fast".
 _MOTION = (
     r"(?P<motion>thrown|kicked|launched|fired|shot|moving|travelling|traveling|going|running"

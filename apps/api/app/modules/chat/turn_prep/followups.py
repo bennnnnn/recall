@@ -71,6 +71,7 @@ def resolve_subject_followup(
     figures: bool = False,
     asked: bool = False,
     replay: bool = False,
+    checking_answer: bool = False,
 ) -> SubjectFollowup:
     """``referent``: the earlier problem a model read as the "it" of "draw it" or "show it"
     (``chat.decision.referent_read``). A curve or a shape is drawn by maths, a scene by physics; a
@@ -94,6 +95,17 @@ def resolve_subject_followup(
         from app.modules.chat.decision.posed_read import states_new_values
 
         if (asked or replay) and states_new_values(content, referent):
+            # The turn reader classifies the reply as an answer and a separate
+            # read selects the motion. Never reuse a given the student restates,
+            # or treat multiple numbers as a single proposed result.
+            if checking_answer and not replay:
+                from app.services.stem.problem_followup import stated_numbers
+
+                physics = subject_adapter("physics").followups
+                if stated_numbers(content).total() == 1 and not physics.restates(referent, content):
+                    return SubjectFollowup(
+                        physics=physics.shown_problem(content, history, referent, asked=True)
+                    )
             # A subject's presentation grammar can recognize a pure request
             # for a view (including its dimensionality) without changing data.
             shape = subject_adapter("chemistry").followups.shown_problem(content, history)

@@ -309,3 +309,96 @@ async def test_narrated_motion_reaches_the_solver_without_suppressing_the_explan
         assert [path[i][0] for i in (0, len(path) // 2, -1)] == [0, 30, 40]
         augmented = augment.Augmentation([], verified_subject=fetched.verified)
         assert await augment._reply_for_followup(request, settings, follow, ref, augmented) is None
+
+
+@pytest.mark.asyncio
+async def test_first_playback_preserves_the_verified_setup_for_changes() -> None:
+    from app.modules.chat.decision.referent_read import problem_end
+
+    settings = Settings()
+    original = (await fetch_subject(_CAR, settings)).verified
+    moving = (await fetch_subject(_CAR, settings, show_motion=True)).verified
+    assert original and moving and not replay_scene(original)
+    scene = replay_scene(moving)
+    assert scene
+    replay = _finalized(moving, scene)
+    rows = [
+        ("user", _CAR),
+        ("assistant", _finalized(original, "Working")),
+        ("user", "Animate it"),
+        ("assistant", replay),
+    ]
+    assert problem_end(rows) == 2
+    assert problem_end([*rows[:-1], ("assistant", replay.replace("40", "42"))]) == 4
+    assert problem_end([*rows[:-2], ("user", "Change the motion"), rows[-1]]) == 4
+    recent = [SimpleNamespace(role=r, content=c) for r, c in rows]
+    line = "What if the braking time were 8 seconds?"
+    pick = PosedPick(
+        kind="change", message=1, changes=[PosedChange(given="4 seconds", new="8 seconds")]
+    )
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+        posed = await posed_read.read_posed(settings, line, recent)
+    assert posed
+    follow = resolve_posed_followup(line, posed.problem, posed.reply, posed.changes)
+    assert follow.physics and "8 seconds" in follow.physics
+    result = await fetch_subject(
+        line, settings, physics_followup_problem=follow.physics, show_motion=True
+    )
+    assert _path(result.verified)[-1][0] == pytest.approx(80)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replay", [True, False])
+async def test_checking_a_student_result_and_playing_the_motion(replay: bool) -> None:
+    import asyncio
+
+    from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
+    from app.modules.chat.decision import referent_read
+    from app.modules.chat.decision.turn_decision import TurnDecision
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.modules.turn_reading.plan import single_plan
+    from app.services.subjects.dispatch import read_subject
+
+    problem = "A rock falls from rest for 3 seconds. Use g = 10 m/s². How far does it fall? Please give me just one hint and wait. Let me solve it myself."
+    line = "I get 45 m now. Is that right? Please show the full calculation and animate the fall."
+    rows = [
+        ("user", problem),
+        ("assistant", "What equation relates distance and time?"),
+        ("user", "My guess is 30 m."),
+        ("assistant", "How did you arrive at 30 m?"),
+    ]
+    settings = Settings()
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        content=line,
+        model="auto",
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=[SimpleNamespace(role=r, content=c) for r, c in rows],
+    )
+    begin_turn()
+    await read_subject(line, settings)
+    decision = TurnDecision(
+        live=False, think=False, subject="physics", follow="answer", picture="diagram"
+    )
+    keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=decision)))
+    pick = referent_read.ReferentPick(message=1, motion=True, replay=replay)
+    with patch.object(referent_read, "pick_referent", AsyncMock(return_value=pick)):
+        follow, ref = await augment._turn_followup(
+            request, settings, [dict(role=r, content=c) for r, c in rows], small_talk=False
+        )
+    assert ref and not ref.replay and follow.physics == problem
+    result = await augment._fetch_subject_with_priors(
+        request, MagicMock(), settings, MagicMock(), [], follow, single_plan(line), ref
+    )
+    path = _path(result.verified)
+    assert abs(path[-1][1] - path[0][1]) == pytest.approx(45)
+    assert not resolve_subject_followup(line, [], problem, asked=True).found
+    for changed in (line + " Use 5 s instead.", "Use 6 seconds.", "Try 15 m/s²."):
+        assert not resolve_subject_followup(
+            changed, [], problem, asked=True, checking_answer=True
+        ).found

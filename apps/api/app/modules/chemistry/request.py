@@ -402,14 +402,8 @@ def extract_compound_name(content: str, *, whole_target: bool = False) -> str | 
     # A lookup can give context for one name in a larger question. A direct
     # structure reply must cover the target completely, or the figure reader
     # needs to see the entire request (including any other molecules).
-    if whole_target:
-        tail = content[match.end(1) :].lstrip()
-        if tail.startswith((".", "?")):
-            # An extra sentence can specify the presentation of this molecule.
-            if _EXPLICIT_NAME_RE.search(tail) or _BARE_NAME_RE.search(tail):
-                return None
-        elif any(c.isalnum() for c in tail):
-            return None
+    if whole_target and any(c.isalnum() for c in content[match.end(1) :]):
+        return None
     name = _clean_name(match.group(1))
     if name is None or (explicit is None and not _looks_like_compound(name)):
         return None

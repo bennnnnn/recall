@@ -24,7 +24,12 @@ from app.modules.chat.decision.referent_read import (
     problem_end,
     referent_for_turn,
 )
-from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
+from app.modules.chat.figure_turn import (
+    checking_motion_answer,
+    earlier_user_lines,
+    read_shows_it,
+    will_draw,
+)
 from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.practice_shown import practice_to_show
 from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
@@ -516,6 +521,12 @@ async def _turn_followup(
     # A shape the line asks to see is the figure's only when the figure will be drawn.
     figures = referent is not None and await will_draw(settings)
     history = role_content_dicts(prompt_messages)
+    # The source selector may see a replay of the same data. An answer
+    # check still needs feedback, even when the animation is unchanged.
+    checking = False
+    if referent and (referent.motion or referent.replay) and checking_motion_answer():
+        checking = True
+        referent = replace(referent, replay=False, motion=True)
     asked = asked or bool(referent and referent.motion)
     if referent and (asked or referent.replay):
         # The prompt flattens answer cards to text. Check the stored cards used by
@@ -533,6 +544,7 @@ async def _turn_followup(
         figures,
         asked,
         bool(referent and referent.replay),
+        checking,
         timeout=timeout,
     )
     if followup is not None and followup.found:

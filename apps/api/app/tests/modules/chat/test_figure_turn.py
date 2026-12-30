@@ -1169,6 +1169,7 @@ def test_a_follow_up_said_again_after_a_new_problem_ends_the_first_problem() -> 
     [
         "Show me the structure of ethanol and propanol for comparison.",
         "Draw ethanol, propanol.",
+        "Show me the structure of ethanol. For comparison, include propanol.",
     ],
 )
 async def test_a_partial_name_lookup_cannot_suppress_a_pair_of_structures(line: str) -> None:
