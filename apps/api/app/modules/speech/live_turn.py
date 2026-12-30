@@ -48,6 +48,7 @@ from app.models.schemas import MessageOut
 from app.modules.chat import SpokenTurn, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
+from app.modules.speech.english_said import english_said
 from app.modules.speech.schemas import ListenReading
 from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, OnPiece, SpeechQueue
@@ -81,6 +82,10 @@ _MAX_START_SECONDS = 4.0
 # A voice that drifts from one request to the next (``speech_service.voice_drifts``) is asked
 # for this much of the reply at once: nearly every spoken reply whole.
 _ONE_VOICE_CHARS = 400
+
+
+# How long a clip's words, once written, wait to hear whether it was English.
+_ENGLISH_WAIT_SECONDS = 1.0
 
 
 @dataclass
@@ -157,7 +162,7 @@ class LiveCall:
     def note(self, role: str, text: str) -> None:
         """A line of the chat: one the user said with Amharic in it, or a reply in Amharic
         (to a greeting heard as "Selam"), and the rest of the call is listened to in it."""
-        said = role == "user" and any("\u1200" <= char <= "\u139f" for char in text)
+        said = role == "user" and _ethiopic(text)
         self.amharic = self.amharic or said or text_language(text) == "am"
 
     @property
@@ -409,6 +414,44 @@ class SpokenReply:
         )
 
 
+def _ethiopic(text: str) -> bool:
+    return any("\u1200" <= char <= "\u139f" for char in text)
+
+
+async def _listened_to(
+    call: LiveCall, ask: TurnAsk, on_spend: Callable[[float], None]
+) -> str | None:
+    """The clip's words. In a call with Amharic in it a clip written in Ethiopic may be English
+    (``english_said``), read at the same time: it holds the words up by a second at most."""
+    language = call.spoken_language
+    english = (
+        asyncio.create_task(
+            english_said(call.settings, ask.audio, filename=ask.filename, on_spend=on_spend)
+        )
+        if language == "am"
+        else None
+    )
+    try:
+        text = await speech_service.transcribe_audio(
+            call.settings,
+            ask.audio,
+            filename=ask.filename,
+            language=language,
+            on_spend=on_spend,
+            routes=speech_service.live_talk_routes(language),
+        )
+        if english is None or (text and not _ethiopic(text)):
+            return text
+        try:
+            async with asyncio.timeout(_ENGLISH_WAIT_SECONDS):
+                return await english or text
+        except TimeoutError:
+            return text
+    finally:
+        if english is not None:
+            english.cancel()
+
+
 async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
     """The user's words (None when every transcriber failed) and their estimated cost here:
     a text turn's words are already written (the call's transcriber is billed per call)."""
@@ -419,14 +462,7 @@ async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
         if early is not None and early[0] is not None:
             return early
     spent: list[float] = []
-    text = await speech_service.transcribe_audio(
-        call.settings,
-        ask.audio,
-        filename=ask.filename,
-        language=call.spoken_language,
-        on_spend=spent.append,
-        routes=speech_service.live_talk_routes(call.spoken_language),
-    )
+    text = await _listened_to(call, ask, spent.append)
     if spent:
         await quota_service.record_voice_spend(call.redis, sum(spent))
     call.note("user", text or "")

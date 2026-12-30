@@ -96,14 +96,14 @@ STT_DEADLINE_SECONDS = 20.0
 # one of seven that wrote it right and in Ethiopic (2026-12-18), then to gpt-4o-transcribe,
 # which writes Ethiopic too (mini writes Latin letters). gpt-4o-mini-transcribe takes the
 # rest, a clip with no language, and any clip the routes before it failed.
-_GEMINI_ROUTE = SttRoute(
+GEMINI_ROUTE = SttRoute(
     _STT_GEMINI_ALIAS,
     frozenset({"am"}),
     quota_spend.STT_GEMINI_SPEND_USD,
     # Clips of 5 to 7 s took 1.4 to 2.3 s (2026-12-18): a hang leaves the routes after it time.
     try_seconds=8.0,
 )
-_WHISPER_ROUTE = SttRoute(
+WHISPER_ROUTE = SttRoute(
     _STT_ALIAS,
     frozenset({"en", "es", "fr", "pt", "ru", "tr"}),
     quota_spend.STT_WHISPER_SPEND_USD,
@@ -114,8 +114,8 @@ _WHISPER_ROUTE = SttRoute(
 # (``transcription_gateway._payload``).
 GEMINI_TOLD = frozenset({"am"})
 STT_ROUTES: tuple[SttRoute, ...] = (
-    _WHISPER_ROUTE,
-    _GEMINI_ROUTE,
+    WHISPER_ROUTE,
+    GEMINI_ROUTE,
     SttRoute(
         _STT_OPENAI_LARGE_ALIAS,
         frozenset({"am"}),
@@ -143,10 +143,10 @@ def live_talk_routes(language: str | None) -> tuple[SttRoute, ...]:
     every other, Amharic and Hindi included, which Whisper writes wrong; then the clip's own.
     The call listened through gpt-live-transcribe, $0.017 a minute of the call silent or not,
     which wrote Portuguese and Amharic wrong; a clip bills only what was said."""
-    rest = [route for route in stt_routes_for(language) if route is not _GEMINI_ROUTE]
-    if rest and rest[0] is _WHISPER_ROUTE:
-        return (_WHISPER_ROUTE, _GEMINI_ROUTE, *rest[1:])
-    return (_GEMINI_ROUTE, *rest)
+    rest = [route for route in stt_routes_for(language) if route is not GEMINI_ROUTE]
+    if rest and rest[0] is WHISPER_ROUTE:
+        return (WHISPER_ROUTE, GEMINI_ROUTE, *rest[1:])
+    return (GEMINI_ROUTE, *rest)
 
 
 def resolve_stt_model(settings: Settings, alias: str = _STT_ALIAS) -> str:
@@ -172,7 +172,7 @@ async def _transcribe_with(
     # The catalog entry's key names the provider, and so the gateway that calls it.
     if model_catalog.get(route.alias).api_key_field == model_catalog.OPENROUTER_KEY:
         code = speech_gateway.stt_language_code(language)
-        told = code if route is _GEMINI_ROUTE and code in GEMINI_TOLD else None
+        told = code if route is GEMINI_ROUTE and code in GEMINI_TOLD else None
         return await transcription_gateway.transcribe_via_openrouter(
             settings,
             audio_bytes,

@@ -92,7 +92,10 @@ of its last 8 lines as the call opens, or a turn of the call: `LiveCall.note`), 
 goes to Gemini first, told `language: am`, whatever the app's language: on 2026-12-29 Whisper wrote
 an Amharic call as English ("But I'm going to sit down"), and Gemini left to find the language wrote
 1 of 8 short Amharic sentences right, told it 8 of 8, English still as English. No other language is
-told: Arabic, Hindi and Swahili told `am` came back in Ethiopic. The streamed session below cost $0.017 a minute of call,
+told: Arabic, Hindi and Swahili told `am` came back in Ethiopic. Told `am`, short English came
+back in Ethiopic too ("Not much" as "ኖት ማች"), so in such a call each clip is also read by Whisper
+and by Gemini told nothing: two or more words both write the same, which Whisper calls English, are
+the clip's (`modules/speech/english_said.py`; 11 of 12 short English lines, 1 of 20 Amharic wrongly). The streamed session below cost $0.017 a minute of call,
 silence included, and wrote Portuguese and Amharic wrong; a clip bills only the speech and
 reads all seven app languages, about a second slower to the reply. With the session off, iOS
 interrupts by tap, as Android does.
