@@ -365,7 +365,17 @@ async def _draw(
         if not rewritten:
             return None
         line, recent = rewritten, []
-    topic = await _topic(settings, read, line, recent)
+    if solved_by == "physics" and rewritten:
+        # Draw from the problem that actually produced the verified answer.
+        # A read can name a follow-up as a fresh solve or a continuation,
+        # leaving obsolete givens in the conversation. Keep a specific view
+        # request, but never offer a choice between old and new data.
+        if wanted[1] == "teach" or line == rewritten:
+            line, topic = rewritten, []
+        else:
+            topic = [rewritten]
+    else:
+        topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")

@@ -1198,3 +1198,53 @@ async def test_a_partial_name_lookup_cannot_suppress_a_pair_of_structures(line: 
         fences = await task
         assert fences and fences.count("```smiles") == 2
         assert "ethanol\nCCO" in fences and "propanol\nCCCO" in fences
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize("picture", ["none", "graph"])
+@pytest.mark.parametrize("seconds", [4, 8])
+async def test_verified_motion_uses_only_the_solved_setup_even_after_playback(
+    picture: str, seconds: int
+) -> None:
+    import json
+    from unittest.mock import AsyncMock, patch
+
+    from app.modules.physics.scene_drawing import figure_read
+
+    original = (
+        "A car moving at 20 m/s brakes uniformly to rest in 4 seconds. Find the stopping distance."
+    )
+    revised = original.replace("4 seconds", "8 seconds")
+    line = "What if the braking time were 8 seconds?"
+    if picture == "graph":
+        line += " Plot velocity."
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture=picture, follow="solve"),
+        verified_subject=VerifiedPhysicsBlock(
+            text="Checked stopping distance", canonical_answer="80 m"
+        ),
+        followup_problem=revised,
+        recent_messages=[
+            SimpleNamespace(role="user", content=original),
+            SimpleNamespace(role="user", content="Animate it"),
+        ],
+    )
+    motion = dict(
+        kind="motion",
+        graphs=["velocity"],
+        stages=[{"from": "20 m/s", "to": "0 m/s", "time": f"{seconds} seconds"}],
+    )
+    reader = AsyncMock(return_value=[motion])
+    settings = _settings(teaching_figures_enabled=True)
+    with patch.object(figure_read, "read_physics_picture", reader):
+        task = figure_turn.start_figure(settings, ctx)
+        assert task
+        fence = await task
+    assert ctx.figure_lines == ([line, revised] if picture == "graph" else [revised])
+    if seconds == 4:
+        assert fence is None
+    else:
+        assert fence
+        graph = json.loads(fence.split("```graph")[1].split("```")[0])
+        assert graph["points"][-1] == [8, 0]
