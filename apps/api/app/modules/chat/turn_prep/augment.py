@@ -19,7 +19,9 @@ from app.modules.chat.decision.posed_read import posed_for_turn
 from app.modules.chat.decision.referent_read import (
     Referent,
     asks_for_a_referent,
+    chat_before,
     continuation_for_turn,
+    problem_end,
     referent_for_turn,
 )
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
@@ -509,10 +511,18 @@ async def _turn_followup(
     timeout = settings.subject_read_timeout_seconds
     # A shape the line asks to see is the figure's only when the figure will be drawn.
     figures = referent is not None and await will_draw(settings)
+    history = role_content_dicts(prompt_messages)
+    if referent and (asked or referent.replay):
+        # The prompt flattens answer cards to text. Check the stored cards used by
+        # the referent read before treating a replay as its original exchange.
+        exchanges = chat_before(recent, request.content)
+        end = problem_end(exchanges)
+        if end < len(exchanges) and exchanges[end - 2] == ("user", referent.problem):
+            history = role_content_dicts(exchanges[:end])
     followup = await read_off_loop(
         resolve_subject_followup,
         request.content,
-        role_content_dicts(prompt_messages),
+        history,
         referent.problem if referent is not None else None,
         continued,
         figures,

@@ -48,14 +48,11 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn, read_aside
-from app.modules.chat.decision.referent_read import ask_read, chat_before
-from app.modules.chat.picture_fences import APP_PICTURES
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.chat.decision.referent_read import ask_read, chat_before, problem_end
 from app.services.solving import SubjectName
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.problem_followup import stated_numbers
 from app.services.stem.question_parts import named_label, with_only_part
-from app.services.text.md_fence_scan import iter_fences
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_normalize import collapse_ws
 
@@ -379,36 +376,6 @@ async def posed_for_turn(
     return posed
 
 
-def _problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
-    """A picture repeated on its own leaves the problem that drew it current.
-
-    Require a pure show request and exactly the same closed picture. A new setup,
-    partial drawing or intervening explanation retains the last-turn boundary.
-    """
-    end = len(exchanges)
-    while end >= 4:
-        prior, request, reply = exchanges[end - 3 : end]
-        if (prior[0], request[0], reply[0]) != ("assistant", "user", "assistant"):
-            break
-        if not asks_to_see(request[1]):
-            break
-        picture = reply[1].strip()
-        fence = next(iter(iter_fences(picture)), None)
-        if not fence or not fence.closed or fence.lang not in APP_PICTURES:
-            break
-        if (
-            fence.start
-            or fence.end != len(picture)
-            or not any(
-                f.closed and prior[1][f.start : f.end].strip() == picture
-                for f in iter_fences(prior[1])
-            )
-        ):
-            break
-        end -= 2
-    return end
-
-
 async def read_posed(
     settings: Settings, line: str, recent: Sequence[Any], *, claimed: SubjectName | None = None
 ) -> Posed | None:
@@ -420,7 +387,7 @@ async def read_posed(
     ):
         return None
     exchanges = chat_before(recent, line)
-    end = _problem_end(exchanges)
+    end = problem_end(exchanges)
     asked = exchanges[end - 2][1] if end > 1 and exchanges[end - 2][0] == "user" else None
     # A look the turn can do without: a pool that gives up never declines its readings.
     timeout = settings.subject_read_timeout_seconds

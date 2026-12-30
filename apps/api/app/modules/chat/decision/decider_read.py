@@ -298,11 +298,14 @@ ASKS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "quantity it asks to find, and one quantity again for each case it is asked in "
                 "(the frequency heard as it approaches and as it moves away is two; the "
                 "tension at the top and at the bottom is two). The values it gives count none, "
-                "nor a request to explain, show or draw."
+                "nor a request to explain, show or draw. Exclude ALL visual presentation "
+                "from the count, including a graph, diagram, or animation of the solution. "
+                "Count each distinct unknown or balanced equation only once. A separate "
+                "qualitative result, such as describing the properties of an image, counts too."
             ),
             "criteria": {
-                "one": "one result",
-                "two": "two results",
+                "one": "one result, including one result with an explanation or visual",
+                "two": "two different results to find, excluding visuals",
                 "three": "three results",
                 "more": "four or more results",
             },

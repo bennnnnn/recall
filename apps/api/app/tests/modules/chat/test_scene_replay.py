@@ -116,3 +116,67 @@ async def test_chemistry_replays_only_the_selected_unchanged_scene(problem: str,
         resolve_subject_followup("Use 42 mL instead", history, problem, replay=True).chemistry
         != problem
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replay", [True, False])
+async def test_repeated_replays_use_the_verified_source_even_after_prompt_formatting(
+    replay: bool,
+) -> None:
+    from uuid import uuid4
+
+    from app.modules.chat.decision import referent_read
+    from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.services.subjects.dispatch import read_subject
+
+    settings = Settings()
+    problem = "Balance CH4 + O2 -> CO2 + H2O. Show the working and animate the atoms."
+    solved = (await fetch_subject(problem, settings)).verified
+    assert solved
+    scene = replay_scene(solved)
+    assert scene
+    cards = (
+        "**Answer**\n\n```answer\nverified: true\nnotation: chemistry\nCH₄ + 2 O₂ → CO₂ + 2 H₂O\n```\n\n"
+        + scene
+    )
+    rows = [
+        ("user", problem),
+        ("assistant", "Working\n\n" + cards + "\n\nTry another?"),
+        ("user", "Animate it again using those coefficients."),
+        ("assistant", cards),
+        ("user", "Show that same process once more."),
+        ("assistant", cards),
+    ]
+    line = "Can you animate that reaction once more?"
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="auto",
+        content=line,
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=[SimpleNamespace(role=r, content=c) for r, c in rows],
+    )
+    prompt = [dict(role=r, content=strip_prompt_owned_fences(c)) for r, c in rows]
+    await read_subject(line, settings)
+    pick = AsyncMock(return_value=referent_read.ReferentPick(message=1, replay=replay))
+    with (
+        patch.object(augment, "_asks_to_see_by_read", AsyncMock(return_value=True)),
+        patch.object(referent_read, "pick_referent", pick),
+    ):
+        follow, ref = await augment._turn_followup(request, settings, prompt, small_talk=False)
+    assert ref and ref.replay == replay and follow.chemistry == problem
+    assert pick.await_args is not None
+    assert pick.await_args.args[2].count("] User:") == 1
+    for changed in (
+        cards + "\nExplanation",
+        cards[:-3],
+        cards.replace("2 O₂", "3 O₂"),
+        cards.replace("balance", "different"),
+    ):
+        assert referent_read.problem_end([*rows[:-1], ("assistant", changed)]) == len(rows)
+    assert referent_read.problem_end([*rows[:-2], ("user", "Use 3 mol"), rows[-1]]) == len(rows)

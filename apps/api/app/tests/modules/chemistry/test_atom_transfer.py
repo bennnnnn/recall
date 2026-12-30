@@ -2,6 +2,7 @@ from collections import Counter
 
 import pytest
 
+from app.modules.chemistry.block import checked_chemistry
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.scene import _balance
 from app.modules.chemistry.schemas.scene import TitrationScene
@@ -48,3 +49,18 @@ def test_neutralization_shows_the_actual_endpoint_without_inventing_ph() -> None
     assert start.detail and "25.0 mL" in start.detail
     assert end.value == result.answer and "50.0 mL" in result.answer
     assert end.ph is None
+
+
+@pytest.mark.parametrize(
+    ("equation", "animated"),
+    [("H2 + O2 -> H2O", True), ("C8H18 + O2 -> CO2 + H2O", False)],
+)
+def test_model_is_told_which_visual_the_solver_actually_attaches(
+    equation: str, animated: bool
+) -> None:
+    intent = extract_chemistry_intent(f"Balance {equation}.")
+    assert intent
+    block = checked_chemistry(intent)
+    assert block and block.result.scene
+    assert ("includes an animation" in block.prompt_text) is animated
+    assert ("static chemistry card" in block.prompt_text) is not animated

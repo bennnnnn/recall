@@ -420,6 +420,9 @@ For a requested comparison, the compound reader may select two names in the curr
 question. Both must resolve and pass the existing structure checks before either
 drawing is attached. A process replay uses the selected user problem and the
 server solver again. A pure replay can return the scene without generated narration.
+Consecutive copies of the same scene and verified answer keep the source problem
+current. A changed result or intervening explanation ends that chain. When the
+model adds an explanation, the solver tells it whether the card carries motion.
 
 A complete balance, stoichiometry chain, VSEPR, titration, ICE, or galvanic-cell
 answer appends one server-owned `chem_scene` fence; a comparison of two molecules

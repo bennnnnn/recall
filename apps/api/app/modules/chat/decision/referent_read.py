@@ -31,11 +31,14 @@ from pydantic import BaseModel
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn
 from app.models.routing_lanes import ROUTING
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.turn_reading.continued_problem import adds_to_problem, continue_problem, problem_at
 from app.modules.turn_reading.lesson_flow import lesson_step
 from app.modules.turn_reading.see_request import asks_to_see
-from app.services.stem.problem_followup import message_role_content
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_heading
+from app.services.stem.problem_followup import message_role_content, stated_numbers
 from app.services.subjects.registry import subject_adapter
+from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -119,6 +122,51 @@ def chat_before(recent: Sequence[Any], line: str) -> list[tuple[str, str]]:
     if out and out[-1][0] == "user" and collapse_ws(out[-1][1]) == collapse_ws(line):
         out.pop()
     return out[-_WINDOW:]
+
+
+def _same_picture(prior: str, request: str, reply: str) -> bool:
+    """A repeated picture alone, optionally with the very same verified answer card."""
+    picture = reply.strip()
+    fences = list(iter_fences(picture))
+    if not fences or any(not f.closed for f in fences):
+        return False
+    scene = fences[-1]
+    if scene.end != len(picture) or scene.lang not in APP_PICTURES:
+        return False
+    if len(fences) == 1:
+        if scene.start or not asks_to_see(request):
+            return False
+    elif len(fences) == 2 and scene.lang in {"chem_scene", "simulation"}:
+        answer = fences[0]
+        heading = picture[: answer.start].strip()
+        if (
+            answer.lang != "answer"
+            or not picture[answer.body_start : answer.body_end].startswith(
+                VERIFIED_ANSWER_MARKER + "\n"
+            )
+            or (heading and answer_heading(heading) != "")
+            or picture[answer.end : scene.start].strip()
+            or stated_numbers(request)
+            or picture not in prior
+        ):
+            return False
+    else:
+        return False
+    card = picture[scene.start :]
+    return any(f.closed and prior[f.start : f.end].strip() == card for f in iter_fences(prior))
+
+
+def problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
+    """A chain of identical replays leaves its source problem current."""
+    end = len(exchanges)
+    while end >= 4:
+        prior, request, reply = exchanges[end - 3 : end]
+        if (prior[0], request[0], reply[0]) != ("assistant", "user", "assistant"):
+            break
+        if not _same_picture(prior[1], request[1], reply[1]):
+            break
+        end -= 2
+    return end
 
 
 def _conversation(exchanges: Sequence[tuple[str, str]]) -> tuple[str, list[int]]:
@@ -226,6 +274,8 @@ async def read_referent(
     if not settings.referent_read_enabled or not (asked or asks_for_a_referent(line)):
         return None
     exchanges = chat_before(recent, line)
+    # Select the source problem, never the request that just replayed its cards.
+    exchanges = exchanges[: problem_end(exchanges)]
     conversation, numbered = _conversation(exchanges)
     if not numbered:
         return None

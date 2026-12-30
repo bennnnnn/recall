@@ -508,5 +508,30 @@
   "asks": 1,
   "prompt": "A car travels 120 km in 1.5 hours. Draw a distance-time graph and find its average speed.",
   "holdout": true
+ },
+ {
+  "id": "visual-1",
+  "asks": 1,
+  "prompt": "Now balance H2 + O2 -> H2O and animate the atoms with the new coefficients."
+ },
+ {
+  "id": "visual-2",
+  "asks": 1,
+  "prompt": "Balance Fe + O2 -> Fe2O3 and show the atom transfer."
+ },
+ {
+  "id": "visual-3",
+  "asks": 1,
+  "prompt": "Find the maximum height of a ball launched at 25 m/s at 60 degrees and animate its flight."
+ },
+ {
+  "id": "visual-4",
+  "asks": 2,
+  "prompt": "A ball is launched at 25 m/s at 60 degrees. Animate it with the range and maximum height marked."
+ },
+ {
+  "id": "visual-5",
+  "asks": 2,
+  "prompt": "Balance H2 + O2 -> H2O, then compute how many grams of water form from 4 g of hydrogen in excess oxygen."
  }
 ]
