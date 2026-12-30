@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { AtomTransfer } from "@/components/rich/AtomTransfer";
 import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { VisualCard } from "@/components/rich/VisualCard";
@@ -106,6 +107,7 @@ function SceneBody({
     case "balance":
       return (
         <View>
+          {scene.transfers && <AtomTransfer atoms={scene.transfers} />}
           <Grid
             styles={styles}
             header={[

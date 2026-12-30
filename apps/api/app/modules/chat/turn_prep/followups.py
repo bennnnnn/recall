@@ -70,6 +70,7 @@ def resolve_subject_followup(
     continued: str | None = None,
     figures: bool = False,
     asked: bool = False,
+    replay: bool = False,
 ) -> SubjectFollowup:
     """``referent``: the earlier problem a model read as the "it" of "draw it" or "show it"
     (``chat.decision.referent_read``). A curve or a shape is drawn by maths, a scene by physics; a
@@ -90,6 +91,18 @@ def resolve_subject_followup(
         # "Show me that" after a solve is its working, as before: before any drawing.
         return SubjectFollowup(math=math)
     if referent is not None:
+        from app.modules.chat.decision.posed_read import states_new_values
+
+        if (asked or replay) and states_new_values(content, referent):
+            return SubjectFollowup()
+        # A read may request a graph or an explanation alongside the same process.
+        # Keep the solver data in either case. Only a pure replay skips narration.
+        if asked or replay:
+            chemistry = subject_adapter("chemistry").followups.shown_problem(
+                content, history, referent, asked=True
+            )
+            if chemistry is not None:
+                return SubjectFollowup(chemistry=chemistry)
         shown = _shown(content, history, referent, figures=figures, asked=asked)
         if shown.found:
             return shown

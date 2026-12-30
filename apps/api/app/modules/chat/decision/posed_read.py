@@ -49,10 +49,13 @@ from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn, read_aside
 from app.modules.chat.decision.referent_read import ask_read, chat_before
+from app.modules.chat.picture_fences import APP_PICTURES
+from app.modules.turn_reading.see_request import asks_to_see
 from app.services.solving import SubjectName
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.problem_followup import stated_numbers
 from app.services.stem.question_parts import named_label, with_only_part
+from app.services.text.md_fence_scan import iter_fences
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_normalize import collapse_ws
 
@@ -376,6 +379,36 @@ async def posed_for_turn(
     return posed
 
 
+def _problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
+    """A picture repeated on its own leaves the problem that drew it current.
+
+    Require a pure show request and exactly the same closed picture. A new setup,
+    partial drawing or intervening explanation retains the last-turn boundary.
+    """
+    end = len(exchanges)
+    while end >= 4:
+        prior, request, reply = exchanges[end - 3 : end]
+        if (prior[0], request[0], reply[0]) != ("assistant", "user", "assistant"):
+            break
+        if not asks_to_see(request[1]):
+            break
+        picture = reply[1].strip()
+        fence = next(iter(iter_fences(picture)), None)
+        if not fence or not fence.closed or fence.lang not in APP_PICTURES:
+            break
+        if (
+            fence.start
+            or fence.end != len(picture)
+            or not any(
+                f.closed and prior[1][f.start : f.end].strip() == picture
+                for f in iter_fences(prior[1])
+            )
+        ):
+            break
+        end -= 2
+    return end
+
+
 async def read_posed(
     settings: Settings, line: str, recent: Sequence[Any], *, claimed: SubjectName | None = None
 ) -> Posed | None:
@@ -387,13 +420,14 @@ async def read_posed(
     ):
         return None
     exchanges = chat_before(recent, line)
-    asked = exchanges[-2][1] if len(exchanges) > 1 and exchanges[-2][0] == "user" else None
+    end = _problem_end(exchanges)
+    asked = exchanges[end - 2][1] if end > 1 and exchanges[end - 2][0] == "user" else None
     # A look the turn can do without: a pool that gives up never declines its readings.
     timeout = settings.subject_read_timeout_seconds
     if claimed is not None:
         held = await read_aside(restates_a_problem, claimed, asked, line, timeout=timeout)
     else:
-        held = await read_aside(holds_a_problem, asked, exchanges[-1][1], timeout=timeout)
+        held = await read_aside(holds_a_problem, asked, exchanges[end - 1][1], timeout=timeout)
     if not held:
         return None
     started = time.perf_counter()
@@ -419,7 +453,7 @@ async def read_posed(
     # Read in the pool, with every subject's units; a pool that gives up counts as new.
     new = await read_aside(states_new_values, line, problem, timeout=timeout)
     if claimed is not None or new is not False:
-        last_turn = {len(exchanges)} | ({len(exchanges) - 1} if asked is not None else set())
+        last_turn = {end} | ({end - 1} if asked is not None else set())
         if read.kind != "change" or read.message not in last_turn:
             return None
     if read.kind == "solve":
@@ -427,10 +461,10 @@ async def read_posed(
         # and answered the area again, verified (live, 2026-11-20).
         if read.new_ask and read.part is None:
             return None
-        return Posed(problem=_asked_part(problem, read.part), reply=exchanges[-1][1])
+        return Posed(problem=_asked_part(problem, read.part), reply=exchanges[end - 1][1])
     return Posed(
         problem=problem,
-        reply=exchanges[-1][1],
+        reply=exchanges[end - 1][1],
         changed=True,
         changes=tuple(
             (collapse_ws(change.given or "") or None, _line_value(line, change.new))

@@ -49,7 +49,7 @@ async def chemistry_drawn(settings: Any, prompt: str) -> bool:
     from app.modules.chemistry import figure
 
     name = await figure.read_compound(settings, prompt, [])
-    if name is None or not figure.written_by_user(name, [prompt]):
+    if not isinstance(name, str) or not figure.written_by_user(name, [prompt]):
         return False
     smiles = await figure.pubchem_structure(name)
     return smiles is not None and figure.structure_fence(smiles, name) is not None

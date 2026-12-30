@@ -88,7 +88,7 @@ class NoAnswer:
 
 
 def solve_physics_request(
-    user_content: str, settings: Settings, needs_subject: bool | None
+    user_content: str, settings: Settings, needs_subject: bool | None, show_motion: bool = False
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:
     """Read a physics request and solve it, in the SymPy pool (never on the event loop).
 
@@ -102,8 +102,8 @@ def solve_physics_request(
     solve each time (audit, 2026-11-25).
     """
     if _as_configured(settings):
-        return _solved_once(user_content, needs_subject)
-    return _solve_physics_request(user_content, settings, needs_subject)
+        return _solved_once(user_content, needs_subject, show_motion)
+    return _solve_physics_request(user_content, settings, needs_subject, show_motion)
 
 
 # What a turn's settings may narrow for its user (``account.settings_for_user``): the
@@ -123,33 +123,34 @@ def _as_configured(settings: Settings) -> bool:
 
 @kept_per_turn
 def _solved_once(
-    user_content: str, needs_subject: bool | None
+    user_content: str, needs_subject: bool | None, show_motion: bool = False
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:
     """``solve_physics_request`` under the app's settings, kept for the turn by its text."""
-    return _solve_physics_request(user_content, get_settings(), needs_subject)
+    return _solve_physics_request(user_content, get_settings(), needs_subject, show_motion)
 
 
-def solved_already(user_content: str, settings: Settings) -> bool:
+def solved_already(user_content: str, settings: Settings, *, show_motion: bool = False) -> bool:
     """Whether this turn has already solved ``user_content`` to a verified answer under
     ``settings`` (routing asks it of the line): no solve is run here."""
     if not _as_configured(settings):
         return False
-    kept = kept_answer(_solved_once, user_content, True)
+    kept = kept_answer(_solved_once, user_content, True, show_motion)
     return kept is not None and kept[0] == "verified"
 
 
 def kept_block(user_content: str) -> VerifiedPhysicsBlock | None:
     """The block this turn's solve of ``user_content`` reached, never solved here: None when
     the turn solved none (``core.readings.kept_answer``)."""
-    for needs_subject in (True, None, False):
-        kept = kept_answer(_solved_once, user_content, needs_subject)
-        if kept is not None:
-            return kept[1]
+    for motion in (True, False):
+        for needs_subject in (True, None, False):
+            kept = kept_answer(_solved_once, user_content, needs_subject, motion)
+            if kept is not None:
+                return kept[1]
     return None
 
 
 def _solve_physics_request(
-    user_content: str, settings: Settings, needs_subject: bool | None
+    user_content: str, settings: Settings, needs_subject: bool | None, show_motion: bool = False
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:
     detected = needs_physics(user_content) if needs_subject is None else needs_subject
     if not detected:
@@ -171,6 +172,11 @@ def _solve_physics_request(
             logger.info("symbolic physics model declined", exc_info=True)
             return "failed", None
     intent = extract_physics_intent(user_content)
+    if show_motion and intent is not None:
+        from app.modules.physics.vertical_work import travels_vertically
+
+        if not travels_vertically(user_content):
+            intent = intent.model_copy(update={"shown": True})
     read_text = user_content
     # The parts and asks a LaTeX paste holds are its plain text's (``latex_markup``).
     user_content = without_markup(user_content)
@@ -205,11 +211,11 @@ def _solve_physics_request(
 
 
 def solve_or_say_why(
-    user_content: str, settings: Settings, needs_subject: bool | None
+    user_content: str, settings: Settings, needs_subject: bool | None, show_motion: bool = False
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None, NoAnswer | None]:
     """``solve_physics_request``, and for a question it declines, why the question has no
     answer as written when its values say so (``out_of_range``), in the same pool call."""
-    outcome, block = solve_physics_request(user_content, settings, needs_subject)
+    outcome, block = solve_physics_request(user_content, settings, needs_subject, show_motion)
     if outcome in ("verified", "note", "failed"):
         from app.modules.physics.peak_conflict import stated_peak_conflict
 
@@ -284,6 +290,7 @@ async def build_physics_augmentation(
     settings: Settings,
     *,
     needs_subject: bool | None = None,
+    show_motion: bool = False,
 ) -> tuple[str | None, VerifiedPhysicsBlock | None, bool, bool]:
     """Build physics context without passing through math extraction or blocks.
 
@@ -303,6 +310,7 @@ async def build_physics_augmentation(
             user_content,
             settings,
             needs_subject,
+            show_motion,
             timeout=settings.stem_solve_timeout_seconds,
         )
     except TimeoutError:

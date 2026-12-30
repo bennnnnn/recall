@@ -677,6 +677,8 @@
   "rich.chemistry_scene_cell": "ጋልቫኒክ ሴል",
   "rich.chemistry_element": "ንጥረ ነገር",
   "rich.chemistry_reactants": "ምላሽ ሰጪዎች",
+  "rich.chemistry_play_a11y": "የአቶሞችን እንደገና መቧደን አሳይ",
+  "rich.chemistry_pause_a11y": "የአቶሞችን እንደገና መቧደን ለአፍታ አቁም",
   "rich.chemistry_products": "ውጤቶች",
   "rich.chemistry_charge": "ክፍያ",
   "rich.chemistry_diagram": "የኬሚስትሪ ንድፍ",

@@ -689,6 +689,8 @@
   "rich.chemistry_scene_cell": "Célula galvânica",
   "rich.chemistry_element": "Elemento",
   "rich.chemistry_reactants": "Reagentes",
+  "rich.chemistry_play_a11y": "Reproduzir o reagrupamento dos átomos",
+  "rich.chemistry_pause_a11y": "Pausar o reagrupamento dos átomos",
   "rich.chemistry_products": "Produtos",
   "rich.chemistry_charge": "Carga",
   "rich.chemistry_diagram": "Diagrama de química",

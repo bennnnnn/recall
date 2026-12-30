@@ -1,0 +1,50 @@
+from collections import Counter
+
+import pytest
+
+from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.chemistry.scene import _balance
+from app.modules.chemistry.schemas.scene import TitrationScene
+from app.modules.chemistry.solvers import solve_chemistry
+
+
+@pytest.mark.parametrize(
+    ("equation", "start", "end"),
+    [
+        ("CH4 + O2 -> CO2 + H2O", ["CHHHH", "OO", "OO"], ["COO", "HHO", "HHO"]),
+        ("Fe + O2 -> Fe2O3", ["Fe"] * 4 + ["OO"] * 3, ["FeFeOOO"] * 2),
+    ],
+)
+def test_each_atom_has_a_formula_unit_on_each_side(
+    equation: str, start: list[str], end: list[str]
+) -> None:
+    scene = _balance(equation)
+    assert scene and scene.transfers
+    for field, expected in (("reactant", start), ("product", end)):
+        groups = [""] * len(expected)
+        for atom in scene.transfers:
+            groups[getattr(atom, field)] += atom.element
+        assert groups == expected
+    assert Counter(atom.element for atom in scene.transfers) == {
+        r.element: r.left for r in scene.rows
+    }
+
+
+@pytest.mark.parametrize("equation", ["Na+ + Cl- -> NaCl", "C8H18 + O2 -> CO2 + H2O"])
+def test_large_and_ionic_equations_keep_only_the_tally(equation: str) -> None:
+    scene = _balance(equation)
+    assert scene and scene.transfers is None and scene.rows
+
+
+def test_neutralization_shows_the_actual_endpoint_without_inventing_ph() -> None:
+    intent = extract_chemistry_intent(
+        "What volume of 0.100 M NaOH will neutralize 25.0 mL of 0.200 M HCl?"
+    )
+    assert intent
+    result = solve_chemistry(intent)
+    scene = result.scene
+    assert isinstance(scene, TitrationScene)
+    start, end = scene.anchors
+    assert start.detail and "25.0 mL" in start.detail
+    assert end.value == result.answer and "50.0 mL" in result.answer
+    assert end.ph is None

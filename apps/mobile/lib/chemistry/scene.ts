@@ -1,5 +1,6 @@
 /** Parse a server-owned ```chem_scene fence. Invalid JSON draws nothing. */
 
+import { parseTransfers, type Transfer } from "@/lib/chemistry/atomTransfer";
 import { isJsonRecord, parseJsonRecord } from "@/lib/fence/json";
 
 type BalanceRow = { element: string; left: number; right: number };
@@ -8,6 +9,7 @@ type BalanceScene = {
   kind: "balance";
   title: string;
   rows: BalanceRow[];
+  transfers?: Transfer[];
   charge: { left: number; right: number };
 };
 
@@ -108,7 +110,8 @@ function parseBalance(parsed: Record<string, unknown>, title: string): BalanceSc
   const left = whole(parsed.charge.left);
   const right = whole(parsed.charge.right);
   if (!rows.length || left === null || right === null) return null;
-  return { kind: "balance", title, rows, charge: { left, right } };
+  const transfers = left || right ? undefined : parseTransfers(parsed.transfers, rows);
+  return { kind: "balance", title, rows, charge: { left, right }, transfers };
 }
 
 function parseStoich(parsed: Record<string, unknown>, title: string): StoichScene | null {

@@ -13,6 +13,7 @@ mixture, a lone atom, no read, or no record: nothing is drawn, and the reply sta
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from collections.abc import Sequence
@@ -81,7 +82,10 @@ _ASKED_PROMPT = (
     '{"name": "CH3CH2CH2OH"}; "how many grams of kclo3 do i need to make 3.2 g of o2?" -> {"name": '
     '"kclo3"}; "what is the pH of 0.01 M HCl?" -> {"name": "HCl"}; "Balance Fe + O2 -> '
     'Fe2O3" -> {"name": ""}.\n'
-    'Return JSON: {"name": "..."}'
+    "Only when asked to draw two specific structures for comparison, give both names "
+    "exactly as written in the latest message, in order, as name and second. Never infer "
+    "a second compound from a reaction, a synonym, or a previous question. "
+    'Return JSON: {"name": "...", "second": ""}'
 )
 # The most ions a salt's picture shows: CuSO4·5H2O is its ions and five waters.
 _MAX_PARTS = 8
@@ -89,6 +93,7 @@ _MAX_PARTS = 8
 
 class CompoundRead(BaseModel):
     name: str = Field(default="", max_length=80)
+    second: str = Field(default="", max_length=80)
 
 
 def written_by_user(name: str, texts: Sequence[str]) -> bool:
@@ -104,8 +109,9 @@ def written_by_user(name: str, texts: Sequence[str]) -> bool:
 
 async def read_compound(
     settings: Settings, question: str, earlier: Sequence[str], *, asked: bool = False
-) -> str | None:
-    """The compound the question is about, as the user wrote it, or None. ``asked``: the
+) -> str | tuple[str, str] | None:
+    """The compound or pair as written. Only an explicit request can draw a pair.
+    ``asked``: the
     message asks to see a picture of it."""
     from app.core.redis import get_redis_client
     from app.gateways.structured_completion import complete_structured
@@ -134,6 +140,9 @@ async def read_compound(
         logger.info("compound read failed (%s)", type(exc).__name__)
         return None
     name = collapse_ws(read.name) if read is not None else ""
+    second = collapse_ws(read.second) if read is not None and asked else ""
+    if second:
+        return (name, second) if name and name.casefold() != second.casefold() else None
     return name or None
 
 
@@ -199,8 +208,6 @@ async def draw_structure(
 ) -> str | None:
     """The fence of the structure that helps teach the question, or, ``asked``, of the
     compound the message asks to see a picture of; None."""
-    from app.core import sympy_executor
-
     if not (settings.chemistry_enabled and settings.figure_read_enabled):
         return None
     if not (asked or settings.teaching_figures_enabled):
@@ -208,8 +215,19 @@ async def draw_structure(
     if not question.strip():
         return None
     name = await read_compound(settings, question, earlier, asked=asked)
+    if isinstance(name, tuple):
+        if not asked or not all(written_by_user(item, [question]) for item in name):
+            return None
+        pair = await asyncio.gather(*(_structure(item, settings, True) for item in name))
+        return "\n\n".join(f for f in pair if f) if all(pair) else None
     if name is None or not written_by_user(name, [question, *earlier]):
         return None
+    return await _structure(name, settings, asked)
+
+
+async def _structure(name: str, settings: Settings, asked: bool) -> str | None:
+    from app.core import sympy_executor
+
     # A condensed formula is read as written (CH3CH2CH2OH); PubChem knows it by no name.
     smiles = await _condensed(name, settings) or await pubchem_structure(name)
     if smiles is None and asked and (named := salt_name(name)) is not None:

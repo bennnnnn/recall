@@ -97,6 +97,7 @@ async def fetch_subject(
     math_followup_problem: str | None = None,
     chemistry_followup_problem: str | None = None,
     physics_followup_problem: str | None = None,
+    show_motion: bool = False,
     on_status: StreamStatusFn | None = None,
     redis: Redis | None = None,
     subject_text: str | None = None,
@@ -150,6 +151,7 @@ async def fetch_subject(
         and subject_adapter(subject).enabled(settings)
         else None
     )
+    resolved = math_followup_problem or chemistry_followup_problem or physics_followup_problem
     solving = build_subject_augmentation(
         subject_user_content,
         settings,
@@ -159,11 +161,12 @@ async def fetch_subject(
         prior_user_messages=prior_user_messages,
         response_intent_text=user_content if math_followup_problem is not None else None,
         detected_subject=subject,
+        show_motion=show_motion,
         redis=redis,
-        parts=() if math_followup_problem or physics_followup_problem else parts,
+        parts=() if resolved else parts,
         parts_answer_all=parts_answer_all,
         parts_one_problem=parts_one_problem,
-        worksheet=None if math_followup_problem or physics_followup_problem else worksheet,
+        worksheet=None if resolved else worksheet,
     )
     subject_result = await (
         announced_if_slow(

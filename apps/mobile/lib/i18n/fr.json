@@ -689,6 +689,8 @@
   "rich.chemistry_scene_cell": "Pile galvanique",
   "rich.chemistry_element": "Élément",
   "rich.chemistry_reactants": "Réactifs",
+  "rich.chemistry_play_a11y": "Lire le regroupement des atomes",
+  "rich.chemistry_pause_a11y": "Suspendre le regroupement des atomes",
   "rich.chemistry_products": "Produits",
   "rich.chemistry_charge": "Charge",
   "rich.chemistry_diagram": "Schéma de chimie",

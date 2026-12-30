@@ -104,6 +104,7 @@ class SubjectRequest:
     prior_user_messages: list[str] | None = None
     # The follow-up whose wording asks for the answer's shape ("how?", "graph it").
     response_intent_text: str | None = None
+    show_motion: bool = False
     redis: Redis | None = None
 
 

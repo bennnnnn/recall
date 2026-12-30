@@ -58,8 +58,11 @@ _SYSTEM = (
     "working, the steps or an explanation rather than a picture, or when no message states "
     "it. last is the number of the latest numbered user message that still belongs to "
     "that problem: the message itself, or a later follow-up that changes it or asks more "
-    "of it; never one that starts another problem. Reply with JSON only: "
-    '{"message": 3, "last": 4} or {"message": null}.'
+    "of it; never one that starts another problem. Set replay true only for showing the "
+    "same physical motion or chemical process with the same givens and result, and nothing "
+    "else. False if they also want explanation or other work. False for "
+    "changed conditions, a different quantity, a graph or a molecular structure. JSON only: "
+    '{"message": 3, "last": 4, "replay": true} or {"message": null}.'
 )
 
 
@@ -89,6 +92,7 @@ class ContinuationPick(BaseModel):
 class ReferentPick(BaseModel):
     message: int | None = None
     last: int | None = None
+    replay: bool = False
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,7 @@ class Referent:
 
     problem: str | None
     last: str | None = None
+    replay: bool = False
 
 
 def asks_for_a_referent(line: str) -> bool:
@@ -235,7 +240,7 @@ async def read_referent(
         return None
     last = read.last if read.last is not None and read.message <= read.last else None
     through = exchanges[numbered[last - 1]][1] if last and last <= len(numbered) else None
-    return Referent(problem_at(exchanges, numbered[read.message - 1]).setup, through)
+    return Referent(problem_at(exchanges, numbered[read.message - 1]).setup, through, read.replay)
 
 
 _KEPT_CONTINUATION = "continuation"

@@ -677,6 +677,8 @@
   "rich.chemistry_scene_cell": "Galvanic cell",
   "rich.chemistry_element": "Element",
   "rich.chemistry_reactants": "Reactants",
+  "rich.chemistry_play_a11y": "Play atom regrouping",
+  "rich.chemistry_pause_a11y": "Pause atom regrouping",
   "rich.chemistry_products": "Products",
   "rich.chemistry_charge": "Charge",
   "rich.chemistry_diagram": "Chemistry diagram",

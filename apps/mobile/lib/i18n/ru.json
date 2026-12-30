@@ -701,6 +701,8 @@
   "rich.chemistry_scene_cell": "Гальванический элемент",
   "rich.chemistry_element": "Элемент",
   "rich.chemistry_reactants": "Реагенты",
+  "rich.chemistry_play_a11y": "Показать перегруппировку атомов",
+  "rich.chemistry_pause_a11y": "Приостановить перегруппировку атомов",
   "rich.chemistry_products": "Продукты",
   "rich.chemistry_charge": "Заряд",
   "rich.chemistry_diagram": "Схема по химии",

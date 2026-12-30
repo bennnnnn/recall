@@ -198,3 +198,31 @@ async def test_no_read_past_the_spend_cap_or_in_an_outage(gate: AsyncMock) -> No
     ):
         assert await figure.read_compound(_settings(), "What is ibuprofen?", []) is None
     call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_explicit_comparisons_keep_both_verified_structures_or_neither() -> None:
+    from app.modules.chemistry.fence import enrich_chemistry_fences
+
+    question = "Compare the shapes and bond angles of CO2 and H2O. Show both models."
+    selected = figure.CompoundRead(name="CO2", second="H2O")
+    lookup = AsyncMock(side_effect=["O=C=O", "O", "O=C=O", None])
+    with (
+        patch(
+            "app.gateways.structured_completion.complete_structured",
+            AsyncMock(return_value=selected),
+        ),
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.core.redis.get_redis_client", return_value=None),
+        patch.object(figure, "pubchem_structure", lookup),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        pair = await figure.draw_structure(question, [], _settings(), asked=True)
+        assert pair and pair.count("```smiles") == 2
+        assert enrich_chemistry_fences(pair).count("```molecule3d") == 2
+        assert await figure.draw_structure(question, [], _settings(), asked=True) is None
+        lookup.reset_mock()
+        assert (
+            await figure.draw_structure("Draw CO2.", ["Show H2O."], _settings(), asked=True) is None
+        )
+        lookup.assert_not_awaited()

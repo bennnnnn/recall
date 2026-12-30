@@ -18,11 +18,20 @@ class ChargeTally(BaseModel):
     right: int
 
 
+class AtomTransfer(BaseModel):
+    """Formula unit indices on either side of the balanced equation. No bond inference."""
+
+    element: str
+    reactant: int
+    product: int
+
+
 class BalanceScene(BaseModel):
     kind: Literal["balance"] = "balance"
     title: str
     rows: list[BalanceRow]
     charge: ChargeTally
+    transfers: list[AtomTransfer] | None = None
 
 
 class StoichStep(BaseModel):

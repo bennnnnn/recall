@@ -316,6 +316,7 @@ async def _fetch_subject_with_priors(
         math_followup_problem=followup.math,
         chemistry_followup_problem=followup.chemistry,
         physics_followup_problem=followup.physics,
+        show_motion=bool(followup.physics and referent and referent.replay),
         on_status=request.on_status,
         redis=redis,
         subject_text=_mixed_solve(plan),
@@ -406,6 +407,16 @@ async def augment_after_prompt(
     # show me a picture") is the model's to present around its picture, told so beside the
     # line (``SHOWN_IT_NOTE``): a solver's own reply would be its working again, the scene
     # it answers "draw it" with being for the words alone (review, 2026-11-22).
+    if (
+        instant_reply is None
+        and referent is not None
+        and referent.replay
+        and (followup.physics or followup.chemistry)
+        and not augmented.asks_more
+    ):
+        from app.modules.chat.drawn_picture import replay_scene
+
+        instant_reply = replay_scene(augmented.verified_subject)
     shown_by_read = referent is not None and not asks_for_a_referent(request.content)
     if instant_reply is None and not (shown_by_read and followup.found):
         instant_reply = await augmented.direct_reply(request, followup, settings)
@@ -495,6 +506,7 @@ async def _turn_followup(
         continued,
         figures,
         asked,
+        bool(referent and referent.replay),
         timeout=timeout,
     )
     if followup is not None and followup.found:
@@ -543,7 +555,17 @@ async def _asks_to_see_by_read(
         chemistry_enabled=settings.chemistry_enabled,
     )
     if own is not None:
-        return False
+        # A subject can recognize the process named by a replay request even though
+        # its data are in the previous turn. Let the decision distinguish these
+        # from fresh problems only after a solved scene.
+        from app.services.text.md_fence_scan import iter_fences
+
+        last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
+        if own != "chemistry" or not any(
+            f.closed and f.lang == "chem_scene"
+            for f in iter_fences(getattr(last, "content", None) or "")
+        ):
+            return False
     earlier = earlier_user_lines(recent, request.content)
     replies = [
         content
