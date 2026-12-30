@@ -31,7 +31,9 @@ Guard = Callable[[Stated, Mapping[str, Given]], bool]
 _SLOPE = r"(?:incline|slope|ramp|plane|hill)"
 _UP_SLOPE = re.compile(rf"\bup\b[^.;]{{0,30}}?\b{_SLOPE}\b", re.IGNORECASE)
 _STATIC = re.compile(r"\bstatic\b|μ_?s\b|\bmu_?s\b", re.IGNORECASE)
-_CONNECTED = re.compile(r"\b(?:pulley|string|rope|cord|hanging|connected)\b", re.IGNORECASE)
+_LINKAGE = re.compile(r"\b(?:pulley|string|rope|cord)\b", re.I)
+_CONNECTED = re.compile(r"\b(?:hanging|connected)\b", re.I)
+_DAMPED = re.compile(r"\bdamp(?:ed|ing|er)\b", re.I)
 # An angle not measured up from the horizontal: below it, or from the vertical.
 _NOT_ABOVE = re.compile(
     r"\bbelow\b|\bdownwards?\b|\b(?:to|from|with)\s+the\s+vertical\b|\bvertically\b",
@@ -113,7 +115,7 @@ def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One block sliding down, from kinetic friction: never up, never held by static
     friction, never tied over a pulley to another."""
     text = stated.text
-    return any(p.search(text) is not None for p in (_UP_SLOPE, _STATIC, _CONNECTED))
+    return any(p.search(text) is not None for p in (_UP_SLOPE, _STATIC, _LINKAGE, _CONNECTED))
 
 
 def _collision(stated: Stated, held: Mapping[str, Given]) -> bool:
@@ -263,6 +265,14 @@ def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     return not hangs_from_a_spring(text) or _SPRINGS.search(text) is not None
 
 
+def _horizontal_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """Only a single mass and ideal spring moving along a level surface."""
+    text = stated.text
+    return _NOT_HUNG.search(text) is None or any(
+        pattern.search(text) for pattern in (_SPRINGS, _HANGING, _SLOPED, _RUBS, _LINKAGE, _DAMPED)
+    )
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -280,6 +290,7 @@ GUARDS: dict[str, Guard] = {
     "orbit": _none,
     "meeting": _meeting,
     "hanging_spring": _hanging_spring,
+    "horizontal_spring": _horizontal_spring,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

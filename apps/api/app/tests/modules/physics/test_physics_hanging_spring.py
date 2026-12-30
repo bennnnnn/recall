@@ -293,3 +293,43 @@ def test_a_period_on_a_spring_draws_its_spring(question: str, ground: bool) -> N
     """A period said of a spring draws it, as on main, hanging when the words hang it."""
     (scene,) = solve_physics(extract_physics_intent(question)).simulation_specs
     assert scene.type == "spring" and scene.ground is ground
+
+
+_HORIZONTAL = "A 0.5 kg mass on a horizontal spring of stiffness 50 N/m is pulled 0.1 m from equilibrium and released. Find its period and maximum speed. Show the oscillation."
+_HORIZONTAL_BLOCK = {
+    "kind": "scene",
+    "scene": "horizontal_spring",
+    "values": {"mass": "500 g", "spring_constant": "50 N/m", "amplitude": "10 cm"},
+}
+
+
+def test_a_level_spring_uses_the_same_checked_motion_for_a_multipart_question() -> None:
+    scene = _scene(_HORIZONTAL, [], _HORIZONTAL_BLOCK)
+    connected = _HORIZONTAL.replace("mass on", "mass connected to")
+    assert _scene(connected, [], _HORIZONTAL_BLOCK) == scene
+    assert scene and scene["type"] == "spring" and scene["ground"]
+    path = scene["bodies"][0]["path"]
+    assert {y for _, y in path} == {path[0][1]}
+    assert [path[i][0] for i in (0, len(path) // 2, -1)] == pytest.approx(
+        [0.1, -0.1, 0.1], abs=0.001
+    )
+    assert "0.63" in scene["alt"]
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "vertical spring",
+        "pair of springs in parallel",
+        "spring on a ramp",
+        "damped horizontal spring",
+        "spring on a rough table",
+        "horizontal spring connected to a pulley",
+    ],
+)
+def test_the_illustration_cannot_flatten_a_different_system(setup: str) -> None:
+    assert _scene(_HORIZONTAL.replace("horizontal spring", setup), [], _HORIZONTAL_BLOCK) is None
+
+
+def test_the_illustration_cannot_change_a_stated_displacement() -> None:
+    assert _scene(_HORIZONTAL.replace("0.1 m", "0.2 m"), [], _HORIZONTAL_BLOCK) is None

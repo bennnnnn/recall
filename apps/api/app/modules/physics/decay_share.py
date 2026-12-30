@@ -18,6 +18,7 @@ from typing import Literal
 
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.givens import Given, scan_givens
+from app.modules.turn_reading.see_request import without_picture_requests
 
 SHARE_GONE_MARKER = "sharegone"
 SHARE_UNSAID_MARKER = "shareunsaid"
@@ -74,7 +75,7 @@ def share_reading(lower: str) -> Reading | None:
         stop = _CLAUSE_END.search(lower, given.end)
         before = lower[start : given.start]
         after = lower[given.end : stop.start() if stop is not None else len(lower)]
-        readings.add(_read(before, after))
+        readings.add(_read(before, without_picture_requests(after).lower()))
     if not readings:
         return None
     return readings.pop() if len(readings) == 1 else "unsaid"
@@ -89,6 +90,9 @@ def asked_share(text: str) -> Reading | None:
     sentence = _asked_sentence(text)
     if sentence is None:
         return None
+    # A drawing can name the process without changing the quantity asked
+    # for. In "find the mass, then graph the decay", decay is not a loss verb.
+    sentence = without_picture_requests(sentence).lower()
     gone_verbs = list(_GONE_AFTER.finditer(sentence))
     # "Has not decayed" is the share left; "not how much has decayed" sets that ask aside.
     negated = [verb for verb in gone_verbs if _NEGATED.search(sentence, 0, verb.start())]
