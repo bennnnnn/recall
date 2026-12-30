@@ -131,7 +131,11 @@ def _sized(
     )
     if not uses and not claims and not worked_letters:
         return plain  # no amounts, no numbers: nothing for the server to find or check
-    readings = _readings(part, of, form, question) if uses else _found_readings(of, form, question)
+    readings = (
+        _readings(part, of, form, question)
+        if uses
+        else _found_readings(of, form, question, labels if worked_letters and not claims else {})
+    )
     labels = _named_numbers(labels, _lettered(form, labels, question))
     for fixed, goal in readings:
         found = sized(
@@ -182,16 +186,30 @@ def _readings(part: ShapePart, of: Any, form: Form, question: Question) -> list[
     return [(fixed, next(iter(part.optimise.items()), None))]
 
 
-def _found_readings(of: Any, form: Form, question: Question) -> list[Reading]:
-    """Where the description gives sizes as numbers and no amounts: each amount the question
-    states held fixed, with each other amount made largest or smallest, for the server to
-    find the one the numbers are the best of."""
+def _found_readings(
+    of: Any, form: Form, question: Question, worked: dict[str, Label]
+) -> list[Reading]:
+    """Try a single stated constraint for a worked letter, then try the possible
+    extrema with each amount held fixed. The caller checks against the working."""
     import sympy
 
     kinds = list(of(sympy.symbols(f"s0:{len(form.sizes)}", positive=True), True))
-    return [
+    amounts = stated_amounts(question, kinds)
+    # A stated measure can already determine the remaining letter. The ordinary
+    # solver checks that the size is fixed and the reply agrees before we use it.
+    # Exclude lengths already assigned to parts and ambiguous alternative givens.
+    lengths = {label.value for label in worked.values() if label.value is not None}
+    candidates = [
+        {kind: (value, unit)}
+        for kind, value, unit in amounts
+        if lengths
+        and _ASKED[kind].search(question.words)
+        and not (kind == "perimeter" and value in lengths)
+    ]
+    direct: list[Reading] = [(candidates[0], None)] if len(candidates) == 1 else []
+    return direct + [
         ({kind: (value, unit)}, (other, goal))
-        for kind, value, unit in stated_amounts(question, kinds)
+        for kind, value, unit in amounts
         for other in kinds
         if other != kind
         for goal in _GOALS
