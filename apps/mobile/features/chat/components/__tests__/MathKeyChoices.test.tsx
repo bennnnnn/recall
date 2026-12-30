@@ -145,6 +145,12 @@ describe("a held key", () => {
   });
 });
 
+// Owner, 2026-12-29.
+it("holds the common Greek letters under θ on Trig, and not on the Greek page that shows them", () => {
+  expect(heldKeys("trig", "theta").map((key) => key.label).join("")).toBe("αβγδφωλμΔ");
+  expect(heldKeys("greek", "theta")).toEqual([]);
+});
+
 describe("where the choices open", () => {
   const pages = MATH_KEYBOARD_GROUPS.filter((group): group is SymbolPage => group !== "converter");
 
