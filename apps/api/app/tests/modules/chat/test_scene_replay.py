@@ -1,7 +1,8 @@
 """Follow a selected problem through to the solver-owned pictures."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import uuid4
 
 import pytest
 
@@ -11,12 +12,49 @@ from app.modules.chat.decision.posed_read import PosedChange, PosedPick
 from app.modules.chat.drawn_picture import replay_scene, solve_draws
 from app.modules.chat.prompt.prompt_builder import fetch_subject
 from app.modules.chat.turn_prep.followups import resolve_posed_followup, resolve_subject_followup
-from app.services.solving import VerifiedPhysicsBlock
+from app.services.solving import VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.registry import subject_adapter
 
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")
 _CAR = "A car moving at 20 m/s brakes uniformly to rest in 4 seconds. Find the stopping distance."
 _LAUNCH = "A projectile leaves the ground at 25 m/s at 60 degrees above horizontal. What is its maximum height?"
+
+
+def _finalized(solved: VerifiedSolveBlock, text: str) -> str:
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_subjects import (
+        mark_server_cards,
+        subject_fences,
+        tidy_and_drop_unverified_notes,
+    )
+    from app.modules.chat.turn_prep import StreamContext
+
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="everyday-chat",
+        prompt_messages=[],
+        run_title=False,
+        user_message_content="Can you animate it?",
+        reserved_tokens=0,
+        max_output_tokens=0,
+        verified_subject=solved,
+        instant_reply=text,
+    )
+    state = FinalizeState(
+        deps=MagicMock(),
+        settings=Settings(),
+        ctx=ctx,
+        raw=text,
+        text=text,
+        usage={},
+        outcome=None,
+        was_cancelled=False,
+        should_cancel=None,
+    )
+    state.text = subject_fences(solved.subject)(state)
+    state.text = mark_server_cards(state)
+    return tidy_and_drop_unverified_notes(state)
 
 
 def _path(block: object) -> list[list[float]]:
@@ -50,10 +88,10 @@ async def test_a_new_value_after_a_picture_only_replay_uses_the_right_setup(same
     settings = Settings()
     original = (await fetch_subject(_LAUNCH, settings)).verified
     assert original is not None
-    picture = next(
-        f for f in subject_adapter("physics").fence.cards(original) if f.startswith("```simulation")
-    )
-    reply = "The maximum height is 23.89 m.\n\n" + picture
+    scene = replay_scene(original)
+    assert scene
+    picture = _finalized(original, scene)
+    reply = _finalized(original, "The maximum height is 23.89 m.\n\n" + scene)
     recent = [
         SimpleNamespace(role=role, content=content)
         for role, content in [
@@ -123,8 +161,6 @@ async def test_chemistry_replays_only_the_selected_unchanged_scene(problem: str,
 async def test_repeated_replays_use_the_verified_source_even_after_prompt_formatting(
     replay: bool,
 ) -> None:
-    from uuid import uuid4
-
     from app.modules.chat.decision import referent_read
     from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
     from app.modules.chat.turn_prep import augment
@@ -137,13 +173,11 @@ async def test_repeated_replays_use_the_verified_source_even_after_prompt_format
     assert solved
     scene = replay_scene(solved)
     assert scene
-    cards = (
-        "**Answer**\n\n```answer\nverified: true\nnotation: chemistry\nCH₄ + 2 O₂ → CO₂ + 2 H₂O\n```\n\n"
-        + scene
-    )
+    cards = _finalized(solved, scene)
+    assert "verified: true" in cards and scene in cards
     rows = [
         ("user", problem),
-        ("assistant", "Working\n\n" + cards + "\n\nTry another?"),
+        ("assistant", _finalized(solved, "Working\n\n" + scene) + "\n\nTry another?"),
         ("user", "Animate it again using those coefficients."),
         ("assistant", cards),
         ("user", "Show that same process once more."),
@@ -165,7 +199,7 @@ async def test_repeated_replays_use_the_verified_source_even_after_prompt_format
     await read_subject(line, settings)
     pick = AsyncMock(return_value=referent_read.ReferentPick(message=1, replay=replay))
     with (
-        patch.object(augment, "_asks_to_see_by_read", AsyncMock(return_value=True)),
+        patch.object(augment, "read_shows_it", AsyncMock(return_value=True)),
         patch.object(referent_read, "pick_referent", pick),
     ):
         follow, ref = await augment._turn_followup(request, settings, prompt, small_talk=False)
@@ -180,3 +214,52 @@ async def test_repeated_replays_use_the_verified_source_even_after_prompt_format
     ):
         assert referent_read.problem_end([*rows[:-1], ("assistant", changed)]) == len(rows)
     assert referent_read.problem_end([*rows[:-2], ("user", "Use 3 mol"), rows[-1]]) == len(rows)
+
+
+def test_presentation_metadata_is_owned_by_the_subjects_shape_reader() -> None:
+    problem = "Why is water bent but carbon dioxide linear?"
+    history = [dict(role="user", content=problem), dict(role="assistant", content="Water is bent.")]
+    assert (
+        resolve_subject_followup("Show both in 3D", history, problem, asked=True).chemistry
+        == problem
+    )
+    assert not resolve_subject_followup(
+        "Show both in 3D at 45 degrees", history, problem, asked=True
+    ).found
+
+
+@pytest.mark.asyncio
+async def test_changed_value_alongside_quoted_and_unchanged_givens() -> None:
+    problem = (
+        "A ball is launched at 25 m/s at 60 degrees above the horizontal. Take g = 9.81 m/s². "
+        "Find the maximum height, show your work and animate the flight."
+    )
+    line = (
+        "Now use 15 m/s instead of 25 m/s. Keep 60 degrees and g = 9.81 m/s². "
+        "Show the new maximum height and animate it."
+    )
+    settings = Settings()
+    recorded = (await fetch_subject(problem, settings)).verified
+    assert recorded
+    recent = [
+        SimpleNamespace(role="user", content=problem),
+        SimpleNamespace(role="assistant", content=_finalized(recorded, "Working")),
+    ]
+    pick = PosedPick(
+        kind="change",
+        message=1,
+        changes=[PosedChange(given="25 m/s", new="15 m/s")],
+    )
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+        posed = await posed_read.read_posed(settings, line, recent, claimed="physics")
+    assert posed
+    follow = resolve_posed_followup(line, posed.problem, posed.reply, posed.changes)
+    assert follow.physics == problem.replace("25 m/s", "15 m/s")
+    solved = (await fetch_subject(line, settings, physics_followup_problem=follow.physics)).verified
+    path = _path(solved)
+    assert path[-1][0] == pytest.approx(19.86, abs=0.01)
+    assert not resolve_posed_followup(line, problem, posed.reply, [(None, "15 m/s")]).found
+    for extra in ("45 degrees", "60 radians", "15 m/s", "1 kg"):
+        assert not resolve_posed_followup(
+            line + " Also " + extra, problem, posed.reply, posed.changes
+        ).found

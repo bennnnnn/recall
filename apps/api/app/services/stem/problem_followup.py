@@ -509,21 +509,34 @@ class GivenRewriter:
 
     def takes_every(self, prior: str, rewritten: str, line: str, new: Sequence[str]) -> bool:
         """Whether a rewrite made of ``new`` values stands for all of ``line``: every value
-        the line states of the problem's kinds is one of them (a read that named one change
-        of two would solve with a charge the user never gave), and the line asks nothing of
-        its own or what the rewrite asks ("What is the momentum of a 5 kg ball?" is a new
-        question, not a change to a kinetic energy problem)."""
+        is accounted for by a named change, a checked quote of the original, or a unique
+        unchanged given. The line asks nothing of its own or what the rewrite asks.
+        "What is the momentum of a 5 kg ball?" is a new
+        question, not a change to a kinetic energy problem."""
         taken = [given for value in new for given in self._values(value)]
         # Every value the line states must be the problem's kind: a quantity the problem
         # lacks ("thrown downward at 10 m/s" after a drop) is another problem, which no
         # rewrite of the old one solves. A pure number counts as a decimal one: "diamond
         # (n = 2.42)" is a change the rewrite must take, never one it drops.
-        kinds = {given.dimension for given in self._values(prior)}
+        original = self._values(prior)
+        kinds = Counter(given.dimension for given in original)
         stated_all = self._values(line)
         if any(given.dimension not in kinds for given in stated_all):
             return False
         # One to one: "3.0 pC and 3.0 pC" are two values, which one named change never takes.
+        # A repeated given needs no model edit. Only a dimension with one
+        # unambiguous owner that stays unchanged can account for itself.
         left = list(taken)
+        remaining = self._values(rewritten)
+        for given in original:
+            if (
+                given.dimension
+                and kinds[given.dimension] == 1
+                and not any(item.dimension == given.dimension for item in taken)
+            ):
+                same_kind = [item for item in remaining if item.dimension == given.dimension]
+                if len(same_kind) == 1 and _same_value(given, same_kind[0]):
+                    left.append(given)
         for stated in stated_all:
             match = next((given for given in left if _same_value(given, stated)), None)
             if match is None:

@@ -94,7 +94,10 @@ def resolve_subject_followup(
         from app.modules.chat.decision.posed_read import states_new_values
 
         if (asked or replay) and states_new_values(content, referent):
-            return SubjectFollowup()
+            # A subject's presentation grammar can recognize a pure request
+            # for a view (including its dimensionality) without changing data.
+            shape = subject_adapter("chemistry").followups.shown_problem(content, history)
+            return SubjectFollowup(chemistry=shape if shape == referent else None)
         # A read may request a graph or an explanation alongside the same process.
         # Keep the solver data in either case. Only a pure replay skips narration.
         if asked or replay:
@@ -121,7 +124,10 @@ Change = tuple[str | None, str | None]
 
 
 def resolve_posed_followup(
-    content: str, problem: str, reply: str, changes: Sequence[Change] | None
+    content: str,
+    problem: str,
+    reply: str,
+    changes: Sequence[Change] | None,
 ) -> SubjectFollowup:
     """The follow-up to a problem a model read the line as referring to (``chat.decision.posed_read``):
     solved whole, as typed. ``changes`` (each the given as the problem writes it, and the
@@ -151,7 +157,16 @@ def resolve_posed_followup(
     changed = followups.changed_problem(problem, named)
     # Every value the line states, not only those the read named, and no question of its own.
     news = [new for _given, new in named]
-    if changed is None or not followups.takes_every_change(problem, changed, content, news):
+    # A replacement can quote both sides. Count the old value only when the
+    # same pair names it, both messages contain it and its units check out.
+    from app.modules.chat.decision.posed_read import states_new_values
+
+    quotes = [old for old, _ in named if old and old in content and old in problem]
+    if quotes and states_new_values(" ".join(quotes), problem):
+        return rewritten
+    if changed is None or not followups.takes_every_change(
+        problem, changed, content, [*news, *quotes]
+    ):
         return rewritten
     # A line that is only the change ("What if T_C = 200 K?") is the problem, as typed, and
     # its card answers it. A line that says more ("... Give the answer in nN and explain why

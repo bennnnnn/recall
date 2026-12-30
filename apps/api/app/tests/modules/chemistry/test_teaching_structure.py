@@ -235,7 +235,7 @@ async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
     cancelled = asyncio.Event()
 
     async def lookup(name: str) -> str:
-        if name == "CO2":
+        if name == "ethanol":
             await started.wait()
             raise OSError("lookup failed")
         started.set()
@@ -247,10 +247,9 @@ async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
         return "O"
 
     with (
-        patch.object(figure, "read_compound", AsyncMock(return_value=("CO2", "H2O"))),
-        patch.object(figure, "_condensed", AsyncMock(return_value=None)),
+        patch.object(figure, "read_compound", AsyncMock(return_value=("ethanol", "propanol"))),
         patch.object(figure, "pubchem_structure", lookup),
         pytest.raises(OSError, match="lookup failed"),
     ):
-        await figure.draw_structure("Compare CO2 and H2O.", [], _settings(), asked=True)
+        await figure.draw_structure("Compare ethanol and propanol.", [], _settings(), asked=True)
     assert cancelled.is_set()
