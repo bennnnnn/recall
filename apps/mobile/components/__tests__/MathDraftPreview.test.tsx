@@ -10,7 +10,6 @@ import { MATH_NOT_GLYPH } from "@/lib/math/glyphs";
 import { BODY_LINE_AT_16 } from "@/lib/math/layout";
 import * as sentry from "@/lib/sentry";
 import { sentMessageShowsMathPreview, spacedDraftMath, textRuns } from "@/lib/math/keyboard/draftText";
-import { ACCENTS } from "@/lib/theme/accent";
 import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn() } }));
@@ -179,7 +178,7 @@ describe("MathDraftPreview", () => {
     const empty = await render(<MathDraftPreview input={String.raw`$\frac{}{}$`} caret={7} />);
     expect(empty.getByTestId("math-slot-num-active")).toHaveStyle(dark);
     expect(empty.getByTestId("math-slot-den-placeholder")).toHaveStyle(grey);
-    expect(empty.getByTestId("math-slot-num-caret")).toHaveStyle({ backgroundColor: ACCENTS.green.light.primary });
+    expect(empty.getByTestId("math-slot-num-caret")).toHaveStyle({ backgroundColor: lightTheme.primary });
 
     const filled = await render(<MathDraftPreview input={String.raw`$\frac{8}{}$`} caret={10} />);
     expect(filled.queryByTestId("math-slot-num-active")).toBeNull();
