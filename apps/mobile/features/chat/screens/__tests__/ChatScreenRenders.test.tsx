@@ -161,7 +161,9 @@ const mockSend = {
 const mockLiveTalk = {
   open: mockNoop,
   close: mockNoop,
-  toggle: mockAsyncNoop,
+  stop: mockNoop,
+  docked: false,
+  toggleDocked: mockNoop,
   toggleMute: mockNoop,
   visible: false,
   muted: false,

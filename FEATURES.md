@@ -472,12 +472,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Amharic, Russian and Turkish the reply is written first (up to 400 characters) and read in
   one go, which keeps its voice from changing between sentences. The voice
   is the reply voice, through Listen's engines; a checked answer's card is said.
-  **Interrupt:** a tap on the face while Raylem speaks stops the voice (clips still being made
+  **Interrupt:** the stop button while Raylem speaks stops the voice (clips still being made
   are cancelled) and the reply (saved as far as it got, as a typed Stop) and listens again.
   Speaking over it does the same on iOS with the call's transcriber (its voice-processing mic
   cancels the phone's own voice). Android does not listen while Raylem speaks, so it never takes
   Raylem's own voice for the user (owner, 2026-12-18): there, and with the recorded clip, it is
-  tap only. An interrupted reply charges only the voice that has played. A turn said over a reply starts once that reply has stopped
+  the stop button only. An interrupted reply charges only the voice that has played. A turn said over a reply starts once that reply has stopped
   and saved. Free opens the plans. Pro: **60 minutes per billing month** (from the day the paid
   period started; a free trial gets 10 minutes in all), counted from the call's **audio**:
   your speech and the reply spoken (`quota.charge_live_talk_seconds`), finished or failed; a
@@ -488,10 +488,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   sentence to first audio, end of speech to first audio sent, and `stt=live|early|clip`) and the
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
-  mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
-  phase as it changes. Without the microphone it says so in red ("Microphone is off") with Allow, which shows the phone's prompt again (Android after a first no), or Open Settings (iPhone, which asks once only); the same message says location or notifications are off (`lib/permissionOff.ts`; owner, 2026-12-29). During a call
-  the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
-  border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
+  mic to mute; while Raylem thinks or talks that button is stop. No Listening/Speaking labels on screen; screen readers hear each
+  phase as it changes. Without the microphone it says so in red ("Microphone is off") with Allow, which shows the phone's prompt again (Android after a first no), or Open Settings (iPhone, which asks once only); the same message says location or notifications are off (`lib/permissionOff.ts`; owner, 2026-12-29). A call
+  has the whole screen: no header, no composer, no drawer swipe, only the face, and mute and end
+  (✕) at the bottom, both white with a grey border; only ✕ ends the call. A tap on the face takes
+  it down between those two and shows the chat: your words appear at each short pause, Raylem's a
+  sentence at a time, with no buttons under the replies until the call ends; another tap takes it
+  back to the middle (owner, 2026-12-29). The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the
   clip's own sound, measured by the server, `voice_levels.py`, `liveVoiceLevel.ts`), and its eyes
   look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or

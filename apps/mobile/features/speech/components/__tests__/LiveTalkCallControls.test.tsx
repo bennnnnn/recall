@@ -7,13 +7,13 @@ describe("LiveTalkCallControls", () => {
     const onMutePress = jest.fn();
     const onClose = jest.fn();
     const { getByLabelText, getByTestId, rerender } = await render(
-      <LiveTalkCallControls muted={false} onMutePress={onMutePress} onClose={onClose} />,
+      <LiveTalkCallControls phase="recording" onStop={jest.fn()} muted={false} onMutePress={onMutePress} onClose={onClose} />,
     );
 
     await fireEvent.press(getByLabelText("chat.live_talk_mute_a11y"));
     expect(onMutePress).toHaveBeenCalled();
     await rerender(
-      <LiveTalkCallControls muted onMutePress={onMutePress} onClose={onClose} />,
+      <LiveTalkCallControls phase="recording" onStop={jest.fn()} muted onMutePress={onMutePress} onClose={onClose} />,
     );
     expect(getByLabelText("chat.live_talk_unmute_a11y")).toBeTruthy();
     await fireEvent.press(getByTestId("live-talk-close"));

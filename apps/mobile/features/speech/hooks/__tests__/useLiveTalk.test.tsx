@@ -107,7 +107,7 @@ function Harness({ chatId = "chat-1" }: { chatId?: string }) {
 }
 
 function fakeCall() {
-  return { tap: jest.fn(), setMuted: jest.fn(), hangUp: jest.fn() };
+  return { stop: jest.fn(), setMuted: jest.fn(), hangUp: jest.fn() };
 }
 
 beforeEach(() => {
@@ -226,18 +226,29 @@ describe("useLiveTalk", () => {
     expect(mockStatus).toHaveBeenCalledTimes(1);
   });
 
-  it("taps and mutes through the call, and hangs it up on close", async () => {
+  it("stops and mutes through the call, and hangs it up on close", async () => {
     const call = fakeCall();
     mockStart.mockResolvedValue(call);
     await openCall();
-    await act(async () => live.toggle());
-    expect(call.tap).toHaveBeenCalledTimes(1);
+    await act(async () => live.stop());
+    expect(call.stop).toHaveBeenCalledTimes(1);
     await act(async () => live.toggleMute());
     expect(call.setMuted).toHaveBeenCalledWith(true);
     await act(async () => live.close());
     expect(call.hangUp).toHaveBeenCalledTimes(1);
     expect(live.visible).toBe(false);
     expect(mockCue).toHaveBeenCalledWith("end");
+  });
+
+  it("opens full screen every time, whatever the last call was left at", async () => {
+    mockStart.mockResolvedValue(fakeCall());
+    await openCall();
+    expect(live.docked).toBe(false);
+    await act(async () => live.toggleDocked());
+    expect(live.docked).toBe(true);
+    await act(async () => live.close());
+    await openCall();
+    expect(live.docked).toBe(false);
   });
 
   it("puts the turns in the thread and swaps in the saved rows", async () => {

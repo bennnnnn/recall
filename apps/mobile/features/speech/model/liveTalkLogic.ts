@@ -1,7 +1,7 @@
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { isServiceUnavailable } from "@/lib/api/errorBody";
 
-export type LiveTalkPhase = "idle" | "recording" | "thinking" | "speaking";
+export type LiveTalkPhase = "idle" | "connecting" | "recording" | "thinking" | "speaking";
 
 export type LiveTalkGate =
   | "ok"
@@ -55,7 +55,7 @@ type LiveTalkOrbMode = "listen" | "speak" | "think" | "idle";
 export function liveTalkOrbMode(phase: LiveTalkPhase): LiveTalkOrbMode {
   if (phase === "recording") return "listen";
   if (phase === "speaking") return "speak";
-  if (phase === "thinking") return "think";
+  if (phase === "thinking" || phase === "connecting") return "think";
   return "idle";
 }
 
@@ -85,8 +85,8 @@ export function liveTalkOrbA11yKey(phase: LiveTalkPhase): LiveTalkPhaseA11yKey |
   return liveTalkPhaseA11yKey(phase) ?? "chat.live_talk_a11y";
 }
 
-/** The orb's action while it waits for a reply or speaks one; listening has none to read out. */
-export function liveTalkOrbA11yHintKey(
+/** What the stop button does: it is there (in the mic's place) while a reply is made or spoken. */
+export function liveTalkStopA11yKey(
   phase: LiveTalkPhase,
 ): "chat.live_talk_cancel_a11y" | "chat.live_talk_interrupt_a11y" | null {
   if (phase === "thinking") return "chat.live_talk_cancel_a11y";

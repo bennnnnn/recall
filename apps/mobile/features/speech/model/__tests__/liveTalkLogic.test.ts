@@ -4,7 +4,7 @@ import {
   liveTalkGate,
   liveTalkGateMessageKey,
   liveTalkMuteA11yKey,
-  liveTalkOrbA11yHintKey,
+  liveTalkStopA11yKey,
   liveTalkOrbA11yKey,
   liveTalkOrbMode,
   liveTalkPhaseA11yKey,
@@ -132,12 +132,12 @@ describe("Live Talk screen-reader labels (S7.13)", () => {
     expect(liveTalkOrbA11yKey("idle")).toBe("chat.live_talk_a11y");
   });
 
-  it("announces every phase but idle, and says what a tap does while thinking or speaking", () => {
+  it("announces every phase but idle, and says what stop does while thinking or speaking", () => {
     expect(liveTalkPhaseA11yKey("idle")).toBeNull();
     expect(liveTalkPhaseA11yKey("thinking")).toBe("chat.live_talk_thinking_a11y");
-    expect(liveTalkOrbA11yHintKey("thinking")).toBe("chat.live_talk_cancel_a11y");
-    expect(liveTalkOrbA11yHintKey("speaking")).toBe("chat.live_talk_interrupt_a11y");
-    expect(liveTalkOrbA11yHintKey("recording")).toBeNull();
+    expect(liveTalkStopA11yKey("thinking")).toBe("chat.live_talk_cancel_a11y");
+    expect(liveTalkStopA11yKey("speaking")).toBe("chat.live_talk_interrupt_a11y");
+    expect(liveTalkStopA11yKey("recording")).toBeNull();
   });
 
   it("labels mute by what a tap does", () => {
@@ -151,6 +151,7 @@ describe("liveTalkOrbMode", () => {
     expect(liveTalkOrbMode("recording")).toBe("listen");
     expect(liveTalkOrbMode("speaking")).toBe("speak");
     expect(liveTalkOrbMode("thinking")).toBe("think");
+    expect(liveTalkOrbMode("connecting")).toBe("think");
     expect(liveTalkOrbMode("idle")).toBe("idle");
   });
 });

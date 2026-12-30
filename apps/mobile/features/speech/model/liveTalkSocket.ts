@@ -31,6 +31,8 @@ type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: 
 
 export type LiveTalkFrame =
   | LiveTalkReady
+  /** What the user has said so far, written at a pause: `id` is the utterance's (`early`). */
+  | { type: "words"; id: string; text: string }
   | { type: "transcript"; turn_id: string; text: string }
   | { type: "no_speech"; turn_id: string }
   | { type: "audio"; turn_id: string; seq: number; audio_base64: string; content_type: string; levels?: number[]; text: string }
@@ -50,7 +52,7 @@ export type LiveTalkFrame =
   | { type: "listen_failed" };
 
 const FRAME_TYPES = new Set<string>([
-  "ready", "transcript", "no_speech", "audio", "turn_end", "status", "error",
+  "ready", "words", "transcript", "no_speech", "audio", "turn_end", "status", "error",
   "listen_answer", "listen_failed",
 ]);
 

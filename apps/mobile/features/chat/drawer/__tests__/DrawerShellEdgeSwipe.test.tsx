@@ -9,7 +9,7 @@ import { act, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
 import { isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
-import { keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
+import { drawerHeld, keepTouchFromDrawer } from "@/features/chat/drawer/heldTouch";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 
 type Handlers = {
@@ -85,6 +85,21 @@ it("leaves the slide of a held key to the key, and only that touch", async () =>
   handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
   handlers.onTouchesMove(move(40), manager);
   expect(manager.activate).toHaveBeenCalledTimes(1);
+});
+
+it("stays shut under a live talk call, and opens again after it", async () => {
+  await render(<DrawerShell>{null}</DrawerShell>);
+  const handlers = captured.gesture!.handlers;
+  const swipe = () => {
+    const manager = { activate: jest.fn(), fail: jest.fn() };
+    handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+    handlers.onTouchesMove(move(40), manager);
+    return manager.activate.mock.calls.length;
+  };
+  await act(async () => drawerHeld.set(true));
+  expect(swipe()).toBe(0);
+  await act(async () => drawerHeld.set(false));
+  expect(swipe()).toBe(1);
 });
 
 it("still lets a tap or a vertical scroll go to what is under it", async () => {

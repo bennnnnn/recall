@@ -4,14 +4,16 @@ Live talk replaced OpenAI's `gpt-realtime-2.1` on 2026-12-15 (owner: "much much 
 the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
 
 1. **Listen** (phone). The phone's VAD ends a turn after about 550 ms of quiet
-   (`END_SILENCE_MS`), or at a tap. In a dev build the call opens one transcription session
+   (`END_SILENCE_MS`). In a dev build the call opens one transcription session
    for the whole call (owner, 2026-12-17; below), and the words are written as the user
    speaks: at the turn's end the phone commits it, waits for its final text (about half a
    second) and sends the text up the socket. Where that session cannot open (Expo Go, the iOS
    Simulator, the server refused), or is off (the default), the phone streams its own
    microphone (`expo-audio`'s `AudioStream`, 16 kHz PCM: `liveStreamEar.ts`): what the user said
    goes up at each 250 ms pause (`early`), so it is being transcribed while the VAD still waits,
-   and the turn that follows names it. A phone that cannot stream its microphone, or whose
+   and the turn that follows names it. The words so far come back (`words`) and show in the chat
+   as the user's line, which the transcript then completes; words never sent as a turn (muted,
+   hung up) leave it. A phone that cannot stream its microphone, or whose
    transcription session fails mid-call, records each
    turn, and the clip (AAC) goes up whole (`liveEar.ts`).
 2. **Transcribe.** A text turn is already written. A clip is transcribed on the server by the
@@ -140,6 +142,7 @@ frame is JSON text.
 | `ready` | `remaining_seconds`, `limit_seconds` | The call may start |
 | `listen_answer` | `sdp` | OpenAI's answer: the call's transcriber is open |
 | `listen_failed` | | No transcriber: the phone sends each turn's sound itself |
+| `words` | `id` (the `early` frame's), `text` | What the user has said so far, at each pause; none once the turn is sent |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
 | `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `levels` (the clip's loudness, 0 to 100, one for each 50 ms: the face moves with it, `voice_levels.py`), `text` | One spoken sentence, in `seq` order |

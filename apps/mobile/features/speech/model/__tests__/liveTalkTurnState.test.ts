@@ -88,7 +88,7 @@ describe("liveTalkTurnState", () => {
 
   it("interrupts a reply on a tap: the voice stops, the server is told, and the ear listens again", () => {
     const spoken = run([...SAID, audio(0, "Long answer."), { type: "clip_started", turnId: "c-1", first: true, at: 1_500 }]).state;
-    const { state, commands } = run([{ type: "tap" }], spoken);
+    const { state, commands } = run([{ type: "stop" }], spoken);
     expect(types(commands)).toEqual(["stop_playback", "stop_listening", "interrupt", "listen"]);
     expect(state.phase).toBe("listening");
     // The interrupted turn's late voice plays nothing; its saved rows still reach the thread.
@@ -96,13 +96,58 @@ describe("liveTalkTurnState", () => {
     expect(types(late.commands)).toEqual(["thread"]);
   });
 
-  it("stops a wait on a tap, the same way", () => {
-    const { commands } = run([...SAID, { type: "tap" }]);
+  it("stops a wait, the same way", () => {
+    const { commands } = run([...SAID, { type: "stop" }]);
     expect(types(commands).slice(2)).toEqual(["stop_playback", "stop_listening", "interrupt", "listen"]);
   });
 
-  it("ends the utterance on a tap while listening", () => {
-    expect(run([{ type: "ready" }, { type: "tap" }]).commands.at(-1)).toEqual({ type: "end_utterance" });
+  it("has nothing to stop while listening or connecting", () => {
+    expect(run([{ type: "ready" }, { type: "stop" }]).commands).toEqual([{ type: "listen", mode: "listening" }]);
+    expect(run([{ type: "stop" }]).commands).toEqual([]);
+  });
+
+  describe("the user's words while they speak", () => {
+    const pause = (id = "e1"): LiveCallEvent => ({ type: "said_so_far", id });
+    const words = (text: string, id = "e1"): LiveCallEvent => frame({ type: "words", id, text });
+    const line = (text: string, turnId = "c-1") => ({ type: "thread", turnId, event: { type: "user", text } });
+    const gone = (turnId = "c-1") => ({ type: "thread", turnId, event: { type: "unsaid" } });
+    const speaking: LiveCallEvent[] = [{ type: "ready" }, pause(), words("How fast")];
+    const ended: LiveCallEvent = { type: "speech_ended", endedAt: 1_000, speechMs: 2_000 };
+
+    it("show at each pause as the line of the turn they become", () => {
+      const { commands } = run([...speaking, words("How fast is it?"), ended, frame({ type: "transcript", turn_id: "c-1", text: "How fast is it?" })]);
+      expect(commands.filter((command) => command.type === "thread")).toEqual([line("How fast"), line("How fast is it?"), line("How fast is it?")]);
+      expect(commands).toContainEqual({ type: "upload", turnId: "c-1", speechMs: 2_000, endedAt: 1_000 });
+    });
+
+    it("show no more once the turn is sent, nor another utterance's", () => {
+      expect(run([...speaking, ended, words("late")]).commands).not.toContainEqual(line("late"));
+      const next = run([...speaking, ended, { type: "stop" }, words("late")]);
+      expect(next.commands).not.toContainEqual(line("late", "c-2"));
+      expect(run([pause("e2"), words("late"), words("New", "e2")], next.state).commands).toEqual([line("New", "c-2")]);
+    });
+
+    it.each<[string, LiveCallEvent[]]>([
+      ["muted mid-sentence", [{ type: "mute", muted: true }]],
+      ["hung up mid-sentence", [{ type: "hang_up" }]],
+      ["cut off with the connection", [{ type: "dropped" }]],
+      ["lost with a microphone that failed", [{ type: "no_speech" }]],
+      ["found to hold no words", [ended, frame({ type: "no_speech", turn_id: "c-1" })]],
+      ["stopped before they were read", [ended, { type: "stop" }]],
+      ["refused", [ended, frame({ type: "error", turn_id: "c-1", code: "transcription_failed", ends_call: false })]],
+      ["ended with no line saved", [ended, turnEnd()]],
+    ])("go when they are %s", (_how, events) => {
+      const { state, commands } = run([...speaking, ...events]);
+      expect(commands.filter((command) => command.type === "thread" && command.event.type === "unsaid")).toEqual([gone()]);
+      expect(state.draft).toBe(false);
+    });
+
+    it("stay once the server has the turn's own words, whatever comes of the reply", () => {
+      const said = [...speaking, ended, frame({ type: "transcript", turn_id: "c-1", text: "How fast?" })];
+      for (const after of [turnEnd(), frame({ type: "error", turn_id: "c-1", code: "failed", ends_call: false }), { type: "stop" }] as LiveCallEvent[]) {
+        expect(run([...said, after]).commands).not.toContainEqual(gone());
+      }
+    });
   });
 
   it("listens over Raylem's voice from its first clip, and a barge-in keeps that recording as the turn", () => {
@@ -133,7 +178,7 @@ describe("liveTalkTurnState", () => {
     const { state, commands } = run([...SAID, frame({ type: "error", code: "live_talk_minutes_used", ends_call: true })]);
     expect(commands.at(-1)).toEqual({ type: "close", gate: "limit" });
     expect(state.phase).toBe("closed");
-    expect(run([{ type: "tap" }], state).commands).toEqual([]);
+    expect(run([{ type: "stop" }], state).commands).toEqual([]);
   });
 
   it("still writes a turn's user line that arrives after the hang-up", () => {

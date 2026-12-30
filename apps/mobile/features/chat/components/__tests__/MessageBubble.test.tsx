@@ -46,11 +46,12 @@ jest.mock("@/components/markdown/MarkdownContent", () => {
 jest.mock("@/features/attachments/components/ChatMessageImageStrip", () => ({
   ChatMessageImageStrip: () => null,
 }));
+let mockRetry: (() => void) | undefined;
 jest.mock("@/features/images/components/ImageGenPlaceholder", () => {
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
-  return { ImageGenPlaceholder: ({ startedAt }: { startedAt?: number }) => (
+  return { ImageGenPlaceholder: ({ startedAt, onRetry }: { startedAt?: number; onRetry?: () => void }) => ((mockRetry = onRetry), (
     <MockView testID="image-gen-placeholder" accessibilityLabel={String(startedAt)} />
-  ) };
+  )) };
 });
 jest.mock("@/ui/feedback/ActionShimmer", () => ({
   ActionShimmer: () => null,
@@ -197,6 +198,15 @@ describe("MessageBubble tool status (S7.9)", () => {
     const picture = { ...waiting, id: "image-gen-pending", created_at: "2026-01-01T00:05:00Z" };
     await generating.rerender(<MessageBubble message={picture} isGenerating streamStatus="image_gen" />);
     expect(generating.getByTestId("image-gen-placeholder").props.accessibilityLabel).toBe(String(Date.parse(picture.created_at)));
+  });
+
+  // A picture started during a call could not be stopped: the call hides the composer's Stop.
+  it("offers no Retry on a failed picture during a live talk call", async () => {
+    const failed = { ...assistantMessage, content: "", image_gen_failure: "failed" as const };
+    const view = await render(<MessageBubble message={failed} onRetryImageGen={jest.fn()} actionsHidden />);
+    expect(mockRetry).toBeUndefined();
+    await view.rerender(<MessageBubble message={failed} onRetryImageGen={jest.fn()} />);
+    expect(mockRetry).toBeDefined();
   });
 
   it("counts thinking from its start under the typing indicator", async () => {

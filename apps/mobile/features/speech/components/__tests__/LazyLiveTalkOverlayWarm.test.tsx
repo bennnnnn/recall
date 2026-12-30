@@ -21,11 +21,13 @@ const call = {
   phase: "thinking" as const,
   voicePlaying: false,
   muted: false,
-  toggle: jest.fn(),
+  stop: jest.fn(),
+  docked: false,
+  toggleDocked: jest.fn(),
   toggleMute: jest.fn(),
   close: jest.fn(),
 };
-const props = { call, headerInset: 0, bottomInset: 0 };
+const props = { call, bottomInset: 0 };
 
 beforeEach(() => {
   jest.useFakeTimers();

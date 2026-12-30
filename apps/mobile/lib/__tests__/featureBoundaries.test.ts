@@ -107,6 +107,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "hooks/useLiveTalk.ts",
     "hooks/useVoiceInput.ts",
     "hooks/useVoicePreview.ts",
+    "model/liveTalkBar.ts",
     "model/pronunciation.ts",
     "model/readAloudSession.ts",
     "model/ttsClipFetch.ts",
