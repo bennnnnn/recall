@@ -12,7 +12,7 @@ import { newAccountFile } from "@/lib/accountFiles";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 import { PLAYBACK_POLL_MS, PLAYBACK_STATUS_MS, playbackStatusFinished } from "@/features/speech/model/cloudPlayback";
-import { sayLiveVoiceLevel, sayLiveVoiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
+import { followClip } from "@/features/speech/model/liveVoiceLevel";
 
 /** Writes and plays clips; the queue's only contact with the audio system. */
 type ClipPlayer = {
@@ -21,8 +21,9 @@ type ClipPlayer = {
   /**
    * Plays a prepared clip to its end (or until `stop`); false when it never played.
    * `onMoving` is called once, when the clip's audio first advances: it is heard from then.
+   * `levels` is its loudness as it goes, for the face (`liveVoiceLevel.ts`).
    */
-  play: (path: string, onMoving: () => void) => Promise<boolean>;
+  play: (path: string, onMoving: () => void, levels: readonly number[]) => Promise<boolean>;
   /** Ends the clip playing now. */
   stop: () => void;
   /** Deletes a prepared clip's file. */
@@ -39,15 +40,17 @@ type Handlers = {
 };
 
 export type LivePlayback = {
-  enqueue: (turnId: string, seq: number, audioBase64: string, contentType: string) => void;
+  enqueue: (turnId: string, seq: number, audioBase64: string, contentType: string, levels: readonly number[]) => void;
   /** The turn's `turn_end` is in: no more clips will come for it. */
   finishTurn: (turnId: string) => void;
   stop: () => void;
 };
 
+type QueuedClip = { path: Promise<string | null>; levels: readonly number[] };
+
 type TurnQueue = {
   id: string;
-  clips: Map<number, Promise<string | null>>;
+  clips: Map<number, QueuedClip>;
   next: number;
   finished: boolean;
   startedOne: boolean;
@@ -91,11 +94,11 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
       }
       return;
     }
-    const prepared = queue.clips.get(seq);
+    const clip = queue.clips.get(seq);
     queue.clips.delete(seq);
     queue.next = seq + 1;
     busy = true;
-    const path = await prepared;
+    const path = await clip?.path;
     try {
       if (!path || turn !== queue) return;
       const heard = () => {
@@ -105,7 +108,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
         queue.startedOne = true;
       };
       // A clip that never played is no voice heard: the face stays still and the next goes.
-      if (!(await player.play(path, heard))) reportFailure("live_talk", new Error("clip_never_played"));
+      if (!(await player.play(path, heard, clip?.levels ?? []))) reportFailure("live_talk", new Error("clip_never_played"));
     } catch (error) {
       reportFailure("live_talk", error);
     } finally {
@@ -119,8 +122,8 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
   };
 
   const dropQueued = (queue: TurnQueue) => {
-    for (const prepared of queue.clips.values()) {
-      void prepared.then((path) => {
+    for (const clip of queue.clips.values()) {
+      void clip.path.then((path) => {
         if (path) safely(() => player.discard(path));
       });
     }
@@ -128,7 +131,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
   };
 
   return {
-    enqueue: (turnId, seq, audioBase64, contentType) => {
+    enqueue: (turnId, seq, audioBase64, contentType, levels) => {
       if (!turn || turn.id !== turnId) {
         // A new turn's voice: whatever the last one still had is not played over it.
         if (turn) {
@@ -140,7 +143,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
         turn = { id: turnId, clips: new Map(), next: 0, finished: false, startedOne: false };
       }
       if (seq < turn.next || turn.clips.has(seq)) return;
-      turn.clips.set(seq, prepareClip(player, audioBase64, contentType));
+      turn.clips.set(seq, { path: prepareClip(player, audioBase64, contentType), levels });
       void pump();
     },
     finishTurn: (turnId) => {
@@ -168,23 +171,6 @@ const START_DEADLINE_MS = 4_000;
 /** The backstop for a clip that never reports its end: no sentence runs this long. */
 const CLIP_MAX_MS = 60_000;
 
-/**
- * The clip's loudness as it plays, said to the face (`liveVoiceLevel.ts`); null where the
- * player cannot sample (the face then swells at an even pace).
- */
-function listenToLevels(player: Player): { remove: () => void } | null {
-  if (!player.setAudioSamplingEnabled) return null;
-  try {
-    player.setAudioSamplingEnabled(true);
-    return player.addListener("audioSampleUpdate", (sample) => {
-      sayLiveVoiceLevelOf(sample.channels[0]?.frames ?? []);
-    });
-  } catch (error) {
-    reportFailure("live_talk", error);
-    return null;
-  }
-}
-
 type PlayerStatus = { didJustFinish?: boolean; currentTime?: number; duration?: number; playing?: boolean };
 
 type Player = {
@@ -194,15 +180,7 @@ type Player = {
   currentTime?: number;
   duration?: number;
   playing?: boolean;
-  /** Sampling reads what plays (Android asks the microphone permission, which a call has). */
-  setAudioSamplingEnabled?: (enabled: boolean) => void;
-  addListener: {
-    (event: "playbackStatusUpdate", listener: (status: PlayerStatus) => void): { remove: () => void };
-    (
-      event: "audioSampleUpdate",
-      listener: (sample: { channels: { frames: number[] }[] }) => void,
-    ): { remove: () => void };
-  };
+  addListener: (event: "playbackStatusUpdate", listener: (status: PlayerStatus) => void) => { remove: () => void };
 };
 
 /** The phone's player: expo-audio, each clip from a file in the account's cache. */
@@ -232,7 +210,7 @@ function expoClipPlayer(): ClipPlayer {
         return null;
       }
     },
-    play: (path, onMoving) => {
+    play: (path, onMoving, levels) => {
       const player = take(path);
       if (!player) return Promise.resolve(false);
       return new Promise<boolean>((resolve) => {
@@ -240,7 +218,7 @@ function expoClipPlayer(): ClipPlayer {
         let moved = false;
         let stillMs = 0;
         let sub: { remove: () => void } | undefined;
-        let levels: { remove: () => void } | null = null;
+        const face = followClip(levels);
         let poll: ReturnType<typeof setInterval> | undefined;
         let backstop: ReturnType<typeof setTimeout> | undefined;
         const finish = (played: boolean) => {
@@ -249,9 +227,7 @@ function expoClipPlayer(): ClipPlayer {
           clearInterval(poll);
           clearTimeout(backstop);
           safely(() => sub?.remove());
-          safely(() => levels?.remove());
-          safely(() => sayLiveVoiceLevel(0));
-          safely(() => player.setAudioSamplingEnabled?.(false));
+          safely(() => face.stop());
           safely(() => player.pause());
           safely(() => player.remove());
           resolve(played);
@@ -266,6 +242,7 @@ function expoClipPlayer(): ClipPlayer {
           };
           sub = player.addListener("playbackStatusUpdate", (status) => {
             if (status.playing) sawPlaying = true;
+            face.at(status.currentTime ?? 0, status.playing === true);
             if ((status.currentTime ?? 0) > 0 || status.didJustFinish) move();
             if (playbackStatusFinished({ ...status, sawPlaying })) finish(true);
           });
@@ -281,7 +258,6 @@ function expoClipPlayer(): ClipPlayer {
             if (playbackStatusFinished(status)) finish(true);
           }, PLAYBACK_POLL_MS);
           backstop = setTimeout(() => finish(true), CLIP_MAX_MS);
-          levels = listenToLevels(player);
           player.play();
         } catch (error) {
           reportFailure("live_talk", error);

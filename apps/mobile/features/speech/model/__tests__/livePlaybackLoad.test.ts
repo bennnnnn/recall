@@ -1,4 +1,5 @@
 import { createLivePlayback } from "@/features/speech/model/livePlayback";
+import { onLiveVoiceLevel } from "@/features/speech/model/liveVoiceLevel";
 
 // A clip's player was made only once its turn came, so the voice waited for it to load.
 type Status = { playing: boolean; currentTime: number; didJustFinish?: boolean };
@@ -33,8 +34,8 @@ beforeEach(() => { mockPlayers.length = 0; mockFiles = 0; jest.clearAllMocks(); 
 
 function twoClips() {
   const playback = createLivePlayback({ onClipStarted: jest.fn(), onPlayingChange: jest.fn(), onDrained: jest.fn() });
-  playback.enqueue("t1", 0, "QQ==", "audio/wav");
-  playback.enqueue("t1", 1, "QQ==", "audio/wav");
+  playback.enqueue("t1", 0, "QQ==", "audio/wav", []);
+  playback.enqueue("t1", 1, "QQ==", "audio/wav", []);
   return playback;
 }
 
@@ -59,4 +60,20 @@ it("lets go of a clip loaded but never played", async () => {
   expect(mockPlayers[1]!.play).not.toHaveBeenCalled();
   expect(mockPlayers.map((player) => player.remove.mock.calls.length)).toEqual([1, 1]);
   expect(mockDelete).toHaveBeenCalledWith("clip-2");
+});
+
+it("moves the face with the clip being heard, by its own levels", async () => {
+  jest.useFakeTimers();
+  const heard: number[] = [];
+  const quiet = onLiveVoiceLevel((level) => heard.push(level));
+  const playback = createLivePlayback({ onClipStarted: jest.fn(), onPlayingChange: jest.fn(), onDrained: jest.fn() });
+  playback.enqueue("t1", 0, "QQ==", "audio/wav", [0, 0, 70, 70]);
+  await settle();
+  mockPlayers[0]!.say({ playing: true, currentTime: 0.05 });
+  jest.advanceTimersByTime(50);
+  expect(heard.at(-1)).toBe(0.7);
+  playback.stop();
+  expect(heard.at(-1)).toBe(0);
+  quiet();
+  jest.useRealTimers();
 });

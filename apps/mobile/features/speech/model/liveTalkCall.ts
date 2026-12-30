@@ -134,7 +134,7 @@ function runner(
         parts.connection?.interrupt();
         return;
       case "enqueue":
-        parts.playback.enqueue(command.turnId, command.seq, command.audioBase64, command.contentType);
+        parts.playback.enqueue(command.turnId, command.seq, command.audioBase64, command.contentType, command.levels);
         return;
       case "finish_playback":
         parts.playback.finishTurn(command.turnId);

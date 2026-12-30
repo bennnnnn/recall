@@ -80,7 +80,7 @@ describe("LiveTalkOrb", () => {
     expect(faceScale(view)).toBeGreaterThan(1);
     expect(faceScale(view)).toBeLessThan(loud);
 
-    // A pause in the voice: the face rests, and stays at rest past the even swell's wait.
+    // A pause in the voice: the face rests, and stays at rest.
     await act(async () => sayLiveVoiceLevel(0));
     await act(async () => {
       jest.advanceTimersByTime(2_000);
@@ -94,15 +94,14 @@ describe("LiveTalkOrb", () => {
     expect(faceScale(view)).toBe(1);
   });
 
-  it("swells at an even pace when the player reports no loudness", async () => {
+  // The face once swelled at an even pace when no loudness came: motion that was not the voice.
+  it("stays still while a voice plays whose loudness is not known", async () => {
     const { view, element } = await orb("speaking", true);
-    expect(faceScale(view)).toBe(1);
     await act(async () => {
-      jest.advanceTimersByTime(500);
+      jest.advanceTimersByTime(5_000);
     });
     await view.rerender(element("speaking", true));
-    expect(faceScale(view)).toBeGreaterThan(1);
-    expect(faceScale(view)).toBeLessThanOrEqual(1.06);
+    expect(faceScale(view)).toBe(1);
   });
 
   it("keeps the eyes centred, with no gaze offset", async () => {
