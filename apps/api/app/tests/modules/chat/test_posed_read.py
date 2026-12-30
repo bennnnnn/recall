@@ -392,3 +392,21 @@ async def test_a_solve_that_asks_something_new_is_no_solve() -> None:
     same = PosedPick(kind="solve", message=1, problem=problem, new_ask=False)
     posed = (await _read("Now give me the final answer.", same, chat))[0]
     assert posed is not None and posed.problem == problem
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("new", "expected"),
+    [("-1x", ("2", "-1")), ("-1y", ("2x", None)), ("-10x", ("2x", None)), ("1x", ("2x", None))],
+)
+async def test_an_unchanged_symbol_may_be_left_out_of_the_value(
+    new: str, expected: tuple[str, str | None]
+) -> None:
+    problem = "Graph y = 2x + 3."
+    line = "Change the slope to -1 and redraw."
+    read = PosedPick(kind="change", message=1, problem=problem, changes=[_change("2x", new)])
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=read)):
+        picked = await read_posed(
+            Settings(), line, _rows([("user", problem), ("assistant", "Graph")])
+        )
+    assert picked and picked.changes == (expected,)

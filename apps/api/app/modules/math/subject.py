@@ -70,10 +70,12 @@ class MathFollowups:
         if len(changes) != 1:
             return None
         ((given, new),) = changes
-        if not given or problem.count(given) != 1 or ("=" in given) != ("=" in new):
+        from app.modules.math.followup_what_if import replace_expression_part
+
+        rewritten = replace_expression_part(problem, given, new) if given else None
+        if not rewritten or rewritten == problem:
             return None
-        rewritten = problem.replace(given, new)
-        return rewritten if rewritten != problem and MATH_SUBJECT.reads(rewritten) else None
+        return rewritten if MATH_SUBJECT.reads(rewritten) else None
 
     # An equation has no units to read a restated value by: a line maths claims is never
     # read as a change, and a change is the one part the read names.

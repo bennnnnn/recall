@@ -7,6 +7,7 @@ from functools import partial
 
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas.teaching import FractionBarSpec
 from app.modules.math.tools.lesson import lesson_math_text
 from app.services.text.text_normalize import collapse_ws, trim_marks
 
@@ -238,3 +239,41 @@ def extract_fraction_intent(text: str) -> MathIntent | None:
         if intent is not None:
             return intent
     return None
+
+
+def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
+    """An illustration of the complete written operation, never a guessed solution.
+
+    The model selects an expression. Both operands and the operator must be in
+    the current question together. Only a student's check can have a separate
+    fraction following it. The solver supplies all three rows, including the sum.
+    """
+    from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
+    from app.modules.math.solve.fractions import build_fraction_work
+    from app.modules.math.solve.teaching_elementary import fraction_bar_spec
+
+    expr = collapse_ws(expr)
+    if not _BINARY.fullmatch(expr) or len(expr) > 120:
+        return None
+    # Match the two simple fractions as complete tokens, preserving their order.
+    source = re.fullmatch(
+        rf"(?:[^\d+*/=\u2212-]*[ :])?(?P<op>{_F}\s*[+-]\s*{_F})(?!\w)(?P<tail>.*)",
+        collapse_ws(question),
+    )
+    if source is None or _compact_fraction(source["op"]) != _compact_fraction(expr):
+        return None
+    tail = source["tail"]
+    if not re.fullmatch(r"[ .?!,;:'a-zA-Z]*", tail):
+        if classify_math_response_intent(question).mode != MathResponseMode.CHECK:
+            return None
+        if not re.fullmatch(rf"(?: *= *| [a-zA-Z]+ ){_F}[ .?!,;:'a-zA-Z]*", tail):
+            return None
+    intent = _binary_intent(expr)
+    work = build_fraction_work(intent) if intent is not None else None
+    if work is None:
+        return None
+    for operand in work.operands:
+        top, bottom = operand.split("/")
+        if int(top) > int(bottom):
+            return None
+    return fraction_bar_spec(work.operation, work.operands, work.answer)

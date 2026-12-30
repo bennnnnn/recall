@@ -7,6 +7,7 @@ import { ChipText } from "@/components/rich/ChipText";
 import { QuizCard } from "@/components/rich/QuizCard";
 import { richTextLabel } from "@/components/rich/RichMathBody";
 import { StepList } from "@/components/rich/StepList";
+import { TeachingCard } from "@/components/rich/TeachingCard";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { DYNAMIC_TYPE_MAX, Weight } from "@/lib/theme/type";
 
@@ -157,4 +158,24 @@ describe("an array card with maths in its line and note", () => {
     expect(findLatexLeaks(label)).toEqual([]);
     expect(nestedAccessibleElements(view.toJSON())).toEqual([]);
   });
+});
+
+it("keeps fraction rows aligned and shows the computed fraction without markup", async () => {
+  const answer = "\\frac{11}{12}";
+  const rows = [
+    { label: "2/3", slots: 12, filled: 8 },
+    { label: "1/4", slots: 12, filled: 3 },
+    { label: answer, slots: 12, filled: 11 },
+  ];
+  const spec = { type: "fraction_bar", answer, rows, speech: "Eleven twelfths" };
+  const view = await render(<TeachingCard spec={spec} />);
+  expect(view.getByText("11/12")).toBeOnTheScreen();
+  const bars = view.getAllByTestId("fraction-bar");
+  expect(bars).toHaveLength(rows.length);
+  for (const bar of bars) {
+    const layout = StyleSheet.flatten(bar.props.style);
+    expect(layout.flexDirection).toBe("row");
+    expect(layout.flexWrap).not.toBe("wrap");
+    expect(bar.children).toHaveLength(12);
+  }
 });

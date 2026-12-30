@@ -70,6 +70,14 @@ class TurnPlan:
         """The parts are a worksheet's labelled questions, each answered under its label."""
         return self.several_requests and all(part.label for part in self.parts)
 
+    @property
+    def mixed_solve(self) -> str | None:
+        """The one calculation beside other requests, such as a graph plus a lesson."""
+        solves = self.of_kind("solve")
+        if self.multi and len(solves) == 1 and not self.worksheet:
+            return solves[0].text
+        return None
+
     def questions(self) -> tuple[str, ...]:
         """Each part's own words, without the setup it carries: the parts of one problem;
         none for separate requests."""

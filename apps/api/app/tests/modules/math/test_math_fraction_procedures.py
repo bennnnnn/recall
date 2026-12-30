@@ -149,3 +149,44 @@ def test_every_fraction_step_changes_something(symbol: str, first: str, second: 
         else (Fraction(first) - Fraction(second))
     )
     assert Fraction(spec.exact_numerator or 0, spec.exact_denominator or 1) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "expr", "shaded"),
+    [
+        ("I think 2/3 + 1/4 is 3/7. Explain my mistake with a picture.", "2/3+1/4", [8, 3, 11]),
+        ("Draw fraction bars for 5/6 - 1/3.", "5/6 - 1/3", [5, 2, 3]),
+    ],
+)
+def test_figure_uses_checked_fraction_rows(question: str, expr: str, shaded: list[int]) -> None:
+    import json
+
+    from app.modules.math.figure.build import build_figure_fence
+
+    request = json.dumps({"kind": "fraction_bar", "expr": expr})
+    fence = build_figure_fence(request, [question])
+    assert fence and fence.startswith("```arithmetic\n")
+    bars = json.loads(fence.splitlines()[1])
+    assert bars["type"] == "fraction_bar"
+    assert [row["filled"] for row in bars["rows"]] == shaded
+    assert len({row["slots"] for row in bars["rows"]}) == 1
+
+
+@pytest.mark.parametrize(
+    ("expr", "question"),
+    [
+        ("1/2+1/4", "Draw 1/2 - 1/4"),
+        ("1/2+1/4", "Draw 11/2 + 1/4"),
+        ("1/2+1/4", "Draw 1/2 + 1/4 + 1/8"),
+        ("1/2+1/4", "Draw 1/2 + 1/4x"),
+        ("1/9+1/8", "Draw 1/9 + 1/8"),
+        ("1/0+1/2", "Draw 1/0 + 1/2"),
+        ("4/3-1/3", "Draw 4/3-1/3"),
+        ("1/2+1/4", "Draw another one"),
+    ],
+)
+def test_illustrated_fractions_cannot_borrow_or_drop_terms(expr: str, question: str) -> None:
+    from app.modules.math.figure.build import figure_fence
+    from app.modules.math.figure.request import FigureRequest
+
+    assert figure_fence(FigureRequest(kind="fraction_bar", expr=expr), [question, expr]) is None

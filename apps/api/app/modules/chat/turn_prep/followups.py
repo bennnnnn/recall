@@ -133,6 +133,12 @@ def resolve_posed_followup(
     subject = subject_of(problem)
     if subject is None:
         return rewritten
+    if subject == "math":
+        # Bind a change to the same expression the original turn solved.
+        # Extra teaching instructions can otherwise become part of a graph's RHS.
+        from app.modules.chat.turn_prep.intents import plan_turn
+
+        problem = plan_turn(problem).mixed_solve or problem
     followups = subject_adapter(subject).followups
     named = [(given, new) for given, new in changes if new]
     changed = followups.changed_problem(problem, named)

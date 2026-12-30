@@ -13,7 +13,15 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.modules.math.drawing.plot_reading import number
 
 FigureKind = Literal[
-    "none", "polygon", "circle", "lines", "solid", "number_line", "function", "points"
+    "none",
+    "polygon",
+    "circle",
+    "lines",
+    "solid",
+    "number_line",
+    "fraction_bar",
+    "function",
+    "points",
 ]
 # The parts of a figure a measure names. ``side`` is any side; the rest name a part.
 MeasureWhat = Literal[
@@ -67,7 +75,17 @@ ANGLE_WHATS = frozenset(
         "inscribed_angle",
     }
 )
-_KINDS = ("none", "polygon", "circle", "lines", "solid", "number_line", "function", "points")
+_KINDS = (
+    "none",
+    "polygon",
+    "circle",
+    "lines",
+    "solid",
+    "number_line",
+    "fraction_bar",
+    "function",
+    "points",
+)
 
 
 # A word naming an object rather than points is this long at least ("cone", "ship").

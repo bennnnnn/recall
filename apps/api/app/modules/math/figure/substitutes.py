@@ -29,7 +29,7 @@ from app.services.text.md_fence_scan import (
 )
 
 # The fences a picture the server drew comes in: maths' figures and graphs, physics' scenes.
-_PICTURE_FENCES = ("geometry", "graph", "simulation")
+_PICTURE_FENCES = ("geometry", "graph", "simulation", "arithmetic")
 # A solve's plain shape pictures (``schemas/geometry``), each one shape at its measures.
 SOLVER_SHAPES = frozenset(
     {"triangle", "right_triangle", "triangle_sides", "trapezoid", "parallelogram", "sector",

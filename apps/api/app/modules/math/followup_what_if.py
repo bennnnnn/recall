@@ -34,6 +34,23 @@ _CHANGE = re.compile(
 )
 
 
+def replace_expression_part(problem: str, given: str, new: str) -> str | None:
+    """Only a complete scalar may be exchanged for a scalar.
+
+    A model can point to a whole term when the student changes its coefficient.
+    Replacing 2x with -1 would silently turn y = 2x + 3 into a constant.
+    """
+    if problem.count(given) != 1 or ("=" in given) != ("=" in new):
+        return None
+    if re.fullmatch(_NUMBER, new):
+        if not re.fullmatch(_NUMBER, given):
+            return None
+        before, after = problem.split(given)
+        if re.search(r"[\d.]$", before) or re.match(r"\d|\.\d", after):
+            return None
+    return problem.replace(given, new)
+
+
 def is_part_change(query: str | None) -> bool:
     """True for "what if the coefficient was 2": the words are the change, not a new ask."""
     if not query:
