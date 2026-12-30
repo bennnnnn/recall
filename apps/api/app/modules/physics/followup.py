@@ -135,6 +135,25 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
     return None if chain is None else _followed(query, chain[0])
 
 
+def _changes_motion(problem: str, line: str) -> bool:
+    """A substitution can change a number but cannot add a condition on the motion.
+    Apply the same test to a typed change and to values selected by the model.
+    """
+    before, after = read_motion(problem), read_motion(line)
+    if after.turns_round and not before.turns_round:
+        # The echo law already measures a round trip, even when the original
+        # question never explicitly describes the return path.
+        intent = extract_physics_intent(problem)
+        if intent is None or intent.physics_op != "echo_distance":
+            return True
+    return (
+        (after.changes_speed and not before.changes_speed)
+        or (after.starts_at_rest and not before.starts_at_rest)
+        or (after.ends_at_rest and not before.ends_at_rest)
+        or (after.brakes and not before.brakes)
+    )
+
+
 def _followed(query: str | None, prior: str) -> str | None:
     """``prior`` as the line ``query`` continues it, or None when the line is no follow-up."""
     written = followup_line(query)
@@ -145,7 +164,7 @@ def _followed(query: str | None, prior: str) -> str | None:
         return None
     if EXPLAIN_RE.fullmatch(line):
         return prior
-    if read_motion(line).changes_speed and not read_motion(prior).changes_speed:
+    if _changes_motion(prior, line):
         # "What if it takes 10 s to stop instead?" after a steady 20 m/s for 5 s changes the
         # motion, not a number: swapped in, it covered 200 m for 100 m (audit 2026-11-07).
         return None
@@ -516,7 +535,7 @@ def physics_states_new(problem: str, line: str) -> bool:
 
 def physics_change_whole(problem: str, rewritten: str, line: str, new: Sequence[str]) -> bool:
     """The rewrite takes every value the line states, and asks what the line asks."""
-    return _GIVENS.takes_every(problem, rewritten, line, new)
+    return not _changes_motion(problem, line) and _GIVENS.takes_every(problem, rewritten, line, new)
 
 
 def changed_physics_problem(problem: str, changes: Sequence[tuple[str | None, str]]) -> str | None:

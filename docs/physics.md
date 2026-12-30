@@ -1220,8 +1220,8 @@ pipeline refuses:
 - a school g when the question names two bodies whose g differ ("weighs 50 N on Earth: its
   mass on the Moon?" took the Moon's g for the weight), a sideways launch read by the
   one-line SUVAT laws, and a dropped body given a launch speed;
-- a follow-up that changes the motion, not a number ("what if it takes 10 s to stop
-  instead?" after a steady 20 m/s), and a clause that scales a stated value ("if the
+- a typed or model-selected substitution that adds a motion condition (starting or ending
+  at rest, changing speed, braking or reversing), even when the time can be replaced, and a clause that scales a stated value ("if the
   amplitude is doubled, what is its maximum speed?");
 - a wave's speed for an ask about the medium's own motion ("the maximum speed of a
   particle", "how fast does a point on the string move"), which needs the amplitude;
