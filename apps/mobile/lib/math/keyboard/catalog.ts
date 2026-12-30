@@ -4,14 +4,15 @@ import { isCursorInsideInlineMath } from "@/lib/math/keyboard/formulaMarks";
 import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
 import { trailingNumberStart } from "@/lib/textRuns";
 
+/** The tabs in order: what works things out first, then what only types signs (the owner, 2026-12-29). */
 export const MATH_KEYBOARD_GROUPS = [
   "basics",
-  "symbols",
   "trig",
   "calc",
   "stats",
-  "greek",
   "converter",
+  "symbols",
+  "greek",
 ] as const;
 export type MathKeyboardGroup = (typeof MATH_KEYBOARD_GROUPS)[number] | "pad";
 
