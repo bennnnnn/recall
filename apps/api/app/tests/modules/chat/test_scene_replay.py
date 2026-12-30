@@ -178,7 +178,7 @@ async def test_repeated_replays_use_the_verified_source_even_after_prompt_format
     rows = [
         ("user", problem),
         ("assistant", _finalized(solved, "Working\n\n" + scene) + "\n\nTry another?"),
-        ("user", "Animate it again using those coefficients."),
+        ("user", "Animate the CH4 reaction."),
         ("assistant", cards),
         ("user", "Show that same process once more."),
         ("assistant", cards),
@@ -441,3 +441,64 @@ async def test_separate_presentation_part_keeps_motion_out_of_the_solver_data(mo
     if motion:
         path = _path(result.verified)
         assert [path[i][0] for i in (0, len(path) // 2, -1)] == [0, 27, 36]
+
+
+@pytest.mark.asyncio
+async def test_motion_request_in_a_changed_problem_uses_the_new_values() -> None:
+    line = "What if the braking time were 8 seconds? Animate the new motion."
+    follow = resolve_posed_followup(line, _CAR, "40 m", [("4 seconds", "8 seconds")])
+    assert follow.physics and "8 seconds" in follow.physics
+    result = await fetch_subject(line, Settings(), physics_followup_problem=follow.physics)
+    assert _path(result.verified)[-1][0] == pytest.approx(80)
+
+
+@pytest.mark.asyncio
+async def test_replay_preserves_the_graph_and_simulation_together() -> None:
+    from app.modules.chat.decision.referent_read import problem_end
+    from app.services.text.md_fence_scan import iter_fences
+
+    problem = "period of a 0.5 kg mass on a spring with k = 200 N/m"
+    solved = (await fetch_subject(problem, Settings())).verified
+    assert solved
+    scene = replay_scene(solved)
+    assert scene
+    cards = _finalized(solved, scene)
+    fences = list(iter_fences(cards))
+    assert {f.lang for f in fences} == {"answer", "graph", "simulation"}
+    rows = [("user", problem), ("assistant", _finalized(solved, "Working")), ("user", "Animate it")]
+    assert problem_end([*rows, ("assistant", cards)]) == 2
+    for f in fences:
+        changed = cards[: f.body_start] + "different" + cards[f.body_start :]
+        assert problem_end([*rows, ("assistant", changed)]) == 4
+
+
+@pytest.mark.asyncio
+async def test_a_long_change_can_restate_units_without_naming_its_subject() -> None:
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.services.subjects.dispatch import read_subject
+
+    line = "What changes if the angle becomes 30 degrees? Keep the launch speed and gravity the same. Animate it again."
+    rows = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="23.9 m"),
+    ]
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="auto",
+        content=line,
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=rows,
+    )
+    pick = PosedPick(
+        kind="change", message=1, changes=[PosedChange(given="60 degrees", new="30 degrees")]
+    )
+    # Prime the current turn's subject as production does before augmentation.
+    assert await read_subject(line, Settings()) is None
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+        follow, _ = await augment._turn_followup(request, Settings(), [], small_talk=False)
+    assert follow.physics == _LAUNCH.replace("60 degrees", "30 degrees")

@@ -366,14 +366,9 @@ async def _draw(
             return None
         line, recent = rewritten, []
     if solved_by == "physics" and rewritten:
-        # Draw from the problem that actually produced the verified answer.
-        # A read can name a follow-up as a fresh solve or a continuation,
-        # leaving obsolete givens in the conversation. Keep a specific view
-        # request, but never offer a choice between old and new data.
-        if wanted[1] == "teach" or line == rewritten:
-            line, topic = rewritten, []
-        else:
-            topic = [rewritten]
+        # Only the verified givens can supply context for a specific view.
+        specific = wanted[1] != "teach" and line != rewritten
+        line, topic = (line, [rewritten]) if specific else (rewritten, [])
     else:
         topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:

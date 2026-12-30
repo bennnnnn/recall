@@ -15,7 +15,7 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.readings import read_off_loop
-from app.modules.chat.decision.posed_read import posed_for_turn
+from app.modules.chat.decision.posed_read import may_refer_to_a_problem, posed_for_turn
 from app.modules.chat.decision.referent_read import (
     Referent,
     asks_for_a_referent,
@@ -323,7 +323,7 @@ async def _fetch_subject_with_priors(
         math_followup_problem=followup.math,
         chemistry_followup_problem=followup.chemistry,
         physics_followup_problem=followup.physics,
-        show_motion=bool(followup.physics and referent and (referent.motion or referent.replay)),
+        show_motion=referent.motion or referent.replay if followup.physics and referent else None,
         on_status=request.on_status,
         redis=redis,
         subject_text=_mixed_solve(plan),
@@ -479,6 +479,33 @@ async def augment_after_prompt(
     return augmented, instant_reply
 
 
+async def _posed_subject(
+    request: TurnRequest, settings: Settings, recent: list[Any]
+) -> SubjectName | None:
+    subject = subject_of(
+        request.content,
+        has_image_attachment=request.has_image_attachment,
+        chemistry_enabled=settings.chemistry_enabled,
+    )
+    # A long restatement can name only a value with units and ask for a redraw.
+    # The prior subject still has to verify a matching dimension and no new problem.
+    if (
+        subject is None
+        and not may_refer_to_a_problem(request.content, recent)
+        and may_refer_to_a_problem(request.content, recent, claimed=True)
+    ):
+        exchanges = chat_before(recent, request.content)
+        end = problem_end(exchanges)
+        if end >= 2 and exchanges[end - 2][0] == "user":
+            subject = await read_off_loop(
+                subject_of,
+                exchanges[end - 2][1],
+                chemistry_enabled=settings.chemistry_enabled,
+                timeout=settings.subject_read_timeout_seconds,
+            )
+    return subject
+
+
 async def _turn_followup(
     request: TurnRequest,
     settings: Settings,
@@ -552,11 +579,7 @@ async def _turn_followup(
     # "Do it" after a problem the assistant posed: a model reads which problem, when the
     # line has no problem of its own and is no "thanks".
     if not small_talk and referent is None and continued is None:
-        subject = subject_of(
-            request.content,
-            has_image_attachment=request.has_image_attachment,
-            chemistry_enabled=settings.chemistry_enabled,
-        )
+        subject = await _posed_subject(request, settings, recent)
         posed = await posed_for_turn(settings, request.content, recent, claimed=subject)
         if posed is not None:
             followup = await read_off_loop(

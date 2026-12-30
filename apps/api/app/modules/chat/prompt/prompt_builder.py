@@ -97,7 +97,7 @@ async def fetch_subject(
     math_followup_problem: str | None = None,
     chemistry_followup_problem: str | None = None,
     physics_followup_problem: str | None = None,
-    show_motion: bool = False,
+    show_motion: bool | None = None,
     on_status: StreamStatusFn | None = None,
     redis: Redis | None = None,
     subject_text: str | None = None,
@@ -141,18 +141,16 @@ async def fetch_subject(
             has_image_attachment=has_image_attachment,
             image_math_extract=image_math_extract,
         )
-    # The subject's label only for a solve that takes a while: a word read of the line
-    # ("the 300mg limit") may name a subject the solve then finds nothing in, and a label
-    # flashed for it says "Working through the physics…" over a question about eggs.
+    # An unsupported subject should never flash a progress label.
     labelled = (
-        subject
-        if on_status is not None
-        and subject is not None
-        and subject_adapter(subject).enabled(settings)
-        else None
+        subject if on_status and subject and subject_adapter(subject).enabled(settings) else None
     )
     resolved = math_followup_problem or chemistry_followup_problem or physics_followup_problem
-    mixed_motion = subject == "physics" and subject_text and not resolved
+    # Only an explicit reading of the requested view supersedes the line's motion
+    # intent. A change can resolve the data without selecting a view.
+    motion_request = (
+        subject == "physics" and show_motion is None and (subject_text or physics_followup_problem)
+    )
     solving = build_subject_augmentation(
         subject_user_content,
         settings,
@@ -160,9 +158,9 @@ async def fetch_subject(
         has_image_attachment=has_image_attachment,
         image_math_extract=image_math_extract,
         prior_user_messages=prior_user_messages,
-        response_intent_text=user_content if math_followup_problem or mixed_motion else None,
+        response_intent_text=user_content if math_followup_problem or motion_request else None,
         detected_subject=subject,
-        show_motion=show_motion,
+        show_motion=bool(show_motion),
         redis=redis,
         parts=() if resolved else parts,
         parts_answer_all=parts_answer_all,

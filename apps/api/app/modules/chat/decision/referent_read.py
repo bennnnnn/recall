@@ -21,6 +21,7 @@ with no read, the line is read as before.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -128,48 +129,65 @@ def chat_before(recent: Sequence[Any], line: str) -> list[tuple[str, str]]:
     return out[-_WINDOW:]
 
 
-def _same_picture(prior: str, request: str, reply: str) -> bool:
-    """A repeated picture or the first playback of the same verified result."""
+def _same_picture(source: str, prior: str, request: str, reply: str) -> bool:
+    """Recognise only the same verified result and the complete set of its pictures."""
     picture = reply.strip()
     fences = list(iter_fences(picture))
-    if not fences or any(not f.closed for f in fences):
+    if not fences or any(not f.closed for f in fences) or fences[-1].end != len(picture):
         return False
-    scene = fences[-1]
-    if scene.end != len(picture) or scene.lang not in APP_PICTURES:
+    answer, *views = fences
+    previous = [f for f in iter_fences(prior) if f.closed]
+    if not views:
+        return (
+            answer.lang in APP_PICTURES
+            and not answer.start
+            and asks_to_see(request)
+            and any(prior[f.start : f.end].strip() == picture for f in previous)
+        )
+    heading = picture[: answer.start].strip()
+    if (
+        answer.lang != "answer"
+        or not picture[answer.body_start : answer.body_end].startswith(
+            VERIFIED_ANSWER_MARKER + "\n"
+        )
+        or (heading and answer_heading(heading) != "")
+        or any(
+            picture[left.end : right.start].strip()
+            for left, right in zip(fences, views, strict=False)
+        )
+        or any(f.lang not in APP_PICTURES for f in views)
+        or not any(f.lang in {"chem_scene", "simulation"} for f in views)
+    ):
         return False
-    if len(fences) == 1:
-        if scene.start or not asks_to_see(request):
-            return False
-    elif len(fences) == 2 and scene.lang in {"chem_scene", "simulation"}:
-        answer = fences[0]
-        heading = picture[: answer.start].strip()
-        if (
-            answer.lang != "answer"
-            or not picture[answer.body_start : answer.body_end].startswith(
-                VERIFIED_ANSWER_MARKER + "\n"
-            )
-            or (heading and answer_heading(heading) != "")
-            or picture[answer.end : scene.start].strip()
-            or stated_numbers(request)
-        ):
-            return False
-        if picture not in prior:
-            # A numerical solve may have no animation until playback is requested.
-            # Only bridge a bare view request with the identical verified result
-            # and no existing scene that the new one could contradict.
-            previous = list(iter_fences(prior))
-            answers = [
-                prior[f.start : f.end].strip() for f in previous if f.closed and f.lang == "answer"
-            ]
-            return (
-                asks_to_see(request)
-                and answers == [picture[answer.start : answer.end].strip()]
-                and not any(f.lang in {"simulation", "chem_scene"} for f in previous)
-            )
-    else:
+    # An unchanged species name can include digits. Strip only complete identifiers
+    # present in the source, never a coefficient, standalone number or changed species.
+    if any(f.lang == "chem_scene" for f in views):
+        identifiers = set(_IDENTIFIER.findall(source))
+        request = _IDENTIFIER.sub(lambda m: "" if m[0] in identifiers else m[0], request)
+    if stated_numbers(request):
         return False
-    card = picture[scene.start :]
-    return any(f.closed and prior[f.start : f.end].strip() == card for f in iter_fences(prior))
+    answers = [prior[f.start : f.end].strip() for f in previous if f.lang == "answer"]
+    if answers != [picture[answer.start : answer.end].strip()]:
+        return False
+    before = [prior[f.start : f.end].strip() for f in previous if f.lang in APP_PICTURES]
+    after = [picture[f.start : f.end].strip() for f in views]
+    if sorted(before) == sorted(after):
+        return True
+    # First playback can add motion to a numerical solve, keeping every other view.
+    return (
+        asks_to_see(request)
+        and not any(f.lang in {"simulation", "chem_scene"} for f in previous)
+        and sorted(before)
+        == sorted(
+            picture[f.start : f.end].strip()
+            for f in views
+            if f.lang not in {"simulation", "chem_scene"}
+        )
+        and len(after) == len(before) + 1
+    )
+
+
+_IDENTIFIER = re.compile(r"\b[A-Z][a-zA-Z0-9]*\b")
 
 
 def problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
@@ -179,7 +197,7 @@ def problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
         prior, request, reply = exchanges[end - 3 : end]
         if (prior[0], request[0], reply[0]) != ("assistant", "user", "assistant"):
             break
-        if not _same_picture(prior[1], request[1], reply[1]):
+        if not _same_picture(exchanges[end - 4][1], prior[1], request[1], reply[1]):
             break
         end -= 2
     return end
