@@ -310,3 +310,34 @@ def test_formula_confirms_the_annotation(note: str) -> None:
     intent = extract_chemistry_intent(prompt)
     assert intent is not None
     assert solve_chemistry(intent).answer_value == "2.0 mol"
+
+
+@pytest.mark.parametrize(
+    "lead", ["Can you", "Could you", "Hi, would you please", "Help me", "I need to know"]
+)
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("calculate how many moles are in 36 g of H2O?", "2.0 mol"),
+        ("find the mass of 2 mol of H2O?", "36 g"),
+    ],
+)
+def test_request_lead_keeps_the_calculation(lead: str, question: str, expected: str) -> None:
+    prompt = f"{lead} {question}"
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == expected
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Could you translate 'find the mass of 2 mol of H2O'?",
+        "Can you calculate how many moles are in 36 g of H2O and explain its polarity?",
+        "HI, find the mass of 2 mol of H2O.",
+        "Could you find the mass of 2 mol of H2O and HI?",
+    ],
+)
+def test_request_lead_preserves_other_tasks_and_substances(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None

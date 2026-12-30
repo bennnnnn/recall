@@ -30,6 +30,7 @@ from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
+from app.services.stem.question_form import REQUEST_OPENER
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
 _RATE = "gram / mole"
@@ -58,6 +59,7 @@ _GIVEN_LABEL = re.compile(
     rf"\b(?:(?P<symbol>{longest_first(_SYMBOLS)})|(?P<name>(?i:{_QUANTITY})))\b"
     rf"\s*(?i:of|{LABEL_LINK})\s*$"
 )
+_LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
@@ -224,11 +226,22 @@ def _confirmed_fact(fact: re.Match[str], formula: str) -> bool:
     return bool(element and number and parse_formula(formula).get(element) == number)
 
 
+def _without_request_lead(text: str) -> str:
+    """Consume only the question's opening phrases. HI and SO are formulas."""
+    start = 0
+    while match := _LEAD.match(text, start):
+        if is_formula(match[1]) or match[1] in BY_SYMBOL:
+            break
+        start = match.end()
+    return text[start:]
+
+
 def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
     text = _normalize_units(" ".join(fold_scientific(text).split()))
+    text = _without_request_lead(text)
     question_text, separator, trailing = text.partition("?")
     if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
         text = question_text

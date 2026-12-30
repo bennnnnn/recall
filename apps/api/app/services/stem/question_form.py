@@ -13,6 +13,13 @@ from __future__ import annotations
 
 import re
 
+# A greeting or request before the actual task. The subject decides where a lead
+# is allowed and whether the original spelling could be a symbol instead.
+REQUEST_OPENER = (
+    r"(?:hey|hi|hello|ok|okay|so|please|(?:can|could|would|will)\s+(?:you|u)|can\s+i\s+(?:get|have)"
+    r"|i\s+(?:need|want)(?:\s+to\s+(?:know|find|get))?|help\s+me(?:\s+to)?|tell\s+me|quick\s+question)"
+)
+
 # "in scientific notation", "as standard index form", "into scientific form", "using
 # exponential notation": the form the answer is to be in. "From scientific notation" names the
 # form it starts in, and "what is scientific notation?" asks about the form; "standard form"
