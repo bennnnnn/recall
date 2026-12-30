@@ -143,6 +143,27 @@ it("sends the soft words that follow a pause before the turn ends", async () => 
   expect(heard.onPause.mock.invocationCallOrder[1]).toBeLessThan(heard.onUtterance.mock.invocationCallOrder[0]!);
 });
 
+it("sends nothing again for a room that hums on after the pause", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  hear(0, 100);
+  hear(SOFT, 1_000);
+  speak(1_000);
+  hear(SOFT, 700);
+  expect(heard.onUtterance).toHaveBeenCalledTimes(1);
+  expect(heard.onPause).toHaveBeenCalledTimes(1);
+});
+
+it("sends the rest of a sentence that ends softly, straight into its pause", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  hear(40, 1_000);
+  speak(1_000);
+  hear(SOFT, 700);
+  expect(heard.onUtterance).toHaveBeenCalledTimes(1);
+  expect(heard.onPause).toHaveBeenCalledTimes(2);
+});
+
 it("hands over to the recorded clip when the microphone never gave a sound", async () => {
   const { ear: live, heard } = ear();
   await live.listen("listening");

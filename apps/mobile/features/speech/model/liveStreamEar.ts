@@ -6,7 +6,9 @@
  * (`liveEar.ts`, `onFailed`). Like that ear, it never listens while Raylem speaks.
  */
 import type { EarHandlers, LiveEar } from "@/features/speech/model/liveEar";
-import { LISTENING, onEarLevel, startVad, vadTap, type VadOutcome, type VadState } from "@/features/speech/model/liveVad";
+import {
+  LISTENING, onEarLevel, SOUND_LEVEL, SPEECH_START_READINGS, startVad, vadTap, type VadOutcome, type VadState,
+} from "@/features/speech/model/liveVad";
 import { pcm16AtRate, pcm16Base64, pcm16Db } from "@/lib/audio/pcm";
 import { reportFailure } from "@/lib/sentry";
 import { startMicStream, type MicStream } from "@/lib/speech/micStream";
@@ -16,6 +18,10 @@ import { meteringLevel, platformMeterKind } from "@/lib/speech/voiceAudio";
 const PAUSE_MS = 250;
 /** The sound kept from before the speech began, so its first syllable is whole. */
 const LEAD_MS = 600;
+/** Digital silence, as a microphone gives while it opens: not the room. */
+const NO_SOUND_DB = -160;
+/** How far over the room's noise a soft word is in decibels: a fan alone is none. */
+const OVER_ROOM_DB = 6;
 /** The VAD reads a level this often; the microphone's buffers are cut to it. */
 const READING_MS = 50;
 /** What goes up: some Androids can only record at 48 kHz, three times the bytes. */
@@ -49,14 +55,19 @@ type Take = {
   leadMs: number | null;
   /** The last voice already sent: a pause sends once, and again only after more speech. */
   sentVoiceAt: number | null;
-  /** The last sound of any loudness already sent: soft words after a pause still go up. */
-  sentSoundAt: number | null;
+  /** The quietest reading so far, in decibels: how loud the room is without the user. */
+  roomDb: number | null;
+  /** After a pause was sent: readings in a row over the room's noise, words too soft to count as
+   * speech; `softWords` once there were enough to send again. */
+  softRun: number;
+  softWords: boolean;
 };
 
 function newTake(id: string, at: number): Take {
   return {
     id, mic: null, vad: startVad(at), settings: LISTENING, done: false,
-    sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null, sentSoundAt: null,
+    sampleRate: 0, unsent: [], unsentMs: 0, leadMs: null, sentVoiceAt: null,
+    roomDb: null, softRun: 0, softWords: false,
   };
 }
 
@@ -78,13 +89,35 @@ function keepLead(take: Take, at: number): void {
 function takeUnsent(take: Take, more: boolean): EarlySpeech | null {
   if (!more) {
     take.sentVoiceAt = take.vad.lastVoiceAt;
-    take.sentSoundAt = take.vad.lastSoundAt ?? null;
+    take.softRun = 0;
+    take.softWords = false;
   }
   if (take.unsent.length === 0) return null;
   const speech = { id: take.id, sampleRate: take.sampleRate, audioBase64: pcm16Base64(take.unsent), ...(more ? { more } : {}) };
   take.unsent = [];
   take.unsentMs = 0;
   return speech;
+}
+
+/** Words too soft to count as speech, after a pause was sent: sound over the room's own noise. */
+function hearSoftWords(take: Take, db: number, level: number): void {
+  if (db > NO_SOUND_DB) take.roomDb = Math.min(take.roomDb ?? db, db);
+  if (take.sentVoiceAt == null) return;
+  const soft = level >= SOUND_LEVEL && db >= (take.roomDb ?? NO_SOUND_DB) + OVER_ROOM_DB;
+  take.softRun = soft ? take.softRun + 1 : 0;
+  if (take.softRun >= SPEECH_START_READINGS) take.softWords = true;
+}
+
+/** What goes up after a reading: the words before a `pause`, a `part` of a long run, or nothing. */
+function dueNow(take: Take, at: number): "pause" | "part" | null {
+  const { speechAt, lastVoiceAt } = take.vad;
+  if (speechAt == null) {
+    keepLead(take, at);
+    return null;
+  }
+  take.leadMs ??= Math.max(0, take.unsentMs - (at - speechAt));
+  if (lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && take.sentVoiceAt !== lastVoiceAt) return "pause";
+  return take.unsentMs >= PART_MS ? "part" : null;
 }
 
 /** The sound cut to the VAD's readings, each with when it ended. */
@@ -115,7 +148,7 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
     if (current.done || (outcome.type !== "no_speech" && outcome.type !== "turn_ended")) return;
     if (take === current) take = null;
     if (outcome.type === "turn_ended") {
-      if (current.sentSoundAt !== current.vad.lastSoundAt) sendUnsent(current);
+      if (current.softWords || current.sentVoiceAt !== current.vad.lastVoiceAt) sendUnsent(current);
       handlers.onUtterance({ early: current.id, leadMs: current.leadMs ?? 0 }, outcome.endedAt, outcome.speechMs);
       void close(current);
       return;
@@ -132,18 +165,16 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
   const onReading = (current: Take, sound: Int16Array, at: number) => {
     current.unsent.push(sound);
     current.unsentMs += (sound.length / current.sampleRate) * 1000;
-    onEarLevel(current, take === current, meteringLevel(pcm16Db(sound, platformMeterKind())), at, {
+    const db = pcm16Db(sound, platformMeterKind());
+    const level = meteringLevel(db);
+    hearSoftWords(current, db, level);
+    onEarLevel(current, take === current, level, at, {
       bargeIn: handlers.onBargeIn,
       restart: () => undefined,
       finish: (outcome) => finish(current, outcome),
     });
-    const { speechAt, lastVoiceAt } = current.vad;
-    if (speechAt == null) keepLead(current, at);
-    else current.leadMs ??= Math.max(0, current.unsentMs - (at - speechAt));
-    const paused = lastVoiceAt != null && at - lastVoiceAt >= PAUSE_MS && current.sentVoiceAt !== lastVoiceAt;
-    if (current.done) return;
-    if (paused) sendUnsent(current);
-    else if (speechAt != null && current.unsentMs >= PART_MS) sendUnsent(current, true);
+    const due = dueNow(current, at);
+    if (due && !current.done) sendUnsent(current, due === "part");
   };
 
   const onSamples = (current: Take, samples: Int16Array, sampleRate: number) => {
