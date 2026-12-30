@@ -1311,7 +1311,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   answer must be reasoned out first (`think`), the word rules decide when it gives no answer
   in time, and a disputed answer, or a regenerate of a hard or school-science question,
   thinks one level more (an everyday regenerate runs quick, below). An ordinary question gets
-  light thinking; live talk's ordinary turns, a reply cut off and a long worksheet get none.
+  light thinking; live talk's everyday turns (its maths, physics and chemistry keep it), a reply cut off and a long worksheet get none.
   On Auto a regenerate of a hard question, or of a maths, physics or chemistry one, runs at its escalate level
   (`model_routing/thinking.escalation_model`; MODEL-02, owner, 2026-11-13). Since the owner's
   2026-12-14 call that holds only there, or for a line a server path claimed (a verified or

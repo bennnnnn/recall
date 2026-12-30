@@ -122,14 +122,19 @@ async def test_fast_turn_a_stem_question_keeps_the_typed_lane_and_thinking() -> 
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("subject", ["everyday", "physics"])
-async def test_an_ordinary_turn_thinks_a_little_typed_and_not_at_all_spoken(subject: str) -> None:
+@pytest.mark.parametrize(
+    ("subject", "spoken_level"),
+    [("everyday", "off"), ("maths", "light"), ("physics", "light"), ("chemistry", "light")],
+)
+async def test_a_spoken_turn_thinks_a_little_only_on_school_science(
+    subject: str, spoken_level: str
+) -> None:
     question = "A 2 kg block slides at 3 m/s; find its kinetic energy."
     typed = _turn(question, _read(subject, False, False))
     await decide_from_the_read(typed, _TYPED)
     spoken = _turn(question, _read(subject, False, False))
     await decide_from_the_read(spoken, _SPOKEN)
-    assert (typed.thinking, spoken.thinking) == ("light", "off")
+    assert (typed.thinking, spoken.thinking) == ("light", spoken_level)
     assert spoken.model == typed.model
 
 
@@ -154,10 +159,10 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")
     await decide_from_the_read(stem, _SPOKEN)
     assert (stem.model, stem.thinking) == ("free-chat", "hard")
-    # Light thinking is silence before the voice, there too (review of #3286).
+    # With none it gets easy sums wrong (``decided.fast_level``).
     light = _turn("what's 12 times 8", None, thinking="light")
     await decide_from_the_read(light, _SPOKEN)
-    assert light.thinking == "off"
+    assert light.thinking == "light"
 
 
 @pytest.mark.asyncio
