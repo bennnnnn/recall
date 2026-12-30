@@ -36,6 +36,7 @@ from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import HYDRATE_DOT, read_chemistry_text
 from app.modules.chemistry.laws import LAWS, MASS_CONVERSIONS, ChemistryLaw
 from app.modules.chemistry.schemas import ChemistryIntent
+from app.modules.chemistry.schemas.intent import MAX_WRITTEN
 from app.modules.chemistry.solvers.constants import STANDARD_REDUCTION, STANDARD_TEMPERATURE_K
 from app.modules.chemistry.species_facts import (
     CONJUGATE_SALTS,
@@ -60,12 +61,14 @@ from app.modules.chemistry.temperature import (
 from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.fit import (
     Fit,
+    Question,
     Subject,
     named_strength,
     only_strongest_fit,
     read_question,
 )
 from app.services.law_binding.spec import VariableSpec
+from app.services.law_binding.units import dimension_of
 from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 logger = logging.getLogger(__name__)
@@ -482,11 +485,37 @@ def _bind_conversion(text: str) -> ChemistryIntent | None:
     if not match:
         return None
     law, filled = match
-    return _intent(law, filled, conversion.formula, conversion.answer_unit)
+    return _intent(law, filled, conversion.formula, conversion.answer_unit, conversion.question)
+
+
+def _conversion_literals(
+    law: ChemistryLaw, question: Question, units: dict[str, str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Each input to n = m/M has a distinct dimension, even when their values coincide."""
+    written: dict[str, str] = {}
+    converted: dict[str, str] = {}
+    givens = {given.dimension: given for given in question.givens}
+    for variable in law.spec.variables:
+        given = givens.get(dimension_of(_declared(variable)))
+        if given is None:
+            continue
+        literal = question.text[given.start : given.end].removeprefix("+")
+        if len(literal) > MAX_WRITTEN:
+            continue
+        if CHEMISTRY_UNITS.expression(given.unit) == variable.dimension:
+            written[variable.name] = literal
+        else:
+            converted[variable.name] = literal
+            units[f"source_{variable.name}"] = given.unit
+    return written, converted
 
 
 def _intent(
-    law: ChemistryLaw, filled: Fit, formula: str | None, answer_unit: str | None = None
+    law: ChemistryLaw,
+    filled: Fit,
+    formula: str | None,
+    answer_unit: str | None = None,
+    question: Question | None = None,
 ) -> ChemistryIntent | None:
     converted = _converted(law, filled)
     if converted is None:
@@ -496,8 +525,14 @@ def _intent(
         units["answer"] = answer_unit
     if law in MASS_CONVERSIONS and "molar_mass" in params:
         units["molar_mass"] = "g/mol"
+    written: dict[str, str] = {}
+    scaled: dict[str, str] = {}
+    if question is not None:
+        written, scaled = _conversion_literals(law, question, units)
     try:
         return ChemistryIntent(
+            written=written,
+            converted=scaled,
             # The catalog's kind is a str; the model validates it against its Literal.
             kind=law.kind,  # type: ignore[arg-type]
             chemistry_op=law.op,

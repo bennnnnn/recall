@@ -108,6 +108,8 @@ def test_units_and_table_fallback(prompt: str, answer: str) -> None:
         "How many moles in 48 g of Mg? Use 24 g/mol. How much gas is produced?",
         "How many moles in 48 g of Xx?",
         "How many moles in 48 g of mg?",
+        "Find the mass of 2.00 mol of H2O to the nearest mole.",
+        "Convert 2.00 mol of H2O to kilograms to the nearest gram.",
         "How many moles in 48 g of carbon monoxide and water?",
         "Translate 'How many moles are in 48 g of Mg?'",
         "How many moles are in my garden?",
@@ -340,4 +342,60 @@ def test_request_lead_keeps_the_calculation(lead: str, question: str, expected: 
     ],
 )
 def test_request_lead_preserves_other_tasks_and_substances(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize(
+    ("prompt", "answer", "givens"),
+    [
+        (
+            "How many moles are in 0.018 kg of water? M = 18.0 g/mol.",
+            "1.0 mol",
+            ("m = 0.018 kg = 18 g", "M(H2O) = 18.0 g/mol"),
+        ),
+        (
+            "M = 0.0180 kg/mol. How many moles are in 18 g of water?",
+            "1.0 mol",
+            ("m = 18 g", "M(H2O) = 0.0180 kg/mol = 18.0 g/mol"),
+        ),
+        (
+            "M = 18.0 g/mol. Convert 18.00 g of water to moles.",
+            "1.00 mol",
+            ("m = 18.00 g", "M(H2O) = 18.0 g/mol"),
+        ),
+        (
+            "Convert 0.018 kg of water to moles. M = 0.0180 kg/mol.",
+            "1.0 mol",
+            ("m = 0.018 kg = 18 g", "M(H2O) = 0.0180 kg/mol = 18.0 g/mol"),
+        ),
+        (
+            "Convert 18000 mmol of water to grams. M = 18.0 g/mol.",
+            "324 g",
+            ("n = 18000 mmol = 18.000 mol", "M(H2O) = 18.0 g/mol"),
+        ),
+    ],
+)
+def test_equal_normalized_values_keep_separate_literals(
+    prompt: str, answer: str, givens: tuple[str, str]
+) -> None:
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    result = solve_chemistry(intent)
+    assert result.answer_value == answer
+    assert result.given == givens
+    for row in givens:
+        assert row.rsplit(" = ", 1)[-1] in result.substitution[0]
+
+
+@pytest.mark.parametrize("formula", ["Ca(OH)2", "(NH4)2SO4", "Al2(SO4)3", "K4[Fe(CN)6]"])
+def test_molar_mass_label_wraps_a_complete_formula(formula: str) -> None:
+    prompt = f"Find the mass of 2 mol of {formula}. M({formula}) = 74 g/mol."
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None and intent.formula == formula
+    assert intent.params["molar_mass"] == 74
+
+
+@pytest.mark.parametrize("label", ["M(Ca(OH)2", "M(NaOH)", "M(Ca(OH)2))", "M(Ca(OH)2 and NaCl)"])
+def test_molar_mass_label_must_match_the_sample(label: str) -> None:
+    prompt = f"Find the mass of 2 mol of Ca(OH)2. {label} = 74 g/mol."
     assert extract_chemistry_intent(prompt) is None

@@ -171,9 +171,12 @@ def _reading(value: float, forms: dict[float, list[str]]) -> tuple[list[str], st
 
 def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
     """The intent with its givens' precision read from the text it was extracted from."""
-    forms = _forms(text)
-    written: dict[str, str] = {}
-    converted: dict[str, str] = {}
+    # Bound measurements retain their own literals even when normalized values coincide.
+    # A missing (oversized) literal must never borrow another measurement's digits.
+    bound = any(key in intent.written or key in intent.converted for key in intent.params)
+    forms = {} if bound else _forms(text)
+    written = intent.written.copy()
+    converted = intent.converted.copy()
     figures: list[int] = []
     log_places: list[int] = []
     places: list[int] = []
@@ -184,16 +187,21 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
         *(("sample", value) for value in intent.samples),
     ]
     for key, value in measured:
-        reading = _reading(value, forms)
-        if reading is None:
-            continue
-        typed_forms, how = reading
-        # A value typed two ways (cathode 0.80 V, anode 0.8 V) cannot be told apart by its
-        # value, so neither is echoed; both still limit the answer.
-        if how == "typed" and len(typed_forms) == 1:
-            written[repr(value)] = typed_forms[0]
-        elif how in {"scaled", "celsius"} and len(typed_forms) == 1:
-            converted[repr(value)] = typed_forms[0]
+        if key in intent.written:
+            typed_forms, how = [intent.written[key]], "typed"
+        elif key in intent.converted:
+            typed_forms, how = [intent.converted[key]], "scaled"
+        else:
+            reading = _reading(value, forms)
+            if reading is None:
+                continue
+            typed_forms, how = reading
+            # A value typed two ways cannot be told apart by value alone.
+            # Both literals limit the answer, but neither can be echoed.
+            if how == "typed" and len(typed_forms) == 1:
+                written[repr(value)] = typed_forms[0]
+            elif how in {"scaled", "celsius"} and len(typed_forms) == 1:
+                converted[repr(value)] = typed_forms[0]
         if _exact(intent.chemistry_op, key):
             continue
         for typed in typed_forms:
@@ -247,7 +255,7 @@ class WrittenNumbers:
     figures: int | None = None
     decimals: int | None = None
     written: dict[str, str] = field(default_factory=dict)
-    # A converted given's literal as typed, by the stored value's repr (0.5 L from "500").
+    # A converted given's literal as typed, by parameter or stored value (0.5 L from "500").
     converted: dict[str, str] = field(default_factory=dict)
     # Every number of the answer is a sum of givens, so it keeps ``decimals`` places.
     additive: bool = False

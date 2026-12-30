@@ -138,6 +138,7 @@ def _chemistry(question: str) -> VerifiedChemistry:
     ("tail", "shown"),
     [
         ("to 3 significant figures.", "36.0"),
+        ("to the nearest gram.", "36"),
         ("(to 3 significant figures).", "36.0"),
         ("(rounded to 2 decimal places)", "36.03"),
         ("(in scientific notation).", r"3.60 \times 10^{1}"),

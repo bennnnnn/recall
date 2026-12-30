@@ -31,7 +31,7 @@ from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
 from app.services.stem.question_form import REQUEST_OPENER, power_form_span, without_answer_only
-from app.services.stem.school_rounding import asked_rounding
+from app.services.stem.school_rounding import asked_rounding, nearest_unit
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
 _RATE = "gram / mole"
@@ -184,6 +184,31 @@ def _slots(rest: str) -> tuple[str, str, str | None] | None:
     return substances.pop(), targets.pop(), next(iter(units), None)
 
 
+def _rate_label(text: str, has_rate: bool) -> str | None:
+    """Remove one rate label, keeping the entire substance inside M(...)."""
+    label = _LABEL.search(text)
+    if not label:
+        return text
+    if not has_rate or _LABEL.search(text, label.end()):
+        return None
+    before = text[: label.start()]
+    after = text[label.end() :].lstrip()
+    if not after.startswith("("):
+        return before + " " + after
+    depth = 0
+    for index, char in enumerate(after):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if not depth:
+                name = after[1:index].strip()
+                if not _substance(name):
+                    return None
+                return f"{before},{name},{after[index + 1 :]}"
+    return None
+
+
 def _separate(text: str) -> tuple[str, str, list[Given]] | None:
     """Partition the question into its measured quantities and the remaining phrases."""
     quantities = _measurements(text)
@@ -217,11 +242,11 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
     rate = [g for g in quantities if g.dimension == dimension_of(_RATE)]
     if rate and (len(rate) != 1 or rate[0].value <= 0):
         return None
-    outside, labels = _LABEL.subn(" ", outside)
-    if labels and (not rate or labels != 1):
+    labeled = _rate_label(outside, bool(rate))
+    if labeled is None:
         return None
     # Parentheses on a given or its label are punctuation. Preserve groups in a formula.
-    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", outside)
+    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", labeled)
     return outside, "".join(measured), quantities
 
 
@@ -262,10 +287,8 @@ def _without_presentation(text: str) -> str:
     between instructions stop removal. The original prompt still formats the card.
     """
     text = without_answer_only(text)
-    figures, places, precision = asked_rounding(text)
-    spans = [power_form_span(text)]
-    if figures or places >= 0:
-        spans.append(precision)
+    _, _, precision = asked_rounding(text)
+    spans = [power_form_span(text), precision]
     for start, end in sorted((span for span in spans if span), reverse=True):
         text = _without_working_request(text)
         if end > len(text) or text[end:].strip(" .!?,;:"):
@@ -279,10 +302,16 @@ def _calculation(text: str) -> str:
     includes a sample, a condition or anything other than presentation.
     """
     text = re.sub(r"[^\S\n]+", " ", text.strip())
+    # A named nearest also asks for the result in that unit. Let the target
+    # reader check it against any other requested units and dimensions.
+    _, _, precision = asked_rounding(text)
+    unit = nearest_unit(text[slice(*precision)]) if precision else ""
     text = _without_presentation(_without_request_lead(text))
     group = _PRESENTATION_GROUP.search(text)
     if group and not _without_presentation(group[1].strip()).strip(" .!?,;:"):
         text = _without_presentation(text[: group.start()].rstrip())
+    if unit:
+        text += f", {unit}"
     return _normalize_units(" ".join(fold_scientific(text).split()))
 
 
