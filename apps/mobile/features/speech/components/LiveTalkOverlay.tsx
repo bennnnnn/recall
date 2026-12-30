@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -21,7 +20,6 @@ import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 
-const ENTER_MS = 200;
 const EXIT_MS = 240;
 /** The composer's own air above its bottom pad, so the pair sits where its row did. */
 const CONTROLS_LIFT = Space.xs;
@@ -48,7 +46,7 @@ type Props = {
 /**
  * The live talk screen, from connecting to hang-up: the face, and mute and end where
  * the composer row was. The composer is not drawn during a call, so nothing on screen
- * but end (✕) can end it. The screen fades in and out; it never slides or scales.
+ * but end (✕) can end it. The screen shows at once and fades out; it never slides or scales.
  */
 export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Props) {
   const { t } = useTranslation();
@@ -59,8 +57,15 @@ export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Pro
   const { phase } = call;
   const orbLabel = t(liveTalkOrbA11yKey(phase));
   const orbHint = liveTalkOrbA11yHintKey(phase);
-  const [mounted, setMounted] = useState(visible);
-  const appear = useSharedValue(visible ? 1 : 0);
+  /** Closed, and still fading out. */
+  const [leaving, setLeaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    setLeaving(!visible && !reduceMotion);
+  }
+
+  const gone = useCallback(() => setLeaving(false), []);
 
   // The orb has no on-screen Listening or Speaking copy; a screen reader is
   // told each change instead, so a blind user knows when to talk.
@@ -70,37 +75,18 @@ export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Pro
   }, [phase, t, visible]);
 
   useEffect(() => {
-    if (visible) {
-      // The composer steps aside for the call; its keyboard goes with it.
-      Keyboard.dismiss();
-      setMounted(true);
-      appear.value = reduceMotion ? 1 : withTiming(1, { duration: ENTER_MS, easing: Motion.easing.out });
-      return;
-    }
-    if (reduceMotion) {
-      appear.value = 0;
-      setMounted(false);
-      return;
-    }
-    appear.value = withTiming(0, { duration: EXIT_MS, easing: Motion.easing.in }, (finished) => {
-      if (finished) runOnJS(setMounted)(false);
-    });
-  }, [appear, reduceMotion, visible]);
+    // The composer steps aside for the call; its keyboard goes with it.
+    if (visible) Keyboard.dismiss();
+  }, [visible]);
 
-  const overlayStyle = useAnimatedStyle(() => ({ opacity: appear.value }));
-
-  if (!mounted) return null;
+  if (!visible && !leaving) return null;
 
   const orb = (
     <LiveTalkOrb theme={theme} phase={phase} speaking={call.voicePlaying} reduceMotion={reduceMotion} />
   );
 
-  return (
-    <Animated.View
-      style={[s.overlay, overlayStyle, { top: drawerOpen ? 0 : headerInset }]}
-      testID="live-talk-overlay"
-      pointerEvents={visible ? "auto" : "none"}
-    >
+  const screen = (
+    <>
       <View style={s.body}>
         {/* Listening, a tap sends what was said; thinking or speaking, it interrupts. */}
         <Pressable
@@ -118,7 +104,26 @@ export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Pro
           <LiveTalkCallControls muted={call.muted} onMutePress={call.toggleMute} onClose={call.close} />
         </View>
       )}
-    </Animated.View>
+    </>
+  );
+  const place = [s.overlay, { top: drawerOpen ? 0 : headerInset }];
+  // An open call's screen is a plain view: shown by a fade in, a fade that never ran on the
+  // phone left the call going behind an invisible face (owner, 2026-12-29).
+  if (visible) return <View key="open" style={place} testID="live-talk-overlay">{screen}</View>;
+  return <LeavingScreen key="leaving" style={place} onGone={gone}>{screen}</LeavingScreen>;
+}
+
+/** The closed call's screen, fading out over the chat. */
+function LeavingScreen({ style, onGone, children }: { style: StyleProp<ViewStyle>; onGone: () => void; children: ReactNode }) {
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    opacity.value = withTiming(0, { duration: EXIT_MS, easing: Motion.easing.in });
+    const timer = setTimeout(onGone, EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [opacity, onGone]);
+  const fading = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View style={[style, fading]} testID="live-talk-overlay" pointerEvents="none">{children}</Animated.View>
   );
 }
 
