@@ -495,7 +495,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   it down between those two and shows the chat: your words appear at each short pause, Raylem's a
   sentence at a time, with no buttons under the replies until the call ends; another tap takes it
   back to the middle (owner, 2026-12-29). The orb is a glass
-  ball in the user's accent, soft colors always drifting slowly inside it (one Skia shader,
+  ball in the user's accent, clouds of color always moving inside it (one Skia shader,
   `fluidOrb.ts`; owner, 2026-12-29); it swells and brightens only while Raylem's voice plays,
   with its loudness, and rests in its pauses (the clip's own sound, measured by the server,
   `voice_levels.py`, `liveVoiceLevel.ts`). With reduce motion on nothing moves. No OpenAI key or

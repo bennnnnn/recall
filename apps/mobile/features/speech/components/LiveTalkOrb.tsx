@@ -32,10 +32,10 @@ type Props = {
 };
 
 /**
- * The live talk orb: a glass ball in the user's accent, soft colours always drifting slowly
+ * The live talk orb: a glass ball in the user's accent, clouds of colour always moving
  * inside it (owner, 2026-12-29). It swells and brightens only with the loudness of Raylem's own
  * voice (`liveVoiceLevel.ts`) and rests in its pauses. With reduce motion on, or while the phone
- * saves power, the colours are still; with reduce motion the orb does not swell either. A build
+ * saves power, the clouds are still; with reduce motion the orb does not swell either. A build
  * without Skia (Expo Go) shows a plain gradient that swells the same.
  */
 export function LiveTalkOrb({ theme, phase, speaking, reduceMotion }: Props) {
