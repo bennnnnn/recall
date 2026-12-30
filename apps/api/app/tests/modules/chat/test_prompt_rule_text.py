@@ -326,9 +326,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
 # 2026-12-30: a single guided attempt without a solution (GUIDED_HINT).
+# 2026-12-30: updated guided hint instructions.
 _RULES = 316
-_RULE_GRAMS = 22_576
-_RULE_GRAMS_SHA = "3d59ca76bf84242e"
+_RULE_GRAMS = 22_588
+_RULE_GRAMS_SHA = "a11cdef680ec3447"
 
 
 def _rules() -> list[str]:
