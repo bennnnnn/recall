@@ -16,7 +16,7 @@ from app.services.text.text_normalize import collapse_ws
 # subject. A motion is seen moving ("animate it", "simulate it", live STEM round 2026-12-17:
 # "animate it" after a solved problem was no request to see it, and got "I couldn't draw this
 # diagram").
-_SEE_VERBS = (
+_STILL_VERBS = (
     "graph",
     "plot",
     "sketch",
@@ -25,9 +25,9 @@ _SEE_VERBS = (
     "visualise",
     "chart",
     "illustrate",
-    "animate",
-    "simulate",
 )
+_MOTION_VERBS = ("animate", "simulate")
+_SEE_VERBS = (*_STILL_VERBS, *_MOTION_VERBS)
 _POLITE_PREFIXES = ("please ", "can you ", "could you ")
 # The objects that name nothing: the subject is one the chat named.
 _PRONOUN_OBJECTS = frozenset({"", "it", "this", "that"})
@@ -188,8 +188,12 @@ _CONDITION = (
 _PICTURE_REQUEST = re.compile(
     # Blanks open where their run does (quadratic from each of a long run, the regex scan of
     # 2026-12-14).
-    rf"(?:,?(?<![ \t])[ \t]+(?:and|also|then)[ \t]+)?\b(?:please[ \t]+)?(?:{'|'.join(_SEE_VERBS)})\b"
-    rf"(?:[ \t]+(?!{_CONDITION}\b)(?:[^\W\d_]|['-])+){{0,4}}"
+    rf"(?:,?(?<![ \t])[ \t]+(?:and|also|then)[ \t]+)?\b(?:please[ \t]+)?(?:"
+    # Motion requests can state forces or interactions. Remove only bare
+    # requests or an unmodified object, never an arbitrary trailing clause.
+    rf"(?:{'|'.join(_MOTION_VERBS)})\b(?:[ \t]+(?:(?:its|the|this|that)[ \t]+)?[a-z-]+)?"
+    rf"|(?:{'|'.join(_STILL_VERBS)})\b"
+    rf"(?:[ \t]+(?!{_CONDITION}\b)(?:[^\W\d_]|['-])+){{0,4}})"
     r"(?=,?[ \t]+and[ \t]+(?:also[ \t]+)?(?:find|calculate|work[ \t]+out|determine|compute"
     r"|state|give|what|how)\b|[ \t]*(?:[.?!;](?!\d)|\n|$))",
     re.IGNORECASE,

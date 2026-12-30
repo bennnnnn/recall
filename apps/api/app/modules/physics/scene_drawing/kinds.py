@@ -363,13 +363,18 @@ SCENES: dict[str, SceneKind] = {
             "mass": Part("m", _MASS),
             "spring_constant": Part("k", "N/m"),
             "amplitude": Part(
-                "amplitude", _LENGTH, required=False, words_only=True, labels=_SWING_WORDS
+                "amplitude",
+                _LENGTH,
+                required=False,
+                words_only=True,
+                labels=(*_SWING_WORDS, *_STRETCH_WORDS, "compress"),
             ),
+            "g": _G,
         },
         _solved("spring", "shm_period"),
         reads=frozenset({"shm_period", "shm_frequency"}),
         ask="What is the period?",
-        setup=("m", "k", "amplitude"),
+        setup=("m", "k", "amplitude", "g"),
         values_alone=True,
     ),
     "banked_curve": SceneKind(

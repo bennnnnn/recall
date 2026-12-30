@@ -739,3 +739,19 @@ def test_refused_pictures_boyle_s_asked_state_is_on_the_axis() -> None:
     }
     (graph,) = _drawn(question, [], block)
     assert graph["x_min"] <= 0.5 and graph["x_max"] >= 2.0
+
+
+@pytest.mark.parametrize(
+    "request_text", ["Animate it against air resistance.", "Simulate it subject to drag."]
+)
+def test_the_visual_request_can_supply_a_force(request_text: str) -> None:
+    base = "A ball is launched from level ground at 20 m/s at 30 degrees above horizontal. Find its range."
+    block = {
+        "kind": "scene",
+        "scene": "projectile",
+        "values": {"speed": "20 m/s", "angle": "30 degrees"},
+    }
+    assert _drawn(base, [], block)
+    question = base + " " + request_text
+    assert without_picture_requests(question) == question
+    assert not _drawn(question, [], block)

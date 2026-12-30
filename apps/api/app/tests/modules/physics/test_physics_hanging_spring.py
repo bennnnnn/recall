@@ -333,3 +333,26 @@ def test_the_illustration_cannot_flatten_a_different_system(setup: str) -> None:
 
 def test_the_illustration_cannot_change_a_stated_displacement() -> None:
     assert _scene(_HORIZONTAL.replace("0.1 m", "0.2 m"), [], _HORIZONTAL_BLOCK) is None
+
+
+@pytest.mark.parametrize("release", ["pulled", "compressed", "stretched"])
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "Neglect friction.",
+        "There is no damping.",
+        "The spring is fixed to a vertical wall.",
+        "Take g = 9.8 m/s².",
+    ],
+)
+def test_equivalent_level_spring_releases(release: str, condition: str) -> None:
+    question = _HORIZONTAL.replace("pulled", release) + " " + condition
+    scene = _scene(question, [], _HORIZONTAL_BLOCK)
+    assert scene and scene["ground"] and scene["bodies"][0]["path"][0][0] == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize(
+    "condition", ["Do not neglect friction.", "No damping. Friction acts.", "Air resistance acts."]
+)
+def test_an_active_force_is_not_excluded(condition: str) -> None:
+    assert _scene(_HORIZONTAL + " " + condition, [], _HORIZONTAL_BLOCK) is None

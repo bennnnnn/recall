@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.force_mentions import force_set_aside, unexcluded_air_resistance
 from app.modules.physics.motion import read_motion
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -101,6 +102,8 @@ _RUBS = re.compile(
 def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Launched above the horizontal: an angle below it, or from the vertical, anywhere in
     its sentence ("at an angle to the vertical of 60°") is another launch."""
+    if unexcluded_air_resistance(stated.text.lower()):
+        return True
     angle = held.get("angle")
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
@@ -268,8 +271,15 @@ def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
 def _horizontal_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Only a single mass and ideal spring moving along a level surface."""
     text = stated.text
-    return _NOT_HUNG.search(text) is None or any(
-        pattern.search(text) for pattern in (_SPRINGS, _HANGING, _SLOPED, _RUBS, _LINKAGE, _DAMPED)
+    if _NOT_HUNG.search(text) is None or any(
+        pattern.search(text) for pattern in (_SPRINGS, _HUNG, _VERTICAL_SPRING, _SLOPED, _LINKAGE)
+    ):
+        return True
+    lower = text.lower()
+    return unexcluded_air_resistance(lower) or any(
+        not force_set_aside(lower, mention)
+        for pattern in (_RUBS, _DAMPED)
+        for mention in pattern.finditer(lower)
     )
 
 

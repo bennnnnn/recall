@@ -356,6 +356,8 @@ def test_a_sentence_that_asks_for_the_picture_is_never_an_explanation() -> None:
         ("Two positive point charges of 2 microcoulombs each", "+"),
         ("Two negative charges, each of 2 µC", "-"),
         ("Two identical 2 µC charges", "+"),
+        ("Two point charges each carry 2 µC and", "+"),
+        ("Two point charges each have 2 µC and", "+"),
         ("Two charges of 2e-6 C each", "+"),
     ],
 )

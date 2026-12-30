@@ -41,7 +41,7 @@ SCENE_VOCABULARY = (
     "- meeting (two bodies a stated distance apart moving toward each other on one line, "
     "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
     "- horizontal_spring (one mass sliding on a level surface, one ideal spring): mass*, "
-    "spring_constant*, amplitude (displacement from equilibrium at release);\n"
+    "spring_constant*, amplitude (displacement from equilibrium at release), g;\n"
     "- hanging_spring (a mass hanging from one spring, bobbing up and down): mass*, stretch "
     "(how far its weight stretches the spring), spring_constant, amplitude (how far it is "
     "pulled down or swings), g;\n"
