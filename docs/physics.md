@@ -266,6 +266,12 @@ flowchart LR
    words mark as the asked result ("reaches 18 m/s" when the speed is asked), and an asked
    word that labels a value of another kind ("my weight is 70 kg"). A binding fit is also a
    physics cue for the gate.
+   A direct instruction to ignore an effect applies to every named member of the list.
+   For a catalog binding, the corresponding input is zero before solving, even when a
+   coefficient was supplied. The remaining inputs and the law still have to pass their
+   usual checks. A less certain exclusion can prevent verification. Formal setups use
+   arbitrary symbols, so a nonzero given with the same dimension as an excluded input
+   makes the setup unsuitable as an independent check.
    Before any extractor reads the question, two kinds of sentence are read out of it:
    - **A claimed result is never a given** (`claims.py`). "I got 19.8 m/s for its impact
      speed", "my friend says it hits at 19.8 m/s" and "Does it hit the ground at 19.8 m/s?"

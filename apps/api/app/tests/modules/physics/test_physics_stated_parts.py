@@ -285,17 +285,27 @@ def test_set_aside_answers_with_what_is_left(text: str, answer: str) -> None:
     assert _answer(text) == answer
 
 
+def test_an_ambiguous_slope_still_declines() -> None:
+    assert (
+        _answer(
+            "A 5 kg block slides down a 30° slope. The coefficient of friction is 0.2, but neglect "
+            "friction. What is the acceleration?"
+        )
+        is None
+    )
+
+
 @pytest.mark.parametrize(
-    "text",
-    [
-        "A 5 kg block slides down a 30° slope. The coefficient of friction is 0.2, but neglect "
-        "friction. What is the acceleration?",
-        "A 10 kg crate is pulled by a 50 N force on a floor with μ = 0.3. Ignore friction. What "
-        "is its acceleration?",
-    ],
+    "instruction",
+    ["Ignore friction.", "Neglect air resistance and friction.", "Disregard friction and drag."],
 )
-def test_a_part_set_aside_by_name_is_not_used(text: str) -> None:
-    assert _answer(text) is None
+@pytest.mark.parametrize("mu", ["0.1", "0.3", "0.8"])
+def test_excluded_coefficient_cannot_change_acceleration(instruction: str, mu: str) -> None:
+    question = (
+        f"A 10 kg crate is pulled by a 50 N force on a floor with μ = {mu}. "
+        f"{instruction} What is its acceleration?"
+    )
+    assert _answer(question) == "5 m/s²"
 
 
 @pytest.mark.parametrize(

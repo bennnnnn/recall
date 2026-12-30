@@ -99,9 +99,22 @@ def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
     """A law would take a value for a part the question says to ignore. A part taken as none
     (μ = 0 for "neglect friction") is the setting aside itself: "a block slides down a 25
     degree incline, neglect friction" was refused for its μ of 0 (live chat, 2026-12-09)."""
-    named = [found.group("parts") for found in _SET_ASIDE_LIST.finditer(text)]
-    return any(
-        any(params.get(key, 0.0) != 0.0 for key in keys)
-        and any(re.search(pattern, parts, re.IGNORECASE) for parts in named)
+    return any(params.get(key, 0.0) != 0.0 for key in excluded_inputs(text))
+
+
+def excluded_inputs(text: str, *, direct: bool = False) -> set[str]:
+    """Catalog input names ruled out by the question, independent of the chosen law.
+    Only a direct instruction opening a clause permits setting an input to zero.
+    A less certain exclusion can still prevent verification.
+    """
+    named = [
+        found.group("parts")
+        for found in _SET_ASIDE_LIST.finditer(text)
+        if not direct or _OPENS.search(text, max(0, found.start() - 100), found.start("parts"))
+    ]
+    return {
+        key
         for pattern, keys in _SET_ASIDE_PARTS
-    )
+        if any(re.search(pattern, parts, re.IGNORECASE) for parts in named)
+        for key in keys
+    }

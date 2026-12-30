@@ -20,14 +20,22 @@ from pint.errors import PintError
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
+from app.modules.physics.ask import (
+    ask_clause,
+    asked_dimensions,
+    asked_unit,
+    result_dimension,
+    result_reading,
+)
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import names_a_gravity, stated_gravity
+from app.modules.physics.set_aside import excluded_inputs
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
 from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
+from app.services.law_binding.units import dimension_of
 from app.services.stem.question_parts import part_named, statement_before_parts
 
 _MAX_TOKENS = 1400
@@ -207,13 +215,44 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
     return setup.model_copy(update={"givens": givens})
 
 
+def _uses_excluded_input(setup: FormalProblem, question: str) -> bool:
+    """Formal symbols have no catalog identity. If a nonzero given could be a
+    parameter the question excludes, the setup is not an independent check.
+    Compare dimensions so a renamed or rescaled coefficient cannot evade it.
+    """
+    from app.modules.physics.catalog import CATALOG
+
+    excluded = excluded_inputs(question)
+    if not excluded:
+        return False
+    dimensions = {
+        dimension_of(variable.dimension or "dimensionless")
+        for law in CATALOG.values()
+        for variable in law.variables
+        if variable.name in excluded
+    }
+    for given in setup.givens:
+        if given.constant or result_dimension(given.unit) not in dimensions:
+            continue
+        try:
+            if float(given.value) != 0:
+                return True
+        except ValueError:
+            return True
+    return False
+
+
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
     question = without_device_ratings(question)
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
-    if setup is None or not _keeps_stated_gravity(setup, question):
+    if (
+        setup is None
+        or not _keeps_stated_gravity(setup, question)
+        or _uses_excluded_input(setup, question)
+    ):
         return None
     return await solved_reading(
         _school_gravity(setup, question), question, settings, label="physics"
