@@ -156,7 +156,8 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    formula with the numbers put in, then (as physics') the same symbol equal to the value it
    reaches, unrounded: `m = (0.5 mol)(58.440 g/mol)`, then `m = 29.22 g`. Only the card rounds
    it to the data's figures (`29 g`): `num` notes what rounding took off
-   (`sig_figs.note_rounding`) and the closing row shows it (`direct._unrounded_value`). A
+   (`sig_figs.note_rounding`) and the closing row shows it (`ChemistryResult.unrounded_value`). For a single measured result, quiz grading compares the
+   working value with the options before rounding for display. A
    closing row the card does not round (`n = 2.0 mol` over `2.0 mol`) stays too: the working
    ends on its value, as a textbook's does, then the card (2026-11-11). A closing row the card
    rounds ends on that rounding (`m = 29.22 g ≈ 29 g`, `chat/rounded_end.py`, 2026-11-23).

@@ -12,11 +12,17 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.modules.chemistry.elements import BY_SYMBOL
+from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.laws import MASS_CONVERSIONS
 from app.modules.chemistry.nomenclature import salt_from_name
 from app.modules.chemistry.questions import asks_several
-from app.modules.chemistry.species_facts import NAMED_COMPOUNDS, is_formula, longest_first
+from app.modules.chemistry.species_facts import (
+    NAMED_COMPOUNDS,
+    element_symbol,
+    is_formula,
+    longest_first,
+)
 from app.modules.chemistry.species_words import substance_mentions
 from app.services.law_binding.ask import FIND_VERBS
 from app.services.law_binding.fit import Question, value_end
@@ -24,7 +30,7 @@ from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
-from app.services.text.number_text import bounded_decimal, fold_scientific
+from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
 
 _RATE = "gram / mole"
 _NUMBER = re.compile(bounded_decimal(40, exponent_digits=2))
@@ -56,9 +62,14 @@ _JOIN = re.compile(r"\band\s*$", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
 _QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
+_ATOM_FACT = re.compile(
+    r"\((?P<substance>\w+) (?:has|contains) (?P<count>[a-z]+|[0-9]{1,4}) "
+    r"(?P<element>[a-z]+) atoms? (?:in (?:each|every)|per) molecule\.?\)",
+    re.I,
+)
 _ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
-    rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:'s)?|convert|"
+    rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:['\u2019]?s)?|convert|"
     r"please|the|an?|are|is|there|present|does|do|that|(?:i|we|you) have|"
     r"found in|equivalent to|contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
@@ -203,6 +214,16 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
     return outside, "".join(measured), quantities
 
 
+def _confirmed_fact(fact: re.Match[str], formula: str) -> bool:
+    """Only an atom count implied by the formula adds no information about the sample."""
+    if _substance(fact["substance"]) != formula:
+        return False
+    element = element_symbol(fact["element"])
+    count = fact["count"]
+    number = int(count) if count.isdigit() else number_word_value(count)
+    return bool(element and number and parse_formula(formula).get(element) == number)
+
+
 def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
@@ -211,11 +232,8 @@ def read_conversion(text: str) -> Conversion | None:
     question_text, separator, trailing = text.partition("?")
     if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
         text = question_text
-    # A parenthetical fact about the same substance can follow a complete ask.
-    # Keep instructions, additional questions and measured values in the reading.
-    annotation = re.fullmatch(
-        r"\((\w+) (?:has|contains) [a-z ]{1,100}\.?\)", trailing.strip(), re.I
-    )
+    # Keep all sample context unless the formula independently confirms it.
+    annotation = _ATOM_FACT.fullmatch(trailing.strip())
     if annotation:
         text = question_text
     parts = _separate(text)
@@ -226,7 +244,7 @@ def read_conversion(text: str) -> Conversion | None:
     if not slots:
         return None
     formula, target, unit = slots
-    if annotation and _substance(annotation[1]) != formula:
+    if annotation and not _confirmed_fact(annotation, formula):
         return None
     dimension = dimension_of(target)
     if not dimension:

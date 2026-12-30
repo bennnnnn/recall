@@ -820,3 +820,21 @@ def test_a_keyed_none_of_these_explained_as_such_stays(
         "explanation": explanation,
     }
     assert judged(card, None) == card
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+@pytest.mark.parametrize(
+    ("choices", "expected"),
+    [
+        (["54.1 g", "27.1 g", "9.0 g"], Verdict(None)),
+        (["54.1 g", "53.6 g", "9.0 g"], Verdict(1)),
+        (["54 g", "27 g", "9 g"], Verdict(0)),
+        (["54 g", "53.6 g", "9 g"], None),
+    ],
+)
+async def test_quiz_compares_options_before_display_rounding(
+    confirm: bool, choices: list[str], expected: Verdict | None
+) -> None:
+    # Working reaches 53.62 g. Its rounded 54 g cannot confirm the more specific 54.1 g.
+    card = {**_WATER, "options": choices}
+    assert await server_verdicts([card], _settings(), confirm_keys=confirm) == [expected]

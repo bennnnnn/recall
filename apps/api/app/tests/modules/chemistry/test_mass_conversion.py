@@ -264,3 +264,49 @@ def test_single_substance_sample(prompt: str, formula: str, answer: str) -> None
 )
 def test_mismatched_labels_and_mixtures_decline(prompt: str) -> None:
     assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize("opener", ["What is", "What's", "What’s", "whats"])
+@pytest.mark.parametrize(
+    ("ask", "answer"),
+    [("the mass of 2 mol of H2O", "36 g"), ("the amount of substance in 36 g of water", "2.0 mol")],
+)
+def test_question_openers(opener: str, ask: str, answer: str) -> None:
+    prompt = f"{opener} {ask}"
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "water contains dissolved salt.",
+        "water has impurities.",
+        "water contains ethanol",
+        "water has two oxygen atoms in each molecule.",
+        "water has two chlorine atoms in every molecule.",
+        "CO2 has two O atoms in every molecule.",
+        "water has two H atoms in each molecule and dissolved salt.",
+    ],
+)
+def test_sample_context_cannot_change_composition(note: str) -> None:
+    prompt = f"How many moles are in a 36 g sample of water? ({note})"
+    assert bind_chemistry_intent(prompt) is None
+    assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "water has two hydrogen atoms in each molecule.",
+        "H2O contains one O atom per molecule.",
+        "water has 2 H atoms in every molecule.",
+    ],
+)
+def test_formula_confirms_the_annotation(note: str) -> None:
+    prompt = f"How many moles are in a 36 g sample of water? ({note})"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == "2.0 mol"

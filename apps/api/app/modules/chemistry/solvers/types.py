@@ -82,3 +82,15 @@ class ChemistryResult:
     # Each value the answer rounds, by its rounded text, as the working writes it unrounded
     # (``("29", "29.22")``): the working ends on it, and only the card rounds.
     unrounded: tuple[tuple[str, str], ...] = ()
+
+    def unrounded_value(self, row: str) -> str:
+        """``m = 29 g`` → ``m = 29.22 g``: a row ending on a value the solve rounded ends on it
+        unrounded, as worked; a row whose value nothing rounded stays."""
+        head, equals, value = row.rpartition(" = ")
+        if not equals:
+            return row
+        value = value.strip()
+        for text, worked in sorted(self.unrounded, key=lambda pair: -len(pair[0])):
+            if value == text or value.startswith(f"{text} "):
+                return f"{head} = {worked}{value[len(text) :]}"
+        return row

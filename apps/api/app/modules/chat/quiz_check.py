@@ -92,7 +92,7 @@ async def _server_verdict(
             return None
         found = await build_subject_augmentation(question, settings, pair=False)
     solved = found.verified
-    if solved is None or solved.question_parts or not solved.canonical_answer:
+    if solved is None or solved.question_parts or not (answer := solved.answer_for_options):
         return None
     # The solve answers the whole question, never a step of it: "Solve 2x + 1 = 7. What is x
     # squared?" solves to x = 3, which is not what the card asks (review of #2745).
@@ -102,7 +102,7 @@ async def _server_verdict(
     key = card.get("answer")
     if not confirm_key or not isinstance(key, int) or isinstance(key, bool):
         key = None
-    valued = verdict(solved.canonical_answer, options, key)
+    valued = verdict(answer, options, key)
     if valued is not None:
         return valued
     # Options that are no values (antiderivatives, factorisations, a balance's coefficients):

@@ -27,6 +27,14 @@ class VerifiedChemistry(VerifiedSolveBlock):
     card_precision_own: ClassVar[bool] = True
 
     @property
+    def answer_for_options(self) -> str | None:
+        """Compare a measured answer before rounding to the data's significant figures."""
+        answer = self.canonical_answer
+        if not answer or answer.count(" = ") != 1:
+            return answer
+        return self.result.unrounded_value(answer)
+
+    @property
     def prompt_text(self) -> str:
         return self.text
 
