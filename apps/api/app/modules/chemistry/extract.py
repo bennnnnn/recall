@@ -23,6 +23,7 @@ from app.modules.chemistry.registry import (
 )
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.sig_figs import written_numbers
+from app.modules.chemistry.supplied_molar_mass import read_conversion
 from app.modules.chemistry.temperature import holds_stated_temperature
 from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import fold_scientific
@@ -59,7 +60,7 @@ def _extract_chemistry_intent(text: str) -> ChemistryIntent | None:
     # H₂SO₄, Fe³⁺, CuSO4.5H2O and a lowercase "ph" are read as the ASCII the readers know, and
     # a bare C that reads as a temperature as °C (``bare_celsius``, the owner's rule).
     text = fold_scientific(read_chemistry_text(with_celsius_marked(text)))
-    intent = _first_reading(text, readers)
+    intent = read_conversion(text, lambda line: _first_reading(line, readers))
     # A law read at a temperature other than the one the question states, or a solver that
     # holds water at 25 °C asked about another temperature, is no answer to it. Nor is one
     # value an answer to "by what factor" or "how many times": the comparison is asked.
@@ -75,7 +76,7 @@ def _extract_chemistry_intent(text: str) -> ChemistryIntent | None:
         )
     ):
         return None
-    return intent
+    return written_numbers(text, intent)
 
 
 def _first_reading(text: str, readers: tuple[Extractor, ...]) -> ChemistryIntent | None:
@@ -93,7 +94,6 @@ def _first_reading(text: str, readers: tuple[Extractor, ...]) -> ChemistryIntent
             )
             return None
         if intent is not None:
-            return written_numbers(text, intent)
+            return intent
     # No template knew the phrasing: read it into a law in its own words.
-    bound = bind_chemistry_intent(text)
-    return None if bound is None else written_numbers(text, bound)
+    return bind_chemistry_intent(text)
