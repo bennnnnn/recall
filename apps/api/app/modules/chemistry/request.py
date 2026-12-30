@@ -39,6 +39,7 @@ from app.modules.chemistry.formula_patterns import ARROW, EQUATION_RE
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.particle_cues import PARTICLE_WORD, asks_about_particles
 from app.modules.chemistry.species_facts import ELEMENT_NAMES, KNOWN_SUBSTANCES, is_formula
+from app.services.text.number_text import bounded_decimal
 
 # Longest message the gate reads. The head and tail windows keep a question that
 # follows a long pasted passage without scanning 32k characters.
@@ -123,6 +124,14 @@ _DECAY_CONTEXT = re.compile(
     r"\d|\b(?:decay\w*|radioactiv\w*|isotopes?|nuclides?|first[- ]order|reaction|"
     r"sample|rate\s+constant)\b",
     re.IGNORECASE,
+)
+# A lone symbol like "He" is also a word. Only take the whole question about a
+# mass in grams, so a second sample cannot be dropped from the calculation.
+_ELEMENT_MOLES = re.compile(
+    r"(?i:(?:(?:how many|calculate|find|determine)\s+)?(?:the\s+)?moles\s+"
+    rf"(?:are\s+)?(?:in|from|of)\s+{bounded_decimal(24, exponent_digits=2)}"
+    r"\s*g(?:rams?)?\s+(?:of\s+)?)"
+    r"([A-Z][a-z]?)\s*[?.]?"
 )
 # "How many grams of oxygen are in 10 g of H2O?": an element's share of a sample.
 _ELEMENT_IN_SAMPLE = re.compile(
@@ -321,6 +330,9 @@ def is_chemistry_question(content: str) -> bool:
     if _DATA_STATISTIC.search(cleaned) and _LAB_DATA.search(cleaned):
         return True
     if _HALF_LIFE.search(cleaned) and _DECAY_CONTEXT.search(cleaned):
+        return True
+    sample = _ELEMENT_MOLES.fullmatch(cleaned)
+    if sample and sample.group(1) in BY_SYMBOL:
         return True
     if _ELEMENT_IN_SAMPLE.search(cleaned):
         return True

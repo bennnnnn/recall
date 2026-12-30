@@ -23,8 +23,9 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    long paste cannot stall the event loop. PubChem lookups on the turn path give up
    after 2 seconds. A few closed shapes are cues of their own: a particle count in powers
    of ten of a real substance ("1.20 × 10^24 atoms of iron"), particles beside a compound
-   formula, an element's share of a compound ("what % of Fe2O3 is iron"), two gases each
-   with its pressure, `% by mass`, "mole fraction", `E°` and `E°cell`, a stock solution
+   formula, a standalone question asking for moles in a mass of one element by symbol
+   ("How many moles are in 48.0 g of Mg?"), an element's share of a compound ("what % of
+   Fe2O3 is iron"), two gases each with its pressure, `% by mass`, "mole fraction", `E°` and `E°cell`, a stock solution
    (`12 M HCl stock`, never "3 M Company stock"), "collected over water", and the name or
    formula of a salt the ion table holds ("the name of Fe2(SO4)3"), and a reaction with an
    amount stated and one asked, written or told in words ("how much water do i get if i burn
