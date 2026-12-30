@@ -9,7 +9,7 @@ from typing import ClassVar, Literal
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers import ChemistryResult, solve_chemistry
 from app.modules.chemistry.solvers.display import verified
-from app.modules.chemistry.tex import chemistry_tex
+from app.modules.chemistry.tex import chemistry_tex, group_scientific_divisors
 from app.services.solving import ImpossibleProblemError, SolveServiceError, VerifiedSolveBlock
 from app.services.stem.workout import (
     WORKOUT_PROMPT_RULE,
@@ -67,7 +67,10 @@ def _bullet_rows(text: str) -> str:
 
 def _prompt_text(result: ChemistryResult) -> str:
     given = "\n".join(f"- {item}" for item in result.given)
-    substitution = "\n".join(_bullet_rows(item) for item in result.substitution)
+    substitution = "\n".join(
+        _bullet_rows(item if result.verbatim else group_scientific_divisors(item))
+        for item in result.substitution
+    )
     # A procedure (balancing, a table lookup) has a rule, not an equation: its rows are Steps,
     # under the procedure's name. A law's name heads its equation (``formula_heading``):
     # "Molar mass formula".
