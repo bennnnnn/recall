@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from fractions import Fraction
 
 from app.modules.chemistry import sig_figs
@@ -134,13 +135,16 @@ def _convert_amount(intent: ChemistryIntent, formula: str) -> ChemistryResult:
         title, find = "Verified mass", "Mass, m"
         rows = [f"m = ({operand} mol)({shown} g/mol)"]
 
-    value = f"{num(result)} {unit}"
+    # Prefixes shift the decimal point exactly. Carry the same precision
+    # across the equality and round only the requested result for the card.
     asked = intent.units.get("answer")
     for target, size in scales:
         if target == asked:
-            converted = f"{num(result / size)} {target}"
-            rows.append(f"{symbol} = {value} = {converted}")
-            value = converted
+            scaled = float(Decimal(str(result)) / Decimal(str(size)))
+            rows.append(f"{symbol} = {carried(result)} {unit} = {carried(scaled)} {target}")
+            result, unit = scaled, target
+            break
+    value = f"{num(result)} {unit}"
     return verified(
         title,
         (sample, given),

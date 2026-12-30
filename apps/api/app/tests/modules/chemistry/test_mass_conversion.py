@@ -593,3 +593,63 @@ def test_phase_belongs_to_its_species(
 )
 def test_unbound_or_inconsistent_species_annotations_decline(sample: str) -> None:
     assert extract_chemistry_intent(f"Find the mass of 2 mol of {sample}.") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "left", "right", "answer"),
+    [
+        ("Convert 2 mol of H2O to kg.", "36.03 g", "0.03603 kg", "0.036 kg"),
+        ("Convert 2 mol of H2O to mg.", "36.03 g", "36030 mg", "3.6 × 10^4 mg"),
+        ("How many mmol are in 0.036 g of water?", "0.001998 mol", "1.998 mmol", "2.0 mmol"),
+        ("Convert 0.036 mol of H2O to mg.", "0.6485 g", "648.5 mg", "6.5 × 10^2 mg"),
+        ("Convert 2 mol of Ca(OH)2 to kg.", "148.2 g", "0.1482 kg", "0.15 kg"),
+    ],
+)
+async def test_output_conversion_carries_the_same_value_on_both_sides(
+    question: str, left: str, right: str, answer: str, thread_sympy_executor: None
+) -> None:
+    from app.modules.chemistry.tex import chemistry_tex
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    result = solve_chemistry(intent)
+    symbol = "n" if left.endswith(" mol") else "m"
+    row = f"{symbol} = {left} = {right}"
+    assert result.substitution[-1] == row
+    assert result.answer_value == answer
+    route = await route_case(Case("scaled-result", "chemistry", question, Expect(), ""))
+    assert route.solved and route.instant_text
+    working, marker, card = (await saved_reply(route)).partition("```answer")
+    assert f"${chemistry_tex(row)}$" in working
+    assert marker and "verified: true" in card
+    shown = chemistry_tex(f"{symbol} = {answer}")
+    assert shown and shown.partition(" = ")[2] in card.split("```")[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "formula"),
+    [
+        ("water (H2O)", "H2O"),
+        ("H2O (water)", "H2O"),
+        ("water (H2O) (l)", "H2O(l)"),
+        ("water (H2O(l))", "H2O(l)"),
+        ("H2O(l) (water)", "H2O(l)"),
+        ("sodium chloride (NaCl)", "NaCl"),
+        ("calcium hydroxide (Ca(OH)2)", "Ca(OH)2"),
+        ("magnesium (Mg)", "Mg"),
+    ],
+)
+def test_parenthesized_alias_must_name_the_same_species(name: str, formula: str) -> None:
+    for prompt in (f"How many moles are in 36 g of {name}?", f"Find the mass of 2 mol of {name}."):
+        intent = extract_chemistry_intent(prompt)
+        assert intent is not None and intent.formula == formula, prompt
+
+
+@pytest.mark.parametrize(
+    "name", ["water (H2O2)", "CO2 (oxygen)", "water(l) (H2O(g))", "Mg (impure)"]
+)
+def test_incompatible_alias_declines(name: str) -> None:
+    assert extract_chemistry_intent(f"How many moles are in 36 g of {name}?") is None

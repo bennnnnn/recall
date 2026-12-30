@@ -123,12 +123,34 @@ def molar_mass_is_given(text: str, formula_end: int) -> bool:
     return any(g.dimension == rate for g in _measurements(_normalize_units(text)))
 
 
+def _aliases(name: str) -> tuple[str, ...]:
+    """Split a final parenthesized alias without splitting groups in either formula."""
+    if name.endswith(")"):
+        depth = 0
+        for index in range(len(name) - 1, -1, -1):
+            if name[index] == ")":
+                depth += 1
+            elif name[index] == "(":
+                depth -= 1
+                if not depth:
+                    if index and name[index - 1].isspace():
+                        return name[:index].strip(), name[index + 1 : -1].strip()
+                    break
+    return (name,)
+
+
 def _substance(name: str) -> tuple[str, str | None] | None:
-    """Match identity and phase separately. A repeated reference may omit the phase."""
+    """A common name and a formula can identify one sample. Check both and any phases."""
     bare, phase = split_phase(name, case_sensitive=True)
     if not bare or split_phase(bare, case_sensitive=True)[1]:
         return None
-    formula = _formula(bare)
+    formula = None
+    for label in _aliases(bare):
+        identity, state = split_phase(label, case_sensitive=True)
+        found = _formula(identity)
+        if not found or (formula and formula != found) or (phase and state and phase != state):
+            return None
+        formula, phase = found, phase or state
     return (formula, phase) if formula else None
 
 
