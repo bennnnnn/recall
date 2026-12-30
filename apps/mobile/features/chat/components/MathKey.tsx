@@ -317,7 +317,8 @@ const makeStyles = (theme: Theme) =>
       width: MORE_DOT,
       height: MORE_DOT,
       borderRadius: MORE_DOT / 2,
-      backgroundColor: theme.textTertiary,
+      // The accent, as Send: grey read as a speck on the key (the owner, 2026-12-29).
+      backgroundColor: theme.primary,
     },
     accentPressed: { opacity: 0.8 },
     disabled: { backgroundColor: theme.border, borderColor: theme.border },

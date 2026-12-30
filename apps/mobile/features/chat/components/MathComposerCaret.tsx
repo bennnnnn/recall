@@ -1,7 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, type ViewInstance } from "react-native";
 
-import { calculatorTones } from "@/features/chat/components/calculatorTones";
 import { CaretPlaced, MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -64,7 +63,7 @@ function makeStyles(theme: Theme, size: number) {
       width: 2,
       height: Math.max(CARET_MIN_HEIGHT, Math.round((CARET_HEIGHT * size) / DRAFT_TEXT_SIZE)),
       borderRadius: 1,
-      backgroundColor: calculatorTones(theme).primary,
+      backgroundColor: theme.primary,
     },
     between: { marginHorizontal: -1 },
   });

@@ -257,6 +257,22 @@ describe("MarkdownTable scroll cue", () => {
     expect(getByTestId("scroll-fade-start")).toBeOnTheScreen();
   });
 
+  it("clears the left fade when a swipe comes to rest at the start, though its last frame went unsaid", async () => {
+    const { getByTestId, queryByTestId } = await renderCompare();
+    const scroll = getByTestId("markdown-table-scroll");
+    const at = (x: number) => ({
+      nativeEvent: {
+        contentOffset: { x, y: 0 },
+        contentSize: { width: 2000, height: 300 },
+        layoutMeasurement: { width: 358, height: 300 },
+      },
+    });
+    await fireEvent.scroll(scroll, at(40));
+    expect(getByTestId("scroll-fade-start")).toBeOnTheScreen();
+    await fireEvent(scroll, "momentumScrollEnd", at(0));
+    expect(queryByTestId("scroll-fade-start")).toBeNull();
+  });
+
   it("draws no fade on a table that fits", async () => {
     const { getByTestId, queryByTestId } = await renderTable([
       { longest: 1, longestWord: 1 },
