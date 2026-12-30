@@ -17,6 +17,7 @@ from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.laws import MASS_CONVERSIONS
 from app.modules.chemistry.nomenclature import salt_from_name
 from app.modules.chemistry.questions import asks_several
+from app.modules.chemistry.species import split_phase
 from app.modules.chemistry.species_facts import (
     NAMED_COMPOUNDS,
     element_symbol,
@@ -122,11 +123,22 @@ def molar_mass_is_given(text: str, formula_end: int) -> bool:
     return any(g.dimension == rate for g in _measurements(_normalize_units(text)))
 
 
-def _substance(name: str) -> str | None:
+def _substance(name: str) -> tuple[str, str | None] | None:
+    """Match identity and phase separately. A repeated reference may omit the phase."""
+    bare, phase = split_phase(name, case_sensitive=True)
+    if not bare or split_phase(bare, case_sensitive=True)[1]:
+        return None
+    formula = _formula(bare)
+    return (formula, phase) if formula else None
+
+
+def _formula(name: str) -> str | None:
     if len(name) > 100:
         return None
     name = _QUALIFIER.sub("", name)
-    if name in BY_SYMBOL or is_formula(name):
+    if name.startswith("(") and name.endswith(")") and "(" not in name[1:]:
+        name = name[1:-1].strip()
+    if name in BY_SYMBOL or (" " not in name and is_formula(name)):
         return name
     if known := NAMED_COMPOUNDS.get(name.lower()):
         return known
@@ -178,6 +190,7 @@ def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
     A substance or condition alone cannot be discarded as another given.
     """
     substances: set[str] = set()
+    phases: set[str] = set()
     target = None
     units: set[str] = set()
     for clause in clauses:
@@ -190,8 +203,11 @@ def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
                 targets.add("mole" if unit.endswith("mol") else "gram")
             elif quantity := _TARGETS.get(word.lower()):
                 targets.add(quantity)
-            elif formula := _substance(word):
+            elif substance := _substance(word):
+                formula, phase = substance
                 substances.add(formula)
+                if phase:
+                    phases.add(phase)
             else:
                 return None
         if targets:
@@ -200,9 +216,10 @@ def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
             target = targets.pop()
         elif not clause.givens:
             return None
-    if len(substances) != 1 or target is None or len(units) > 1:
+    if len(substances) != 1 or len(phases) > 1 or target is None or len(units) > 1:
         return None
-    return substances.pop(), target, next(iter(units), None)
+    suffix = f"({phases.pop()})" if phases else ""
+    return substances.pop() + suffix, target, next(iter(units), None)
 
 
 def _rate_label(text: str, has_rate: bool) -> str | None:
@@ -265,8 +282,9 @@ def _clause(
     outside = _rate_label(",".join(rest), has_rate)
     if outside is None:
         return None
-    # Parentheses on a given or its label are punctuation. Preserve groups in a formula.
-    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", outside)
+    # A comma marks a removed measurement or label. Only unwrap groups
+    # enclosing one of those, leaving all groups on a species for its reader.
+    outside = re.sub(r"(?<!\w)\(([^(),]*,[^()]*)\)(?!\w)", r",\1,", outside)
     return _Clause(outside, givens)
 
 
@@ -301,7 +319,7 @@ def _separate(text: str) -> tuple[list[_Clause], str, list[Given]] | None:
 
 def _confirmed_fact(fact: re.Match[str], formula: str) -> bool:
     """Only an atom count implied by the formula adds no information about the sample."""
-    if _substance(fact["substance"]) != formula:
+    if _formula(fact["substance"]) != split_phase(formula, case_sensitive=True)[0]:
         return False
     element = element_symbol(fact["element"])
     count = fact["count"]

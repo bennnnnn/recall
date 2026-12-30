@@ -16,10 +16,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.chemistry.elements import BY_SYMBOL, DIATOMIC_ELEMENTS
-from app.modules.chemistry.formula import parse_formula
+from app.modules.chemistry.formula import PHASES, parse_formula
 from app.modules.chemistry.input_text import spell_scripts
 
-_PHASE_RE = re.compile(r"\s*\((aq|s|l|g)\)$", re.IGNORECASE)
 _CARET_CHARGE_RE = re.compile(r"\^(?:\{(\d*)([+-])\}|(\d*)([+-]))$")
 # Longest first: "<=>" contains "=>", and "-->" and "<->" contain "->".
 ARROWS = ("<=>", "<->", "-->", "->", "→", "⇌", "⇋", "⟶", "↔", "=>")
@@ -97,11 +96,16 @@ def _split_coefficient(token: str) -> tuple[int, str]:
     return 1, token
 
 
-def _strip_phase(body: str) -> tuple[str, str | None]:
-    match = _PHASE_RE.search(body)
-    if match is None:
+def split_phase(body: str, *, case_sensitive: bool = False) -> tuple[str, str | None]:
+    """Separate the terminal state from a name or formula, leaving chemical groups intact."""
+    if not body.endswith(")"):
         return body, None
-    return body[: match.start()].strip(), match.group(1).lower()
+    name, opening, phase = body[:-1].rpartition("(")
+    if not case_sensitive:
+        phase = phase.lower()
+    if not opening or phase not in PHASES:
+        return body, None
+    return name.strip(), phase
 
 
 def _strip_charge(body: str) -> tuple[str, int] | None:
@@ -173,7 +177,7 @@ def parse_species(
         coefficient, body = _split_coefficient(text)
     if coefficient < 1 or not body:
         return None
-    body, phase = _strip_phase(body)
+    body, phase = split_phase(body)
     if body.rstrip("+-") == "e":
         return ChemicalSpecies("e", {}, 1 if body.endswith("+") else -1, phase, electron=True)
     stripped = _strip_charge(body)
@@ -231,7 +235,7 @@ def as_written(label: str, written: Iterable[str]) -> str | None:
     """The equation's spelling of ``label``: "H2O" (water named in words, or an amount of H2
     stated with no state) is the H2O(l) or H2(g) the equation writes (review of #3109)."""
     for formula in written:
-        body, phase = _strip_phase(formula)
+        body, phase = split_phase(formula)
         if formula == label or (phase is not None and body == label):
             return formula
     return None

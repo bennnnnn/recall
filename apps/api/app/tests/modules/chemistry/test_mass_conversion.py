@@ -543,3 +543,53 @@ def test_every_joined_clause_must_have_a_unique_role(extra: str) -> None:
         for index in range(len(clauses) + 1):
             prompt = " and ".join([*clauses[:index], extra, *clauses[index:]]) + "."
             assert extract_chemistry_intent(prompt) is None, prompt
+
+
+@pytest.mark.parametrize(
+    ("sample", "formula", "state"),
+    [
+        ("NaCl", "NaCl", "s"),
+        ("H2O", "H2O", "l"),
+        ("CO2", "CO2", "g"),
+        ("NaOH", "NaOH", "aq"),
+        ("Ca(OH)2", "Ca(OH)2", "s"),
+        ("(NH4)2SO4", "(NH4)2SO4", "aq"),
+        ("water", "H2O", "l"),
+        ("Mg", "Mg", "s"),
+    ],
+)
+@pytest.mark.parametrize("gap", ["", " ", "   "])
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Find the mass of 2 mol of {sample}.",
+        "How many moles in 36 g of {sample}?",
+        "The mass of {sample} is 36 g and M({formula}) = 18 g/mol. Find the moles.",
+        "M({sample}) = 18 g/mol and n = 2 mol of {formula}. Find the mass.",
+    ],
+)
+def test_phase_belongs_to_its_species(
+    sample: str, formula: str, state: str, gap: str, prompt: str
+) -> None:
+    text = prompt.format(sample=f"{sample}{gap}({state})", formula=formula)
+    intent = extract_chemistry_intent(text)
+    assert intent is not None and intent.formula == f"{formula}({state})", text
+    result = solve_chemistry(intent)
+    assert result.answer_value
+    if "M(" in text:
+        assert result.answer_value in {"2.0 mol", "36 g"}
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "H2O (impure)",
+        "H2O (NaCl)",
+        "H2O (l) (g)",
+        "H2O (l",
+        "(l)",
+        "H2O (l) and M(H2O(g)) = 18 g/mol",
+    ],
+)
+def test_unbound_or_inconsistent_species_annotations_decline(sample: str) -> None:
+    assert extract_chemistry_intent(f"Find the mass of 2 mol of {sample}.") is None

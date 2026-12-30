@@ -38,6 +38,7 @@ from app.modules.chemistry.laws import LAWS, MASS_CONVERSIONS, ChemistryLaw
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_WRITTEN
 from app.modules.chemistry.solvers.constants import STANDARD_REDUCTION, STANDARD_TEMPERATURE_K
+from app.modules.chemistry.species import split_phase
 from app.modules.chemistry.species_facts import (
     CONJUGATE_SALTS,
     ELEMENT_NAMES,
@@ -406,11 +407,12 @@ def _misses_asked_element(text: str, intent: ChemistryIntent) -> bool:
         atoms = parse_formula(intent.formula)
     except ValueError:
         return False
+    compound, _ = split_phase(intent.formula, case_sensitive=True)
     for match in _ELEMENT_ASKED.finditer(text):
         word = match.group("word")
         # The word before a group in the complete formula (Ca in Ca(OH)2)
         # does not name a separate requested element.
-        if len(word) < len(intent.formula) and text.startswith(intent.formula, match.start("word")):
+        if len(word) < len(compound) and text.startswith(compound, match.start("word")):
             continue
         symbol = element_symbol(word)
         if symbol is None or _names_compound(word, match.group("rest").split()):
