@@ -16,3 +16,11 @@ gesture and detaches it. The cancel then went on with a detached handler and thr
 handled gesture had not been assigned to any detector" (Galaxy S23, 2026-11-07). The patch adds
 the check 3.4.0 ships: after the pointers are cancelled, a gesture its callback already ended
 is left as it is. Remove it when Expo's SDK moves to gesture-handler 3.4 or later.
+
+`expo-audio@58.0.12.patch` keeps the microphone the audio mode chose. `AudioStream.start` on iOS
+always set the session to `.record` in `.measurement` mode, over the `.playAndRecord` that
+`setAudioModeAsync` had just set: a Bluetooth headset's microphone was dropped for the phone's
+own, and the input gain live talk's levels were tuned on was off. With the patch a session that
+already records is left as it is. Expo ships this module precompiled for iOS, which no patch
+reaches, so `package.json` builds it from source (`expo.autolinking.ios.buildFromSource`). Remove
+both when expo-audio's stream keeps the audio mode's session itself.

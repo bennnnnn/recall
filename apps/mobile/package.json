@@ -8,6 +8,13 @@
       "exclude": [
         "@sentry/react-native"
       ]
+    },
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "expo-audio"
+        ]
+      }
     }
   },
   "dependencies": {
@@ -153,6 +160,7 @@
       "semver@>=7.0.0 <7.8.6": "7.8.6"
     },
     "patchedDependencies": {
+      "expo-audio@58.0.12": "patches/expo-audio@58.0.12.patch",
       "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
       "react-native-vision-camera-mlkit@2.0.1": "patches/react-native-vision-camera-mlkit@2.0.1.patch"
     }
