@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -95,7 +95,9 @@ function CallScreen({ call, bottomInset, reduceMotion }: { call: LiveTalkCall; b
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { phase, docked } = call;
   const barHeight = LIVE_TALK_BAR_HEIGHT + bottomInset;
-  const [height, setHeight] = useState(0);
+  // The window's height until the screen is measured: the fading screen of a call hung up from the
+  // chat view mounts afresh, and its face must start at the bottom.
+  const [height, setHeight] = useState(useWindowDimensions().height);
   const dock = useSharedValue(docked ? 1 : 0);
   useEffect(() => {
     const to = docked ? 1 : 0;

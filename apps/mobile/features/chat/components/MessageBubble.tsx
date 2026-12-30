@@ -199,7 +199,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                       ? t("chat.image_gen_canceled")
                       : message.image_gen_error?.trim() || t("chat.image_gen_failed")
                   }
-                  onRetry={onRetryImageGen}
+                  onRetry={actionsHidden ? undefined : onRetryImageGen}
                 />
               </View>
             ) : showWaitingIndicator ? (
