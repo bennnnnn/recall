@@ -26,7 +26,6 @@ from app.services.law_binding.words import LABEL_LINK
 from app.services.stem.problem_followup import EXPLAIN_RE
 from app.services.text.number_text import bounded_decimal, fold_scientific
 
-_SAMPLE = frozenset({"gram", "mole"})
 _RATE = "gram / mole"
 _NUMBER = re.compile(bounded_decimal(40, exponent_digits=2))
 # Both the slash and a negative power denote a unit, never another requested amount.
@@ -42,7 +41,8 @@ _TARGETS = {
     for phrase in law.spec.binding.asks
 }
 _QUANTITY = longest_first(_TARGETS)
-_GIVEN_LABEL = re.compile(rf"\b({_QUANTITY})\s+(?:of|{LABEL_LINK})\s*$", re.I)
+_GIVEN_LABEL = re.compile(rf"\b({_QUANTITY})\b\s*(?:of|{LABEL_LINK})\s*$", re.I)
+_ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:'s)?|convert|"
     r"please|the|an?|are|is|there|present|does|do|that|i have|we have|"
@@ -59,19 +59,28 @@ _UNITS = {
 }
 
 
+def _normalize_units(text: str) -> str:
+    return _PER_MOLE.sub(r" \1/mol", text)
+
+
 def _measurements(text: str) -> list[Given]:
     # A count after a group or hydrate dot, e.g. (NH4)2 or ·5H2O, carries no unit.
     # Leave every such digit in its original phrase for the substance reader.
     return [given for given in scan_givens(text, CHEMISTRY_UNITS) if given.unit]
 
 
-def has_conversion_given(text: str) -> bool:
-    """A separate molar-mass question in a worksheet can still answer its own part."""
+def molar_mass_is_given(text: str, formula_end: int) -> bool:
+    """A sample in grams or moles leaves its molar mass unknown.
+
+    An explicit assignment is a given even when its units are missing or wrong.
+    Leave validation to the conversion reader instead of answering a different ask.
+    """
+    if _ASSIGNED_VALUE.match(text, formula_end):
+        return True
     if asks_several(text):
         return False
-    dimensions = {dimension_of(unit) for unit in _SAMPLE}
-    dimensions.add(dimension_of(_RATE))
-    return any(g.dimension in dimensions for g in _measurements(text))
+    rate = dimension_of(_RATE)
+    return any(g.dimension == rate for g in _measurements(_normalize_units(text)))
 
 
 def _substance(name: str) -> str | None:
@@ -172,7 +181,7 @@ def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
-    text = _PER_MOLE.sub(r" \1/mol", " ".join(fold_scientific(text).split()))
+    text = _normalize_units(" ".join(fold_scientific(text).split()))
     question_text, separator, trailing = text.partition("?")
     if separator and EXPLAIN_RE.fullmatch(trailing.strip(" .!?").lower()):
         text = question_text

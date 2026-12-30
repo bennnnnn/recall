@@ -173,3 +173,42 @@ def test_quantity_phrases_and_given_labels(quantity: str, unit: str, frame: str)
 )
 def test_a_complete_quantity_name_is_not_permission_to_discard_text(prompt: str) -> None:
     assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize("link", [": ", "=", " ≈ ", " is ", " equals "])
+@pytest.mark.parametrize(
+    ("label", "sample", "target", "answer"),
+    [
+        ("mass", "36 g", "amount of substance", "2.0 mol"),
+        ("amount of substance", "2 mol", "mass", "36 g"),
+    ],
+)
+def test_worksheet_labels(link: str, label: str, sample: str, target: str, answer: str) -> None:
+    prompt = f"Given {label}{link}{sample} of water, calculate the {target}."
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize("sample", ["36 g", "0.036 kg", "2 mol", "2000 mmol"])
+@pytest.mark.parametrize("quantity", ["molar mass", "molecular weight"])
+def test_sample_does_not_supply_a_molar_mass(sample: str, quantity: str) -> None:
+    prompt = f"I have {sample} of water. What is the {quantity} of water?"
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert (intent.chemistry_op, intent.formula) == ("molar_mass", "H2O")
+    assert solve_chemistry(intent).answer_value == "18.02 g/mol"
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Given massis 36 g of water, calculate the amount of substance.",
+        "The molar mass of Mg is 24 g/L. How many moles in 48 g of Mg?",
+        "The molar mass of Mg = 24. How many moles in 48 g of Mg?",
+    ],
+)
+def test_malformed_input_is_not_a_question_about_the_label(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None

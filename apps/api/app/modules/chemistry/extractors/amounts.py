@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chemistry.conversion import has_conversion_given
+from app.modules.chemistry.conversion import molar_mass_is_given
 from app.modules.chemistry.elements import BY_SYMBOL, DIATOMIC_ELEMENTS
 from app.modules.chemistry.equations import written_is_balanced
 from app.modules.chemistry.extractors.parsing import (
@@ -186,7 +186,7 @@ def _extract_amounts(text: str) -> ChemistryIntent | None:
         return economy
     mass_formula = _MOLAR_MASS_OF.search(text)
     # A molar mass stated beside a sample is a given, not the answer being asked for.
-    if mass_formula and not has_conversion_given(text):
+    if mass_formula and not molar_mass_is_given(text, mass_formula.end()):
         token = mass_formula.group("formula")
         if ("[" in token or "]" in token) and not parse_formula(token):
             return None  # brackets that do not close into one formula (it reads as none)
