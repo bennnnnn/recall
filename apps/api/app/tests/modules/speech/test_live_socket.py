@@ -1084,3 +1084,58 @@ async def test_early_words_under_way_are_few_and_the_turn_asks_for_the_whole() -
     said = early.finish("a")
     assert said is not None and said.words is None
     hold.set()
+
+
+async def test_words_are_written_while_the_user_speaks_only_when_they_are_shown() -> None:
+    asked: list[int] = []
+    shown: list[str] = []
+    answers = [asyncio.get_running_loop().create_future() for _ in range(4)]
+
+    async def transcribe(_number: int, clip: bytes) -> tuple[str | None, float]:
+        asked.append(len(clip) - 44)
+        text: str = await answers[len(asked) - 1]
+        return text, 0.0
+
+    async def show(_early_id: str, text: str) -> None:
+        shown.append(text)
+
+    async def said(number: int, text: str) -> None:
+        answers[number].set_result(text)
+        await asyncio.sleep(0.01)
+
+    second = b"\1\0" * 1_000
+    early = EarlySpeech(transcribe, show)
+    assert early.take(_early_frame(second, "a", more=True))
+    await asyncio.sleep(0.01)
+    assert asked == []
+    assert early.take(_early_frame(second, "a", more=True, show=True))
+    # One ask at a time: this part's sound waits for the next.
+    assert early.take(_early_frame(second, "a", more=True, show=True))
+    await said(0, "Why is the.")
+    assert (asked, shown) == ([4_000], ["Why is the"])
+    assert early.take(_early_frame(second, "a", more=True, show=True))
+    # A pause is asked about at once, beside a part's words, and its words are the turn's.
+    assert early.take(_early_frame(second, "a"))
+    await asyncio.sleep(0.01)
+    assert asked == [4_000, 8_000, 10_000]
+    await said(2, "Why is the water salty?")
+    await said(1, "Why is the water")
+    assert shown == ["Why is the", "Why is the water salty?"]
+    turn = early.finish("a")
+    assert turn is not None and turn.words is not None
+    assert await turn.words == ("Why is the water salty?", 0.0)
+
+
+async def test_a_long_run_of_speech_is_asked_about_less_often() -> None:
+    asked: list[int] = []
+
+    async def transcribe(_number: int, clip: bytes) -> tuple[str | None, float]:
+        asked.append(len(clip))
+        return "words", 0.0
+
+    early = EarlySpeech(transcribe, _shown_nowhere)
+    for _ in range(60):
+        assert early.take(_early_frame(b"\1\0" * 11_200, "a", more=True, show=True))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+    assert 20 <= len(asked) <= 32

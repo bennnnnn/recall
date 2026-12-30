@@ -7,6 +7,8 @@ and its words are usually written by then: the upload and the transcriber no lon
 after that wait. A user who goes on talking sends more, and the whole is transcribed again.
 A long run of speech comes in parts (``more``), transcribed only at its pause. Each pause's words
 go to the phone as they are written, so the user sees what they said while they go on talking.
+While the phone shows the chat it sends a part about every second (``show``), whose words are
+written only to be seen: they lack the sound still coming, so no turn is answered by them.
 """
 
 from __future__ import annotations
@@ -32,6 +34,11 @@ _HIGHEST_RATE = 48_000
 _MOST_PAUSES = 30
 # Transcriptions of the call's utterances under way at most: each holds the whole clip so far.
 _MOST_UNDER_WAY = 3
+# A part's words are asked for once the clip grew by this share since the last ask: each ask is
+# the whole clip so far, so a long run of speech is asked about less and less often.
+_SHOWN_GROWTH = 0.1
+# How a transcriber ends a clip cut in mid-sentence: not the user's full stop.
+_CUT_END = ".…。።।"
 
 Words = tuple[str | None, float]
 # An utterance's number in the call and its clip so far, to its words and their cost; it raises when
@@ -74,8 +81,11 @@ class EarlySpeech:
         self._rate = 0
         self._pcm = bytearray()
         self._pauses = 0
-        # The newest pause whose words were shown: an older one's, written late, are not.
+        # How much sound the words shown had: words of less, written late, are not shown.
         self._shown = 0
+        # The words of a part, being written to be seen, and how much sound they were asked of.
+        self._preview: asyncio.Task[None] | None = None
+        self._previewed = 0
         self._words: asyncio.Task[Words | None] | None = None
         # Every transcription asked for: one overtaken by more speech still ends and is billed.
         self._asked: set[asyncio.Task[Words | None]] = set()
@@ -95,7 +105,7 @@ class EarlySpeech:
             return False
         if early_id != self._id:
             self._id, self._rate, self._pcm = early_id, rate, bytearray()
-            self._pauses = self._shown = 0
+            self._pauses = self._shown = self._previewed = 0
             self._number += 1
         if (
             not pcm
@@ -113,15 +123,32 @@ class EarlySpeech:
             or len(self._asked) >= _MOST_UNDER_WAY
         ):
             self._words = None  # those written so far lack this sound
+            if frame.get("show") is True:
+                self._preview_words()
             return True
         clip = pcm_wav(bytes(self._pcm), rate)
-        task = asyncio.create_task(self._write(self._number, self._pauses, clip))
+        task = asyncio.create_task(self._write(self._number, len(self._pcm), clip))
         self._words = task
         self._asked.add(task)
         task.add_done_callback(self._asked.discard)
         return True
 
-    async def _write(self, number: int, pause: int, clip: bytes) -> Words | None:
+    def _preview_words(self) -> None:
+        """The words so far of speech still going, one ask at a time and none beside a pause's."""
+        size = len(self._pcm)
+        busy = self._asked or (self._preview is not None and not self._preview.done())
+        if busy or size < self._previewed * (1 + _SHOWN_GROWTH):
+            return
+        self._previewed = size
+        clip = pcm_wav(bytes(self._pcm), self._rate)
+        self._preview = asyncio.create_task(self._write_preview(self._number, size, clip))
+
+    async def _write_preview(self, number: int, size: int, clip: bytes) -> None:
+        await self._write(number, size, clip, cut=True)
+
+    async def _write(
+        self, number: int, size: int, clip: bytes, *, cut: bool = False
+    ) -> Words | None:
         try:
             words = await self._transcribe(number, clip)
         except Exception as exc:
@@ -130,9 +157,10 @@ class EarlySpeech:
             logger.warning("live talk: early words failed: %s", type(exc).__name__)
             return None
         # Over, or another begun: the turn's own transcript is what shows then.
-        if words[0] and self._id and number == self._number and pause > self._shown:
-            self._shown = pause
-            await self._show(self._id, words[0])
+        text = (words[0] or "").rstrip(_CUT_END) if cut else words[0]
+        if text and self._id and number == self._number and size > self._shown:
+            self._shown = size
+            await self._show(self._id, text)
         return words
 
     def finish(self, early_id: str) -> Said | None:

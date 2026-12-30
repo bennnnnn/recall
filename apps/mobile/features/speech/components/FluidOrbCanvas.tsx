@@ -44,8 +44,8 @@ export default function FluidOrbCanvas({ size, colors, level, drifting }: Props)
       uSize: [size, size],
       uDeep: colors.deep,
       uMain: colors.main,
-      uWarm: colors.warm,
-      uCool: colors.cool,
+      uLight: colors.light,
+      uPale: colors.pale,
       // About one device pixel and a half of edge softening, of the radius.
       uAa: 3 / (size * PixelRatio.get()),
     }),

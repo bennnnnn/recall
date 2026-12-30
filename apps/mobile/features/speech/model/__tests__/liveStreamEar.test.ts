@@ -197,3 +197,21 @@ it("hands over to the recorded clip when the microphone never gave a sound", asy
   expect(heard.onFailed).toHaveBeenCalledTimes(1);
   expect(heard.onError).not.toHaveBeenCalled();
 });
+
+it("sends speech up as it is said while the chat shows, and only then", async () => {
+  const { heard } = ear();
+  let shown = false;
+  const live = createStreamEar({ ...heard, wordsShown: () => shown }, () => clock);
+  await live.listen("listening");
+  speak(2_000);
+  expect(heard.onPause).not.toHaveBeenCalled();
+  shown = true;
+  speak(2_100);
+  const parts = heard.onPause.mock.calls.map(([speech]) => speech);
+  expect(parts.length).toBeGreaterThanOrEqual(3);
+  expect(parts.every((speech) => speech.show && speech.more)).toBe(true);
+  heard.onPause.mockClear();
+  // The pause sends the rest once, as ever, and its silence sends nothing more.
+  quiet(500);
+  expect(heard.onPause.mock.calls.map(([speech]) => [speech.more, speech.show])).toEqual([[undefined, undefined]]);
+});

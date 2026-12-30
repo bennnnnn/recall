@@ -1,15 +1,16 @@
 /**
  * The live talk orb's four colours, from the user's accent: the accent's own hue, a deeper one
- * under it, and a neighbour on each side. Worked out in OKLCH, where one lightness looks equally
+ * under it, and two lighter ones for the clouds. Worked out in OKLCH, where one lightness looks equally
  * bright in every hue, so a green orb glows no harder than an indigo one.
  */
 type Rgb = [number, number, number];
 
-export type OrbColors = { deep: Rgb; main: Rgb; warm: Rgb; cool: Rgb };
+export type OrbColors = { deep: Rgb; main: Rgb; light: Rgb; pale: Rgb };
 
 /** The strongest colour the orb takes; a quiet accent (mocha, slate) keeps its own. */
 const MOST_CHROMA = 0.19;
-const NEIGHBOUR = (50 * Math.PI) / 180;
+/** The clouds lean this far from the accent: indigo towards purple, never to another colour. */
+const LEAN = (14 * Math.PI) / 180;
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const fromLinear = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -46,8 +47,8 @@ export function orbColors({ primary, isDark }: { primary: string; isDark: boolea
   return {
     deep: rgb(0.46, strong * 1.05, hue),
     main: rgb(0.62, strong, hue),
-    warm: rgb(0.76, strong * 0.85, hue + NEIGHBOUR),
-    cool: rgb(0.82, strong * 0.65, hue - NEIGHBOUR * 1.3),
+    light: rgb(0.75, strong * 0.8, hue + LEAN),
+    pale: rgb(0.87, strong * 0.42, hue),
   };
 }
 

@@ -43,6 +43,8 @@ type CallOptions = {
   signal?: AbortSignal;
   /** Whether the user muted while the call connected: it starts muted then. */
   mutedAtStart?: () => boolean;
+  /** Whether the chat shows now: the user's words are then written while they speak. */
+  wordsShown?: () => boolean;
   onView: (view: LiveCallView) => void;
   onThread: (turnId: string, event: LiveTalkSpeakEvent) => void;
   onSay: (key: string) => void;
@@ -236,6 +238,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   const parts: Parts = {
     ear: createStreamEar({
       ...earHandlers,
+      wordsShown: options.wordsShown,
       onPause: (speech) => {
         parts.connection?.sendEarly(speech);
         dispatch({ type: "said_so_far", id: speech.id });

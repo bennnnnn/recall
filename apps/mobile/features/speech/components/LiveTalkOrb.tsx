@@ -60,7 +60,7 @@ export function LiveTalkOrb({ theme, phase, speaking, reduceMotion }: Props) {
 
   const plain = (
     <LinearGradient
-      colors={[orbHex(colors.cool), orbHex(colors.main), orbHex(colors.deep)]}
+      colors={[orbHex(colors.pale), orbHex(colors.main), orbHex(colors.deep)]}
       start={{ x: 0.22, y: 0 }}
       end={{ x: 0.85, y: 1 }}
       style={s.plain}

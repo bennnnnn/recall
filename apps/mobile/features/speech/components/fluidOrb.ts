@@ -20,8 +20,8 @@ uniform float uTime;
 uniform float uLevel;
 uniform float3 uDeep;
 uniform float3 uMain;
-uniform float3 uWarm;
-uniform float3 uCool;
+uniform float3 uLight;
+uniform float3 uPale;
 uniform float uAa;
 
 float2 slope(float2 p) {
@@ -70,8 +70,8 @@ half4 main(float2 pos) {
   float2 swirl = float2(cloud(1.1 * q + 1.3 * push + float2(1.7 - 0.20 * t, 9.2)), cloud(1.1 * q + 1.3 * push + float2(8.3, 2.8 + 0.23 * t)));
   float mist = cloud(q * 1.25 + 1.6 * swirl);
   float3 color = mix(uDeep, uMain, smoothstep(0.15, 0.55, mist));
-  color = mix(color, uCool, 0.95 * smoothstep(0.44, 0.80, swirl.x));
-  color = mix(color, uWarm, 0.95 * smoothstep(0.44, 0.80, swirl.y));
+  color = mix(color, uPale, 0.95 * smoothstep(0.44, 0.80, swirl.x));
+  color = mix(color, uLight, 0.95 * smoothstep(0.44, 0.80, swirl.y));
   // White wisps along the thickest cloud, brighter with the voice.
   float wisp = smoothstep(0.48, 0.88, mist);
   color = mix(color, float3(1.0), wisp * (0.62 + 0.30 * uLevel));

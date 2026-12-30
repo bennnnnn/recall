@@ -13,14 +13,14 @@ const cases = Object.entries(ACCENTS).flatMap(([name, { light, dark }]) => [
 ]);
 
 it.each(cases)("%s: colours a screen can show, each lighter than the last, none glaring", (_name, theme) => {
-  const { deep, main, warm, cool } = orbColors(theme);
-  for (const channel of [deep, main, warm, cool].flat()) {
+  const { deep, main, light, pale } = orbColors(theme);
+  for (const channel of [deep, main, light, pale].flat()) {
     expect(channel).toBeGreaterThanOrEqual(0);
     expect(channel).toBeLessThanOrEqual(1);
   }
   expect(luminance(deep)).toBeLessThan(luminance(main));
-  expect(luminance(main)).toBeLessThan(luminance(warm));
-  expect(luminance(main)).toBeLessThan(luminance(cool));
+  expect(luminance(main)).toBeLessThan(luminance(light));
+  expect(luminance(main)).toBeLessThan(luminance(pale));
   // The accents' own brightnesses are far apart; the orb's body is not.
   expect(luminance(main)).toBeGreaterThan(0.17);
   expect(luminance(main)).toBeLessThan(0.32);
