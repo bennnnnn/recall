@@ -31,7 +31,7 @@ async def test_a_time_edit_cannot_keep_the_old_motion(
         "",
         history=(("user", _STEADY), ("assistant", "**Answer** 100 m")),
         posed=_STEADY if read_change else None,
-        posed_changes=(("5 seconds", "10 s"),) if read_change else None,
+        posed_changes=(("5 seconds", "10 s"),) if read_change else (),
     )
     route = await route_case(case)
     assert not route.solved
