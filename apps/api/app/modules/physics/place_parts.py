@@ -153,11 +153,15 @@ def _law_of_the_place(block: VerifiedPhysicsBlock, place: str) -> bool:
     return any(word_pattern(cue).search(lower) for cue in spec.binding.cues)
 
 
-def _solved_at(place: str, reading: str, settings: Settings) -> VerifiedPhysicsBlock | None:
+def _solved_at(
+    place: str, reading: str, settings: Settings, show_motion: bool
+) -> VerifiedPhysicsBlock | None:
     """The question asked at this place alone, solved by a law written for the place."""
     intent = extract_physics_intent(reading)
     if intent is None:
         return None
+    if show_motion:
+        intent = intent.model_copy(update={"shown": True})
     try:
         block = build_verified_physics_block(intent, settings)
     except Exception:
@@ -182,7 +186,9 @@ def _asked_noun(working: PhysicsPartWorking) -> str:
     return working.title if not noun else noun[:1].upper() + noun[1:]
 
 
-def solve_at_places(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
+def solve_at_places(
+    text: str, settings: Settings, *, show_motion: bool = False
+) -> VerifiedPhysicsBlock | None:
     """One verified block answering the asked quantity at every listed place, or None."""
     question = normalize_physics_units(text)
     asked = _asked_list(question)
@@ -195,7 +201,7 @@ def solve_at_places(text: str, settings: Settings) -> VerifiedPhysicsBlock | Non
     for written in found.places:
         place = _placed(found, written)
         reading = f"{question[:start]}{place}{question[end:]}"
-        block = _solved_at(place, reading, settings)
+        block = _solved_at(place, reading, settings, show_motion)
         working = None if block is None else part_working(block, place, reading)
         if block is None or working is None:
             return None

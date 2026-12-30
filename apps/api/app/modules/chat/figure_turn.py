@@ -299,7 +299,9 @@ def _figure_wanted(
     # A fresh "draw ethanol" is its solve's when the solve drew it (``start_figure`` asks
     # no figure then); one no solve drew is the figure's, asked: "Draw the structure of
     # 2,3-dimethylbutane" got "I couldn't draw this molecule." (chemistry round, 2026-12-02).
-    chemistry = subject == "chemistry" and (shows_it(decision) or decision.picture == _MOLECULE)
+    chemistry = subject == "chemistry" and (
+        shows_it(decision) or decision.picture in {_MOLECULE, "diagram"}
+    )
     if read_asks_for_a_picture(decision) or chemistry:
         return subject, "asked"
     return (subject, "teach") if teaching and decision.picture in _UNASKED else None

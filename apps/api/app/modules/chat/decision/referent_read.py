@@ -35,7 +35,7 @@ from app.models.routing_lanes import ROUTING
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.turn_reading.continued_problem import adds_to_problem, continue_problem, problem_at
 from app.modules.turn_reading.lesson_flow import lesson_step
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_moving
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_heading
 from app.services.stem.problem_followup import message_role_content, stated_numbers
 from app.services.subjects.registry import subject_adapter
@@ -150,7 +150,6 @@ def _same_picture(source: str, prior: str, request: str, reply: str) -> bool:
         or not picture[answer.body_start : answer.body_end].startswith(
             VERIFIED_ANSWER_MARKER + "\n"
         )
-        or (heading and answer_heading(heading) != "")
         or any(
             picture[left.end : right.start].strip()
             for left, right in zip(fences, views, strict=False)
@@ -171,8 +170,13 @@ def _same_picture(source: str, prior: str, request: str, reply: str) -> bool:
         return False
     before = [prior[f.start : f.end].strip() for f in previous if f.lang in APP_PICTURES]
     after = [picture[f.start : f.end].strip() for f in views]
+    # A replay may describe the animation before showing the identical checked
+    # cards. Require an explicit motion request for that narrated form.
+    narrated = bool(heading and answer_heading(heading) != "")
     if sorted(before) == sorted(after):
-        return True
+        return not narrated or asks_to_see_moving(request)
+    if narrated:
+        return False
     # First playback can add motion to a numerical solve, keeping every other view.
     return (
         asks_to_see(request)

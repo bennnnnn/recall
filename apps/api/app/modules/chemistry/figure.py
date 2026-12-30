@@ -13,9 +13,11 @@ mixture, a lone atom, no read, or no record: nothing is drawn, and the reply sta
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Sequence
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -85,13 +87,18 @@ _ASKED_PROMPT = (
     "Only when asked to draw two specific structures for comparison, give both names "
     "exactly as written in the latest message, in order, as name and second. Never infer "
     "a second compound from a reaction, a synonym, or a previous question. "
-    'Return JSON: {"name": "...", "second": ""}'
+    'For an animation of the equation or regrouping of atoms, return {"scene":"balance"}. '
+    "For a molecular shape or Lewis structure of a single molecule, return "
+    '{"scene":"vsepr","name":"..."} with the exact name or formula in the question. '
+    "Never use these for apparatus, mixing, a reaction mechanism or a graph. "
+    'Otherwise return JSON: {"name": "...", "second": ""}'
 )
 # The most ions a salt's picture shows: CuSO4·5H2O is its ions and five waters.
 _MAX_PARTS = 8
 
 
 class CompoundRead(BaseModel):
+    scene: Literal["balance", "vsepr"] | None = None
     name: str = Field(default="", max_length=80)
     second: str = Field(default="", max_length=80)
 
@@ -109,7 +116,7 @@ def written_by_user(name: str, texts: Sequence[str]) -> bool:
 
 async def read_compound(
     settings: Settings, question: str, earlier: Sequence[str], *, asked: bool = False
-) -> str | tuple[str, str] | None:
+) -> str | tuple[str, str] | CompoundRead | None:
     """The compound or pair as written. Only an explicit request can draw a pair.
     ``asked``: the
     message asks to see a picture of it."""
@@ -139,6 +146,8 @@ async def read_compound(
     except Exception as exc:  # A read is a hint: any failure draws nothing.
         logger.info("compound read failed (%s)", type(exc).__name__)
         return None
+    if asked and read is not None and read.scene and not read.second:
+        return read
     name = collapse_ws(read.name) if read is not None else ""
     second = collapse_ws(read.second) if read is not None and asked else ""
     if second:
@@ -215,6 +224,12 @@ async def draw_structure(
     if not question.strip():
         return None
     name = await read_compound(settings, question, earlier, asked=asked)
+    if isinstance(name, CompoundRead):
+        from app.core.readings import read_off_loop
+
+        return await read_off_loop(
+            _scene_fence, question, name, timeout=settings.stem_solve_timeout_seconds
+        )
     if isinstance(name, tuple):
         if not asked or not all(written_by_user(item, [question]) for item in name):
             return None
@@ -223,6 +238,31 @@ async def draw_structure(
     if name is None or not written_by_user(name, [question, *earlier]):
         return None
     return await _structure(name, settings, asked)
+
+
+def _scene_fence(question: str, read: CompoundRead) -> str | None:
+    """The model selects a view. The current message alone supplies its data."""
+    from app.modules.chemistry.formula_patterns import EQUATION_RE
+    from app.modules.chemistry.scene import _balance, _vsepr
+    from app.modules.chemistry.schemas.scene import ChemistryScene, dump_scene
+    from app.modules.chemistry.species_words import substance_mentions
+
+    scene: ChemistryScene | None
+    if read.scene == "balance":
+        equations = list(EQUATION_RE.finditer(question))
+        if len(equations) != 1:
+            return None
+        scene = _balance(equations[0][1].strip())
+    elif read.scene == "vsepr" and written_by_user(read.name, [question]):
+        mentions = substance_mentions(read.name)
+        if not mentions or len(mentions) != 1:
+            return None
+        scene = _vsepr(mentions[0].formula)
+    else:
+        return None
+    if scene is None:
+        return None
+    return f"```chem_scene\n{json.dumps(dump_scene(scene), ensure_ascii=False)}\n```"
 
 
 async def _structure(name: str, settings: Settings, asked: bool) -> str | None:
@@ -260,7 +300,7 @@ async def _condensed(name: str, settings: Settings) -> str | None:
 
 def holds_a_structure(text: str) -> bool:
     """The reply already draws a molecule: no second one is added."""
-    return any(f"```{lang}" in text for lang in ("smiles", "chemistry", "molecule3d"))
+    return any(f"```{lang}" in text for lang in ("smiles", "chemistry", "molecule3d", "chem_scene"))
 
 
 def solve_drew_a_structure(verified: VerifiedSolveBlock | None) -> bool:

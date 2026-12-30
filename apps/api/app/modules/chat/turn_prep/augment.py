@@ -15,7 +15,11 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.readings import read_off_loop
-from app.modules.chat.decision.posed_read import may_refer_to_a_problem, posed_for_turn
+from app.modules.chat.decision.posed_read import (
+    may_refer_to_a_problem,
+    posed_for_turn,
+    states_new_values,
+)
 from app.modules.chat.decision.referent_read import (
     Referent,
     asks_for_a_referent,
@@ -578,10 +582,23 @@ async def _turn_followup(
         return followup, referent
     # "Do it" after a problem the assistant posed: a model reads which problem, when the
     # line has no problem of its own and is no "thanks".
-    if not small_talk and referent is None and continued is None:
+    # Selecting the source of a drawing does not resolve changed quantities.
+    # Only accept a verified change against that very same source.
+    changing = (
+        referent is not None
+        and referent.problem is not None
+        and referent.motion
+        and not checking
+        and await read_off_loop(
+            states_new_values, request.content, referent.problem, timeout=timeout
+        )
+    )
+    if not small_talk and (referent is None or changing) and continued is None:
         subject = await _posed_subject(request, settings, recent)
         posed = await posed_for_turn(settings, request.content, recent, claimed=subject)
-        if posed is not None:
+        if posed is not None and (
+            referent is None or (posed.changed and posed.problem == referent.problem)
+        ):
             followup = await read_off_loop(
                 resolve_posed_followup,
                 request.content,
@@ -590,6 +607,8 @@ async def _turn_followup(
                 posed.changes if posed.changed else None,
                 timeout=timeout,
             )
+            if referent and followup and followup.physics:
+                referent = replace(referent, problem=followup.physics, replay=False)
     return followup or SubjectFollowup(), referent
 
 

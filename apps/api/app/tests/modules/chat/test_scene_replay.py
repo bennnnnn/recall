@@ -179,7 +179,7 @@ async def test_repeated_replays_use_the_verified_source_even_after_prompt_format
         ("user", problem),
         ("assistant", _finalized(solved, "Working\n\n" + scene) + "\n\nTry another?"),
         ("user", "Animate the CH4 reaction."),
-        ("assistant", cards),
+        ("assistant", "Atoms regroup without changing counts.\n\n" + cards),
         ("user", "Show that same process once more."),
         ("assistant", cards),
     ]
@@ -502,3 +502,59 @@ async def test_a_long_change_can_restate_units_without_naming_its_subject() -> N
     with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
         follow, _ = await augment._turn_followup(request, Settings(), [], small_talk=False)
     assert follow.physics == _LAUNCH.replace("60 degrees", "30 degrees")
+
+
+@pytest.mark.asyncio
+async def test_chained_answers_keep_the_motion_request() -> None:
+    question = (
+        "car going 72 km/h slams the brakes and stops in 4 s. whats the deceleration "
+        "and how far does it go before stopping"
+    )
+    settings = Settings()
+    original = (await fetch_subject(question, settings)).verified
+    moving = (await fetch_subject(question, settings, show_motion=True)).verified
+    assert original and isinstance(moving, VerifiedPhysicsBlock) and len(moving.physics_parts) == 2
+    assert original.display_answer == moving.display_answer
+    assert _path(moving)[-1][0] == pytest.approx(40)
+
+
+@pytest.mark.asyncio
+async def test_motion_with_changed_givens_checks_the_selected_problem() -> None:
+    from app.core.readings import begin_turn
+    from app.modules.chat.decision import referent_read
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.services.subjects.dispatch import read_subject
+
+    begin_turn()
+    line = "Can you animate it with the angle changed to 30 degrees?"
+    settings = Settings()
+    solved = (await fetch_subject(_LAUNCH, settings)).verified
+    assert solved
+    rows = [("user", _LAUNCH), ("assistant", _finalized(solved, "Working"))]
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="auto",
+        content=line,
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=[SimpleNamespace(role=r, content=c) for r, c in rows],
+    )
+    await read_subject(line, settings)
+    selected = referent_read.ReferentPick(message=1, motion=True, replay=False)
+    change = PosedPick(
+        kind="change", message=1, changes=[PosedChange(given="60 degrees", new="30 degrees")]
+    )
+    with (
+        patch.object(augment, "read_shows_it", AsyncMock(return_value=True)),
+        patch.object(referent_read, "pick_referent", AsyncMock(return_value=selected)),
+        patch.object(posed_read, "pick_posed", AsyncMock(return_value=change)),
+    ):
+        follow, ref = await augment._turn_followup(
+            request, settings, [dict(role=r, content=c) for r, c in rows], small_talk=False
+        )
+    assert ref and ref.motion and not ref.replay
+    assert follow.physics == ref.problem == _LAUNCH.replace("60 degrees", "30 degrees")

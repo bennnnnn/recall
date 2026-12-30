@@ -144,6 +144,17 @@ def without_picture_talk(
         kept: list[str] = []
         cut, after_cut = False, turned
         for sentence in sentences:
+            # Keep the explanation after a coordinated denial. Only split a leading
+            # denial, never quoted speech or a clause containing its own calculation.
+            parts = _CONTRAST.split(sentence, maxsplit=1)
+            if (
+                len(parts) == 2
+                and parts[1].strip()
+                and (_CANNOT.match(parts[0]) or _THE_APP.match(parts[0]))
+                and _denies_or_offers(parts[0], drawn, offers=False, code=False)
+            ):
+                kept.append(_without_turn(parts[1], standalone=True))
+                continue
             if _denies_or_offers(sentence, drawn, offers=offers, code=code, flowcharts=flowcharts):
                 cut = after_cut = True
                 continue
@@ -174,13 +185,14 @@ _TURN = re.compile(
 )
 
 
+_CONTRAST = re.compile(r",\s+but\s+", re.IGNORECASE)
 _WORD_START = re.compile(r"[a-z]{2,}\b")
 
 
-def _without_turn(sentence: str) -> str:
+def _without_turn(sentence: str, *, standalone: bool = False) -> str:
     """``sentence`` without its turn from a sentence that went, its first letter raised."""
     plain = _TURN.sub("", sentence, count=1)
-    if plain == sentence:
+    if plain == sentence and not standalone:
         return sentence
     # Only an ordinary word is raised: "v stays", "g acts" and "pH" keep their letters.
     return plain[:1].upper() + plain[1:] if _WORD_START.match(plain) else plain
@@ -211,10 +223,13 @@ def _denies_or_offers(
 
 
 # A program that draws or animates (plotting and graphics libraries), in a fence of code.
-_CODE_LANGS = frozenset({"python", "py", "python3", "javascript", "js", "html", "matlab", ""})
+_CODE_LANGS = frozenset(
+    {"python", "py", "python3", "javascript", "js", "html", "css", "svg", "matlab", ""}
+)
 _DRAWS = re.compile(
     r"\b(?:matplotlib|pyplot|turtle|pygame|vpython|manim|tkinter|plotly|p5|createCanvas"
-    r"|getContext|FuncAnimation)\b",
+    r"|getContext|FuncAnimation)\b"
+    r"|@(?:-webkit-)?keyframes\s+[-\w]+\s*\{|<(?:canvas|svg)\b",
     re.IGNORECASE,
 )
 _LEADS_INTO_CODE = re.compile(r"[:]\s*$")

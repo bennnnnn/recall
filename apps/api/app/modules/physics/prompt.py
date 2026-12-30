@@ -172,10 +172,11 @@ def _solve_physics_request(
             logger.info("symbolic physics model declined", exc_info=True)
             return "failed", None
     intent = extract_physics_intent(user_content)
-    if show_motion and intent is not None:
+    if show_motion:
         from app.modules.physics.vertical_work import travels_vertically
 
-        if not travels_vertically(user_content):
+        show_motion = not travels_vertically(user_content)
+        if show_motion and intent is not None:
             intent = intent.model_copy(update={"shown": True})
     read_text = user_content
     # The parts and asks a LaTeX paste holds are its plain text's (``latex_markup``).
@@ -189,7 +190,7 @@ def _solve_physics_request(
     # A question that asks more than one law answered, or that no one law answered: every
     # ask by its own law, laws chained (``chain_solve``), else each part read alone.
     if block is None or (len(block.physics_parts) < 2 and asks_count(user_content) > 1):
-        block = _more_answered(block, user_content, settings)
+        block = _more_answered(block, user_content, settings, show_motion)
     if block is not None and not _answers_a_meeting(block, user_content):
         block = None
     if block is None:
@@ -262,14 +263,14 @@ def _answers_a_meeting(block: VerifiedPhysicsBlock, user_content: str) -> bool:
 
 
 def _more_answered(
-    block: VerifiedPhysicsBlock | None, user_content: str, settings: Settings
+    block: VerifiedPhysicsBlock | None, user_content: str, settings: Settings, show_motion: bool
 ) -> VerifiedPhysicsBlock | None:
     """The first of the chain, the part-by-part and the place-by-place solve that answers
     more of the question than ``block``: any answer where there was none, else more parts.
     The same question answered again by another law keeps the first answer."""
     answered = 0 if block is None else max(len(block.physics_parts), 1)
     for solve in (solve_chain, solve_in_parts, solve_at_places):
-        found = solve(user_content, settings)
+        found = solve(user_content, settings, show_motion=show_motion)
         if found is not None and max(len(found.physics_parts), 1) > answered:
             return found
     return block

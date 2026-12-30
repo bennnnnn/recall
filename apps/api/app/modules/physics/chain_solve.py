@@ -48,7 +48,9 @@ logger = logging.getLogger(__name__)
 _MAX_GIVENS = 16
 
 
-def solve_chain(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
+def solve_chain(
+    text: str, settings: Settings, *, show_motion: bool = False
+) -> VerifiedPhysicsBlock | None:
     """One verified block answering every quantity ``text`` asks for, or None."""
     request = read_physics_request(text)
     if request is None or request.collision is not None or not has_ask(request.text):
@@ -82,6 +84,8 @@ def solve_chain(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
     if None in intents:
         return None
     chained = [intent for intent in intents if intent is not None]
+    if show_motion:
+        chained = [intent.model_copy(update={"shown": True}) for intent in chained]
     # One law may use some stated values and the next the rest; each must be used.
     if competing_given_of(chained, request.text) is not None:
         return None

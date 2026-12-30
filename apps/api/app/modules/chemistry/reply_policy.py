@@ -3,6 +3,10 @@ fenced."""
 
 CHEMISTRY_PRESENTATION_HINT = (
     "Keep species, amounts, and units easy to scan. "
+    "The app draws chemistry pictures separately. "
+    "Explain the science without claiming what the interface can display. "
+    "Never substitute browser instructions, HTML, code or text art for a requested visual. "
+    "An atom tally shows one balanced reaction, not amounts of leftover material. "
     "Write species with Unicode sub- and superscripts (H₂O, Fe³⁺, SO₄²⁻), reactions with → "
     "or ⇌, and never put a bare species or unit in LaTeX. "
     "When you calculate, follow the calculation layout: one reasoning state per row."

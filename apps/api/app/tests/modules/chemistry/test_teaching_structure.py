@@ -253,3 +253,33 @@ async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
     ):
         await figure.draw_structure("Compare ethanol and propanol.", [], _settings(), asked=True)
     assert cancelled.is_set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "view", "name"),
+    [
+        ("For 2H2 + O2 -> 2H2O I have 5 mol H2 and 2 mol O2. Animate it.", "balance", ""),
+        ("Draw the Lewis structure and shape of water.", "vsepr", "water"),
+    ],
+)
+async def test_requested_scene_is_built_from_the_current_question(
+    question: str, view: str, name: str, thread_sympy_executor: None
+) -> None:
+    import json
+
+    selected = figure.CompoundRead.model_validate({"scene": view, "name": name})
+    with patch.object(figure, "read_compound", AsyncMock(return_value=selected)):
+        fence = await ChemistryFigure().draw(question, [], _settings(), asked=True)
+        assert fence and fence.startswith("```chem_scene\n")
+        scene = json.loads(fence.splitlines()[1])
+        assert scene["kind"] == view
+        if view == "balance":
+            assert len(scene["transfers"]) == 6
+            assert {r["element"]: r["left"] for r in scene["rows"]} == {"H": 4, "O": 2}
+            assert all(r["left"] == r["right"] for r in scene["rows"])
+        else:
+            assert scene["geometry"] == "bent" and scene["lone_pairs"] == 2
+        assert (
+            await ChemistryFigure().draw("Draw NaCl", [question], _settings(), asked=True) is None
+        )

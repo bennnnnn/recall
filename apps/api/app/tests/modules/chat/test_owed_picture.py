@@ -380,3 +380,14 @@ async def test_a_reply_that_asks_for_the_numbers_owes_no_line(
 ) -> None:
     text = held_to_the_ask(reply, _ctx(line, _decision("maths", "graph")), "en")
     assert (not_drawn_line("graph", "en") in text) is says_so
+
+
+async def test_native_scene_keeps_the_lesson_without_a_browser_substitute() -> None:
+    scene = "```chem_scene\n{}\n```"
+    html = "```html\n<style>@keyframes transfer {}</style>\n```"
+    reply = f"I can't play an animation in chat, but the atoms are conserved.\n\n{html}\n\n{scene}"
+    decision = _decision("chemistry", "diagram")
+    ctx = _ctx("Animate the reaction", decision)
+    assert held_to_the_ask(reply, ctx, "en").strip() == f"The atoms are conserved.\n\n{scene}"
+    ctx = _ctx("Give me the code for this animation", decision)
+    assert html in held_to_the_ask(reply, ctx, "en")
