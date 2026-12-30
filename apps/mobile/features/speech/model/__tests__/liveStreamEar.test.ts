@@ -94,16 +94,51 @@ it("hands over to the recorded clip where the microphone cannot be streamed", as
   expect(heard.onError).not.toHaveBeenCalled();
 });
 
-it("says the microphone stopped, and hears nothing once stopped by the call", async () => {
+it("hears nothing once stopped by the call", async () => {
   const { ear: live, heard } = ear();
   await live.listen("listening");
   await live.stop();
   speak(1_000);
   quiet(1_000);
   expect(heard.onPause).not.toHaveBeenCalled();
+});
+
+const settled = () => new Promise<void>((resolve) => { setImmediate(() => resolve()); });
+
+it("listens again when a headset comes or goes, and says the microphone stopped the second time in a row", async () => {
+  const { ear: live, heard } = ear();
   await live.listen("listening");
   mic.onEnded(true);
+  await settled();
+  expect(heard.onNoSpeech).toHaveBeenCalledTimes(1);
+  expect(heard.onError).not.toHaveBeenCalled();
+  await live.listen("listening");
+  mic.onEnded(true);
+  await settled();
   expect(heard.onError).toHaveBeenCalledTimes(1);
+  expect(heard.onNoSpeech).toHaveBeenCalledTimes(1);
+});
+
+it("counts a stopped microphone afresh after a turn was heard", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  mic.onEnded(true);
+  await live.listen("listening");
+  speak(1_000);
+  quiet(1_000);
+  expect(heard.onUtterance).toHaveBeenCalledTimes(1);
+  await live.listen("listening");
+  mic.onEnded(true);
+  expect(heard.onError).not.toHaveBeenCalled();
+});
+
+it("does not listen again after a stopped microphone once the call has ended", async () => {
+  const { ear: live, heard } = ear();
+  await live.listen("listening");
+  mic.onEnded(true);
+  await live.stop();
+  await settled();
+  expect(heard.onNoSpeech).not.toHaveBeenCalled();
 });
 
 it("keeps the soft start of a sentence that grows louder", async () => {

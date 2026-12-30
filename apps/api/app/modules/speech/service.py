@@ -226,7 +226,7 @@ async def transcribe_audio(
             on_call()
         asked = True
         if on_spend is not None:
-            on_spend(clip_spend(route, len(audio_bytes)))
+            on_spend(clip_spend(route, compressed_size(audio_bytes)))
         budget = min(left, route.try_seconds) if route.try_seconds else left
         try:
             async with asyncio.timeout(budget):

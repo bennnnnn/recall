@@ -129,11 +129,30 @@ function* readings(samples: Int16Array, sampleRate: number, now: number): Genera
   }
 }
 
+/** What a microphone that stopped by itself means for the call; `sinceTurn` once a turn was heard. */
+function stoppedMic(handlers: StreamEarHandlers) {
+  let before = false;
+  return {
+    sinceTurn: () => { before = false; },
+    stopped: (heard: boolean, listenAgain: () => void) => {
+      const again = before;
+      before = heard;
+      // Not one sound: this way of listening is what failed, so the recorded clip takes over.
+      if (!heard) handlers.onFailed(new Error("microphone_stopped"));
+      // Twice in a row: the microphone is gone.
+      else if (again) handlers.onError(new Error("microphone_stopped"));
+      // A headset came or went: iOS stops the stream under it, and a new one hears.
+      else listenAgain();
+    },
+  };
+}
+
 export function createStreamEar(handlers: StreamEarHandlers, now: () => number = Date.now): LiveEar {
   let take: Take | null = null;
   let generation = 0;
   /** The last microphone letting go: the next one opens after it, never under it. */
   let closing: Promise<void> = Promise.resolve();
+  const micEnd = stoppedMic(handlers);
 
   const close = (current: Take): Promise<void> => {
     current.done = true;
@@ -147,6 +166,7 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
   const finish = (current: Take, outcome: VadOutcome) => {
     if (current.done || (outcome.type !== "no_speech" && outcome.type !== "turn_ended")) return;
     if (take === current) take = null;
+    micEnd.sinceTurn();
     if (outcome.type === "turn_ended") {
       if (current.softWords || current.sentVoiceAt !== current.vad.lastVoiceAt) sendUnsent(current);
       handlers.onUtterance({ early: current.id, leadMs: current.leadMs ?? 0 }, outcome.endedAt, outcome.speechMs);
@@ -204,11 +224,8 @@ export function createStreamEar(handlers: StreamEarHandlers, now: () => number =
           onEnded: (heard) => {
             if (take !== current || current.done) return;
             take = null;
-            void close(current);
-            // Not one sound: this way of listening is what failed, so the recorded clip takes over.
-            const error = new Error("microphone_stopped");
-            if (heard) handlers.onError(error);
-            else handlers.onFailed(error);
+            const closed = close(current);
+            micEnd.stopped(heard, () => void closed.then(() => mine === generation && handlers.onNoSpeech()));
           },
         });
         current.mic = mic;

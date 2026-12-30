@@ -543,6 +543,20 @@ def test_a_clips_spend_follows_its_size(size: int, share: float) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_raw_clip_counts_the_spend_of_its_length_not_its_weight() -> None:
+    """A WAV weighs about 2.7 times a recorded clip of the same words, and costs the same."""
+    seconds = 60
+    header = b"RIFF" + bytes(24) + (32_000).to_bytes(4, "little") + bytes(12)
+    raw = header + bytes(32_000 * seconds)
+    spent: list[float] = []
+    with patch(_WHISPER_CLIENT, return_value=_client(_response(200, {"text": "hello there"}))):
+        await transcribe_audio(_settings(), raw, language="en", on_spend=spent.append)
+    route = stt_routes_for("en")[0]
+    recorded = speech_service.clip_spend(route, 12_000 * seconds)
+    assert spent == [pytest.approx(recorded, rel=0.01)]
+
+
+@pytest.mark.asyncio
 async def test_a_live_talk_clip_whisper_hears_in_a_language_it_misreads_goes_on_to_gemini():
     """Amharic said with the app in English: Whisper wrote it in Latin letters and called it
     Swahili (S23, 2026-12-18). Its text is dropped and Gemini reads the clip."""
