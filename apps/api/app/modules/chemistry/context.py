@@ -310,7 +310,11 @@ def _read_locally(content: str) -> _LocalReading:
     is a pure reading of the text and is read here, in the pool, never on the event loop."""
     reading = _solve_locally(content)
     if reading.intent is None and reading.solved is None and reading.context is None:
-        lookup = extract_compound_name(content) if is_chemistry_question(content) else None
+        lookup = (
+            extract_compound_name(content, whole_target=bool(_SEE_STRUCTURE.search(content)))
+            if is_chemistry_question(content)
+            else None
+        )
         return replace(reading, lookup=lookup)
     return reading
 

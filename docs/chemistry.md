@@ -416,6 +416,8 @@ mechanism or the path of any particular atom. Larger equations, ions, old replie
 and invalid transfers keep the table alone. Neutralization from concentrations
 and volumes shows the givens and equivalence result without inferring a pH curve.
 
+The single-structure shortcut requires a complete target. When the name
+reader stops partway through a request, the figure reader gets the whole question.
 For a requested comparison, the compound reader may select two names in the current
 question. Both must resolve and pass the existing structure checks before either
 drawing is attached. A process replay uses the selected user problem and the

@@ -910,8 +910,9 @@ nothing rather than a picture of another setting (review of #2782). An illustrat
 typical values is drawn only when the whole problem states no value, so a bare "draw it" never
 gets one over a problem that states its values.
 
-A request just to replay the same motion carries a structured flag from the
-referent read to the solve. It participates in the solve cache key, so an earlier
+The referent read distinguishes requested motion from a replay with no other work.
+When the student also asks for an explanation, the model narrates the checked
+motion. The motion flag participates in the solve cache key, so an earlier
 calculation without playback cannot suppress the requested trajectory. A follow-up
 that changes a given can refer through a picture-only turn when the picture exactly
 matches a closed fence from the preceding answer. The new solve uses the changed

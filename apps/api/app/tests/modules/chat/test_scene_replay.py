@@ -263,3 +263,49 @@ async def test_changed_value_alongside_quoted_and_unchanged_givens() -> None:
         assert not resolve_posed_followup(
             line + " Also " + extra, problem, posed.reply, posed.changes
         ).found
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("motion", [True, False])
+async def test_narrated_motion_reaches_the_solver_without_suppressing_the_explanation(
+    motion: bool,
+) -> None:
+    from app.modules.chat.decision import referent_read
+    from app.modules.chat.turn_prep import augment
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.modules.turn_reading.plan import single_plan
+
+    line = "Can you animate that motion and explain the braking?"
+    settings = Settings()
+    rows = [
+        SimpleNamespace(role="user", content=_CAR),
+        SimpleNamespace(role="assistant", content="40 m"),
+    ]
+    request = TurnRequest(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        content=line,
+        model="auto",
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=rows,
+    )
+    pick = referent_read.ReferentPick.model_validate(dict(message=1, motion=motion, replay=False))
+    with patch.object(referent_read, "pick_referent", AsyncMock(return_value=pick)):
+        ref = await referent_read.read_referent(settings, line, rows, asked=True)
+    assert ref and not ref.replay
+    follow = resolve_subject_followup(line, [], ref.problem, asked=True)
+    assert follow.physics == _CAR
+    fetched = await augment._fetch_subject_with_priors(
+        request, MagicMock(), settings, MagicMock(), [], follow, single_plan(line), ref
+    )
+    assert fetched.verified
+    scene = replay_scene(fetched.verified)
+    assert bool(scene) == motion
+    if motion:
+        path = _path(fetched.verified)
+        assert [path[i][0] for i in (0, len(path) // 2, -1)] == [0, 30, 40]
+        augmented = augment.Augmentation([], verified_subject=fetched.verified)
+        assert await augment._reply_for_followup(request, settings, follow, ref, augmented) is None

@@ -318,7 +318,7 @@ async def _fetch_subject_with_priors(
         math_followup_problem=followup.math,
         chemistry_followup_problem=followup.chemistry,
         physics_followup_problem=followup.physics,
-        show_motion=bool(followup.physics and referent and referent.replay),
+        show_motion=bool(followup.physics and referent and (referent.motion or referent.replay)),
         on_status=request.on_status,
         redis=redis,
         subject_text=_mixed_solve(plan),
@@ -369,7 +369,11 @@ async def _reply_for_followup(
             return scene
     # A general request to see the problem, recognized only by the read, gets a
     # picture with the model's explanation instead of the solver's working again.
-    if referent is not None and followup.found and not asks_for_a_referent(request.content):
+    if (
+        referent is not None
+        and followup.found
+        and (referent.motion or not asks_for_a_referent(request.content))
+    ):
         return None
     return await augmented.direct_reply(request, followup, settings)
 
@@ -512,6 +516,7 @@ async def _turn_followup(
     # A shape the line asks to see is the figure's only when the figure will be drawn.
     figures = referent is not None and await will_draw(settings)
     history = role_content_dicts(prompt_messages)
+    asked = asked or bool(referent and referent.motion)
     if referent and (asked or referent.replay):
         # The prompt flattens answer cards to text. Check the stored cards used by
         # the referent read before treating a replay as its original exchange.

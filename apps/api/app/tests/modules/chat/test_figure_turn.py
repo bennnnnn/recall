@@ -1160,3 +1160,40 @@ def test_a_follow_up_said_again_after_a_new_problem_ends_the_first_problem() -> 
     ball = "a ball is thrown up at 20 m/s"
     users = [decay, ask, ball, ask]
     assert figure_turn.topic_lines(users, decay, last=ask) == [decay, ask]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Show me the structure of ethanol and propanol for comparison.",
+        "Draw ethanol, propanol.",
+    ],
+)
+async def test_a_partial_name_lookup_cannot_suppress_a_pair_of_structures(line: str) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from app.modules.chemistry import context, figure
+
+    settings = _settings()
+    lookup = AsyncMock(side_effect=["CCO", "CCCO"])
+    single = AsyncMock(return_value=None)
+    with (
+        patch.object(context, "compound_by_name", single),
+        patch.object(figure, "read_compound", AsyncMock(return_value=("ethanol", "propanol"))),
+        patch.object(figure, "pubchem_structure", lookup),
+    ):
+        _, verified, declined, _ = await context.build_chemistry_augmentation(line, settings)
+        single.assert_not_awaited()
+        assert not declined and verified is None
+        ctx = _ctx(
+            line,
+            live_read=_read(subject="chemistry", picture="molecule"),
+            verified_subject=verified,
+        )
+        task = figure_turn.start_figure(settings, ctx)
+        assert task
+        fences = await task
+        assert fences and fences.count("```smiles") == 2
+        assert "ethanol\nCCO" in fences and "propanol\nCCCO" in fences
