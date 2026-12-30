@@ -48,6 +48,8 @@ def _ctx(
         "figure": None,
         "chart": None,
         "formal": None,
+        "money": None,
+        "server_worked": verified is not None,
         **fields,
     }
     return SimpleNamespace(instant_reply=reply, live_read=read, verified_subject=verified, **turn)

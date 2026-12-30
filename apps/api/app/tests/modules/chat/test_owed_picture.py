@@ -380,3 +380,12 @@ async def test_a_reply_that_asks_for_the_numbers_owes_no_line(
 ) -> None:
     text = held_to_the_ask(reply, _ctx(line, _decision("maths", "graph")), "en")
     assert (not_drawn_line("graph", "en") in text) is says_so
+
+
+@pytest.mark.asyncio
+async def test_guided_graph_turn_has_no_missing_picture_notice() -> None:
+    ctx = _ctx("Help me graph y=2x+5", _decision("maths", "graph"))
+    clue = "Where does the line cross the vertical axis?"
+    assert held_to_the_ask(clue, ctx, "en") != clue
+    ctx.guided_hint = True
+    assert held_to_the_ask(clue, ctx, "en") == clue

@@ -135,6 +135,8 @@ def owed_kind(
     message asks to see; or, with no read in, a picture the reply was asked to describe on
     the message's words (``drawing_turn``). ``sure``: only a read sure a picture was asked
     owes the line that none was drawn; a drawn one is owed whatever the odds."""
+    if ctx.guided_hint:
+        return None
     if decision is None:
         return "diagram" if ctx.drawing is not None and ctx.drawing.asked == "words" else None
     if shows_it(decision) and decision.picture not in DRAWN_PICTURES:

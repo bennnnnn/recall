@@ -45,6 +45,7 @@ import re
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
+from app.modules.chat.lesson.lesson_layout import without_lesson
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_shown import shows_the_practice
@@ -135,6 +136,20 @@ def set_aside_solve(ctx: StreamContext, rule: str) -> None:
 def withhold_hint_results(ctx: StreamContext) -> None:
     """A hint ends before any parallel answer, whether ready or still being computed."""
     ctx.guided_hint = True
+    ctx.solve_set_aside = True
+    # A calculation can already be in the prompt when the decision arrives.
+    # Remove the same server block inserted by with_money_block, never user text.
+    if ctx.money is not None:
+        block = ctx.money.block
+        ctx.prompt_messages = [
+            m
+            for m in ctx.prompt_messages
+            if not (m.get("role") == "system" and m.get("content") == block)
+        ]
+        ctx.money = None
+    if ctx.verified_subject is not None:
+        set_aside_solve(ctx, "read.hint_only")
+    ctx.prompt_messages = without_lesson(ctx.prompt_messages, ctx.user_message_content or "")
     for task in (ctx.figure, ctx.chart, ctx.formal):
         if task is not None and not task.done():
             task.cancel()
@@ -162,7 +177,7 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     # A hint request without a result yet can still get one from the tool
     # loop. Use a settled read here. A late read guards the tool result in
     # decided_turn, without adding a wait to ordinary chat.
-    if not location_ask and ctx.verified_subject is None:
+    if not location_ask and not ctx.server_worked:
         if reply or not task.done():
             return
         read = settled_result(task)
@@ -183,7 +198,6 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             note_prompt_rule("read.place_named")
         return
     if read.hint_only:
-        withhold_hint_results(ctx)
         # The work checker can already return a verified hint with no result.
         block = ctx.verified_subject
         if (
@@ -194,7 +208,7 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         ):
             return
         ctx.instant_reply = None
-        set_aside_solve(ctx, "read.hint_only")
+        withhold_hint_results(ctx)
         return
     if not answered and not reply:
         return

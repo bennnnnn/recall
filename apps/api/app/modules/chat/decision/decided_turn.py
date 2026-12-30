@@ -54,7 +54,7 @@ from app.modules.chat.decision.decider_read import (
     READ_SUBJECTS,
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
-from app.modules.chat.decision.instant_by_read import set_aside_solve, withhold_hint_results
+from app.modules.chat.decision.instant_by_read import withhold_hint_results
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.self_answer import answer_a_self_question
@@ -68,7 +68,7 @@ from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
-from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture, without_lesson
+from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_level,
@@ -169,12 +169,8 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
     if read is not None and read.hint_only:
-        # The decision can arrive after a tool has supplied a verified answer.
-        if ctx.verified_subject is not None:
-            set_aside_solve(ctx, "read.hint_only")
         _without_worked_layout(ctx)
         withhold_hint_results(ctx)
-        ctx.prompt_messages = without_lesson(ctx.prompt_messages, ctx.user_message_content or "")
         note_prompt_rule("read.guided_hint")
         return
     note_their_answer(ctx, read)  # the student's own answer beside a calculation laid out

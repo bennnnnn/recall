@@ -95,3 +95,17 @@ async def test_a_regenerate_says_the_note_the_reply_it_replaces_said() -> None:
     state.ctx.recent_messages = [MagicMock(role="assistant", content=first, id=redone)]
     state.ctx.regenerate_backup = MagicMock(message_id=redone)
     assert "**Note:** for reference" in await attach_money_card(state)
+
+
+async def test_guided_turn_removes_the_calculation_before_prompt_and_finalization() -> None:
+    from app.modules.chat.decision.instant_by_read import withhold_hint_results
+    from app.modules.chat.turn_prep.money import with_money_block
+
+    turn = _turn()
+    state = _state("Which rate would you use?", turn)
+    messages = [dict(role="system", content="policy"), dict(role="user", content=turn.block)]
+    state.ctx.prompt_messages = with_money_block(messages, turn)
+    withhold_hint_results(state.ctx)
+    assert state.ctx.prompt_messages == messages
+    assert await attach_money_card(state) == state.text
+    assert state.ctx.money is None
