@@ -1,5 +1,7 @@
 """Conversions bind the substance and the quantities independently of clause order."""
 
+from itertools import permutations
+
 import pytest
 
 from app.modules.chemistry.binding import bind_chemistry_intent
@@ -484,3 +486,60 @@ async def test_conjoined_rate_reaches_the_checked_reply(
 )
 def test_rate_conjunction_cannot_drop_another_condition(clause: str) -> None:
     assert extract_chemistry_intent(f"Find the mass of 2 mol of H2O and {clause}.") is None
+
+
+@pytest.mark.parametrize(
+    ("sample", "ask", "answer"),
+    [
+        ("the mass of water is 40.0 g", "find the number of moles", "2.00 mol"),
+        ("m = 0.0400 kg of H2O", "find the amount in mol", "2.00 mol"),
+        ("I have 40000 mg of pure water", "find the amount of substance", "2.00 mol"),
+        ("the amount of water is 2.00 mol", "find the mass", "40.0 g"),
+        ("n = 2.00 mol of H2O", "find the mass in grams", "40.0 g"),
+        ("I have 2000 mmol of pure water", "find the mass", "40.0 g"),
+    ],
+)
+@pytest.mark.parametrize(
+    "rate",
+    [
+        "M = 20.0 g/mol",
+        "use a molar mass of 20.0 g/mol",
+        "water has a molecular weight of 0.0200 kg/mol",
+        "M(H2O) = 2.00e4 mg/mol",
+    ],
+)
+@pytest.mark.parametrize("order", list(permutations(range(3))))
+def test_assignment_order_does_not_change_the_conversion(
+    sample: str, ask: str, answer: str, rate: str, order: tuple[int, ...]
+) -> None:
+    clauses = (sample, rate, ask)
+    for separator in (" and ", ". ", "; ", ", "):
+        prompt = separator.join(clauses[i] for i in order) + "."
+        intent = extract_chemistry_intent(prompt)
+        assert intent is not None, prompt
+        assert intent.formula == "H2O" and intent.params["molar_mass"] == 20
+        assert solve_chemistry(intent).answer_value == answer, prompt
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "ethanol",
+        "the sample is wet",
+        "find the pH",
+        "find the molar mass",
+        "the mass is 40 g",
+        "M = 21 g/mol",
+        "use 20 g/L",
+        "find the mass",
+        "",
+    ],
+)
+def test_every_joined_clause_must_have_a_unique_role(extra: str) -> None:
+    for clauses in (
+        ["find the moles in 40 g of water", "M = 20 g/mol"],
+        ["the mass of water is 40 g", "M = 20 g/mol", "find the moles"],
+    ):
+        for index in range(len(clauses) + 1):
+            prompt = " and ".join([*clauses[:index], extra, *clauses[index:]]) + "."
+            assert extract_chemistry_intent(prompt) is None, prompt

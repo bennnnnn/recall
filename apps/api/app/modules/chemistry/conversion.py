@@ -69,11 +69,9 @@ _FORMAT_LEAD = re.compile(
 )
 _LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
-# Only the conjunction between two measurements is punctuation. Keep the
-# entire rate clause for the ordinary substance, target and label checks.
-_RATE_JOIN = re.compile(
-    rf"(?i:\band\b)(?= (?:(?i:use|using|given|with)\b|(?:(?i:a|the|its) )?{_LABEL.pattern}))"
-)
+# Coordinated clauses and independent statements assign the same roles.
+# A point inside a decimal or a formula does not end a statement.
+_CLAUSE_BREAK = re.compile(r"\band\b|[;.!?](?=\s+\S)", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
 _QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
@@ -167,26 +165,44 @@ def _phrases(rest: str) -> Iterator[str]:
     yield rest[start:].strip()
 
 
-def _slots(rest: str) -> tuple[str, str, str | None] | None:
-    """Every substance reference must agree, as must the target and its unit."""
+@dataclass(frozen=True)
+class _Clause:
+    outside: str
+    givens: tuple[Given, ...]
+
+
+def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
+    """Every clause contributes a measurement or the one requested result.
+
+    All references to a substance must agree, including those inside labels.
+    A substance or condition alone cannot be discarded as another given.
+    """
     substances: set[str] = set()
-    targets: set[str] = set()
+    target = None
     units: set[str] = set()
-    for word in _phrases(rest):
-        if not word:
-            continue
-        if unit := _UNITS.get(CHEMISTRY_UNITS.expression(word) or ""):
-            units.add(unit)
-            targets.add("mole" if unit.endswith("mol") else "gram")
-        elif target := _TARGETS.get(word.lower()):
-            targets.add(target)
-        elif formula := _substance(word):
-            substances.add(formula)
-        else:
+    for clause in clauses:
+        targets: set[str] = set()
+        for word in _phrases(clause.outside):
+            if not word:
+                continue
+            if unit := _UNITS.get(CHEMISTRY_UNITS.expression(word) or ""):
+                units.add(unit)
+                targets.add("mole" if unit.endswith("mol") else "gram")
+            elif quantity := _TARGETS.get(word.lower()):
+                targets.add(quantity)
+            elif formula := _substance(word):
+                substances.add(formula)
+            else:
+                return None
+        if targets:
+            if target is not None or len(targets) != 1:
+                return None
+            target = targets.pop()
+        elif not clause.givens:
             return None
-    if len(substances) != 1 or len(targets) != 1 or len(units) > 1:
+    if len(substances) != 1 or target is None or len(units) > 1:
         return None
-    return substances.pop(), targets.pop(), next(iter(units), None)
+    return substances.pop(), target, next(iter(units), None)
 
 
 def _rate_label(text: str, has_rate: bool) -> str | None:
@@ -214,54 +230,73 @@ def _rate_label(text: str, has_rate: bool) -> str | None:
     return None
 
 
-def _separate(text: str) -> tuple[str, str, list[Given]] | None:
-    """Partition the question into its measured quantities and the remaining phrases."""
+def _before_given(before: str, given: Given) -> str | None:
+    """Consume a matching input label only within its measurement's clause."""
+    label = _GIVEN_LABEL.search(before)
+    if not label:
+        return before
+    symbol = label["symbol"]
+    unit = _SYMBOLS[symbol] if symbol else _TARGETS[label["name"].lower()]
+    if dimension_of(unit) != given.dimension:
+        # "mass of 2 mol" asks for mass, but an assigned symbol must agree.
+        return None if symbol else before
+    prefix = before[: label.start()]
+    if not label["sample"]:
+        return prefix
+    sample = label["sample"].strip()
+    return f"{prefix},{sample}" if _substance(sample) else None
+
+
+def _clause(
+    text: str, start: int, end: int, givens: tuple[Given, ...], measured: list[str]
+) -> _Clause | None:
+    """Separate the givens from the words around them without moving their offsets."""
+    rest = []
+    for given in givens:
+        before = _before_given(text[start : given.start], given)
+        stop = value_end(text.lower(), given)
+        if before is None or stop == given.end or stop > end:
+            return None
+        rest.append(before)
+        measured[given.start : stop] = text[given.start : stop]
+        start = stop
+    rest.append(text[start:end])
+    has_rate = any(g.dimension == dimension_of(_RATE) for g in givens)
+    outside = _rate_label(",".join(rest), has_rate)
+    if outside is None:
+        return None
+    # Parentheses on a given or its label are punctuation. Preserve groups in a formula.
+    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", outside)
+    return _Clause(outside, givens)
+
+
+def _separate(text: str) -> tuple[list[_Clause], str, list[Given]] | None:
+    """Partition by clause first. The sample, optional rate and target can occur in any order."""
     quantities = _measurements(text)
     if not 1 <= len(quantities) <= 2:
         return None
-    rest = []
-    measured: list[str] = []
-    end = 0
+    if len({g.dimension for g in quantities}) != len(quantities):
+        return None
     for given in quantities:
         if not _NUMBER.fullmatch(text[given.start : given.end]) or given.value < 0:
             return None
-        stop = value_end(text.lower(), given)
-        if stop == given.end:
+        if given.dimension == dimension_of(_RATE) and given.value == 0:
             return None
-        before = text[end : given.start]
-        label = _GIVEN_LABEL.search(before)
-        if label:
-            symbol = label["symbol"]
-            unit = _SYMBOLS[symbol] if symbol else _TARGETS[label["name"].lower()]
-            if dimension_of(unit) == given.dimension:
-                before = before[: label.start()]
-                if label["sample"]:
-                    # A setup can put its substance between the quantity and the
-                    # assignment. Keep it subject to the same agreement check.
-                    sample = label["sample"].strip()
-                    if not _substance(sample):
-                        return None
-                    before += f",{sample}"
-            elif symbol:
-                return None
-        if end:
-            before = _JOIN.sub("", before)
-            if given.dimension == dimension_of(_RATE):
-                before = _RATE_JOIN.sub(",", before, count=1)
-        rest.append(before)
-        measured.extend((" " * (given.start - end), text[given.start : stop]))
-        end = stop
-    rest.append(text[end:])
-    outside = ",".join(rest)
-    rate = [g for g in quantities if g.dimension == dimension_of(_RATE)]
-    if rate and (len(rate) != 1 or rate[0].value <= 0):
+    boundaries = [match.span() for match in _CLAUSE_BREAK.finditer(text)]
+    # Each clause must own a different input or the one target.
+    if len(boundaries) > len(quantities):
         return None
-    labeled = _rate_label(outside, bool(rate))
-    if labeled is None:
-        return None
-    # Parentheses on a given or its label are punctuation. Preserve groups in a formula.
-    outside = re.sub(r"(?<!\w)\((?![IVX]+\))([^()]*)\)(?!\w)", r",\1,", labeled)
-    return outside, "".join(measured), quantities
+    measured = [" "] * len(text)
+    clauses = []
+    start = 0
+    for end, following in [*boundaries, (len(text), len(text))]:
+        givens = tuple(g for g in quantities if start <= g.start < end)
+        clause = _clause(text, start, end, givens, measured)
+        if clause is None:
+            return None
+        clauses.append(clause)
+        start = following
+    return clauses, "".join(measured).rstrip(), quantities
 
 
 def _confirmed_fact(fact: re.Match[str], formula: str) -> bool:
@@ -342,8 +377,8 @@ def read_conversion(text: str) -> Conversion | None:
     parts = _separate(text)
     if not parts:
         return None
-    outside, measured, quantities = parts
-    slots = _slots(outside)
+    clauses, measured, quantities = parts
+    slots = _slots(clauses)
     if not slots:
         return None
     formula, target, unit = slots

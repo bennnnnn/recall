@@ -71,7 +71,9 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    - mass and amount conversions share one reading in `conversion.py`. It separates
      measured quantities from the requested unit and resolves each name or formula to
      one substance. Both directions accept one optional molar mass by dimension, in
-     any position. With `48.0 g of Mg` the table gives `1.97 mol`. With a stated
+     any position. Each joined clause must supply a measurement or the single
+     requested result. Labels attach within their own clause, and substance names
+     must agree across the whole question. With `48.0 g of Mg` the table gives `1.97 mol`. With a stated
      `24 g/mol` the calculation and working use that value and give `2.0 mol`.
      Conflicting substances, extra measurements or an incomplete molar mass leave
      the conversion unverified.
