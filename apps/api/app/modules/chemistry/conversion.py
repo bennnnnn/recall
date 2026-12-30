@@ -41,12 +41,26 @@ _TARGETS = {
     for phrase in law.spec.binding.asks
 }
 _QUANTITY = longest_first(_TARGETS)
-_GIVEN_LABEL = re.compile(rf"\b({_QUANTITY})\b\s*(?:of|{LABEL_LINK})\s*$", re.I)
+# The laws own the symbols as well. Case distinguishes mass m from molar mass M.
+_SYMBOLS = {
+    variable.symbol: variable.dimension
+    for law in MASS_CONVERSIONS
+    for variable in law.spec.variables
+    if variable.dimension
+}
+_GIVEN_LABEL = re.compile(
+    rf"\b(?:(?P<symbol>{longest_first(_SYMBOLS)})|(?P<name>(?i:{_QUANTITY})))\b"
+    rf"\s*(?i:of|{LABEL_LINK})\s*$"
+)
+_JOIN = re.compile(r"\band\s*$", re.I)
+# Qualifiers belong to the species span. A concentration, mixture or percentage
+# still leaves text the reader must account for.
+_QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
 _ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:'s)?|convert|"
-    r"please|the|an?|are|is|there|present|does|do|that|i have|we have|"
-    r"contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
+    r"please|the|an?|are|is|there|present|does|do|that|(?:i|we|you) have|"
+    r"found in|equivalent to|contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
     re.IGNORECASE,
 )
@@ -86,6 +100,7 @@ def molar_mass_is_given(text: str, formula_end: int) -> bool:
 def _substance(name: str) -> str | None:
     if len(name) > 100:
         return None
+    name = _QUALIFIER.sub("", name)
     if name in BY_SYMBOL or is_formula(name):
         return name
     if known := NAMED_COMPOUNDS.get(name.lower()):
@@ -111,7 +126,11 @@ def _phrases(rest: str) -> Iterator[str]:
     previous = ""
     for match in _LINK.finditer(rest):
         phrase = rest[start : match.start()].strip()
-        if not phrase and previous in {",", "of"} and match[0] in BY_SYMBOL:
+        if (
+            previous in {",", "of"}
+            and match[0] in BY_SYMBOL
+            and (not phrase or _QUALIFIER.fullmatch(phrase + " "))
+        ):
             continue
         yield phrase
         if match["quantity"]:
@@ -159,8 +178,15 @@ def _separate(text: str) -> tuple[str, str, list[Given]] | None:
             return None
         before = text[end : given.start]
         label = _GIVEN_LABEL.search(before)
-        if label and dimension_of(_TARGETS[label[1].lower()]) == given.dimension:
-            before = before[: label.start()]
+        if label:
+            symbol = label["symbol"]
+            unit = _SYMBOLS[symbol] if symbol else _TARGETS[label["name"].lower()]
+            if dimension_of(unit) == given.dimension:
+                before = before[: label.start()]
+            elif symbol:
+                return None
+        if end:
+            before = _JOIN.sub("", before)
         rest.append(before)
         measured.extend((" " * (given.start - end), text[given.start : stop]))
         end = stop

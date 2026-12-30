@@ -14,6 +14,8 @@ def test_element_symbol_in_both_directions(symbol: str) -> None:
     for prompt, op in (
         (f"How many moles are in 48.0 g of {symbol}?", "mass_to_moles"),
         (f"Convert 0.50 mol of {symbol} to grams.", "moles_to_mass"),
+        (f"Given m = 36 g of pure {symbol}, calculate the moles.", "mass_to_moles"),
+        (f"Given n = 2 mol of pure {symbol}, calculate the mass.", "moles_to_mass"),
     ):
         assert detect_subject(prompt) == "chemistry"
         intent = extract_chemistry_intent(prompt)
@@ -211,4 +213,54 @@ def test_sample_does_not_supply_a_molar_mass(sample: str, quantity: str) -> None
     ],
 )
 def test_malformed_input_is_not_a_question_about_the_label(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize("link", ["=", ": ", " is ", " ≈ "])
+@pytest.mark.parametrize(
+    ("symbol", "given", "target", "expected"),
+    [("m", "36 g", "moles", "2.0 mol"), ("n", "2 mol", "mass", "36 g")],
+)
+def test_conversion_input_symbols(
+    symbol: str, given: str, link: str, target: str, expected: str
+) -> None:
+    prompt = f"Given {symbol}{link}{given} of water, calculate the {target}."
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == expected
+
+
+@pytest.mark.parametrize(
+    ("prompt", "formula", "answer"),
+    [
+        ("How many moles are in 36 g of pure water?", "H2O", "2.0 mol"),
+        ("What is the mass in grams of 2 moles of solid NaCl?", "NaCl", "1.2 × 10^2 g"),
+        ("Find the mass of 2 mol of pure NaCl.", "NaCl", "1.2 × 10^2 g"),
+        ("Calculate the number of moles found in a 36 g sample of pure water.", "H2O", "2.0 mol"),
+        ("What mass of pure sodium chloride is equivalent to 2 mol?", "NaCl", "1.2 × 10^2 g"),
+        ("If you have 36 g of H2O, how many moles do you have?", "H2O", "2.0 mol"),
+        ("Given m = 48.0 g of pure Mg and M = 24.0 g/mol, find the moles.", "Mg", "2.00 mol"),
+    ],
+)
+def test_single_substance_sample(prompt: str, formula: str, answer: str) -> None:
+    assert detect_subject(prompt) == "chemistry"
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None and intent.formula == formula
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Given n = 36 g of water, calculate the moles.",
+        "Given m = 2 mol of water, calculate the mass.",
+        "Given M = 36 g of water, calculate the moles.",
+        "Given m = 36 g of impure water, calculate the moles.",
+        "How many moles are in 36 g of 80% pure water?",
+        "How many moles are in 36 g of pure water and alcohol?",
+        "Find the mass of 2 mol of pure NaCl and calculate the pH.",
+    ],
+)
+def test_mismatched_labels_and_mixtures_decline(prompt: str) -> None:
     assert extract_chemistry_intent(prompt) is None
