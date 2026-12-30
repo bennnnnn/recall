@@ -34,6 +34,7 @@ from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_
 from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
 from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
+from app.modules.chat.prompt_constants.teaching import GUIDED_HINT
 from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.tool_loop import live_denial, reply_calls
@@ -606,6 +607,8 @@ async def _stream_round(
     """One model call's tokens, added to the reply; its tool calls land on the round."""
     # A spoken turn's voice note rides in the user's line of each call (``VOICE_TURN_NOTE``).
     messages = ctx.prompt_messages
+    if ctx.guided_hint:
+        messages = with_note_in_user_line(messages, GUIDED_HINT)
     if settings.spoken_turn:
         messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
     llm_stream = deps.llm.stream_chat_completion(

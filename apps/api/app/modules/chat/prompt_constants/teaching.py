@@ -226,3 +226,12 @@ STANDING_PREFERENCE_HINT = (
     "than teaching (shorter replies, no emoji), one sentence is enough. Keep to it in later "
     "replies."
 )
+
+
+GUIDED_HINT = (
+    "For this whole turn give just one small hint, even if the problem has several parts. "
+    "Use at most two short sentences, ending with one question, then wait. "
+    "Respond to the student's actual working. If they gave only a guess, ask how they "
+    "got it or suggest one check. Never assume which steps they took. Leave the next "
+    "calculation to them. No result, headings, lists, cards, solutions or lesson outline."
+)

@@ -214,6 +214,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   server checks the card before it is saved (`chat/clarify_card.py`,
   `finalize_text.settle_clarify`), shows it to the model in history as one "Asked:" line, and
   gives the next message what to answer (`chat/clarify_turn.py`).
+- ✅ **Guided attempts** — When the turn reader recognizes a request for a hint,
+  the learner gets a nudge and a question. Raylem withholds the solved answer,
+  working and result pictures for that reply. A later request for a full
+  solution uses the usual answer flow.
 - ✅ **Teach-me lessons (ChatGPT's lesson shape)** — “teach me X”, “help me learn X”,
   “I want to learn X” (and the teach verbs in the other app languages) and “help me
   understand two sum” / “walk me through quicksort”. A teach verb that also means

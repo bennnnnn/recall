@@ -53,6 +53,7 @@ from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
+from app.services.solving import VerifiedMathBlock
 
 
 def _solved_its_own_words(ctx: StreamContext) -> bool:
@@ -147,7 +148,9 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     # solve, its numbers the reply's (review of #2896).
     carded = bool(practice_cards(last))
     answered = own and (said_back or carded or poses_a_question(last))
-    if not location_ask and not answered and not (reply and ctx.verified_subject is not None):
+    # A hint request can have a checked result even without an instant reply.
+    # The finalizer would append the answer and its pictures after the hint.
+    if not location_ask and ctx.verified_subject is None:
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
@@ -161,6 +164,21 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         elif read.place:
             ctx.instant_reply = None
             note_prompt_rule("read.place_named")
+        return
+    if read.hint_only:
+        # The work checker can already return a verified hint with no result.
+        block = ctx.verified_subject
+        if (
+            isinstance(block, VerifiedMathBlock)
+            and block.grades_work
+            and not block.canonical_answer
+            and reply
+        ):
+            return
+        ctx.instant_reply = None
+        _without_the_solve(ctx, "read.hint_only")
+        return
+    if not answered and not reply:
         return
     if read.follow in ANSWERS_IT and (carded if read.follow == "pick" else answered):
         # The student's answer to the reply's card or question: graded, never solved.
