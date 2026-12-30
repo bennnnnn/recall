@@ -54,7 +54,7 @@ from app.modules.chat.decision.decider_read import (
     READ_SUBJECTS,
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
-from app.modules.chat.decision.instant_by_read import set_aside_solve
+from app.modules.chat.decision.instant_by_read import set_aside_solve, withhold_hint_results
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.self_answer import answer_a_self_question
@@ -173,7 +173,7 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
         if ctx.verified_subject is not None:
             set_aside_solve(ctx, "read.hint_only")
         _without_worked_layout(ctx)
-        ctx.guided_hint = True
+        withhold_hint_results(ctx)
         ctx.prompt_messages = without_lesson(ctx.prompt_messages, ctx.user_message_content or "")
         note_prompt_rule("read.guided_hint")
         return
@@ -337,6 +337,7 @@ async def _the_read(ctx: StreamContext, settings: Settings) -> TurnDecision | No
         or _steps_at_stake(ctx)
         or _writing_at_stake(ctx, settings)
         or _reads_the_cards(ctx)
+        or ctx.chart is not None
         or _picture_at_stake(ctx, settings)
         or _photo_at_stake(ctx)
     ):

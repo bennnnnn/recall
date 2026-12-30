@@ -1022,3 +1022,34 @@ async def test_a_missing_symbol_is_said_as_maths(monkeypatch: pytest.MonkeyPatch
     line = "A box slides down a rough incline. What is its acceleration?"
     text = await _finalized(_ctx(line, live_read=_read()), _card("2.37\\,\\mathrm{m/s^2}"))
     assert text.startswith("The question doesn't state $\\mu_k$ or the angle $\\theta$,")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("guide", [True, False])
+@pytest.mark.parametrize("late", [True, False])
+async def test_only_a_full_solution_can_rebuild_a_completed_word_problem(
+    guide: bool, late: bool
+) -> None:
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    line = DISCOUNT_QUESTION + " Let me try the calculations myself."
+    answer = answer_of(json.loads(solve_formal(discount_problem().model_dump_json(), line)))
+    assert answer and answer.from_relations and answer.working
+    read = TurnDecision(live=False, think=False, subject="maths", hint_only=guide)
+    task = asyncio.create_task(asyncio.sleep(0, result=answer))
+    await task
+    ctx = _ctx(line, live_read=asyncio.create_task(asyncio.sleep(0, result=read)), formal=task)
+    settings = _settings()
+    if not late:
+        assert ctx.live_read
+        await ctx.live_read
+    await decide_from_the_read(ctx, settings)
+    assert ctx.live_read
+    await ctx.live_read
+    hint = "What fraction of the original price did you pay?"
+    final = await formal_turn.attach_formal(_state(ctx, hint, settings))
+    if guide:
+        assert final == hint
+    else:
+        assert "100.00" in final

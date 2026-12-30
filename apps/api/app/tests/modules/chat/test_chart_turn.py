@@ -393,7 +393,7 @@ def _read_says(picture: str) -> asyncio.Future[Any]:
     from types import SimpleNamespace
 
     read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
-    read.set_result(SimpleNamespace(picture=picture))
+    read.set_result(SimpleNamespace(picture=picture, hint_only=False))
     return read
 
 
@@ -519,3 +519,20 @@ def test_a_chart_asked_in_so_many_words_keeps_its_pairs() -> None:
 
     assert is_chart_question("Make a chart of my weight by week: (1, 70), (2, 69), (3, 68)")
     assert not is_chart_question("Plot the points (1, 2), (3, 5) and (4, 7)")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ready", [False, True])
+async def test_guided_turn_discards_a_chart_even_if_already_drawn(ready: bool) -> None:
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.modules.chat.decision.turn_decision import TurnDecision
+
+    read = TurnDecision(live=False, think=False, subject="maths", hint_only=True)
+    chart = asyncio.create_task(_done(_drawn()))
+    if ready:
+        await chart
+    ctx = _ctx(chart=chart, live_read=asyncio.create_task(asyncio.sleep(0, result=read)))
+    await decide_from_the_read(ctx, _settings())
+    hint = "What labels would you put on the horizontal axis?"
+    assert await attach_chart(_state(ctx, hint)) == hint
+    assert ctx.chart is None

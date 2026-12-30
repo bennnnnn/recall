@@ -269,6 +269,8 @@ def _subject(
 ) -> SubjectName | None:
     """Use the model's STEM classification when present, else the turn's existing reading."""
     decision = settled_result(read) if read is not None else None
+    if decision is not None and decision.hint_only:
+        return None  # A late decision still rules out rebuilding the student's solution.
     read_subject = decision.subject if decision is not None else None
     named = READ_SUBJECTS.get(read_subject) if read_subject is not None else None
     subject: SubjectName | None = named if named in _FORMAL_SUBJECTS else None

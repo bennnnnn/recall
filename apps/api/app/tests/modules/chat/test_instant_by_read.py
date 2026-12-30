@@ -45,6 +45,9 @@ def _ctx(
         "recent_messages": [],
         "user_message_content": "",
         "solve_set_aside": False,
+        "figure": None,
+        "chart": None,
+        "formal": None,
         **fields,
     }
     return SimpleNamespace(instant_reply=reply, live_read=read, verified_subject=verified, **turn)

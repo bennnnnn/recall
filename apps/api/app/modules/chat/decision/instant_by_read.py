@@ -132,6 +132,17 @@ def set_aside_solve(ctx: StreamContext, rule: str) -> None:
     note_prompt_rule(rule)
 
 
+def withhold_hint_results(ctx: StreamContext) -> None:
+    """A hint ends before any parallel answer, whether ready or still being computed."""
+    ctx.guided_hint = True
+    for task in (ctx.figure, ctx.chart, ctx.formal):
+        if task is not None and not task.done():
+            task.cancel()
+    # Cancellation cannot discard completed work. Remove it from the inputs
+    # to finalization too, so saved and streamed replies agree.
+    ctx.figure = ctx.chart = ctx.formal = None
+
+
 async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     """Drop an instant reply or a solve the read says the message did not ask for (module
     docstring)."""
@@ -172,6 +183,7 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             note_prompt_rule("read.place_named")
         return
     if read.hint_only:
+        withhold_hint_results(ctx)
         # The work checker can already return a verified hint with no result.
         block = ctx.verified_subject
         if (

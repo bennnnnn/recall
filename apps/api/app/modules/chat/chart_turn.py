@@ -257,7 +257,8 @@ async def attach_chart(state: FinalizeState) -> str:
         return state.text
     turn = _turn_of(state.ctx)
     data = turn[0] if turn is not None else _BY_THE_READ.get(task)
-    if state.was_cancelled or data is None:
+    decision = settled_result(state.ctx.live_read)
+    if state.was_cancelled or data is None or (decision is not None and decision.hint_only):
         stop_chart(state.ctx)
         return state.text
     drawn = await _drawn(task, state)
