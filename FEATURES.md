@@ -623,7 +623,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   translates the problem into an unchecked setup for the model, never a verified card. A process that never ends gets no setup. Raylem attaches geometry, graph, and
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
-  roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each with
+  roots, powers), Trig, Calc, Stats, then after Converter Symbols (relations, sets, geometry) and Greek, each with
   ⌫ in its top corner and ending in ← → ↵ (↵ starts a new line, for equations together). A key types into the box the caret is in; → leaves it. Converter shows
   the conversion in the space over its keys, each number beside its unit (tap a unit to change
   it), and sends a "convert … to …" question with **Send**; a draft waits under it, unchanged. While the keypad is open the composer shows a

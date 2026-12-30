@@ -432,7 +432,7 @@ describe("slot navigation", () => {
 
 describe("keyboard pages", () => {
   it("lays every page out as the same 6 × 6 grid, ⌫ in its top corner and ending in ← → ↵", () => {
-    expect(SYMBOL_PAGES).toEqual(["basics", "symbols", "trig", "calc", "stats", "greek"]);
+    expect(SYMBOL_PAGES).toEqual(["basics", "trig", "calc", "stats", "symbols", "greek"]);
     for (const page of SYMBOL_PAGES) {
       const rows = padRows(page);
       expect(rows).toHaveLength(PAD_ROWS);
@@ -444,7 +444,7 @@ describe("keyboard pages", () => {
       ]);
       expect(rows[0]!.at(-1)!.kind).toBe("backspace");
     }
-    expect(MATH_KEYBOARD_GROUPS).toEqual([...SYMBOL_PAGES, "converter"]);
+    expect(MATH_KEYBOARD_GROUPS).toEqual(["basics", "trig", "calc", "stats", "converter", "symbols", "greek"]);
   });
 
   it("puts digits, the four operations, x and = together on Basics", () => {
