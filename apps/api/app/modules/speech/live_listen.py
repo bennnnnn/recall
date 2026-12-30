@@ -63,7 +63,7 @@ async def open_listener(
     language: str | None,
 ) -> tuple[Listener, str] | None:
     """Open the call's transcriber with the phone's offer: the listener and OpenAI's answer,
-    or None when it could not be opened (the phone records each turn instead)."""
+    or None when it could not be opened (the phone sends each turn's sound instead)."""
     model = dictation.dictation_model(settings)
     secret = await openai_speech_gateway.create_transcription_client_secret(
         settings,

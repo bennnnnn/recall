@@ -1,0 +1,16 @@
+diff --git a/ios/AudioStream.swift b/ios/AudioStream.swift
+index b6face9..002e86b 100644
+--- a/ios/AudioStream.swift
++++ b/ios/AudioStream.swift
+@@ -39,7 +39,10 @@ class AudioStream: SharedObject {
+         try? session.setActive(false)
+       }
+     }
+-    try session.setCategory(.record, mode: .measurement)
++    // An audio mode that already records keeps its category, its Bluetooth microphone and its gain.
++    if session.category != .playAndRecord {
++      try session.setCategory(.record, mode: .measurement)
++    }
+     try session.setPreferredSampleRate(requestedSampleRate)
+     try session.setActive(true)
+ 

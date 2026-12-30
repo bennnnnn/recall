@@ -13,7 +13,7 @@ import {
 // The VAD's tunables, as liveVad.ts sets them: the recorder's meter tick, the quiet that ends a
 // turn, the longest turn, and the silence after which a listen starts over.
 const READING_MS = 60;
-const END_SILENCE_MS = 700;
+const END_SILENCE_MS = 550;
 const MAX_TURN_MS = 45_000;
 const QUIET_RESTART_MS = 20_000;
 const LOUD = 0.7;

@@ -48,6 +48,7 @@ from app.modules.billing import can_use
 from app.modules.chat import spoken_turn_error
 from app.modules.conversation import history as chat_history
 from app.modules.speech.gates import SpeechRefusedError, require_speech_rate, require_voice_spend_ok
+from app.modules.speech.live_early import EarlySpeech, Words
 from app.modules.speech.live_listen import (
     Listener,
     close_listener,
@@ -174,9 +175,10 @@ def _refusal(exc: BaseException, turn_id: str | None = None) -> dict[str, Any]:
     return _error(str(payload.get("code")), str(payload.get("message")), turn_id=turn_id)
 
 
-def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
+def _turn_ask(frame: dict[str, Any], early: EarlySpeech | None = None) -> TurnAsk | None:
     """A ``turn`` frame read, or None when it is not one: a recorded clip
-    (``audio_base64``), or the words the call's transcriber wrote (``text``)."""
+    (``audio_base64``), the utterance sent as it was said (``early``), or the words
+    the call's transcriber wrote (``text``)."""
     turn_id = frame.get("turn_id")
     if not isinstance(turn_id, str) or not 0 < len(turn_id) <= 64:
         return None
@@ -195,11 +197,26 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
             ended_ms_ago=ended_ms_ago,
             text=text,
         )
+    raw_lead = frame.get("lead_ms")
+    lead_ms = min(raw_lead, _MAX_LEAD_MS) if isinstance(raw_lead, int) and raw_lead >= 0 else 0
+    early_id = frame.get("early")
+    if isinstance(early_id, str):
+        said = early.finish(early_id) if early is not None else None
+        if said is None:
+            return None
+        return TurnAsk(
+            turn_id=turn_id,
+            audio=said.clip,
+            filename="turn.wav",
+            speech_ms=speech_ms,
+            ended_ms_ago=ended_ms_ago,
+            lead_ms=lead_ms,
+            early_words=said.words,
+            clip_seconds=said.seconds,
+        )
     raw = frame.get("audio_base64")
     if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
         return None
-    raw_lead = frame.get("lead_ms")
-    lead_ms = min(raw_lead, _MAX_LEAD_MS) if isinstance(raw_lead, int) and raw_lead >= 0 else 0
     try:
         audio = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
@@ -230,9 +247,39 @@ class _Call:
         self.reply: SpokenReply | None = None
         self.ended = False
         self.listener: Listener | None = None
+        self.early = EarlySpeech(self._early_words)
+        # The utterance whose place in the rate was taken: its later pauses take no other.
+        self.early_counted = 0
         self.listening: asyncio.Task[None] | None = None
         # When the last turn came (or the call opened): a text turn spoke no longer than this.
         self.last_turn_at = time.monotonic()
+
+    async def _allowed(self) -> tuple[User, int]:
+        """The account may speak now; it and the month's seconds left.
+
+        The token's expiry was checked when the call opened (``_authenticate``); here only
+        whether a sign-out or a deletion revoked it since."""
+        call = self.call
+        await access_tokens.check_access(call.redis, self.token, call.settings, expired_ok=True)
+        return await _gate(call.redis, call.settings, await _load_user(call.user_id))
+
+    async def _early_words(self, number: int, clip: bytes) -> Words:
+        """The words of an utterance not yet over, asked for only where its turn could be."""
+        call = self.call
+        await self._allowed()
+        if number != self.early_counted:
+            await require_speech_rate(
+                call.redis,
+                call.settings,
+                f"speech_early_rl:{call.user_id}",
+                quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
+            )
+            self.early_counted = number
+        with bound_log_ids(chat_id=call.chat_id, transport="live_talk"):
+            return await transcribe(
+                call,
+                TurnAsk(turn_id="", audio=clip, filename="turn.wav", speech_ms=0, ended_ms_ago=0),
+            )
 
     def heard(self, turn_id: str, first_audio_ms: int) -> None:
         """The phone began playing ``turn_id``'s reply: its voice is counted from then."""
@@ -274,12 +321,7 @@ class _Call:
                 logger.warning("Live talk barge-in: the turn before was still saving")
         with bound_log_ids(chat_id=call.chat_id, turn=ask.turn_id, transport="live_talk"):
             try:
-                # Its expiry was checked when the call opened (``_authenticate``); each turn asks
-                # only whether a sign-out or a deletion revoked it since.
-                await access_tokens.check_access(
-                    call.redis, self.token, call.settings, expired_ok=True
-                )
-                user, left = await _gate(call.redis, call.settings, await _load_user(call.user_id))
+                user, left = await self._allowed()
                 await require_speech_rate(
                     call.redis,
                     call.settings,
@@ -481,7 +523,7 @@ async def _authenticate(
             "remaining_seconds": left,
             "limit_seconds": cycle.allowance_seconds,
             # Whether the call streams to a transcriber (``listen_offer``); off, the phone
-            # records each utterance as a clip and opens no WebRTC mic at all.
+            # sends each utterance's sound here (``live_early.py``) and opens no WebRTC mic at all.
             "live_listen": listen_available(settings),
         }
     )
@@ -505,11 +547,14 @@ async def _serve(conn: _Call) -> None:
             continue
         kind = frame.get("type") if isinstance(frame, dict) else None
         if kind == "turn":
-            ask = _turn_ask(frame)
+            ask = _turn_ask(frame, conn.early)
             if ask is None:
                 await conn.call.send(_error("invalid_frame", "Bad turn."))
                 continue
             await conn.take_turn(ask)
+        elif kind == "early":
+            if not conn.early.take(frame):
+                await conn.call.send(_error("invalid_frame", "Bad speech."))
         elif kind == "interrupt":
             await conn.interrupt()
         elif kind == "listen_offer":

@@ -19,11 +19,11 @@ const SPEECH_LEVEL = 0.35;
  */
 const BARGE_IN_LEVEL = 0.6;
 /** Readings in a row over the level before it counts as speech (about 120 ms). */
-const SPEECH_START_READINGS = 2;
+export const SPEECH_START_READINGS = 2;
 /** Readings in a row over the barge-in level (about 180 ms). */
 const BARGE_IN_READINGS = 3;
 /** Quiet after speech that ends the turn: the one tunable that trades speed for patience. */
-const END_SILENCE_MS = 700;
+const END_SILENCE_MS = 550;
 /**
  * The longest a turn's speech runs, from when it began: a user who thought for half a minute
  * first used to get 15 s to speak (voice review, 2026-12-21). Before speech the restarts keep a
@@ -39,7 +39,7 @@ const QUIET_RESTART_MS = 20_000;
  * S23 a sentence that began under the speech level was cut by the restart, and only its last
  * words were sent ("And show the steps please.", 2026-12-18).
  */
-const SOUND_LEVEL = 0.22;
+export const SOUND_LEVEL = 0.22;
 const RESTART_QUIET_MS = 1_500;
 /** A room never quiet still starts over here: the most lead a recording carries. */
 const NOISY_RESTART_MS = 40_000;

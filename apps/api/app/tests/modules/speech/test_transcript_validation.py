@@ -1,6 +1,7 @@
 import pytest
 
-from app.modules.speech.transcript_validation import sanitize_transcript
+from app.modules.speech.live_early import pcm_wav
+from app.modules.speech.transcript_validation import compressed_size, sanitize_transcript
 
 
 def test_sanitize_keeps_real_watching_phrase_on_enough_audio():
@@ -43,3 +44,11 @@ def test_sanitize_keeps_the_outro_inside_real_speech(language):
 def test_sanitize_keeps_the_outro_on_enough_audio(language):
     text = _WHISPER_OUTROS[language]
     assert sanitize_transcript(text, audio_size=80_000) == text
+
+
+@pytest.mark.parametrize(("seconds", "kept"), [(1, ""), (3, "Thank you for watching.")])
+def test_a_short_raw_clip_is_weak_audio_by_its_length(seconds: int, kept: str) -> None:
+    """A second of noise as a WAV is 32 KB: weighed as compressed, its made-up outro was answered."""
+    clip = pcm_wav(b"\1\0" * 16_000 * seconds, 16_000)
+    text = "Thank you for watching."
+    assert sanitize_transcript(text, audio_size=compressed_size(clip)) == kept
