@@ -30,7 +30,7 @@ from app.services.law_binding.fit import Question, value_end
 from app.services.law_binding.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import LABEL_LINK
-from app.services.stem.problem_followup import EXPLAIN_RE
+from app.services.stem.problem_followup import EXPLAIN_RE, asked_unit
 from app.services.stem.question_form import REQUEST_OPENER, power_form_span, without_answer_only
 from app.services.stem.school_rounding import asked_rounding, nearest_unit
 from app.services.text.number_text import bounded_decimal, fold_scientific, number_word_value
@@ -63,11 +63,12 @@ _GIVEN_LABEL = re.compile(
 )
 _LAST_CLAUSE = re.compile(r"(?:^|[.?!,;:]|\band\b)\s*(?:then\s+)?(?=[a-z])", re.I)
 _PRESENTATION_GROUP = re.compile(r"(?<!\w)\(([^()]*)\)[.!?]*$")
-_FORMAT_LEAD = re.compile(
+_FORMAT_REQUEST = (
     r"\b(?:round(?:ed)?|give|express|write|report)(?: (?:the|your))?(?: final)?"
-    r"(?: answer| result| it)?\s*$",
-    re.I,
+    r"(?: answer| result| it)?"
 )
+_FORMAT_LEAD = re.compile(rf"{_FORMAT_REQUEST}\s*$", re.I)
+_FORMAT_PREFIX = re.compile(rf"^{_FORMAT_REQUEST}\s+", re.I)
 _LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
 # Coordinated clauses and independent statements assign the same roles.
@@ -205,7 +206,7 @@ class _Clause:
     givens: tuple[Given, ...]
 
 
-def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
+def _slots(clauses: list[_Clause], requested: list[str]) -> tuple[str, str, str | None] | None:
     """Every clause contributes a measurement or the one requested result.
 
     All references to a substance must agree, including those inside labels.
@@ -215,7 +216,15 @@ def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
     phases: set[str] = set()
     target = None
     units: set[str] = set()
+    for word in requested:
+        unit = _UNITS.get(CHEMISTRY_UNITS.expression(word) or "")
+        if not unit:
+            return None
+        units.add(unit)
     for clause in clauses:
+        if not clause.givens and (output := _unit_instruction(clause.outside)):
+            units.add(output)
+            continue
         targets: set[str] = set()
         for word in _phrases(clause.outside):
             if not word:
@@ -238,10 +247,18 @@ def _slots(clauses: list[_Clause]) -> tuple[str, str, str | None] | None:
             target = targets.pop()
         elif not clause.givens:
             return None
-    if len(substances) != 1 or len(phases) > 1 or target is None or len(units) > 1:
+    if len(substances) != 1 or len(phases) > 1 or len(units) > 1:
+        return None
+    output_unit = next(iter(units), None)
+    if output_unit:
+        dimension = "mole" if output_unit.endswith("mol") else "gram"
+        if target and target != dimension:
+            return None
+        target = dimension
+    if not target:
         return None
     suffix = f"({phases.pop()})" if phases else ""
-    return substances.pop() + suffix, target, next(iter(units), None)
+    return substances.pop() + suffix, target, output_unit
 
 
 def _rate_label(text: str, has_rate: bool) -> str | None:
@@ -323,8 +340,8 @@ def _separate(text: str) -> tuple[list[_Clause], str, list[Given]] | None:
         if given.dimension == dimension_of(_RATE) and given.value == 0:
             return None
     boundaries = [match.span() for match in _CLAUSE_BREAK.finditer(text)]
-    # Each clause must own a different input or the one target.
-    if len(boundaries) > len(quantities):
+    # A separate output unit can qualify the single requested result.
+    if len(boundaries) > len(quantities) + 1:
         return None
     measured = [" "] * len(text)
     clauses = []
@@ -369,13 +386,29 @@ def _without_working_request(text: str) -> str:
     return text
 
 
-def _without_presentation(text: str) -> str:
+def _unit_instruction(clause: str) -> str | None:
+    unit = asked_unit(_FORMAT_PREFIX.sub("", clause.strip(" .!?")))
+    return _UNITS.get(CHEMISTRY_UNITS.expression(unit) or "") if unit else None
+
+
+def _without_output_unit(text: str, units: list[str]) -> str:
+    """A complete unit request modifies the result, wherever the sample was stated."""
+    clauses = list(_LAST_CLAUSE.finditer(text))
+    if clauses:
+        last = clauses[-1]
+        if unit := _unit_instruction(text[last.end() :]):
+            units.append(unit)
+            return text[: last.start()].rstrip()
+    return text
+
+
+def _without_presentation(text: str, units: list[str]) -> str:
     """Remove presentation clauses from the end in the order the student wrote them.
 
     The card readers supply the spans. Conditions, extra tasks and measurements
     between instructions stop removal. The original prompt still formats the card.
     """
-    text = without_answer_only(text)
+    text = _without_output_unit(without_answer_only(text), units)
     _, _, precision = asked_rounding(text)
     spans = [power_form_span(text), precision]
     for start, end in sorted((span for span in spans if span), reverse=True):
@@ -383,10 +416,10 @@ def _without_presentation(text: str) -> str:
         if end > len(text) or text[end:].strip(" .!?,;:"):
             break
         text = _JOIN.sub("", _FORMAT_LEAD.sub("", text[:start])).rstrip()
-    return _without_working_request(text)
+    return _without_output_unit(_without_working_request(text), units)
 
 
-def _calculation(text: str) -> str:
+def _calculation(text: str) -> tuple[str, list[str]]:
     """Treat a parenthesized request as a unit. Keep the entire group if it
     includes a sample, a condition or anything other than presentation.
     """
@@ -395,20 +428,19 @@ def _calculation(text: str) -> str:
     # reader check it against any other requested units and dimensions.
     _, _, precision = asked_rounding(text)
     unit = nearest_unit(text[slice(*precision)]) if precision else ""
-    text = _without_presentation(_without_request_lead(text))
+    units = [unit] if unit else []
+    text = _without_presentation(_without_request_lead(text), units)
     group = _PRESENTATION_GROUP.search(text)
-    if group and not _without_presentation(group[1].strip()).strip(" .!?,;:"):
-        text = _without_presentation(text[: group.start()].rstrip())
-    if unit:
-        text += f", {unit}"
-    return _normalize_units(" ".join(fold_scientific(text).split()))
+    if group and not _without_presentation(group[1].strip(), units).strip(" .!?,;:"):
+        text = _without_presentation(text[: group.start()].rstrip(), units)
+    return _normalize_units(" ".join(fold_scientific(text).split())), units
 
 
 def read_conversion(text: str) -> Conversion | None:
     """Do not interpret a sample's unit as an ask, nor g/mol as a sample in grams."""
     if not re.search(r"\d", text) or not re.search(rf"mol|\b(?:{_QUANTITY})\b", text, re.I):
         return None
-    text = _calculation(text)
+    text, requested = _calculation(text)
     question_text, _, trailing = text.partition("?")
     # Keep all sample context unless the formula independently confirms it.
     annotation = _ATOM_FACT.fullmatch(trailing.strip())
@@ -418,7 +450,7 @@ def read_conversion(text: str) -> Conversion | None:
     if not parts:
         return None
     clauses, measured, quantities = parts
-    slots = _slots(clauses)
+    slots = _slots(clauses, requested)
     if not slots:
         return None
     formula, target, unit = slots

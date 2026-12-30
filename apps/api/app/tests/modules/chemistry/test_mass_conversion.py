@@ -653,3 +653,56 @@ def test_parenthesized_alias_must_name_the_same_species(name: str, formula: str)
 )
 def test_incompatible_alias_declines(name: str) -> None:
     assert extract_chemistry_intent(f"How many moles are in 36 g of {name}?") is None
+
+
+@pytest.mark.parametrize(
+    ("base", "unit", "answer"),
+    [
+        ("Find the mass of 2 mol of H2O", "grams", "36 g"),
+        ("Find the mass of 2 mol of H2O", "kg", "0.036 kg"),
+        ("Find the mass of 2 mol of H2O", "milligrams", "3.6 × 10^4 mg"),
+        ("Find the amount of substance in 36 g of water", "mol", "2.0 mol"),
+        ("Find the amount of substance in 36 g of water", "mmol", "2.0 × 10^3 mmol"),
+    ],
+)
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        " and give your answer in {}.",
+        ". Give the answer in {}.",
+        ", express the result in {}.",
+        "; report it in {}.",
+        " (in {}).",
+        " and write your final answer in {} to 3 significant figures.",
+    ],
+)
+def test_unit_instructions_modify_the_single_target(
+    base: str, unit: str, answer: str, instruction: str
+) -> None:
+    prompt = base + instruction.format(unit)
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None, prompt
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Find the mass of 2 mol of H2O and give your answer in moles.",
+        "Convert 2 mol of H2O to kg and give your answer in grams.",
+        "Find the mass of 2 mol of H2O and give your answer in grams and find the pH.",
+        "Find the mass of 2 mol of H2O. Give the answer in kg or grams.",
+        "Find the mass of 2 mol of H2O. Give the answer in grams for NaCl.",
+    ],
+)
+def test_unit_instruction_never_overrides_another_task_or_unit(prompt: str) -> None:
+    assert extract_chemistry_intent(prompt) is None
+
+
+@pytest.mark.parametrize("order", list(permutations(range(4))))
+def test_output_unit_and_inputs_bind_independently(order: tuple[int, ...]) -> None:
+    roles = ("find the mass", "n = 2.00 mol of water", "M = 20.0 g/mol", "give your answer in kg")
+    prompt = " and ".join(roles[index] for index in order) + "."
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None and intent.units["answer"] == "kg", prompt
+    assert solve_chemistry(intent).answer_value == "0.0400 kg"

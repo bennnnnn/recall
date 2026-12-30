@@ -96,6 +96,9 @@ def places_of(literal: str) -> int:
 
 def as_written(literal: str) -> str:
     """A typed literal for display: ``1.80e-5`` is shown as ``1.80 × 10^-5``."""
+    # Include the whole part for the math renderer. The original literal
+    # still determines the significant figures and decimal places.
+    literal = re.sub(r"^([+-]?)\.", r"\g<1>0.", literal)
     mantissa, _, exponent = literal.partition("e") if "e" in literal else literal.partition("E")
     return f"{mantissa} × 10^{int(exponent)}" if exponent else literal
 

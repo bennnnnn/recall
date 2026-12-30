@@ -151,3 +151,40 @@ async def test_power_of_ten_is_in_the_divisor_for_prompt_and_saved_reply(
     reply = await saved_reply(route)
     assert r"36.0\,\mathrm{g} / (1.80 \times 10^{1}\,\mathrm{g/mol})" in reply
     assert r"2.00\,\mathrm{mol}" in reply.partition("```answer")[2]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prompt", "given", "operand", "answer"),
+    [
+        (
+            "Find the mass of .50 mol of H2O and give your answer in grams.",
+            r"n = 0.50\,\mathrm{mol}",
+            r"(0.50\,\mathrm{mol})",
+            r"9.0\,\mathrm{g}",
+        ),
+        (
+            "Find the mass of .50 mol of H2O.",
+            r"n = 0.50\,\mathrm{mol}",
+            r"(0.50\,\mathrm{mol})",
+            r"9.0\,\mathrm{g}",
+        ),
+        (
+            "Find the amount in .36 g of water. Give the answer in mmol.",
+            r"m = 0.36\,\mathrm{g}",
+            r"n = 0.36\,\mathrm{g}",
+            r"20\,\mathrm{mmol}",
+        ),
+    ],
+)
+async def test_decimal_operands_render_as_maths(
+    prompt: str, given: str, operand: str, answer: str, thread_sympy_executor: None
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    route = await route_case(Case("decimal-unit", "chemistry", prompt, Expect(), ""))
+    assert route.solved and route.instant_text
+    working, marker, card = (await saved_reply(route)).partition("```answer")
+    assert f"${given}$" in working and operand in working.split("**Substitution**")[1]
+    assert marker and "verified: true" in card and answer in card.split("```")[0]
