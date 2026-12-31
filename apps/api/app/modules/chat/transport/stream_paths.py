@@ -604,8 +604,11 @@ async def _stream_round(
     scaffold: ReplyFilter,
 ) -> AsyncGenerator[str]:
     """One model call's tokens, added to the reply; its tool calls land on the round."""
-    # A spoken turn's voice note rides in the user's line of each call (``VOICE_TURN_NOTE``).
+    # Attach conversational and voice guidance only to the outbound copy.
+    # The history, tools and retries keep the user's original line.
     messages = ctx.prompt_messages
+    if ctx.social_note:
+        messages = with_note_in_user_line(messages, ctx.social_note)
     if settings.spoken_turn:
         messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
     llm_stream = deps.llm.stream_chat_completion(

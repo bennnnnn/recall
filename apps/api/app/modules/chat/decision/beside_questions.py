@@ -106,6 +106,9 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "own teasing or flirting, even a brief reaction",
                 "support": "sharing hurt, grief, exclusion, embarrassment or vulnerability, "
                 "even casually or alongside small talk, wanting to be heard",
+                "checkin": "asking about the assistant's own real experiences, activities "
+                "or time, even in small talk, a follow-up or alongside good news. Exclude "
+                "fiction, teasing and role-play. Prioritize support for hurt.",
                 "other": "everything else, including celebration, genuine banter, ordinary "
                 "sarcasm, writing tasks and factual questions",
             },

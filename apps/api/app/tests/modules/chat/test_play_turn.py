@@ -20,7 +20,7 @@ from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import READER_NOTE
-from app.modules.chat.prompt_constants.play import PLAY_HINT, SOCIAL_NOTES
+from app.modules.chat.prompt_constants.play import PLAY_HINT, SELF_REPORT_RULE, SOCIAL_NOTES
 from app.modules.chat.response_tone import FRIEND_TALK
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -327,6 +327,8 @@ async def test_play_loads_no_to_do_list() -> None:
     "choice, plays, line",
     [
         ("support", True, "Everyone was invited except me 🙃"),
+        ("checkin", True, "Spent the evening wandering around town. You?"),
+        ("checkin", False, "What did you actually do before we started chatting?"),
         ("repair", True, "that was a bit much"),
         ("boundary", False, "How do I tell my partner I want to stop?"),
         ("boundary", True, "They keep pushing, though"),
@@ -353,10 +355,8 @@ async def test_social_need_is_independent_of_conversation_format(
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.play is plays
     assert ctx.prompt_messages[1]["content"] == ("play rules" if plays else "short rules")
-    assert ctx.prompt_messages[-2:] == [
-        {"role": "system", "content": SOCIAL_NOTES[choice]},
-        {"role": "user", "content": line},
-    ]
+    assert ctx.social_note == SOCIAL_NOTES[choice]
+    assert ctx.prompt_messages[-1] == {"role": "user", "content": line}
 
 
 @pytest.mark.asyncio
@@ -377,12 +377,12 @@ async def test_an_unrelated_or_unavailable_read_leaves_the_response_alone(
 ) -> None:
     ctx = _ctx(_read(**fields))
     await decide_from_the_read(ctx, _SETTINGS)
-    assert not any(m["content"] in SOCIAL_NOTES.values() for m in ctx.prompt_messages)
+    assert ctx.social_note is None
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("layout", [EVERYDAY_LAYOUT, READER_NOTE])
-@pytest.mark.parametrize("need", ["repair", "boundary", "support", None])
+@pytest.mark.parametrize("need", ["repair", "boundary", "support", "checkin", None])
 async def test_the_advice_layout_never_competes_with_an_interpersonal_limit(
     layout: str, need: str | None
 ) -> None:
@@ -395,7 +395,8 @@ async def test_the_advice_layout_never_competes_with_an_interpersonal_limit(
     ctx.prompt_messages[-1]["content"] = ctx.user_message_content = "I wanted to stop."
     await decide_from_the_read(ctx, _SETTINGS)
     system = "\n".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
-    assert (layout in system) == (need not in ("repair", "boundary"))
+    assert (layout in system) == (need in (None, "support"))
+    assert (SELF_REPORT_RULE in (ctx.social_note or "")) == (need in ("support", "checkin"))
     assert (PLAY_HINT in system) == (need is None)
     assert (FRIEND_TALK in system) == (need is None)
     assert DISTRESS_RULE in system

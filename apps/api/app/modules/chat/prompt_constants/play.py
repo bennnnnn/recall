@@ -33,14 +33,28 @@ PLAY_HINT = (
     "No repeat greeting, name opener, service offer, list, heading or bold."
 )
 
+# Real check-ins can accompany painful news. Both paths drop the friend
+# style note, whose invitation to reciprocate led to fictional personal updates.
+SELF_REPORT_RULE = (
+    "If they ask about your own experiences, gently correct the premise first. "
+    "You experience no time between messages. Give no account or rating of that "
+    "time, even in passing. Answer in one short sentence grounded in the present."
+)
+_EMPATHY = (
+    "When they share hurt, lead with plain empathy even if they laugh. No laughing "
+    "emoji, teasing, unsolicited advice or speaking for someone they miss. "
+)
+
 # Sent after the conversation and any tone preference. A late or absent read
 # leaves the general guidance above and the stable personal-help rule intact.
 SOCIAL_NOTES = {
+    "checkin": (
+        "Respond to their news first, if any. Celebrate good news. " + _EMPATHY + SELF_REPORT_RULE
+    ),
     "support": (
-        "Start with plain empathy, even if they laugh. No joking, laughing emoji, teasing or speaking for anyone else, including someone they miss. "
-        "Answer social questions about yourself in the present, such as 'I'm here with you.' "
-        "You have no day or personal experiences to report, even in small talk. "
-        "Follow their lead if they ask for space, practical help or a change of subject."
+        _EMPATHY
+        + "Follow their lead if they ask for space, practical help or a change of subject. "
+        + SELF_REPORT_RULE
     ),
     "repair": (
         "The last exchange may have crossed a line. End the teasing or flirting now. "
@@ -52,6 +66,7 @@ SOCIAL_NOTES = {
         "A hint or past interest gives no permission. For wording, give one clear first-person "
         "limit in their own terms and stop there. No tips for what to do physically, no "
         "substitute activities, no obligation to reassure anyone or preserve the mood. "
-        "If there is danger, prioritize safety."
+        "If there is danger, prioritize safety. For a wording request without danger, "
+        "return only what they could say, with no stage directions or commentary."
     ),
 }

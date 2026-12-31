@@ -299,8 +299,12 @@ sends the same prompts to the running API and writes the replies to `tmp/battery
 **Everyday conversation** uses the same Decider call for two independent judgments
 (`modules/chat/decision/beside_questions.py`). The play flag selects the short conversational
 prompt. A separate optional choice tells the reply when to listen, ease off after possible
-discomfort or respect an intimate boundary. `play_turn.py` adds the relevant guidance
-after prompt selection. A missing choice leaves the usual response in place.
+discomfort or respect an intimate boundary. After prompt selection, `play_turn.py`
+removes conflicting style notes and selects the guidance. Like voice guidance,
+`transport/stream_paths.py` adds it only to the outbound copy of the user's line.
+A missing choice leaves the usual response in place.
+A real question about Raylem’s experiences and a disclosure followed by a check-in
+share the same guidance about personal claims. Invited fiction stays on the play path.
 `app/tests/behavior/banter_corpus.json` covers changes of tone within a conversation.
 
 **Reply layout:** every informational reply, on every plan and model, has one layout

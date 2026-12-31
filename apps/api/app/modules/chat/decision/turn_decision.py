@@ -72,7 +72,7 @@ _QUERY_CHARS = 200  # The longest query a read keeps, its date included (``_date
 # The backup read is asked only with this much of the budget left (it answers in ~0.7 s).
 _BACKUP_MIN_SECONDS = 0.8
 
-SocialNeed = Literal["support", "repair", "boundary"]
+SocialNeed = Literal["support", "repair", "boundary", "checkin"]
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
 # The school subjects, whose pictures the app draws itself.
 _STEM = frozenset(decider_read.READ_SUBJECTS)

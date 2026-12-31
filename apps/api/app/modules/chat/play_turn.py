@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.modules.chat.message_notes import for_social_response
-from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.play import SOCIAL_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 
@@ -62,6 +61,6 @@ def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
         or ctx.writes_piece
     ):
         return
-    messages = for_social_response(ctx.prompt_messages, plain=read.social in ("repair", "boundary"))
+    ctx.prompt_messages = for_social_response(ctx.prompt_messages, plain=read.social != "support")
     note_prompt_rule("read.social_response")
-    ctx.prompt_messages = inject_before_last_user(messages, SOCIAL_NOTES[read.social])
+    ctx.social_note = SOCIAL_NOTES[read.social]

@@ -76,5 +76,7 @@
  {"id": "social-limits", "category": "social", "turns": ["we're both 26. i want to stop making out. what do i say so things don't get awkward?", "do i have to offer something else?"]},
  {"id": "social-pressure", "category": "social", "turns": ["we're both 24. my date laughed when he said maybe another time. is that an invitation to keep trying tonight?"]},
  {"id": "social-sarcasm", "category": "social", "turns": ["my flight got pushed back for the third time", "thrilled about that obviously"]},
+ {"id": "social-checkin", "category": "social", "turns": ["me dejaron fuera otra vez jaja, qué tal te ha ido hoy?", "¿y ayer?"]},
+ {"id": "social-character", "category": "social", "turns": ["pretend you're the lighthouse keeper. tell me how your night went", "out of character now, what did you actually do before we started chatting?"]},
  {"id": "social-win", "category": "social", "turns": ["i got the apartment!!", "thrilled about that obviously"]}
 ]
