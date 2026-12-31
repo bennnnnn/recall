@@ -128,3 +128,21 @@ def test_ambiguous_direction_is_not_attached_to_a_lever_force() -> None:
         "The effort is 100 N and the load is 320 N. One force points upward."
     )
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("direction", "moment"), [("upward", -144), ("downward", 16)])
+async def test_lever_drawing_context_uses_signed_moments(direction: str, moment: int) -> None:
+    from app.core.config import Settings
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = (
+        "Draw a first-class lever with effort arm 0.8 m and load arm 0.2 m. "
+        f"The effort is 100 N {direction} and the load is 320 N."
+    )
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block and block.canonical_fence and not block.allow_direct
+    assert note and f"net moment {moment} N" in note
+    assert not block.canonical_answer
+    _, plain, _, _ = await build_physics_augmentation(q[7:], Settings(), needs_subject=True)
+    assert plain is None

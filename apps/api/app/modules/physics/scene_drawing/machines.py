@@ -18,6 +18,8 @@ from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 from app.modules.physics.unread import unread_in_request
 from app.modules.physics.vertical_work import downward_displacement
+from app.modules.turn_reading.see_request import asks_for_a_drawing
+from app.services.solving import VerifiedPhysicsBlock
 
 _LEVER = re.compile(r"\blever\b", re.I)
 _RAMP = re.compile(r"\b(?:ramp|inclined plane|slope|plank)\b", re.I)
@@ -235,4 +237,34 @@ def _ramp(m: _Machine, question: str) -> SimulationBlockSpec | None:
             f"Effort {given_number(m.effort)} N {'up' if sign > 0 else 'down'} the ramp, "
             f"load {given_number(m.load)} N down."
         ),
+    )
+
+
+def lever_picture_block(question: str) -> VerifiedPhysicsBlock | None:
+    """The same signed geometry drives the drawing and the explanation."""
+    if not _LEVER.search(question) or not _CLASS.search(question.lower()):
+        return None
+    if not any(asks_for_a_drawing(part) for part in re.split(r"[.!?]\\s+", question)):
+        return None
+    scene = machine_scene(question)
+    if scene is None or scene.type != "lever":
+        return None
+    effort, load, drive, lift = scene.vectors
+    first, second = drive.dx * effort.dy, lift.dx * load.dy
+    if not math.isfinite(first + second):
+        return None
+    return VerifiedPhysicsBlock(
+        subject="physics",
+        text=(
+            f"The diagram below shows {scene.alt} The signed horizontal distances from "
+            f"the pivot are {given_number(drive.dx)} m and {given_number(lift.dx)} m "
+            "(right positive). For each vertical force the moment is x times signed force "
+            "(up positive). Counterclockwise positive, the two moments in this drawing are "
+            f"{given_number(first)} and {given_number(second)} N·m, "
+            f"net moment {given_number(first + second)} N·m. "
+            "Explain only what was requested. For a drawing alone describe the positions "
+            "and arrows briefly. Do not add a balance calculation or draw a second diagram."
+        ),
+        canonical_fence=scene.model_dump(),
+        allow_direct=False,
     )
