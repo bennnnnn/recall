@@ -175,7 +175,9 @@ def needs_physics(text: str) -> bool:
     ):
         return True
     # A question in lettered parts whose parts a law reads, though the whole is read by none.
-    return reads_in_parts(cleaned)
+    from app.modules.physics.scene_drawing.journey import displacement_legs
+
+    return reads_in_parts(cleaned) or displacement_legs(text) is not None
 
 
 def extract_physics_intent(text: str) -> PhysicsIntent | None:

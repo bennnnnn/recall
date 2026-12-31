@@ -365,6 +365,10 @@ async def build_physics_augmentation(
     if no_answer is not None:
         return no_answer.note, None, True, no_answer.stated
     if outcome == "note":
+        from app.modules.physics.scene_drawing.vectors import displacement_direction
+
+        if direction := displacement_direction(user_content):
+            return unverified_physics_note() + direction, None, False, False
         return unverified_physics_note(), None, False, False
     if outcome == "picture" and block is not None:
         return block.text, block, False, False

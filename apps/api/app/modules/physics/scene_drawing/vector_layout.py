@@ -313,7 +313,15 @@ def _summed(
                 stage=min(len(arrows), _MOST_STAGE),
             )
         )
-        angles = _resultant_angle(arrows[0], sx, sy, len(arrows))
+        if quantity == "displacement" and all(a.compass for a in arrows):
+            # Compass bearings use the north-south line as their reference,
+            # independent of which leg was travelled first.
+            axis = 90.0 if sy >= 0 else 270.0
+            angles = _off_axis(sx, sy, axis, compass=True)
+            for angle in angles:
+                angle.stage = min(len(arrows), _MOST_STAGE)
+        else:
+            angles = _resultant_angle(arrows[0], sx, sy, len(arrows))
     tips = [(v.anchor[0] + v.dx, v.anchor[1] + v.dy) for v in vectors]
     xs = [0.0, *(t[0] for t in tips)]
     ys = [0.0, *(t[1] for t in tips)]

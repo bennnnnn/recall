@@ -1,0 +1,93 @@
+"""The fallback follows each displacement in order and keeps signed coordinates."""
+
+import json
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.physics.prompt import build_physics_augmentation
+from app.modules.physics.scene_drawing.build import physics_fences
+from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+_ROUTE = "A displacement is 6 m west then 8 m north. Find its magnitude and bearing. Draw the vectors and resultant."
+
+
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        (_ROUTE, [(-6, 0), (0, 8)]),
+        (
+            "A walker goes 4 km south, then 3 km west. Draw the resultant displacement.",
+            [(0, -4000), (-3000, 0)],
+        ),
+        (
+            "A drone flies 3 km north, 400 m east then 2 km south. Sketch its displacement vectors and resultant.",
+            [(0, 3000), (400, 0), (0, -2000)],
+        ),
+    ],
+)
+def test_displacement_sequence(q: str, expected: list[tuple[int, int]]) -> None:
+    (fence,) = problem_fences([], q, [], True)
+    assert physics_fences([], [q]) == [fence]
+    scene = json.loads(fence.splitlines()[1])
+    assert scene["type"] == "vector_sum"
+    *legs, total = scene["vectors"]
+    x = y = 0
+    for leg, (dx, dy) in zip(legs, expected, strict=True):
+        assert leg["anchor"] == [x, y]
+        assert (leg["dx"], leg["dy"]) == (dx, dy)
+        x += dx
+        y += dy
+    assert (total["dx"], total["dy"]) == (x, y)
+    assert total["role"] == "result"
+    assert not problem_fences([], q, ["An earlier leg."], True)
+    assert not problem_fences([], q, [], False)
+
+
+@pytest.mark.parametrize(
+    "legs",
+    [
+        "6 m west then 8 m",
+        "6 m west or 8 m north",
+        "6 m west and a second person walks 8 m north",
+        "6 m west then 8 m north then returns to the start",
+        "6 m west then 8 s north",
+        "6 m west then 8 m north then 2 m west then 3 m south then 1 m east then 5 m north",
+    ],
+)
+def test_incomplete_or_unrelated_journeys(legs: str) -> None:
+    assert not problem_fences([], _ROUTE.replace("6 m west then 8 m north", legs), [], True)
+
+
+@pytest.mark.parametrize(
+    ("route", "label"),
+    [
+        ("6 m west then 8 m north", "36.87° W of N"),
+        ("8 m north then 6 m west", "36.87° W of N"),
+        ("6 m east then 8 m south", "36.87° E of S"),
+        ("6 m west then 8 m south", "36.87° W of S"),
+        ("6 m east then 8 m north", "36.87° E of N"),
+    ],
+)
+def test_compass_resultant_names_its_reference_axis(route: str, label: str) -> None:
+    (fence,) = problem_fences([], _ROUTE.replace("6 m west then 8 m north", route), [], True)
+    scene = json.loads(fence.splitlines()[1])
+    (angle,) = scene["angles"]
+    assert angle["label"] == label
+    assert angle["stage"] == scene["vectors"][-1]["stage"]
+
+
+@pytest.mark.parametrize(
+    ("route", "axis", "bearing"),
+    [
+        ("6 m west then 8 m north", "36.87° W of N", "323.13°"),
+        ("6 m east then 8 m south", "36.87° E of S", "143.13°"),
+        ("8 m south then 6 m west", "36.87° W of S", "216.87°"),
+        ("6 m east then 8 m north", "36.87° E of N", "036.87°"),
+    ],
+)
+async def test_bearing_context_matches_the_diagram(route: str, axis: str, bearing: str) -> None:
+    q = _ROUTE.replace("6 m west then 8 m north", route)
+    note, block, failed, impossible = await build_physics_augmentation(q, Settings())
+    assert note and axis in note and bearing in note
+    assert block is None and not failed and not impossible
