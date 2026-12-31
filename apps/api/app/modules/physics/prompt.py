@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -365,10 +366,25 @@ async def build_physics_augmentation(
     if no_answer is not None:
         return no_answer.note, None, True, no_answer.stated
     if outcome == "note":
-        from app.modules.physics.scene_drawing.vectors import displacement_direction
+        from app.modules.physics.scene_drawing.vectors import (
+            displacement_direction,
+            stated_displacements,
+        )
+        from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
 
-        if direction := displacement_direction(user_content):
-            return unverified_physics_note() + direction, None, False, False
+        if scene := stated_displacements(user_content):
+            note = unverified_physics_note() + displacement_direction(user_content, scene)
+            # The separate figure read may classify a bearing question as maths.
+            # Carry its fully specified path beside the prompt, without certifying prose.
+            clauses = re.split(r"[.?!;]|\band\b", user_content, flags=re.I)
+            if any(asks_for_a_drawing(line) or asks_to_see(line) for line in clauses):
+                block = VerifiedPhysicsBlock(
+                    text=note,
+                    subject="physics",
+                    canonical_fence=scene.model_dump(),
+                    allow_direct=False,
+                )
+            return note, block, False, False
         return unverified_physics_note(), None, False, False
     if outcome == "picture" and block is not None:
         return block.text, block, False, False

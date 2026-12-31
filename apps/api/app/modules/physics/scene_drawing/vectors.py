@@ -54,7 +54,12 @@ from app.modules.physics.scene_drawing.headings import (
     states_angle,
     writes_a_direction,
 )
-from app.modules.physics.scene_drawing.journey import asks_about_trip, displacement_legs, to_origin
+from app.modules.physics.scene_drawing.journey import (
+    asks_about_trip,
+    displacement_legs,
+    requested_leg,
+    to_origin,
+)
 from app.modules.physics.scene_drawing.ties import (
     label_before,
     label_of,
@@ -203,19 +208,29 @@ def stated_displacements(question: str) -> SimulationBlockSpec | None:
         for given, heading, direction in legs
     ]
     try:
-        return laid_out(arrows, "chain", "displacement", True, question)[0]
+        whole = requested_leg(question) is None
+        return laid_out(arrows, "chain", "displacement", whole, question)[0]
     except ValueError as exc:
         logger.info("displacements not drawn: %s", exc)
         return None
 
 
-def displacement_direction(question: str) -> str:
+def displacement_direction(question: str, scene: SimulationBlockSpec) -> str:
     """Use the same vector and reference axis in the working and the picture."""
-    scene = stated_displacements(question)
-    if not scene or not scene.angles or not scene.axes or scene.axes.y_label != "N":
+    if not scene.axes or scene.axes.y_label != "N":
         return ""
-    result = scene.vectors[-1]
+    target = requested_leg(question)
+    result = scene.vectors[-1 if target is None else target]
     bearing = round(math.degrees(math.atan2(result.dx, result.dy)), 2) % 360
+    if target is not None:
+        number = len(scene.vectors) if target == -1 else target + 1
+        return (
+            f"\n\nThe requested displacement is leg {number} alone, {result.label}, "
+            f"bearing {bearing:06.2f}° clockwise from north. Use this leg's direction "
+            "independently of the overall journey."
+        )
+    if not scene.angles:
+        return ""
     return (
         f"\n\nDisplacement direction from the signed components: {scene.angles[0].label}, "
         f"equivalently bearing {bearing:06.2f}° clockwise from north. "
@@ -268,7 +283,9 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
         logger.info("described vectors not read: %s", exc.errors()[0].get("loc"))
         return []
     question = texts[0] if texts else ""
-    if described.quantity == "displacement" and to_origin(question):
+    if described.quantity == "displacement" and (
+        to_origin(question) or requested_leg(question) is not None
+    ):
         # A model's outgoing sum would answer the opposite question.
         scene = stated_displacements(question)
         return [scene] if scene else []

@@ -656,7 +656,8 @@ and endpoint defining the resultant. Ambiguous or incomplete legs and
 partial follow-ups do not supply a new journey. For a compass journey the
 explanation receives the arc's quadrant angle and the clockwise bearing
 calculated from the resultant. For a closing leg the last waypoint is the
-compass origin and the arrow points back to the start. This alone gives no verified answer badge.
+compass origin and the arrow points back to the start. A request for one
+leg keeps the path and uses that segment alone for its bearing. This alone gives no verified answer badge.
 
 A verified answer carries its picture (a question in parts, one per part), a `simulation` fence (schema v2,
 `schemas/simulation.py`). The server samples every position and every frame. The phone walks

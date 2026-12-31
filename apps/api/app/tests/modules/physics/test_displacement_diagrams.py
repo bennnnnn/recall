@@ -90,13 +90,18 @@ async def test_bearing_context_matches_the_diagram(route: str, axis: str, bearin
     q = _ROUTE.replace("6 m west then 8 m north", route)
     note, block, failed, impossible = await build_physics_augmentation(q, Settings())
     assert note and axis in note and bearing in note
-    assert block is None and not failed and not impossible
+    assert not failed and not impossible
+    assert block and block.canonical_fence and not block.allow_direct
+    assert not block.canonical_answer
+    assert block.canonical_fence["type"] == "vector_sum"
+    _, text_only, _, _ = await build_physics_augmentation(q.split("Draw")[0], Settings())
+    assert text_only is None
 
 
 @pytest.mark.parametrize(
     "request_text",
     [
-        "the displacement of the last leg",
+        "the displacement of the fourth leg",
         "the resultant displacement with a further rotation of 15°",
     ],
 )
@@ -153,9 +158,17 @@ def test_return_vector_closes_both_drawing_paths(target: str) -> None:
     assert scene["angles"][0]["label"] == "26.57° E of S"
 
 
+def test_requested_leg_has_no_net_arrow() -> None:
+    q = "A walker goes 6 m west then 8 m north then 2 m east. Find the displacement of the last leg. Draw the vectors."
+    (fence,) = problem_fences([], q, [], True)
+    scene = json.loads(fence.splitlines()[1])
+    assert len(scene["vectors"]) == 3
+    assert scene["vectors"][-1]["dx"] == 2
+
+
 def test_leading_ask_is_not_lost_to_a_later_draw_request() -> None:
     q = "Find the bearing of the last displacement: a walker goes 6 m west then 8 m north then 2 m east. Draw the vectors."
-    assert not problem_fences([], q, [], True)
+    (fallback,) = problem_fences([], q, [], True)
     description = json.dumps(
         {
             "kind": "vectors",
@@ -170,6 +183,7 @@ def test_leading_ask_is_not_lost_to_a_later_draw_request() -> None:
         }
     )
     (drawing,) = problem_fences([description], q, [], True)
+    assert fallback == drawing
     assert all(v["role"] != "result" for v in json.loads(drawing.splitlines()[1])["vectors"])
 
 
@@ -180,3 +194,16 @@ async def test_mixed_headings_still_use_the_compass_reference() -> None:
     assert angle["label"] == "25.28° E of N"
     note, _, _, _ = await build_physics_augmentation(q, Settings())
     assert note and "25.28° E of N" in note and "025.28°" in note
+
+
+@pytest.mark.parametrize(
+    ("which", "expected"),
+    [("first", "270.00°"), ("second", "000.00°"), ("3rd", "090.00°"), ("last", "090.00°")],
+)
+@pytest.mark.parametrize("before", [True, False])
+async def test_bearing_of_a_leg(which: str, expected: str, before: bool) -> None:
+    ask = f"Find the bearing of the {which} displacement"
+    setup = "A walker goes 6 m west then 8 m north then 2 m east"
+    q = (f"{ask}: {setup}" if before else f"{setup}. {ask}") + ". Draw the vectors."
+    note, _, _, _ = await build_physics_augmentation(q, Settings())
+    assert note and expected in note and "333.43°" not in note

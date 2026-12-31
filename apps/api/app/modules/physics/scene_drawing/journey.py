@@ -32,6 +32,28 @@ def to_origin(question: str) -> bool:
     return _TO_ORIGIN.search(question) is not None
 
 
+_ORDER = ("first", "second", "third", "fourth", "fifth")
+_LEG = re.compile(
+    rf"\b({'|'.join(_ORDER)}|last|[1-5](?:st|nd|rd|th))\s+(?:displacement|leg|vector)\b",
+    re.I,
+)
+
+
+def requested_leg(question: str) -> int | None:
+    """Index of a single requested segment, in travel order. Last is -1."""
+    mentions = list(_LEG.finditer(question))
+    if len(mentions) != 1 or to_origin(question):
+        return None
+    mention = mentions[0]
+    clause = re.split(r"[.?!:;]", question[: mention.start()])[-1]
+    if not ASK_VERBS.search(clause):
+        return None
+    rank = mention[1].lower()
+    if rank == "last":
+        return -1
+    return _ORDER.index(rank) if rank in _ORDER else int(rank[0]) - 1
+
+
 def asks_about_trip(prefix: str) -> bool:
     """Every leading ask must describe the trip, even if a later one just asks to draw."""
     for clause in re.split(r"[.?!:;]", prefix):
@@ -42,7 +64,12 @@ def asks_about_trip(prefix: str) -> bool:
 
 
 def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
-    if len(question) > 1000 or not re.search(r"\bdisplacements?\b", question, re.I):
+    if len(question) > 1000:
+        return None
+    target = requested_leg(question)
+    if target is not None:
+        question = _LEG.sub("displacement", question)
+    if not re.search(r"\bdisplacements?\b", question, re.I):
         return None
     if re.search(
         r"\b(?:not|never|except|relative|difference|reverse\w*|graph|plot|chart|or)\b",
@@ -54,6 +81,8 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     givens = [g for g in stated.left if g.dimension == dimension_of("m")]
     angles = [g for g in stated.left if g.dimension == dimension_of("°")]
     if not 2 <= len(givens) <= 5 or len(givens) + len(angles) != len(stated.left):
+        return None
+    if target is not None and target >= len(givens):
         return None
     text = stated.text
     if not asks_about_trip(text[: givens[0].start]):
