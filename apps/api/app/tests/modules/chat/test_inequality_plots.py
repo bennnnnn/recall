@@ -23,6 +23,8 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
     [
         (r"Solve $2x+3\leq 7$ and show it on a number line", r"x \le 2", 1),
         (r"Solve $2x+3\geq 7$ and graph it", r"x \ge 2", 1),
+        (r"Solve $|2x-1|\leq 5$ and graph it.", r"-2 \le x \le 3", 1),
+        ("2x+3<7 and show it on a number line", "x < 2", 1),
         ("Solve $2x+3<7$ and show it on a number line", "x < 2", 1),
         (r"Solve \(2x+3<7\) and graph it.", "x < 2", 1),
         ("Solve -3x+7 ≤ 16 and graph the solution on a number line.", r"x \ge -3", 1),
@@ -84,6 +86,8 @@ def test_bounded_region_parallel_edges_and_strict_sides() -> None:
     "text",
     [
         "Solve x > 4 and graph x^2.",
+        "Explain x > 4 and graph it.",
+        "Other(x) < 7 and graph it.",
         "Solve x < 3 and graph it over the integers.",
         "Graph y>x or y<-x.",
         "Graph x+y<4 and x+y>2. Find the area.",
