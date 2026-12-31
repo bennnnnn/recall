@@ -250,6 +250,12 @@ def held_to_the_ask(
     # reply keeps its words with no line (review).
     emptied = not out.strip() and (out != text or ctx.drawing is not None or dropped is not None)
     kind = owed_kind(decision, ctx) or ((dropped or "diagram") if emptied else None)
+    block = ctx.verified_subject
+    explanation = (
+        block.diagram_note.get(language)
+        if kind == "diagram" and block and block.diagram_note
+        else None
+    )
     if shows_a_picture(out):
         # Drawn as asked: the reply's words about drawing it ("the app has no scene for
         # this", "I can draw the graphs if you want") are false beside it (``picture_talk``).
@@ -264,7 +270,11 @@ def held_to_the_ask(
         )
         # Its leads into nothing go only where a stand-in came out: "Here's how to read the
         # graph:" over its own sections is a lead (review of #2718).
-        return without_orphan_leads(kept) if took_out or kept != out else kept
+        if took_out or kept != out:
+            kept = without_orphan_leads(kept)
+        if explanation and explanation not in kept:
+            return f"{kept.rstrip()}\n\n{explanation}\n"
+        return kept
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
         # structure:") would point at nothing, so it goes too. The line that says a picture
@@ -286,7 +296,9 @@ def held_to_the_ask(
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
     if dropped is None and not took_out and _asks_what_to_draw(line, out):
         return out
-    note = not_drawn_line(kind, language)
+    note = explanation or not_drawn_line(kind, language)
+    if explanation and explanation in out:
+        return out
     if owed_kind(decision, ctx) is not None:
         # The line says it was not drawn: the reply's own "I cannot animate this" beside it
         # says so twice, and a program offered in its place is no answer (2026-12-02). Its

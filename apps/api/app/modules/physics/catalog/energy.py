@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.modules.physics.catalog.spring import OTHER_PENDULUMS
 from app.modules.physics.motion import ROLLING_BODY_MARKER
+from app.modules.physics.net_force import NOT_NET_FORCE_MARKER
 from app.modules.physics.vertical_work import downward_displacement, vertical_work_target
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 
@@ -260,6 +261,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             inputs=(frozenset({"F", "d", "m"}),),
             cues=("from rest",),
             excludes=(
+                NOT_NET_FORCE_MARKER,
                 "coefficient",
                 "rough",
                 "kinetic friction",

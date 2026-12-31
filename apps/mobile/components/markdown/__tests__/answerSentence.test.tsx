@@ -12,6 +12,13 @@ jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 
 describe("an answer written as a sentence", () => {
+  it.each([true, false])("keeps inline quantities with their brackets while streaming=%s", async (streaming) => {
+    const content = "**Answer**\n" + String.raw`It moves. The pull ($20.81\ \text{N}$) exceeds friction ($10.41\ \text{N}$).`;
+    const screen = await render(<MarkdownContent content={content} streaming={streaming} />);
+    expect(screen.getByLabelText(/It moves\. The pull \(.*20\.81.*\) exceeds friction \(.*10\.41.*\)\./)).toBeOnTheScreen();
+    expect(screen.queryByText("It moves. The pull (")).toBeNull();
+  });
+
   it.each([
     "**Answer**\nA line from $(-3, -5)$ to $(3, 7)$ — slope $2$, $y$-intercept $1$.",
     "**Answer**  \n" + String.raw`Slope $2$, $y$-intercept $1$. A line from $(-3, -5)$ to $(3, 7)$.`,

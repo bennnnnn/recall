@@ -11,9 +11,11 @@ from app.core.readings import kept_answer, kept_per_turn, run_with_readings
 from app.modules.physics.block import _build_physics_block
 from app.modules.physics.chain_solve import solve_chain
 from app.modules.physics.extract import extract_physics_intent, needs_physics
+from app.modules.physics.net_force import others_share_the_force
 from app.modules.physics.parts import answers_part_of, asks_count
 from app.modules.physics.place_parts import solve_at_places
 from app.modules.physics.reply_policy import PHYSICS_REPLY_POLICY
+from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.modules.physics.split_parts import solve_in_parts
 from app.services.solving import VerifiedPhysicsBlock, wrap_verified_physics
 from app.services.stem.latex_markup import without_markup
@@ -21,6 +23,50 @@ from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT, SELF_CHECK_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
+
+
+def _motion_note(ops: list[str | None], question: str) -> dict[str, str] | None:
+    """Applied work can be known even though other forces affect the motion."""
+    if (
+        ops != ["work"]
+        or not SEES_MOTION.search(question)
+        or not others_share_the_force(question.lower())
+    ):
+        return None
+    return {
+        "en": (
+            "The work tells us how much energy this force transfers. "
+            "To animate the motion, I need the net force along the path."
+        ),
+        "es": (
+            "El trabajo indica cuánta energía transfiere esta fuerza. Para animar el movimiento "
+            "necesito la fuerza neta a lo largo del recorrido."
+        ),
+        "fr": (
+            "Le travail indique l'énergie transférée par cette force. Pour animer le mouvement, "
+            "il me faut la force résultante le long du trajet."
+        ),
+        "pt": (
+            "O trabalho indica quanta energia essa força transfere. Para animar o movimento, "
+            "preciso da força resultante ao longo do percurso."
+        ),
+        "tr": (
+            "İş, bu kuvvetin aktardığı enerjiyi gösterir. "  # noqa: RUF001 - Turkish spelling
+            "Hareketi canlandırmak için yol boyunca net kuvveti bilmem gerekiyor."  # noqa: RUF001 - Turkish spelling
+        ),
+        "ru": (
+            "Работа показывает, сколько энергии передаёт эта сила. Для анимации движения "
+            "нужно знать равнодействующую всех сил вдоль траектории."
+        ),
+        "am": (
+            "ሥራው ይህ ኃይል ምን ያህል ኢነርጂ እንደሚያስተላልፍ ያሳያል። "
+            "እንቅስቃሴውን ለማሳየት በመንገዱ አቅጣጫ ያለውን ጠቅላላ ኃይል ማወቅ ያስፈልገኛል።"
+        ),
+        "hi": (
+            "कार्य बताता है कि यह बल कितनी ऊर्जा स्थानांतरित करता है। गति का ऐनिमेशन "
+            "दिखाने के लिए मुझे पथ की दिशा में लगने वाला कुल बल चाहिए।"
+        ),
+    }
 
 
 def unverified_physics_note() -> str:
@@ -201,6 +247,7 @@ def _solve_physics_request(
         read_text=read_text,
         data_figures=data_figures(block.physics_intent, user_content, graded=graded),
         figures_graded=graded,
+        diagram_note=_motion_note(ops, user_content),
     )
 
 

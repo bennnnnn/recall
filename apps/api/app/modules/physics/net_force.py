@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.extractors.cues import COEFFICIENT_BETWEEN, COEFFICIENT_LEADS
+from app.modules.physics.force_mentions import air_resistance_stated
 from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.words import word_pattern
 
@@ -102,4 +103,8 @@ def others_share_the_force(lower: str) -> bool:
     force."""
     if states_net_force(lower):
         return False
-    return friction_acts(lower) or any(word_pattern(word).search(lower) for word in _OTHER_FORCES)
+    return (
+        friction_acts(lower)
+        or air_resistance_stated(lower)
+        or any(word_pattern(word).search(lower) for word in _OTHER_FORCES)
+    )

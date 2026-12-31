@@ -96,6 +96,27 @@ async def test_a_drawn_picture_needs_no_line() -> None:
 
 
 @pytest.mark.asyncio
+async def test_diagram_note_covers_an_absent_or_partial_drawing() -> None:
+    from app.services.solving import VerifiedSolveBlock
+
+    block = VerifiedSolveBlock(
+        text="",
+        subject="physics",
+        diagram_note={"en": "Need the net force.", "es": "Falta la fuerza neta."},
+    )
+    ctx = _ctx("Animate it.", _decision("physics", "diagram"), verified_subject=block)
+    assert held_to_the_ask("40 J", ctx, "es").strip() == "40 J\n\nFalta la fuerza neta."
+    assert held_to_the_ask("40 J", ctx, "fr").endswith(not_drawn_line("diagram", "fr") + "\n")
+    diagram = '```simulation\n{"type":"vector_sum"}\n```'
+    for reply in ("40 J", diagram):
+        shown = held_to_the_ask(reply, ctx, "en")
+        assert shown.strip() == reply + "\n\nNeed the net force."
+        assert held_to_the_ask(shown, ctx, "en") == shown
+    ctx = _ctx("Draw its graph.", _decision("physics", "graph"), verified_subject=block)
+    assert held_to_the_ask("40 J", ctx, "en").endswith(not_drawn_line("graph", "en") + "\n")
+
+
+@pytest.mark.asyncio
 async def test_an_empty_reply_is_the_line_alone_in_the_reply_s_language() -> None:
     ctx = _ctx("ग्राफ़ बनाओ।", _decision("maths", "graph"))
     assert held_to_the_ask("", ctx, "hi") == f"{not_drawn_line('graph', 'hi')}\n"

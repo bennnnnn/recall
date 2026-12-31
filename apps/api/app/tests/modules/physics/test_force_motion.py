@@ -103,6 +103,8 @@ def test_work_displacement_and_force_are_in_the_same_frame() -> None:
         _CART.replace("from rest", "at constant speed"),
         _CART.split("Animate")[0],
         _CART + " The cart is attached to a stretched spring.",
+        _CART + " Air resistance is significant.",
+        _CART + " Drag cannot be neglected.",
         _CART + " The cart pulls a hanging load over a pulley.",
         _CART + " The acceleration is 3 m/s².",
     ],
@@ -122,6 +124,84 @@ def test_one_force_has_the_same_motion_without_a_body_description(layout: str) -
 
 def test_work_track_allows_a_stated_gravity() -> None:
     assert _cart(_CART + " Use g=10 m/s².") == _cart(_CART)
+
+
+def test_ignored_resistance_does_not_cancel_a_track() -> None:
+    assert _cart(_CART + " Ignore air resistance.") == _cart(_CART)
+
+
+@pytest.mark.parametrize("span", ["6 m", "3 s"])
+@pytest.mark.parametrize("other", ["Air resistance acts.", "A spring pulls back."])
+def test_applied_force_alone_does_not_verify_a_speed(span: str, other: str) -> None:
+    setup = f"A 12 N force pulls a 3 kg cart from rest {span} along a smooth level track. "
+    ask = " Find its final speed."
+    assert extract_physics_intent(setup + ask) is not None
+    assert extract_physics_intent(setup + other + ask) is None
+    net = setup.replace("12 N force", "12 N net force")
+    assert extract_physics_intent(net + other + ask) is not None
+
+
+@pytest.mark.parametrize(
+    ("condition", "explain"),
+    [("Air resistance acts.", True), ("A spring pulls back.", True), ("Ignore drag.", False)],
+)
+def test_work_remains_verified_even_when_motion_is_not_known(condition: str, explain: bool) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    question = (
+        "A 12 N force pulls a 3 kg cart from rest 6 m along a smooth level track. "
+        f"{condition} Calculate work done by the applied force."
+    )
+    for animate in (True, False):
+        _, block = solve_physics_request(
+            question + (" Animate the cart." if animate else ""), get_settings(), True
+        )
+        assert block and block.canonical_answer == "72 J"
+        if explain and animate:
+            assert block.diagram_note and "net force" in block.diagram_note["en"]
+        else:
+            assert not block.diagram_note
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "stationary cart of mass 4 kg",
+        "stationary object with a mass of 4 kg",
+        "stationary ball whose mass is 4 kg",
+        "body at rest of mass 4 kg",
+    ],
+)
+def test_mass_owns_the_state_of_its_body(target: str) -> None:
+    def collision(body: str) -> str:
+        return (
+            f"A cart of mass 2 kg moving right at 6 m/s collides with a {body}. "
+            "They stick together. What is their velocity after impact? Animate the collision."
+        )
+
+    standard = extract_physics_intent(collision("stationary 4 kg cart"))
+    stated = extract_physics_intent(collision(target))
+    assert stated and standard and stated.physics_params == standard.physics_params
+    (scene,) = solve_physics(stated).simulation_specs
+    first, second = scene.bodies
+    mid = len(first.path) // 2
+    assert first.path[0][0] < first.path[mid][0]
+    assert second.path[0] == second.path[mid]
+    for body in scene.bodies:
+        assert body.path[-1][0] - body.path[mid][0] == pytest.approx(
+            (first.path[mid][0] - first.path[0][0]) / 3, abs=0.001
+        )
+    assert extract_physics_intent(collision(target + " moving at 2 m/s")) is None
+
+
+def test_a_resting_first_body_keeps_its_state_across_the_contact_verb() -> None:
+    reading = extract_physics_intent(
+        "A 2 kg cart at rest is hit by a cart of mass 4 kg moving at 3 m/s. "
+        "They stick together. What is their velocity?"
+    )
+    assert reading and reading.physics_params
+    assert reading.physics_params["v1"] == 0 and reading.physics_params["v2"] == 3
 
 
 def test_equilibrium_acceleration_shows_actual_static_friction() -> None:

@@ -45,9 +45,13 @@ _MASS = re.compile(rf"({NUMBER})\s*({MASS_UNITS})(?![A-Za-z0-9/^])", re.IGNORECA
 _SPEED = re.compile(rf"({NUMBER})\s*({VELOCITY_UNIT_PATTERN})(?![A-Za-z0-9/^])", re.IGNORECASE)
 _LENGTH = re.compile(rf"({NUMBER})\s*({LENGTH_UNIT_PATTERN})(?![A-Za-z0-9/^])", re.IGNORECASE)
 _REST = re.compile(r"\bat rest\b|\bstationary\b|\binitially still\b", re.IGNORECASE)
-# "sticks to a stationary 1 kg cart": the rest word before a mass is that body's.
+# A state immediately before the mass belongs to that body, whether the
+# mass precedes its noun or follows it as an attribute. Allow a single head
+# noun, never an intervening clause ("at rest collides with a ...").
+_MASS_ATTRIBUTE = r"(?:(?:of|with)\s+(?:a\s+)?mass(?:\s+of)?|whose\s+mass\s+is)"
 _REST_BEFORE_MASS = re.compile(
-    r"(?:\bat rest\b|\bstationary\b|\binitially still\b)\s*$", re.IGNORECASE
+    rf"(?:{_REST.pattern})(?:\s+(?:[A-Za-z-]+\s+)?{_MASS_ATTRIBUTE})?\s*$",
+    re.IGNORECASE,
 )
 _ELASTIC = re.compile(r"\belastic(?:ally)?\b", re.IGNORECASE)
 # The collision's type asked about, not stated: "Is the collision elastic?", "whether it
