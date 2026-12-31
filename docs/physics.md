@@ -649,6 +649,11 @@ The binder reads these laws, beside the extractors' own:
 
 ## Pictures
 
+For an explicitly requested capacitor voltage curve the reader uses the
+catalog's RC law, the supplied or initial voltage, one resistance, one
+capacitance and a stated end time. Each sample uses SI internally and the
+axes use the original units. A target voltage alone cannot set the scale.
+
 A verified answer carries its picture (a question in parts, one per part), a `simulation` fence (schema v2,
 `schemas/simulation.py`). The server samples every position and every frame. The phone walks
 the samples and never re-derives motion. Two kinds of picture exist:

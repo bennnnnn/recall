@@ -161,7 +161,7 @@ def described_relation(body: str, texts: Sequence[str]) -> list[GraphBlockSpec]:
     for text in [t for t in texts if t and t.strip()][:_MAX_TEXTS]:
         curve = _checked(relation, text)
         if curve is not None:
-            return [_graph(relation.law, curve)]
+            return [relation_plot(curve)]
     logger.info("described relation %s not drawn: no text it checks against", relation.law)
     return []
 
@@ -330,7 +330,8 @@ def _labelled_constant(stated: Stated, written: str, sample: str) -> Given | Non
     return None
 
 
-def _graph(law: Law, curve: Curve) -> GraphBlockSpec:
+def relation_plot(curve: Curve) -> GraphBlockSpec:
+    """Sample an SI curve, retaining the displayed units and exact corners."""
     step = (curve.high - curve.low) / curve.samples
     along = {curve.low + step * i for i in range(curve.samples + 1)}
     along.update(at for at in curve.corners if curve.low <= at <= curve.high)
