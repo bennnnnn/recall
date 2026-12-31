@@ -7,48 +7,19 @@ import re
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number
+from app.modules.physics.isobar import single_isobar
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
-from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
-from app.services.law_binding.ask import ASK_VERBS
 
 _PV = re.compile(
     r"\b(?:p\s*[-\u2013\u2212]?\s*v|pressure\s*(?:[-\u2013]|vs\.?|versus|against)\s*volume)\b", re.I
 )
-_ISOBAR = re.compile(
-    r"\b(?:isobaric(?:ally)?|(?:constant|fixed|uniform) pressure"
-    r"|pressure (?:is |remains |held )?constant)\b",
-    re.I,
-)
-_OTHER_PATH = re.compile(
-    r"\b(?:cycle|isothermal\w*|adiabatic\w*|isochoric\w*|stages?|variable|varying)\b", re.I
-)
-_NEGATED_CONSTRAINT = re.compile(
-    r"(?:\b(?:non|not|never|no|without)\b|n['\u2019]t\b)"
-    r"[\s\-\u2010-\u2014]*(?:\w+\s+){0,4}(?:constant|fixed|uniform|isobaric\w*)\b",
-    re.I,
-)
-_SEQUENCE = re.compile(r"\b(?:then|subsequently|afterwards?)\b[,\s]*", re.I)
-
-
-def _single_isobar(question: str) -> bool:
-    """Require an affirmative constraint. Separate ordered tasks from ordered states."""
-    if (
-        not _ISOBAR.search(question)
-        or _OTHER_PATH.search(question)
-        or _NEGATED_CONSTRAINT.search(question)
-    ):
-        return False
-    for clause in _SEQUENCE.split(question)[1:]:
-        if not (ASK_VERBS.match(clause) or asks_for_a_drawing(clause) or asks_to_see(clause)):
-            return False
-    return True
 
 
 def pressure_volume_path(question: str) -> GraphBlockSpec | None:
     """An ordered pair of volumes at one pressure. A heat transfer does
     not affect the P-V path. No inference from two unordered states."""
-    if not _PV.search(question) or not _single_isobar(question):
+    if not _PV.search(question) or not single_isobar(question):
         return None
     if conditional_setup(question):
         return None

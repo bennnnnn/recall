@@ -144,10 +144,9 @@ export function trajectoryAxisLayout(
 /**
  * Position along the sampled path at `progress` (0 → 1).
  *
- * The solver samples both trajectory kinds at uniform time steps, so the array
- * index *is* the clock — even for `parametric`, where neither axis is time.
- * Walking it at a constant rate therefore reproduces the real motion (fast at
- * launch, slow at the apex) with no physics repeated here.
+ * Parametric paths and simulation tracks use uniform time steps. On a time
+ * axis, sample spacing may vary across phases. Interpolate by horizontal
+ * position so a short phase takes its stated share of the playback.
  *
  * Progress is clamped: a spring or an interrupted timing can overshoot, and an
  * out-of-range index would read `undefined` and render the dot at NaN.
@@ -155,12 +154,27 @@ export function trajectoryAxisLayout(
 export function trajectoryPointAt(
   points: readonly ScreenPoint[],
   progress: number,
+  timeAxis = false,
 ): ScreenPoint {
   "worklet";
   const last = points.length - 1;
   if (last < 0) return { px: 0, py: 0 };
   if (last === 0) return points[0];
   const clamped = progress < 0 ? 0 : progress > 1 ? 1 : progress;
+  if (timeAxis) {
+    const px = points[0].px + clamped * (points[last].px - points[0].px);
+    let start = 0;
+    let end = last;
+    while (end - start > 1) {
+      const mid = Math.floor((start + end) / 2);
+      if (points[mid].px <= px) start = mid;
+      else end = mid;
+    }
+    const left = points[start];
+    const right = points[end];
+    const fraction = (px - left.px) / (right.px - left.px);
+    return { px, py: left.py + fraction * (right.py - left.py) };
+  }
   const at = clamped * last;
   const lo = Math.floor(at);
   const hi = lo + 1 > last ? last : lo + 1;

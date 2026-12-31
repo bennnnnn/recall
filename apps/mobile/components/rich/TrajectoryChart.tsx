@@ -111,8 +111,15 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
     loop: false,
     resetKey,
   });
+  const timeAxis = useMemo(
+    () =>
+      spec.variable === "t" &&
+      spec.trajectory_type !== "parametric" &&
+      screenPoints.every((point, i) => !i || point.px > screenPoints[i - 1].px),
+    [screenPoints, spec.variable, spec.trajectory_type],
+  );
   const dot = useDerivedValue(() => {
-    const point = trajectoryPointAt(screenPoints, progress.value);
+    const point = trajectoryPointAt(screenPoints, progress.value, timeAxis);
     return { x: point.px, y: point.py };
   });
 

@@ -25,6 +25,18 @@ describe("trajectoryPointAt", () => {
     expect(trajectoryPointAt(L_SHAPE, 0.5)).toEqual({ px: 10, py: 0 });
   });
 
+  it("uses elapsed time for unequal intervals on a time axis", () => {
+    const pulse = [
+      { px: 20, py: 80 },
+      { px: 120, py: 0 },
+      { px: 320, py: 80 },
+    ];
+    expect(trajectoryPointAt(pulse, 1 / 3, true)).toEqual(pulse[1]);
+    expect(trajectoryPointAt(pulse, 0.5, true)).toEqual({ px: 170, py: 20 });
+    expect(trajectoryPointAt(pulse, 2, true)).toEqual(pulse[2]);
+    expect(trajectoryPointAt(pulse, 0.5)).toEqual(pulse[1]);
+  });
+
   it("interpolates between neighbouring samples", () => {
     expect(trajectoryPointAt(L_SHAPE, 0.25)).toEqual({ px: 5, py: 0 });
     expect(trajectoryPointAt(L_SHAPE, 0.75)).toEqual({ px: 10, py: 5 });

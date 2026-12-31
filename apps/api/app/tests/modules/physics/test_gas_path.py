@@ -95,6 +95,10 @@ def test_area_and_playback_follow_the_order_of_states(
     "setup",
     [
         "from 2 L to 5 L at pressure 150 kPa that isn't held constant",
+        "from 2 L to 5 L at constant pressure of 150 kPa (gauge)",
+        "from 2 L to 5 L at constant pressure 150 kPa above atmospheric pressure",
+        "from 2 L to 5 L at constant pressure 150 kPa, followed by cooling at constant volume",
+        "from 2 L to 5 L at constant pressure 150 kPa and is compressed back to its initial state",
         "from 2 L to 5 L at non-constant pressure, initially 150 kPa",
         "from 2 L to 5 L at nonconstant pressure, initially 150 kPa",
         "from 2 L to 5 L at 150 kPa but not at constant pressure",
@@ -110,3 +114,19 @@ def test_area_and_playback_follow_the_order_of_states(
 )
 def test_ambiguous_or_incomplete_isobar_has_no_area(setup: str) -> None:
     assert not problem_fences([], f"A gas expands {setup}. Draw a P-V graph.", [], True)
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        "non-constant pressure, initially 150 kPa",
+        "constant pressure of 150 kPa (gauge)",
+        "constant pressure 150 kPa followed by cooling at constant volume",
+        "150 kPa in a non-isobaric expansion",
+    ],
+)
+def test_no_checked_work_for_an_unsupported_process(constraint: str) -> None:
+    q = f"A gas expands from 2 L to 5 L at {constraint}. Draw a P-V graph. Can I find the exact work?"
+    intent = extract_physics_intent(q)
+    assert intent is None or intent.physics_op != "isobaric_work"
+    assert not problem_fences([], q, [], True)
