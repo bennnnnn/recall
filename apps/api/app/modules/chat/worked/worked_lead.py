@@ -399,9 +399,9 @@ def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
         if "$" in paragraph and _VALUE_SIGN.search(paragraph):
             if _CHECK_SECTION.match(paragraph.strip()):
                 check = True
-            elif pieces and not pieces[-1][1] and paragraph.lstrip().startswith("$"):
-                # A substitution and the equality it reaches may each be
-                # their own paragraph, as may each of several roots.
+            elif pieces and not pieces[-1][1] and not _a_heading(paragraph.strip().splitlines()[0]):
+                # A substitution may begin with its root label. Keep the
+                # section together until a new heading or non-maths paragraph.
                 check = True
             elif pieces and _CHECK_SECTION.fullmatch(pieces[-1][0].strip()):
                 pieces[-1] = (pieces[-1][0], False)
