@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.modules.physics.optic_elements import LIGHT_INSIDE_MARKER
+from app.modules.physics.optic_elements import AIR_INDEX_STATED, LIGHT_INSIDE_MARKER
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 from app.services.law_binding.words import angle_to
 
@@ -157,8 +157,10 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "n_1",
                 dimensionless=True,
                 words=("from", "leaves", "travelling in", "traveling in"),
-                # Bind explicit indices before applying the incident medium's default.
-                # Otherwise a stated n₁ fills n₂ and leaves the second index unused.
+                # Reserve the incident index before binding the destination
+                # unless the incident material carries its own stated index.
+                implied=(("from air", 1.0), ("from a vacuum", 1.0)),
+                implied_unless=("re:" + AIR_INDEX_STATED,),
                 fallback="incident_from_air",
             ),
             var(

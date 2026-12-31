@@ -43,3 +43,14 @@ def test_explicit_indices_drive_both_refraction_paths(medium: str, first: str, s
 def test_an_explicit_incident_index_cannot_fill_both_media() -> None:
     question = "Light goes from air (n = 1) into glass at 30° to the normal. Find refraction angle."
     assert extract_physics_intent(question) is None
+
+
+@pytest.mark.parametrize("link", ["to", "into"])
+def test_unstated_source_does_not_take_the_destination_index(link: str) -> None:
+    text = (
+        f"Light goes from air {link} glass of refractive index 1.5 at 30° to the normal. "
+        "Find the angle of refraction."
+    )
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_params == {"n1": 1, "n2": 1.5, "angle": 30}
+    assert solve_physics(intent).simulation_specs

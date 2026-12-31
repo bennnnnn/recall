@@ -23,6 +23,7 @@ from app.modules.physics.extractors.stated_constant import (
     value_or_default,
 )
 from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.optic_elements import AIR_INDEX_STATED
 from app.services.law_binding.spec import VariableSpec
 from app.services.text.text_match import word_index
 
@@ -122,10 +123,6 @@ _PASSES_FROM_INSIDE_RE = re.compile(
 
 def light_enters_from_air(lower: str) -> bool:
     """A ray that strikes a medium and is never said to start inside one."""
-    # The incident medium has to be the source. "Refraction in air"
-    # describes the destination and cannot imply the incident index.
-    if word_index(lower, "from air") >= 0 or word_index(lower, "from a vacuum") >= 0:
-        return True
     return _ENTERS_RE.search(lower) is not None and _STARTS_INSIDE_RE.search(lower) is None
 
 
@@ -142,10 +139,7 @@ _FROM_A_MEDIUM_INTO_AIR_RE = re.compile(
 # Something sent back into air ("part of it reflects back into the air"), or air's own index
 # written beside it ("into air (n = 1)"): the light's way into air is not the asked one, or
 # its index is stated and read as written.
-_NOT_THE_WAY_OUT_RE = re.compile(
-    r"\breflect\w*|\b(?:air|vacuum)\s*[,(]?\s*(?:n\b|n\s*=|index|refractive)"
-    r"|\bindex\s+of\s+(?:the\s+)?(?:air|vacuum)\b"
-)
+_NOT_THE_WAY_OUT_RE = re.compile(r"\breflect\w*|" + AIR_INDEX_STATED)
 
 
 def light_leaves_into_air(lower: str) -> bool:

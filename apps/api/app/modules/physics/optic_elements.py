@@ -20,6 +20,13 @@ from __future__ import annotations
 
 import re
 
+# Explicit material indices override the same default on either side
+# of an interface, irrespective of which way the light travels.
+AIR_INDEX_STATED = (
+    r"\b(?:air|vacuum)\s*[,(]?\s*(?:n(?:_?[12])?\b|n\s*=|index|refractive)"
+    r"|\bindex\s+of\s+(?:the\s+)?(?:air|vacuum)\b"
+)
+
 # "biconcave" and "double-concave" too; a plane mirror beside a convex lens is no convex mirror.
 _CONVEX = re.compile(r"convex\b")
 _CONCAVE = re.compile(r"concave\b")
