@@ -97,3 +97,18 @@ def test_transition_after_source(verb: str, boundary: str) -> None:
     intent = extract_physics_intent(text)
     assert intent is not None and intent.physics_op == "snell_refraction_angle"
     assert solve_physics(intent).quantities[0].value == pytest.approx(19.47, abs=0.005)
+
+
+@pytest.mark.parametrize("boundary", ["on", "onto", "into", "through"])
+def test_same_transition_binds_solver_and_diagram(boundary: str) -> None:
+    text = (
+        f"Light is incident from air (n = 1.0003) {boundary} a glass block (n = 1.5) "
+        "at 30° to the normal. Find the angle of refraction."
+    )
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_params == {"n1": 1.0003, "n2": 1.5, "angle": 30}
+    values = {"angle": "30°", "index_from": "1.0003", "index": "1.5"}
+    block = {"kind": "scene", "scene": "refraction", "values": values}
+    assert problem_fences([json.dumps(block)], text, [], True)
+    values.update(index_from="1.5", index="1.0003")
+    assert not problem_fences([json.dumps(block)], text, [], True)

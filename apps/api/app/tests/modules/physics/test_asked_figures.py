@@ -434,3 +434,14 @@ def test_flat_and_nested_descriptions_reach_illustrations(
 ) -> None:
     (scene,) = _drawn(question, [], block)
     assert scene["title_key"] == "illustration"
+
+
+@pytest.mark.parametrize("name", ["u", "v0", "initial velocity"])
+def test_labelled_zero_at_rest(name: str) -> None:
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m"}}
+    text = (
+        f"A ball is dropped from rest ({name} = 0) from a height of 20 m. Find the time to ground."
+    )
+    assert _drawn(text, [], block)
+    assert not _drawn(text.replace(name + " =", "n ="), [], block)
+    assert not _drawn(text.replace("= 0", "= 2"), [], block)

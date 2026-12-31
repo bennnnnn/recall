@@ -30,6 +30,10 @@ from app.services.stem.latex_markup import without_markup
 from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
+# Unitless zero is dimension-independent. It represents a speed only
+# when it is the assigned initial velocity of a body starting at rest.
+_INITIAL_VELOCITY = re.compile(r"\b(?:u|v_?(?:0|i)|initial (?:speed|velocity))\s*=\s*$", re.I)
+
 # A clause that sets a condition ("if the second starts 2 s later"), and a delay after a time.
 # The clause must still be open at the time: "If it is dropped, how fast is it after 3 s?" asks.
 _CONDITION_BEFORE = re.compile(
@@ -235,11 +239,13 @@ class Stated:
     def _at_rest(self, given: Given) -> bool:
         """A starting speed of 0 beside words that start the body from rest ("released from
         rest ... u = 0 m/s"): the scenes that start from rest draw it."""
-        return (
-            given.dimension == dimension_of("m/s")
-            and given.value == 0
-            and starts_from_rest(self.text)
-        )
+        if given.value != 0:
+            return False
+        speed = given.dimension == dimension_of("m/s")
+        if given.dimension is None:
+            prefix = self.text[max(0, given.start - 32) : given.start]
+            speed = _INITIAL_VELOCITY.search(prefix) is not None
+        return speed and starts_from_rest(self.text)
 
     def restated(self, given: Given) -> bool:
         """``given`` names again a value one of the scene's parts took ("the 8 N force")."""

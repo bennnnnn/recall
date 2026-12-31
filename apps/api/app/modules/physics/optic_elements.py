@@ -26,7 +26,9 @@ REFRACTIVE_INDEX = re.compile(
     re.IGNORECASE,
 )
 _INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
-_TRANSITION = re.compile(r"\b(?:to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b")
+MEDIUM_TRANSITION = re.compile(
+    r"\b(?:to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b", re.IGNORECASE
+)
 
 
 def implied_incident_index(lower: str) -> float | None:
@@ -41,7 +43,7 @@ def implied_incident_index(lower: str) -> float | None:
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
 
-    transition = _TRANSITION.search(lower, source.end())
+    transition = MEDIUM_TRANSITION.search(lower, source.end())
     end = transition.start() if transition else len(lower)
     incident = read_givens(lower[source.end() : end], PHYSICS_UNITS)
     return None if any(item.dimension is None for item in incident) else 1.0
