@@ -56,3 +56,28 @@ def test_reverse_machine_keeps_the_missing_radius(given: str) -> None:
     assert block and block.canonical_answer == "5 cm"
     assert extract_physics_intent(setup + "Find the axle diameter in cm.") is None
     assert extract_physics_intent(setup + "Find the wheel radius.") is None
+
+
+@pytest.mark.parametrize(
+    ("wheel", "axle"), [("diameter", "radius"), ("radius", "diameter"), ("diameter", "diameter")]
+)
+def test_measure_before_owner(wheel: str, axle: str) -> None:
+    a = 40 if wheel == "diameter" else 20
+    b = 10 if axle == "diameter" else 5
+    intent = extract_physics_intent(
+        f"A wheel and axle: the {wheel} of the wheel is {a} cm and the {axle} of the axle is {b} cm. "
+        "What effort lifts a load of 800 N?"
+    )
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "200 N"
+
+
+def test_context_is_not_a_second_requested_owner() -> None:
+    intent = extract_physics_intent(
+        "A wheel and axle has a mechanical advantage of 4. The wheel radius is 20 cm. "
+        "What is the radius of the axle in this wheel and axle?"
+    )
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "5 cm"

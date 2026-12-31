@@ -328,6 +328,10 @@ def _solved_for_the_ask(
     # the ask must agree with the owner of the missing input.
     clause = ask_clause(lower) or ""
     owners = {v.words for v in spec.variables if v.required_label and variable_kind(v) == asked}
+    if owners and spec.binding:
+        # A machine name in the ask describes the setup, not either input.
+        for cue in spec.binding.cues:
+            clause = re.sub(rf"\b{re.escape(cue)}\b", "", clause)
     named = {words for words in owners if last_said(clause, words) >= 0}
     alike = twins(spec)
     found = []
