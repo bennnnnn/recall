@@ -61,6 +61,7 @@ from app.modules.physics.scene_drawing.ties import (
 )
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.scene_drawing.vector_layout import SI_UNITS, Arrow, laid_out
+from app.modules.physics.scene_drawing.work_motion import work_motion
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
 
@@ -179,6 +180,35 @@ class _Read:
         return plain_quantity(given.value, given.unit, GIVEN_FIGURES)
 
 
+def stated_force_motion(question: str) -> SimulationBlockSpec | None:
+    """Read a single force and its own mass even when the figure model omitted them."""
+    read = _Read.of(question, SI_UNITS["force"])
+    if len(read.givens) != 1 or read.masses_stated != 1:
+        return None
+    (given,) = read.givens
+    masses = [m for m in read.stated.left if m.start in read.masses.get(given.start, [])]
+    if len(masses) != 1:
+        return None
+    (mass,) = masses
+    headings = read.headings.get(given.start, [])
+    if len(headings) > 1 or (headings and not headings[0].readable):
+        return None
+    heading = headings[0] if headings else None
+    if heading is None and writes_a_direction(question):
+        return None
+    arrow = Arrow(
+        given=given,
+        label=read.label(given),
+        mass=mass,
+        mass_label=read.label(mass),
+        angle=heading.angle if heading else 0,
+        compass=bool(heading and heading.compass),
+        name=None,
+        direction="",
+    )
+    return work_motion(question, arrow)
+
+
 def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]:
     """The arrows one ```draw block describes, drawn; none when it is no vectors block or
     any arrow does not check against the question (``texts[0]``)."""
@@ -197,6 +227,10 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
     arrows = _checked(described, question)
     if arrows is None:
         return []
+    if described.layout == "bodies" and described.quantity == "force" and len(arrows) == 1:
+        motion = work_motion(question, arrows[0])
+        if motion is not None:
+            return [motion]
     # An after the question does not state is left out; the arrows it states still draw.
     after = described.after is not None and _sticks(described, arrows, question)
     if described.after is not None and not after:

@@ -105,7 +105,23 @@ def _incline_sliding(s: _Incline) -> PhysicsResult:
                 else rf"{downhill_ratio:.4f} \le {static_ratio:.4f}"
             ),
         )
+    # The static threshold decides whether to move, never the kinetic
+    # friction or acceleration. Use the normalized slide only for its shape.
+    scenes = incline_scene(
+        deg,
+        mu=mu_s,
+        held=not slides,
+        mass=m or None,
+        g=g,
+        accel=g * (downhill_ratio - static_ratio) if slides else None,
+    )
+    if slides and scenes:
+        scene = scenes[0]
+        if "friction" in scene.arrows:
+            scene.arrow_labels["friction"] = "f"
+        scene.alt = f"The block starts sliding down a {plain_number(deg, GIVEN_FIGURES)}° slope."
     return PhysicsResult(
+        simulation_specs=scenes,
         answer=decision,
         answer_value=decision,
         answer_latex=rf"\text{{{decision}}}",

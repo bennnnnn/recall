@@ -40,6 +40,7 @@ from app.modules.physics.scene_drawing.contract import (
     VECTORS_DRAW_CONTRACT,
     WAVE_VOCABULARY,
 )
+from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.services.stem.figure_read_message import figure_read_message
 
 logger = logging.getLogger(__name__)
@@ -189,13 +190,29 @@ def problem_fences(
     of #2782)."""
     from app.modules.physics.scene_drawing.build import physics_fences
 
-    return physics_fences(
+    fences = physics_fences(
         descriptions,
         [problem_text(question, earlier), question],
         None,
         True,  # the read's block was asked under every contract
         asked,  # but only the student's own request reads a setup with its question
     )
+
+    if fences or not asked or earlier or not SEES_MOTION.search(question):
+        return fences
+    # A missing model description must not lose a motion the whole
+    # question independently determines. Never infer from a partial follow-up.
+    from app.modules.physics.fence import scene_fence
+    from app.modules.physics.force_drawn import sliding
+    from app.modules.physics.force_pictures import force_picture
+    from app.modules.physics.scene_drawing.vectors import stated_force_motion
+
+    scene = stated_force_motion(question)
+    if scene is None:
+        picture = force_picture(question, asked=False)
+        if picture is not None and (resolved := sliding(picture, question)) is not picture:
+            scene = resolved.spec
+    return [scene_fence(scene.model_dump(mode="json", exclude_none=True))] if scene else []
 
 
 async def draw_physics_figure(
@@ -208,7 +225,7 @@ async def draw_physics_figure(
     if not asked and not settings.teaching_figures_enabled:
         return None
     blocks = await read_physics_picture(settings, question, earlier, asked=asked)
-    if not blocks:
+    if not blocks and not (asked and not earlier and SEES_MOTION.search(question)):
         return None
     try:
         fences = await sympy_executor.run_sympy(
