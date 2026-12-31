@@ -17,31 +17,14 @@ export function CountingPicture({ spec }: { spec: TeachingSpec }) {
   return <Board key={JSON.stringify(spec)} spec={spec} />;
 }
 
-/** One set of objects throughout. A step counts one, crosses one out, or deals
- * one to the next group. Only the server supplies the final answer. */
-function Board({ spec }: { spec: TeachingSpec }) {
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
-  const { t } = useTranslation();
+function useCountingProgress(steps: number, startManual: boolean) {
   const reduced = useReduceMotionSetting();
-  const { operation, object } = spec;
-  const first = Number(spec.first);
-  const second = Number(spec.second);
-  const result = Number(spec.result);
-  const subtract = operation === "subtract";
-  const share = operation === "divide";
-  const rows = operation === "multiply";
-  const symbol = subtract ? "−" : share ? "÷" : rows ? "×" : "+";
-  const steps = subtract ? second : share ? first : result;
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"auto" | "manual" | "replay">(
-    spec.manual === true ? "manual" : "auto",
+    startManual ? "manual" : "auto",
   );
   const progress = mode === "auto" && reduced ? steps : step;
   const done = progress === steps;
-  const currentCount = subtract ? first - progress : progress;
-  const spoken = done ? String(spec.speech) : share ? progress + " / " + first : String(currentCount);
-  useLiveAnnouncement(mode === "manual" && step > 0 ? spoken : null);
   const playing = !done && (mode === "replay" || (mode === "auto" && reduced === false));
   useEffect(() => {
     if (!playing) return;
@@ -57,6 +40,28 @@ function Board({ spec }: { spec: TeachingSpec }) {
     setStep(0);
     setMode("replay");
   };
+
+  return { progress, done, advance, replay, manual: mode === "manual" };
+}
+
+/** One set of objects throughout. A step counts one, crosses one out, or deals
+ * one to the next group. Only the server supplies the final answer. */
+function Board({ spec }: { spec: TeachingSpec }) {
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  const { operation, object } = spec;
+  const first = Number(spec.first);
+  const second = Number(spec.second);
+  const result = Number(spec.result);
+  const subtract = operation === "subtract";
+  const share = operation === "divide";
+  const rows = operation === "multiply";
+  const symbol = subtract ? "−" : share ? "÷" : rows ? "×" : "+";
+  const steps = subtract ? second : share ? first : result;
+  const { progress, done, advance, replay, manual } = useCountingProgress(steps, spec.manual === true);
+  const currentCount = subtract ? first - progress : progress;
+  const spoken = done ? String(spec.speech) : share ? progress + " / " + first : String(currentCount);
+  useLiveAnnouncement(manual && progress > 0 ? spoken : null);
 
   const group = (size: number, groupIndex: number) => (
     <View
@@ -118,26 +123,39 @@ function Board({ spec }: { spec: TeachingSpec }) {
           </>
         )}
       </View>
-      {steps > 0 ? (
-        <View style={s.controls}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={advance}
-            style={s.button}
-            testID="counting-step"
-          >
-            <Text style={s.action}>{t("chat.count_tap")}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={replay}
-            style={s.button}
-            testID="counting-replay"
-          >
-            <Text style={s.action}>{t("chat.count_replay")}</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {steps > 0 ? <CountingControls s={s} advance={advance} replay={replay} /> : null}
+    </View>
+  );
+}
+
+function CountingControls({
+  s,
+  advance,
+  replay,
+}: {
+  s: ReturnType<typeof makeStyles>;
+  advance: () => void;
+  replay: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={s.controls}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={advance}
+        style={s.button}
+        testID="counting-step"
+      >
+        <Text style={s.action}>{t("chat.count_tap")}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={replay}
+        style={s.button}
+        testID="counting-replay"
+      >
+        <Text style={s.action}>{t("chat.count_replay")}</Text>
+      </Pressable>
     </View>
   );
 }
