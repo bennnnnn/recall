@@ -240,7 +240,7 @@ _IN_PLANE = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
 _DIRECTION = {(1, 0): "to the right", (-1, 0): "to the left", (0, 1): "up", (0, -1): "down"}
 
 
-def _wire_force_scene(
+def _magnetic_force_scene(
     intent: PhysicsIntent, p: dict[str, float], force: float
 ) -> list[SimulationBlockSpec]:
     """For a normal current, z cross (x,y) = (-y,x). Swap the order for a normal field."""
@@ -252,22 +252,31 @@ def _wire_force_scene(
         "field_into_page",
     }:
         return []
-    if intent.wire_plane_axis is None:
+    if intent.magnetic_plane_axis is None:
         return []
     if not math.isclose(p.get("angle", math.pi / 2), math.pi / 2):
         return []
-    if min(p["I"], p["b_field"], p["wire_L"], force) <= 0:
+    if intent.physics_op == "magnetic_force_charge":
+        if intent.particle_sign is None or p["v"] <= 0 or normal.startswith("current_"):
+            return []
+        polarity = intent.particle_sign
+        carrier = f"v = {given_number(p['v'])} m/s"
+    else:
+        if min(p["I"], p["wire_L"]) <= 0:
+            return []
+        polarity = 1
+        carrier = f"I = {given_number(p['I'])} A"
+    if min(p["b_field"], force) <= 0:
         return []
     out = normal.endswith("out_of_page")
     current_normal = normal.startswith("current_")
     sign = 1 if out == current_normal else -1
-    x, y = _IN_PLANE[intent.wire_plane_axis]
-    fx, fy = -sign * y, sign * x
-    current = f"I = {given_number(p['I'])} A"
+    x, y = _IN_PLANE[intent.magnetic_plane_axis]
+    fx, fy = -polarity * sign * y, polarity * sign * x
     field = f"B = {given_number(p['b_field'])} T"
-    centre, arrow = (current, field) if current_normal else (field, current)
+    centre, arrow = (carrier, field) if current_normal else (field, carrier)
     result = f"F = {plain_number(force)} N"
-    if max(len(current), len(field), len(result)) > 24:
+    if max(len(carrier), len(field), len(result)) > ARROW_LABEL_MAX:
         return []
     return [
         SimulationBlockSpec(
@@ -320,7 +329,7 @@ def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
                 rf"\sin({_angle_label(intent)})",
             ),
             quantities=(QuantityResult("", value, "N"),),
-            simulation_specs=_wire_force_scene(intent, p, value),
+            simulation_specs=_magnetic_force_scene(intent, p, value),
         )
     return PhysicsResult(
         answer=(
@@ -330,44 +339,32 @@ def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
         formulas=(r"F = BIL",),
         substitutions=(rf"F = {p['b_field']:g} \cdot {p['I']:g} \cdot {p['wire_L']:g}",),
         quantities=(QuantityResult("", value, "N"),),
-        simulation_specs=_wire_force_scene(intent, p, value),
+        simulation_specs=_magnetic_force_scene(intent, p, value),
     )
 
 
 def _magnetic_force_charge(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
-    value = p["Q"] * p["v"] * p["b_field"]
+    # q's sign changes the vector direction, never its magnitude.
+    charge = abs(p["Q"])
+    value = charge * p["v"] * p["b_field"]
+    formula = r"F = \lvert q\rvert vB"
+    product = rf"{charge:g} \cdot {p['v']:g} \cdot {p['b_field']:g}"
+    detail: str | None = "field perpendicular to the motion"
     if "angle" in p:
-        value *= math.sin(p["angle"])
-        return PhysicsResult(
-            answer=(
-                rf"F = qvB\sin\theta = {p['Q']:g} \cdot {p['v']:g} \cdot "
-                rf"{p['b_field']:g} \cdot \sin({_angle_label(intent)}) "
-                rf"\approx {value:.4g} \text{{ N}}"
-            ),
-            formulas=(r"F = qvB\sin\theta",),
-            substitutions=(
-                rf"F = {p['Q']:g} \cdot {p['v']:g} \cdot {p['b_field']:g} \cdot "
-                rf"\sin({_angle_label(intent)})",
-            ),
-            quantities=(QuantityResult("", value, "N"),),
-        )
-    number_format = ".4g" if 0 < abs(value) < 0.01 else ".2f"
+        value *= abs(math.sin(p["angle"]))
+        formula += r"\sin\theta"
+        product += rf" \cdot \sin({_angle_label(intent)})"
+        detail = None
+    scenes = _magnetic_force_scene(intent, p, value)
+    if scenes:
+        arrow = scenes[0].vectors[-1]
+        detail = _DIRECTION[int(arrow.dx), int(arrow.dy)]
     return PhysicsResult(
-        answer=(
-            rf"F = qvB = {p['Q']:g} \cdot {p['v']:g} \cdot {p['b_field']:g} "
-            rf"\approx {format(value, number_format)} \text{{ N}}"
-        ),
-        formulas=(r"F = qvB",),
-        substitutions=(rf"F = {p['Q']:g} \cdot {p['v']:g} \cdot {p['b_field']:g}",),
-        # The full form carries sin(theta); this is the perpendicular case.
-        quantities=(
-            QuantityResult(
-                "",
-                value,
-                "N",
-                detail="field perpendicular to the motion",
-            ),
-        ),
+        answer=rf"{formula} = {product} \approx {value:.4g} \text{{ N}}",
+        formulas=(formula,),
+        substitutions=(rf"F = {product}",),
+        quantities=(QuantityResult("", value, "N", detail=detail),),
+        simulation_specs=scenes,
     )
 
 

@@ -83,11 +83,12 @@ _CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    # A moving charge's own direction, or its force's: never the field's.
+    ("force", re.compile(r"\bforces?\b", re.I)),
+    # Distinguish a velocity from the force whose direction the student asks about.
     (
         "motion",
         re.compile(
-            r"\bmov(?:e|es|ed|ing)\b|\btravel\w*|\bvelocit(?:y|ies)\b|\bspeeds?\b|\bforces?\b"
+            r"\bmov(?:e|es|ed|ing)\b|\btravel\w*|\bvelocit(?:y|ies)\b|\bspeeds?\b"
             r"|\bfired\b|\bshot\b|\bprojected\b|\benter(?:s|ed|ing)?\b|\bheads?\b|\bheading\b"
             r"|\bm/s\b",
             re.IGNORECASE,
@@ -149,6 +150,10 @@ def turning(text: str) -> Turning | None:
 def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     """The field's page direction, when every page direction the words give is the field's;
     "unread" when one is the charge's own or its force's, or another direction is said."""
+    # Coordinated alternatives can share the final noun ("into and out
+    # of the page"). The final direction alone does not settle the sign.
+    if re.search(r"\b(?:into|out of)\s+(?:and|or)\s+(?:out of|into)\b", text, re.I):
+        return "unread"
     ways = set()
     for sentence, match, way in _page_directions(text):
         if _said_of(sentence[: match.start()]) != "field":
@@ -189,6 +194,39 @@ def _plane_axis(match: re.Match[str]) -> Axis | None:
 WireNormal = Running | Literal["field_into_page", "field_out_of_page"]
 
 
+def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
+    """Require both directions and a known charge sign. No conventional axes."""
+    sign = charge_sign(text)
+    if (
+        sign is None
+        or _PAGE_NORMAL.search(text)
+        or re.search(r"\b(?:parallel|antiparallel|oblique)\b", text, re.I)
+    ):
+        return None
+    way = _field_way(text)
+    if way not in ("into", "out"):
+        return None
+    axis = _plane_direction(text, "motion")
+    if not axis or re.search(r"\b(?:never|not|except|instead|revers\w*|then)\b", text, re.I):
+        return None
+    return ("field_into_page" if way == "into" else "field_out_of_page", axis, sign)
+
+
+def _plane_direction(text: str, owner: str) -> Axis | None:
+    """The sole directed in-plane vector, attached to its own subject."""
+    axes: set[Axis] = set()
+    for sentence in _sentences(text):
+        for match in _IN_PAGE.finditer(sentence):
+            before = sentence[: match.start()]
+            if _said_of(before) != owner or re.search(r"\b(?:not|never|except)\b", before, re.I):
+                return None
+            axis = _plane_axis(match)
+            if axis is None:
+                return None
+            axes.add(axis)
+    return axes.pop() if len(axes) == 1 else None
+
+
 def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
     """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
     if _PAGE_NORMAL.search(text):
@@ -211,19 +249,10 @@ def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
         return None
     normal = normals.pop()
     in_plane = "current" if normal.startswith("field_") else "field"
-    axes: set[Axis] = set()
-    for sentence in _sentences(text):
-        for match in _IN_PAGE.finditer(sentence):
-            before = sentence[: match.start()]
-            if _said_of(before) != in_plane or re.search(r"\b(?:not|never|except)\b", before, re.I):
-                return None
-            axis = _plane_axis(match)
-            if axis is None:
-                return None
-            axes.add(axis)
-    if not axes and in_plane == "field":
+    if in_plane == "field" and not _IN_PAGE.search(text):
         return normal, "+x"
-    return (normal, axes.pop()) if len(axes) == 1 else None
+    axis = _plane_direction(text, in_plane)
+    return (normal, axis) if axis else None
 
 
 def running(text: str) -> Running | None:

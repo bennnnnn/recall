@@ -649,6 +649,11 @@ The binder reads these laws, beside the extractors' own:
 
 ## Pictures
 
+A moving charge with a signed in-plane velocity and a magnetic field
+into or out of the page shares the wire force projection. The sign
+of the charge changes the direction of the force. The answer uses
+its magnitude. No signed velocity or normal means no particle arrows.
+
 A verified answer carries its picture (a question in parts, one per part), a `simulation` fence (schema v2,
 `schemas/simulation.py`). The server samples every position and every frame. The phone walks
 the samples and never re-derives motion. Two kinds of picture exist:
