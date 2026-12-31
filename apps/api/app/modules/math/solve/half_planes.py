@@ -7,7 +7,7 @@ from fractions import Fraction
 from itertools import combinations
 
 from app.modules.math.schemas.plot import Coordinate, PlotCurve, PlotGraphSpec, PlotLine, PlotRegion
-from app.modules.math.solve.inequality_graph import affine_inequality_graph_spec
+from app.modules.math.solve.inequality_graph import affine_boundary
 
 type Point = tuple[Fraction, Fraction]
 
@@ -40,11 +40,11 @@ class _Edge:
 
 
 def _edge(expression: str) -> _Edge | None:
-    spec = affine_inequality_graph_spec(expression, in_system=True)
-    if not spec or spec.a is None or spec.b is None or spec.c is None or not spec.comparator:
+    spec = affine_boundary(expression, in_system=True)
+    if not spec:
         return None
     sign = 1 if spec.comparator.startswith("<") else -1
-    a, b, c = (sign * Fraction(str(v)) for v in (spec.a, spec.b, spec.c))
+    a, b, c = (sign * v for v in spec.coefficients)
     label = expression.replace("<=", "≤").replace(">=", "≥")
     if len(label) > 48 or not (a or b):
         return None

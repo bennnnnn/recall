@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Literal, cast
+from fractions import Fraction
+from typing import Literal, NamedTuple, cast
 
-from sympy import Expr, Poly, Symbol
+from sympy import Expr, Float, Poly, Rational, Symbol
 from sympy.polys.polyerrors import PolynomialError
 
 from app.modules.math.schemas import GraphBlockSpec
@@ -14,9 +15,19 @@ from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 
 
-def affine_inequality_graph_spec(
-    expr: str, *, x_min: float = -10, x_max: float = 10, in_system: bool = False
-) -> GraphBlockSpec | None:
+class Boundary(NamedTuple):
+    expr: str
+    comparator: Literal["<", "<=", ">", ">="]
+    coefficients: tuple[Fraction, Fraction, Fraction]
+
+
+def _coefficient(value: Expr) -> Fraction:
+    if isinstance(value, Rational):
+        return Fraction(int(value.p), int(value.q))
+    return Fraction(str(float(value)))
+
+
+def affine_boundary(expr: str, *, in_system: bool) -> Boundary | None:
     """Verify a two-variable linear relation without dropping its domain.
 
     Parsing unevaluated first keeps ``x/x`` from cancelling to 1 before
@@ -41,7 +52,10 @@ def affine_inequality_graph_spec(
             return None
         if not left.is_polynomial(x, y) or not right.is_polynomial(x, y):
             return None
-        boundary = Poly(left - right, x, y)
+        # Keep decimal coefficients rational through subtraction and elimination.
+        decimals = left.atoms(Float) | right.atoms(Float)
+        rational = {v: Rational(str(v)) for v in decimals}
+        boundary = Poly(left.xreplace(rational) - right.xreplace(rational), x, y)
         if boundary.total_degree() != 1:
             return None
         exact = [
@@ -58,18 +72,31 @@ def affine_inequality_graph_spec(
             for original, value in zip(exact, coefficients, strict=True)
         ):
             return None
-        a, b, c = coefficients
-        return GraphBlockSpec(
-            type="inequality",
-            expr=cleaned.strip(),
-            a=a,
-            b=b,
-            c=c,
-            comparator=cast(Literal["<", "<=", ">", ">="], comparator),
-            x_min=x_min,
-            x_max=x_max,
-            y_min=-10,
-            y_max=10,
-        )
+        if in_system and not all(isinstance(v, Rational) for v in exact):
+            return None
+        a, b, c = map(_coefficient, exact)
+        return Boundary(cleaned.strip(), cast(Literal["<", "<=", ">", ">="], comparator), (a, b, c))
     except (SolveServiceError, PolynomialError, TypeError, ValueError, OverflowError):
         return None
+
+
+def affine_inequality_graph_spec(
+    expr: str, *, x_min: float = -10, x_max: float = 10
+) -> GraphBlockSpec | None:
+    """Round only for the single-boundary display contract."""
+    boundary = affine_boundary(expr, in_system=False)
+    if not boundary:
+        return None
+    a, b, c = map(float, boundary.coefficients)
+    return GraphBlockSpec(
+        type="inequality",
+        expr=boundary.expr,
+        a=a,
+        b=b,
+        c=c,
+        comparator=boundary.comparator,
+        x_min=x_min,
+        x_max=x_max,
+        y_min=-10,
+        y_max=10,
+    )

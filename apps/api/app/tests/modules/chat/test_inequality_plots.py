@@ -21,6 +21,8 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 @pytest.mark.parametrize(
     ("question", "answer", "intervals"),
     [
+        ("Solve $2x+3<7$ and show it on a number line", "x < 2", 1),
+        (r"Solve \(2x+3<7\) and graph it.", "x < 2", 1),
         ("Solve -3x+7 ≤ 16 and graph the solution on a number line.", r"x \ge -3", 1),
         ("Solve and graph -5 < 2x + 1 ≤ 9.", r"-3 < x \le 4", 1),
         ("Solve |2x-1| ≤ 5 and graph it.", r"-2 \le x \le 3", 1),
@@ -66,6 +68,10 @@ def test_bounded_region_parallel_edges_and_strict_sides() -> None:
     strip = intersection_plot(["x+y<6", "x+y>2"])
     assert strip and not strip.curves and len(strip.lines) == 2
     assert all(2 <= x + y <= 6 for x, y in strip.regions[0].points)
+    for lower in ("y > x/3", "0.3y > 0.1x"):
+        scaled = intersection_plot([lower, "3y <= x+6"])
+        assert scaled and scaled.regions
+        assert {round(3 * y - x, 8) for x, y in scaled.regions[0].points} == {0, 6}
     assert not intersection_plot(["x+y<1", "x+y>=2"])
     assert not intersection_plot(["y>x", "y<=x"])
     assert not intersection_plot(["x/x+y>2", "x+y<=4"])

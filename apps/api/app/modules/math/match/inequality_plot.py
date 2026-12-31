@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.core.readings import reading
+from app.services.stem.symbolic_text import strip_inline_math_delimiters
 
 _GRAPH = r"(?:graph|plot|sketch|draw)"
 _LINE = r"on\s+(?:a|the)\s+number\s+line"
@@ -31,7 +32,7 @@ def number_line_request(text: str) -> str | None:
     """A single inequality or chain with a coordinated graph instruction."""
     if len(text) > 1000 or not _COMPARISON.search(text):
         return None
-    match = _NUMBER_LINE.fullmatch(text.strip())
+    match = _NUMBER_LINE.fullmatch(strip_inline_math_delimiters(text).strip())
     if not match or not (match["before"] or match["after"]):
         return None
     core = match["math"].strip().rstrip(".?")
@@ -44,7 +45,7 @@ def region_request(text: str) -> tuple[str, ...]:
     """All the written constraints, never just the first boundary."""
     if len(text) > 1000 or len(_COMPARISON.findall(text)) < 2:
         return ()
-    match = _REGION.fullmatch(text.strip())
+    match = _REGION.fullmatch(strip_inline_math_delimiters(text).strip())
     if not match:
         return ()
     parts = tuple(_SEPARATOR.split(match["body"].strip()))
