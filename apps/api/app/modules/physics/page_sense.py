@@ -31,10 +31,11 @@ _OUT_OF = re.compile(
     rf"\bout\s+of\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
     re.IGNORECASE,
 )
-# A direction in the page: up it, across it, a compass point, an axis in it. "At right
-# angles" is no direction.
+# In-plane directions. A side modifying a rule or an angle is not a
+# direction of a physical quantity. Apply this to all magnetic pictures.
 _IN_PAGE_WAY = (
-    r"\b(?:(?:up|down)(?:wards?)?|north\w*|south\w*|east\w*|west\w*|left|right(?!\s*-?\s*angle)"
+    r"\b(?:(?:up|down)(?:wards?)?|north\w*|south\w*|east\w*|west\w*"
+    r"|(?:left|right)(?![\s-]*(?:angles?\b|hand[\s-]+rule\b))"
     r"|horizontal\w*|vertical\w*|[xy]\s*-?\s*(?:axis|direction))\b|(?<![\w+-])[+-]\s?[xy]\b"
     rf"|\b(?:along|across|parallel\s+to|in\s+the\s+plane\s+of|(?:up|down)\s+){_PAGE}\b"
 )
@@ -157,7 +158,9 @@ def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
 def wire_projection(text: str) -> Running | None:
     """A wire seen end-on with the applied field to the right. Only a
     freely oriented plane can be turned to put the field there."""
-    return None if _OTHER_WAY.search(text) else running(text)
+    # Only a stated orientation constrains the projection. The broader
+    # ambiguity check for an unknown field direction also matches asks.
+    return None if _IN_PAGE.search(text) else running(text)
 
 
 def running(text: str) -> Running | None:

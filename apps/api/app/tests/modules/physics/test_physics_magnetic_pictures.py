@@ -307,3 +307,19 @@ def test_wire_force_cannot_rotate_a_stated_field(direction: str) -> None:
         f"0.3 T magnetic field pointing {direction}. Calculate the force and draw a diagram."
     )
     assert not _pictures(question)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Calculate the magnitude and direction of the force and draw a labelled diagram.",
+        "Use the right-hand rule and calculate the magnetic force.",
+    ],
+)
+def test_direction_request_does_not_set_an_orientation(ask: str) -> None:
+    question = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform "
+        f"0.3 T magnetic field. {ask}"
+    )
+    (scene,) = _pictures(question)
+    assert scene.vectors[0].dx > 0 and scene.vectors[1].dy > 0
