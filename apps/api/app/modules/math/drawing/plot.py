@@ -45,6 +45,7 @@ from app.modules.math.drawing.plot_question import (
     writes_a_curve,
 )
 from app.modules.math.drawing.plot_scene import DrawnCurve, Scene
+from app.modules.math.drawing.plot_window import cycle_window
 from app.modules.math.drawing.real_curve import X
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.tool_check import same_value, written_relations, written_values
@@ -84,6 +85,10 @@ def plot_spec(
         asked=tuple(asked_places(question)),
     )
     add_curves(read, question, scene)
+    if texts and not question.x_intervals and (window := cycle_window(scene, texts[0])):
+        # Locate roots and turning points in the same interval that we draw.
+        scene.cycle_window = window
+        next(iter(scene.curves.values())).search = window
     if not scene.curves:
         _lines_as_curves(scene, reach(question))
     if not scene.curves:

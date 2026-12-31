@@ -13,14 +13,16 @@ it past what the curves were sampled on (``lib/math/plotGraph.plotHeight``).
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
-from sympy import oo
+from sympy import cos, oo, sin
 
 from app.modules.math.drawing.curve_features import turning_points, zeros
 from app.modules.math.drawing.plot_pieces import Span, end_value
 from app.modules.math.drawing.plot_scene import DrawnCurve, DrawnLine, Scene
-from app.modules.math.drawing.real_curve import RealFunction
+from app.modules.math.drawing.real_curve import RealFunction, X
+from app.services.text.number_text import SIGNED_DECIMAL, count_word_pattern, number_word_value
 
 _PAD = 0.12
 # Room beside a vertical asymptote and along a horizontal or oblique one, as a share of the span.
@@ -302,10 +304,64 @@ def equal_scaled(window: Window) -> Window | None:
     return x_lo, x_hi, y_lo - extra, y_hi + extra
 
 
+_CYCLES = re.compile(
+    rf"\b(?:for|over|showing|show|plot|draw|graph)\s+(?:the\s+first\s+)?"
+    rf"(?P<count>[1-9]\d?|{count_word_pattern()})\s+(?:(?:complete|full)\s+)?"
+    rf"(?:cycles?|periods?|oscillations?)\b"
+    rf"(?:\s+(?:starting\s+at|from)\s+(?P<axis>[xt])\s*=\s*(?P<start>{SIGNED_DECIMAL}))?"
+    r"(?=\s*(?:[.!?;](?!\d)|$))",
+    re.I,
+)
+
+
+def cycle_window(scene: Scene, request: str) -> tuple[float, float] | None:
+    """An explicit number of cycles fixes the extent of a single sinusoid."""
+    counts = list(_CYCLES.finditer(request))
+    if len(counts) != 1 or len(scene.curves) != 1 or scene.equal or scene.lines or scene.regions:
+        return None
+    request_count = counts[0]
+    if request_count["axis"] and request_count["axis"].lower() != scene.x_label.split()[0].lower():
+        return None
+    raw = request_count["count"]
+    count = int(raw) if raw.isdigit() else number_word_value(raw)
+    curve = next(iter(scene.curves.values()))
+    fn = curve.single
+    if not count or count > 20 or fn is None or curve.stated_domain or curve.marked:
+        return None
+    # A single angular rate is meaningful for A sin(Bx + C) + D, not
+    # for sums, products, a changing frequency, or a decaying envelope.
+    _, term = fn.expr.as_independent(X, as_Add=True)
+    _, wave = term.as_independent(X, as_Add=False)
+    if wave.func not in (sin, cos):
+        return None
+    slope = wave.args[0].diff(X)
+    if not slope.is_number or not slope.is_real or not slope.is_nonzero:
+        return None
+    rate = abs(float(slope))
+    if not rate or not math.isfinite(rate):
+        return None
+    # On a time axis start at t=0. A shifted function of x normally
+    # starts a cycle where its argument is zero.
+    start = 0.0
+    if request_count["start"]:
+        start = float(request_count["start"])
+    elif scene.x_label == "x":
+        offset = wave.args[0].subs(X, 0)
+        if not offset.is_number or not offset.is_real:
+            return None
+        start = -float(offset) / float(slope)
+    span = math.tau * count / rate
+    if not (1e-6 <= span <= 1e6 and abs(start) <= 1e6):
+        return None
+    return start, start + span
+
+
 def fit_window(scene: Scene, places: list[tuple[float, float]]) -> Window:
     """The window the picture is about."""
     places = _finite(places) or [(0.0, 0.0)]
     places += _line_crossings(scene, _box(places))
+    if (window := scene.cycle_window) and not scene.equal and not scene.regions and not scene.lines:
+        return (*window, *_y_window(scene, places, *window))
     x_lo, x_hi = _x_window(scene, places)
     # No wider than where each curve's places were all found: a root shown is a root marked.
     for curve in scene.curves.values():
