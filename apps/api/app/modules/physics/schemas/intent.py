@@ -78,11 +78,13 @@ class PhysicsIntent(BaseModel):
             "turns_anticlockwise",
             "current_out_of_page",
             "current_into_page",
+            "field_into_page",
+            "field_out_of_page",
         ]
         | None
     ) = None
-    # The applied field in an end-on wire drawing, separate from the current's sign.
-    wire_field_axis: Literal["+x", "-x", "+y", "-y"] | None = None
+    # The other vector in a wire force drawing. scene_setup identifies the normal.
+    wire_plane_axis: Literal["+x", "-x", "+y", "-y"] | None = None
     # Initial conditions / knowns: {"h0": 20.0, "v0": 0.0, "g": 9.81, ...}.
     # Keys are the canonical variable names the solver expects.
     physics_params: dict[str, float] | None = None
