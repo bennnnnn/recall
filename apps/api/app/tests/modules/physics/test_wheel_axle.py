@@ -81,3 +81,17 @@ def test_context_is_not_a_second_requested_owner() -> None:
     assert intent
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block and block.canonical_answer == "5 cm"
+
+
+@pytest.mark.parametrize("owner", ["its", "the larger", "the machine's outer", "a small front"])
+@pytest.mark.parametrize("part", ["wheel", "axle"])
+def test_diameter_label_survives_owner_phrase(owner: str, part: str) -> None:
+    wheel = (
+        f"diameter of {owner} wheel is 40 cm" if part == "wheel" else "radius of the wheel is 20 cm"
+    )
+    axle = f"diameter of {owner} axle is 10 cm" if part == "axle" else "radius of the axle is 5 cm"
+    question = f"A wheel and axle: the {wheel} and the {axle}. What effort lifts a load of 800 N?"
+    intent = extract_physics_intent(question)
+    assert intent and intent.physics_params and f"{part}_diameter" in intent.physics_params
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "200 N"

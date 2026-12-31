@@ -86,8 +86,12 @@ _QUALIFIABLE = frozenset({"amplitude"})
 @lru_cache(maxsize=64)
 def _before(word: str) -> re.Pattern[str]:
     # "The diameter of the wheel is 40 cm" carries the same label as
-    # "the wheel diameter is 40 cm". Stop at the owner's noun.
-    owner = r"(?:\s+of\s+(?:the\s+|an?\s+)?[a-z]+)?" if word == "diameter" else ""
+    # "the wheel diameter is 40 cm". The owner may be a noun phrase.
+    # Never cross a conjunction, another measurement or a clause boundary.
+    owner = ""
+    if word == "diameter":
+        noun = r"(?!and\b|or\b|but\b|with\b|has\b|radius\b|diameter\b)[a-z]+(?:[-'\u2019][a-z]+)*"
+        owner = rf"(?:\s+of(?:\s+{noun}){{1,5}})?"
     return re.compile(rf"(?<![\w]){re.escape(word)}{owner}{_LINK}")
 
 
