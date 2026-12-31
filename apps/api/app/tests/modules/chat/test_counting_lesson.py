@@ -1,6 +1,7 @@
 """A counting demonstration belongs to the checked fact the learner is discussing."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from typing import Literal
 
@@ -40,6 +41,10 @@ def _read(choice: str) -> TurnDecision:
     ("question", "operation", "result"),
     [
         ("1+5", "add", "6"),
+        ("What is two plus three?", "add", "5"),
+        ("Six minus two", "subtract", "4"),
+        ("What is twelve divided by three?", "divide", "4"),
+        ("three times four", "multiply", "12"),
         ("3-3", "subtract", "0"),
         ("3*4", "multiply", "12"),
         ("12 ÷ 3", "divide", "4"),
@@ -50,7 +55,12 @@ async def test_keep_counting_across_saved_replies(
 ) -> None:
     settings = Settings(math_tools_enabled=True)
     chat = _exchange(question, result)
-    for line, choice in [("How", "show"), ("I lost track", "try"), ("Animate it", "show")]:
+    for line, choice in [
+        ("Let me tap to count it", "try"),
+        ("How", "show"),
+        ("I lost track", "try"),
+        ("Animate it", "show"),
+    ]:
         begin_turn()
         rows = [SimpleNamespace(role=r, content=c) for r, c in chat]
         assert "counting" in (lesson_questions(rows, line) or {})
@@ -176,7 +186,6 @@ def test_explicit_teaching_request_keeps_its_representation(line: str) -> None:
 async def test_recount_changes_the_inputs_and_verifies_the_new_board(
     start: str, line: str, fact: str, answer: str
 ) -> None:
-    import json
 
     from app.modules.math.tools.direct_counting import verified_counting_fence
 
@@ -239,3 +248,29 @@ async def test_recount_declines_unbound_ambiguous_or_incomplete_data() -> None:
         counting_problem([("user", "12÷3"), ("assistant", saved.replace("🍎", "😄"))], change)
         is None
     )
+
+
+@pytest.mark.asyncio
+async def test_checked_column_work_can_be_reopened_as_a_manual_board() -> None:
+    from app.modules.math.tools.work_specs import arithmetic_work_spec
+
+    settings = Settings(math_tools_enabled=True)
+    lesson = await counting_lesson("2+3", settings, mode="show", line="Show me")
+    assert lesson
+    work = arithmetic_work_spec(lesson[0])
+    assert work
+    chat = _exchange("What is two plus three?", "5")
+    answer = chat[-1][1]
+    line = "Let me tap to count it"
+    for data, expected in [
+        (work.model_dump(), "2+3"),
+        (dict(work.model_dump(), operands=["1", "4"]), None),
+    ]:
+        reply = "```arithmetic\n" + json.dumps(data) + "\n```\n" + answer
+        chat[-1] = ("assistant", reply)
+        assert counting_problem(chat, line) == expected
+        if expected:
+            begin_turn()
+            keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read("try"))))
+            result = await counting_followup(line, [*chat, ("user", line)], settings)
+            assert result and '"manual":true' in result[2] and '"result":5' in result[2]

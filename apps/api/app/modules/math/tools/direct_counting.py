@@ -271,6 +271,7 @@ def _last_picture(
         return None
     values: list[str] = []
     picture = None
+    work = None
     for fence in iter_fences(reply):
         if not fence.closed:
             return None
@@ -280,9 +281,17 @@ def _last_picture(
             if VERIFIED_ANSWER_MARKER not in headers:
                 return None
             values.append(value)
-        elif fence.lang == "arithmetic" and picture is None:
+        elif fence.lang == "arithmetic" and picture is None and work is None:
             try:
-                picture = CountingSpec.model_validate_json(body)
+                data = json.loads(body)
+                if not isinstance(data, dict):
+                    return None
+                if data.get("type") == "arithmetic":
+                    work = ArithmeticWorkSpec.model_validate(data)
+                elif data.get("type") == "counting":
+                    picture = CountingSpec.model_validate(data)
+                else:
+                    return None
             except ValueError:
                 return None
         else:
@@ -293,7 +302,7 @@ def _last_picture(
     if picture is None:
         if board_only:
             return None
-        parsed = written_arithmetic_request(question)
+        parsed = written_arithmetic_request(spoken_math_to_plain(question))
         if parsed is None or requests_written_method(question):
             return None
         left, right, sign, _ = parsed
@@ -303,6 +312,10 @@ def _last_picture(
         if operation is None:
             return None
         picture = _objects(operation, int(left), int(right), result)
+        # A worked reply carries column data in this same fence. It must
+        # agree with the user's own normalized inputs and the checked result.
+        if work is not None and counting_picture(work) != picture:
+            return None
     if picture is None or picture.result != result:
         return None
     return picture if any(item[0] == picture.object for item in _OBJECTS) else None
