@@ -93,14 +93,14 @@ export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width
     t("rich.graph_card_a11y", { expr: `${graph.yLabel}(${graph.xLabel})` });
   const base = useMemo(() => ({
     bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
-    height: plotHeight(graph, width, GRAPH_AXIS_PAD, PLOT_HEIGHT),
+    heightAt: (measured: number) => plotHeight(graph, measured, GRAPH_AXIS_PAD, PLOT_HEIGHT),
     pad: GRAPH_AXIS_PAD,
     equal: graph.equal,
     legend: <Legend drawing={drawing} theme={theme} />,
     render: (frame: GraphFrame) => (
       <PlotCanvas {...frame} graph={graph} drawing={drawing} theme={theme} label={label} />
     ),
-  }), [drawing, graph, label, theme, width]);
+  }), [drawing, graph, label, theme]);
   return <InteractiveFunctionPlot spec={axes} base={base} chartWidth={width} theme={theme} />;
 }
 

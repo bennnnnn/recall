@@ -47,12 +47,12 @@ export function CoordinatePlaneChart({
   const base = useMemo(
     () => ({
       bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
-      height: pointsChartHeight(graph, width, GRAPH_AXIS_PAD),
+      heightAt: (measured: number) => pointsChartHeight(graph, measured, GRAPH_AXIS_PAD),
       pad: GRAPH_AXIS_PAD,
       equal: true,
       render: (frame: GraphFrame) => <PlaneCanvas {...frame} graph={graph} theme={theme} />,
     }),
-    [graph, theme, width],
+    [graph, theme],
   );
   return (
     <View style={styles.wrap}>

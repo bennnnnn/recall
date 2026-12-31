@@ -34,7 +34,7 @@ const SKIA_SAMPLES = 480;
 /** What both plots draw: the series, their colours and the plotted variable. */
 type Curves = { series: GraphSeriesState[]; palette: readonly string[]; variable: string };
 
-export type BaseWindow = { bounds: GraphView; height: number; pad: number; equal?: boolean };
+export type BaseWindow = { bounds: GraphView; heightAt: (width: number) => number; pad: number; equal?: boolean };
 
 function fitWindow(bounds: GraphView, aspect: number): GraphView {
   const { xMin, xMax, yMin, yMax } = bounds;

@@ -140,6 +140,8 @@ export function plotAxes(graph: PlotGraph): GraphSpec {
     type: "function",
     expr: first.label,
     points: first.segments.flat(),
+    // A named axis may be a quantity with units. Only a variable can seed the parser.
+    variable: /^[a-z]$/i.test(graph.xLabel) ? graph.xLabel : "x",
     x_label: graph.xLabel,
     y_label: graph.yLabel,
   };

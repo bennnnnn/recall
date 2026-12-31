@@ -52,6 +52,7 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
     base || spec.type === "function" || spec.type === "vertical" ? (
       <SeriesList legend={base?.legend} rows={rows} theme={theme} styles={explorerStyles} editor={editor} mode={mode} variable={spec.variable ?? "x"} />
     ) : null;
+  const cardHeight = base?.heightAt(card.width) ?? CHART_HEIGHT;
   const svgCard = (
     <GraphCanvas
       spec={spec}
@@ -84,10 +85,10 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
           expr: formatGraphExpr(spec.title?.trim() || spec.expr),
         })}
         accessibilityHint={t("rich.graph_expand_hint")}
-        style={[explorerStyles.plotPress, { width: card.width, height: base?.height ?? CHART_HEIGHT }]}
+        style={[explorerStyles.plotPress, { width: card.width, height: cardHeight }]}
       >
         {base ? (
-          <BaseGraphCanvas base={base} width={card.width} height={base.height} bounds={card.bounds}
+          <BaseGraphCanvas base={base} width={card.width} height={cardHeight} bounds={card.bounds}
             drawn={card.drawn} />
         ) : plot.skia ? (
           <Suspense fallback={svgCard}>

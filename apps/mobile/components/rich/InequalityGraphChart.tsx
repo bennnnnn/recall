@@ -46,7 +46,7 @@ export function InequalityGraphChart({ spec, width }: { spec: InequalityGraphSpe
   const base = useMemo(
     () => ({
       bounds: { xMin: spec.x_min, xMax: spec.x_max, yMin: spec.y_min, yMax: spec.y_max },
-      height: CHART_HEIGHT,
+      heightAt: () => CHART_HEIGHT,
       pad: GRAPH_CHART_PAD,
       legend: (
         <View style={styles.legend}>

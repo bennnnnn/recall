@@ -76,6 +76,25 @@ describe("a plot fence", () => {
     expect(viewer.getByTestId("graph-shade-0")).toBeTruthy();
   });
 
+  it("preserves equal units on the measured canvas after a layout change", async () => {
+    const fence = { ...body("c029"), equal: true, x_min: -2, x_max: 2, y_min: -2, y_max: 2 };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    for (const width of [304, 336]) {
+      await fireEvent(screen.getByTestId("graph-card"), "layout", { nativeEvent: { layout: { width } } });
+      const { width: w, height: h } = screen.getByTestId("base-graph").props.style;
+      expect(w).toBeGreaterThan(0);
+      expect(h).toBe(w);
+    }
+  });
+
+  it("accepts the independent variable on a time axis", async () => {
+    const fence = { ...body("c029"), x_label: "t", y_label: "v" };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    await fireEvent.press(screen.getByTestId("graph-add-function"));
+    await fireEvent.changeText(screen.getByTestId("graph-expr-input-0"), "y > t^2");
+    expect(screen.getByTestId("graph-shade-0")).toBeTruthy();
+  });
+
   it("draws a function in pieces apart, with its open and filled circles", async () => {
     await render(<FunctionGraphBlock content={content("c008")} />);
     expect(screen.getByTestId("plot-graph")).toBeTruthy();
