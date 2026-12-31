@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.charge_pairs import CHARGE_PAIR_CUES, charge_values
 from app.modules.physics.extractors.cues import (
@@ -31,6 +33,13 @@ _ELECTROSTATICS_CUES = (
 )
 
 _ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
+# The available point-charge laws use free-space permittivity. A material
+# or a supplied permittivity changes the law for force, energy and field alike.
+_MATERIAL = re.compile(
+    r"\b(?:dielectrics?|permittivit\w*|medium|kappa|insulating|immersed|submerged)\b"
+    r"|[κεϵ]|\b(?:epsilon|eps)_?\s*r\b",
+    re.I,
+)
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
@@ -40,7 +49,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     named = _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES)
     if not named and "force" not in cleaned.lower():
         return None
-    if blocks_field(cleaned):
+    if blocks_field(cleaned) or _MATERIAL.search(cleaned):
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None

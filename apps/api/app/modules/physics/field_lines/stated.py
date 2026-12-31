@@ -33,7 +33,9 @@ _IN_Q = re.compile(r"(?<![\w.])([+\-\u2212\u2013])?(?:[ \t]?(\d+(?:\.\d+)?))?[ \
 # ("moves in the negative x direction").
 _NO_CHARGE = r"(?![ \t]+(?:test|[xyz]|direction)\b)"
 _SIGN_IN_PHRASE = re.compile(rf"\b(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.IGNORECASE)
-_SIGN_AFTER = re.compile(rf"[ \t]*(?:point[ \t]+)?(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.I)
+_SIGN_AFTER = re.compile(
+    rf"[ \t]*(?:\([ \t]*)?(?:point[ \t]+)?(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.I
+)
 _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
@@ -122,6 +124,10 @@ def _phrase_sign(text: str, start: int, end: int, floor: int) -> _Named:
     """The sign the words of a charge's own phrase name: the last sign word between the
     charge before it (or its clause's start) and its number, or one straight after it."""
     clause = max((m.end() for m in _CLAUSE_END.finditer(text, floor, start)), default=floor)
+    # A sign immediately following the previous measurement belongs to it,
+    # including an annotation in parentheses. Never carry it over the separator.
+    if floor and (previous := _SIGN_AFTER.match(text, floor, start)):
+        clause = max(clause, previous.end())
     words = list(_SIGN_IN_PHRASE.finditer(text, clause, start))
     after = _SIGN_AFTER.match(text, end)
     found = words[-1] if words else after
@@ -151,6 +157,8 @@ def _in_units(text: str) -> list[Charge]:
         end = unit_at + len(given.unit) if 0 <= unit_at <= given.end + 2 else given.end
         mark = plain[: given.start].rstrip()[-1:] + plain[given.start : given.start + 1]
         named, carried = _sign_of(plain, given.start, end, floor, carried)
+        if "+" in mark:
+            named = 1
         written = f"{abs(given.value):g} {given.unit}"
         minus = any(c in _MINUS for c in mark) or given.si < 0
         signed = minus or "+" in mark or named is not None
@@ -175,7 +183,7 @@ def _in_q(text: str) -> list[Charge]:
             Charge(
                 "q",
                 size,
-                _signed(match.group(1) in _MINUS, named),
+                _signed(match.group(1) in _MINUS, 1 if match.group(1) == "+" else named),
                 written,
                 signed or named is not None,
             )

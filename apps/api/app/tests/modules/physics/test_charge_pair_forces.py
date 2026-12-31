@@ -47,3 +47,38 @@ def test_zero_charge_does_not_draw_attraction() -> None:
     result = solve_physics(intent)
     assert result.quantities[0].value == 0
     assert not result.simulation_specs
+
+
+@pytest.mark.parametrize(
+    "pair",
+    [
+        "-2 μC (negative) and +3 μC (positive)",
+        "2 μC (negative) and 3 μC (positive)",
+        "2 μC negative and 3 μC positive",
+    ],
+)
+def test_charge_signs_belong_to_their_own_measurement(pair: str) -> None:
+    question = (
+        f"Two point charges of {pair} are separated by 0.30 m. Find the electric potential energy."
+    )
+    intent = extract_physics_intent(question)
+    assert intent and intent.physics_params
+    assert intent.physics_params["q1"] < 0 < intent.physics_params["q2"]
+    assert solve_physics(intent).quantities[0].value < 0
+
+
+@pytest.mark.parametrize(
+    "material",
+    [
+        "in a medium of relative permittivity 4",
+        "in a dielectric",
+        "immersed in oil",
+        "with ε_r = 4",
+    ],
+)
+@pytest.mark.parametrize("ask", ["force between them", "electric potential energy"])
+def test_non_vacuum_pair_is_not_certified(material: str, ask: str) -> None:
+    question = (
+        f"Spheres carrying +2 μC and +3 μC are separated by 0.30 m {material}. Find the {ask}."
+    )
+    assert extract_physics_intent(question) is None
