@@ -37,7 +37,7 @@ _ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
 # or a supplied permittivity changes the law for force, energy and field alike.
 _MATERIAL = re.compile(
     r"\b(?:dielectrics?|permittivit\w*|medium|kappa|insulating|immersed|submerged)\b"
-    r"|[κεϵ]|\b(?:epsilon|eps)_?\s*r\b",
+    r"|κ|[εϵ](?!\s*_?\s*\{?[0₀])|\b(?:epsilon|eps)_?\s*r\b",
     re.I,
 )
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
