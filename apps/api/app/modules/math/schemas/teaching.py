@@ -275,6 +275,10 @@ class ScatterSpec(BaseModel):
 class ProbabilityBranch(BaseModel):
     label: str
     probability: str
+    # probability is the joint probability of reaching this node.
+    # The conditional edge probability is different after the first draw.
+    conditional: str | None = None
+    selected: bool = False
     children: list[ProbabilityBranch] = Field(default_factory=list, max_length=6)
 
 

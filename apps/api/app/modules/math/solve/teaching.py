@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.modules.math.schemas.teaching import TeachingSpec
+from app.modules.math.solve.probability_tree import probability_tree_spec
 from app.modules.math.solve.teaching_algebra import (
     polynomial_division,
     transformation_spec,
@@ -12,7 +13,6 @@ from app.modules.math.solve.teaching_data import (
     box_plot_spec,
     frequency_table_spec,
     histogram_spec,
-    probability_tree_spec,
     scatter_spec,
     stem_leaf_spec,
 )
@@ -69,8 +69,8 @@ def build_teaching(operation: str, payload: str) -> TeachingSpec | None:
         return histogram_spec(payload)
     if operation == "scatter":
         return scatter_spec(payload)
-    if operation == "probability_tree" and len(parts) == 1:
-        return probability_tree_spec(parts[0])
+    if operation == "probability_tree":
+        return probability_tree_spec(parts)
     if operation == "transformation" and len(parts) == 3:
         return transformation_spec(parts[0], parts[1], parts[2])
     return None

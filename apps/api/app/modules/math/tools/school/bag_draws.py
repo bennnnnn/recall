@@ -55,26 +55,33 @@ _EVENT = (
 )
 _END = r"\s*+[?.!]?\s*+"
 # "a bag has 3 red and 5 blue marbles. pick 2 without replacement. probability both red"
-_BAG_FIRST = re.compile(
+_BAG_SETUP = (
     rf"(?:an?|one|the)\s+{_HOLDER}\s+(?:has|contains|holds|with|containing|that\s+has)\s+"
     rf"(?P<contents>{_CONTENTS})\s*+[.,;]?\s*+"
     rf"(?:(?:(?:if\s+)?(?:you|i|we|someone|a\s+student|he|she)\s+)?(?:randomly\s+)?{_DRAW_VERB}\s+"
-    rf"(?P<draws>{_COUNT})(?:\s+{_ITEM})?"
+    rf"(?P<draws>{_COUNT}|twice)(?:\s+{_ITEM})?"
     rf"|(?:if\s+)?(?P<draws_passive>{_COUNT})\s+(?:{_ITEM}|of\s+them)\s+(?:are|is)\s+{_DRAW_VERB})"
     rf"(?:\s++(?:at\s+random|randomly))?\s*+,?\s*+"
-    rf"{_MANNER}\s*+[.,;]?\s*+{_QUESTION}{_EVENT}{_END}",
-    re.IGNORECASE,
+    rf"{_MANNER}\s*+[.,;]?\s*+"
 )
 # "2 marbles are drawn without replacement from a bag of 3 red and 5 blue. probability ..."
-_DRAW_FIRST = re.compile(
+_DRAW_SETUP = (
     rf"(?:if\s+)?(?P<draws>{_COUNT})\s+{_ITEM}\s+(?:are|is)\s+{_DRAW_VERB}"
     rf"(?:\s++(?:at\s+random|randomly))?\s*+,?\s*+(?:{_MANNER}\s++)?"
     rf"(?:from|out\s+of)\s+(?:an?|the)\s+{_HOLDER}\s+"
     rf"(?:of|with|containing|that\s+(?:has|contains)|holding)\s+"
     rf"(?P<contents>{_CONTENTS})\s*+,?\s*+(?:(?P<manner_after>without\s+replacement"
-    rf"|with\s+replacement)\s*+)?[.,;]?\s*+{_QUESTION}{_EVENT}{_END}",
-    re.IGNORECASE,
+    rf"|with\s+replacement)\s*+)?[.,;]?\s*+"
 )
+_BAG_FIRST = re.compile(_BAG_SETUP + _QUESTION + _EVENT + _END, re.I)
+_DRAW_FIRST = re.compile(_DRAW_SETUP + _QUESTION + _EVENT + _END, re.I)
+_TREE_SETUPS = (re.compile(_BAG_SETUP, re.I), re.compile(_DRAW_SETUP, re.I))
+_TREE_EVENT = re.compile(
+    rf"(?:and\s+)?(?:(?:find|compute|calculate)\s+)?"
+    rf"(?:p\s*\((?P<notation>[^()]+)\)|{_QUESTION}(?P<words>.+)){_END}",
+    re.I,
+)
+_TREE_TARGET = re.compile(rf"(?:both|two|2)\s+(?:are\s+)?({_COLOUR})(?:\s+{_ITEM})?", re.I)
 _MAX_DRAWS = 6
 _MAX_ITEMS = 200
 
@@ -87,6 +94,44 @@ def _contents(text: str) -> dict[str, int] | None:
             return None
         bag[name] = count_value(count)
     return bag if len(bag) >= 2 else None
+
+
+def _draw_count(groups: dict[str, str]) -> int:
+    value = groups.get("draws") or groups["draws_passive"]
+    return 2 if value.lower() == "twice" else count_value(value)
+
+
+def bag_tree_payload(text: str) -> str | None:
+    """Two draws, with the replacement rule stated. Keep the actual
+    branch names and counts, including those outside the requested event."""
+    if len(text) > 400:
+        return None
+    for setup in _TREE_SETUPS:
+        match = setup.match(text)
+        if match is None:
+            continue
+        groups = match.groupdict()
+        manner = [groups[k] for k in ("manner", "manner_after") if groups.get(k)]
+        if len(manner) != 1 or _draw_count(groups) != 2:
+            return None
+        bag = _contents(match["contents"])
+        if not bag or len(bag) > 3 or min(bag.values()) <= 0 or sum(bag.values()) > _MAX_ITEMS:
+            return None
+        tail = text[match.end() :].strip()
+        goal = ""
+        if tail:
+            event = _TREE_EVENT.fullmatch(tail)
+            if event is None or not (
+                target := _TREE_TARGET.fullmatch((event["notation"] or event["words"]).strip())
+            ):
+                return None
+            goal = target[1].lower().replace("grey", "gray")
+            if goal not in bag:
+                return None
+        rule = "replace" if manner[0].lower() == "with replacement" else "remove"
+        counts = ",".join(f"{name}:{count}" for name, count in bag.items())
+        return f"bag|{rule}|{goal}|{counts}"
+    return None
 
 
 def extract_bag_draws_intent(cleaned: str) -> MathIntent | None:
@@ -102,7 +147,7 @@ def extract_bag_draws_intent(cleaned: str) -> MathIntent | None:
         return None
     replaced = manner == "with replacement"
     bag = _contents(match.group("contents"))
-    draws = count_value(groups.get("draws") or groups["draws_passive"])
+    draws = _draw_count(groups)
     if bag is None or not 2 <= draws <= _MAX_DRAWS:
         return None
     colour = match.group("colour").lower().replace("grey", "gray")

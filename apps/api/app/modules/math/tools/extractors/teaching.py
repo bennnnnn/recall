@@ -62,9 +62,41 @@ _FREQUENCY = re.compile(r"frequency table of ([0-9, .\-]+)$")
 _STEM = re.compile(r"stem and leaf (?:of|for) ([0-9, ]+)$")
 _HISTOGRAM = re.compile(r"histogram of ([0-9, \-]+)$")
 _SCATTER = re.compile(r"scatter plot of (.+)$")
-_COIN = re.compile(r"probability tree for (?:a |one )?fair coin$")
-_COINS = re.compile(r"probability tree for two fair coin flips$")
-_DIE = re.compile(r"probability tree for (?:a |one )?fair (?:die|dice)$")
+_TREE_REQUEST = re.compile(
+    r"\b(?:(?:show|draw|make|sketch|construct)(?: me)? )?(?:(?:a|the) )?"
+    r"(?:probability tree(?: diagram)?|tree diagram)\b(?: (?:of|for))?"
+)
+_TRIAL = re.compile(
+    r"(?:(?P<count>two|2|one|1) (?:flips?|toss(?:es)?) of (?:a |one )?fair coin"
+    r"|(?:(?P<number>a|one|1|two|2) )?fair coin(?: flip| toss)?"
+    r"|(?P<pair>two|2) fair coin(?:s| flips| tosses)"
+    r"|(?:flip|flipping|toss|tossing) (?:a |one )?fair coin "
+    r"(?P<times>twice|once|two times|2 times))"
+)
+_DIE = re.compile(r"(?:a |one |1 )?fair (?:die|dice)")
+
+
+def _tree(text: str) -> str | None:
+    from app.modules.math.tools.school.bag_draws import bag_tree_payload
+
+    request = _TREE_REQUEST.search(text)
+    if not request:
+        return None
+    before = text[: request.start()].rstrip(" ,;.")
+    if before.endswith(" and"):
+        before = before[:-4]
+    problem = (before + " " + text[request.end() :]).strip()
+    if match := _TRIAL.fullmatch(problem):
+        return (
+            "coins2"
+            if any(v in ("two", "2", "twice", "two times", "2 times") for v in match.groups())
+            else "coin"
+        )
+    if _DIE.fullmatch(problem):
+        return "die"
+    return bag_tree_payload(problem)
+
+
 _TRANSLATE = re.compile(r"translate (?:the )?(?:point |points )?(.+) by (.+)$")
 _REFLECT = re.compile(
     r"reflect (?:the )?(?:point |points )?(.+) (?:across|over|in) the (x-axis|y-axis|origin)$"
@@ -175,12 +207,8 @@ def _match(text: str) -> tuple[str, str] | None:
     if (found := _SCATTER.fullmatch(text)) is not None:
         points = _encoded_points(found.group(1))
         return None if points is None else ("scatter", points)
-    if _COIN.fullmatch(text):
-        return "probability_tree", "coin"
-    if _COINS.fullmatch(text):
-        return "probability_tree", "coins2"
-    if _DIE.fullmatch(text):
-        return "probability_tree", "die"
+    if "tree" in text and (tree := _tree(text)):
+        return "probability_tree", tree
     if (found := _TRANSLATE.fullmatch(text)) is not None:
         return _transform("translation", found.group(1), found.group(2))
     if (found := _REFLECT.fullmatch(text)) is not None:
