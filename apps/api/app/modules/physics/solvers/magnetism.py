@@ -348,7 +348,7 @@ def _magnetic_force_charge(intent: PhysicsIntent, p: dict[str, float]) -> Physic
     charge = abs(p["Q"])
     value = charge * p["v"] * p["b_field"]
     formula = r"F = \lvert q\rvert vB"
-    product = rf"{charge:g} \cdot {p['v']:g} \cdot {p['b_field']:g}"
+    product = rf"\lvert {latex_given(p['Q'])}\rvert \cdot {p['v']:g} \cdot {p['b_field']:g}"
     detail: str | None = "field perpendicular to the motion"
     if "angle" in p:
         value *= abs(math.sin(p["angle"]))
