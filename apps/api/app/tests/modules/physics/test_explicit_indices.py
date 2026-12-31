@@ -85,3 +85,15 @@ def test_whole_indices_in_prose_belong_to_their_own_medium(label: str) -> None:
     assert json.loads(fence.splitlines()[1])["type"] == "rays"
     values.update(index_from="1", index="1.5")
     assert not problem_fences([json.dumps(block)], text, [], True)
+
+
+@pytest.mark.parametrize("verb", ["is incident", "falls", "shines"])
+@pytest.mark.parametrize("boundary", ["on", "onto"])
+def test_transition_after_source(verb: str, boundary: str) -> None:
+    text = (
+        f"Light {verb} from air {boundary} a glass block (n = 1.5) at 30° to the normal. "
+        "Find the angle of refraction."
+    )
+    intent = extract_physics_intent(text)
+    assert intent is not None and intent.physics_op == "snell_refraction_angle"
+    assert solve_physics(intent).quantities[0].value == pytest.approx(19.47, abs=0.005)
