@@ -544,6 +544,19 @@ def _unique(name: str, scene: Scene) -> str:
 
 def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
     color = 0
+    # An infinite line has no interval. Route a bounded formula through
+    # the same domain and endpoint checks regardless of its description.
+    items = [
+        Curve(item="curve", name=item.name, y=item.y)
+        if isinstance(item, Line)
+        and item.y
+        and not item.x
+        and not item.through
+        and (expr := formula(item.y)) is not None
+        and question.domain_of(expr) is not None
+        else item
+        for item in items
+    ]
     names = Counter(item.name for item in items if isinstance(item, Curve) and item.name)
     tasks = _task_intervals(items)
     for item in items:

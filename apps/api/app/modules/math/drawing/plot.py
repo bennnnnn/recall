@@ -90,7 +90,15 @@ def plot_spec(
         and len(scene.curves) + len(scene.lines) == 2
         and all(isinstance(item, AxisNames | Curve | Line | Point | KeyPoints) for item in read)
     ):
-        if not any(
+        if {"roots", "y-axis"}.intersection(scene.asked):
+            _lines_as_curves(scene, reach(question))
+            for name in scene.curves:
+                if not any(
+                    isinstance(i, KeyPoints) and i.of == name and "intercepts" in i.show
+                    for i in read
+                ):
+                    read.append(KeyPoints(item="points", of=name, show=["intercepts"]))
+        elif not any(
             isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
             for item in read
         ):

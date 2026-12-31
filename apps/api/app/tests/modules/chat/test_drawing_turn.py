@@ -936,3 +936,22 @@ async def test_no_partial_or_domain_losing_system_plot(question: str) -> None:
     ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
     ctx.drawing = ReplyDrawing("read")
     assert await attach_drawing(_state(ctx, "Working.")) == "Working."
+
+
+@pytest.mark.parametrize("height, count", [(1 / 3, 1), (0.334, 2)])
+async def test_fractional_level_line_rounding(height: float, count: int) -> None:
+    ctx = _ctx("Graph y=x^2 and y=1/3.", live_read=_read(subject="maths", picture="graph"))
+    items = [{"item": "curve", "y": "x^2"}, {"item": "line", "y": "1/3"}]
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps({"kind": "plot", "items": items})])
+    xs = [-10 + 20 * i / 95 for i in range(96)]
+    original = {
+        "type": "function",
+        "expr": "x^2",
+        "expr2": str(height),
+        "points": [[x, x * x] for x in xs],
+        "points2": [[round(x, 4), round(height, 4)] for x in xs],
+    }
+    out = await attach_drawing(_state(ctx, "```graph\n" + json.dumps(original) + "\n```"))
+    graphs = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert len(graphs) == count
+    assert graphs[-1]["type"] == "plot" and len(graphs[-1]["lines"]) == 1

@@ -193,7 +193,7 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
         x, y = float(point[0]), float(point[1])
         for seg in segments:
             beside = next(((a, b) for a, b in pairwise(seg) if a[0] <= x <= b[0]), None)
-            if beside is None or not min(ys) <= y <= max(ys):
+            if beside is None:
                 continue
             if len(seg) == 2:
                 (x0, y0), (x1, y1) = beside
@@ -206,9 +206,12 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
                 # Each fence rounds both coordinates to four decimal places.
                 if abs(y - expected) > 0.0001 * (1 + abs(slope)) + 1e-9:
                     return False
-            low, high = sorted((beside[0][1], beside[1][1]))
-            if not low - slack <= y <= high + slack:
-                return False
+            else:
+                if not min(ys) <= y <= max(ys):
+                    continue
+                low, high = sorted((beside[0][1], beside[1][1]))
+                if not low - slack <= y <= high + slack:
+                    return False
             compared += 1
             break
     return compared >= _COMPARED

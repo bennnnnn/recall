@@ -60,3 +60,42 @@ def test_graph_only_crossing_labels_survive_a_shaded_region() -> None:
     )
     assert plot and plot.regions
     assert {(p.x, p.y) for p in plot.points if p.label} == {(-1, -3), (3, 5)}
+
+
+@pytest.mark.parametrize("kind", ["line", "curve"])
+def test_restricted_linear_equations_keep_their_intervals(kind: str) -> None:
+    plot = _plot(
+        "Graph x+y=2 for x between 0 and 1; x-y=4 for x between 0 and 1. Mark any intersections.",
+        {"item": kind, "name": "f", "y": "2-x"},
+        {"item": kind, "name": "g", "y": "x-4"},
+    )
+    assert plot and len(plot.curves) == 2
+    for curve in plot.curves:
+        xs = [x for seg in curve.segments for x, _ in seg]
+        assert (min(xs), max(xs)) == (0, 1)
+    assert all(0 <= p.x <= 1 for p in plot.points)
+
+
+@pytest.mark.parametrize("first,second,x,y", [("x-98", "2", 100, 2), ("x", "1.001x-1", 1000, 1000)])
+def test_distant_affine_crossing(first: str, second: str, x: int, y: int) -> None:
+    plot = _plot(
+        f"Graph f(x)={first} and g(x)={second}. Label their intersection.",
+        _curve("f", first),
+        _curve("g", second),
+        reply=f"They meet at ({x}, {y}).",
+    )
+    assert plot and plot.x_min < x < plot.x_max and plot.y_min < y < plot.y_max
+    assert any((p.x, p.y) == (x, y) and p.label for p in plot.points)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_requested_axis_crossings_do_not_add_pair_intersections(explicit: bool) -> None:
+    items = [_curve("f", "x^2-4"), _curve("g", "x+2")]
+    if explicit:
+        items.append({"item": "points", "of": "f", "show": ["intercepts"]})
+    plot = _plot(
+        "Graph y=x^2-4 and y=x+2. Mark only where each curve crosses the x-axis.",
+        *items,
+    )
+    assert plot and len(plot.curves) == 2
+    assert {(p.x, p.y) for p in plot.points} == {(-2, 0), (2, 0)}

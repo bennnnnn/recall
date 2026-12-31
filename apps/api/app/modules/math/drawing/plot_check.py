@@ -146,7 +146,10 @@ def _crossing_x(question: PlotQuestion) -> float | None:
     # crossing in the bounded search before sampling or looking for marks.
     lines = {w.expr for w in question.formulas if w.defines}
     if len(lines) == 2 and all(
-        f.free_symbols == {_WRITTEN_X} and f.is_polynomial(_WRITTEN_X) for f in lines
+        f.free_symbols <= {_WRITTEN_X}
+        and f.is_polynomial(_WRITTEN_X)
+        and f.diff(_WRITTEN_X).is_number
+        for f in lines
     ):
         first, second = lines
         delta = first - second
@@ -163,10 +166,13 @@ def reach(question: PlotQuestion) -> float:
     says of x. A number said of something else ("(12 marks)", "after 100 seconds") moves
     nothing: it drew sin x on [-38.9, 5.9]."""
     far = [abs(float(v)) for v in question.x_values if math.isfinite(float(v))]
+    limit = min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
+    # Only two affine functions have a known, unique crossing that can
+    # safely extend the window beyond the numerical search.
     crossing = _crossing_x(question)
-    if crossing is not None:
-        far.append(abs(crossing))
-    return min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
+    if crossing is not None and math.isfinite(3 * crossing):
+        return max(limit, 3 * abs(crossing))
+    return limit
 
 
 def edge_function(name: str, scene: Scene) -> RealFunction | None:
@@ -203,12 +209,22 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
                 found.append(Place(line.vertical, own.at(float(line.vertical))))
             continue
         difference = RealFunction(own.expr - edge.expr)
-        for x in zeros(difference.values, low, high):
-            exact = snapped(x, [], difference.expr)
+        delta = difference.expr
+        if delta.is_polynomial(X) and (slope := delta.diff(X)).is_number:
+            if slope.is_zero is not False:
+                continue
+            candidates = [-delta.subs(X, 0) / slope]
+        else:
+            candidates = [snapped(x, [], delta) for x in zeros(difference.values, low, high)]
+        for exact in candidates:
+            if not exact.is_real or not exact.is_finite:
+                continue
             partner = scene.curves.get(other)
             if not _contains(curve, exact) or (partner and not _contains(partner, exact)):
                 continue
-            found.append(Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(x)))
+            found.append(
+                Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(float(exact)))
+            )
     return [p for p in found if math.isfinite(float(p.y))]
 
 

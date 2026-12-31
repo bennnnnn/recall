@@ -239,15 +239,13 @@ class PlotQuestion:
 
 def _equals_spans(text: str) -> list[tuple[str, str, int]]:
     """Each "name = formula" the text writes, the formula cut at a clause's end, with where
-    the formula ends."""
+    the formula ends. A compound left side has no definition name."""
     found: list[tuple[str, str, int]] = []
     for at in [i for i, ch in enumerate(text) if ch == "="]:
         if text[at - 1 : at] in {"<", ">", "!", "="} or text[at + 1 : at + 2] == "=":
             continue
         head = text[:at].rstrip()
         name = head[-4:] if head.endswith(")") and head[-4:-3].isalpha() else head[-1:]
-        if compound_left(head, name):
-            continue
         words: list[str] = []
         for word in text[at + 1 :].split(" "):
             bare = word.strip().lower().rstrip(".,;:")
@@ -265,7 +263,7 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
         formula = " ".join(words).strip().rstrip(".,;:")
         if name.strip() and formula:
             end = at + 1 + len(" ".join(words))
-            found.append((name.strip(), formula, end))
+            found.append(("" if compound_left(head, name) else name.strip(), formula, end))
     return found
 
 
@@ -464,7 +462,14 @@ def _domains(part: str, letters: frozenset[str]) -> list[Domain]:
     found: list[Domain] = []
     mapped = _MAPPED.search(part)
     given = frozenset(_GIVEN.findall(part))
+    start = 0
     for name, formula, end in _equals_spans(part):
+        equation, start = part[start:end], end
+        if not name:
+            restriction = _written_with(part[end:], letters)
+            if restriction is not None and (lines := affine_functions(equation)):
+                found.append(Domain(lines[-1], restriction.conditions, restriction.named))
+            continue
         parsed = parse_formula(_without_unit(formula, given))
         if not isinstance(parsed, Expr) or sideways(name, parsed):
             continue

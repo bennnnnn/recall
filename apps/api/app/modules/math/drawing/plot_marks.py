@@ -187,9 +187,16 @@ def key_points(item: KeyPoints, scene: Scene) -> None:
         places += [(p, "inflections") for p in curve.inflections]
         curve.marked.add("inflections")
     if "intercepts" in item.show:
-        places += [(p, "roots") for p in curve.roots]
-        places += [(curve.y_intercept, "")] if curve.y_intercept else []
-        curve.marked.add("roots")
+        # An axis used as a boundary for a region does not limit which
+        # intercepts are marked. Restrict only requests for axis crossings.
+        axes = (
+            {"roots", "y-axis"}.intersection(scene.asked) if "crossings" in scene.asked else set()
+        )
+        if not axes or "roots" in axes:
+            places += [(p, "roots") for p in curve.roots]
+            curve.marked.add("roots")
+        if (not axes or "y-axis" in axes) and curve.y_intercept:
+            places.append((curve.y_intercept, ""))
     if "ends" in item.show:
         places += [(p, "") for p in _ends(curve)]
     meets = crossings(curve, scene) if "crossings" in item.show else []
