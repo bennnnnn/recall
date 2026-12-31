@@ -242,9 +242,12 @@ async def formal_answer(
 
     expected_work = None
     if dimensions and asked_phrases(question) in {("work",), ("work done",)}:
+        from app.modules.physics.answer_target import asks_magnitude
         from app.modules.physics.scene_drawing.force_path import projected_work
 
         expected_work = projected_work(question)
+        if expected_work is not None and asks_magnitude(question):
+            expected_work = abs(expected_work)
     for values in (answer.values, answer.solved):
         units = result_reading(values[0].unit) if dimensions and len(values) == 1 else None
         if units is not None and units[0] not in dimensions:

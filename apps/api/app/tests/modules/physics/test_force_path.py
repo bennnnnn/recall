@@ -108,10 +108,19 @@ def test_axis_separator_is_not_a_direction() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("direction", "valid"), [("perpendicular", False), ("opposite", False), ("parallel", True)]
+    ("direction", "target", "valid"),
+    [
+        ("perpendicular", "work", False),
+        ("opposite", "work", False),
+        ("parallel", "work", True),
+        ("opposite", "magnitude of the work", True),
+        ("perpendicular", "magnitude of the work", False),
+    ],
 )
-async def test_formal_work_must_agree_with_the_projection(direction: str, valid: bool) -> None:
-    q = f"A force {direction} to the displacement increases linearly from 2 N to 10 N over 4 m. Plot force against displacement and find the work."
+async def test_formal_work_must_agree_with_the_projection(
+    direction: str, target: str, valid: bool
+) -> None:
+    q = f"A force {direction} to the displacement increases linearly from 2 N to 10 N over 4 m. Plot force against displacement and find the {target}."
     # Simulate only the external reader. Its trapezoid ignores direction.
     setup = FormalProblem.model_validate(
         {
