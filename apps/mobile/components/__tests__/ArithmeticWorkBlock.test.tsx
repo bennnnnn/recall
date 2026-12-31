@@ -1,9 +1,11 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 
 import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { ArithmeticWorkBlock } from "@/components/rich/ArithmeticWorkBlock";
+import { createListenerSet } from "@/lib/listenerSet";
+import { RichViewportContext } from "@/lib/richViewport";
 import { parseTeaching } from "@/lib/math/teachingBlock";
 import * as motion from "@/lib/theme/reduceMotion";
 import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/theme/type";
@@ -506,6 +508,37 @@ describe("ArithmeticWorkBlock", () => {
     async function tick() {
       await act(async () => { jest.advanceTimersByTime(600); });
     }
+
+    it("holds the count off screen and resumes at the next object", async () => {
+      jest.spyOn(motion, "useReduceMotionSetting").mockReturnValue(false);
+      let top = 100;
+      const moves = createListenerSet();
+      const viewport = {
+        subscribe: moves.subscribe,
+        seen: () => ({ top: 70, bottom: 700 }),
+        active: true,
+        shown: true,
+      };
+      jest.spyOn(View.prototype as unknown as {
+        measureInWindow: (done: (...values: number[]) => void) => void;
+      }, "measureInWindow").mockImplementation((done) => done(0, top, 300, 180));
+      const board = await render(
+        <RichViewportContext.Provider value={viewport}>
+          <ArithmeticWorkBlock content={counting("divide", 6, 2, 3)} />
+        </RichViewportContext.Provider>,
+      );
+      const move = async (y: number) => act(async () => { top = y; moves.emit(); });
+      await move(100);
+      await tick();
+      expect(board.getAllByTestId("counting-object")).toHaveLength(1);
+      await move(701);
+      await tick();
+      await tick();
+      expect(board.getAllByTestId("counting-object")).toHaveLength(1);
+      await move(100);
+      await tick();
+      expect(board.getAllByTestId("counting-object")).toHaveLength(2);
+    });
 
     it("counts one set of objects, stops on the answer and can replay", async () => {
       const board = await render(<ArithmeticWorkBlock content={counting("add", 1, 5, 6)} />);

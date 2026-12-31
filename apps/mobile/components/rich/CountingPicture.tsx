@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
@@ -19,13 +20,14 @@ export function CountingPicture({ spec }: { spec: TeachingSpec }) {
 
 function useCountingProgress(steps: number, startManual: boolean) {
   const reduced = useReduceMotionSetting();
+  const { ref, onScreen } = useRichBlockPlace();
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"auto" | "manual" | "replay">(
     startManual ? "manual" : "auto",
   );
   const progress = mode === "auto" && reduced ? steps : step;
   const done = progress === steps;
-  const playing = !done && (mode === "replay" || (mode === "auto" && reduced === false));
+  const playing = onScreen && !done && (mode === "replay" || (mode === "auto" && reduced === false));
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => setStep(step + 1), STEP_MS);
@@ -41,7 +43,7 @@ function useCountingProgress(steps: number, startManual: boolean) {
     setMode("replay");
   };
 
-  return { progress, done, advance, replay, manual: mode === "manual" };
+  return { ref, progress, done, advance, replay, manual: mode === "manual" };
 }
 
 /** One set of objects throughout. A step counts one, crosses one out, or deals
@@ -58,7 +60,10 @@ function Board({ spec }: { spec: TeachingSpec }) {
   const rows = operation === "multiply";
   const symbol = subtract ? "−" : share ? "÷" : rows ? "×" : "+";
   const steps = subtract ? second : share ? first : result;
-  const { progress, done, advance, replay, manual } = useCountingProgress(steps, spec.manual === true);
+  const { ref, progress, done, advance, replay, manual } = useCountingProgress(
+    steps,
+    spec.manual === true,
+  );
   const currentCount = subtract ? first - progress : progress;
   const spoken = done ? String(spec.speech) : share ? progress + " / " + first : String(currentCount);
   useLiveAnnouncement(manual && progress > 0 ? spoken : null);
@@ -101,7 +106,7 @@ function Board({ spec }: { spec: TeachingSpec }) {
   );
 
   return (
-    <View style={s.board}>
+    <View ref={ref} collapsable={false} style={s.board}>
       <View style={s.header}>
         <Text style={s.label}>
           {first} {symbol} {second} = {done ? result : "?"}
