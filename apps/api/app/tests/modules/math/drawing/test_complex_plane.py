@@ -54,6 +54,8 @@ def test_principal_argument(expression: str, value: complex, angle: int) -> None
             3,
             8,
         ),
+        ("Plot $z^{3} = -i$ on an Argand diagram", 3, -1j),
+        ("Plot z¹² = 1 on the complex plane", 12, 1),
         ("Draw z³ = -i on an Argand diagram", 3, -1j),
         ("Plot z^5 = -1 + 2i in the complex plane", 5, -1 + 2j),
         ("Plot the 12th roots of 1 in the complex plane", 12, 1),

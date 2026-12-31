@@ -11,8 +11,7 @@ import math
 import re
 
 from app.modules.math.schemas.plot import PlotCurve, PlotGraphSpec, PlotPoint
-from app.modules.math.solve.unicode_normalize import rewrite_unicode_script_runs
-from app.services.stem.symbolic_text import strip_inline_math_delimiters
+from app.services.stem.symbolic_text import fold_superscripts, strip_inline_math_delimiters
 from app.services.text.number_text import DECIMAL, number_word_value
 
 _PLANE = re.compile(r"\b(?:complex plane|argand(?: plane| diagram)?)\b")
@@ -104,7 +103,7 @@ def complex_plane(text: str) -> PlotGraphSpec | None:
     line = " ".join(text.lower().split())
     if not _PLANE.search(line):
         return None
-    line = rewrite_unicode_script_runs(strip_inline_math_delimiters(line)).replace("\u2212", "-")
+    line = fold_superscripts(strip_inline_math_delimiters(line)).replace("\u2212", "-")
     if not (data := _polar(line)):
         return None
     radius, theta, n = data
