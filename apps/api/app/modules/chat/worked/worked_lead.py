@@ -393,20 +393,22 @@ _CHECK_SECTION = re.compile(r"^\*\*Check(?: \([a-h]\))?:?\*\*:?", re.I)
 def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
     """Keep a headed check and its maths together, even across a blank line."""
     pieces: list[tuple[str, bool]] = []
+    pending: int | None = None
     for begin, end in _paragraphs(prose):
         paragraph = prose[begin:end].strip("\n")
-        check = False
-        if "$" in paragraph and _VALUE_SIGN.search(paragraph):
-            if _CHECK_SECTION.match(paragraph.strip()):
-                check = True
-            elif pieces and not pieces[-1][1] and not _a_heading(paragraph.strip().splitlines()[0]):
-                # A substitution may begin with its root label. Keep the
-                # section together until a new heading or non-maths paragraph.
-                check = True
-            elif pieces and _CHECK_SECTION.fullmatch(pieces[-1][0].strip()):
-                pieces[-1] = (pieces[-1][0], False)
-                check = True
-        pieces.append((paragraph, not check))
+        first = paragraph.strip().splitlines()[0]
+        if _CHECK_SECTION.match(first):
+            pending = len(pieces)
+        elif _a_heading(first):
+            pending = None
+        pieces.append((paragraph, True))
+        if pending is not None and "$" in paragraph and _VALUE_SIGN.search(paragraph):
+            # A section can explain the previous equality before checking
+            # the next root. Keep everything through its last substitution,
+            # leaving trailing prose and empty headings to the recap filters.
+            for at in range(pending, len(pieces)):
+                pieces[at] = (pieces[at][0], False)
+            pending = len(pieces)
     return pieces
 
 

@@ -270,8 +270,8 @@ def test_words_before_the_working_starts_again_stay() -> None:
     assert "Part (b)" not in text and "step-by-step" not in text and "$$" not in text
 
 
-@pytest.mark.parametrize("labelled", [False, True])
-async def test_three_substitutions_survive_every_save_pass(labelled: bool) -> None:
+@pytest.mark.parametrize(("labelled", "explain"), [(False, False), (True, False), (True, True)])
+async def test_three_substitutions_survive_every_save_pass(labelled: bool, explain: bool) -> None:
     from app.tests.behavior.cases import Case, Expect
     from app.tests.behavior.harness import route_case, saved_reply
 
@@ -283,6 +283,8 @@ async def test_three_substitutions_survive_every_save_pass(labelled: bool) -> No
     checks = [f"${x}^3 - 6({x})^2 + 11({x}) - 6 = 0$" for x in range(1, 4)]
     if labelled:
         checks = [f"For $x={x}$:\n{line}" for x, line in enumerate(checks, 1)]
+    if explain:
+        checks.insert(1, "This satisfies the original equation.")
     text, accum = _streamed(block + "\n\n**Check**\n\n" + "\n\n".join(checks))
     assert len(accum.worked_layouts) == 1
     route = await route_case(Case("root-checks", "math", prompt, Expect(), ""))
