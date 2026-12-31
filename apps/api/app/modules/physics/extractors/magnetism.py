@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -27,6 +28,7 @@ from app.modules.physics.extractors.unit_patterns import (
     VELOCITY_UNIT_PATTERN,
     with_prefixes,
 )
+from app.modules.physics.page_sense import describes_carrier
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.text.text_match import has_equation
 
@@ -245,7 +247,19 @@ def _field_law(
     """Both magnetic forces use the angle between the carrier and the field."""
     angle = _stated_angle(text)
     if op != "magnetic_flux":
-        parallel = _PARALLEL_FIELD.search(text)
+        # Use the unsigned included angle in both the working and the magnitude.
+        if angle:
+            value, unit = angle
+            period = math.tau if unit == "rad" else 360.0
+            angle = (abs(math.remainder(value, period)), unit)
+        parallel = next(
+            (
+                match
+                for match in _PARALLEL_FIELD.finditer(text)
+                if describes_carrier(text[: match.start()], wire=op == "magnetic_force_wire")
+            ),
+            None,
+        )
         if parallel:
             if angle or re.search(
                 r"\b(?:not|never|perpendicular|orthogonal|oblique\w*)\b", text, re.I

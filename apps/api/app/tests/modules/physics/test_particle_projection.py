@@ -82,3 +82,30 @@ def test_no_force_along_field(carrier: str, orientation: str) -> None:
     assert result.quantities[0].value == 0
     assert not result.simulation_specs
     assert "perpendicular" not in (result.quantities[0].detail or "")
+
+
+@pytest.mark.parametrize(
+    ("carrier", "expected"),
+    [
+        ("A particle of charge 2 C moves east at 10 m/s", 8.0),
+        ("A 0.5 m wire carries 4 A north", 0.8),
+    ],
+)
+def test_question_about_force_is_not_a_carrier_angle(carrier: str, expected: float) -> None:
+    q = f"{carrier} in a 0.4 T magnetic field into the page. Calculate the magnetic force and say whether it is parallel to the field."
+    intent = extract_physics_intent(q)
+    assert intent and intent.physics_params and "angle" not in intent.physics_params
+    assert solve_physics(intent).quantities[0].value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("carrier", "expected"),
+    [("A particle of charge 2 C moves at 10 m/s", 4.0), ("A 0.5 m wire carries 4 A", 0.4)],
+)
+def test_force_uses_included_angle_throughout(carrier: str, expected: float) -> None:
+    q = f"{carrier} at -30 degrees to a 0.4 T magnetic field. Find the magnetic force."
+    intent = extract_physics_intent(q)
+    assert intent and intent.physics_params and intent.physics_params["angle"] == 30
+    result = solve_physics(intent)
+    assert result.quantities[0].value == pytest.approx(expected)
+    assert "30" in result.substitutions[0] and "-30" not in result.substitutions[0]

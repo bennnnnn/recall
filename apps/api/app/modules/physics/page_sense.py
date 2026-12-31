@@ -318,6 +318,14 @@ _ORIENTATION = re.compile(
 )
 
 
+def describes_carrier(before: str, *, wire: bool) -> bool:
+    """A direction describes the carrier in its own statement, never a question about F."""
+    clause = _SENTENCE.split(before)[-1]
+    if re.search(r"\b(?:whether|if|does|would|could)\b", clause, re.I):
+        return False
+    return _said_of(clause) == ("current" if wire else "motion")
+
+
 def _said_of(before: str) -> str | None:
     """What the words before a page direction say it of: the kind of the nearest cue (the
     current, the field, or a charge's motion), or None with none."""
