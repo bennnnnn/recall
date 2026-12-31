@@ -24,15 +24,14 @@ TODOS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
         "todos": {
             "type": "noul",
             "instructions": (
-                "Apart from chatter, does the user's last message only ask what their own "
-                "saved to-do list or reminders in this app hold, in any words or language: "
-                "what is on it, what is due, whether they have any or it is empty? A "
-                "question about one event of the user's own life, when or whether it is "
-                "(when is my bio test again, what day is my game, is my dentist thing this "
-                "week), asks what they told you, not the list, unless it names the list, a "
-                "reminder or a task. Not a request to add, set, change or remove one, a list "
-                "or plan to write, advice on what to do, a to-do app, anyone else's "
-                "schedule, or a message that also asks something else."
+                "Does the last message, in any language, explicitly ask to inspect "
+                "the user's own saved task list or reminders, and nothing else besides "
+                "chatter? Require a reference to the list, tasks or reminders as the "
+                "source. Count requests for entries, due dates or whether it is empty. "
+                "Exclude questions about remembered facts, personal schedules, routines "
+                "and events even if saved. A general question about plans, obligations "
+                "or dates does not establish the source. Exclude edits, planning, "
+                "advice, other people's lists, software questions and mixed requests."
             ),
         }
     }

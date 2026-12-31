@@ -61,8 +61,8 @@ NAMES_AT = 0.5
 # A piece of writing asked for (``WRITING_QUESTION``): on the writing-need corpus every threshold
 # from 0.5 to 0.8 read all writing and nothing else, held-out turns included.
 WRITES_AT = 0.6
-# ``TODOS_QUESTION``, held out at 0.9: 100% of list questions, 0% of one-event look-alikes.
-TODOS_AT = 0.9
+# Lowest tested threshold with no false list reads in the tuning set (todos_need_eval).
+TODOS_AT = 0.8
 # The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
 # the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
 PLACE_AT = 0.5

@@ -1,4 +1,10 @@
 [
+ {"id": "source-0", "todos": false, "prompt": "What does my saved book club schedule say? Quote only what you have saved."},
+ {"id": "source-1", "todos": false, "prompt": "What have I told you about my weekly piano lessons?"},
+ {"id": "source-2", "todos": false, "prompt": "¿Qué horario de natación recuerdas de nuestras conversaciones?"},
+ {"id": "source-3", "todos": true, "prompt": "Do I have any reminders for the book club?"},
+ {"id": "source-4", "todos": true, "prompt": "What's on my list of tasks for piano practice?"},
+ {"id": "source-5", "todos": true, "prompt": "¿Qué recordatorios tengo guardados para mañana?"},
  {"id": "read-01", "todos": true, "prompt": "oh ok. whats on my to do list rn"},
  {"id": "read-02", "todos": true, "prompt": "do i have anything on my to do list"},
  {"id": "read-03", "todos": true, "prompt": "ok cool. totally different, whats on my to do list this week"},
