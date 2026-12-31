@@ -46,6 +46,8 @@ def test_voltage_curve(
     "question",
     [
         _CHARGE.replace("uncharged", "partially charged"),
+        _CHARGE.replace("uncharged", "precharged").replace("connected", "charging"),
+        _CHARGE.replace("uncharged", "").replace("connected", "charging"),
         _CHARGE.replace("at 2 seconds", ""),
         _CHARGE.replace("20 kΩ", "20 kΩ and 2 kΩ"),
         _CHARGE.replace("capacitor voltage", "resistor voltage"),
@@ -59,3 +61,17 @@ def test_voltage_curve(
 )
 def test_no_invented_curve(question: str) -> None:
     assert not problem_fences([], question, [], True)
+
+
+@pytest.mark.parametrize(
+    "state", ["precharged", "partially charged", "initially charged", "half-charged"]
+)
+def test_stored_charge_invalidates_the_zero_start_law(state: str) -> None:
+    from app.modules.physics import extract_physics_intent
+
+    setup = f"A {state} 100 μF capacitor is charging through 20 kΩ from a 12 V supply."
+    question = setup + " Find the capacitor voltage after 2 seconds."
+    assert extract_physics_intent(question) is None
+    assert not problem_fences([], setup + " Plot voltage vs time for 2 seconds.", [], True)
+    empty = extract_physics_intent(question.replace(state, "initially uncharged"))
+    assert empty and empty.physics_op == "capacitor_charging_voltage"

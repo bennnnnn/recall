@@ -7,6 +7,7 @@ import re
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.catalog.capacitors import starts_empty
 from app.modules.physics.expression import evaluate
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.relation_graph import relation_plot
@@ -51,8 +52,12 @@ def capacitor_path(question: str) -> GraphBlockSpec | None:
     if _COMPLEX.search(text) or conditional_setup(text) or unread_in_request(text):
         return None
     discharge = bool(re.search(r"\bdischarg\w*\b", text))
-    charging = bool(re.search(r"\b(?:uncharged|charges|charging)\b", text))
-    if charging == discharge or (discharge and re.search(r"\b(?:battery|supply|source)\b", text)):
+    # A charging process by itself does not specify V(0). The charging
+    # expression in the catalog starts from zero, even for a short interval.
+    empty = starts_empty(text) is True
+    if discharge == empty:
+        return None
+    if discharge and re.search(r"\b(?:charges|charging|battery|supply|source)\b", text):
         return None
     values = {g.dimension: g for g in stated.left}
     if len(values) != 4 or len(stated.left) != 4:

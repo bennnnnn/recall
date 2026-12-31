@@ -650,7 +650,8 @@ The binder reads these laws, beside the extractors' own:
 ## Pictures
 
 For an explicitly requested capacitor voltage curve the reader uses the
-catalog's RC law, the supplied or initial voltage, one resistance, one
+catalog's RC law, the supply voltage for an explicitly uncharged capacitor
+or the initial voltage for discharge, one resistance, one
 capacitance and a stated end time. Each sample uses SI internally and the
 axes use the original units. A target voltage alone cannot set the scale.
 
