@@ -95,3 +95,11 @@ async def test_picture_explains_unsigned_speeds() -> None:
     assert note and "CCW at 30 rpm" in note and "magnitude" in note
     _, plain, _, _ = await build_physics_augmentation(setup, Settings(), needs_subject=True)
     assert plain is None
+
+
+def test_gear_marker_cannot_leave_its_wheel() -> None:
+    from app.modules.physics.schemas import SimulationBody
+    from app.modules.physics.schemas.simulation import SimulationGear
+
+    with pytest.raises(ValueError, match="pitch circle"):
+        SimulationBody(gear=SimulationGear(centre=(0, 0), teeth=12), path=[[8, 0], [0, 13]])

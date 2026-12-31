@@ -71,6 +71,8 @@ class SimulationBody(BaseModel):
         for point in self.path:
             if len(point) != 2 or not all(math.isfinite(value) for value in point):
                 raise ValueError("every path sample must be a finite [x, y] pair")
+            if self.gear is not None and math.dist(point, self.gear.centre) > self.gear.teeth:
+                raise ValueError("gear marker must stay inside its pitch circle")
         return self
 
     @model_serializer(mode="wrap")
