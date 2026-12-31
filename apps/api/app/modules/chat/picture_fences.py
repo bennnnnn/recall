@@ -22,22 +22,38 @@ APP_PICTURES = frozenset(
 GRAPH_LANGS = frozenset({"graph", "plot", "chart", "vega", "vega-lite"})
 
 
+# Corresponds to the visual layouts in TeachingCard. A summary,
+# worked calculation or spoken description alone does not draw a diagram.
+_VISUAL_CARDS = frozenset(
+    {
+        "place_value",
+        "number_line_move",
+        "fraction_bar",
+        "fraction_line",
+        "unit_circle",
+        "histogram",
+        "probability_tree",
+        "counting",
+    }
+)
+
+
+def teaching_picture(body: str) -> bool:
+    try:
+        spec = _TEACHING.validate_json(body)
+    except ValidationError:
+        return False
+    if spec.type in ("array", "ten_frame"):
+        return spec.requested
+    return spec.type in _VISUAL_CARDS
+
+
 def picture_languages(text: str) -> Iterator[str]:
-    """Arithmetic shares its fence with plain working. Only typed teaching cards draw."""
+    """Arithmetic shares its fence with ordinary working and text-only cards."""
     for fence in iter_fences(text):
         if not fence.closed:
             continue
-        if fence.lang in APP_PICTURES:
-            yield fence.lang
-        elif fence.lang == "arithmetic":
-            try:
-                spec = _TEACHING.validate_json(text[fence.body_start : fence.body_end])
-            except ValidationError:
-                continue
-            # ArithmeticWorkBlock suppresses old automatically attached
-            # pictures and bonds that only repeat the answer.
-            if spec.type == "number_bond" or (
-                spec.type in ("array", "ten_frame") and not spec.requested
-            ):
-                continue
+        if fence.lang in APP_PICTURES or (
+            fence.lang == "arithmetic" and teaching_picture(text[fence.body_start : fence.body_end])
+        ):
             yield fence.lang

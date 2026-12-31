@@ -19,6 +19,7 @@ from app.modules.chat.context_window import (
     trim_message_for_summary,
     trimmed_user_text,
 )
+from app.modules.chat.picture_fences import teaching_picture
 from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.summarize import summarize_conversation
 from app.modules.conversation import history as conversation_history
@@ -72,7 +73,14 @@ def _marked(reply: str) -> str:
     pieces: list[str] = []
     at, previous = 0, None
     for fence in iter_fences(reply):
-        if not fence.closed or fence.lang not in _SHOWN:
+        shown = _SHOWN.get(fence.lang)
+        if (
+            fence.closed
+            and fence.lang == "arithmetic"
+            and teaching_picture(reply[fence.body_start : fence.body_end])
+        ):
+            shown = "diagram"
+        if not fence.closed or shown is None:
             previous = None
             continue
         folded = (
@@ -81,7 +89,7 @@ def _marked(reply: str) -> str:
             and previous.lang in cards
             and not reply[previous.end : fence.start].strip()
         )
-        mark = "" if folded else f"[shown: a {_SHOWN[fence.lang]}]"
+        mark = "" if folded else f"[shown: a {shown}]"
         pieces += [reply[at : fence.start], mark]
         at, previous = fence.end, fence
     return "".join([*pieces, reply[at:]])

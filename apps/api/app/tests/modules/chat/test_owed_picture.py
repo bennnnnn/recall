@@ -412,3 +412,23 @@ def test_only_explicit_grids_fulfil_a_drawing(ask: str) -> None:
     old = dict(_picture(block))
     del old["requested"]
     assert not shows_a_picture(f"```arithmetic\n{json.dumps(old)}\n```")
+
+
+@pytest.mark.parametrize(
+    "ask, visible",
+    [
+        ("Draw a probability tree for a fair die.", True),
+        ("Show scatter plot of (1, 2), (3, 4)", False),
+    ],
+)
+def test_summary_and_reply_agree_on_visual_cards(ask: str, visible: bool) -> None:
+    from app.modules.chat.compaction import summary_text
+    from app.tests.modules.math.test_math_teaching import _block
+
+    _, block = _block(ask)
+    assert block.direct_reply
+    assert shows_a_picture(block.direct_reply) is visible
+    summary = summary_text(block.direct_reply)
+    assert ("[shown: a diagram]" in summary) is visible
+    if visible:
+        assert '"branches"' not in summary
