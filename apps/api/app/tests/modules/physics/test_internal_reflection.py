@@ -1,0 +1,66 @@
+"""An interface diagram can show a supercritical ray without a fictitious refraction."""
+
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+
+from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.schemas import SimulationBlockSpec
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "degrees"), [(1.5, 1, 50), (1.33, 1.0, 55), (2.4, 1.45, 45)]
+)
+def test_internal_reflection_stays_inside(source: float, target: float, degrees: int) -> None:
+    q = (
+        f"A ray goes from a material (n = {source}) into another (n = {target}). "
+        f"At an angle of incidence of {degrees} degrees what happens? "
+        f"Draw the ray at {degrees} degrees."
+    )
+    description = json.dumps(
+        {
+            "kind": "scene",
+            "scene": "refraction",
+            "values": {
+                "angle": f"{degrees} degrees",
+                "index": str(target),
+                "index_from": str(source),
+            },
+        }
+    )
+    for blocks in ([], [description]):
+        (fence,) = problem_fences(blocks, q, [], True)
+        scene = SimulationBlockSpec.model_validate_json(fence.split("\n")[1])
+        assert scene.optics and scene.optics.element == "interface"
+        assert scene.optics.media == [f"n = {source:g}", f"n = {target:g}"]
+        (ray,) = scene.optics.rays
+        start, hit, end = ray.points
+        assert hit == [0, 0] and start[1] == end[1] > 0 and -start[0] == end[0] > 0
+        # The transport rounds each coordinate to six significant figures.
+        expected = math.radians(degrees)
+        assert end == pytest.approx([2 * math.sin(expected), 2 * math.cos(expected)], rel=5e-6)
+        assert [a.label for a in scene.angles] == [f"{degrees}°"] * 2
+        assert [a.role for a in scene.angles] == ["given", "result"]
+        assert scene.title == "Total internal reflection"
+    assert not problem_fences([], q, [], False)
+    assert not problem_fences([], q, ["Change the medium."], True)
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "from glass (n=1.5) to air (n=1) at 30 degrees to the normal",
+        "from glass (n=1.5) to air (n=1) at 41.810314895778596 degrees to the normal",
+        "from air (n=1) to glass (n=1.5) at 60 degrees to the normal",
+        "from glass (n=1.5) to air (n=1) at 60 degrees to the surface",
+        "from glass (n=1.5) to air at 55 degrees to the normal",
+        "from glass (n=1.5) into air (n=1) at 55 degrees and 65 degrees to the normal",
+        "from glass (n=1.5) into air (n=1) at 95 degrees to the normal",
+        "from glass (n=1.5) into air (n=1) at 60 degrees",
+    ],
+)
+def test_no_reflected_path_for_an_incomplete_or_transmitting_setup(given: str) -> None:
+    assert not problem_fences([], f"Light goes {given}. Draw the ray.", [], True)

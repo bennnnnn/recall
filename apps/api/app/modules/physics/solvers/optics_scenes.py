@@ -142,7 +142,7 @@ def mirror_image_scene(u: float, f: float, v: float, unit: str) -> list[Simulati
 
 def interface_scene(
     incident_deg: float,
-    refracted_deg: float,
+    refracted_deg: float | None,
     media: tuple[str, str],
     *,
     asked: str,
@@ -152,19 +152,23 @@ def interface_scene(
 
     The boundary is y = 0 and the normal x = 0; light comes from the upper left.
     ``asked`` is "incident" or "refracted", the angle the question asked for.
+    A missing transmitted angle denotes total internal reflection: the outgoing
+    segment stays in the incident medium at the same angle to the normal.
     """
-    i, r = math.radians(incident_deg), math.radians(refracted_deg)
+    reflected = refracted_deg is None
+    outgoing = incident_deg if refracted_deg is None else refracted_deg
+    i, r = math.radians(incident_deg), math.radians(outgoing)
     length = 2.0
     start = [-length * math.sin(i), length * math.cos(i)]
-    end = [length * math.sin(r), -length * math.cos(r)]
-    if refracted_deg >= 89.9:
+    end = [length * math.sin(r), (length if reflected else -length) * math.cos(r)]
+    if not reflected and outgoing >= 89.9:
         # Grazing: the ray runs along the boundary, drawn just below it.
         end = [length, -0.02]
     return [
         SimulationBlockSpec(
             type="rays",
-            title="Refraction",
-            title_key="refraction",
+            title="Total internal reflection" if reflected else "Refraction",
+            title_key=None if reflected else "refraction",
             optics=OpticsSpec(
                 element="interface",
                 media=list(media),
@@ -180,10 +184,10 @@ def interface_scene(
                 ),
                 SimulationAngle(
                     vertex=[0.0, 0.0],
-                    start_deg=-90.0,
-                    end_deg=-90.0 + refracted_deg,
-                    label=f"{plain_number(refracted_deg)}°",
-                    role="result" if asked == "refracted" else "given",
+                    start_deg=90.0 - outgoing if reflected else -90.0,
+                    end_deg=90.0 if reflected else -90.0 + outgoing,
+                    label=f"{plain_number(outgoing)}°",
+                    role="result" if asked in {"reflected", "refracted"} else "given",
                 ),
             ],
             x_min=-2.3,
