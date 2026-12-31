@@ -54,3 +54,20 @@ def test_unstated_source_does_not_take_the_destination_index(link: str) -> None:
     intent = extract_physics_intent(text)
     assert intent and intent.physics_params == {"n1": 1, "n2": 1.5, "angle": 30}
     assert solve_physics(intent).simulation_specs
+
+
+@pytest.mark.parametrize(
+    ("passage", "source", "target"),
+    [
+        ("air with refractive index 1.0003 into glass of refractive index 1.5", 1.0003, 1.5),
+        ("air of refractive index 1.01 into glass (n = 1.5)", 1.01, 1.5),
+        ("a vacuum into air (n = 1.0003)", 1, 1.0003),
+    ],
+)
+def test_only_the_source_can_supply_the_incident_index(
+    passage: str, source: float, target: float
+) -> None:
+    text = f"Light goes from {passage} at 30° to the normal. Find the angle of refraction."
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_params == {"n1": source, "n2": target, "angle": 30}
+    assert solve_physics(intent).simulation_specs

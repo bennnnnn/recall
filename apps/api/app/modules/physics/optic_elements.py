@@ -20,12 +20,27 @@ from __future__ import annotations
 
 import re
 
-# Explicit material indices override the same default on either side
-# of an interface, irrespective of which way the light travels.
-AIR_INDEX_STATED = (
-    r"\b(?:air|vacuum)\s*[,(]?\s*(?:n(?:_?[12])?\b|n\s*=|index|refractive)"
-    r"|\bindex\s+of\s+(?:the\s+)?(?:air|vacuum)\b"
-)
+_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
+_TRANSITION = re.compile(r"\b(?:to|into|enters?|entering|strikes?|hits?|incident on|falls on)\b")
+
+
+def implied_incident_index(lower: str) -> float | None:
+    """Reserve air's index only if the incident medium has no stated value.
+
+    Read the source's own quantities, ending at the transition. A number
+    attached to the destination cannot suppress an incident default.
+    """
+    source = _INCIDENT_AIR.search(lower)
+    if not source:
+        return None
+    from app.modules.physics.givens import PHYSICS_UNITS
+    from app.services.law_binding.fit import read_givens
+
+    transition = _TRANSITION.search(lower, source.end())
+    end = transition.start() if transition else len(lower)
+    incident = read_givens(lower[source.end() : end], PHYSICS_UNITS)
+    return None if any(item.dimension is None for item in incident) else 1.0
+
 
 # "biconcave" and "double-concave" too; a plane mirror beside a convex lens is no convex mirror.
 _CONVEX = re.compile(r"convex\b")
