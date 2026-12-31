@@ -272,7 +272,16 @@ def test_the_first_circle_leaves_the_label_room() -> None:
     assert first[0] * wire_field._PX_PER_UNIT > wire_field._LABEL_BOTTOM_PX + 15
 
 
-@pytest.mark.parametrize("sense,sign", [("", 1), ("out of the page", 1), ("into the page", -1)])
+@pytest.mark.parametrize(
+    "sense,sign",
+    [
+        ("", 1),
+        ("out of the page", 1),
+        ("into the page", -1),
+        ("directed into the page", -1),
+        ("pointing out of the page", 1),
+    ],
+)
 def test_wire_force_uses_the_current_cross_field_direction(sense: str, sign: int) -> None:
     question = (
         f"A straight 0.4 m wire carries 5 A {sense} perpendicular to a uniform 0.3 T magnetic "
@@ -300,7 +309,18 @@ def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> 
     assert not _pictures(question)
 
 
-@pytest.mark.parametrize("direction", ["up", "down", "north", "along the x-axis", "to the left"])
+@pytest.mark.parametrize(
+    "direction",
+    [
+        "up",
+        "down",
+        "north",
+        "along the x-axis",
+        "to the left",
+        "normal to the page",
+        "perpendicular to the paper",
+    ],
+)
 def test_wire_force_cannot_rotate_a_stated_field(direction: str) -> None:
     question = (
         "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform "

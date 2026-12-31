@@ -40,6 +40,8 @@ _IN_PAGE_WAY = (
     rf"|\b(?:along|across|parallel\s+to|in\s+the\s+plane\s+of|(?:up|down)\s+){_PAGE}\b"
 )
 _IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
+# Unsigned orientation fixes an axis, without specifying the sign along it.
+_PAGE_NORMAL = re.compile(rf"\b(?:normal|perpendicular|orthogonal)\s+to\s+{_PAGE}\b", re.I)
 # Another direction a field may be said to have: no page direction, so no picture.
 _OTHER_WAY = re.compile(
     rf"\b(?:directions?|directed|pointing|points?)\b|{_IN_PAGE_WAY}", re.IGNORECASE
@@ -69,11 +71,12 @@ _CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    # A field's own verbs count as the field: "the field … carrying 3 A points into the page".
+    # A direction verb alone cannot change its subject. A field around
+    # a wire carrying a current is disambiguated by _field_subject.
     (
         "field",
         re.compile(
-            r"\bfields?\b|\bB\b|\blines?\b|\bflux\b|\bpoints?\b|\bpointing\b|\bdirected\b",
+            r"\bfields?\b|\bB\b|\blines?\b|\bflux\b",
             re.IGNORECASE,
         ),
     ),
@@ -160,7 +163,7 @@ def wire_projection(text: str) -> Running | None:
     freely oriented plane can be turned to put the field there."""
     # Only a stated orientation constrains the projection. The broader
     # ambiguity check for an unknown field direction also matches asks.
-    return None if _IN_PAGE.search(text) else running(text)
+    return None if _IN_PAGE.search(text) or _PAGE_NORMAL.search(text) else running(text)
 
 
 def running(text: str) -> Running | None:
