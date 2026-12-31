@@ -185,7 +185,7 @@ def with_requested_check(reply: str, verified: VerifiedMathBlock, user_text: str
     lines = "  \n".join(
         f"${with_times(line.strip())}$" for line in check.splitlines() if line.strip()
     )
-    rule = step_rule("Check", check)
+    rule = verified.check_rule or step_rule("Check", check)
     heading = "**Check**" + (f" — {rule}" if rule else "")
     tail = reply[end:].lstrip("\n")
     note = f"\n{tail}" if tail else ""

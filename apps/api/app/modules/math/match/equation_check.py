@@ -24,11 +24,19 @@ _BEFORE = re.compile(rf"^(?:please\s+)?solve\s+and\s+{_ACTION}\b[\s:]+", re.I)
 _SOLVE = re.compile(r"^(?:please\s+)?solve\b[\s:]+", re.I)
 _GROUP_END = re.compile(
     rf"(?:\band\s+)?(?:then\s+)?\b{_ACTION}\s+"
-    r"(?:(?:both|each|all)(?:\s+(?:answers?|solutions?|equations?|results?))?"
-    r"|(?:the\s+)?(?:answers|solutions|results)|them)(?:\s+by\s+substitution)?[.?!]*$",
+    r"(?:(?P<separate>(?:both|each|all)\s+(?:answers?|results?)|(?:the\s+)?(?:answers|results))"
+    r"|(?:both|each|all)(?:\s+(?:solutions?|equations?))?|(?:the\s+)?solutions|them)"
+    r"(?:\s+by\s+substitution)?[.?!]*$",
     re.I,
 )
 _SEPARATOR = re.compile(r"(?:[,;]\s*(?:and\s+)?|\s+and\s+|\.\s+|\n+)", re.I)
+# A domain on one equation belongs to its solver, even when the check
+# instruction is shared. Never strip a domain to make the request match.
+_DOMAIN = re.compile(
+    r"(?:over|in|on)\s+(?:the\s+)?(?:set\s+of\s+)?"
+    r"(?:reals|real numbers|(?P<complex>complex numbers))\b",
+    re.I,
+)
 _TARGET = re.compile(r"for\s+([a-z])\s*:?", re.I)
 _AFTER = re.compile(
     rf"[\s,.;:]*(?:(?:and\s+)?then\s+|and\s+)?(?:please\s+)?{_ACTION}\b"
@@ -72,6 +80,8 @@ def _equation_request(text: str, *, require_check: bool) -> str | Literal[False]
     solve_for = _TARGET.fullmatch(prefix.strip())
     if prefix.strip() and not solve_for:
         return None
+    if domain := _DOMAIN.match(suffix):
+        suffix = suffix[domain.end() :]
     check = _AFTER.fullmatch(suffix)
     if not check and (suffix.strip(".?") or (require_check and not coordinated)):
         # A short remainder can still be a different calculation (check x²),
@@ -90,6 +100,29 @@ def _equation_request(text: str, *, require_check: bool) -> str | Literal[False]
     return question.removesuffix(suffix).rstrip()
 
 
+def checked_complex_polynomial(text: str, lhs: str, rhs: str, variable: str) -> bool:
+    """The literal polynomial and its explicit domain must reach the same solver.
+
+    Only sums and products of numbers and the unknown raised to whole
+    powers qualify. Functions, fractions and extra constraints stay out.
+    """
+    if not re.fullmatch("[a-zA-Z]", variable):
+        return False
+    request = equation_check_request(text)
+    if not request:
+        return False
+    found = free_standing_equation(request)
+    if not found:
+        return False
+    domain = _DOMAIN.fullmatch(found[2])
+    if not domain or not domain["complex"]:
+        return False
+    sides = re.sub(r"\s+", "", found[1])
+    if sides != re.sub(r"\s+", "", f"{lhs}={rhs}"):
+        return False
+    return bool(re.fullmatch(rf"(?:[0-9+()={variable}*-]|\^[0-9]+)+", sides) and "**" not in sides)
+
+
 def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     """Distribute one request to check a list only when every item is a
     complete single-variable problem. Return (label, question) pairs. A
@@ -99,10 +132,12 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     if not 2 <= count <= limit or len(text) > 1000 or not _CHECK.search(text):
         return ()
     body, coordinated = _BEFORE.subn("", text.strip(), count=1)
+    separate_answers = False
     if not coordinated:
         ending = _GROUP_END.search(body)
         if not ending:
             return ()
+        separate_answers = bool(ending["separate"])
         body = body[: ending.start()].rstrip(" \t\n,;.")
     labelled = ordered_equations(body)
     parts = labelled or tuple(("", part) for part in _SEPARATOR.split(body))
@@ -114,7 +149,7 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     for label, part in parts:
         original = _SOLVE.sub("", part.strip()).rstrip(".?")
         found = free_standing_equation(original)
-        if not found or found[0].strip() or found[2]:
+        if not found or found[0].strip() or (found[2] and not _DOMAIN.fullmatch(found[2])):
             return ()
         left, _, right = found[1].partition("=")
         if already_solved(left, right):
@@ -124,9 +159,9 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
             linked = True
         variables.update(names)
         questions.append((label, f"Solve {original} and check"))
-    # Separate instructions or labels can reuse a lone x. A shared
-    # instruction with repeated unknowns can describe a system.
-    separate = labelled or all(_SOLVE.match(part.strip()) for _, part in parts)
+    # Distinct answers, instructions or labels can reuse the same unknown.
+    # A request to check both equations may describe a single system.
+    separate = labelled or separate_answers or all(_SOLVE.match(part.strip()) for _, part in parts)
     if linked or (not separate and len(variables) != count):
         return (("", text),)
     return tuple(questions)

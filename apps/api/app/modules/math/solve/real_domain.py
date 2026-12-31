@@ -135,17 +135,16 @@ def with_rejected_roots(key_steps: list[KeyStep], result: MathSolveResult) -> li
     pending = [item for item in result.rejected_roots if f"Check ${item.root}$" not in named]
     if not pending:
         return key_steps
-    unreal = [item.root for item in pending if item.why.endswith(_NOT_REAL)]
+    unreal = [item.why.removesuffix(_NOT_REAL) for item in pending if item.why.endswith(_NOT_REAL)]
     checks = [
         KeyStep(label=f"Check ${item.root}$", formula=item.why)
         for item in pending
         if not item.why.endswith(_NOT_REAL)
     ]
-    if unreal:
-        joined = r" \text{ or } ".join(unreal)
-        checks.append(
-            KeyStep(label="Keep only real roots", formula=rf"{joined}\text{{: not real numbers}}")
-        )
+    # One value per row under a single heading, even for long conjugate pairs.
+    for index, value in enumerate(unreal):
+        label = "Exclude non-real roots" if index == 0 else "Result"
+        checks.append(KeyStep(label=label, formula=rf"{value} \notin \mathbb{{R}}"))
     if key_steps:
         return [*key_steps, *checks]
     found = [*result.solutions_latex, *(item.root for item in result.rejected_roots)]

@@ -18,7 +18,6 @@ from sympy import (
     prod,
     simplify,
     solve,
-    sqrt,
 )
 
 from app.modules.math.solve.declines import declines, sympy_decline
@@ -37,9 +36,9 @@ from app.modules.math.solve.key_steps_special import (
 )
 from app.modules.math.solve.log_key_steps import logarithm_trace
 from app.modules.math.solve.poly_size import expansion_size
+from app.modules.math.solve.power_steps import power_root_steps
 from app.modules.math.solve.root_latex import expr_equal
 
-_ROOT_LABEL = "Take the square root of both sides"
 # The longest side a step writes multiplied out.
 _WRITTEN_OUT_TERMS = 12
 
@@ -89,6 +88,7 @@ def equation_key_steps(
     variable: str,
     *,
     force_quadratic_formula: bool = False,
+    roots: tuple[Any, ...] = (),
 ) -> list[KeyStep]:
     """Structured working from the original sides. Empty when the shape is unsupported."""
     symbols = getattr(lhs, "free_symbols", set()) | getattr(rhs, "free_symbols", set())
@@ -128,6 +128,17 @@ def equation_key_steps(
             poly,
             force_formula=force_quadratic_formula,
         )
+    # Use the roots retained by the solver, including all branches when
+    # the domain is complex. A parameter or a mixed polynomial stays out.
+    if (
+        roots
+        and all(root.is_number for root in roots)
+        and set(poly.as_dict()) <= {(degree,), (0,)}
+        and rhs.is_number
+        and poly.LC().is_real is True
+        and poly.TC().is_real is True
+    ):
+        return _pure_power_key_steps(lhs, rhs, var, poly.LC(), poly.TC(), degree, roots)
     return _higher_degree_key_steps(lhs, rhs, var)
 
 
@@ -432,7 +443,15 @@ def _quadratic_key_steps(
     return _quadratic_formula_steps(var, c2, c1, c0)
 
 
-def _pure_power_key_steps(lhs: Any, rhs: Any, var: Any, c2: Any, c0: Any) -> list[KeyStep]:
+def _pure_power_key_steps(
+    lhs: Any,
+    rhs: Any,
+    var: Any,
+    coefficient: Any,
+    constant: Any,
+    degree: int = 2,
+    roots: tuple[Any, ...] = (),
+) -> list[KeyStep]:
     steps: list[KeyStep] = []
     cur_l, cur_r = lhs, rhs
     if var in getattr(cur_r, "free_symbols", set()):
@@ -445,7 +464,7 @@ def _pure_power_key_steps(lhs: Any, rhs: Any, var: Any, c2: Any, c0: Any) -> lis
         if not _is_solved(cur_l, cur_r, var):
             steps.append(KeyStep(label="Simplify", formula=equation_tex(cur_l, cur_r)))
 
-    leading = cur_l.coeff(var**2) if hasattr(cur_l, "coeff") else c2
+    leading = cur_l.coeff(var**degree) if hasattr(cur_l, "coeff") else coefficient
     if leading not in (0, 1, -1) and leading is not None:
         steps.append(_divide_both_sides_step(cur_l, cur_r, leading))
         cur_l = simplify(cur_l / leading)
@@ -460,38 +479,11 @@ def _pure_power_key_steps(lhs: Any, rhs: Any, var: Any, c2: Any, c0: Any) -> lis
         )
         cur_l, cur_r = simplify(-cur_l), simplify(-cur_r)
 
-    radicand = simplify(cur_r) if expr_equal(cur_l, var**2) else simplify(-c0 / c2)
-    if not getattr(radicand, "is_number", False) or not radicand.is_number:
-        return steps
-    if radicand < 0:
-        steps.append(
-            KeyStep(
-                label="Take square roots of both sides",
-                formula=rf"{latex(var)} = \pm \sqrt{{{latex(radicand)}}}",
-            )
-        )
-        # Raw sqrt() puts i in the numerator. The chip uses the canonical
-        # conjugate form, so the last step has to come from that formatter.
-        solutions = solve(Eq(var**2, radicand), var)
-        from app.modules.math.solve.root_latex import compact_root_answer_lines
-
-        lines = compact_root_answer_lines(str(var), solutions)
-        if lines:
-            formula = lines[0] if len(lines) == 1 else r" \text{ or } ".join(lines)
-            steps.append(KeyStep(label="Simplify", formula=formula))
-        return steps
-    # The root operation, then any reduction as its own final step, so the last
-    # line matches the answer chip without hiding the root that produced it.
-    if radicand == 0:
-        steps.append(KeyStep(label=_ROOT_LABEL, formula=rf"{latex(var)} = \pm \sqrt{{0}}"))
-        steps.append(KeyStep(label="Simplify", formula=rf"{latex(var)} = 0"))
-        return steps
-    written = rf"\sqrt{{{latex(radicand)}}}"
-    steps.append(KeyStep(label=_ROOT_LABEL, formula=rf"{latex(var)} = \pm {written}"))
-    reduced = latex(simplify(sqrt(radicand)))
-    if reduced != written:
-        steps.append(KeyStep(label="Simplify", formula=rf"{latex(var)} = \pm {reduced}"))
-    return steps
+    isolated = expr_equal(cur_l, var**degree)
+    if degree > 2 and not isolated:
+        return []
+    radicand = simplify(cur_r) if isolated else simplify(-constant / coefficient)
+    return [*steps, *power_root_steps(var, degree, radicand, roots)]
 
 
 def _linear_factors(factored: Any, var: Any) -> list[Any]:
