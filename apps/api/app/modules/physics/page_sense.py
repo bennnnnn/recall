@@ -37,6 +37,7 @@ _IN_PAGE_WAY = (
     r"\b(?:(?:up|down)(?:wards?)?|north\w*|south\w*|east\w*|west\w*"
     r"|(?:left|right)(?![\s-]*(?:angles?\b|hand[\s-]+rule\b))"
     r"|horizontal\w*|vertical\w*|[xy]\s*-?\s*(?:axis|direction))\b|(?<![\w+-])[+-]\s?[xy]\b"
+    r"|\b(?:along|parallel\s+to|towards?|in\s+the)\s+(?:the\s+)?(?:positive\s+|negative\s+)?[xy]\b"
     rf"|\b(?:along|across|parallel\s+to|in\s+the\s+plane\s+of|(?:up|down)\s+){_PAGE}\b"
 )
 _IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
@@ -205,7 +206,11 @@ def _page_directions(text: str) -> Iterator[tuple[str, re.Match[str], _Way]]:
 def _field_subject(before: str) -> bool:
     """The clause a direction is said in, up to it, has the field as its subject."""
     opens = [m.end() for m in _CLAUSE.finditer(before)]
-    return _FIELD_SUBJECT.match(before, max(opens, default=0)) is not None
+    start = max(opens, default=0)
+    # A fronted location or other introductory phrase ends at a comma.
+    # Test clause starts only, so the object of "find the field" stays an object.
+    starts = [start, *(m.end() for m in re.compile(",").finditer(before, start))]
+    return any(_FIELD_SUBJECT.match(before, pos) for pos in starts)
 
 
 def _said_of(before: str) -> str | None:

@@ -192,6 +192,9 @@ def test_a_wire_is_circled_by_its_field(text: str, current: int) -> None:
             None,
         ),
         ("A long wire carries 20 A, and the magnetic field there goes into the page.", None),
+        ("At P, the magnetic field 2 cm from a wire carrying 5 A points into the page.", None),
+        ("At 2 cm, the field from a wire carrying 5 A is out of the page.", None),
+        ("At P, a current of 5 A is directed into the page.", "current_into_page"),
         # A current running in the page is never seen end-on.
         (
             "A long straight wire carrying 10 A runs along the page from left to right. Find "
@@ -316,6 +319,9 @@ def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> 
         "down",
         "north",
         "along the x-axis",
+        "along y",
+        "parallel to x",
+        "along the negative y",
         "to the left",
         "normal to the page",
         "perpendicular to the paper",
