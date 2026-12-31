@@ -62,6 +62,10 @@ def solved_input(spec: FormulaSpec, params: Mapping[str, float]) -> VariableSpec
         variable
         for variable in spec.variables
         if variable.visible
+        # A labelled alternative (e.g. a diameter for a radius) is available
+        # only when stated. Inverse solves must recover the same unknown
+        # from the parameters alone, without the original question.
+        and variable.required_label is None
         and variable.name not in stated
         and frozenset({*stated, variable.name}) in binding.inputs
     ]
@@ -101,7 +105,7 @@ def solved_for(spec: FormulaSpec, name: str) -> FormulaSpec | None:
     result = stated_result(spec)
     binding = spec.binding
     unknown = next((v for v in spec.variables if v.name == name and v.visible), None)
-    if result is None or binding is None or unknown is None:
+    if result is None or binding is None or unknown is None or unknown.required_label is not None:
         return None
     if any(name in variant.positive or name in dict(variant.equals) for variant in spec.variants):
         return None
@@ -110,12 +114,16 @@ def solved_for(spec: FormulaSpec, name: str) -> FormulaSpec | None:
     )
     if not inputs:
         return None
+    labelled_owners = {v.words for v in spec.variables if v.required_label}
     return replace(
         spec,
         result_symbol=unknown.symbol,
         # The stated result takes only a value its words name: no other value is the law's.
         variables=(
-            *(v for v in spec.variables if v.name != name),
+            # Keep the missing owner's name available during role selection.
+            # A value explicitly named for that owner must fail the input set,
+            # never fall through to another owner mentioned earlier.
+            *(v for v in spec.variables if v.name != name or v.words in labelled_owners),
             replace(result, needs_words=True),
         ),
         # The rearrangement is the solver's, once the law's form is chosen from the givens.

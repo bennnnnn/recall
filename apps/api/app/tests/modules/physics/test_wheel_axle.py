@@ -45,3 +45,14 @@ def test_decline_ambiguous_arms(given: str) -> None:
         extract_physics_intent(f"A wheel and axle has {given}. What effort lifts a load of 800 N?")
         is None
     )
+
+
+@pytest.mark.parametrize("given", ["wheel radius of 20 cm", "wheel diameter of 40 cm"])
+def test_reverse_machine_keeps_the_missing_radius(given: str) -> None:
+    setup = f"A wheel and axle has a {given}. An effort of 200 N lifts a load of 800 N. "
+    intent = extract_physics_intent(setup + "Find the axle radius.")
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "5 cm"
+    assert extract_physics_intent(setup + "Find the axle diameter in cm.") is None
+    assert extract_physics_intent(setup + "Find the wheel radius.") is None
