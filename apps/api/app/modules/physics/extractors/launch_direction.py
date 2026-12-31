@@ -103,6 +103,25 @@ def _sense(match: re.Match[str]) -> tuple[str, int]:
     return match[3].lower(), -1 if match[2].strip().lower() in _NEGATIVE_SIGNS else 1
 
 
+def direction_name(axis: str | None, value: float) -> str | None:
+    """The compass or page direction for a signed component, if it has one."""
+    if not value or not axis:
+        return None
+    sense = (axis, 1 if value > 0 else -1)
+    return next((word for word, pair in _AXIS_SIGN.items() if pair == sense), None)
+
+
+def reversed_sense(text: str) -> str | None:
+    """Invert one unambiguous axis token, preserving the rest of the source."""
+    matches = list(_LINE_DIRECTION_RE.finditer(text))
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    axis, sign = _sense(match)
+    opposite = direction_name(axis, -sign) or ("-" if sign > 0 else "+") + axis
+    return text[: match.start()] + opposite + text[match.end() :]
+
+
 def moving_sense(text: str, start: int, end: int) -> tuple[str, int] | None:
     """The one direction a body moves along a line, as the words at ``start:end`` give it:
     its axis and sign (east is +1 on east-west, "-x" -1 on x); ``TWO_WAYS`` when they give

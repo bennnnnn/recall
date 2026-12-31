@@ -28,6 +28,10 @@ def _answer(text: str) -> tuple[str | None, int]:
 @pytest.mark.parametrize(
     "text,answer",
     [
+        (
+            "A 3 kg cart moving left at 4 m/s sticks to a 1 kg cart at rest. Find the final velocity.",
+            "3 m/s left",
+        ),
         # QA turn 13.
         (
             "Animate two carts on a level track: a 2 kg cart going right at 3 m/s sticks to a "
@@ -93,8 +97,6 @@ def test_collision_against_the_stated_axis_declines(text: str) -> None:
         # reader took it and dropped the directions: 3.20 m/s for 0.80 m/s.
         "A 0.2 kg ball moving at 5 m/s sticks to a 0.3 kg ball moving at 2 m/s toward it. "
         "Find their common velocity.",
-        # 3 m/s with no sign, the scene moving right, for a cart moving left.
-        "A 3 kg cart moving left at 4 m/s sticks to a 1 kg cart at rest. Find the final velocity.",
     ],
 )
 def test_contact_collision_the_reader_cannot_bind_declines(text: str) -> None:
@@ -117,3 +119,106 @@ def test_contact_collision_the_reader_cannot_bind_declines(text: str) -> None:
 )
 def test_collision_wording_look_alikes_keep_their_reading(text: str, answer: str | None) -> None:
     assert _answer(text) == (answer, 0)
+
+
+@pytest.mark.parametrize(
+    "direction,opposite", [("right", "left"), ("west", "east"), ("north", "south")]
+)
+def test_direction_and_magnitude_preserve_the_same_track(direction: str, opposite: str) -> None:
+    from app.modules.physics.collision_change import collision_reversal
+    from app.modules.physics.direct import format_direct_physics_working
+
+    problem = (
+        f"A cart of mass 2 kg moving {direction} at 6 m/s collides with a stationary cart "
+        "of mass 4 kg. They stick together. What is their velocity after impact? "
+        "Animate the collision and label the masses and velocities."
+    )
+    changed = collision_reversal(problem)
+    assert changed and collision_reversal(changed) == problem
+    assert _answer(problem) == (f"2 m/s {direction}", 2)
+    assert _answer(changed) == (f"2 m/s {opposite}", 2)
+    sign = 1 if opposite == "east" else -1
+    for ask in ("velocity", "speed"):
+        intent = extract_physics_intent(changed.replace("velocity", ask))
+        assert intent and intent.physics_params
+        assert intent.physics_params["v1"] == sign * 6 and intent.physics_params["v2"] == 0
+        block = build_verified_physics_block(intent, _SETTINGS)
+        assert block
+        if ask == "speed":
+            assert block.canonical_answer == "2 m/s"
+        else:
+            assert block.comparison_values == (sign * 2,)
+        working = format_direct_physics_working(block)
+        assert working and r"-2\,\mathrm{m/s}\ \text" not in working
+        assert r"-2\,\mathrm{m/s}\ \text" not in (block.physics_working or "")
+        scene = block.canonical_fences[0]
+        a, b = scene["bodies"]
+        assert [a["label"], b["label"]] == ["2 kg", "4 kg"]
+        assert sign * (a["path"][1][0] - a["path"][0][0]) > 0
+        assert b["path"][0] == b["path"][1]
+        for body in (a, b):
+            assert sign * (body["path"][-1][0] - body["path"][-2][0]) > 0
+
+
+@pytest.mark.parametrize(
+    "problem,expected",
+    [
+        (
+            "A 2 kg cart moving at -6 m/s sticks to a 4 kg cart at rest. Find their velocity.",
+            "2 m/s",
+        ),
+        (
+            "A 4 kg cart at rest is hit by a 2 kg cart moving west at 6 m/s. They stick together. Find their final velocity.",
+            "2 m/s east",
+        ),
+        (
+            "A 2 kg cart moving east at 6 m/s collides elastically with a 4 kg cart at rest. Find their final velocities.",
+            "2 m/s east and 4 m/s west",
+        ),
+        (
+            "A 2 kg cart moving east at 6 m/s sticks to a 4 kg cart moving west at 2 m/s. Find their final velocity.",
+            None,
+        ),
+        (
+            "A 2 kg cart moving at 6 m/s sticks to a 4 kg cart at rest. Find their final speed.",
+            None,
+        ),
+    ],
+)
+def test_only_one_bound_initial_velocity_can_change(problem: str, expected: str | None) -> None:
+    from app.modules.physics.collision_change import collision_reversal
+
+    changed = collision_reversal(problem)
+    if expected is None:
+        assert changed is None
+    else:
+        assert changed and _answer(changed) == (expected, 2)
+
+
+def test_chain_replays_only_the_recomputed_scene_and_answer() -> None:
+    from app.modules.physics.fence import scene_fence
+    from app.modules.physics.followup import motion_change_options
+    from app.services.stem.answer_fence import verified_answer_fence
+
+    problem = (
+        "A 2 kg cart moving east at 6 m/s sticks to a 4 kg cart at rest. Find their final velocity."
+    )
+    changed = problem.replace("east", "west")
+
+    def reply(text: str) -> str:
+        intent = extract_physics_intent(text)
+        assert intent
+        block = build_verified_physics_block(intent, _SETTINGS)
+        assert block and block.display_answer
+        return (
+            verified_answer_fence(block.display_answer)
+            + "\n"
+            + scene_fence(block.canonical_fences[0])
+        )
+
+    chat = [("user", problem), ("assistant", reply(problem))]
+    assert motion_change_options(chat) == (problem, changed)
+    chat.append(("user", "Make it come from the other side."))
+    saved = reply(changed)
+    assert motion_change_options([*chat, ("assistant", saved)]) == (changed, problem)
+    assert motion_change_options([*chat, ("assistant", saved.replace("2 kg", "8 kg"))]) is None

@@ -26,6 +26,7 @@ from app.modules.physics.followup import (
     physics_followup_whole,
     shown_physics_problem,
 )
+from app.modules.physics.followup import motion_change_options as motion_change_options
 from app.modules.physics.prompt import (
     build_physics_augmentation,
     kept_block,

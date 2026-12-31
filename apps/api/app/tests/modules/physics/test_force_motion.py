@@ -104,6 +104,11 @@ def test_work_displacement_and_force_are_in_the_same_frame() -> None:
         _CART.split("Animate")[0],
         _CART + " The cart is attached to a stretched spring.",
         _CART + " Air resistance is significant.",
+        _CART.replace(
+            "Calculate work done and final speed.",
+            "An attached cable exerts an opposing tension. Calculate work done by the applied force.",
+        ),
+        _CART + " The motor also provides thrust.",
         _CART + " Drag cannot be neglected.",
         _CART + " The cart pulls a hanging load over a pulley.",
         _CART + " The acceleration is 3 m/s².",
@@ -131,7 +136,15 @@ def test_ignored_resistance_does_not_cancel_a_track() -> None:
 
 
 @pytest.mark.parametrize("span", ["6 m", "3 s"])
-@pytest.mark.parametrize("other", ["Air resistance acts.", "A spring pulls back."])
+@pytest.mark.parametrize(
+    "other",
+    [
+        "Air resistance acts.",
+        "A spring pulls back.",
+        "An attached cable exerts an opposing tension.",
+        "An auxiliary engine supplies thrust.",
+    ],
+)
 def test_applied_force_alone_does_not_verify_a_speed(span: str, other: str) -> None:
     setup = f"A 12 N force pulls a 3 kg cart from rest {span} along a smooth level track. "
     ask = " Find its final speed."
@@ -143,7 +156,14 @@ def test_applied_force_alone_does_not_verify_a_speed(span: str, other: str) -> N
 
 @pytest.mark.parametrize(
     ("condition", "explain"),
-    [("Air resistance acts.", True), ("A spring pulls back.", True), ("Ignore drag.", False)],
+    [
+        ("Air resistance acts.", True),
+        ("A spring pulls back.", True),
+        ("Ignore drag.", False),
+        ("An attached line applies tension.", True),
+        ("The second motor supplies thrust.", True),
+        ("Ignore tension.", False),
+    ],
 )
 def test_work_remains_verified_even_when_motion_is_not_known(condition: str, explain: bool) -> None:
     from app.core.config import get_settings

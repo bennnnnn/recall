@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import re
 
+from app.modules.physics.ask_words import _QUANTITIES
 from app.modules.physics.extractors.cues import COEFFICIENT_BETWEEN, COEFFICIENT_LEADS
-from app.modules.physics.force_mentions import air_resistance_stated
-from app.services.law_binding.ask import ask_clause
+from app.modules.physics.force_mentions import air_resistance_stated, force_set_aside
+from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_moving
+from app.services.law_binding.ask import ASK_VERBS, ask_clause
 from app.services.law_binding.words import word_pattern
 
 # A lift or an elevator: its floor or scale pushes with m(g ± a), so a reading there is
@@ -98,6 +100,35 @@ def in_a_lift(lower: str) -> bool:
     return _LIFT_CAR.search(lower) is not None
 
 
+# A single measured force cannot account for another force named independently.
+# Use the same dimensions as the question reader, irrespective of the source
+# of the force. A label in the drawing instructions is not another interaction.
+_FORCE_NAME = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(name) for name, unit in _QUANTITIES.items() if unit == "newton")
+    + r")\b"
+)
+_FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
+_STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
+_CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
+
+
+def _unbound_force(lower: str) -> bool:
+    """Each stated interaction must belong to the clause with its magnitude."""
+    if not _FORCE_VALUE.search(lower):
+        return False
+    for statement in _STATEMENT.split(lower):
+        ask = ASK_VERBS.search(statement)
+        setup = statement[: ask.start()] if ask else statement
+        if not _FORCE_VALUE.search(setup) and (asks_to_see(setup) or asks_to_see_moving(setup)):
+            continue
+        for clause in _CLAUSE.split(setup):
+            names = [m for m in _FORCE_NAME.finditer(clause) if not force_set_aside(clause, m)]
+            if names and len(names) > len(_FORCE_VALUE.findall(clause)):
+                return True
+    return False
+
+
 def others_share_the_force(lower: str) -> bool:
     """Another force acts on the body beside the one stated, which is not called the net
     force."""
@@ -106,5 +137,6 @@ def others_share_the_force(lower: str) -> bool:
     return (
         friction_acts(lower)
         or air_resistance_stated(lower)
+        or _unbound_force(lower)
         or any(word_pattern(word).search(lower) for word in _OTHER_FORCES)
     )

@@ -10,6 +10,7 @@ import math
 
 from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
+from app.modules.physics.extractors.launch_direction import direction_name
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec, SimulationBody
 from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
@@ -20,6 +21,20 @@ _ELASTIC_LINES = (
     r"v_1' = \frac{(m_1-m_2)v_1 + 2 m_2 v_2}{m_1+m_2}",
     r"v_2' = \frac{(m_2-m_1)v_2 + 2 m_1 v_1}{m_1+m_2}",
 )
+
+
+def _directed(item: QuantityResult, axis: str | None) -> QuantityResult:
+    direction = direction_name(axis, item.value)
+    if not direction:
+        return item
+    return QuantityResult(
+        item.symbol,
+        abs(item.value),
+        item.unit,
+        detail=direction,
+        detail_style="suffix",
+        signed_value=item.value,
+    )
 
 
 def _one_body_answer(u: float, body: int, *, speeds: bool) -> tuple[str, QuantityResult]:
@@ -181,15 +196,17 @@ def solve_momentum(intent: PhysicsIntent) -> PhysicsResult:
                 rf"\frac{{{m1:g} \cdot {v1:g} + {m2:g} \cdot {v2:g}}}{{{total:g}}} "
                 rf"\approx {u1:.2f} \text{{ m/s}}"
             )
-            quantities = (QuantityResult("", u1, "m/s"),)
+            quantities = (QuantityResult("", abs(u1) if p.get("speeds") else u1, "m/s"),)
             substitutions = _collision_substitutions(intent, elastic=False)
             formulas = (r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}",)
+        if intent.collision_axis and not p.get("speeds"):
+            quantities = tuple(_directed(item, intent.collision_axis) for item in quantities)
         return PhysicsResult(
             answer=answer,
             quantities=quantities,
             formulas=formulas,
             substitutions=substitutions,
-            simulation_specs=[_collision_scene(m1, m2, v1, v2, u1, u2)],
+            simulation_specs=[_collision_scene(m1, m2, v1, v2, u1, u2, axis=intent.collision_axis)],
         )
 
     if op == "collision_energy_lost":
@@ -282,6 +299,7 @@ def _collision_scene(
     u2: float,
     *,
     recoil: str | None = None,
+    axis: str | None = None,
 ) -> SimulationBlockSpec:
     """Two bodies approaching, meeting, and leaving at their new speeds.
 
@@ -352,20 +370,25 @@ def _collision_scene(
         arrow_labels={"velocity": "v"},
         title="Recoil" if recoil else "Collision",
         title_key="recoil" if recoil else "collision",
-        alt=recoil or _collision_alt(m1, m2, v1, v2, u1, u2),
+        alt=recoil or _collision_alt(m1, m2, v1, v2, u1, u2, axis),
     )
 
 
-def _collision_alt(m1: float, m2: float, v1: float, v2: float, u1: float, u2: float) -> str:
+def _collision_alt(
+    m1: float, m2: float, v1: float, v2: float, u1: float, u2: float, axis: str | None
+) -> str:
     first = f"{plain_number(m1, GIVEN_FIGURES)} kg"
     second = f"{plain_number(m2, GIVEN_FIGURES)} kg"
 
     def moving(speed: float) -> str:
-        return "at rest" if speed == 0 else f"at {plain_number(abs(speed))} m/s"
+        if not speed:
+            return "at rest"
+        direction = direction_name(axis, speed)
+        return f"at {plain_number(abs(speed))} m/s" + (f" {direction}" if direction else "")
 
     before = f"A {first} body {moving(v1)} meets a {second} body {moving(v2)}"
     if math.isclose(u1, u2):
-        return f"{before}; they move off together at {plain_number(abs(u1))} m/s."
+        return f"{before}; they move off together {moving(u1)}."
     return (
         f"{before}; afterwards the {first} body moves {moving(u1)} "
         f"and the {second} body {moving(u2)}."

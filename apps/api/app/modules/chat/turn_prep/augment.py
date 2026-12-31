@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.readings import read_off_loop
+from app.modules.chat.decision.motion_change import changed_motion
 from app.modules.chat.decision.posed_read import posed_for_turn
 from app.modules.chat.decision.referent_read import (
     Referent,
@@ -462,6 +463,12 @@ async def _turn_followup(
     # earlier problem a "how" could point back to (``practice_shown``). A "thanks" waits for
     # no read on its account.
     skip_read = small_talk or answered or request.has_image_attachment
+    if (
+        not skip_read
+        and not request.holds_attachment
+        and (motion := await changed_motion(settings, request.content, recent))
+    ):
+        return SubjectFollowup(asked=motion), None
     own_subject = (
         None
         if skip_read or not recent
