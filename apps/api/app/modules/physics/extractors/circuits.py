@@ -263,6 +263,9 @@ def names_another_part(text: str) -> bool:
     )
 
 
+_AC_SOURCE = re.compile(r"\b(?:a\.?c|alternating[ -]+(?:current|voltage)|rms)\b", re.I)
+
+
 def stated_network(cleaned: str) -> PhysicsIntent | None:
     """The resistor network ``cleaned`` sets out, whatever it asks: two or more resistors
     all in series or all in parallel, with its supply when it states one voltage and no
@@ -291,6 +294,7 @@ def stated_network(cleaned: str) -> PhysicsIntent | None:
         params["V"], units["V"] = volts[0][0], "volt"
     return PhysicsIntent(
         kind="circuit",
+        scene_setup="ac_source" if _AC_SOURCE.search(cleaned) else None,
         physics_op=op,
         physics_params=params,
         physics_units=units,
@@ -310,6 +314,13 @@ def _readable_circuit_text(cleaned: str) -> str | None:
 
 
 def _extract_circuit_intent(cleaned: str) -> PhysicsIntent | None:
+    card = _circuit_law(cleaned)
+    if card and _AC_SOURCE.search(cleaned):
+        card.scene_setup = "ac_source"
+    return card
+
+
+def _circuit_law(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     # The same check the pre-filter runs, so the two cannot disagree about
     # whether this question is a circuit question.

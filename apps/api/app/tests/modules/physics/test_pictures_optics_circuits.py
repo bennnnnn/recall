@@ -261,6 +261,7 @@ def test_series_resistor_details_are_individual_drops() -> None:
     circuit = spec["circuit"]
     assert circuit["current"] == "I = 1 A"
     assert [part["detail"] for part in circuit["load"]["series"]] == ["2 V", "4 V"]
+    assert "R₁ = 2 Ω" in spec["alt"] and "2 V" in spec["alt"] and "4 V" in spec["alt"]
 
 
 @pytest.mark.parametrize(
@@ -299,3 +300,27 @@ def test_a_voltage_drop_cannot_power_the_whole_network() -> None:
     )
     pictures = _drawn(question, [], {**_SERIES, "supply": "8 V"})
     assert all(not spec["circuit"].get("current") for spec in pictures)
+
+
+@pytest.mark.parametrize("source", ["AC", "alternating current"])
+def test_ac_network_keeps_its_source_in_solver_and_description(source: str) -> None:
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    question = (
+        f"A 12 V {source} supply powers a 6 Ω and a 3 Ω resistor in parallel. "
+        "Find equivalent resistance."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    (scene,) = solve_physics(intent).simulation_specs
+    assert scene.circuit and scene.circuit.source.kind == "ac"
+    assert scene.alt and "battery" not in scene.alt and "2 A" in scene.alt and "4 A" in scene.alt
+    block = {
+        "kind": "circuit",
+        "arrangement": "parallel",
+        "supply": "12 V",
+        "resistors": ["6 Ω", "3 Ω"],
+    }
+    (drawn,) = _drawn(question + " Draw the circuit.", [], block)
+    assert drawn["circuit"]["source"]["kind"] == "ac"

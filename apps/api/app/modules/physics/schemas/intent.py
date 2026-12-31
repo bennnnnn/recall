@@ -71,6 +71,7 @@ class PhysicsIntent(BaseModel):
     # magnetic picture's turning or current also (``physics.page_sense``).
     scene_setup: (
         Literal[
+            "ac_source",
             "vertical_drop",
             "concave_mirror",
             "hanging_spring",

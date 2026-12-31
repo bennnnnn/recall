@@ -52,22 +52,32 @@ def _scene(spec: CircuitSpec, alt: str) -> list[SimulationBlockSpec]:
     ]
 
 
-def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[SimulationBlockSpec]:
+def _source_name(source: CircuitSource) -> str:
+    return "AC supply" if source.kind == "ac" else "battery"
+
+
+def circuit_scene(
+    op: str, p: dict[str, float], answer: float, *, ac: bool = False
+) -> list[SimulationBlockSpec]:
     """The schematic for one circuit operation, or nothing when it names no circuit."""
+    supply = CircuitSource(
+        kind="ac" if ac else "battery",
+        label=f"{plain_number(p['V'], GIVEN_FIGURES)} V" if "V" in p else None,
+    )
     if op in _NETWORK_OPERATIONS:
-        return _network(op, p, answer)
+        return _network(op, p, answer, supply)
     if op in ("series_parallel_resistance", "series_parallel_current"):
-        return _series_parallel(op, p, answer)
-    battery = CircuitSource(label=f"{plain_number(p['V'], GIVEN_FIGURES)} V" if "V" in p else None)
+        return _series_parallel(op, p, answer, supply)
     if op == "current":
         resistor = CircuitNode(part="resistor", label=f"R = {_ohms(p['R'])}")
         return _scene(
-            CircuitSpec(source=battery, load=resistor, current=f"I = {plain_number(answer)} A"),
-            f"A {plain_number(p['V'], GIVEN_FIGURES)} V battery across {_ohms(p['R'])} "
+            CircuitSpec(source=supply, load=resistor, current=f"I = {plain_number(answer)} A"),
+            f"A {plain_number(p['V'], GIVEN_FIGURES)} V {_source_name(supply)} "
+            f"across {_ohms(p['R'])} "
             f"drives {plain_number(answer)} A.",
         )
     if op == "voltage":
-        source = CircuitSource(label=f"V = {plain_number(answer)} V")
+        source = CircuitSource(kind=supply.kind, label=f"V = {plain_number(answer)} V")
         resistor = CircuitNode(part="resistor", label=f"R = {_ohms(p['R'])}")
         return _scene(
             CircuitSpec(
@@ -84,7 +94,7 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
         )
         return _scene(
             CircuitSpec(
-                source=battery,
+                source=supply,
                 load=resistor,
                 current=f"I = {plain_number(p['I'], GIVEN_FIGURES)} A",
             ),
@@ -102,7 +112,7 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
         if current is None and "V" in p and p.get("R", 0) > 0:
             current = f"I = {plain_number(p['V'] / p['R'])} A"
         return _scene(
-            CircuitSpec(source=battery, load=part, current=current),
+            CircuitSpec(source=supply, load=part, current=current),
             f"The part takes {plain_number(answer)} W.",
         )
     if op == "capacitance":
@@ -113,7 +123,7 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
             role="result",
         )
         return _scene(
-            CircuitSpec(source=battery, load=capacitor),
+            CircuitSpec(source=supply, load=capacitor),
             f"A capacitor holding {plain_number(p['Q'], GIVEN_FIGURES)} C at "
             f"{plain_number(p['V'], GIVEN_FIGURES)} V has {_farads(answer, given=False)}.",
         )
@@ -127,7 +137,7 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
             role="result",
         )
         return _scene(
-            CircuitSpec(source=CircuitSource(), load=load),
+            CircuitSpec(source=CircuitSource(kind=supply.kind), load=load),
             f"A resistor and a capacitor in series: time constant {plain_number(answer)} s.",
         )
     return []
@@ -138,7 +148,9 @@ _NETWORK_OPERATIONS = frozenset(
 )
 
 
-def _network(op: str, p: dict[str, float], answer: float) -> list[SimulationBlockSpec]:
+def _network(
+    op: str, p: dict[str, float], answer: float, supply: CircuitSource
+) -> list[SimulationBlockSpec]:
     """Every resistor the question named, in series or in parallel, never one stand-in.
 
     Asked for the total resistance, the group's label is the answer; asked for the
@@ -171,21 +183,23 @@ def _network(op: str, p: dict[str, float], answer: float) -> list[SimulationBloc
         if series
         else CircuitNode(parallel=parts, label=combined, role=role)
     )
-    values = ", ".join(_ohms(p[key]) for key in keys)
-    network = (
-        f"resistors of {values} in {'series' if series else 'parallel'}: "
-        f"{_ohms(total, given=False)} in total"
-    )
+    arrangement = "series" if series else "parallel"
     if current is None:
-        return _scene(CircuitSpec(source=CircuitSource(), load=load), f"R{network[1:]}.")
+        values = ", ".join(_ohms(p[key]) for key in keys)
+        return _scene(
+            CircuitSpec(source=supply, load=load),
+            f"Resistors of {values} in {arrangement}: {_ohms(total, given=False)} in total.",
+        )
+    values = ", ".join(f"{part.label} ({part.detail})" for part in parts)
+    network = f"{values} in {arrangement}, {_ohms(total, given=False)} total"
     volts = plain_number(p["V"], GIVEN_FIGURES)
     return _scene(
         CircuitSpec(
-            source=CircuitSource(label=f"{volts} V"),
+            source=supply,
             load=load,
             current=f"I = {plain_number(current)} A",
         ),
-        f"A {volts} V battery across {network}, driving {plain_number(current)} A.",
+        f"A {volts} V {_source_name(supply)} across {network}, driving {plain_number(current)} A.",
     )
 
 
@@ -194,7 +208,9 @@ def _resistor(key: str, value: float) -> CircuitNode:
     return CircuitNode(part="resistor", label=f"{name} = {_ohms(value)}")
 
 
-def _series_parallel(op: str, p: dict[str, float], answer: float) -> list[SimulationBlockSpec]:
+def _series_parallel(
+    op: str, p: dict[str, float], answer: float, supply: CircuitSource
+) -> list[SimulationBlockSpec]:
     """R₁ on the wire, then the parallel group with its own total, the whole labelled."""
     keys = sorted(key for key in p if RESISTOR_KEY_RE.fullmatch(key))
     if not 3 <= len(keys) <= 5:
@@ -220,13 +236,13 @@ def _series_parallel(op: str, p: dict[str, float], answer: float) -> list[Simula
         f"in parallel: {_ohms(total, given=False)} in total"
     )
     if not asks_current:
-        return _scene(CircuitSpec(source=CircuitSource(), load=load), f"{shape}.")
+        return _scene(CircuitSpec(source=CircuitSource(kind=supply.kind), load=load), f"{shape}.")
     volts = plain_number(p["V"], GIVEN_FIGURES)
     return _scene(
         CircuitSpec(
-            source=CircuitSource(label=f"{volts} V"),
+            source=supply,
             load=load,
             current=f"I = {plain_number(answer)} A",
         ),
-        f"A {volts} V battery across {shape}, driving {plain_number(answer)} A.",
+        f"A {volts} V {_source_name(supply)} across {shape}, driving {plain_number(answer)} A.",
     )
