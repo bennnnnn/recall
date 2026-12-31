@@ -416,7 +416,7 @@ def drawn_fences(
                 for name, line in zip(("f", "g"), lines, strict=True)
             ]
             items.append(("points", KeyPoints(item="points", of="f", show=["crossings"])))
-            graph = _graph_fence(items, texts[:1], reply, facts)
+            graph = _graph_fence(items, texts, reply, facts)
             if graph:
                 drawn["graph"] = graph
     return list(drawn.values())

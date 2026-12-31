@@ -158,3 +158,26 @@ def test_three_edges_must_cover_their_own_corners(end: int, shaded: bool) -> Non
         {"item": "shade", "between": ["f", "g", "x-axis"]},
     )
     assert plot and bool(plot.regions) is shaded
+
+
+def test_grouped_affine_equations_keep_their_own_domains() -> None:
+    plot = _plot(
+        "Graph 2(x+y)=4 for x between 0 and 1; 2(x-y)=8 for x between 0 and 1. Label intersections.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+    )
+    assert plot and len(plot.curves) == 2
+    assert all(0 <= x <= 1 for c in plot.curves for segment in c.segments for x, _ in segment)
+    assert not any(p.x == 3 for p in plot.points)
+
+
+def test_fallback_uses_existing_graph_only_on_followup() -> None:
+    from app.modules.math.drawing.build import drawn_fences
+    from app.modules.math.schemas.plot import PlotGraphSpec
+
+    for task, count in [
+        ("Add x+y=2 and x-y=4 to the same graph.", 3),
+        ("Graph x+y=2 and x-y=4.", 2),
+    ]:
+        (graph,) = drawn_fences([], [task, "Graph y=x^2"], "")
+        assert len(PlotGraphSpec.model_validate_json(graph.splitlines()[1]).curves) == count

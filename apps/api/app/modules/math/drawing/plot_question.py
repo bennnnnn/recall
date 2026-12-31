@@ -245,7 +245,10 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
         if text[at - 1 : at] in {"<", ">", "!", "="} or text[at + 1 : at + 2] == "=":
             continue
         head = text[:at].rstrip()
-        name = head[-4:] if head.endswith(")") and head[-4:-3].isalpha() else head[-1:]
+        # Only a complete function name can end in a closing parenthesis.
+        # An expression like 2(x+y) is a compound left side.
+        signature = re.search(r"[A-Za-z]\([A-Za-z]\)$", head)
+        name = signature[0] if signature else head[-1:]
         words: list[str] = []
         for word in text[at + 1 :].split(" "):
             bare = word.strip().lower().rstrip(".,;:")
@@ -263,7 +266,9 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
         formula = " ".join(words).strip().rstrip(".,;:")
         if name.strip() and formula:
             end = at + 1 + len(" ".join(words))
-            found.append(("" if compound_left(head, name) else name.strip(), formula, end))
+            found.append(
+                ("" if name == ")" or compound_left(head, name) else name.strip(), formula, end)
+            )
     return found
 
 
