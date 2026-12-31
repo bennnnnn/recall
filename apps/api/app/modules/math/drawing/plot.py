@@ -15,7 +15,7 @@ from typing import Any
 from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
-from app.modules.math.drawing.plot_check import affine_crossing, asked_places, reach
+from app.modules.math.drawing.plot_check import asked_places, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
 from app.modules.math.drawing.plot_items import (
@@ -96,16 +96,18 @@ def plot_spec(
         ):
             target = next(iter(scene.curves))
             read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
-        # When the graph is the entire answer the checked linear system
-        # supplies its own working. Never replace a written answer.
-        if not working.strip() and (crossing := affine_crossing(question)) is not None:
-            scene.reply_values = crossing
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
         try:
             _add(item, question, scene)
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
+    # With no written answer, the checked crossing itself answers the
+    # request. Keep this local to actual intersections on the drawn curves.
+    if not working.strip() and "crossings" in scene.asked:
+        for point in scene.points:
+            if point.meet:
+                point.held = ()
     return draw_plot(scene)
 
 

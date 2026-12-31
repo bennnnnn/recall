@@ -48,3 +48,15 @@ def test_graph_only_crossing_comes_from_the_equations(reply: str, label: bool) -
     (point,) = plot.points
     assert (point.x, point.y) == (100, 2)
     assert bool(point.label) is label
+
+
+def test_graph_only_crossing_labels_survive_a_shaded_region() -> None:
+    plot = _plot(
+        "Graph y=x^2-4 and y=2x-1. Label the intersections and shade the region between.",
+        _curve("f", "x^2-4"),
+        {"item": "line", "name": "g", "y": "2x-1"},
+        {"item": "points", "of": "f", "show": ["crossings", "intercepts"]},
+        {"item": "shade", "between": ["f", "g"], "from": "-1", "to": "3"},
+    )
+    assert plot and plot.regions
+    assert {(p.x, p.y) for p in plot.points if p.label} == {(-1, -3), (3, 5)}
