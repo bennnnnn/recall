@@ -72,6 +72,7 @@ _QUERY_CHARS = 200  # The longest query a read keeps, its date included (``_date
 # The backup read is asked only with this much of the budget left (it answers in ~0.7 s).
 _BACKUP_MIN_SECONDS = 0.8
 
+SocialNeed = Literal["support", "repair", "boundary"]
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
 # The school subjects, whose pictures the app draws itself.
 _STEM = frozenset(decider_read.READ_SUBJECTS)
@@ -177,6 +178,8 @@ class TurnDecision(BaseModel):
     todos_odds: float | None = None
     place: bool | None = None
     play: bool | None = None
+    # Optional guidance, independent of prompt length. "other" needs no intervention.
+    social: SocialNeed | None = None
     # The text read still writing the query when the Decider's answer came back (``_join``).
     _query_read: asyncio.Task[TurnDecision | None] | None = PrivateAttr(default=None)
 
@@ -184,6 +187,11 @@ class TurnDecision(BaseModel):
     @classmethod
     def _subject(cls, value: Any) -> str | None:
         return _known(value, get_args(Subject))
+
+    @field_validator("social", mode="before")
+    @classmethod
+    def _social(cls, value: Any) -> str | None:
+        return _known(value, get_args(SocialNeed))
 
     @field_validator("picture", mode="before")
     @classmethod

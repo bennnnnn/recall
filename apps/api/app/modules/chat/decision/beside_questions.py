@@ -67,12 +67,12 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # mean" about a typo the chat made clear, a safety check after "Slap.." and a lecture after "I
 # want to bust nuts though"; such a turn now gets the slim conversation prompt
 # (``chat.play_turn``). Asked in a call of its own beside the turn's, as the work question is:
-# on its tuning half 0.3 s at p50 and $0.000006 a turn. Measured on ``play_need_corpus.json``
+# measured alongside the response choice on ``play_need_corpus.json``
 # (``tests/behavior/play_need_eval.py``). The owner (2026-12-05): a playful question about the
 # assistant ("So who is your husband?", odds 0.5 before) and a bare first word ("Come", 0.5)
 # play along, so both are named; a school subject alone ("Physics"), a request cut off and an
-# earnest "am I talking to a person?" are named as not play. On the 181-turn corpus at 0.7:
-# tuning play read on play 96.9% -> 100%, on the rest 2.1% -> 0%; held out 87.8% -> 95.1%, 0%.
+# earnest "am I talking to a person?" are named as not play. With both questions on the
+# 194-turn corpus at 0.7, held out 93.3% on play, 0% on requests (2026-12-30).
 PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
         "play": {
@@ -90,6 +90,25 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "question whether a person or an AI is answering, a school problem, or a "
                 "message about real danger, an injury, abuse or wanting to die."
             ),
-        }
+        },
+        # Conversation format and the response wanted can differ. A person can
+        # be joking while hurt, or ask a practical question about setting a limit.
+        "social": {
+            "type": "choice",
+            "instructions": (
+                "What does the user need now in light of the exchange? Humor may soften "
+                "discomfort. Honor a change of direction over any earlier invitation."
+            ),
+            "criteria": {
+                "boundary": "setting, declining or checking consent for intimacy, pressure "
+                "from a partner or uncertainty about willingness",
+                "repair": "a possible sting, discomfort or withdrawal from the assistant's "
+                "own teasing or flirting, even a brief reaction",
+                "support": "sharing hurt, grief, exclusion, embarrassment or vulnerability, "
+                "even casually or alongside small talk, wanting to be heard",
+                "other": "everything else, including celebration, genuine banter, ordinary "
+                "sarcasm, writing tasks and factual questions",
+            },
+        },
     }
 )

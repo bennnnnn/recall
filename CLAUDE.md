@@ -296,6 +296,13 @@ expected failure until the gap is fixed (then delete the `gap` line). `./scripts
 sends the same prompts to the running API and writes the replies to `tmp/battery/`
 (`--category teaching`, `--only map-where-is`).
 
+**Everyday conversation** uses the same Decider call for two independent judgments
+(`modules/chat/decision/beside_questions.py`). The play flag selects the short conversational
+prompt. A separate optional choice tells the reply when to listen, ease off after possible
+discomfort or respect an intimate boundary. `play_turn.py` adds the relevant guidance
+after prompt selection. A missing choice leaves the usual response in place.
+`app/tests/behavior/banter_corpus.json` covers changes of tone within a conversation.
+
 **Reply layout:** every informational reply, on every plan and model, has one layout
 (`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message; everyday chat says it shorter, `EVERYDAY_LAYOUT` in `prompt_constants/everyday.py`, on the same title, item and bold rules): a short
 answer first, its key phrase **bold**, a `##` title, items with **bold** names (numbered only when

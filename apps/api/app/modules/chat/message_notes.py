@@ -29,7 +29,7 @@ from app.modules.chat.prompt_constants.school_question import question_hint, sch
 from app.modules.chat.prompt_constants.shared_numbers import shared_numbers_hint
 from app.modules.chat.prompt_constants.worked_values import worked_values_hint
 from app.modules.chat.reply_language import reply_language_hint
-from app.modules.chat.response_tone import emoji_note, friend_talk_note
+from app.modules.chat.response_tone import FRIEND_TALK, emoji_note, friend_talk_note
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.turn import teaching_of
@@ -132,15 +132,31 @@ def with_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def without_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """``messages`` without the scan-layout note: the turn carries a verified solve, whose
-    reply is the worked layout its subject's policy states, never the scanned list."""
+    """A verified solve supplies its own layout."""
+    return _without_notes(messages, (READER_NOTE,))
+
+
+def for_social_response(messages: list[dict[str, Any]], *, plain: bool) -> list[dict[str, Any]]:
+    """Replace competing style instructions. Keep language, safety and the conversation.
+
+    A refusal or apology needs no list of follow-up actions. Support may also
+    accompany a practical question, so leave its layout in place.
+    """
+    notes = (PLAY_HINT, FRIEND_TALK)
+    return _without_notes(messages, (*notes, READER_NOTE, EVERYDAY_LAYOUT) if plain else notes)
+
+
+def _without_notes(messages: list[dict[str, Any]], notes: tuple[str, ...]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for message in messages:
         content = message.get("content")
-        if message.get("role") == "system" and isinstance(content, str) and READER_NOTE in content:
-            content = _without(content, READER_NOTE)
-            if not content:
-                continue
-            message = {**message, "content": content}
+        if message.get("role") == "system" and isinstance(content, str):
+            revised = content
+            for note in notes:
+                revised = _without(revised, note)
+            if revised != content:
+                if not revised:
+                    continue
+                message = {**message, "content": revised}
         out.append(message)
     return out

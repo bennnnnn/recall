@@ -164,14 +164,15 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
         "place",
         "writes",
     } in asked and "steps" not in decider_read.QUESTIONS
-    # Play is asked in a call of its own beside them, and only with them (#2859).
-    assert {"play"} in asked and "play" not in decider_read.QUESTIONS
+    # The social need rides with play, never another request or the subject call.
+    assert {"play", "social"} in asked
+    assert sum(bool({"play", "social"} & keys) for keys in asked) == 1
     asked.clear()
     fields = await decider_read.decide_turn(
         _SETTINGS, "how to tie a tie", has_earlier=False, seconds=1.0
     )
     assert fields is not None and fields["steps"] is None and fields["play"] is None
-    assert all("play" not in questions for questions in asked)
+    assert all(not {"play", "social"} & questions for questions in asked)
     # In a lesson the layout is the lesson's: of these only the writing question goes, by itself.
     asked.clear()
     await decider_read.decide_turn(

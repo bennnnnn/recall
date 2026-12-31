@@ -78,7 +78,7 @@ from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thi
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
-from app.modules.chat.play_turn import take_the_play_prompt
+from app.modules.chat.play_turn import note_social_need, take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import follow_note, practises
 from app.modules.chat.practice_problem import practised_problem_note
@@ -180,6 +180,7 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
         link_the_names(ctx, read)
     # A school question after all takes no emoji: no note naming the last replies' own.
     drop_on_school_turn(ctx, settings)
+    note_social_need(ctx, read)
 
 
 async def _apply_the_read(

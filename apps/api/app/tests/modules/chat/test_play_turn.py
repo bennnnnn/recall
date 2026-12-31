@@ -12,13 +12,15 @@ import pytest
 
 from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
-from app.modules.chat.prompt_constants.care import DISTRESS_RULE
+from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import READER_NOTE
-from app.modules.chat.prompt_constants.play import PLAY_HINT
+from app.modules.chat.prompt_constants.play import PLAY_HINT, SOCIAL_NOTES
 from app.modules.chat.response_tone import FRIEND_TALK
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -318,3 +320,92 @@ async def test_play_loads_no_to_do_list() -> None:
     assert "Pay rent" in "\n".join(str(m["content"]) for m in messages)
     assert out["play_context"]
     assert "Pay rent" not in str(out["play_context"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "choice, plays, line",
+    [
+        ("support", True, "Everyone was invited except me 🙃"),
+        ("repair", True, "that was a bit much"),
+        ("boundary", False, "How do I tell my partner I want to stop?"),
+        ("boundary", True, "They keep pushing, though"),
+    ],
+)
+async def test_social_need_is_independent_of_conversation_format(
+    choice: str, plays: bool, line: str
+) -> None:
+    fields = decision_fields(
+        {
+            "subject": {"choice": "everyday"},
+            "think": {"noul": 0.1},
+            "hard": {"noul": 0.1},
+            "live": {"noul": 0.0},
+            "asked": {"noul": 0.0},
+            "play": {"noul": float(plays)},
+            "social": {"choice": choice},
+        },
+        has_earlier=True,
+    )
+    assert fields
+    ctx = _ctx(TurnDecision.model_validate(fields))
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is plays
+    assert ctx.prompt_messages[1]["content"] == ("play rules" if plays else "short rules")
+    assert ctx.prompt_messages[-2:] == [
+        {"role": "system", "content": SOCIAL_NOTES[choice]},
+        {"role": "user", "content": line},
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"social": "other"},
+        {"social": "unknown"},
+        {"social": None},
+        {"social": "support", "subject": "physics"},
+        {"social": "repair", "work": True},
+        {"social": "support", "picture": "photo"},
+        {"social": "support", "writes": True},
+    ],
+)
+async def test_an_unrelated_or_unavailable_read_leaves_the_response_alone(
+    fields: dict[str, Any],
+) -> None:
+    ctx = _ctx(_read(**fields))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert not any(m["content"] in SOCIAL_NOTES.values() for m in ctx.prompt_messages)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("layout", [EVERYDAY_LAYOUT, READER_NOTE])
+@pytest.mark.parametrize("need", ["repair", "boundary", "support", None])
+async def test_the_advice_layout_never_competes_with_an_interpersonal_limit(
+    layout: str, need: str | None
+) -> None:
+    ctx = _ctx(_read(social=need))
+    # As in production, the layout and safety guidance share a system message.
+    ctx.ordinary_prompt = None
+    ctx.prompt_messages[4]["content"] = (
+        f"{layout}\n\n{PLAY_HINT}\n\n{DISTRESS_RULE}\n\n{FRIEND_TALK}"
+    )
+    ctx.prompt_messages[-1]["content"] = ctx.user_message_content = "I wanted to stop."
+    await decide_from_the_read(ctx, _SETTINGS)
+    system = "\n".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
+    assert (layout in system) == (need not in ("repair", "boundary"))
+    assert (PLAY_HINT in system) == (need is None)
+    assert (FRIEND_TALK in system) == (need is None)
+    assert DISTRESS_RULE in system
+    assert ctx.prompt_messages[-1]["content"] == "I wanted to stop."
+
+
+@pytest.mark.asyncio
+async def test_missing_decision_keeps_the_same_interpersonal_rule_in_both_prompts() -> None:
+    case = next(case for case in _CASES if case["id"] == "branch:steps-career")
+    messages, out = await render(resolve(case, _DEFAULTS))
+    assert "ordinary" in out
+    assert PERSONAL_HELP_RULE in messages[0]["content"]
+    assert PERSONAL_HELP_RULE in EVERYDAY_RULES

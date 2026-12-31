@@ -510,6 +510,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "place": _yes(get("place", "noul"), PLACE_AT),
         # None (unasked or late): the turn keeps the rules it was built with.
         "play": _yes(get("play", "noul"), PLAY_AT),
+        "social": get("social", "choice") if subject == "everyday" else None,
     }
 
 

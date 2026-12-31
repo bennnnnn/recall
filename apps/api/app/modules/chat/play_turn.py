@@ -19,6 +19,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.modules.chat.message_notes import for_social_response
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt_constants.play import SOCIAL_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 
 if TYPE_CHECKING:
@@ -42,3 +45,23 @@ def take_the_play_prompt(ctx: StreamContext, read: TurnDecision) -> bool:
     ctx.prompt_messages = played
     ctx.play = True
     return True
+
+
+def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
+    """Support and limits may arise in either banter or a substantive advice request."""
+    if (
+        read is None
+        or read.social is None
+        or read.subject != "everyday"
+        or read.picture not in _NO_PICTURE
+        or read.work
+        or ctx.server_worked
+        or ctx.worked is not None
+        or ctx.instant_reply
+        or ctx.after_card
+        or ctx.writes_piece
+    ):
+        return
+    messages = for_social_response(ctx.prompt_messages, plain=read.social in ("repair", "boundary"))
+    note_prompt_rule("read.social_response")
+    ctx.prompt_messages = inject_before_last_user(messages, SOCIAL_NOTES[read.social])
