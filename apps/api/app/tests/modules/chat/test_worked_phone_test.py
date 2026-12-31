@@ -387,3 +387,12 @@ answer: {symbol} | {expression} | {field}
 def test_symbolic_answer_never_borrows_another_quantity_or_unit(last: str) -> None:
     body = f"```worked\nsubstitution: {last}\nanswer: F | 12x | N\n```"
     assert _laid_out(body).rstrip().endswith("$F = 12x$")
+
+
+def test_unit_survives_a_change_of_numeric_notation_in_a_symbolic_answer() -> None:
+    block = r"""```worked
+required: E | field strength
+substitution: E = \frac{199777.78}{\varepsilon_r}\,\mathrm{V/m} \approx \frac{2.00\times10^5}{\varepsilon_r}\,\mathrm{V/m}
+answer: E | \frac{1.9977778\times10^5}{\varepsilon_r} | N/C
+```"""
+    assert _laid_out(block).rstrip().endswith(r"\,\mathrm{V/m}$")

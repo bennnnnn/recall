@@ -20,7 +20,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
+from decimal import Decimal
 
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.worked_answers import (
     WorkedLayout,
     answer_lines,
@@ -55,6 +57,7 @@ from app.services.stem.workout import (
     text_line,
     where_line,
 )
+from app.services.text.number_text import fold_scientific
 from app.services.worked_parts import WorkedPart, lettered_line, part_letter, render_parts
 
 # The layout and the value reader are the answers module's; callers name them here too.
@@ -409,27 +412,41 @@ def _with_worked_unit(answer: Answer, last: str) -> Answer:
     value = answer.value.strip()
     if not answer.symbol or not any(c.isdigit() for c in value) or not in_symbols(value):
         return answer
-    name, _, side = last.strip(" $").partition("=")
-    if name.strip() != answer.symbol.strip() or "=" in side:
+    sides, _ = statement_parts(last.strip(" $"), 0, unwrap=False)
+    if len(sides) < 2 or sides[0].strip() != answer.symbol.strip() or _RESULT_UNIT.search(value):
         return answer
-    # Compare the complete expression, including TeX groups and operator order.
-    # Only the spacing of the model's two copies can differ.
-    found = _RESULT_UNIT.search(side)
-    if found is None or _RESULT_UNIT.search(value):
-        return answer
-    if _TEX_TOKEN.findall(value) != _TEX_TOKEN.findall(side[: found.start()]):
-        return answer
-    suffix = found["unit"]
-    from app.modules.chat.worked.working_units import quantity_unit, unit_after
+    # A line can show the unrounded and rounded values. Only take the
+    # unit attached to the matching expression, never a neighbouring one.
+    expected = _result_tokens(value)
+    for side in reversed(sides[1:]):
+        side = side.strip()
+        found = _RESULT_UNIT.search(side)
+        if found and _result_tokens(side[: found.start()]) == expected:
+            return _with_suffix(answer, found["unit"])
+    return answer
 
-    unit = unit_after(suffix)
-    if quantity_unit(unit) is None or (answer.unit and unit_after(unit_tex(answer.unit)) != unit):
+
+def _with_suffix(answer: Answer, suffix: str) -> Answer:
+    from app.modules.chat.worked.working_units import converted, quantity_unit, unit_after
+
+    unit = quantity_unit(unit_after(suffix))
+    if unit is None:
         return answer
-    return answer.model_copy(update={"value": value + r"\," + suffix})
+    if answer.unit:
+        declared = quantity_unit(unit_after(unit_tex(answer.unit)))
+        if declared is None or converted(1.0, unit, declared) != 1.0:
+            return answer
+    return answer.model_copy(update={"value": answer.value.strip() + r"\," + suffix})
 
 
 _RESULT_UNIT = re.compile(r"(?:\\[,; ]\s*)?(?P<unit>\\(?:mathrm|text)\{[^{}]+\})$")
-_TEX_TOKEN = re.compile(r"\\[a-zA-Z]+|\\.|[0-9.]+|\S")
+_TEX_TOKEN = re.compile(r"\\[a-zA-Z]+|\\.|\d+(?:\.\d+)?(?:e[+-]?\d{1,3}(?!\d))?|\S")
+
+
+def _result_tokens(tex: str) -> list[str | Decimal]:
+    """Compare the same coefficient across decimal and scientific notation.
+    Keep commands, variables, signs and groups in their original order."""
+    return [Decimal(t) if t[0].isdecimal() else t for t in _TEX_TOKEN.findall(fold_scientific(tex))]
 
 
 def _staged_body(
