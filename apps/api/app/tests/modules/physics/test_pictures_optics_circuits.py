@@ -290,3 +290,12 @@ def test_current_survives_a_different_primary_quantity(question: str, current: s
     result = solve_physics(intent)
     circuit = result.simulation_specs[0].circuit
     assert circuit and circuit.current == current
+
+
+def test_a_voltage_drop_cannot_power_the_whole_network() -> None:
+    question = (
+        "A 2 Ω and a 4 Ω resistor in series. There is 8 V across the second resistor. "
+        "Find total resistance. Draw the circuit."
+    )
+    pictures = _drawn(question, [], {**_SERIES, "supply": "8 V"})
+    assert all(not spec["circuit"].get("current") for spec in pictures)

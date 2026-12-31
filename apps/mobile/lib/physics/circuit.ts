@@ -129,7 +129,11 @@ export function parseCircuitSpec(raw: unknown): CircuitSpec | null {
  * source current. Unknown, signed and zero quantities stay schematic. */
 export function showsCurrentFlow(spec: CircuitSpec): boolean {
   if (spec.source.kind !== "battery" || !spec.current) return false;
-  const reading = /^(?:I\s*=\s*)?(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*[pnuμµmk]?A$/.exec(spec.current);
+  // plain_number uses superscript exponents for very large or small values.
+  const label = spec.current.replace(/\s*×\s*10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/u, (_, exponent: string) =>
+    "e" + exponent.normalize("NFKC").replace("−", "-"),
+  );
+  const reading = /^(?:I\s*=\s*)?(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*[pnuμµmk]?A$/.exec(label);
   if (!reading || !(Number(reading[1]) > 0) || !Number.isFinite(Number(reading[1]))) return false;
   return isResistive(spec.load);
 }

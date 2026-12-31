@@ -332,7 +332,7 @@ describe("showsCurrentFlow", () => {
     (current) => expect(showsCurrentFlow(parse({ source: {}, load: R("a"), current }))).toBe(false),
   );
 
-  it.each(["I = 2 A", "3 mA", "1.5 μA"])("supports nested DC networks at %s", (current) => {
+  it.each(["I = 2 A", "3 mA", "1.5 μA", "I = 1.00 × 10⁻⁴ A"])("supports nested DC networks at %s", (current) => {
     const load = { series: [R("a"), { parallel: [R("b"), R("c")] }] };
     expect(showsCurrentFlow(parse({ source: {}, load, current }))).toBe(true);
     expect(showsCurrentFlow(parse({ source: { kind: "ac" }, load, current }))).toBe(false);
