@@ -188,13 +188,16 @@ def _circuit_of(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     found = None
     if all(_stated(r, stated) for r in resistors if r is not None):
         found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
-    if found is None and _CHANGED.search(stated.text) is None:
+    missing_supply = supply is not None and found and "V" not in (found.physics_params or {})
+    if (found is None or missing_supply) and _CHANGED.search(stated.text) is None:
         # No solve reads a network whose question asks for several things at once, or one
         # that writes its values as a list ("2, 3 and 5 ohm", whose 2 reads as no
         # resistance): the circuit reader's own reading of the setup, its every resistor the
         # block's (``stated_network``). A question that changes the circuit ("if the voltage
         # is doubled", "the 5 ohm resistor is removed") asks about another one.
-        found = _stated_network(stated.text, described.arrangement, ohms, supply)
+        # A resistance-only solve has no supply. Prefer the checked setup
+        # with its source when drawing a powered network.
+        found = _stated_network(stated.text, described.arrangement, ohms, supply) or found
     return _drawn(found) if found is not None else []
 
 

@@ -676,7 +676,10 @@ the samples and never re-derives motion. Two kinds of picture exist:
   - `circuit`: a source and a load of parts, series or parallel groups. A network is drawn
     as the question states it: every resistor, its group's total as the group's label and,
     when the current is asked, the battery and the current it drives. It is never one
-    equivalent resistor;
+    equivalent resistor. Powered series networks label each voltage drop, and parallel
+    networks label each branch current. On mobile a positive labelled source current in
+    a resistive DC loop enables playback. Pulses indicate conventional current direction
+    only. Their speed and spacing do not measure current or charge velocity;
   - `rays`: lenses, mirrors and an interface, with rays traced here;
   - `wave`: frames of displacement over fixed samples, with nodes, antinodes and the ends that
     hold the wave;

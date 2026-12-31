@@ -99,6 +99,8 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
             role="result",
         )
         current = f"I = {plain_number(p['I'], GIVEN_FIGURES)} A" if "I" in p else None
+        if current is None and "V" in p and p.get("R", 0) > 0:
+            current = f"I = {plain_number(p['V'] / p['R'])} A"
         return _scene(
             CircuitSpec(source=battery, load=part, current=current),
             f"The part takes {plain_number(answer)} W.",
@@ -146,12 +148,22 @@ def _network(op: str, p: dict[str, float], answer: float) -> list[SimulationBloc
     series = op.startswith("series")
     if len(keys) < 2 or len(keys) > (6 if series else 4):
         return []
-    parts = [_resistor(key, p[key]) for key in keys]
     asks_current = op.endswith("_current")
     if asks_current:
         total = sum(p[key] for key in keys) if series else 1 / sum(1 / p[key] for key in keys)
     else:
         total = answer
+    parts = [_resistor(key, p[key]) for key in keys]
+    current = p["V"] / total if "V" in p else None
+    if current is not None:
+        # Use unrounded values. Series shares the current, parallel shares
+        # the voltage. Each detail belongs to that specific resistor.
+        for key, part in zip(keys, parts, strict=True):
+            part.detail = (
+                f"{plain_number(current * p[key])} V"
+                if series
+                else f"{plain_number(p['V'] / p[key])} A"
+            )
     combined = f"R = {_ohms(total, given=False)}"
     role: Literal["given", "result"] = "given" if asks_current else "result"
     load = (
@@ -164,16 +176,16 @@ def _network(op: str, p: dict[str, float], answer: float) -> list[SimulationBloc
         f"resistors of {values} in {'series' if series else 'parallel'}: "
         f"{_ohms(total, given=False)} in total"
     )
-    if not asks_current:
+    if current is None:
         return _scene(CircuitSpec(source=CircuitSource(), load=load), f"R{network[1:]}.")
     volts = plain_number(p["V"], GIVEN_FIGURES)
     return _scene(
         CircuitSpec(
             source=CircuitSource(label=f"{volts} V"),
             load=load,
-            current=f"I = {plain_number(answer)} A",
+            current=f"I = {plain_number(current)} A",
         ),
-        f"A {volts} V battery across {network}, driving {plain_number(answer)} A.",
+        f"A {volts} V battery across {network}, driving {plain_number(current)} A.",
     )
 
 

@@ -1,8 +1,12 @@
-/** A static circuit schematic: the source on the left, the network along the top. */
+/** A circuit schematic: the source on the left, the network along the top. */
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Circle, Group, Path, Skia, type SkFont } from "@shopify/react-native-skia";
+import { Circle, DashPathEffect, Group, Path, Skia, type SkFont } from "@shopify/react-native-skia";
 
+import { useDerivedValue } from "react-native-reanimated";
+
+import { PlaybackButton } from "@/components/rich/PlaybackButton";
+import { usePlayback } from "@/components/rich/usePlayback";
 import { figureWidth } from "@/components/rich/figure";
 import { HaloText } from "@/components/rich/skia/HaloText";
 import { arrowPath } from "@/components/rich/skia/paths";
@@ -12,7 +16,7 @@ import {
   useDiagramFont,
   useDiagramTitle,
 } from "@/components/rich/diagrams/DiagramFrame";
-import type { CircuitDiagramSpec } from "@/components/rich/diagrams/spec";
+import { physicsDiagramIsAnimated, type CircuitDiagramSpec } from "@/components/rich/diagrams/spec";
 import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import {
   BRACKET_TICK,
@@ -41,7 +45,7 @@ function Label({ mark, font, color, theme }: { mark: TextMark; font: SkFont; col
   return <HaloText x={mark.x} y={mark.y} text={mark.text} font={font} color={color} halo={theme.bg} />;
 }
 
-export function CircuitDiagram({ spec }: { spec: CircuitDiagramSpec }) {
+export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; content: string }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const screenWidth = useReadingWidth();
@@ -51,6 +55,18 @@ export function CircuitDiagram({ spec }: { spec: CircuitDiagramSpec }) {
   const layout = useMemo(() => layoutCircuit(spec.circuit, width, measureDiagramText), [spec, width]);
   // The title is its own text above the canvas, so the description does not repeat it.
   const description = useMemo(() => spec.alt ?? describeCircuit(spec.circuit, t), [spec, t]);
+
+  const moving = physicsDiagramIsAnimated(spec);
+  const { progress, isPlaying, play, pause, placeRef } = usePlayback({
+    duration: 4000,
+    animated: moving,
+    autoplay: moving,
+    loop: true,
+    resetKey: content,
+  });
+  // Direction only. One loop covers an integral number of dash periods
+  // so the transition back to the start has no jump.
+  const phase = useDerivedValue(() => -progress.value * 20 * 8);
 
   const drawing = useMemo(() => {
     const wires = Skia.PathBuilder.Make();
@@ -101,7 +117,18 @@ export function CircuitDiagram({ spec }: { spec: CircuitDiagramSpec }) {
   const wireColor = theme.textSecondary;
   return (
     <DiagramFrame
+      placeRef={placeRef}
       testID="circuit-canvas"
+      footer={moving ? (
+        <PlaybackButton
+          testID="circuit"
+          isPlaying={isPlaying}
+          onPlay={play}
+          onPause={pause}
+          playLabel={t("rich.simulation_play_a11y")}
+          pauseLabel={t("rich.simulation_pause_a11y")}
+        />
+      ) : null}
       title={title}
       description={description}
       width={width}
@@ -117,6 +144,11 @@ export function CircuitDiagram({ spec }: { spec: CircuitDiagramSpec }) {
           strokeCap="round"
           strokeJoin="round"
         />
+        {moving ? (
+          <Path path={drawing.wires} color={theme.primary} style="stroke" strokeWidth={3.5} strokeCap="round">
+            <DashPathEffect intervals={[3, 17]} phase={phase} />
+          </Path>
+        ) : null}
         {layout.junctions.map((junction, index) => (
           <Circle key={`junction-${index}`} cx={junction.x} cy={junction.y} r={JUNCTION_RADIUS} color={wireColor} />
         ))}

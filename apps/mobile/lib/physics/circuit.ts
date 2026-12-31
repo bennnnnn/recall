@@ -125,6 +125,20 @@ export function parseCircuitSpec(raw: unknown): CircuitSpec | null {
   });
 }
 
+/** Only animate a supported DC load with a strictly positive, labelled
+ * source current. Unknown, signed and zero quantities stay schematic. */
+export function showsCurrentFlow(spec: CircuitSpec): boolean {
+  if (spec.source.kind !== "battery" || !spec.current) return false;
+  const reading = /^(?:I\s*=\s*)?(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*[pnuμµmk]?A$/.exec(spec.current);
+  if (!reading || !(Number(reading[1]) > 0) || !Number.isFinite(Number(reading[1]))) return false;
+  return isResistive(spec.load);
+}
+
+function isResistive(load: CircuitNode): boolean {
+  if (load.kind !== "part") return load.children.every(isResistive);
+  return load.part === "resistor" || load.part === "bulb";
+}
+
 export function circuitPartCount(node: CircuitNode): number {
   return node.kind === "part"
     ? 1
@@ -348,7 +362,9 @@ function placeNode(m: Measured, x: number, y: number, out: Out, measure: Measure
     const inner = m.contentWidth - RAIL_LEAD * 2;
     const last = m.offsets[m.offsets.length - 1];
     wire(out, left, y, left, y + last);
-    wire(out, right, y, right, y + last);
+    // Branches carry conventional current left to right. The return
+    // rail joins them back up to the outgoing top wire.
+    wire(out, right, y + last, right, y);
     m.children.forEach((child, index) => {
       const branchY = y + m.offsets[index];
       const start = left + RAIL_LEAD + (inner - child.width) / 2;
@@ -406,8 +422,8 @@ export function layoutCircuit(spec: CircuitSpec, width: number, measure: Measure
   wire(out, networkX + root.width, topY, rightX, topY);
   wire(out, rightX, topY, rightX, bottomY);
   wire(out, rightX, bottomY, leftX, bottomY);
-  wire(out, leftX, topY, leftX, sourceY - SOURCE_HALF_SPAN);
-  wire(out, leftX, sourceY + SOURCE_HALF_SPAN, leftX, bottomY);
+  wire(out, leftX, sourceY - SOURCE_HALF_SPAN, leftX, topY);
+  wire(out, leftX, bottomY, leftX, sourceY + SOURCE_HALF_SPAN);
 
   // Labels sit in the gutter, right-aligned against the source.
   const gutterRight = leftX - SOURCE_HALF_WIDTH - SOURCE_TEXT_GAP;

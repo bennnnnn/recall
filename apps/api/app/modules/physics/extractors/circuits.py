@@ -91,6 +91,8 @@ _WHOLE_CURRENT_ASK = re.compile(
     r"|\bcurrent\s+(?:does|will|would)\s+the\s+(?:battery|cell|supply|source)"
     r"\s+(?:supply|deliver|provide|give|draw)\b"
 )
+_SUPPLY_LABEL = re.compile(r"\b\d+(?:\.\d+)?\s*(?:v|volts?)\s+(?:battery|supply|source|cell)\b")
+
 # A meter's reading is a voltage across part of the circuit, not the supply's.
 _METER_READING = re.compile(r"\bvoltmeter|\breads?\b|\breading")
 
@@ -185,7 +187,22 @@ def _resistor_network(
         # Counted resistors beside others: a network this does not read.
         return True, None
     if len(network) >= 2 and ("series" in lower or "parallel" in lower):
-        return True, _network_intent(lower, network, counted, volts, amps)
+        card = _network_intent(lower, network, counted, volts, amps)
+        # A resistance answer and a current answer draw the same circuit.
+        # Retain a uniquely stated supply for the picture. A voltage across
+        # just one series resistor does not determine the supply directly.
+        if (
+            card
+            and card.physics_op in ("parallel_resistance", "series_resistance")
+            and volts
+            and not _METER_READING.search(lower)
+            and (card.physics_op == "parallel_resistance" or _SUPPLY_LABEL.search(lower))
+            and (setup := stated_network(cleaned))
+            and "V" in (setup.physics_params or {})
+        ):
+            card.physics_params = setup.physics_params
+            card.physics_units = setup.physics_units
+        return True, card
     # Two parts read with no wiring stated, two values not read as one resistor named again
     # (an internal resistance and a resistor, "a kettle of 30 Ω and an iron of 30 Ω"), or a
     # part with no value of its own ("an identical resistor"): Ohm's law on one of them is a

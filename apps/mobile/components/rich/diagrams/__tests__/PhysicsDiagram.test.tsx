@@ -142,8 +142,19 @@ describe("PhysicsDiagram: circuit", () => {
     // One parallel group of two branches: a tee on each rail.
     expect(getAllByTestId("diagram-junction", HIDDEN)).toHaveLength(2);
     expect(getByTestId("diagram-current", HIDDEN)).toBeTruthy();
-    // A schematic does not move, so it has no play button.
-    expect(queryByTestId("wave-control")).toBeNull();
+    // A branch with a meter is outside the resistive flow model.
+    expect(queryByTestId("circuit-control")).toBeNull();
+  });
+
+  it("offers playback only for a powered resistive network", async () => {
+    const circuit = { ...CIRCUIT.circuit, load: { part: "resistor" }, current: "I = 2 A" };
+    const diagram = (current: string) => (
+      <PhysicsDiagram content={content({ ...CIRCUIT, circuit: { ...circuit, current } })} kind="circuit" />
+    );
+    const { getByTestId, queryByTestId, rerender } = await render(diagram(circuit.current));
+    expect(getByTestId("circuit-control")).toBeTruthy();
+    await rerender(diagram("I = 0 A"));
+    expect(queryByTestId("circuit-control")).toBeNull();
   });
 
   it("titles the figure and gives the canvas the fence's alt as one image", async () => {

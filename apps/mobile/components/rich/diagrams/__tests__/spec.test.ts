@@ -137,7 +137,9 @@ describe("physicsDiagramPlaceholderHeight", () => {
     if (spec?.kind !== "circuit") throw new Error("expected a circuit");
     const canvas = physicsDiagramCanvasHeight(spec, width);
     expect(canvas).toBe(layoutCircuit(spec.circuit, width, measureDiagramText).height);
-    expect(physicsDiagramPlaceholderHeight(fence(CIRCUIT), 390)).toBe(frame + canvas);
+    expect(physicsDiagramPlaceholderHeight(fence(CIRCUIT), 390)).toBe(frame + canvas + Space.xxs + Space.minTouch);
+    const idle = { ...CIRCUIT, circuit: { ...CIRCUIT.circuit, current: "0 A" } };
+    expect(physicsDiagramPlaceholderHeight(fence(idle), 390)).toBe(frame + canvas);
   });
 
   it("reserves a ray diagram's canvas, with no control under it", () => {
