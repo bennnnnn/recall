@@ -32,6 +32,15 @@ def to_origin(question: str) -> bool:
     return _TO_ORIGIN.search(question) is not None
 
 
+def asks_about_trip(prefix: str) -> bool:
+    """Every leading ask must describe the trip, even if a later one just asks to draw."""
+    for clause in re.split(r"[.?!:;]", prefix):
+        verb = ASK_VERBS.search(clause)
+        if verb and not _RESULT_REQUEST.fullmatch(_TO_ORIGIN.sub(" ", clause[verb.end() :])):
+            return False
+    return True
+
+
 def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     if len(question) > 1000 or not re.search(r"\bdisplacements?\b", question, re.I):
         return None
@@ -47,6 +56,8 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     if not 2 <= len(givens) <= 5 or len(givens) + len(angles) != len(stated.left):
         return None
     text = stated.text
+    if not asks_about_trip(text[: givens[0].start]):
+        return None
     ends = [stated.after_at(g) for g in givens]
     directions = stated_headings(text, givens, ends)
     legs = []

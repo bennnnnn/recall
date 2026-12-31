@@ -321,7 +321,7 @@ def _summed(
                 stage=min(len(arrows), _MOST_STAGE),
             )
         )
-        if quantity == "displacement" and all(a.compass for a in arrows):
+        if quantity == "displacement" and any(a.compass for a in arrows):
             # Compass bearings use the north-south line as their reference,
             # independent of which leg was travelled first.
             axis = 90.0 if sy >= 0 else 270.0

@@ -151,3 +151,32 @@ def test_return_vector_closes_both_drawing_paths(target: str) -> None:
     assert result["anchor"] == [0, 0]
     assert [result["dx"], result["dy"]] == first["anchor"]
     assert scene["angles"][0]["label"] == "26.57° E of S"
+
+
+def test_leading_ask_is_not_lost_to_a_later_draw_request() -> None:
+    q = "Find the bearing of the last displacement: a walker goes 6 m west then 8 m north then 2 m east. Draw the vectors."
+    assert not problem_fences([], q, [], True)
+    description = json.dumps(
+        {
+            "kind": "vectors",
+            "layout": "chain",
+            "quantity": "displacement",
+            "arrows": [
+                {"size": "6 m", "direction": "west"},
+                {"size": "8 m", "direction": "north"},
+                {"size": "2 m", "direction": "east"},
+            ],
+            "resultant": True,
+        }
+    )
+    (drawing,) = problem_fences([description], q, [], True)
+    assert all(v["role"] != "result" for v in json.loads(drawing.splitlines()[1])["vectors"])
+
+
+async def test_mixed_headings_still_use_the_compass_reference() -> None:
+    q = "A displacement is 6 m at 30° above the horizontal then 8 m north. Find its magnitude and bearing. Draw the vectors."
+    (drawing,) = problem_fences([], q, [], True)
+    angle = json.loads(drawing.splitlines()[1])["angles"][0]
+    assert angle["label"] == "25.28° E of N"
+    note, _, _, _ = await build_physics_augmentation(q, Settings())
+    assert note and "25.28° E of N" in note and "025.28°" in note
