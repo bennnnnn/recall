@@ -12,12 +12,12 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
-from app.core.readings import LIVE_READ, kept_for_turn
+from app.core.readings import LIVE_READ, kept_for_turn, read_off_loop
 from app.modules.chat.continuation_subject import (
     blocks_math_followup,
     chemistry_working_followup_problem,
@@ -26,6 +26,7 @@ from app.modules.chat.continuation_subject import (
 )
 from app.modules.chat.decision.referent_read import chat_before
 from app.modules.chat.prompt.prompt_inject import conversation_turns
+from app.modules.chat.turn_prep.reading import ask_turn_readings
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.problem_followup import changes_relatively, message_role_content
@@ -36,6 +37,9 @@ from app.services.subjects.registry import (
     counting_problem,
     subject_adapter,
 )
+
+if TYPE_CHECKING:
+    from app.modules.chat.turn_prep.request import TurnRequest
 
 
 @dataclass(frozen=True)
@@ -318,3 +322,23 @@ async def counting_followup(
         return None
     lesson = await counting_lesson(problem, settings, mode=decision.counting, line=line)
     return (problem, *lesson) if lesson else None
+
+
+async def posed_request(
+    request: TurnRequest, settings: Settings, problem: str, requirements: str | None
+) -> TurnRequest:
+    """Read the offered problem as if typed, in the same pool as an ordinary request."""
+    if requirements:
+        problem += f"\n{requirements}"
+    request = replace(request, content=problem)
+    await read_off_loop(
+        ask_turn_readings,
+        problem,
+        prior_user=None,
+        prior_model=None,
+        lesson_active=False,
+        has_image_attachment=request.has_image_attachment,
+        settings=settings,
+        timeout=settings.subject_read_timeout_seconds,
+    )
+    return request

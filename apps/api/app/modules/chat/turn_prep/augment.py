@@ -43,6 +43,7 @@ from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,
     counting_followup,
+    posed_request,
     resolve_posed_followup,
     resolve_subject_followup,
     role_content_dicts,
@@ -50,7 +51,6 @@ from app.modules.chat.turn_prep.followups import (
 from app.modules.chat.turn_prep.instant import location_not_set_reply
 from app.modules.chat.turn_prep.mode import _should_augment_web_and_tools
 from app.modules.chat.turn_prep.reading import (
-    ask_turn_readings,
     plan_of,
     subject_of,
 )
@@ -389,26 +389,6 @@ async def _reply_for_followup(
     return await augmented.direct_reply(request, followup, settings)
 
 
-async def _posed_request(
-    request: TurnRequest, settings: Settings, problem: str, requirements: str | None
-) -> TurnRequest:
-    """Read the offered problem as if typed, in the same pool as an ordinary request."""
-    if requirements:
-        problem += f"\n{requirements}"
-    request = replace(request, content=problem)
-    await read_off_loop(
-        ask_turn_readings,
-        problem,
-        prior_user=None,
-        prior_model=None,
-        lesson_active=False,
-        has_image_attachment=request.has_image_attachment,
-        settings=settings,
-        timeout=settings.subject_read_timeout_seconds,
-    )
-    return request
-
-
 async def augment_after_prompt(
     request: TurnRequest,
     identity: TurnIdentity,
@@ -452,7 +432,7 @@ async def augment_after_prompt(
         answered=instant_reply is not None or money is not None,
     )
     if followup.asked is not None:
-        request = await _posed_request(request, settings, followup.asked, followup.requirements)
+        request = await posed_request(request, settings, followup.asked, followup.requirements)
     if instant_reply is None:
         instant_reply = location_not_set_reply(
             request.content, identity.geo, followup, role_content_dicts(prompt_messages)
