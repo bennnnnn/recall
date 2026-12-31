@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.ask import ask_clause
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.fit import read_givens
@@ -63,12 +64,37 @@ _SUFFIX = re.compile(
 )
 
 
+# The two forward laws have length-valued outputs. Dimensions alone cannot
+# distinguish a full width from a radius, or one period from several.
+_CENTRAL = r"central (?:maximum|(?:bright )?(?:band|fringe|peak))"
+_TARGET = {
+    "diffraction_central_width": (
+        rf"(?:full )?(?:central width|{_CENTRAL} width|width of (?:the )?{_CENTRAL})"
+    ),
+    "double_slit_fringe_spacing": (
+        r"fringe (?:spacing|separation|width)|(?:spacing|distance|separation) "
+        r"(?:of|between) (?:the )?(?:(?:bright|dark) )?fringes|(?:spacing|distance|separation) "
+        r"(?:of|between) (?:two )?(?:adjacent|successive|consecutive) "
+        r"(?:(?:bright|dark) )?(?:fringes|maxima|minima)"
+    ),
+}
+
+
+def asks_for_slit_result(text: str, operation: str) -> bool:
+    """The catalogue and the named law must agree on the whole quantity."""
+    target = " ".join((ask_clause(text) or "").split())
+    return (
+        re.fullmatch(
+            rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})"
+            rf"(?: in (?:{LENGTH_UNIT_PATTERN}))?",
+            target,
+            re.I,
+        )
+        is not None
+    )
+
+
 def _slit(text: str, op: str, size: str) -> PhysicsIntent | None:
-    # These two forward laws answer widths and spacings, never a request
-    # for a wavelength, a particular fringe's position or an angular width.
-    target = ask_clause(text) or ""
-    if re.search(r"\b(?:angular|angle|order|wavelength|frequency|position)\b", target, re.I):
-        return None
     givens = read_givens(text, PHYSICS_UNITS)
     if len(givens) != 3:
         return None

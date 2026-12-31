@@ -102,3 +102,29 @@ def test_missing_lengths_are_never_borrowed_from_a_different_role() -> None:
     assert not single_slit(
         "The wavelength is 500 nm. The screen is 1 m away. The screen is 2 m away."
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "size", "ask"),
+    [
+        ("single", "width", "the distance from the centre to the first minimum"),
+        ("single", "width", "the half width of the central maximum"),
+        ("single", "width", "the central width and the distance to the first minimum"),
+        ("single", "width", "the width of the central maximum in degrees"),
+        ("double", "separation", "the distance between the second and fourth bright fringes"),
+        ("double", "separation", "the distance between adjacent bright and dark fringes"),
+    ],
+)
+def test_lengths_with_different_physical_meanings_are_not_substituted(
+    kind: str, size: str, ask: str
+) -> None:
+    setup = (
+        f"In {kind} slit diffraction, wavelength is 500 nm, slit {size} is 0.1 mm, "
+        "and screen distance is 2 m. "
+    )
+    assert extract_physics_intent(setup + f"Find {ask}.") is None
+    valid = "the central width" if kind == "single" else "the fringe spacing"
+    intent = extract_physics_intent(setup + f"Find {valid} in mm.")
+    assert intent
+    expected = 0.02 if kind == "single" else 0.01
+    assert solve_physics(intent).quantities[0].value == pytest.approx(expected)
