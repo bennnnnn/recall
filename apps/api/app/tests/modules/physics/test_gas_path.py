@@ -46,6 +46,20 @@ def test_attached_output_units(text: str, expected: str | None) -> None:
             450,
         ),
         (
+            "A gas expands from 2 L to 5 L at constant pressure 150 kPa. Find the work, then draw a P-V graph.",
+            2,
+            5,
+            150,
+            450,
+        ),
+        (
+            "A gas expands from 2 L to 5 L at a constant pressure of 150 kPa. No heat is lost. Plot the PV graph.",
+            2,
+            5,
+            150,
+            450,
+        ),
+        (
             "A gas is compressed from 6 L to 2 L at constant pressure 100 kPa. Draw its PV graph.",
             6,
             2,
@@ -80,6 +94,13 @@ def test_area_and_playback_follow_the_order_of_states(
 @pytest.mark.parametrize(
     "setup",
     [
+        "from 2 L to 5 L at pressure 150 kPa that isn't held constant",
+        "from 2 L to 5 L at non-constant pressure, initially 150 kPa",
+        "from 2 L to 5 L at nonconstant pressure, initially 150 kPa",
+        "from 2 L to 5 L at 150 kPa but not at constant pressure",
+        "from 2 L to 5 L at 150 kPa in a non-isobaric process",
+        "from 2 L to 5 L at constant pressure 150 kPa then returns to the start",
+        "from 2 L to 5 L at constant pressure 150 kPa, then cools. Then graph it",
         "at constant temperature from 2 L to 5 L with initial pressure 150 kPa",
         "at constant pressure 200 kPa with volumes 2 L and 5 L",
         "at constant pressure 200 kPa from 2 L to 5 L then back to 2 L",
