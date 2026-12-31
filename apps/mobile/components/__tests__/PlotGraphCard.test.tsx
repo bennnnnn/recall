@@ -4,7 +4,8 @@
  * and point the server sent and a legend of the server's equations. The bodies are the server's
  * own (docs/fixtures/plot_fences.json).
  */
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Gesture } from "react-native-gesture-handler";
 
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
 import { plotDrawing } from "@/components/rich/plotDrawing";
@@ -232,4 +233,58 @@ describe("plotDrawing", () => {
     expect(layers.regions.map((r) => r.kind).sort()).toEqual(["mirror", "shade", "strip"]);
     expect(layers.lines.filter((l) => l.role === "axis")).toHaveLength(1);
   });
+});
+
+it("pans both renderers together and restores the supplied window on reopen", async () => {
+  const handlers: { begin?: () => void; move?: (event: { translationX: number; translationY: number }) => void }[] = [];
+  const last = () => handlers.at(-1)!;
+  const original = Gesture.Pan;
+  const pan = jest.spyOn(Gesture, "Pan").mockImplementation(() => {
+    const current: (typeof handlers)[number] = {};
+    // Capture the JS viewport pan. The Skia pan commits on end instead.
+    const chain = new Proxy(original(), {
+      get: (_, key) => (callback: unknown) => {
+        if (key === "onBegin") current.begin = callback as typeof current.begin;
+        if (key === "onUpdate" && current.begin) {
+          current.move = callback as typeof current.move;
+          handlers.push(current);
+        }
+        if (key === "onEnd" && last() === current) handlers.pop();
+        return chain;
+      },
+    });
+    return chain;
+  });
+  try {
+    const content = JSON.stringify({
+      type: "plot", x_min: -4, x_max: 4, y_min: -4, y_max: 4,
+      curves: [{ label: "y = 1", segments: [[[-4, 1], [4, 1]]], color: 0 }],
+      points: [], lines: [], regions: [],
+    });
+    await render(<FunctionGraphBlock content={content} />);
+    await fireEvent.press(screen.getByTestId("graph-add-function"));
+    await fireEvent.changeText(screen.getByTestId("graph-expr-input-0"), "1");
+    const open = () => fireEvent.press(screen.getByTestId("graph-expand"));
+    const positions = () => {
+      const page = within(screen.getByTestId("full-screen-modal-page"));
+      const svg = page.getByTestId("base-graph").queryAll(n => n.type === "RNSVGSvgView");
+      expect(svg).toHaveLength(2);
+      return svg.map(layer => {
+        const path = layer.queryAll(n => n.type === "RNSVGPath" && n.props.strokeWidth === 2.5)[0];
+        return Number(path.props.d.split(/[ ,]/)[1]);
+      });
+    };
+    await open();
+    const initial = positions();
+    expect(initial[0]).toBeCloseTo(initial[1], 1);
+    await act(async () => { last().begin!(); last().move!({ translationX: 0, translationY: 30 }); });
+    const moved = positions();
+    expect(moved[0]).toBeCloseTo(initial[0] + 30, 1);
+    expect(moved[1]).toBeCloseTo(moved[0], 1);
+    await fireEvent.press(screen.getByTestId("graph-close"));
+    await open();
+    expect(positions()).toEqual(initial);
+  } finally {
+    pan.mockRestore();
+  }
 });

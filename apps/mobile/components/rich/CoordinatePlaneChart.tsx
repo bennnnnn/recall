@@ -46,6 +46,7 @@ export function CoordinatePlaneChart({
 }) {
   const base = useMemo(
     () => ({
+      description: graph.points.map(p => [p.label, `(${p.x}, ${p.y})`].filter(Boolean).join(" ")).join(", "),
       bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
       heightAt: (measured: number) => pointsChartHeight(graph, measured, GRAPH_AXIS_PAD),
       pad: GRAPH_AXIS_PAD,

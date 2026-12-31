@@ -10,6 +10,7 @@ import type { GraphView } from "@/lib/math/graphViewport";
 export type GraphFrame = { width: number; height: number; bounds: GraphView };
 export type BaseGraph = BaseWindow & {
   render: (frame: GraphFrame) => ReactNode;
+  description: string;
   legend?: ReactNode;
 };
 

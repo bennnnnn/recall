@@ -92,6 +92,7 @@ export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width
   const label = plotDescription(graph) ||
     t("rich.graph_card_a11y", { expr: `${graph.yLabel}(${graph.xLabel})` });
   const base = useMemo(() => ({
+    description: label,
     bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
     heightAt: (measured: number) => plotHeight(graph, measured, GRAPH_AXIS_PAD, PLOT_HEIGHT),
     pad: GRAPH_AXIS_PAD,
@@ -100,13 +101,13 @@ export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width
       .map(item => plotColor(theme, item.color)),
     legend: <Legend drawing={drawing} theme={theme} />,
     render: (frame: GraphFrame) => (
-      <PlotCanvas {...frame} graph={graph} drawing={drawing} theme={theme} label={label} />
+      <PlotCanvas {...frame} graph={graph} drawing={drawing} theme={theme} />
     ),
   }), [drawing, graph, label, theme]);
   return <InteractiveFunctionPlot spec={axes} base={base} chartWidth={width} theme={theme} />;
 }
 
-function PlotCanvas({ graph, width, height, bounds, theme, drawing, label }: Canvas & { label: string }) {
+function PlotCanvas({ graph, width, height, bounds, theme, drawing }: Canvas) {
   const clipId = useId();
   const axes = plotAxes(graph);
   const svg = (
@@ -124,15 +125,13 @@ function PlotCanvas({ graph, width, height, bounds, theme, drawing, label }: Can
   );
   return (
     <View style={[styles.card, { width }]} testID="plot-graph">
-      <View accessible accessibilityRole="image" accessibilityLabel={label}>
-        {isSkiaAvailable() ? (
-          <Suspense fallback={svg}>
-            <SkiaPlot graph={graph} drawing={drawing} bounds={bounds} width={width} height={height} theme={theme} />
-          </Suspense>
-        ) : (
-          svg
-        )}
-      </View>
+      {isSkiaAvailable() ? (
+        <Suspense fallback={svg}>
+          <SkiaPlot graph={graph} drawing={drawing} bounds={bounds} width={width} height={height} theme={theme} />
+        </Suspense>
+      ) : (
+        svg
+      )}
     </View>
   );
 }

@@ -43,6 +43,7 @@ type ExplorerProps = {
   points: GraphPoints;
   verticalX?: number;
   editor: ReactNode;
+  description?: string;
   canvas?: ReactNode;
   skia: boolean;
   initialView: ReturnType<typeof defaultInteractiveBounds>;
@@ -105,7 +106,7 @@ export function ExplorerModal(props: ExplorerProps) {
                   collapsable={false}
                   pointerEvents="box-only"
                   accessible
-                  accessibilityLabel={t("rich.graph_plot_a11y")}
+                  accessibilityLabel={[props.description, t("rich.graph_plot_a11y")].filter(Boolean).join(" ")}
                   testID={skia ? "graph-interaction-surface" : undefined}
                   onLayout={onPlotLayout}
                   style={styles.modalPlot}

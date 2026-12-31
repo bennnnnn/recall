@@ -67,7 +67,7 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
         onPress={plot.openExplorer}
         testID="graph-expand"
         accessibilityRole="button"
-        accessibilityLabel={base ? t("rich.diagram_full_screen") : t("rich.graph_card_a11y", {
+        accessibilityLabel={base ? `${base.description} ${t("rich.diagram_full_screen")}` : t("rich.graph_card_a11y", {
           expr: formatGraphExpr(spec.title?.trim() || spec.expr),
         })}
         accessibilityHint={t("rich.graph_expand_hint")}
@@ -89,6 +89,7 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
         theme={theme}
         insets={plot.insets}
         spec={spec}
+        description={base?.description}
         clipId={explorer.clipId}
         plot={explorer.plot}
         onPlotLayout={explorer.onPlotLayout}

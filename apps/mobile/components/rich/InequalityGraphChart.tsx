@@ -45,6 +45,7 @@ export function InequalityGraphChart({ spec, width }: { spec: InequalityGraphSpe
   const accessibilityLabel = `${formula}. ${regionLabel}. ${boundaryLabel}.`;
   const base = useMemo(
     () => ({
+      description: accessibilityLabel,
       bounds: { xMin: spec.x_min, xMax: spec.x_max, yMin: spec.y_min, yMax: spec.y_max },
       heightAt: () => CHART_HEIGHT,
       pad: GRAPH_CHART_PAD,
