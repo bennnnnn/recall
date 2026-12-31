@@ -2,6 +2,7 @@
 
 import asyncio
 from types import SimpleNamespace
+from typing import Literal
 
 import pytest
 
@@ -70,7 +71,6 @@ async def test_keep_counting_across_saved_replies(
 @pytest.mark.parametrize(
     "line",
     [
-        "just a hint",
         "show me carrying in columns",
         "I counted 7",
         "9+5",
@@ -101,7 +101,23 @@ def test_check_the_adjacent_exchange_and_release_other_intents() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("problem", ["0+0", "3-0", "0÷2"])
 async def test_no_tap_invitation_when_there_are_no_moves(problem: str) -> None:
-    lesson = await counting_lesson(problem, Settings(math_tools_enabled=True), manual=True)
+    lesson = await counting_lesson(
+        problem, Settings(math_tools_enabled=True), mode="try", line="I am stuck"
+    )
     assert lesson
     assert '"manual"' not in lesson[1]
     assert "Tap" not in lesson[1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("problem", ["2+3", "8-3", "2*3", "12÷3"])
+@pytest.mark.parametrize(("mode", "line"), [("hint", "nudge me"), ("show", "just a hint please")])
+async def test_a_hint_never_counts_to_the_result(
+    problem: str, mode: Literal["show", "hint"], line: str
+) -> None:
+    lesson = await counting_lesson(problem, Settings(math_tools_enabled=True), mode=mode, line=line)
+    assert lesson
+    verified, reply = lesson
+    assert verified.response_intent and not verified.response_intent.reveal_answer
+    assert verified.canonical_answer and verified.canonical_answer not in reply
+    assert "```" not in reply

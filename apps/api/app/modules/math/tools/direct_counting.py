@@ -159,6 +159,7 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
         intent.mode
         not in {
             MathResponseMode.SOLVE,
+            MathResponseMode.HINT,
             MathResponseMode.STEPS,
             MathResponseMode.EXPLAIN,
             MathResponseMode.DETAILED,
@@ -238,6 +239,20 @@ def _last_fact(chat: Sequence[tuple[str, str]]) -> str | None:
     if picture is None or picture.result != result:
         return None
     return f"{picture.first}{_SIGNS[picture.operation]}{picture.second}"
+
+
+def counting_hint(picture: CountingSpec) -> str:
+    """Give just a starting action. A partial animation or answer card would spoil it."""
+    return {
+        "add": f"Start at {picture.first}. Count forward {picture.second} steps, "
+        "raising a finger for each step. Where do you land?",
+        "subtract": f"Draw {picture.first} dots and cross out {picture.second}. "
+        "Which dots still count?",
+        "multiply": f"Draw {picture.first} rows of {picture.second} dots. "
+        "Count one row at a time, picking up where you left off.",
+        "divide": f"Draw {picture.second} circles. Share {picture.first} dots among them, "
+        "one dot per circle each round. Then look inside just one circle.",
+    }[picture.operation]
 
 
 def counting_reply(picture: CountingSpec, *, manual: bool = False) -> str:

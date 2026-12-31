@@ -316,5 +316,5 @@ async def counting_followup(
     decision = settled_result(task)
     if decision is None or not decision.counting:
         return None
-    lesson = await counting_lesson(problem, settings, manual=decision.counting == "try")
+    lesson = await counting_lesson(problem, settings, mode=decision.counting, line=line)
     return (problem, *lesson) if lesson else None

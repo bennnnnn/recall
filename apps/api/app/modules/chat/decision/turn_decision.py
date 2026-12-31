@@ -134,7 +134,7 @@ class TurnDecision(BaseModel):
     picture: Picture | None = None
     no_picture_odds: float | None = None
     follow: Follow | None = None
-    counting: Literal["show", "try"] | None = None
+    counting: Literal["show", "try", "hint"] | None = None
     # Whether the reply works a result out, laid out as working (``decided_turn``): the
     # Decider's alone; None from the text read, and the rules decide.
     work: bool | None = None

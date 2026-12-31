@@ -70,8 +70,8 @@ with the completed demonstration. No painted image supplies quantities.
 
 Addition and subtraction use operands up to ten and a nonnegative result. Positive
 multiplication and exact division draw at most thirty objects. A named written
-procedure keeps its trace. A new problem, a learner’s answer, or a request for a
-hint does not reuse an earlier fact.
+procedure keeps its trace. A hint gives a starting action and withholds the answer
+and picture. A new problem or a learner’s answer does not reuse an earlier fact.
 
 ### How a formula is drawn
 

@@ -38,8 +38,9 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
             ),
             "criteria": {
                 "other": "a plain calculation, unrelated or different intent, an answer, "
-                "a hint without the answer, practice, a specific written method, multiple tasks, "
+                "practice, a specific written method, multiple tasks, "
                 "a separate picture or art request, acknowledgement or changing topic",
+                "hint": "a clue or a starting step for this calculation, withholding the answer",
                 "show": "explain how the result follows, demonstrate, replay, draw or animate "
                 "that calculation, accept a demonstration, correct its presentation or "
                 "reject external pictures in favour of a native demonstration",

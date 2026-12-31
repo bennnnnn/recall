@@ -25,8 +25,12 @@ from app.modules.math.followup import (
     restated_math_problem,
 )
 from app.modules.math.reply_policy import MATH_REPLY_POLICY, math_prompt_hints
-from app.modules.math.response_intent import MathResponseIntent, MathResponseMode
-from app.modules.math.tools.direct_counting import counting_picture, counting_reply
+from app.modules.math.response_intent import (
+    MathResponseIntent,
+    MathResponseMode,
+    classify_math_response_intent,
+)
+from app.modules.math.tools.direct_counting import counting_hint, counting_picture, counting_reply
 from app.modules.math.tools.direct_counting import counting_problem as counting_problem
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
 
@@ -49,7 +53,7 @@ if TYPE_CHECKING:
 
 
 async def counting_lesson(
-    problem: str, settings: Settings, *, manual: bool
+    problem: str, settings: Settings, *, mode: Literal["show", "try", "hint"], line: str
 ) -> tuple[VerifiedMathBlock, str] | None:
     """Verify again on this turn. Never reuse a previous answer or model drawing."""
     _, verified = await build_math_augmentation(problem, settings, needs_math=True)
@@ -59,8 +63,11 @@ async def counting_lesson(
     picture = counting_picture(spec) if spec is not None else None
     if picture is None or picture.answer != verified.canonical_answer:
         return None
+    if mode == "hint" or not classify_math_response_intent(line).reveal_answer:
+        hint = MathResponseIntent(mode=MathResponseMode.HINT, reveal_answer=False, referential=True)
+        return replace(verified, response_intent=hint), counting_hint(picture)
     intent = MathResponseIntent(mode=MathResponseMode.EXPLAIN, referential=True)
-    return replace(verified, response_intent=intent), counting_reply(picture, manual=manual)
+    return replace(verified, response_intent=intent), counting_reply(picture, manual=mode == "try")
 
 
 # A line that added to the open problem ("3", "the area"): the problem it completes.
