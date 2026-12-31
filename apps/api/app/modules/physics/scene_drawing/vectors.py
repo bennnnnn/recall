@@ -63,6 +63,7 @@ from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.scene_drawing.vector_layout import SI_UNITS, Arrow, laid_out
 from app.modules.physics.scene_drawing.work_motion import work_motion
 from app.modules.physics.schemas import SimulationBlockSpec
+from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
@@ -227,8 +228,12 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
     arrows = _checked(described, question)
     if arrows is None:
         return []
-    if described.layout == "bodies" and described.quantity == "force" and len(arrows) == 1:
-        motion = work_motion(question, arrows[0])
+    if described.quantity == "force" and len(arrows) == 1 and SEES_MOTION.search(question):
+        # A single applied force can arrive as a vector without its body. Bind
+        # the missing mass from the problem under the same checks as a missing drawing.
+        motion = (
+            work_motion(question, arrows[0]) if arrows[0].mass else stated_force_motion(question)
+        )
         if motion is not None:
             return [motion]
     # An after the question does not state is left out; the arrows it states still draw.

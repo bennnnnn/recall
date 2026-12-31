@@ -113,6 +113,13 @@ def test_unsupported_trajectories_leave_the_checked_force_static(text: str) -> N
     assert scene.bodies[0].path[0] == scene.bodies[0].path[-1]
 
 
+@pytest.mark.parametrize("layout", ["chain", "tail"])
+def test_one_force_has_the_same_motion_without_a_body_description(layout: str) -> None:
+    arrow = {"size": "20 N", "direction": "60° above the horizontal"}
+    body = {"kind": "vectors", "layout": layout, "quantity": "force", "arrows": [arrow]}
+    assert described_vectors(json.dumps(body), [_CART]) == [_cart(_CART)]
+
+
 def test_work_track_allows_a_stated_gravity() -> None:
     assert _cart(_CART + " Use g=10 m/s².") == _cart(_CART)
 

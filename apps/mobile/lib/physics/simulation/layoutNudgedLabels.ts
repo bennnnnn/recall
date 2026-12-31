@@ -6,6 +6,7 @@
 import {
   derivedLabelOrigin,
   placedLabel,
+  polylineSegments,
   vectorLabelOrigin,
   type LabelBox,
   type PlacedLabel,
@@ -150,6 +151,8 @@ export function wantedVectorLabels(
     };
     // A label beside a middle has one place; one past a tip may also sit beside the head.
     const besides = plan.mid ? [0] : [0, 1, -1];
+    // The body's dashed path extends beyond a riding arrow's tip.
+    const track = body === null ? [] : polylineSegments(scene.tracks[body]);
     wanted.push({
       kind: "vector",
       index,
@@ -160,7 +163,7 @@ export function wantedVectorLabels(
         each: body !== null,
         // Its own line too: a label is past its arrow's tip or beside its
         // middle, and a nudge back onto the arrow would strike it through.
-        avoid: progresses.map((_, frame) => linesAt(lines, frame, {})),
+        avoid: progresses.map((_, frame) => [...linesAt(lines, frame, {}), ...track]),
       },
     });
   });
