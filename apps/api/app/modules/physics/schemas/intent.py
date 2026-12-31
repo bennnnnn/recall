@@ -97,6 +97,8 @@ class PhysicsIntent(BaseModel):
     asked: tuple[str, ...] = Field(default=(), max_length=4)
     # "in kWh": the unit the answer is shown in, as the question spelled it.
     asked_unit: str | None = Field(default=None, max_length=32)
+    # The sign of propagation is separate from the positive scalar wave speed.
+    wave_direction: Literal["left", "right", "ambiguous"] | None = None
     # Explicit scalar magnitude request; signed intermediate values stay in the working.
     answer_magnitude: bool = False
     requested_magnitudes: tuple[RequestedQuantity, ...] = Field(default=(), max_length=4)

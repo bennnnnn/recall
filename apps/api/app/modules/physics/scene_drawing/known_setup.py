@@ -11,6 +11,7 @@ from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
 from app.modules.physics.scene_drawing.round_motion import round_motion
 from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
+from app.modules.physics.scene_drawing.standing import stated_standing
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
 from app.modules.physics.schemas.simulation import SimulationAngle
@@ -35,6 +36,10 @@ def stated_scene(question: str) -> SimulationBlockSpec | None:
         return None
     if values.keys() == {dimension_of("N"), dimension_of("m"), dimension_of("degrees")}:
         return _work_vectors(question)
+    if values.keys() == {dimension_of("m"), dimension_of("m/s")}:
+        mode = stated_standing(stated)
+        if mode is not None:
+            return mode
     if not SEES_MOTION.search(question):
         return None
     if values.keys() == {dimension_of("V"), dimension_of("Ω")}:
