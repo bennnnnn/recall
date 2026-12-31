@@ -40,8 +40,9 @@ def test_graph_only_crossing_comes_from_the_equations(reply: str, label: bool) -
         "Graph f(x)=2x-198 and g(x)=102-x. Label their intersection.",
         _curve("f", "2x-198"),
         _curve("g", "102-x"),
+        {"item": "axes", "x": "x", "y": "y"},
         {"item": "point", "at": ["4", "7"]},
-        reply=reply,
+        reply=reply + '\n```graph\n{"type":"function","points":[[100,2]]}\n```',
     )
     assert plot
     (point,) = plot.points

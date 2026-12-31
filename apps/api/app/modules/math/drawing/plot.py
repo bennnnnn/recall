@@ -22,6 +22,7 @@ from app.modules.math.drawing.plot_items import (
     Asymptotes,
     Average,
     Axis,
+    AxisNames,
     Curve,
     KeyPoints,
     Line,
@@ -48,6 +49,7 @@ from app.modules.math.tool_check import same_value, written_relations, written_v
 from app.services.stem.card_text import without_emphasis
 from app.services.stem.graph_facts import GraphFactReader
 from app.services.stem.latex_markup import without_markup
+from app.services.text.md_fence_scan import strip_closed_fences
 
 logger = logging.getLogger(__name__)
 _MOST_LINE_CURVES = 4
@@ -68,7 +70,9 @@ def plot_spec(
     question = read_plot_question(texts, facts, onto_earlier=onto)
     if onto:
         read = [*_earlier_curves(read, question), *read]
-    working = _both_signs(reply)
+    # A solver graph may be replaced by this plot. Its sampled coordinates
+    # are neither written working nor evidence for an answer label.
+    working = _both_signs(strip_closed_fences(reply, "graph"))
     scene = Scene(
         reply_values=tuple(written_values(working)),
         reply_lines=written_lines(working),
@@ -84,7 +88,7 @@ def plot_spec(
     if (
         "crossings" in scene.asked
         and len(scene.curves) + len(scene.lines) == 2
-        and all(isinstance(item, Curve | Line | Point | KeyPoints) for item in read)
+        and all(isinstance(item, AxisNames | Curve | Line | Point | KeyPoints) for item in read)
     ):
         if not any(
             isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
@@ -94,7 +98,7 @@ def plot_spec(
             read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
         # When the graph is the entire answer the checked linear system
         # supplies its own working. Never replace a written answer.
-        if not reply.strip() and (crossing := affine_crossing(question)) is not None:
+        if not working.strip() and (crossing := affine_crossing(question)) is not None:
             scene.reply_values = crossing
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
