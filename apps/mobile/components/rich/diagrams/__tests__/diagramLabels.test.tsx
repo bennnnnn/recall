@@ -9,6 +9,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { PhysicsDiagram } from "@/components/rich/diagrams/PhysicsDiagram";
+import { parsePhysicsDiagram, physicsDiagramIsAnimated } from "@/components/rich/diagrams/spec";
 import { FACE_RETRY_DELAYS_MS, resetSkiaFontsForTest } from "@/components/rich/skia/skiaFont";
 import type { DiagramKind } from "@/lib/physics/diagramKind";
 
@@ -82,6 +83,14 @@ const FIELD = fieldScene?.fence.slice(OPEN.length, fieldScene.fence.lastIndexOf(
 
 const DIAGRAMS: Record<DiagramKind, string> = {
   circuit: CIRCUIT,
+  schematic: JSON.stringify({
+    type: "schematic", title: "Flow", x_min: 0, y_min: 0, x_max: 320, y_max: 200,
+    schematic: {
+      strokes: [{ ink: "ink", width: 2, points: [[10, 20], [30, 20]] }],
+      captions: [{ ink: "primary", x: 20, y: 12, text: "Flow" }],
+      tracks: [{ ink: "primary", ring: false, samples: [[10, 30, 2], [30, 30, 2]] }],
+    },
+  }),
   rays: JSON.stringify({
     type: "rays",
     title: "Ray Diagram",
@@ -114,6 +123,18 @@ const DIAGRAMS: Record<DiagramKind, string> = {
   }),
   field: FIELD,
 };
+
+it("reserves playback space for a schematic only when it has sample tracks", () => {
+  const animated = parsePhysicsDiagram(DIAGRAMS.schematic, "schematic");
+  if (!animated || animated.kind !== "schematic") throw new Error("Missing schematic");
+  expect(physicsDiagramIsAnimated(animated)).toBe(true);
+  const row = JSON.parse(DIAGRAMS.schematic);
+  row.schematic.tracks = [];
+  const still = parsePhysicsDiagram(JSON.stringify(row), "schematic");
+  if (!still) throw new Error("Missing still");
+  expect(physicsDiagramIsAnimated(still)).toBe(false);
+  expect(parsePhysicsDiagram(JSON.stringify({ ...row, field: {} }), "schematic")).toBeNull();
+});
 
 const TYPEFACE = { face: "source-sans" };
 

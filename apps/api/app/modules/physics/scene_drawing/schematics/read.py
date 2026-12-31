@@ -1,0 +1,221 @@
+"""Bind a closed picture vocabulary to the user's measurements before drawing."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Sequence
+
+from app.modules.physics.extractors.wave_optics import double_slit
+from app.modules.physics.givens import scan_givens
+from app.modules.physics.scene_drawing.schematics.electric import diode, transformer
+from app.modules.physics.scene_drawing.schematics.radiation import hydrogen, parallax, spectrum
+from app.modules.physics.scene_drawing.schematics.transport import flow, slits, sound
+from app.modules.physics.scene_drawing.values import dimension_of, plain_text
+from app.modules.physics.schemas import SimulationBlockSpec
+from app.modules.physics.solvers.si import params_in_si
+from app.services.law_binding.givens import Given
+from app.services.solving import SolveServiceError
+
+_PIPE = {
+    f"{end}_{role}": unit
+    for end in ("inlet", "outlet")
+    for role, unit in (("radius", "m"), ("diameter", "m"), ("area", "m²"), ("speed", "m/s"))
+}
+_COILS = {
+    f"{side}_{role}": unit
+    for side in ("primary", "secondary")
+    for role, unit in (("turns", ""), ("voltage", "V"), ("current", "A"))
+}
+_DIODE = {"supply": "V", "drop": "V", "resistance": "Ω"}
+_ROLES = {"pipe": _PIPE, "transformer": _COILS, "diode": _DIODE}
+_LEVEL = re.compile(r"(?<!\w)n\s*=\s*(\d{1,3})(?!\.\d|\w)", re.I)
+_LEVEL_LINK = re.compile(r"\s*(?:to|→|->|\\to|\\rightarrow)\s*", re.I)
+_BINDING = re.compile(r"-(\d{1,2}(?:\.\d+)?)\s*eV\s*/\s*n(?:²|\^2)", re.I)
+_TWO_SLITS = re.compile(r"\b(?:two|double|2)[ -]+slits?\b", re.I)
+_ARCSECOND = re.compile(r'^\s*(?:arc[\s-]?(?:seconds?|sec)\b|[″"])', re.I)
+
+
+def _bind(system: str, data: dict[str, str], question: str) -> dict[str, float] | None:
+    """All quantities used once. A model cannot invent a value, prefix or dimension."""
+    slots = _ROLES[system]
+    left = list(scan_givens(question))
+    if len(data) != len(left) or not data.keys() <= slots.keys():
+        return None
+    values = {}
+    held: dict[str, Given] = {}
+    for role, raw in data.items():
+        amounts = scan_givens(plain_text(raw))
+        if len(amounts) != 1:
+            return None
+        item = amounts[0]
+        if item.dimension != dimension_of(slots[role]):
+            return None
+        found = next((g for g in left if g.unit == item.unit and g.value == item.value), None)
+        if found is None:
+            return None
+        left.remove(found)
+        value = found.si if found.si is not None else found.value
+        if not math.isfinite(value) or not 1e-15 <= value <= 1e15:
+            return None
+        if not _consistent_role(question, found, role, system):
+            return None
+        held[role] = found
+        values[role] = value
+    if system == "pipe" and not _sections_match(question, held):
+        return None
+    return values
+
+
+_PIPE_END = re.compile(r"\b(inlet|outlet)(?:\s+(?:radius|diameter|area|speed|of|is))*\s*$", re.I)
+
+
+def _sections_match(text: str, held: dict[str, Given]) -> bool:
+    """Hold an unlabelled speed to the only cross-section in its sentence."""
+    sizes = {k.split("_")[0]: g for k, g in held.items() if not k.endswith("_speed")}
+    if len(held) != 3 or set(sizes) != {"inlet", "outlet"}:
+        return False
+    if not any(_PIPE_END.search(text[: g.start]) for g in sizes.values()):
+        if sizes["inlet"].start > sizes["outlet"].start:
+            return False
+    for side in sizes:
+        if speed := held.get(side + "_speed"):
+            if _PIPE_END.search(text[: speed.start]):
+                return True
+
+            def adjacent(size: Given) -> bool:
+                a, b = sorted((size.start, speed.start))
+                return not re.search(r"[.;?!](?!\d)|\n", text[a:b])
+
+            return [s for s, size in sizes.items() if adjacent(size)] == [side]
+    return False
+
+
+def _consistent_role(text: str, g: Given, role: str, system: str) -> bool:
+    """Explicit measurement labels take precedence over the independent role read."""
+    before = text[: g.start].lower()
+    after = text[g.end :].lstrip().removeprefix(g.unit).lower().lstrip()
+    if system == "pipe":
+        owner = _PIPE_END.search(before)
+        if owner and not role.startswith(owner[1]):
+            return False
+    if system == "pipe" and not role.endswith("speed"):
+        label = re.search(r"\b(radius|diameter|area)(?:\s+of|\s+is|\s*=)*\s*$", before) or re.match(
+            r"(?:in\s+)?(radius|diameter|area)\b", after
+        )
+        if label and not role.endswith(label[1]):
+            return False
+    if system == "transformer":
+        owner = re.search(
+            r"\b(primary|secondary)(?:\s+(?:coil|winding|has|is|supplies|of|voltage|current|turns))*\s*$",
+            before,
+        ) or re.match(r"(primary|secondary)\b", after)
+        if owner and not role.startswith(owner[1]):
+            return False
+    return True
+
+
+def _measured(system: str, data: dict[str, str], text: str) -> SimulationBlockSpec | None:
+    values = _bind(system, data, text)
+    if not values:
+        return None
+    if system == "pipe" and len(values) == 3:
+        if not re.search(r"\b(?:pipe|hose|tube|duct|nozzle|flow\w*)\b", text, re.I):
+            return None
+        return flow(values)
+    if system == "diode" and values.keys() == _DIODE.keys():
+        if not re.search(r"\bdiode\b", text, re.I) or not re.search(r"\bforward\b", text, re.I):
+            return None
+        return diode(values)
+    if system == "transformer" and {"primary_turns", "secondary_turns"} <= values.keys():
+        if not re.search(r"\btransformer\b", text, re.I):
+            return None
+        return transformer(values)
+    return None
+
+
+def _levels(text: str) -> SimulationBlockSpec | None:
+    # Read the transition direction from the two named states. A description
+    # cannot turn absorption into emission or add a third energy level.
+    levels = list(_LEVEL.finditer(text))
+    if len(levels) != 2 or not re.search(r"\bhydrogen\b", text, re.I):
+        return None
+    first, second = levels
+    if not _LEVEL_LINK.fullmatch(text[first.end() : second.start()]):
+        return None
+    if re.search(r"\bto\s*$", text[: first.start()], re.I):
+        return None
+    scale = _BINDING.search(text)
+    binding = float(scale[1]) if scale else 13.6
+    if not 13.5 <= binding <= 13.7:
+        return None
+    return hydrogen(int(first[1]), int(second[1]), binding)
+
+
+def _diagram(system: str, data: dict[str, str], text: str) -> SimulationBlockSpec | None:
+    if system in _ROLES:
+        return _measured(system, data, text)
+    if (
+        system == "spectrum"
+        and not data
+        and re.search(
+            r"\b(?:electromagnetic|infrared|ultraviolet|gamma|microwaves?|x-rays?)\b", text, re.I
+        )
+    ):
+        return spectrum()
+    if system == "doppler":
+        return sound(text)
+    return None
+
+
+def _stated(text: str, system: str | None = None) -> SimulationBlockSpec | None:
+    if system in (None, "parallax") and re.search(r"\bparallax\b", text, re.I):
+        stated = scan_givens(text)
+        if (
+            re.search(r"\b(?:stars?|stellar|annual)\b", text, re.I)
+            and len(stated) == 1
+            and _ARCSECOND.match(text[stated[0].end :])
+            and 1e-10 < stated[0].value < 3600
+        ):
+            return parallax(stated[0].value)
+    if system in (None, "hydrogen") and (levels := _levels(text)):
+        return levels
+    if (
+        system in (None, "double_slit")
+        and _TWO_SLITS.search(text)
+        and (intent := double_slit(text))
+    ):
+        # The adjacent labels resolve all three lengths even without a model
+        # description or a request in the form the numerical solver expects.
+        p = params_in_si(intent)
+        return slits({"wavelength": p["wavelength"], "slit_gap": p["d"], "screen_distance": p["L"]})
+    return None
+
+
+def schematic_for(
+    descriptions: Sequence[str], question: str, *, followup: bool = False
+) -> SimulationBlockSpec | None:
+    """Only a standalone request can supply a missing picture without a role read."""
+    if len(descriptions) > 1:
+        return None
+    text = plain_text(question)
+    if not followup and (scene := _stated(text)):
+        return scene
+    for raw in descriptions:
+        try:
+            block = json.loads(raw)
+            if not isinstance(block, dict) or block.get("kind") != "schematic":
+                continue
+            system, data = block.get("system"), block.get("data", {})
+            if not isinstance(system, str) or not isinstance(data, dict) or len(data) > 8:
+                continue
+            if not all(isinstance(v, str) and len(v) <= 80 for v in data.values()):
+                continue
+            if followup and (scene := _stated(text, system)):
+                return scene
+            if scene := _diagram(system, data, text):
+                return scene
+        except (ValueError, ArithmeticError, SolveServiceError):
+            continue
+    return None

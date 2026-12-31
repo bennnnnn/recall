@@ -1,5 +1,5 @@
 /**
- * Reading a circuit, ray, wave or field fence: the common scene fields every diagram
+ * Reading a physics diagram fence: the common scene fields every diagram
  * shares (title, alt, bounds, measures, angles), then the kind's own object
  * through its parser in `lib/physics/`.
  *
@@ -20,6 +20,7 @@ import {
   type WorldBounds,
 } from "@/lib/physics/optics";
 import { parseWaveSpec, type WaveSpec } from "@/lib/physics/wave";
+import { parseSchematic, type Schematic } from "@/lib/physics/schematic";
 import { parseFieldSpec, type FieldSpec } from "@/lib/physics/field";
 import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
 
@@ -46,7 +47,8 @@ export type WaveDiagramSpec = Header & {
   measures: MeasureVector[];
 };
 export type FieldDiagramSpec = Header & { kind: "field"; bounds: WorldBounds; field: FieldSpec };
-export type PhysicsDiagramSpec = CircuitDiagramSpec | RayDiagramSpec | WaveDiagramSpec | FieldDiagramSpec;
+export type SchematicSpec = Header & { kind: "schematic"; bounds: WorldBounds; schematic: Schematic };
+export type PhysicsDiagramSpec = SchematicSpec | CircuitDiagramSpec | RayDiagramSpec | WaveDiagramSpec | FieldDiagramSpec;
 
 const MAX_TITLE = 64;
 const MAX_ALT = 300;
@@ -58,11 +60,12 @@ const MAX_ALT = 300;
 const TITLE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 /** The object each kind carries, and the one only it may carry. */
-const FIELD: Record<DiagramKind, "circuit" | "optics" | "wave" | "field"> = {
+const FIELD: Record<DiagramKind, "circuit" | "optics" | "wave" | "field" | "schematic"> = {
   circuit: "circuit",
   rays: "optics",
   wave: "wave",
   field: "field",
+  schematic: "schematic",
 };
 
 function text(value: unknown, max: number): string | undefined | null {
@@ -121,6 +124,11 @@ export function parsePhysicsDiagram(content: string, kind: DiagramKind): Physics
       const wave = parseWaveSpec(row.wave);
       return wave ? { ...header, kind, bounds, wave, measures } : null;
     }
+    case "schematic": {
+      if (angles.length || measures.length || (Array.isArray(row.bodies) && row.bodies.length)) return null;
+      const schematic = parseSchematic(row.schematic);
+      return schematic ? { ...header, kind, bounds, schematic } : null;
+    }
     case "field": {
       // A field diagram draws no measure line and no angle.
       if (measures.length || angles.length) return null;
@@ -138,7 +146,8 @@ export function physicsDiagramCanvasHeight(spec: PhysicsDiagramSpec, width: numb
   return worldViewportHeight(spec.bounds, width);
 }
 
-/** Only the wave moves, so only it has a play button under its canvas. */
+/** The same playback decision reserves the control before the renderer loads. */
 export function physicsDiagramIsAnimated(spec: PhysicsDiagramSpec): boolean {
+  if (spec.kind === "schematic") return spec.schematic.tracks.length > 0;
   return spec.kind === "wave";
 }

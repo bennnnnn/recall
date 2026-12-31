@@ -40,6 +40,7 @@ from app.modules.physics.scene_drawing.contract import (
     VECTORS_DRAW_CONTRACT,
     WAVE_VOCABULARY,
 )
+from app.modules.physics.scene_drawing.schematics.contract import SCHEMATIC_CONTRACT
 from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.services.stem.figure_read_message import figure_read_message
 
@@ -118,6 +119,7 @@ def _prompt(asked: bool) -> str:
         # Asked to see: a law's curve, a field's lines, a wave, and a setup with no values
         # as an illustration.
         blocks += [
+            SCHEMATIC_CONTRACT,
             RELATION_VOCABULARY,
             FIELD_DRAW_CONTRACT,
             WAVE_VOCABULARY,
@@ -188,7 +190,16 @@ def problem_fences(
     so a line that is no part of it ("for the exercise i got 0.314 s, option b" before
     "animate the pendulum") draws nothing rather than a picture of another setting (review
     of #2782)."""
+    from app.modules.physics.fence import scene_fence
     from app.modules.physics.scene_drawing.build import physics_fences
+    from app.modules.physics.scene_drawing.schematics.read import schematic_for
+
+    if asked and (
+        drawing := schematic_for(
+            descriptions, problem_text(question, earlier), followup=bool(earlier)
+        )
+    ):
+        return [scene_fence(drawing.model_dump(mode="json", exclude_none=True))]
 
     fences = physics_fences(
         descriptions,
@@ -202,7 +213,6 @@ def problem_fences(
         return fences
     # A missing model description must not lose a motion the whole
     # question independently determines. Never infer from a partial follow-up.
-    from app.modules.physics.fence import scene_fence
     from app.modules.physics.force_drawn import sliding
     from app.modules.physics.force_pictures import force_picture
     from app.modules.physics.scene_drawing.known_setup import stated_scene

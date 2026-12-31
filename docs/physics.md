@@ -676,6 +676,16 @@ the samples and never re-derives motion. Two kinds of picture exist:
     with its angle, then its horizontal component, then its vertical one. The server numbers
     the stages; the phone never orders a picture itself.
 - **Diagrams** have no bodies. The phone lays them out from the spec:
+  - `schematic`: a requested setup with strokes, captions and optional synchronized
+    tracks, all in a 320 × 200 drawing area. The model selects a system and identifies
+    quantities. The server checks the givens and constructs the marks in
+    `scene_drawing/schematics/`. Pipe flow, moving sound sources, forward diode current
+    and hydrogen transitions have playback. Transformer windings, double-slit fringes,
+    the electromagnetic spectrum and stellar parallax have fixed labels. A standalone
+    question can supply a named hydrogen transition, a stellar parallax in arcseconds
+    or three labelled double-slit lengths even if the picture read is empty. A follow-up needs a matching read.
+    The phone checks the bounds and shared frame count before drawing. The diagram
+    does not confer a verification badge on the answer.
   - `circuit`: a source and a load of parts, series or parallel groups. A network is drawn
     as the question states it: every resistor, its group's total as the group's label and,
     when the current is asked, the battery and the current it drives. It is never one
