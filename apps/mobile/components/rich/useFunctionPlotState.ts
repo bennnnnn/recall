@@ -20,7 +20,7 @@ import {
 import { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import { interactiveFunctionBounds } from "@/lib/math/graphFit";
 import { type GraphSpec } from "@/lib/math/graphSpec";
-import { expandGraphView } from "@/lib/math/graphViewport";
+import { expandGraphView, type GraphView } from "@/lib/math/graphViewport";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
 import { Space } from "@/lib/theme/space";
 import type { Theme } from "@/lib/theme/colors";
@@ -33,6 +33,16 @@ const SKIA_SAMPLES = 480;
 
 /** What both plots draw: the series, their colours and the plotted variable. */
 type Curves = { series: GraphSeriesState[]; palette: readonly string[]; variable: string };
+
+export type BaseWindow = { bounds: GraphView; height: number; pad: number; equal?: boolean };
+
+function fitWindow(bounds: GraphView, aspect: number): GraphView {
+  const { xMin, xMax, yMin, yMax } = bounds;
+  if (!(aspect > 0)) return bounds;
+  const dx = Math.max(0, (aspect * (yMax - yMin) - (xMax - xMin)) / 2);
+  const dy = Math.max(0, ((xMax - xMin) / aspect - (yMax - yMin)) / 2);
+  return { xMin: xMin - dx, xMax: xMax + dx, yMin: yMin - dy, yMax: yMax + dy };
+}
 
 function hasCurve2(spec: GraphSpec): boolean {
   return spec.type === "function" && !!spec.expr2 && !!spec.points2?.length;
@@ -64,15 +74,15 @@ function useGraphPoints(spec: GraphSpec, { series, palette }: Curves): GraphPoin
 }
 
 /** The card's plot: its laid-out width, its view and the curves sampled for it. */
-function useCardPlot(spec: GraphSpec, chartWidth: number, { series, palette, variable }: Curves) {
+function useCardPlot(spec: GraphSpec, chartWidth: number, { series, palette, variable }: Curves, base?: BaseWindow) {
   const [plotWidth, setPlotWidth] = useState(
     Math.max(1, chartWidth - GRAPH_CARD_INSET * 2),
   );
   const cardWidth = Math.max(1, plotWidth);
   const cardAspect = (cardWidth - GRAPH_AXIS_PAD * 2) / (CHART_HEIGHT - GRAPH_AXIS_PAD * 2 || 1);
   const cardBounds = useMemo(
-    () => interactiveFunctionBounds(spec, cardAspect),
-    [cardAspect, spec],
+    () => base?.bounds ?? interactiveFunctionBounds(spec, cardAspect),
+    [base?.bounds, cardAspect, spec],
   );
   const ignoreCardCommit = useCallback(() => {}, []);
   const cardSkiaViewport = useSkiaGraphViewport({
@@ -99,6 +109,7 @@ function useExplorerPlot(
   insets: EdgeInsets,
   skiaExplorer: boolean,
   { series, palette, variable }: Curves,
+  base?: BaseWindow,
 ) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const modalWidth = Math.max(1, screenW - insets.left - insets.right);
@@ -111,15 +122,16 @@ function useExplorerPlot(
   const screen = `${screenW}x${screenH}`;
   const [viewShape, setViewShape] = useState<{ screen: string; width: number; height: number } | null>(null);
   const shape = viewShape?.screen === screen ? viewShape : modalPlot;
-  const modalAspect = (shape.width - GRAPH_AXIS_PAD * 2) / (shape.height - GRAPH_AXIS_PAD * 2 || 1);
-  const modalInitialView = useMemo(
-    () => interactiveFunctionBounds(spec, modalAspect),
-    [modalAspect, spec],
-  );
+  const pad = base?.pad ?? GRAPH_AXIS_PAD;
+  const modalAspect = (shape.width - pad * 2) / (shape.height - pad * 2 || 1);
+  const modalInitialView = useMemo(() => {
+    if (!base) return interactiveFunctionBounds(spec, modalAspect);
+    return base.equal ? fitWindow(base.bounds, modalAspect) : base.bounds;
+  }, [base, modalAspect, spec]);
   const viewport = useGraphViewport({
     width: modalPlot.width,
     height: modalPlot.height,
-    pad: GRAPH_AXIS_PAD,
+    pad,
     initialView: modalInitialView,
   });
   const onModalPlotLayout = (e: LayoutChangeEvent) => {
@@ -160,7 +172,7 @@ function useExplorerPlot(
   };
 }
 
-export function useFunctionPlotState(spec: GraphSpec, chartWidth: number, theme: Theme) {
+export function useFunctionPlotState(spec: GraphSpec, chartWidth: number, theme: Theme, base?: BaseWindow) {
   const insets = useWindowInsets(); // The explorer covers the window.
   const [open, setOpen] = useState(false);
   const closeExplorer = useCallback(() => setOpen(false), []);
@@ -174,14 +186,17 @@ export function useFunctionPlotState(spec: GraphSpec, chartWidth: number, theme:
       ]
     : [{ points: spec.points, segments: spec.segments }];
   const { series, canAdd, setExpr, toggleVisible, removeSeries, addSeries } = useGraphSeries(
-    seedExprs,
+    base || spec.type === "vertical" ? [] : seedExprs,
     seedFallbacks,
   );
-  const curves: Curves = { series, palette: theme.graphSeries, variable: spec.variable ?? "x" };
+  const palette = useMemo(() => base || spec.type === "vertical"
+    ? [...theme.graphSeries.slice(1), theme.graphSeries[0]]
+    : theme.graphSeries, [base, spec.type, theme.graphSeries]);
+  const curves: Curves = { series, palette, variable: spec.variable ?? "x" };
   const points = useGraphPoints(spec, curves);
-  const card = useCardPlot(spec, chartWidth, curves);
-  const skia = isSkiaAvailable();
-  const explorer = useExplorerPlot(spec, insets, skia, curves);
+  const card = useCardPlot(spec, chartWidth, curves, base);
+  const skia = !base && isSkiaAvailable();
+  const explorer = useExplorerPlot(spec, insets, skia, curves, base);
   const seriesListRef = useRef<ScrollViewInstance>(null);
   const addSeriesAndReveal = () => {
     addSeries();

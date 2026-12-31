@@ -2,6 +2,8 @@ import { Suspense, useCallback, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 
+import type { GraphFrame } from "@/components/rich/BaseGraphCanvas";
+import { InteractiveFunctionPlot } from "@/components/rich/InteractiveFunctionPlot";
 import { GraphCanvas, GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
 import { PLOT_DASH, PLOT_HEIGHT, plotColor, plotStroke } from "@/components/rich/plotPaint";
 import { SkiaGraphCanvasLazy, SkiaGraphLayersLazy } from "@/components/rich/skia/SkiaGraphCanvasLazy";
@@ -23,7 +25,7 @@ type Canvas = {
   theme: Theme;
 };
 
-/** The Skia function graph, held still on the server's window: a plot has no pan or zoom. */
+/** The explorer owns the viewport. The drawing follows its supplied bounds. */
 function SkiaPlot({ graph, drawing, bounds, width, height, theme }: Canvas) {
   const still = useCallback(() => {}, []);
   const viewport = useSkiaGraphViewport({
@@ -85,18 +87,26 @@ function Legend({ drawing, theme }: { drawing: PlotDrawing; theme: Theme }) {
  */
 export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width: number; theme: Theme }) {
   const { t } = useTranslation();
-  const clipId = useId();
-  // Its labels, or (none written) what it plots against what: never an empty label.
-  const label =
-    plotDescription(graph) || t("rich.graph_card_a11y", { expr: `${graph.yLabel}(${graph.xLabel})` });
-  // The server's window, never widened; a plot drawn to one scale sets the card's height.
-  const height = plotHeight(graph, width, GRAPH_AXIS_PAD, PLOT_HEIGHT);
-  const bounds = useMemo(
-    () => ({ xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax }),
-    [graph],
-  );
-  const drawing = useMemo(() => plotDrawing(graph, theme), [graph, theme]);
   const axes = useMemo(() => plotAxes(graph), [graph]);
+  const drawing = useMemo(() => plotDrawing(graph, theme), [graph, theme]);
+  const label = plotDescription(graph) ||
+    t("rich.graph_card_a11y", { expr: `${graph.yLabel}(${graph.xLabel})` });
+  const base = useMemo(() => ({
+    bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
+    height: plotHeight(graph, width, GRAPH_AXIS_PAD, PLOT_HEIGHT),
+    pad: GRAPH_AXIS_PAD,
+    equal: graph.equal,
+    legend: <Legend drawing={drawing} theme={theme} />,
+    render: (frame: GraphFrame) => (
+      <PlotCanvas {...frame} graph={graph} drawing={drawing} theme={theme} label={label} />
+    ),
+  }), [drawing, graph, label, theme, width]);
+  return <InteractiveFunctionPlot spec={axes} base={base} chartWidth={width} theme={theme} />;
+}
+
+function PlotCanvas({ graph, width, height, bounds, theme, drawing, label }: Canvas & { label: string }) {
+  const clipId = useId();
+  const axes = plotAxes(graph);
   const svg = (
     <GraphCanvas
       spec={axes}
@@ -121,13 +131,12 @@ export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width
           svg
         )}
       </View>
-      <Legend drawing={drawing} theme={theme} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginVertical: Space.xs, alignSelf: "center" },
+  card: { alignSelf: "center" },
   legend: { marginTop: Space.xxs, paddingHorizontal: GRAPH_AXIS_PAD, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: Space.xs },
   swatch: { width: 18, height: 0 },

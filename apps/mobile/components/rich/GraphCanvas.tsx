@@ -111,11 +111,10 @@ export function GraphCanvas({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-        ) : (
-          visibleSeries.map((row) => (
-            <SeriesPolylines key={row.id} row={row} width={width} height={height} bounds={bounds} />
-          ))
-        )}
+        ) : null}
+        {visibleSeries.map((row) => (
+          <SeriesPolylines key={row.id} row={row} width={width} height={height} bounds={bounds} />
+        ))}
         {layers ? <SvgGraphLayers layers={layers} part="over" {...frame} theme={theme} /> : null}
       </G>
       {scatterMarkers.map(({ px, py }, i) => (
@@ -133,12 +132,14 @@ function isStrictInequality(cmp: GraphCmp): boolean {
   return cmp === "<" || cmp === ">";
 }
 
-function SeriesPolylines({
+export function SeriesPolylines({
+  pad = GRAPH_AXIS_PAD,
   row,
   width,
   height,
   bounds,
 }: {
+  pad?: number;
   row: DrawnSeries;
   width: number;
   height: number;
@@ -157,14 +158,14 @@ function SeriesPolylines({
             {fill.length > 0 ? (
               <Polygon
                 testID={`graph-shade-${row.id}`}
-                points={graphPolylinePoints(fill, width, height, bounds, GRAPH_AXIS_PAD)}
+                points={graphPolylinePoints(fill, width, height, bounds, pad)}
                 fill={row.color}
                 fillOpacity={0.16}
                 stroke="none"
               />
             ) : null}
             <Polyline
-              points={graphPolylinePoints(seg, width, height, bounds, GRAPH_AXIS_PAD)}
+              points={graphPolylinePoints(seg, width, height, bounds, pad)}
               fill="none"
               stroke={row.color}
               strokeWidth={2.5}

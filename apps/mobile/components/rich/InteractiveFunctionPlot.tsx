@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { BaseGraphCanvas, type BaseGraph } from "@/components/rich/BaseGraphCanvas";
 import { Icon } from "@/ui/icons/Icon";
 import { ExplorerModal } from "@/components/rich/ExplorerModal";
 import { GraphCanvas, GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
@@ -28,27 +29,28 @@ const LEGEND_SIZE = 15;
 const LEGEND_ROW_MIN = 28;
 
 type Props = {
+  base?: BaseGraph;
   spec: GraphSpec;
   chartWidth: number;
-  styles: {
+  styles?: {
     wrap: object;
     title: object;
   };
   theme: Theme;
 };
 
-export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme }: Props) {
+export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base }: Props) {
   const { t } = useTranslation();
-  const plot = useFunctionPlotState(spec, chartWidth, theme);
+  const plot = useFunctionPlotState(spec, chartWidth, theme, base);
   const { card, explorer, editor, points, verticalX } = plot;
   const explorerStyles = useMemo(() => makeExplorerStyles(theme), [theme]);
   const customTitle =
-    spec.title != null && spec.title.trim() !== "" && spec.title.trim() !== spec.expr
+    !base && spec.title != null && spec.title.trim() !== "" && spec.title.trim() !== spec.expr
       ? formatGraphExpr(spec.title)
       : null;
   const seriesEditor = (rows: DrawnSeries[], mode: "card" | "modal") =>
-    spec.type === "function" ? (
-      <SeriesList rows={rows} theme={theme} styles={explorerStyles} editor={editor} mode={mode} variable={spec.variable ?? "x"} />
+    base || spec.type === "function" || spec.type === "vertical" ? (
+      <SeriesList legend={base?.legend} rows={rows} theme={theme} styles={explorerStyles} editor={editor} mode={mode} variable={spec.variable ?? "x"} />
     ) : null;
   const svgCard = (
     <GraphCanvas
@@ -66,25 +68,28 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme }: Pro
 
   return (
     <View
-      style={[styles.wrap, explorerStyles.card]}
+      style={[styles?.wrap, explorerStyles.card]}
       onLayout={card.onLayout}
       testID="graph-card"
     >
-      {customTitle ? <Text style={styles.title}>{customTitle}</Text> : null}
+      {customTitle ? <Text style={styles?.title}>{customTitle}</Text> : null}
       {verticalX != null ? (
-        <Text style={styles.title}>{formatGraphExpr(spec.title ?? spec.expr)}</Text>
+        <Text style={styles?.title}>{formatGraphExpr(spec.title ?? spec.expr)}</Text>
       ) : null}
       <Pressable
         onPress={plot.openExplorer}
         testID="graph-expand"
         accessibilityRole="button"
-        accessibilityLabel={t("rich.graph_card_a11y", {
+        accessibilityLabel={base ? t("rich.diagram_full_screen") : t("rich.graph_card_a11y", {
           expr: formatGraphExpr(spec.title?.trim() || spec.expr),
         })}
         accessibilityHint={t("rich.graph_expand_hint")}
-        style={[explorerStyles.plotPress, { width: card.width, height: CHART_HEIGHT }]}
+        style={[explorerStyles.plotPress, { width: card.width, height: base?.height ?? CHART_HEIGHT }]}
       >
-        {plot.skia ? (
+        {base ? (
+          <BaseGraphCanvas base={base} width={card.width} height={base.height} bounds={card.bounds}
+            drawn={card.drawn} />
+        ) : plot.skia ? (
           <Suspense fallback={svgCard}>
             <SkiaGraphCanvasLazy
               drawn={card.drawn}
@@ -127,6 +132,10 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme }: Pro
         drawn={explorer.drawn}
         points={points}
         verticalX={verticalX}
+        canvas={base && plot.open ? (
+          <BaseGraphCanvas base={base} {...explorer.plot} bounds={explorer.viewport.bounds}
+            drawn={explorer.drawn} />
+        ) : null}
         editor={seriesEditor(explorer.drawn, "modal")}
         skia={plot.skia}
         initialView={explorer.initialView}
@@ -139,6 +148,7 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme }: Pro
 type Editor = ReturnType<typeof useFunctionPlotState>["editor"];
 
 function SeriesList({
+  legend,
   rows,
   theme,
   styles,
@@ -146,6 +156,7 @@ function SeriesList({
   mode,
   variable,
 }: {
+  legend?: BaseGraph["legend"];
   rows: DrawnSeries[];
   theme: Theme;
   styles: ReturnType<typeof makeExplorerStyles>;
@@ -159,6 +170,7 @@ function SeriesList({
   const onAdd = mode === "modal" ? editor.addSeriesAndReveal : editor.addSeries;
   const body = (
     <>
+      {legend}
       {rows.map((row) => (
         <SeriesRow
           key={row.id}

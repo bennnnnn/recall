@@ -4,7 +4,7 @@
  * and point the server sent and a legend of the server's equations. The bodies are the server's
  * own (docs/fixtures/plot_fences.json).
  */
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
 import { plotDrawing } from "@/components/rich/plotDrawing";
@@ -28,6 +28,54 @@ const body = (id: string) => CASES.find((c) => c.id === id)!.body;
 const content = (id: string) => JSON.stringify(CASES.find((c) => c.id === id)!.body);
 
 describe("a plot fence", () => {
+  it("opens the same sampled layers and legend, closes and reopens", async () => {
+    await render(<FunctionGraphBlock content={content("c029")} />);
+    for (let i = 0; i < 2; i++) {
+      await fireEvent.press(screen.getByTestId("graph-expand"));
+      const viewer = within(screen.getByTestId("full-screen-modal-page"));
+      expect(viewer.getAllByTestId("plot-line-asymptote")).toHaveLength(2);
+      expect(viewer.getByText("x = 2")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId("graph-close"));
+      expect(screen.queryByTestId("graph-close")).toBeNull();
+    }
+  });
+
+  it("draws editable functions on a supplied plot inside and outside the explorer", async () => {
+    await render(<FunctionGraphBlock content={content("c029")} />);
+    await fireEvent.press(screen.getByTestId("graph-add-function"));
+    await fireEvent.changeText(screen.getByTestId("graph-expr-input-0"), "y < 2x");
+    expect(screen.getByTestId("graph-shade-0")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("graph-expand"));
+    const viewer = within(screen.getByTestId("full-screen-modal-page"));
+    expect(viewer.getByTestId("graph-shade-0")).toBeTruthy();
+    await fireEvent.press(viewer.getByTestId("graph-hide-0"));
+    expect(viewer.queryByTestId("graph-shade-0")).toBeNull();
+    await fireEvent.press(viewer.getByTestId("graph-hide-0"));
+    await fireEvent.press(viewer.getByTestId("graph-expr-input-0-math"));
+    await fireEvent.changeText(viewer.getByTestId("graph-expr-input-0"), "x^2");
+    expect(viewer.queryByTestId("graph-shade-0")).toBeNull();
+    await fireEvent.press(screen.getByTestId("graph-close"));
+    await fireEvent.press(screen.getByTestId("graph-remove-0"));
+    expect(screen.queryByTestId("graph-hide-0")).toBeNull();
+    expect(screen.getAllByTestId("plot-line-asymptote")).toHaveLength(2);
+  });
+
+  it.each([
+    { type: "points", points: [{ x: 1, y: 2, label: "A" }, { x: 3, y: 1, label: "B" }],
+      x_min: -1, x_max: 5, y_min: -1, y_max: 5 },
+    { type: "vertical", expr: "x = 2", points: [], x: 2 },
+    { type: "inequality", expr: "y < 2*x", a: -2, b: 1, c: 0, comparator: "<",
+      x_min: -10, x_max: 10, y_min: -10, y_max: 10, points: [] },
+  ])("accepts another relation on a $type graph", async (graph) => {
+    await render(<FunctionGraphBlock content={JSON.stringify(graph)} />);
+    await fireEvent.press(screen.getByTestId("graph-add-function"));
+    await fireEvent.changeText(screen.getByTestId("graph-expr-input-0"), "y > x");
+    expect(screen.getByTestId("graph-shade-0")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("graph-expand"));
+    const viewer = within(screen.getByTestId("full-screen-modal-page"));
+    expect(viewer.getByTestId("graph-shade-0")).toBeTruthy();
+  });
+
   it("draws a function in pieces apart, with its open and filled circles", async () => {
     await render(<FunctionGraphBlock content={content("c008")} />);
     expect(screen.getByTestId("plot-graph")).toBeTruthy();
@@ -72,6 +120,7 @@ describe("a plot fence", () => {
   it("refuses a plot it cannot read, as any graph", async () => {
     await render(<FunctionGraphBlock content={JSON.stringify({ type: "plot", x_min: 1, x_max: 0 })} />);
     expect(screen.queryByTestId("plot-graph")).toBeNull();
+    expect(screen.queryByTestId("graph-expand")).toBeNull();
   });
 });
 

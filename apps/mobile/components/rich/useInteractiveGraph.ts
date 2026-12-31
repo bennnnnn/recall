@@ -116,7 +116,10 @@ export function useGraphSeries(
   seedExprs: string[],
   seedFallbacks: (SampledCurve | undefined)[] = [],
 ) {
-  const [series, setSeries] = useState(() => seedGraphSeries(seedExprs, seedFallbacks));
+  // A supplied drawing already owns the axes. Only added functions need an editor row.
+  const [series, setSeries] = useState(() =>
+    seedExprs.length ? seedGraphSeries(seedExprs, seedFallbacks) : [],
+  );
   const nextId = useRef(series.length);
 
   const setExpr = useCallback((id: string, expr: string) => {

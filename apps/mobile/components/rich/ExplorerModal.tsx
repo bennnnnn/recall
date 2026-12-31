@@ -43,6 +43,7 @@ export function ExplorerModal({
   points,
   verticalX,
   editor,
+  canvas,
   skia,
   initialView,
   onCommitBounds,
@@ -61,6 +62,7 @@ export function ExplorerModal({
   points: GraphPoints;
   verticalX?: number;
   editor: ReactNode;
+  canvas?: ReactNode;
   skia: boolean;
   initialView: ReturnType<typeof defaultInteractiveBounds>;
   onCommitBounds: (next: ReturnType<typeof defaultInteractiveBounds>) => void;
@@ -160,7 +162,7 @@ export function ExplorerModal({
                     onLayout={onPlotLayout}
                     style={styles.modalPlot}
                   >
-                    <GraphCanvas
+                    {canvas ?? <GraphCanvas
                       spec={spec}
                       theme={theme}
                       clipId={clipId}
@@ -170,7 +172,7 @@ export function ExplorerModal({
                       drawn={drawn}
                       points={points}
                       verticalX={verticalX}
-                    />
+                    />}
                   </View>
                 </GestureDetector>
               )}

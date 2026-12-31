@@ -142,6 +142,15 @@ base `ln(x)/ln(10)` as `\log_{10} x`. An answer that still has a variable stays 
 - **Graphs a reply describes** (`math/drawing/plot*.py`, the same contract and flag; kind `plot`): curves (the question's formula of its variable, compared with SymPy, or a level line it names as y = c, never a value such as "a = 3"; a function in pieces drawn as the question defines it, clause by clause; x = g(y); SymPy's own antiderivative when antiderivatives are asked, a family labelled by its C), stated lines and lines through two stated points, tangents and normals, asymptotes, key points, nearest points, shaded regions (between two edges along x or y, signed above and below the axis, or the region three edges enclose with no edge through it), Riemann rectangles, an average value, the axis a region turns about (the line after "about") and a disc, washer or shell slice. A region, rectangles or an average stand on an interval the question writes, or between places the edges meet (one may be an edge it names, "x = 2"), never across a pole; rectangles never for the trapezoidal or Simpson's rule, their count the question's (a stated width sets it). No tangent at a corner, cusp or jump, and no asymptote the curve is itself. The server finds every crossing, turning point, inflection, break and asymptote itself, samples each curve with the graph sampler every ```graph uses (`solve/graph.py`: odd roots of negatives real, split at poles, jumps and where it has no values; coordinates to the window's own scale) and checks the samples against the curve's own values, fits a window that shows every place the picture is about, and labels a value it worked out only when the reply's working writes the same value. It writes a ```graph `plot` the phone draws with the function graph's own canvases (`GraphCanvas`, `SkiaGraphCanvas`) and points, its regions and lines as layers (`lib/math/plotGraph.ts`, `components/rich/PlotGraphCard.tsx`); the drawn graph replaces only a function graph of a curve it draws (a solver's number line, inequality or points graph stays). A solver's instant card gives way to the model when the message asks to see a maths picture, never waiting for the read. `docs/fixtures/plot_fences.json` holds the server's plots to the phone's reading.
 - **Final algebra answer:** Recall attaches ` ```answer ` from `canonical_answer` after the stream. The model writes the result in `$...$`.
 
+## Full-screen graphs on mobile
+
+Sampled plots, coordinate planes, shaded inequalities and vertical lines use
+the same **Add function** editor as ordinary functions, in chat and in the
+full-screen explorer. Extra curves share the drawing’s axes. The phone
+samples the learner’s equation as the view moves and preserves the supplied
+geometry. It never interprets a legend label as a formula. Number lines
+open for zoom and pan. Trajectories keep their playback controls.
+
 ## Composer input (mobile)
 
 The stored user text preserves what the composer submitted. OCR and solver context augment the model input separately:

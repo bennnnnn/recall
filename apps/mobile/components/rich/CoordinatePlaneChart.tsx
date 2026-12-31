@@ -1,7 +1,9 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { Text, View } from "react-native";
 import Svg, { Circle, G, Text as SvgText } from "react-native-svg";
 
+import type { GraphFrame } from "@/components/rich/BaseGraphCanvas";
+import { InteractiveFunctionPlot } from "@/components/rich/InteractiveFunctionPlot";
 import { CartesianAxes } from "@/components/rich/CartesianAxes";
 import { CoordinatePlaneShapes, planeColor } from "@/components/rich/CoordinatePlaneShapes";
 import { GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
@@ -42,85 +44,117 @@ export function CoordinatePlaneChart({
   theme: Theme;
   styles: { wrap: object; title: object };
 }) {
+  const base = useMemo(
+    () => ({
+      bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
+      height: pointsChartHeight(graph, width, GRAPH_AXIS_PAD),
+      pad: GRAPH_AXIS_PAD,
+      equal: true,
+      render: (frame: GraphFrame) => <PlaneCanvas {...frame} graph={graph} theme={theme} />,
+    }),
+    [graph, theme, width],
+  );
+  return (
+    <View style={styles.wrap}>
+      {graph.title ? <Text style={styles.title}>{graph.title}</Text> : null}
+      <InteractiveFunctionPlot
+        spec={{ type: "function", expr: "", points: [] }}
+        base={base}
+        chartWidth={width}
+        theme={theme}
+      />
+    </View>
+  );
+}
+
+function PlaneCanvas({
+  graph,
+  width,
+  height,
+  bounds,
+  theme,
+}: GraphFrame & { graph: PointsGraph; theme: Theme }) {
   const clipId = useId();
-  const bounds = { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax };
-  const height = pointsChartHeight(graph, width, GRAPH_AXIS_PAD);
   const at = (x: number, y: number) => mapGraphPoint(x, y, bounds, width, height, GRAPH_AXIS_PAD);
   const unitPx = {
-    x: (width - GRAPH_AXIS_PAD * 2) / (graph.xMax - graph.xMin),
-    y: (height - GRAPH_AXIS_PAD * 2) / (graph.yMax - graph.yMin),
+    x: (width - GRAPH_AXIS_PAD * 2) / (bounds.xMax - bounds.xMin),
+    y: (height - GRAPH_AXIS_PAD * 2) / (bounds.yMax - bounds.yMin),
   };
   const [middleX, middleY] = figureMiddle(graph);
   const frame = { width, height, pad: GRAPH_AXIS_PAD };
   return (
-    <View style={styles.wrap}>
-      {graph.title ? <Text style={styles.title}>{graph.title}</Text> : null}
-      <Svg
+    <Svg
+      width={width}
+      height={height}
+      testID="points-graph"
+      accessibilityRole="image"
+      accessibilityLabel={graph.points.map((point) => point.label).join(", ")}
+    >
+      <CartesianAxes
         width={width}
         height={height}
-        testID="points-graph"
-        accessibilityRole="image"
-        accessibilityLabel={graph.points.map((point) => point.label).join(", ")}
-      >
-        <CartesianAxes
-          width={width}
-          height={height}
-          pad={GRAPH_AXIS_PAD}
-          bounds={bounds}
-          clipId={clipId}
-          axisColor={theme.textSecondary}
-          labelColor={theme.textSecondary}
-          gridColor={theme.border}
-          xName="x"
-          yName="y"
-        />
-        {graph.quadrants
-          ? quadrantNumerals(graph).map((numeral) => {
-              const { px, py } = at(numeral.x, numeral.y);
-              return (
-                <SvgText
-                  key={numeral.text}
-                  x={px}
-                  y={py}
-                  fill={theme.textSecondary}
-                  fontSize={16}
-                  {...Weight.semibold}
-                  textAnchor="middle"
-                  opacity={0.6}
-                >
-                  {numeral.text}
-                </SvgText>
-              );
-            })
-          : null}
-        <CoordinatePlaneShapes
-          graph={graph}
-          at={at}
-          unitPx={unitPx}
-          middle={at(middleX, middleY)}
-          clipId={clipId}
-          theme={theme}
-        />
-        {graph.points.map((point, i) => {
-          const spot = at(point.x, point.y);
-          const label = pointLabelAt(spot, point.side, point.label.length * LABEL_FONT * CHAR_EM, frame);
-          return (
-            <G key={`${point.label}-${i}`}>
-              <Circle cx={spot.px} cy={spot.py} r={DOT} fill={planeColor(theme, point.role)} />
+        pad={GRAPH_AXIS_PAD}
+        bounds={bounds}
+        clipId={clipId}
+        axisColor={theme.textSecondary}
+        labelColor={theme.textSecondary}
+        gridColor={theme.border}
+        xName="x"
+        yName="y"
+      />
+      {graph.quadrants
+        ? quadrantNumerals(graph).map((numeral) => {
+            const { px, py } = at(numeral.x, numeral.y);
+            return (
               <SvgText
-                x={label.x}
-                y={label.y}
-                fill={point.role === "image" ? planeColor(theme, "image") : theme.text}
-                fontSize={LABEL_FONT}
+                key={numeral.text}
+                x={px}
+                y={py}
+                fill={theme.textSecondary}
+                fontSize={16}
                 {...Weight.semibold}
-                textAnchor={label.anchor}
+                textAnchor="middle"
+                opacity={0.6}
               >
-                {point.label}
+                {numeral.text}
               </SvgText>
-            </G>
-          );
-        })}
-      </Svg>
-    </View>
+            );
+          })
+        : null}
+      <CoordinatePlaneShapes
+        graph={graph}
+        at={at}
+        unitPx={unitPx}
+        middle={at(middleX, middleY)}
+        clipId={clipId}
+        theme={theme}
+      />
+      {graph.points.map((point, i) => {
+        if (
+          point.x < bounds.xMin ||
+          point.x > bounds.xMax ||
+          point.y < bounds.yMin ||
+          point.y > bounds.yMax
+        )
+          return null;
+        const spot = at(point.x, point.y);
+        const label = pointLabelAt(spot, point.side, point.label.length * LABEL_FONT * CHAR_EM, frame);
+        return (
+          <G key={`${point.label}-${i}`}>
+            <Circle cx={spot.px} cy={spot.py} r={DOT} fill={planeColor(theme, point.role)} />
+            <SvgText
+              x={label.x}
+              y={label.y}
+              fill={point.role === "image" ? planeColor(theme, "image") : theme.text}
+              fontSize={LABEL_FONT}
+              {...Weight.semibold}
+              textAnchor={label.anchor}
+            >
+              {point.label}
+            </SvgText>
+          </G>
+        );
+      })}
+    </Svg>
   );
 }
