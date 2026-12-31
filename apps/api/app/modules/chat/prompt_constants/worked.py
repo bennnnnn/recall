@@ -59,10 +59,9 @@ WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "
     "try or a correction of what you wrote ('wait', 'let me re-check', the working again), "
     "and never a word about these instructions or where the question comes from. "
-    "The answer card appears when you close the block. Show a requested check only after "
-    "the closing fence, under **Check**, with the result substituted back into the original "
-    "equation. Keep it out of the step, substitution, say and answer records. "
-    + CHECKED_ANSWER_RECORDS
+    "For each requested check, write a check record immediately after its answer, "
+    "before starting the next part. The app puts **Check** under that answer card. "
+    "Keep checks out of the working and never collect them at the end. " + CHECKED_ANSWER_RECORDS
 )
 
 # A yes or no on a figure the chat already worked out (kebede#165, sofia#86; round-2 chat
@@ -156,6 +155,9 @@ WORKED_BLOCK_CONTRACT = (
     "has its `say` lines and answers in one sentence of its own, its numbers in it "
     "(`answer: | Its speed rises by $5$ m/s every second | |`); every other part still has "
     "its own answer record\n"
+    "check: one LaTeX equality substituting the answer back into the original equation, "
+    "only when asked. For example, after `answer: x | 3` write `check: 2(3) + 1 = 7`. "
+    "Use a separate check line for each root.\n"
     "A question in parts, or two questions in one message (each a part, also when they "
     "use one formula), has a `part` record for each part: the question's own parts, with "
     "its letters, never more. One question asking one thing, even several values of it "
@@ -214,8 +216,8 @@ def worked_parts_note(parts: tuple[str, ...]) -> str:
     return (
         f"{WORKED_PARTS_NOTE}: {listed}. Write exactly {len(parts)} `part` records, one for "
         "each, with its letter, in this order (`part: a | what (a) finds`), after every "
-        "given and every `required`. Under each part go its own formula, substitution and "
-        "answer records only, nothing another part finds; a part asking for two values "
+        "given and every `required`. Under each part go its own formula, substitution, answer "
+        "and any requested check before the next part. A part asking for two values "
         "(both legs, BD and DC) has an answer record for each under that one part. "
         + NO_PARTS_RECAP
     )

@@ -24,7 +24,9 @@ from app.modules.math.followup import (
     readable_standalone_answer,
     restated_math_problem,
 )
+from app.modules.math.match.equation_check import checked_equations as checked_equations
 from app.modules.math.match.equation_check import equation_check_request as equation_check_request
+from app.modules.math.match.equation_check import independent_calculation as independent_calculation
 from app.modules.math.reply_policy import MATH_REPLY_POLICY, math_prompt_hints
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
 

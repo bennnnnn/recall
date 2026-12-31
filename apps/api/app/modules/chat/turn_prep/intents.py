@@ -23,6 +23,7 @@ from functools import lru_cache
 
 from app.core.readings import reading
 from app.modules.chat.turn_prep.clauses import (
+    MAX_CLAUSES,
     Clause,
     Cut,
     RequestSplit,
@@ -60,7 +61,13 @@ from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
 from app.services.subjects.dispatch import detect_subject
-from app.services.subjects.registry import adapter_named, equation_check_request, subject_adapter
+from app.services.subjects.registry import (
+    adapter_named,
+    checked_equations,
+    equation_check_request,
+    independent_calculation,
+    subject_adapter,
+)
 
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
@@ -199,6 +206,14 @@ def _keeps_cut(
         return True
     if _other_subjects(clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled):
         return True
+    # Two self-contained calculations can share numbers, even every
+    # number, without using one another's answers.
+    if (
+        kind == last_kind == "solve"
+        and independent_calculation(last.text)
+        and independent_calculation(clause.text)
+    ):
+        return True
     if clause.topics & last.topics or _continues_solve(
         clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled
     ):
@@ -226,6 +241,10 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     # Substituting the solution back is part of the same equation lesson.
     if equation_check_request(text):
         return single_plan(text)
+    if checks := checked_equations(text, limit=MAX_CLAUSES):
+        if len(checks) == 1:
+            return single_plan(text)
+        return TurnPlan(tuple(TurnPart(question, "solve") for question in checks))
     sheet = read_worksheet(text, chemistry_enabled=chemistry_enabled)
     whole = sheet is not None and not sheet.questions
     if whole and sheet is not None and not _asks_beside(sheet.context):

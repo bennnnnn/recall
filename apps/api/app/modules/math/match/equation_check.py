@@ -10,14 +10,24 @@ import re
 from typing import Literal
 
 from app.core.readings import reading
+from app.modules.math.match.arithmetic import bare_arithmetic_expr
 from app.modules.math.match.chatter import without_chat_opener
 from app.modules.math.solve.discrete import guess_variables
 from app.modules.math.solve.extract_eq import free_standing_equation
+from app.services.stem.question_parts import labelled_equations
 
 _ACTION = r"(?:double[- ]check|check|verify|confirm|prove)"
 _CHECK = re.compile(rf"\b{_ACTION}\b", re.I)
 # A check can be coordinated with the solve verb or follow the equation.
-_BEFORE = re.compile(rf"^(?:please\s+)?solve\s+and\s+{_ACTION}\s+", re.I)
+_BEFORE = re.compile(rf"^(?:please\s+)?solve\s+and\s+{_ACTION}\b[\s:]+", re.I)
+_SOLVE = re.compile(r"^(?:please\s+)?solve\b[\s:]+", re.I)
+_GROUP_END = re.compile(
+    rf"(?:\band\s+)?(?:then\s+)?\b{_ACTION}\s+"
+    r"(?:(?:both|each|all)(?:\s+(?:answers?|solutions?|equations?|results?))?"
+    r"|(?:the\s+)?(?:answers|solutions|results)|them)(?:\s+by\s+substitution)?[.?!]*$",
+    re.I,
+)
+_SEPARATOR = re.compile(r"(?:[,;]\s*(?:and\s+)?|\s+and\s+|\.\s+|\n+)", re.I)
 _TARGET = re.compile(r"for\s+([a-z])\s*:?", re.I)
 _AFTER = re.compile(
     rf"[\s,.;:]*(?:(?:and\s+)?then\s+|and\s+)?(?:please\s+)?{_ACTION}\b"
@@ -36,6 +46,22 @@ def equation_check_request(text: str) -> str | Literal[False] | None:
     None when this grammar cannot account for the request."""
     if len(text) > 1000 or text.count("=") != 1 or not _CHECK.search(text):
         return None
+    return _equation_request(text, require_check=True)
+
+
+@reading(declined=False)
+def independent_calculation(text: str) -> bool:
+    """A complete numeric calculation or a solve with its own single unknown.
+
+    Shared digits do not bind two such questions together. An expression in
+    a previously solved variable, a condition or an extra clause does.
+    """
+    if "=" in text:
+        return text.count("=") == 1 and bool(_equation_request(text, require_check=False))
+    return bare_arithmetic_expr(text) is not None
+
+
+def _equation_request(text: str, *, require_check: bool) -> str | Literal[False] | None:
     question = without_chat_opener(" ".join(text.split()))
     question, coordinated = _BEFORE.subn("", question, count=1)
     found = free_standing_equation(question)
@@ -46,7 +72,7 @@ def equation_check_request(text: str) -> str | Literal[False] | None:
     if prefix.strip() and not solve_for:
         return None
     check = _AFTER.fullmatch(suffix)
-    if not check and not (coordinated and not suffix.strip(".?")):
+    if not check and (suffix.strip(".?") or (require_check and not coordinated)):
         # A short remainder can still be a different calculation (check x²),
         # even when it has no prose for the ordinary leftover-word guard.
         return False if _CHECK.search(suffix) else None
@@ -61,3 +87,44 @@ def equation_check_request(text: str) -> str | Literal[False] | None:
     if not question.endswith(suffix):
         return None
     return question.removesuffix(suffix).rstrip()
+
+
+def checked_equations(text: str, *, limit: int) -> tuple[str, ...]:
+    """Distribute one request to check a list only when every item is a
+    complete single-variable problem. A system stays one solve.
+    """
+    count = text.count("=")
+    if not 2 <= count <= limit or len(text) > 1000 or not _CHECK.search(text):
+        return ()
+    body, coordinated = _BEFORE.subn("", text.strip(), count=1)
+    if not coordinated:
+        ending = _GROUP_END.search(body)
+        if not ending:
+            return ()
+        body = body[: ending.start()].rstrip(" \t\n,;.")
+    parts = labelled_equations(body)
+    labelled = bool(parts)
+    if not parts:
+        if not coordinated and not _SOLVE.match(body):
+            return ()
+        parts = tuple(_SEPARATOR.split(body))
+    if len(parts) != count:
+        return ()
+    variables: set[str] = set()
+    questions: list[str] = []
+    linked = False
+    for part in parts:
+        original = _SOLVE.sub("", part.strip()).rstrip(".?")
+        found = free_standing_equation(original)
+        if not found or found[0].strip() or found[2]:
+            return ()
+        names = guess_variables(found[1])
+        if len(names) != 1 or names[0] not in found[1]:
+            linked = True
+        variables.update(names)
+        questions.append(f"Solve {original} and check")
+    # One shared solve verb governs a system too. Do not split off the
+    # verb as a request in its own right. Labels can reuse a lone x.
+    if linked or (not labelled and len(variables) != count):
+        return (text,)
+    return tuple(questions)
