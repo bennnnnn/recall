@@ -27,12 +27,24 @@ _REGION = re.compile(
 _SEPARATOR = re.compile(r"\s*(?:[,;]\s*(?:and\s+)?|\band\b|\n)\s*", re.I)
 
 
+def _notation(text: str) -> str:
+    """Use the same keypad spelling for turn planning, extraction and direct replies."""
+    if "\\" in text:
+        from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
+
+        text = keyboard_math_to_plain(text)
+    return strip_inline_math_delimiters(text).strip()
+
+
 @reading()
 def number_line_request(text: str) -> str | None:
     """A single inequality or chain with a coordinated graph instruction."""
-    if len(text) > 1000 or not _COMPARISON.search(text):
+    if len(text) > 1000:
         return None
-    match = _NUMBER_LINE.fullmatch(strip_inline_math_delimiters(text).strip())
+    text = _notation(text)
+    if not _COMPARISON.search(text):
+        return None
+    match = _NUMBER_LINE.fullmatch(text)
     if not match or not (match["before"] or match["after"]):
         return None
     core = match["math"].strip().rstrip(".?")
@@ -43,9 +55,12 @@ def number_line_request(text: str) -> str | None:
 
 def region_request(text: str) -> tuple[str, ...]:
     """All the written constraints, never just the first boundary."""
-    if len(text) > 1000 or len(_COMPARISON.findall(text)) < 2:
+    if len(text) > 1000:
         return ()
-    match = _REGION.fullmatch(strip_inline_math_delimiters(text).strip())
+    text = _notation(text)
+    if len(_COMPARISON.findall(text)) < 2:
+        return ()
+    match = _REGION.fullmatch(text)
     if not match:
         return ()
     parts = tuple(_SEPARATOR.split(match["body"].strip()))

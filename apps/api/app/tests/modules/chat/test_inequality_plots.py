@@ -21,6 +21,8 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 @pytest.mark.parametrize(
     ("question", "answer", "intervals"),
     [
+        (r"Solve $2x+3\leq 7$ and show it on a number line", r"x \le 2", 1),
+        (r"Solve $2x+3\geq 7$ and graph it", r"x \ge 2", 1),
         ("Solve $2x+3<7$ and show it on a number line", "x < 2", 1),
         (r"Solve \(2x+3<7\) and graph it.", "x < 2", 1),
         ("Solve -3x+7 ≤ 16 and graph the solution on a number line.", r"x \ge -3", 1),
