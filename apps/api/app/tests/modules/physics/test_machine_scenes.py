@@ -1,0 +1,87 @@
+"""Machine diagrams must preserve physical roles, distances and directions."""
+
+import math
+
+import pytest
+
+from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.schemas import SimulationBlockSpec
+
+
+def _scene(q: str) -> SimulationBlockSpec:
+    (fence,) = problem_fences([], q, [], True)
+    return SimulationBlockSpec.model_validate_json(fence.splitlines()[1])
+
+
+@pytest.mark.parametrize(
+    ("kind", "drive", "lift", "side"),
+    [
+        ("first-class", 80, 20, -1),
+        ("class 2", 80, 20, 1),
+        ("third class", 20, 80, 1),
+    ],
+)
+def test_lever_class_fixes_sides(kind: str, drive: int, lift: int, side: int) -> None:
+    q = (
+        f"Draw a {kind} lever with a {lift} cm load arm and an effort arm of {drive} cm. "
+        "The effort is 100 N and the load is 320 N."
+    )
+    s = _scene(q)
+    assert s.type == "lever" and s.pivot == [0, 0]
+    effort, load, arm, other = s.vectors
+    assert effort.anchor == [side * drive / 100, 0] and effort.dy == side * 100
+    assert load.anchor == [lift / 100, 0] and load.dy == -320
+    assert arm.dx == effort.anchor[0] and other.dx == load.anchor[0]
+    assert arm.role == other.role == "measure"
+
+
+def test_unspecified_lever_is_an_example() -> None:
+    q = (
+        "A lever lifts a load of 360 N using an effort of 120 N. "
+        "The load arm is 0.25 m and the effort arm is 1 m. Draw the lever."
+    )
+    scene = _scene(q)
+    assert scene.title and "Example" in scene.title
+    assert [v.label for v in scene.vectors] == ["Effort 120 N", "Load 360 N", "1 m", "0.25 m"]
+    assert not problem_fences([], q, ["There is also a spring."], True)
+    assert not problem_fences([], q, [], False)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "A 600 N crate is pushed up a 5 m ramp rising 1 m. The effort is 150 N along the ramp.",
+        "A ramp of height 100 cm is 5 m long. The effort is 150 N and the load is 0.6 kN.",
+    ],
+)
+def test_slope_and_dimensions_follow_the_given_geometry(q: str) -> None:
+    s = _scene(q + " Draw it.")
+    assert s.type == "incline" and s.ground and s.incline_deg
+    # Scene fences round each independent coordinate to six significant figures.
+    angle = -math.radians(s.incline_deg)
+    assert math.sin(angle) == pytest.approx(1 / 5, rel=3e-5)
+    effort, load, length, rise = s.vectors
+    assert math.hypot(effort.dx, effort.dy) == pytest.approx(150, rel=3e-5)
+    assert effort.dy / effort.dx == pytest.approx(math.tan(angle), rel=3e-5)
+    assert load.dy == -600 and load.dx == 0
+    assert math.hypot(length.dx, length.dy) == pytest.approx(5, rel=3e-5)
+    assert rise.dy == 1
+    x, y = s.bodies[0].path[0]
+    assert y * math.cos(angle) - x * math.sin(angle) == pytest.approx(s.bodies[0].radius, rel=3e-5)
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "A third-class lever with effort arm 2 m and load arm 1 m",
+        "A lever with effort arm 1 m and effort arm 2 m",
+        "A lever with effort arm 1 m and load arm 2 m and another arm of three metres",
+        "A ramp of length 1 m and height 2 m",
+        "A 5 m ramp rising 1 m with a second 150 N load",
+        "A ramp with a length of 5 m and a width of 1 m",
+        "A ramp of length 5 m and height 2 m with a horizontal pull",
+    ],
+)
+def test_no_incomplete_or_conflicting_machine(setup: str) -> None:
+    q = setup + ". The load is 400 N and the effort is 150 N. Draw the machine."
+    assert not problem_fences([], q, [], True)

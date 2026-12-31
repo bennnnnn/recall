@@ -208,11 +208,12 @@ def problem_fences(
     from app.modules.physics.scene_drawing.force_path import force_path
     from app.modules.physics.scene_drawing.gas_path import pressure_volume_path
     from app.modules.physics.scene_drawing.known_setup import stated_scene
+    from app.modules.physics.scene_drawing.machines import machine_scene
     from app.modules.physics.scene_drawing.vectors import stated_force_motion
 
     if (path := pressure_volume_path(question) or force_path(question)) is not None:
         return [scene_fence(path.model_dump(mode="json", exclude_none=True))]
-    scene = stated_scene(question, infer_launch=not descriptions)
+    scene = machine_scene(question) or stated_scene(question, infer_launch=not descriptions)
     if scene is None:
         if not SEES_MOTION.search(question):
             return []
