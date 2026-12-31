@@ -534,6 +534,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "play": _yes(get("play", "noul"), PLAY_AT),
         "social": get_choice(answers, "social") if subject == "everyday" else None,
         "checkin": get_choice(answers, "checkin") if subject == "everyday" else None,
+        "response": get_choice(answers, "response") if subject == "everyday" else None,
     }
 
 

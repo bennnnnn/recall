@@ -20,7 +20,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.modules.chat.message_notes import for_social_response
-from app.modules.chat.prompt_constants.conversation import THREAD_NOTE
+from app.modules.chat.prompt_constants.conversation import RESPONSE_NOTES, THREAD_NOTE
 from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, SOCIAL_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 
@@ -80,4 +80,7 @@ def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
     if ctx.prior_count:
         needs.append(THREAD_NOTE)
         note_prompt_rule("read.thread")
+    if read.response and read.social not in ("repair", "boundary"):
+        needs.append(RESPONSE_NOTES[read.response])
+        note_prompt_rule(f"read.response.{read.response}")
     ctx.social_note = " ".join(needs) or None

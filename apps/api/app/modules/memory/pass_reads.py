@@ -1,6 +1,6 @@
 """The reads a pass asks around ``compose_writes``, which itself does no IO (``yes_reads``).
 
-Before it: a delete its line has nothing to do with goes, a finance fact that is a plan is
+Before it: drop unrelated deletes and chat-only preferences. A finance fact that is a plan is
 labelled normal, and a private fact the account would drop is kept when its line asks to
 keep it in any language. After it: a new fact that restates what the user asked to forget,
 from a passing mention, is not written, and a line the model deleted on is kept as a
@@ -24,6 +24,7 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 from app.modules.memory.yes_reads import (
     ASKS_TO_FORGET,
     ASKS_TO_KEEP,
+    LOCAL_PREFERENCE,
     PLANS_NOT_MONEY,
     STRAY_DELETE,
     both_answer,
@@ -45,10 +46,10 @@ async def settled_ops(
     include_sensitive: bool,
     explicit_remember: bool,
 ) -> list[MemoryFactOp]:
-    """The model's ops without a delete its line has nothing to do with, a plan's finance
+    """The model's ops checked against their source lines, a plan's finance
     label settled, and each private op the account would drop marked asked-to-keep when
     its line asks to keep it."""
-    ops = await _without_stray_deletes(settings, ops, sources)
+    ops = await _check_source_scope(settings, ops, sources)
     money = [
         index
         for index, op in enumerate(ops)
@@ -84,21 +85,31 @@ async def settled_ops(
     return ops
 
 
-async def _without_stray_deletes(
+async def _check_source_scope(
     settings: Settings, ops: list[MemoryFactOp], sources: Sequence[SourceLine]
 ) -> list[MemoryFactOp]:
-    """The ops without a delete both reads say its quoted line has nothing to do with."""
-    read: list[int] = []
-    items: list[str] = []
+    """Drop a stray deletion or temporary preference only when both reads agree.
+
+    A quote may be a fragment of a longer instruction. Compare with its own line,
+    never a different line that happened to be processed in the same pass.
+    """
+    batches: dict[str, dict[int, str]] = {}
     for index, op in enumerate(ops):
-        # A delete names its fact by match_text, or by text as the writer reads it.
-        named = op.match_text or op.text
-        line = quoted_line(op.quote, sources) if op.op == "delete" and named else None
+        if op.op == "delete":
+            rules, named = STRAY_DELETE, op.match_text or op.text
+        elif op.op in _TEXT_OPS and (op.type == "preference" or op.topic == "preferences"):
+            rules, named = LOCAL_PREFERENCE, op.text
+        else:
+            continue
+        line = quoted_line(op.quote, sources) if named else None
         if line is not None:
-            read.append(index)
-            items.append(f"fact: {named} | message: {' '.join(line.text.split())}")
-    stray = await both_say_yes(settings, STRAY_DELETE, items)
-    gone = {index for index, yes in zip(read, stray, strict=True) if yes}
+            batches.setdefault(rules, {})[index] = (
+                f"fact: {named} | message: {' '.join(line.text.split())}"
+            )
+    gone: set[int] = set()
+    for rules, batch in batches.items():
+        answers = await both_say_yes(settings, rules, list(batch.values()))
+        gone.update(index for index, yes in zip(batch, answers, strict=True) if yes)
     return [op for index, op in enumerate(ops) if index not in gone]
 
 

@@ -18,7 +18,7 @@ from app.modules.chat.message_notes import message_notes
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
-from app.modules.chat.prompt_constants.conversation import THREAD_NOTE
+from app.modules.chat.prompt_constants.conversation import RESPONSE_NOTES, THREAD_NOTE
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, PLAY_HINT, SOCIAL_NOTES
@@ -323,7 +323,9 @@ async def test_play_loads_no_to_do_list() -> None:
     assert "Pay rent" not in str(out["play_context"])
 
 
-def _social_context(play: bool, need: str, checkin: str = "other") -> StreamContext:
+def _social_context(
+    play: bool, need: str, checkin: str = "other", response: str = "other"
+) -> StreamContext:
     fields = decision_fields(
         {
             "subject": {"choice": "everyday"},
@@ -334,6 +336,7 @@ def _social_context(play: bool, need: str, checkin: str = "other") -> StreamCont
             "play": {"noul": float(play)},
             "social": {"choice": need},
             "checkin": {"choice": checkin},
+            "response": {"choice": response},
         },
         has_earlier=True,
     )
@@ -544,8 +547,33 @@ async def test_thread_guidance_follows_the_chat_and_preserves_its_layout(
     [{"subject": "maths"}, {"work": True}, {"picture": "photo"}, {"writes": True}],
 )
 async def test_a_specialized_follow_up_keeps_its_own_instructions(fields: dict[str, Any]) -> None:
-    ctx = _ctx(_read(play=False, **fields))
+    ctx = _ctx(_read(play=False, response="update", **fields))
     ctx.prior_count = 40
     ctx.user_message_content = ctx.prompt_messages[-1]["content"] = "Write a letter to my friend."
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.social_note is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response", ["listen", "update", "recall", "unknown"])
+async def test_conversational_task_keeps_tone_checkin_and_layout(response: str) -> None:
+    ctx = _social_context(False, "support", "courtesy", response)
+    line = "I'm still nervous. How are you? Do you remember where I'm going?"
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note
+    assert SOCIAL_NOTES["support"] in ctx.social_note
+    assert CHECKIN_NOTES["courtesy"] in ctx.social_note
+    for kind, note in RESPONSE_NOTES.items():
+        assert (note in ctx.social_note) == (kind == response)
+    assert ctx.prompt_messages[-1]["content"] == line
+    assert ctx.prompt_messages[4]["content"] == "short context"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("need", ["repair", "boundary"])
+async def test_a_limit_takes_priority_over_an_update(need: str) -> None:
+    ctx = _social_context(True, need, response="update")
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note and SOCIAL_NOTES[need] in ctx.social_note
+    assert RESPONSE_NOTES["update"] not in ctx.social_note

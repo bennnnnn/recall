@@ -327,9 +327,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
 # 2026-12-30: shared guidance for boundaries, conversational intent and personal experience.
 # 2026-12-30: distinguish requested recall from unsolicited repetition and keep user corrections.
-_RULES = 321
-_RULE_GRAMS = 22_502
-_RULE_GRAMS_SHA = "3f06007b44eb2135"
+# Then guidance for listening, plan changes and recall across languages.
+_RULES = 324
+_RULE_GRAMS = 22_619
+_RULE_GRAMS_SHA = "03d846f8efa6e571"
 
 
 def _rules() -> list[str]:

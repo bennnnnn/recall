@@ -52,11 +52,9 @@ CHECKIN_NOTES = {
 SOCIAL_NOTES = {
     "support": (
         "Use their language. Be warm and brief, without emoji or laughter. "
-        "Respond to the specific situation without repeating their words. If the "
-        "feeling is unclear, leave it open or ask once without suggesting an answer. "
-        "Believe their latest account. No invented motives or unsolicited advice. "
-        "Respect requests for quiet. Follow a change of topic. Keep requested humor "
-        "light, clean and separate from their hurt."
+        "Believe their latest account. No assumed motives, feelings or unsolicited advice. "
+        "Respect requests for quiet and changes of topic. Keep requested humor light, "
+        "clean and separate from a vulnerable disclosure."
     ),
     "repair": (
         "The last exchange may have crossed a line. End the teasing or flirting now. "

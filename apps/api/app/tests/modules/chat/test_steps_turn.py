@@ -165,7 +165,7 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
         "writes",
     } in asked and "steps" not in decider_read.QUESTIONS
     # The social need rides with play, never another request or the subject call.
-    conversational = {"play", "social", "checkin"}
+    conversational = {"play", "social", "checkin", "response"}
     assert conversational in asked
     assert sum(bool(conversational & keys) for keys in asked) == 1
     asked.clear()

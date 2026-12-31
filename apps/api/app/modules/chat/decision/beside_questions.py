@@ -71,8 +71,8 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # (``tests/behavior/play_need_eval.py``). The owner (2026-12-05): a playful question about the
 # assistant ("So who is your husband?", odds 0.5 before) and a bare first word ("Come", 0.5)
 # play along, so both are named; a school subject alone ("Physics"), a request cut off and an
-# earnest "am I talking to a person?" are named as not play. With all three questions on the
-# 194-turn corpus at 0.7, held out 93.3% on play, 0% on requests (2026-12-30).
+# earnest "am I talking to a person?" are named as not play. The play-need evaluation measures the entire
+# request because the Decider weighs its questions together.
 PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
         "play": {
@@ -127,6 +127,37 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "feelings, memories or life, including a follow-up seeking real details",
                 "other": "neither, or pretend play, a joke, a request to draft or "
                 "translate, a question about the user, or asking about capabilities",
+            },
+        },
+        # A disclosure can be funny or painful. What to do with the information
+        # is independent of tone and whether the answer needs a layout.
+        "response": {
+            "type": "choice",
+            "instructions": (
+                "What response is invited by the user's last message in this exchange? A "
+                "change of mind takes effect now. A request for help, suggestions or a "
+                "question to ask them takes priority over an earlier wish just to be heard."
+            ),
+            "criteria": {
+                "listen": (
+                    "sharing a personal experience, feeling or news without asking for help, "
+                    "venting or asking for company, quiet, no questions or no advice. Not "
+                    "asking to play or make something."
+                ),
+                "update": (
+                    "providing a detail, decision, change or correction for an ongoing plan "
+                    "or story. No request to summarize, rewrite or do a task."
+                ),
+                "recall": (
+                    "asking for facts from the conversation, who said or did what, what is "
+                    "known or still unknown, including a recap. Not a new task or request to "
+                    "see saved memory."
+                ),
+                "other": (
+                    "everything else, including banter, jokes, games, practical help, "
+                    "questions seeking advice, an invitation to ask questions, requests to "
+                    "write, instructions, schoolwork or danger."
+                ),
             },
         },
     }

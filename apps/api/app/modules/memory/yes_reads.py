@@ -1,4 +1,4 @@
-"""Six reads a pass asks around its writes (five yes or no, one naming a line), each read
+"""The reads a pass asks around its writes (yes or no, or naming a line), each read
 twice and held only when both agree (``sentence_reads``): a read that fails or disagrees
 leaves things as they were.
 
@@ -16,6 +16,9 @@ The extraction model's own labels did not hold in the second live chat round (20
 - ``asks_to_forget``: a delete the extraction model made on a line the rules do not read
   as a forget ("deja de mencionar mi trabajo") keeps that line as a forget to hold only
   when both reads say the line asks to forget or stop mentioning; "I sold my car" is news.
+- ``local_preference``: the extracted sentence loses the scope of a request ("for this
+  chat"). Compare each proposed preference with the complete source line before it
+  can replace a general preference. A second read of the sentence alone cannot do this.
 - ``stray_delete``: asked "i told u to stop bringing up my job. and did u save that i hate
   emojis in homework?", the model deleted "User's girlfriend is Mia" in a third of the
   calls, on origin/main as well. A model delete goes when both reads say the user's line
@@ -65,6 +68,15 @@ class _Answers(BaseModel):
 
 _SHAPE = 'Return ONLY JSON (no markdown): {"items": [{"item": 1, "yes": "yes|no"}]} .'
 
+LOCAL_PREFERENCE = (
+    "Each item pairs a proposed preference with its complete source message. Is it "
+    "a direction for this exchange, mood, task or activity? Yes for a direction with "
+    "an end condition, including one in effect until the user asks for a change. "
+    "It is still local if it lasts multiple turns. Read in the user's language and "
+    "judge only the clause that states the proposed preference. No for a separate "
+    "general preference, habit, correction to usual behavior, recurring teaching "
+    "style, instruction for future chats or personal fact.\n" + _SHAPE
+)
 PLANS_NOT_MONEY = (
     "Each numbered line is a fact saved about the user. For each say yes when it is a goal, "
     "plan or wish (buying a flat, saving up for a car, a price or a deposit they aim "
