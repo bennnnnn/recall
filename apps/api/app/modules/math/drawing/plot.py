@@ -75,7 +75,7 @@ def plot_spec(
     # are neither written working nor evidence for an answer label.
     working = _both_signs(strip_closed_fences(reply, "graph"))
     scene = Scene(
-        reply_values=tuple(written_values(working)),
+        reply_values=tuple(written_values(without_emphasis(working))),
         reply_lines=written_lines(working),
         asked=tuple(asked_places(question)),
     )

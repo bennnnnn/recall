@@ -343,6 +343,31 @@ async def test_a_checked_description_is_drawn_under_the_reply() -> None:
     assert ctx.drawing.drawn and state.committed == out
 
 
+async def test_a_sideways_solver_pair_draws_with_cartesian_axes_once() -> None:
+    question = (
+        "Graph x=2-y for y between 0 and 1; x=y+4 for y between 0 and 1. Label intersections."
+    )
+    ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
+    ctx.drawing = ReplyDrawing("read", descriptions=[])
+    ys = [i / 20 for i in range(101)]
+    graph = {
+        "type": "function",
+        "variable": "y",
+        "variable2": "y",
+        "expr": "2-y",
+        "expr2": "y+4",
+        "points": [[y, 2 - y] for y in ys],
+        "points2": [[y, y + 4] for y in ys],
+    }
+    text = f"```graph\n{json.dumps(graph)}\n```"
+    out = await attach_drawing(_state(ctx, text))
+    (plot,) = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert plot["type"] == "plot"
+    assert len(plot["curves"]) == 2
+    for curve in plot["curves"]:
+        assert all(0 <= y <= 1 for segment in curve["segments"] for _, y in segment)
+
+
 async def test_a_drawn_graph_takes_the_place_of_a_graph_of_its_curve_alone() -> None:
     """Round 3's c009 showed a solve's plot of the curve beside the drawn graph; a solver's
     number line and a chart are no graph of that curve, and stay (2026-11-15 review)."""

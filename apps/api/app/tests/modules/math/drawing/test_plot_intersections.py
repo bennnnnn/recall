@@ -271,3 +271,13 @@ def test_no_enclosure_from_a_separate_axis_task() -> None:
     q = "Graph y=2-x and y=x-4. Mark the x-axis crossings. Do not shade the enclosed triangle."
     graph = _plot(q, _curve("f", "2-x"), _curve("g", "x-4"))
     assert graph and not graph.regions
+
+
+def test_bold_working_releases_verified_triangle_labels() -> None:
+    plot = _plot(
+        "Graph y=2-x and y=x-4. Label intersections and shade the triangle enclosed with the x-axis.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+        reply="The lines meet at **(3, -1)**. The roots of y=2-x and y=x-4 are **(2, 0)** and **(4, 0)**.",
+    )
+    assert plot and {(p.x, p.y) for p in plot.points if p.label} == {(2, 0), (3, -1), (4, 0)}

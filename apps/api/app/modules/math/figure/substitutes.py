@@ -227,7 +227,14 @@ def _replaced(spec: dict[str, Any], drawn: list[list[list[tuple[float, float]]]]
     # The plot stores Cartesian points even for sideways curves, in
     # increasing y. Compare in the solver's order for both curves.
     if spec.get("variable") == "y":
-        drawn = [[[(y, x) for x, y in seg] for seg in segments] for segments in drawn]
+
+        def along_y(seg: list[tuple[float, float]]) -> list[tuple[float, float]]:
+            pairs = [(y, x) for x, y in seg]
+            if pairs and pairs[0][0] > pairs[-1][0]:
+                pairs.reverse()
+            return pairs
+
+        drawn = [[along_y(seg) for seg in segments] for segments in drawn]
     return bool(curves) and all(
         any(_on_curve(points, segments) for segments in drawn) for points in curves
     )
