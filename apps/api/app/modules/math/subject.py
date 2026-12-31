@@ -429,9 +429,14 @@ def conversion_request(text: str) -> bool:
     """One complete unit conversion, even if its units cue another subject."""
     from app.modules.math.match import prepare
     from app.modules.math.match.units import asked_conversion
+    from app.modules.math.tools.request_text import without_response_instruction
+    from app.modules.math.tools.school.worded_units import extract_worded_conversion
 
     cleaned = prepare(text)
-    return bool(cleaned and asked_conversion(cleaned))
+    if not cleaned:
+        return False
+    request = without_response_instruction(cleaned).strip()
+    return bool(asked_conversion(request) or extract_worded_conversion(request))
 
 
 def curve_request(text: str) -> bool:

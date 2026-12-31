@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from app.core.config import Settings
-from app.modules.math.match.units import asked_conversion
+from app.modules.math.match.units import asked_conversion, length_powers
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.answer_text import format_quantity
@@ -229,9 +229,8 @@ def _extract_unit_intent(cleaned: str) -> MathIntent | None:
     worded = read(extract_worded_conversion, cleaned) or read(extract_quantity_sum, cleaned)
     if worded is not None:
         return worded
+    cleaned = length_powers(cleaned)
     lower = cleaned.lower()
-    if "convert" not in lower and " to " not in lower:
-        return None
     if "convert" not in lower:
         return None
     after = QUANTITY_NUMBER.search(cleaned)
