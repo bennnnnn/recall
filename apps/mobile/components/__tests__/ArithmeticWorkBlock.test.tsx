@@ -420,7 +420,7 @@ describe("ArithmeticWorkBlock", () => {
     expect(queryByText("29/4")).not.toBeOnTheScreen();
   });
 
-  it("does not draw a dot array or a ten frame under the answer", async () => {
+  it("draws dot arrays and ten frames only on explicit requests", async () => {
     const array = JSON.stringify({
       type: "array",
       rows: 4,
@@ -445,6 +445,11 @@ describe("ArithmeticWorkBlock", () => {
     expect(dots.queryByTestId("teaching-array")).toBeNull();
     const cells = await render(<ArithmeticWorkBlock content={frame} />);
     expect(cells.queryByTestId("teaching-ten_frame")).toBeNull();
+    for (const body of [array, frame]) {
+      const card = { ...JSON.parse(body), requested: true };
+      const explicit = await render(<ArithmeticWorkBlock content={JSON.stringify(card)} />);
+      expect(explicit.getByTestId(`teaching-${card.type}`)).toBeOnTheScreen();
+    }
   });
 
   it("does not draw a number bond under the answer", async () => {

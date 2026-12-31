@@ -31,7 +31,13 @@ def picture_languages(text: str) -> Iterator[str]:
             yield fence.lang
         elif fence.lang == "arithmetic":
             try:
-                _TEACHING.validate_json(text[fence.body_start : fence.body_end])
+                spec = _TEACHING.validate_json(text[fence.body_start : fence.body_end])
             except ValidationError:
+                continue
+            # ArithmeticWorkBlock suppresses old automatically attached
+            # pictures and bonds that only repeat the answer.
+            if spec.type == "number_bond" or (
+                spec.type in ("array", "ten_frame") and not spec.requested
+            ):
                 continue
             yield fence.lang

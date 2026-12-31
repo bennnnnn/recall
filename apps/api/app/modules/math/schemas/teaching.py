@@ -66,6 +66,7 @@ class NumberBondSpec(BaseModel):
 
 
 class TenFrameSpec(BaseModel):
+    requested: bool = False
     type: Literal["ten_frame"] = "ten_frame"
     first: int = Field(ge=0, le=9)
     second: int = Field(ge=0, le=9)
@@ -86,6 +87,7 @@ class TenFrameSpec(BaseModel):
 
 
 class ArraySpec(BaseModel):
+    requested: bool = False
     type: Literal["array"] = "array"
     rows: int = Field(ge=1, le=10)
     columns: int = Field(ge=1, le=10)

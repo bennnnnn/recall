@@ -399,3 +399,16 @@ async def test_teaching_picture_fulfills_a_diagram_request(ask: str) -> None:
 @pytest.mark.parametrize("data", ['{"type":"fraction"}', '{"type":"ten_frame"}', "[]", "{"])
 def test_work_or_invalid_card_is_no_drawing(data: str) -> None:
     assert not shows_a_picture(f"```arithmetic\n{data}\n```")
+
+
+@pytest.mark.parametrize("ask", ["ten frame for 7 + 5", "array of 3 by 4"])
+def test_only_explicit_grids_fulfil_a_drawing(ask: str) -> None:
+    import json
+
+    from app.tests.modules.math.test_math_teaching import _block, _picture
+
+    _, block = _block(ask)
+    assert block.direct_reply and shows_a_picture(block.direct_reply)
+    old = dict(_picture(block))
+    del old["requested"]
+    assert not shows_a_picture(f"```arithmetic\n{json.dumps(old)}\n```")
