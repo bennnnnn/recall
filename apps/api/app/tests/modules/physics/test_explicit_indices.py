@@ -71,3 +71,17 @@ def test_only_the_source_can_supply_the_incident_index(
     intent = extract_physics_intent(text)
     assert intent and intent.physics_params == {"n1": source, "n2": target, "angle": 30}
     assert solve_physics(intent).simulation_specs
+
+
+@pytest.mark.parametrize("label", ["refractive index", "index of refraction"])
+def test_whole_indices_in_prose_belong_to_their_own_medium(label: str) -> None:
+    text = (
+        f"Light goes from glass of {label} 1.5 into air of {label} 1 at 30° to the normal. "
+        "Find the angle of refraction."
+    )
+    values = {"angle": "30°", "index_from": "1.5", "index": "1"}
+    block = {"kind": "scene", "scene": "refraction", "values": values}
+    (fence,) = problem_fences([json.dumps(block)], text, [], True)
+    assert json.loads(fence.splitlines()[1])["type"] == "rays"
+    values.update(index_from="1", index="1.5")
+    assert not problem_fences([json.dumps(block)], text, [], True)

@@ -20,6 +20,7 @@ from app.modules.physics.extractors.unit_patterns import (
     VELOCITY_UNIT_PATTERN,
 )
 from app.modules.physics.optic_elements import (
+    REFRACTIVE_INDEX,
     converging_element,
     diverging_lens,
     inverted_image,
@@ -122,15 +123,7 @@ def _lens_power(cleaned: str) -> PhysicsIntent | None:
 
 def _index_values(cleaned: str) -> list[float]:
     """Every refractive index the question writes."""
-    return [
-        float(m.group(1))
-        for m in re.finditer(
-            r"(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|is|=)?\s*"
-            r"(-?\d+(?:\.\d+)?)",
-            cleaned,
-            re.IGNORECASE,
-        )
-    ]
+    return [float(m[1]) for m in REFRACTIVE_INDEX.finditer(cleaned)]
 
 
 def _critical_angle(cleaned: str) -> PhysicsIntent | None:

@@ -19,8 +19,10 @@ from dataclasses import dataclass, field, replace
 
 from app.core.readings import reading
 from app.modules.physics.extractors.cues import FROM_REST_RE
-from app.modules.physics.extractors.surface_gravity import detect_gravity, gravity_at
+from app.modules.physics.extractors.stated_constant import GRAVITY, statements
+from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.givens import PHYSICS_UNITS
+from app.modules.physics.optic_elements import REFRACTIVE_INDEX
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
@@ -135,14 +137,20 @@ class Stated:
     @classmethod
     def of(cls, text: str) -> Stated:
         plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
+        # Index labelled numbers once. Scanning the entire worksheet for
+        # each dimensionless value made scene validation quadratic.
+        gravity = {m.start(1) for m, _ in statements(plain, GRAVITY)}
+        indices = {m.start(1) for m in REFRACTIVE_INDEX.finditer(plain)}
         quantities = [
             # Apply the solver's implicit SI unit only to a labelled g.
             # An index or another dimensionless assignment remains distinct.
             replace(given, dimension=dimension_of("m/s^2"), unit="m/s^2", si=given.value)
-            if given.dimension is None and gravity_at(plain, given.start, given.end)
+            if given.dimension is None and given.start in gravity
             else given
             for given in read_givens(plain, PHYSICS_UNITS)
             if given.dimension is not None
+            or given.start in indices
+            or given.start in gravity
             or "." in plain[given.start : given.end]
             or plain[max(0, given.start - 32) : given.start].rstrip().endswith("=")
         ]

@@ -20,6 +20,11 @@ from __future__ import annotations
 
 import re
 
+REFRACTIVE_INDEX = re.compile(
+    r"\b(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|is|=)?\s*"
+    r"(-?\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
 _INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
 _TRANSITION = re.compile(
     r"\b(?:to|into|through|enters?|entering|strikes?|hits?|incident on|falls on)\b"
