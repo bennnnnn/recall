@@ -73,6 +73,30 @@ def _vertices(text: str, unit: str) -> list[tuple[float, float]]:
     return points
 
 
+def _area(vertices: list[tuple[float, float]]) -> float:
+    return sum((x1 - x0) * (y0 + y1) / 2 for (x0, y0), (x1, y1) in pairwise(vertices))
+
+
+_PROJECTION = {(0.0, "deg"): 1, (90.0, "deg"): 0, (180.0, "deg"): -1}
+
+
+def projected_work(question: str) -> float | None:
+    """Independent check on a proposed work value, in joules. Integrate
+    only a fully stated path with a single unambiguous direction."""
+    setup = _AXES.sub(" ", question)
+    angle = work_angle(setup)
+    if angle is None or conflicting_work_direction(setup) or conditional_setup(question):
+        return None
+    factor = _PROJECTION.get(angle)
+    if factor is None:
+        return None
+    vertices = _vertices(question, "m")
+    if not vertices:
+        return None
+    work = factor * _area(vertices)
+    return work if math.isfinite(work) else None
+
+
 def force_path(question: str) -> GraphBlockSpec | None:
     axes = _AXES.findall(question)
     if len(axes) != 1 or conditional_setup(question):
@@ -82,19 +106,24 @@ def force_path(question: str) -> GraphBlockSpec | None:
     # the direction of the force relative to the motion. The plot is of the
     # given force, so never silently treat its magnitude as a projection.
     setup = _AXES.sub(" ", question)
-    if not time and (
-        conflicting_work_direction(setup) or work_angle(setup) not in (None, (0.0, "deg"))
-    ):
+    angle = None if time else work_angle(setup)
+    if not time and conflicting_work_direction(setup):
+        return None
+    if angle is not None and angle not in _PROJECTION:
         return None
     var, unit = ("t", "s") if time else ("x", "m")
     vertices = _vertices(question, unit)
     if not vertices:
         return None
-    area = 0.0
+    area = _area(vertices)
+    if not math.isfinite(area):
+        return None
+    title = f"Signed area = {given_number(area)} N·{unit}"
+    if angle is not None:
+        title = f"Work = {given_number(area * _PROJECTION[angle])} J"
     points = []
     for (x0, y0), (x1, y1) in pairwise(vertices):
-        area += (x1 - x0) * (y0 + y1) / 2
-        if not math.isfinite(area) or not math.isfinite(y1 - y0):
+        if not math.isfinite(y1 - y0):
             return None
         for i in range(40):
             ratio = i / 40
@@ -109,6 +138,6 @@ def force_path(question: str) -> GraphBlockSpec | None:
         x_max=vertices[-1][0],
         x_label=f"{var} ({unit})",
         y_label="F (N)",
-        shade_to_zero=True,
-        title=f"Signed area = {given_number(area)} N·{unit}",
+        shade_to_zero=angle is None or _PROJECTION[angle] == 1,
+        title=title,
     )

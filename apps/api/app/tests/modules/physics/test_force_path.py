@@ -1,10 +1,14 @@
 """Units, endpoints and signed areas at the picture boundary."""
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.core.config import Settings
+from app.modules.physics import formal_read
 from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.services.formal.problem import FormalProblem
 
 
 @pytest.mark.parametrize(
@@ -69,8 +73,6 @@ def test_reject_an_incomplete_or_incompatible_path(profile: str) -> None:
 @pytest.mark.parametrize(
     "direction",
     [
-        "perpendicular to the displacement",
-        "opposite to the motion",
         "not parallel to the displacement",
         "parallel and perpendicular to the velocity",
     ],
@@ -80,7 +82,45 @@ def test_force_magnitude_is_not_a_projection(direction: str) -> None:
     assert not problem_fences([], q, [], True)
 
 
+@pytest.mark.parametrize(
+    ("direction", "work"), [("perpendicular", 0), ("opposite", -24), ("parallel", 24)]
+)
+def test_projected_work_does_not_change_the_given_force(direction: str, work: int) -> None:
+    q = f"A force {direction} to the motion increases linearly from 2 N to 10 N over 4 m. Plot force against displacement and find the work."
+    (fence,) = problem_fences([], q, [], True)
+    graph = json.loads(fence.splitlines()[1])
+    assert graph["points"][::40] == [[0, 2], [4, 10]]
+    assert graph["title"] == f"Work = {work} J"
+    assert graph.get("shade_to_zero", False) == (work == 24)
+
+
 def test_axis_separator_is_not_a_direction() -> None:
     q = "A force increases linearly from 2 N to 10 N over 4 m. Plot force against displacement."
     (fence,) = problem_fences([], q, [], True)
     assert json.loads(fence.splitlines()[1])["title"] == "Signed area = 24 N·m"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("direction", "valid"), [("perpendicular", False), ("opposite", False), ("parallel", True)]
+)
+async def test_formal_work_must_agree_with_the_projection(direction: str, valid: bool) -> None:
+    q = f"A force {direction} to the displacement increases linearly from 2 N to 10 N over 4 m. Plot force against displacement and find the work."
+    # Simulate only the external reader. Its trapezoid ignores direction.
+    setup = FormalProblem.model_validate(
+        {
+            "givens": [
+                {"symbol": symbol, "value": str(value), "unit": unit, "quote": f"{value} {unit}"}
+                for symbol, value, unit in [("a", 2, "N"), ("b", 10, "N"), ("d", 4, "m")]
+            ],
+            "unknowns": [{"symbol": "W", "unit": "J"}],
+            "equations": ["W = (a+b)*d/2"],
+            "asked": [{"symbol": "W", "unit": "J", "answer": 24}],
+        }
+    )
+    with patch.object(formal_read, "read_physics_setup", AsyncMock(return_value=setup)):
+        answer = await formal_read.formal_answer(q, Settings())
+    if valid:
+        assert answer and answer.values[0].value == 24
+    else:
+        assert answer is None
