@@ -112,3 +112,27 @@ def test_same_transition_binds_solver_and_diagram(boundary: str) -> None:
     assert problem_fences([json.dumps(block)], text, [], True)
     values.update(index_from="1.5", index="1.0003")
     assert not problem_fences([json.dumps(block)], text, [], True)
+
+
+@pytest.mark.parametrize(
+    ("passage", "source", "target"),
+    [
+        ("air (refractive index equal to 1.0003) into glass (n = 1.5)", "1.0003", "1.5"),
+        ("air (n: 1) into glass (n: 2)", "1", "2"),
+    ],
+)
+def test_explicit_indices_bind_in_order_across_solver_and_scene(
+    passage: str, source: str, target: str
+) -> None:
+    text = f"Light goes from {passage} at 30° to the normal. Find the angle of refraction."
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_params == {
+        "n1": float(source),
+        "n2": float(target),
+        "angle": 30,
+    }
+    values = {"angle": "30°", "index_from": source, "index": target}
+    block = {"kind": "scene", "scene": "refraction", "values": values}
+    assert problem_fences([json.dumps(block)], text, [], True)
+    values.update(index_from=target, index=source)
+    assert not problem_fences([json.dumps(block)], text, [], True)

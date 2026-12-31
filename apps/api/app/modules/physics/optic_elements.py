@@ -21,13 +21,15 @@ from __future__ import annotations
 import re
 
 REFRACTIVE_INDEX = re.compile(
-    r"\b(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|is|=)?\s*"
+    r"\b(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])?\s*"
     r"(-?\d+(?:\.\d+)?)",
     re.IGNORECASE,
 )
 _INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
 MEDIUM_TRANSITION = re.compile(
-    r"\b(?:to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b", re.IGNORECASE
+    # A comparison with a value ("index equal to 1") stays in its medium.
+    r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b",
+    re.IGNORECASE,
 )
 
 

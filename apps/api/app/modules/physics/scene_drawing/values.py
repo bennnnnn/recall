@@ -145,6 +145,7 @@ class Stated:
         # each dimensionless value made scene validation quadratic.
         gravity = {m.start(1) for m, _ in statements(plain, GRAVITY)}
         indices = {m.start(1) for m in REFRACTIVE_INDEX.finditer(plain)}
+        indices.update(m.start(1) for m in re.finditer(r"\bn(?:_?[12])?\s*:\s*(-?\d)", plain, re.I))
         quantities = [
             # Apply the solver's implicit SI unit only to a labelled g.
             # An index or another dimensionless assignment remains distinct.
