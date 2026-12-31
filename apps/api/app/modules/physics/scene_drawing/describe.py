@@ -31,7 +31,7 @@ from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Part, Quantities, SceneKind
 from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
-from app.modules.physics.scene_drawing.values import Stated, stated_texts
+from app.modules.physics.scene_drawing.values import Stated, dimension_of, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.si import to_si
@@ -107,6 +107,35 @@ def described_scene(
     except ValidationError as exc:
         logger.info("described scene not read: %s", exc.errors()[0].get("loc"))
         return []
+    return _checked_scene(described, texts, asked)
+
+
+def stated_launch(stated: Stated) -> SimulationBlockSpec | None:
+    """One speed, angle and launch height at most. Reuse the same checks as
+    a described launch, including direction, gravity and every unused value."""
+
+    parts = {
+        dimension_of("m/s"): "speed",
+        dimension_of("degrees"): "angle",
+        dimension_of("m"): "height",
+    }
+    values = {
+        parts[g.dimension]: stated.text[g.start : stated.after_at(g)]
+        for g in stated.left
+        if g.dimension in parts
+    }
+    if "speed" not in values or len(values) < 2:
+        return None
+    described = _Scene(
+        kind="scene", scene="projectile", values=values, horizontal="angle" not in values
+    )
+    scenes = _checked_scene(described, [stated.text], asked=True)
+    return scenes[0] if scenes else None
+
+
+def _checked_scene(
+    described: _Scene, texts: Sequence[str], asked: bool
+) -> list[SimulationBlockSpec]:
     kind = SCENES.get(described.scene)
     if kind is None:
         logger.info("described scene %s not drawn: no such scene", described.scene[:40])
