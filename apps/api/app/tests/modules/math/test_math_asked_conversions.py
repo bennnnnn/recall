@@ -103,6 +103,7 @@ async def test_chat_with_no_closed_question_after_it_is_not_read(text: str) -> N
         ("How many kg/m3 are there in 1 g/cm3? Explain why.", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
         ("Convert 1 mm3 to m3", r"1e-09\ \mathrm{m}^3"),
         ("Convert 4 m² to cm²", r"40000\ \mathrm{cm}^2"),
+        ("0.5 m3 in litres. Explain why.", r"500\ \mathrm{litres}"),
         ("0.5 m^3 in litres", r"500\ \mathrm{litres}"),
         ("Convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
     ],
