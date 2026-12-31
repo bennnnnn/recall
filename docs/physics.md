@@ -813,6 +813,11 @@ that ends at rest ("decelerates uniformly to rest in 6 s") ends at 0, as "from r
 there; one that comes "almost to rest" or "nearly stops" states no final speed, and draws
 nothing.
 
+For an external gear pair, the server binds the driver, two tooth counts, input speed and direction.
+Each wheel carries a sampled reference point. The client follows it with a rigid toothed outline.
+The faster gear turns once while the slower turns the corresponding fraction of a lap.
+The drawing uses equal tooth pitch, with schematic tooth profiles and a shared playback clock.
+
 A requested pressure-volume diagram for one constant-pressure process keeps volume in
 litres and pressure in kPa. The signed area gives the work done by the gas in joules.
 The trajectory's optional `shade_to_zero` flag shades the region under its path without

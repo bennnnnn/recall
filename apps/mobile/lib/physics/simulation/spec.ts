@@ -59,7 +59,10 @@ export type SimulationVectorRole = "force" | "result" | "measure" | "motion";
 
 export type SimulationBodyShape = "circle" | "box";
 
+export type SimulationGear = { centre: { x: number; y: number }; teeth: number };
+
 export type SimulationBody = {
+  gear?: SimulationGear;
   label?: string;
   radius: number;
   /** [x, y] world-unit samples, uniform in time. */
