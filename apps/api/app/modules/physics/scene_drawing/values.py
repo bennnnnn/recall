@@ -145,7 +145,6 @@ class Stated:
         # each dimensionless value made scene validation quadratic.
         gravity = {m.start(1) for m, _ in statements(plain, GRAVITY)}
         indices = {m.start(1) for m in REFRACTIVE_INDEX.finditer(plain)}
-        indices.update(m.start(1) for m in re.finditer(r"\bn(?:_?[12])?\s*:\s*(-?\d)", plain, re.I))
         quantities = [
             # Apply the solver's implicit SI unit only to a labelled g.
             # An index or another dimensionless assignment remains distinct.
@@ -287,7 +286,7 @@ class Stated:
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the
         question asks about, never one it states ("it lands 4 s later")."""
-        start = max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
+        start = self.sentence_start(given)
         end_match = _SENTENCE_END.search(self.text, given.end)
         asked = end_match is not None and end_match.group() == "?"
         return asked or ASK_VERBS.search(self.text[start : given.start]) is not None
@@ -306,6 +305,9 @@ class Stated:
         opened = clause is not None and _ASK_STARTS.search(clause.group()) is None
         # A time before another's follows the unit: "2 s before" (review of #3124).
         return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
+
+    def sentence_start(self, given: Given) -> int:
+        return max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
 
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""

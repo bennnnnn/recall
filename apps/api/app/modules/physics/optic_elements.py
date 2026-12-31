@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import re
 
+_ASSIGNMENT = r"(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])"
 REFRACTIVE_INDEX = re.compile(
-    r"\b(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])?\s*"
+    rf"\b(?:(?:refractive\s+index|index\s+of\s+refraction)\s*{_ASSIGNMENT}?"
+    rf"|n(?:_?[12])?\b\s*{_ASSIGNMENT})\s*"
     r"(-?\d+(?:\.\d+)?)",
     re.IGNORECASE,
 )

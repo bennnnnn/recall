@@ -162,7 +162,7 @@ def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
         return _FROM_MEDIUM.search(stated.text) is not None
     if came.start > into.start:
         return True
-    before = stated.text[max(0, came.start - 40) : came.start]
+    before = stated.text[stated.sentence_start(came) : came.start]
     between = stated.text[came.end : into.start]
     return _FROM.search(before) is None or MEDIUM_TRANSITION.search(between) is None
 

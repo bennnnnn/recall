@@ -119,6 +119,8 @@ def test_same_transition_binds_solver_and_diagram(boundary: str) -> None:
     [
         ("air (refractive index equal to 1.0003) into glass (n = 1.5)", "1.0003", "1.5"),
         ("air (n: 1) into glass (n: 2)", "1", "2"),
+        ("air (n is 1) into glass (n is 2)", "1", "2"),
+        ("air (index of refraction is equal to 1.0003) into glass (n = 1.5)", "1.0003", "1.5"),
     ],
 )
 def test_explicit_indices_bind_in_order_across_solver_and_scene(
