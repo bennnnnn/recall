@@ -169,6 +169,11 @@ def _literal_vertical(
     for prefix in ("vertical line ", "line "):
         if request.lower().startswith(prefix):
             request = request[len(prefix) :]
+            # A locator belongs to the line noun, never to a bare evaluation.
+            for locator in ("at ", "where "):
+                if request.lower().startswith(locator):
+                    request = request[len(locator) :]
+                    break
             break
     lhs, separator, rhs = request.partition("=")
     x = literal_number(graph.get("x"))

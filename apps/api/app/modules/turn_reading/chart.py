@@ -344,6 +344,9 @@ def chart_names_no_curve(text: str, read_math: Callable[[str], MathRead | None])
     intent = read_math(text)
     if intent is None:
         return True
+    # A vertical line stores its abscissa separately and has no y expression.
+    if intent.kind == "vertical":
+        return False
     if intent.kind in {"graph", "graph_pair"}:
         return not intent.expr
     # A statistic it asks for ("make a bar chart of these and find the mean") is maths' to

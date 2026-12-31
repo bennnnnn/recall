@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import re
 
-from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.match.letter_runs import (
     VIZ_COMMANDS,
     _alpha_run_end,
@@ -578,7 +577,9 @@ def graph_expr_pair(text: str) -> tuple[str, str] | None:
 
 
 # The words that put "x = 2" on a curve: "at x = 2", "when x = 2", "where x = 2".
-_AT_A_POINT = re.compile(r"\b(?:at|when|where)\s+x\s*$")
+_AT_A_POINT = re.compile(r"\b(?:at|when|where|for)\s+x\s*$")
+_LINE_TARGET = re.compile(r"\b(?:vertical(?:\s+line)?|line)\s+(?:at|where)\s+x\s*$")
+_SHOW_TARGET = re.compile(r"\bshow\s+(?:me\s+)?(?:(?:the\s+)?line\s+(?:(?:at|where)\s+)?)?x\s*$")
 
 
 def vertical_line_x(text: str) -> float | None:
@@ -594,16 +595,19 @@ def vertical_line_x(text: str) -> float | None:
     lower = split_glued_viz_runs(strip_inline_math_delimiters(text).lower())
     if _standalone_equals(lower, "y") is not None:
         return None
-    # With f(x) = … defined, an "x = 2" tied to it is a point on its curve ("the tangent to
-    # f(x) = √(9 - x²) at x = 2 … Draw the curve"); "the vertical line x = 2" stays a line.
-    defines = any(match["var"] == "x" for match in FUNCTION_DEFINITION.finditer(lower))
+    # A point of evaluation belongs to the surrounding expression whether
+    # or not the student explicitly named a function. A generic presentation
+    # verb must take the relation itself as its object.
+    explicit = has_viz_command(lower, include_show=False)
     idx = 0
     while True:
         hit = _standalone_equals(lower, "x", start=idx)
         if hit is None:
             return None
         eq_at, after_eq = hit
-        if defines and _AT_A_POINT.search(lower, 0, eq_at):
+        if (not explicit and not _SHOW_TARGET.search(lower, 0, eq_at)) or (
+            _AT_A_POINT.search(lower, 0, eq_at) and not _LINE_TARGET.search(lower, 0, eq_at)
+        ):
             idx = eq_at + 1
             continue
         m = DECIMAL_LITERAL.match(lower, after_eq)
@@ -613,7 +617,7 @@ def vertical_line_x(text: str) -> float | None:
         end = m.end()
         rest = lower[end:].lstrip()
         if rest:
-            if rest[0] in "*/^(":
+            if rest[0] in "*/^(" or re.match(r"[,;]\s*[+-]?\d", rest):
                 idx = end
                 continue
             if rest[0].isalnum():

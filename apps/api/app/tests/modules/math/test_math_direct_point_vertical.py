@@ -32,6 +32,9 @@ from app.services.stem.answer_fence import mark_server_answer_fences
         "Plot x=4",
         "Graph x=-3",
         "Graph the line x=0",
+        "Plot the vertical line at x = 3.",
+        "Draw the line where x = -2.5",
+        "Show x=6",
     ],
 )
 async def test_literal_plot_preserves_canonical_data_and_reaches_first_token_without_model(query):
@@ -90,6 +93,24 @@ def _point_block(**changes) -> VerifiedMathBlock:
     )
 
 
+@pytest.mark.parametrize(
+    ("query", "kind", "operation"),
+    [
+        (
+            "Differentiate (3x²+1)^4. Show each step and check the result at x=1.",
+            "calculus",
+            "differentiate",
+        ),
+        ("Evaluate x^2+3 when x=-4. Show all working.", "arithmetic", "solve"),
+        ("Graph y=2x and mark the point at x=1.", "graph", "graph"),
+    ],
+)
+def test_evaluation_does_not_replace_the_requested_operation(query, kind, operation):
+    intent = extract_math_intent(query)
+    assert intent is not None
+    assert (intent.kind, intent.operation) == (kind, operation)
+
+
 def _vertical_block(**changes) -> VerifiedMathBlock:
     graph = GraphBlockSpec(type="vertical", expr="x = 4", x=4, y_min=-10, y_max=10).model_dump()
     graph.update(changes)
@@ -135,6 +156,8 @@ def test_point_block_skips_model_only_for_the_request_it_read():
     "query",
     [
         "Plot x=4 and explain why it is vertical",
+        "Draw the line at x=4 and compute its intercept",
+        "Show the work at x=4",
         "Plot x=4, hint only",
         "Plot x=4 with steps",
         "Plot x=4 and x=5",

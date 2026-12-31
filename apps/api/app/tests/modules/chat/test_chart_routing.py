@@ -34,6 +34,9 @@ NOT_CHARTS = (
     "my box plot homework is due tomorrow",
 )
 CURVES = (
+    "Plot the vertical line at x = 3.",
+    "Draw the line where x = -2.5",
+    "Show the line at x=0",
     "Graph y = sin(x) and y = cos(x) from 0 to 2π",
     "draw the line graph of y = 2x+1",
     "make a bar chart of y = x^2",
