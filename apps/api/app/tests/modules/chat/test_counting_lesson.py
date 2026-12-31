@@ -155,3 +155,87 @@ async def test_a_hint_never_counts_to_the_result(
 def test_explicit_teaching_request_keeps_its_representation(line: str) -> None:
     assert counting_problem([], line) is None
     assert counting_problem(_exchange("1+5", "6"), line) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("start", "line", "fact", "answer"),
+    [
+        (
+            "12÷3",
+            "Same 12 apples, but now share them among 4 kids. Let me tap to deal them again.",
+            "12÷4",
+            "3",
+        ),
+        ("12÷3", "Deal them to 4 children now.", "12÷4", "3"),
+        ("3*4", "Show those 3 rows with 5 objects each instead.", "3*5", "15"),
+        ("7-3", "Start with 9 counters and remove the same 3 counters.", "9-3", "6"),
+        ("3+2", "This time show 3 objects joining 6 more.", "3+6", "9"),
+    ],
+)
+async def test_recount_changes_the_inputs_and_verifies_the_new_board(
+    start: str, line: str, fact: str, answer: str
+) -> None:
+    import json
+
+    from app.modules.math.tools.direct_counting import verified_counting_fence
+
+    settings = Settings(math_tools_enabled=True)
+    first = await counting_lesson(start, settings, line="Show me", mode="show")
+    assert first
+    saved = mark_server_answer_fences(first[1])
+    rows = [
+        SimpleNamespace(role="user", content=start),
+        SimpleNamespace(role="assistant", content=saved),
+    ]
+    assert "counting" in (lesson_questions(rows, line) or {})
+    rows.append(SimpleNamespace(role="user", content=line))
+    for choice in ("other", "try"):
+        begin_turn()
+        keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read(choice))))
+        result = await counting_followup(line, rows, settings)
+        if choice == "other":
+            assert result is None
+            continue
+        assert result
+        problem, verified, reply = result
+        assert problem == fact and verified.canonical_answer == answer
+        body = reply.split("\n")[1]
+        board = json.loads(body)
+        assert board["manual"] and board["answer"] == answer
+        assert board["object"] == json.loads(first[1].split("\n")[1])["object"]
+        assert verified_counting_fence(body, verified)
+        assert not verified_counting_fence(first[1].split("\n")[1], verified)
+        assert not verified_counting_fence(json.dumps({**board, "object": "?"}), verified)
+        assert (
+            counting_problem(
+                [("user", line), ("assistant", mark_server_answer_fences(reply))], "Replay"
+            )
+            == fact
+        )
+
+
+@pytest.mark.asyncio
+async def test_recount_declines_unbound_ambiguous_or_incomplete_data() -> None:
+    first = await counting_lesson(
+        "12÷3", Settings(math_tools_enabled=True), line="Show", mode="show"
+    )
+    assert first
+    saved = mark_server_answer_fences(first[1])
+    chat = [("user", "12÷3"), ("assistant", saved)]
+    for line in (
+        "Now use 6 counters",
+        "Now 12 apples among 5 groups",
+        "12 items and 0 groups",
+        "12.5 apples in 4 groups",
+        "12 apples in 4 groups then 2 more",
+        "20 items among 5 people",
+    ):
+        assert counting_problem(chat, line) is None
+    change = "12 apples among 4 kids"
+    assert counting_problem(_exchange("12÷3", "4"), change) is None
+    assert counting_problem([*chat, ("user", "hello"), ("assistant", "Hi!")], change) is None
+    assert (
+        counting_problem([("user", "12÷3"), ("assistant", saved.replace("🍎", "😄"))], change)
+        is None
+    )

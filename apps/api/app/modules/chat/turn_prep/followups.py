@@ -313,14 +313,15 @@ async def counting_followup(
     task = kept_for_turn(LIVE_READ)
     if not settings.math_tools_enabled or not isinstance(task, asyncio.Task):
         return None
-    problem = counting_problem(chat_before(recent, line), line)
+    chat = chat_before(recent, line)
+    problem = counting_problem(chat, line)
     if not problem:
         return None
     await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
     decision = settled_result(task)
     if decision is None or not decision.counting:
         return None
-    lesson = await counting_lesson(problem, settings, mode=decision.counting, line=line)
+    lesson = await counting_lesson(problem, settings, mode=decision.counting, line=line, chat=chat)
     return (problem, *lesson) if lesson else None
 
 

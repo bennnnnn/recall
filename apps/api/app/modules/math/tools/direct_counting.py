@@ -46,7 +46,7 @@ _MAX_ADD_SUBTRACT = 10
 _MAX_OBJECTS = 30
 
 
-def counting_picture(spec: ArithmeticWorkSpec) -> CountingSpec | None:
+def counting_picture(spec: ArithmeticWorkSpec, *, token: str | None = None) -> CountingSpec | None:
     """The counting picture for a two-number whole fact, or None when it is too big."""
     operation = _OPERATIONS.get(spec.operation)
     if operation is None or len(spec.operands) != 2:
@@ -58,11 +58,15 @@ def counting_picture(spec: ArithmeticWorkSpec) -> CountingSpec | None:
         return None
     if min(first, second, result) < 0 or not _fits(operation, first, second):
         return None
-    return _objects(operation, first, second, result)
+    return _objects(operation, first, second, result, token)
 
 
-def _objects(operation: _Operation, first: int, second: int, result: int) -> CountingSpec | None:
-    emoji, one, many = _OBJECTS[(first + second) % len(_OBJECTS)]
+def _objects(
+    operation: _Operation, first: int, second: int, result: int, token: str | None = None
+) -> CountingSpec | None:
+    emoji, one, many = next(
+        (item for item in _OBJECTS if item[0] == token), _OBJECTS[(first + second) % len(_OBJECTS)]
+    )
 
     def count(n: int) -> str:
         return f"{n} {one if n == 1 else many}"
@@ -124,7 +128,7 @@ def verified_counting_fence(body: str, verified: VerifiedMathBlock | None) -> st
     if not isinstance(data, dict) or data.get("type") != "counting":
         return None
     spec = arithmetic_work_spec(verified)
-    picture = counting_picture(spec) if spec is not None else None
+    picture = counting_picture(spec, token=verified.counting_token) if spec is not None else None
     # Playback is a presentation choice. Every mathematical field must still match.
     expected = picture.model_dump() if picture else {}
     if data.get("manual") is True:
@@ -182,7 +186,8 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     ):
         return None
     if not fresh:
-        return _last_fact(chat)
+        previous = _last_picture(chat)
+        return _fact(previous) if previous else None
     # A named representation owns the whole request, even when the
     # student also writes a fact that can be counted.
     from app.modules.math.tools.extractors.teaching import extract_teaching_intent
@@ -193,7 +198,9 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     if written_arithmetic_request(line) is not None:
         return None
     match = _EMBEDDED.match(plain)
-    if not match or not _prose(match[1]):
+    if not match:
+        return _recount(chat, plain)
+    if not _prose(match[1]):
         return None
     expression = re.sub(r"(?<=\d)[xX](?=\d)", "*", match[2])
     parsed = written_arithmetic_request(f"calculate {expression}")
@@ -217,7 +224,41 @@ def _operation(sign: str) -> _Operation | None:
     return next((op for op, symbol in _SIGNS.items() if symbol == sign.replace("/", "÷")), None)
 
 
-def _last_fact(chat: Sequence[tuple[str, str]]) -> str | None:
+def _fact(picture: CountingSpec) -> str:
+    return f"{picture.first}{_SIGNS[picture.operation]}{picture.second}"
+
+
+def _recount(chat: Sequence[tuple[str, str]], plain: str) -> str | None:
+    """Offer a single candidate to the intent read. Only an actual board carries
+    operand roles across prose. A lone count must fit just one position."""
+    counts = [int(n) for n in _COUNT.findall(plain)]
+    if len(counts) not in (1, 2) or not _prose(_COUNT.sub("", plain)):
+        return None
+    prior = _last_picture(chat, board_only=True)
+    if prior is None:
+        return None
+    first, second, op = prior.first, prior.second, prior.operation
+    pairs = {(counts[0], second), (first, counts[-1])}
+    if len(counts) == 2:
+        pairs &= {(counts[0], counts[1])}
+    valid = [(a, b) for a, b in pairs if _fits(op, a, b)]
+    if len(valid) != 1:
+        return None
+    a, b = valid[0]
+    return f"{a}{_SIGNS[op]}{b}"
+
+
+def counting_token(chat: Sequence[tuple[str, str]], line: str) -> str | None:
+    """A continuation keeps the saved counters. A fresh expression chooses its own."""
+    if _EMBEDDED.match(spoken_math_to_plain(line)):
+        return None
+    prior = _last_picture(chat, board_only=True)
+    return prior.object if prior else None
+
+
+def _last_picture(
+    chat: Sequence[tuple[str, str]], *, board_only: bool = False
+) -> CountingSpec | None:
     """Only the adjacent checked fact can start or continue a counting lesson.
 
     Re-read a saved picture as data, never as instructions. The schema proves
@@ -250,6 +291,8 @@ def _last_fact(chat: Sequence[tuple[str, str]]) -> str | None:
         return None
     result = int(values[0])
     if picture is None:
+        if board_only:
+            return None
         parsed = written_arithmetic_request(question)
         if parsed is None or requests_written_method(question):
             return None
@@ -262,7 +305,7 @@ def _last_fact(chat: Sequence[tuple[str, str]]) -> str | None:
         picture = _objects(operation, int(left), int(right), result)
     if picture is None or picture.result != result:
         return None
-    return f"{picture.first}{_SIGNS[picture.operation]}{picture.second}"
+    return picture if any(item[0] == picture.object for item in _OBJECTS) else None
 
 
 def counting_hint(picture: CountingSpec) -> str:

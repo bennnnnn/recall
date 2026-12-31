@@ -32,7 +32,12 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
         questions["counting"] = {
             "type": "choice",
             "instructions": (
-                f"The calculation is {problem}. What should happen to the counting "
+                f"Check the candidate {problem} against the whole request. If counts change "
+                "in prose, accept only an explicit continuation with the same objects, "
+                "operation and operand roles. Reject ambiguous changes, another operation "
+                "or a different order. For division the total comes first and group count "
+                "second. For multiplication it is rows then items per row. Choose other "
+                "on any mismatch. What should happen to the counting "
                 "demonstration for that calculation? A correction about the medium or source "
                 "of its visual means show it here using the app's own moving objects. "
                 "If the learner wants to control each step, choose try even when they "
