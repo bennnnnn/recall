@@ -21,7 +21,11 @@ from app.modules.math.tools.extractors.algebra import (
 )
 from app.modules.math.tools.extractors.approximation import extract_approximation_intent
 from app.modules.math.tools.extractors.calculus import CALCULUS_EXTRACTORS
-from app.modules.math.tools.extractors.calculus_applications import CALCULUS_APPLICATION_EXTRACTORS
+from app.modules.math.tools.extractors.calculus_applications import (
+    CALCULUS_APPLICATION_EXTRACTORS,
+    bind_region_area,
+    region_measure_follows,
+)
 from app.modules.math.tools.extractors.discrete_statistics import DISCRETE_STATISTICS_EXTRACTORS
 from app.modules.math.tools.extractors.functions import (
     FUNCTION_EXTRACTORS,
@@ -433,6 +437,13 @@ def _inequality_graph(normalized: str) -> MathIntent | None:
     return intent if intent and request_consumption_complete(core, intent) else None
 
 
+def _consumed_candidate(candidate: str, intent: MathIntent) -> bool:
+    """Audit the complete boundary, including a measure requested after the diagram."""
+    if intent.school_op == "area_between_curves":
+        candidate = bind_region_area(candidate)
+    return request_consumption_complete(candidate, intent)
+
+
 def _extract_math_intent_any(text: str) -> MathIntent | None:
     # iOS smart punctuation turns derivative primes into curly apostrophes, and a book's
     # double prime is two. Normalize them before every extractor while retaining the
@@ -458,7 +469,7 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
         if intent is None:
             return None
         intent._request_text = text.strip()
-        if not request_consumption_complete(candidate, intent) or (
+        if not _consumed_candidate(candidate, intent) or (
             aggregates is not None and not request_consumption_complete(normalized, intent)
         ):
             return None
@@ -619,7 +630,9 @@ def _extract_math_intent(text: str) -> MathIntent | None:
         tail = math_expr_or_none(peel_function_definition(roots_match.group(1)))
         if tail is not None and "=" not in tail:
             cleaned = f"solve {tail} = 0"
-    region_question = _REGION_QUESTION_RE.search(cleaned) is not None
+    region_question = _REGION_QUESTION_RE.search(cleaned) is not None or region_measure_follows(
+        cleaned
+    )
     for extractor in _INTENT_EXTRACTORS:
         # The math gate may have read the line already: its reads are reused.
         intent = read(extractor, cleaned)

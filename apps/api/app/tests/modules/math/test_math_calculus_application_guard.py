@@ -107,3 +107,30 @@ def test_neighbouring_kinds_still_answer(text: str, answer: str) -> None:
 def test_a_cylinder_volume_is_geometry_not_a_region() -> None:
     """ "volume" alone must not trip the guard — it needs a region word."""
     assert _verified_answer("what is the volume of a cylinder radius 2 height 5") is not None
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Shade the region enclosed by y=x² and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("Sketch the region bounded by y=x^2 and y=4. Compute the area.", r"\frac{32}{3}"),
+        ("Draw the region between y=x^2 and y=x, then calculate its area.", r"\frac{1}{6}"),
+        ("Shade the region between y=x^2 and y=2x from 0 to 1 and find its area.", r"\frac{2}{3}"),
+    ],
+)
+def test_the_area_can_follow_the_region(question: str, expected: str) -> None:
+    assert _verified_answer(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Shade the region enclosed by y=sin(x) and y=0. Find its area.",
+        "Shade the region enclosed by y=x² and y=2x. Find its area from 0 to 1.",
+        "Shade the region enclosed by y=x² and y=2x. Find the volume of revolution.",
+        "Shade the region enclosed by y=x² and y=2x. Restrict to x > 1. Find its area.",
+        "Shade the region enclosed by y=x² and y=2x. Calculate its area and arc length.",
+    ],
+)
+def test_a_declined_measure_after_the_region_never_verifies_just_the_roots(question: str) -> None:
+    assert _verified_answer(question) is None

@@ -140,8 +140,41 @@ def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[st
 
 # "the area of the region bounded by", "the area enclosed between": the region is the area's.
 _OF_REGION = r"(?:of\s+the\s+region\s+)?"
+_BOUNDARY = r"(?:between|enclosed\s+(?:by|between)|bounded\s+by)"
+_REGION_LEAD = re.compile(rf"\bregion\s+(?P<relation>{_BOUNDARY})\s+", re.I)
+_MEASURE = re.compile(r"\b(?:area|volume|arc\s+length)\b", re.I)
+_AREA_REQUEST = re.compile(
+    r"(?:[.;?!,]\s*|\s+)(?:(?:and|then|and then)\s+)?"
+    r"(?:find|calculate|compute|determine|what\s+is|give|work\s+out)\s+"
+    r"(?:(?:its|the|this|that|the\s+shaded)\s+)?area"
+    r"(?:\s+of\s+(?:the\s+)?(?:shaded\s+)?region)?[.?!]*\s*$",
+    re.I,
+)
+
+
+def region_measure_follows(text: str) -> bool:
+    """A requested measure after the boundary still rules out a system-only answer."""
+    lead = _REGION_LEAD.search(text)
+    return lead is not None and _MEASURE.search(text, lead.end()) is not None
+
+
+def bind_region_area(text: str) -> str:
+    """Bind a trailing area request to a single description of the region.
+
+    Reuse the ordinary reader with all boundary conditions intact. Never drop
+    an extra condition, a second setup, or a new sentence between the two.
+    """
+    lead = _REGION_LEAD.search(text)
+    if not lead or not (ask := _AREA_REQUEST.search(text, lead.end())):
+        return text
+    edges = text[lead.end() : ask.start()].rstrip(" ,")
+    if _SENTENCE_END.search(edges) or _REGION_LEAD.search(edges) or ";" in edges:
+        return text
+    return f"{text[: lead.start()]}area {lead['relation']} {edges}"
+
+
 _AREA_BETWEEN_RE = re.compile(
-    rf"\barea\s+{_OF_REGION}(?:between|enclosed\s+(?:by|between)|bounded\s+by)\s+",
+    rf"\barea\s+{_OF_REGION}{_BOUNDARY}\s+",
     re.IGNORECASE,
 )
 # What names a curve before its formula: "the graph of", "the curves", "the line".
@@ -212,6 +245,7 @@ def _states_interval(text: str, start: int, stop: int, lead: re.Match[str]) -> b
 
 
 def _area_between(cleaned: str) -> _Region | None:
+    cleaned = bind_region_area(cleaned)
     lead = _AREA_BETWEEN_RE.search(cleaned)
     if lead is None:
         return None
