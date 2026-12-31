@@ -84,12 +84,12 @@ describe("InteractiveFunctionPlot", () => {
     expect(plain.getByLabelText("rich.graph_expr_a11y, y = x^2")).toBeOnTheScreen();
   });
 
-  it("titles a vertical line and offers no editor for it", async () => {
+  it("keeps the supplied vertical line fixed while allowing new functions", async () => {
     const { getByText, queryByTestId } = await plot(spec({ type: "vertical", expr: "x = 3", x: 3 }));
     expect(getByText("x = 3")).toBeOnTheScreen();
     expect(queryByTestId("graph-expr-input")).toBeNull();
     expect(queryByTestId("graph-expr-input-math")).toBeNull();
-    expect(queryByTestId("graph-add-function")).toBeNull();
+    expect(queryByTestId("graph-add-function")).toBeOnTheScreen();
   });
 
   it("draws the legend as maths, and the field in its place while it is edited", async () => {

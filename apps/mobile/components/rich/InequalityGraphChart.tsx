@@ -85,16 +85,9 @@ export function InequalityGraphChart({ spec, width }: { spec: InequalityGraphSpe
   );
 }
 
-function HalfPlane({
-  source,
-  width,
-  height,
-  bounds,
-  accessibilityLabel,
-}: GraphFrame & {
-  source: InequalityGraphSpec;
-  accessibilityLabel: string;
-}) {
+type PlaneProps = GraphFrame & { source: InequalityGraphSpec; accessibilityLabel: string };
+
+function HalfPlane({ source, width, height, bounds, accessibilityLabel }: PlaneProps) {
   const clipId = useId().replace(/:/g, "");
   const theme = useTheme();
   const { t } = useTranslation();

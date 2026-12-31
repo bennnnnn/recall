@@ -96,6 +96,8 @@ export function PlotGraphCard({ graph, width, theme }: { graph: PlotGraph; width
     heightAt: (measured: number) => plotHeight(graph, measured, GRAPH_AXIS_PAD, PLOT_HEIGHT),
     pad: GRAPH_AXIS_PAD,
     equal: graph.equal,
+    usedColors: [...graph.curves, ...graph.lines, ...graph.points, ...graph.regions]
+      .map(item => plotColor(theme, item.color)),
     legend: <Legend drawing={drawing} theme={theme} />,
     render: (frame: GraphFrame) => (
       <PlotCanvas {...frame} graph={graph} drawing={drawing} theme={theme} label={label} />

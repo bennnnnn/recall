@@ -44,10 +44,7 @@ export function StaticGraph({ children }: { children: ReactNode }) {
 }
 
 const initial = { x: 0, y: 0, scale: 1 };
-function GraphPage({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const insets = useWindowInsets();
+function useGraphGestures() {
   const view = useSharedValue(initial);
   const origin = useSharedValue(initial);
   const frame = useSharedValue({ width: 0, height: 0 });
@@ -102,6 +99,14 @@ function GraphPage({ children, onClose }: { children: ReactNode; onClose: () => 
       { scale: view.value.scale * fit.value },
     ],
   }));
+  return { frame, size, view, transform, gesture: Gesture.Race(pinch, pan, toggle) };
+}
+
+function GraphPage({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const insets = useWindowInsets();
+  const { frame, size, view, transform, gesture } = useGraphGestures();
   return (
     <GestureHandlerRootView
       style={[
@@ -122,7 +127,7 @@ function GraphPage({ children, onClose }: { children: ReactNode; onClose: () => 
         accessibilityLabel={t("common.close")}
         style={s.close}
       />
-      <GestureDetector gesture={Gesture.Race(pinch, pan, toggle)}>
+      <GestureDetector gesture={gesture}>
         <View
           style={s.stage}
           testID="static-graph-viewer"

@@ -76,6 +76,37 @@ describe("a plot fence", () => {
     expect(viewer.getByTestId("graph-shade-0")).toBeTruthy();
   });
 
+  it("keeps both coordinate scales visible in a fractional window away from zero", async () => {
+    const fence = {
+      type: "points", points: [{ x: -3, y: -3, label: "A" }],
+      x_min: -4, x_max: -2, y_min: -4, y_max: -2,
+    };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    const svg = screen.getByTestId("points-graph");
+    const labels = svg.queryAll(node => node.props.content === "-3.5");
+    expect(labels).toHaveLength(2);
+    for (const label of labels) {
+      const { x, y } = label.parent!.props;
+      expect(x[0]).toBeGreaterThanOrEqual(0);
+      expect(x[0]).toBeLessThanOrEqual(svg.props.width);
+      expect(y[0]).toBeGreaterThanOrEqual(0);
+      expect(y[0]).toBeLessThanOrEqual(svg.props.height);
+    }
+  });
+
+  it("uses a free series colour before reusing any of the supplied plot colours", async () => {
+    const fence = {
+      ...body("c029"),
+      curves: [{ color: 0, label: "y = x²", segments: [[[-1, 1], [0, 0], [1, 1]]] }],
+      lines: [{ start: [0, -1], end: [0, 1], role: "line", color: 1, label: "x = 0" }],
+      regions: [], points: [],
+    };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    await fireEvent.press(screen.getByTestId("graph-add-function"));
+    const input = screen.getByTestId("graph-expr-input-0");
+    expect(JSON.stringify(input.parent!.parent!.toJSON())).toContain(lightTheme.graphSeries[2]);
+  });
+
   it("preserves equal units on the measured canvas after a layout change", async () => {
     const fence = { ...body("c029"), equal: true, x_min: -2, x_max: 2, y_min: -2, y_max: 2 };
     await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);

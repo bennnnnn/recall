@@ -50,6 +50,7 @@ export function CoordinatePlaneChart({
       heightAt: (measured: number) => pointsChartHeight(graph, measured, GRAPH_AXIS_PAD),
       pad: GRAPH_AXIS_PAD,
       equal: true,
+      usedColors: [theme.primary, planeColor(theme, "image")],
       render: (frame: GraphFrame) => <PlaneCanvas {...frame} graph={graph} theme={theme} />,
     }),
     [graph, theme],
@@ -101,6 +102,8 @@ function PlaneCanvas({
         gridColor={theme.border}
         xName="x"
         yName="y"
+        keepAxesInView
+        fractionalTicks
       />
       {graph.quadrants
         ? quadrantNumerals(graph).map((numeral) => {

@@ -53,20 +53,6 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
       <SeriesList legend={base?.legend} rows={rows} theme={theme} styles={explorerStyles} editor={editor} mode={mode} variable={spec.variable ?? "x"} />
     ) : null;
   const cardHeight = base?.heightAt(card.width) ?? CHART_HEIGHT;
-  const svgCard = (
-    <GraphCanvas
-      spec={spec}
-      theme={theme}
-      clipId={card.clipId}
-      width={card.width}
-      height={CHART_HEIGHT}
-      bounds={card.bounds}
-      drawn={card.drawn}
-      points={points}
-      verticalX={verticalX}
-    />
-  );
-
   return (
     <View
       style={[styles?.wrap, explorerStyles.card]}
@@ -87,29 +73,7 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
         accessibilityHint={t("rich.graph_expand_hint")}
         style={[explorerStyles.plotPress, { width: card.width, height: cardHeight }]}
       >
-        {base ? (
-          <BaseGraphCanvas base={base} width={card.width} height={cardHeight} bounds={card.bounds}
-            drawn={card.drawn} />
-        ) : plot.skia ? (
-          <Suspense fallback={svgCard}>
-            <SkiaGraphCanvasLazy
-              drawn={card.drawn}
-              points={points}
-              verticalX={verticalX}
-              xName={graphAxisNames(spec).x}
-              yName={graphAxisNames(spec).y}
-              xInPi={xAxisInPi(spec)}
-              width={card.width}
-              height={CHART_HEIGHT}
-              pad={GRAPH_AXIS_PAD}
-              theme={theme}
-              viewport={card.skiaViewport}
-              testID="skia-graph-card"
-            />
-          </Suspense>
-        ) : (
-          svgCard
-        )}
+        <CardCanvas base={base} spec={spec} plot={plot} theme={theme} height={cardHeight} />
         <View
           style={explorerStyles.expandBadge}
           pointerEvents="none"
@@ -143,6 +107,52 @@ export function InteractiveFunctionPlot({ spec, chartWidth, styles, theme, base 
         onCommitBounds={explorer.viewport.commitBounds}
       />
     </View>
+  );
+}
+
+type CardProps = Pick<Props, "base" | "spec" | "theme"> & {
+  plot: ReturnType<typeof useFunctionPlotState>;
+  height: number;
+};
+
+function CardCanvas({ base, spec, theme, plot, height }: CardProps) {
+  const { card, points, verticalX } = plot;
+  if (base) {
+    return <BaseGraphCanvas base={base} width={card.width} height={height} bounds={card.bounds}
+      drawn={card.drawn} />;
+  }
+  const svgCard = (
+    <GraphCanvas
+      spec={spec}
+      theme={theme}
+      clipId={card.clipId}
+      width={card.width}
+      height={CHART_HEIGHT}
+      bounds={card.bounds}
+      drawn={card.drawn}
+      points={points}
+      verticalX={verticalX}
+    />
+  );
+  return plot.skia ? (
+    <Suspense fallback={svgCard}>
+      <SkiaGraphCanvasLazy
+        drawn={card.drawn}
+        points={points}
+        verticalX={verticalX}
+        xName={graphAxisNames(spec).x}
+        yName={graphAxisNames(spec).y}
+        xInPi={xAxisInPi(spec)}
+        width={card.width}
+        height={CHART_HEIGHT}
+        pad={GRAPH_AXIS_PAD}
+        theme={theme}
+        viewport={card.skiaViewport}
+        testID="skia-graph-card"
+      />
+    </Suspense>
+  ) : (
+    svgCard
   );
 }
 

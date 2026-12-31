@@ -34,7 +34,13 @@ const SKIA_SAMPLES = 480;
 /** What both plots draw: the series, their colours and the plotted variable. */
 type Curves = { series: GraphSeriesState[]; palette: readonly string[]; variable: string };
 
-export type BaseWindow = { bounds: GraphView; heightAt: (width: number) => number; pad: number; equal?: boolean };
+export type BaseWindow = {
+  bounds: GraphView;
+  heightAt: (width: number) => number;
+  pad: number;
+  equal?: boolean;
+  usedColors?: readonly string[];
+};
 
 function fitWindow(bounds: GraphView, aspect: number): GraphView {
   const { xMin, xMax, yMin, yMax } = bounds;
@@ -189,9 +195,12 @@ export function useFunctionPlotState(spec: GraphSpec, chartWidth: number, theme:
     base || spec.type === "vertical" ? [] : seedExprs,
     seedFallbacks,
   );
-  const palette = useMemo(() => base || spec.type === "vertical"
-    ? [...theme.graphSeries.slice(1), theme.graphSeries[0]]
-    : theme.graphSeries, [base, spec.type, theme.graphSeries]);
+  const palette = useMemo(() => {
+    if (!base && spec.type !== "vertical") return theme.graphSeries;
+    // Use colours left free by the supplied drawing first, cycling only once exhausted.
+    const used = new Set(base?.usedColors ?? [theme.graphSeries[0]]);
+    return [...theme.graphSeries].sort((a, b) => Number(used.has(a)) - Number(used.has(b)));
+  }, [base, spec.type, theme.graphSeries]);
   const curves: Curves = { series, palette, variable: spec.variable ?? "x" };
   const points = useGraphPoints(spec, curves);
   const card = useCardPlot(spec, chartWidth, curves, base);
