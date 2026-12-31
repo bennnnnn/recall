@@ -238,9 +238,10 @@ async def formal_answer(
     # held to that for the values it may replace a card with and those it may check one by.
     # A model can solve its own equations consistently while dropping
     # the projection of a force. Such a reading must never replace a card.
-    joule = result_reading("J")
+    from app.modules.physics.ask import asked_phrases
+
     expected_work = None
-    if joule and dimensions == {joule[0]}:
+    if dimensions and asked_phrases(question) in {("work",), ("work done",)}:
         from app.modules.physics.scene_drawing.force_path import projected_work
 
         expected_work = projected_work(question)

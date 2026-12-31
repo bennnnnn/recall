@@ -56,6 +56,10 @@ def test_area(question: str, axis: str, vertices: list[list[float]], title: str)
     [
         "linearly from 2 N to 10 N over 4 s",
         "nonlinearly from 2 N to 10 N over 4 m",
+        "non-linearly from 2 N to 10 N over 4 m",
+        "not linearly from 2 N to 10 N over 4 m",
+        "linearly from 2 N to 10 N over 4 m and falls linearly to zero over the same distance",
+        "linearly from 2 N to 10 N over 4 m and stays constant for the same distance",
         "linearly from 2 N to 10 N over 4 m at 30 degrees",
         "linearly from 2 N to 10 N over 4 m then falls to zero",
         "linearly from 2 N to 10 N over 4 m and remains constant for another two metres",
@@ -132,6 +136,7 @@ async def test_formal_work_must_agree_with_the_projection(direction: str, valid:
     "instruction",
     [
         "Plot the force-displacement graph, then find the work.",
+        "Plot the force-displacement graph, then find the work to 2 significant figures.",
         "Find work then plot force against displacement.",
         "Draw F vs x then calculate the signed area.",
     ],
@@ -140,3 +145,25 @@ def test_instruction_order_keeps_the_physical_path(instruction: str) -> None:
     q = f"A force increases linearly from 2 N to 10 N over 4 m. {instruction}"
     (fence,) = problem_fences([], q, [], True)
     assert json.loads(fence.splitlines()[1])["title"] == "Signed area = 24 N·m"
+
+
+@pytest.mark.asyncio
+async def test_energy_change_is_not_the_forces_work() -> None:
+    q = (
+        "A conservative force parallel to the displacement increases linearly "
+        "from 2 N to 10 N over 4 m. Find the change in potential energy."
+    )
+    setup = FormalProblem.model_validate(
+        {
+            "givens": [
+                {"symbol": s, "value": str(v), "unit": u, "quote": f"{v} {u}"}
+                for s, v, u in [("a", 2, "N"), ("b", 10, "N"), ("d", 4, "m")]
+            ],
+            "unknowns": [{"symbol": "U", "unit": "J"}],
+            "equations": ["U = -(a+b)*d/2"],
+            "asked": [{"symbol": "U", "unit": "J", "answer": -24}],
+        }
+    )
+    with patch.object(formal_read, "read_physics_setup", AsyncMock(return_value=setup)):
+        answer = await formal_read.formal_answer(q, Settings())
+    assert answer and answer.values[0].value == -24

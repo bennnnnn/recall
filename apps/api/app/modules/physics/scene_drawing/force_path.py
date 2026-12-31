@@ -14,6 +14,7 @@ from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.unread import unread_in_request
 from app.modules.physics.work_direction import conflicting_work_direction, work_angle
 from app.services.law_binding.ask import ASK_VERBS
+from app.services.stem.school_rounding import without_asked_rounding
 
 _AXES = re.compile(
     r"\b(?:force|F)\s*(?:[-\u2013\u2212]|vs\.?|versus|against)\s*(time|t|displacement|distance|position|x)\b",
@@ -21,10 +22,20 @@ _AXES = re.compile(
 )
 _STEP = re.compile(r"\bthen\b", re.I)
 _CHANGE = re.compile(
-    r"\blinearly\s+(?P<start>from\s+@force\s+)?to\s+(?P<end>@force|zero)"
+    r"(?<!\S)linearly\s+(?P<start>from\s+@force\s+)?to\s+(?P<end>@force|zero)"
     r"\s+(?P<at>in|over|by|at)\s+@axis\b",
     re.I,
 )
+
+
+def _instruction(text: str) -> bool:
+    """Only a request may follow a complete segment without starting another."""
+    rest = text.strip(" \t\r\n,.;:?!")
+    rest = re.sub(r"^and\s+", "", rest, flags=re.I)
+    if not rest:
+        return True
+    request = without_picture_requests(rest)
+    return not request or bool(ASK_VERBS.match(request))
 
 
 def _segment(
@@ -45,6 +56,13 @@ def _segment(
     match = _CHANGE.search(pattern)
     if not match or len(values) != match[0].count("@") or pattern.count("@") != len(values):
         return None
+    # Accept a single affirmative phase. Extra phases can refer to the
+    # earlier distance without writing another number.
+    prefix = pattern[: match.start()]
+    if re.search(r"\b(?:no[nt]|never|linearly)\b|n['\u2019]t\b", prefix, re.I):
+        return None
+    if not _instruction(pattern[match.end() :]):
+        return None
     start = values[0] if match["start"] else previous
     if start is None or (previous is not None and start != previous):
         return None
@@ -55,6 +73,7 @@ def _segment(
 def _vertices(text: str, unit: str) -> list[tuple[float, float]]:
     """Follow a continuous path from the origin of the horizontal axis.
     'In' and 'over' give increments. 'By' and 'at' give endpoints."""
+    text = without_asked_rounding(text)
     parts = _STEP.split(text)
     if len(parts) > 10 or "@" in text or unread_in_request(text) is not None:
         return []
@@ -64,10 +83,8 @@ def _vertices(text: str, unit: str) -> list[tuple[float, float]]:
         stated = Stated.of(part)
         # An instruction may follow a phase separator. Skip only a
         # standalone request with no additional measurements.
-        if not stated.left and not any(c.isdigit() for c in part):
-            request = without_picture_requests(part.strip())
-            if not request or ASK_VERBS.match(request):
-                continue
+        if not stated.left and not any(c.isdigit() for c in part) and _instruction(part):
+            continue
         segment = _segment(stated, unit, points[-1][1] if points else None)
         if not segment:
             return []
