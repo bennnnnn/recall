@@ -99,6 +99,21 @@ describe("a plot fence", () => {
     }
   });
 
+  it("keeps a negative y tick entirely visible when the axis docks on the left", async () => {
+    const fence = {
+      type: "points", points: [{ x: 3, y: -3, label: "A" }],
+      x_min: 2, x_max: 4, y_min: -4, y_max: -2,
+    };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    const svg = screen.getByTestId("base-graph").queryAll(node => node.type === "RNSVGSvgView")[0];
+    const [label] = svg.queryAll(node => node.props.content === "-3.5");
+    const { x, font } = label.parent!.props;
+    const width = label.props.content.length * font.fontSize * 0.65;
+    const left = x[0] - (font.textAnchor === "end" ? width : font.textAnchor === "middle" ? width / 2 : 0);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left + width).toBeLessThanOrEqual(svg.props.width);
+  });
+
   it("uses a free series colour before reusing any of the supplied plot colours", async () => {
     const fence = {
       ...body("c029"),

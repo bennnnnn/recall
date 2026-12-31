@@ -4,7 +4,7 @@
   "components/markdown/rules/lists.tsx::listRules.list_item": 111,
   "components/rich/AnswerBlock.tsx::AnswerBlock": 146,
   "components/rich/CalculatorBlock.tsx::CalculatorCard": 137,
-  "components/rich/CartesianAxes.tsx::CartesianAxes": 157,
+  "components/rich/CartesianAxes.tsx::CartesianAxes": 156,
   "components/rich/ChemistrySceneBlock.tsx::SceneBody": 117,
   "components/rich/NumberLineChart.tsx::SvgNumberLineChart": 123,
   "components/rich/SimulationBlock.tsx::SimulationBlock": 238,

@@ -32,6 +32,11 @@ type Props = {
 
 const TICK_FONT = 11;
 
+// Leave the entire signed tick on the canvas as either axis approaches an edge.
+function tickWidth(label: string) {
+  return label.length * TICK_FONT * 0.72;
+}
+
 /** Grid, axes, and even tick labels for a function/trajectory plot. */
 export function CartesianAxes({
   width,
@@ -118,17 +123,19 @@ export function CartesianAxes({
       {xTicks.map((n) => {
         if (Math.abs(n) < 1e-9) return null;
         const { px } = mapGraphPoint(n, 0, bounds, width, height, pad);
+        const label = xLabel(n);
+        const half = tickWidth(label) / 2;
         return (
           <SvgText
             key={`lx-${n}`}
-            x={px}
+            x={Math.min(width - half, Math.max(half, px))}
             y={xAxisY + 16}
             fill={labelColor}
             fontSize={TICK_FONT}
             {...Weight.regular}
             textAnchor="middle"
           >
-            {xLabel(n)}
+            {label}
           </SvgText>
         );
       })}
@@ -136,17 +143,19 @@ export function CartesianAxes({
         if (Math.abs(n) < 1e-9) return null;
         const { py } = mapGraphPoint(0, n, bounds, width, height, pad);
         if (py < pad + 12) return null;
+        const label = formatAxisNumber(n, true);
+        const right = yAxisX < tickWidth(label) + 6;
         return (
           <SvgText
             key={`ly-${n}`}
-            x={Math.max(4, yAxisX - 6)}
+            x={yAxisX + (right ? 6 : -6)}
             y={py + 4}
             fill={labelColor}
             fontSize={TICK_FONT}
             {...Weight.regular}
-            textAnchor="end"
+            textAnchor={right ? "start" : "end"}
           >
-            {formatAxisNumber(n, true)}
+            {label}
           </SvgText>
         );
       })}
@@ -172,18 +181,13 @@ export function CartesianAxes({
       >
         {xName}
       </SvgText>
-      {/* Anchored at its start, not its middle. A centred label puts half its
-          width to the left of the axis, and the axis sits at `pad` — so
-          anything longer than ~2·pad ran off the canvas and was clipped:
-          "Velocity (m/s)" rendered as "elocity (m/s)". Growing rightward from
-          the axis cannot clip, and the top-left of a plot is empty anyway. */}
       <SvgText
-        x={Math.max(yAxisX - TICK_FONT, 2)}
+        x={yAxisX > width / 2 ? yAxisX : Math.max(yAxisX - TICK_FONT, 2)}
         y={pad - 2}
         fill={labelColor}
         fontSize={TICK_FONT}
         {...Weight.regular}
-        textAnchor="start"
+        textAnchor={yAxisX > width / 2 ? "end" : "start"}
       >
         {yName}
       </SvgText>
