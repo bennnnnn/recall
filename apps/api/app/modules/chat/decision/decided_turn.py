@@ -78,6 +78,7 @@ from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thi
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
+from app.modules.chat.picture_talk import asks_for_code
 from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import follow_note, practises
@@ -115,7 +116,7 @@ from app.modules.turn_reading.lesson_flow import (
     outline_awaits_pick,
 )
 from app.modules.turn_reading.school_question import is_school_exercise
-from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE
+from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE, PENDING_PICTURE_NOTE
 from app.services.text.draft_fences import draft_langs
 from app.services.text.md_fence_scan import line_fences
 
@@ -303,10 +304,18 @@ def _leave_the_picture(ctx: StreamContext, settings: Settings, read: TurnDecisio
         ctx.prompt_messages, plan_of(ctx.user_message_content or "", settings)
     )
     # A request to see what the conversation is about has its own note (``_follow_note``).
-    if not solve_draws(ctx.verified_subject, read.picture) or shows_it(read):
+    if shows_it(read):
+        return
+    if solve_draws(ctx.verified_subject, read.picture):
+        note = DRAWN_PICTURE_NOTE
+    elif ctx.drawing is None and not asks_for_code(ctx.user_message_content or ""):
+        # A figure running alongside the reply owns presentation too. Its
+        # outcome is unknown. Never interfere with a model drawing contract.
+        note = PENDING_PICTURE_NOTE
+    else:
         return
     note_prompt_rule("drawn_picture")
-    ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, DRAWN_PICTURE_NOTE)
+    ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
 
 
 async def _the_read(ctx: StreamContext, settings: Settings) -> TurnDecision | None:

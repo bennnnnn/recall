@@ -365,3 +365,21 @@ async def test_finalize_does_what_the_prompt_was_told(told: bool, drawn: bool) -
     state = _state("x", live_read=_done(_read("physics", "diagram")))
     state.ctx.problem_picture = told
     assert app_draws_the_picture(state.ctx) is drawn
+
+
+@pytest.mark.parametrize("subject", ["chemistry", "physics", "maths"])
+def test_independent_picture_reserves_presentation_but_never_promises_a_result(
+    subject: str,
+) -> None:
+    from app.modules.chat.decision.decided_turn import _leave_the_picture
+    from app.services.stem.picture_copy import PENDING_PICTURE_NOTE
+
+    read = _read(subject, "diagram")
+    ctx = _state("x").ctx
+    _leave_the_picture(ctx, Settings(), read)
+    assert ctx.prompt_messages[-2]["content"] == PENDING_PICTURE_NOTE
+    for other in (_state("x", drawing=MagicMock()).ctx, _state("x").ctx):
+        if other.drawing is None:
+            other.user_message_content = "Write the Python code to animate this"
+        _leave_the_picture(other, Settings(), read)
+        assert PENDING_PICTURE_NOTE not in [m["content"] for m in other.prompt_messages]
