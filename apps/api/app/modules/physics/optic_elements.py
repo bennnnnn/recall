@@ -21,7 +21,9 @@ from __future__ import annotations
 import re
 
 _INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
-_TRANSITION = re.compile(r"\b(?:to|into|enters?|entering|strikes?|hits?|incident on|falls on)\b")
+_TRANSITION = re.compile(
+    r"\b(?:to|into|through|enters?|entering|strikes?|hits?|incident on|falls on)\b"
+)
 
 
 def implied_incident_index(lower: str) -> float | None:

@@ -15,11 +15,11 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.core.readings import reading
 from app.modules.physics.extractors.cues import FROM_REST_RE
-from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.extractors.surface_gravity import detect_gravity, gravity_at
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
@@ -136,7 +136,11 @@ class Stated:
     def of(cls, text: str) -> Stated:
         plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
         quantities = [
-            given
+            # Apply the solver's implicit SI unit only to a labelled g.
+            # An index or another dimensionless assignment remains distinct.
+            replace(given, dimension=dimension_of("m/s^2"), unit="m/s^2", si=given.value)
+            if given.dimension is None and gravity_at(plain, given.start, given.end)
+            else given
             for given in read_givens(plain, PHYSICS_UNITS)
             if given.dimension is not None
             or "." in plain[given.start : given.end]

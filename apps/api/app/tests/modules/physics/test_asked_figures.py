@@ -358,6 +358,15 @@ def test_an_overtone_draws_nothing() -> None:
     assert _drawn(question, [], block) == []
 
 
+@pytest.mark.parametrize("extra", [{}, {"g": "10 m/s²"}])
+def test_implicit_gravity_unit_is_shared_with_fall_scenes(extra: dict[str, str]) -> None:
+    question = "A ball is dropped from a height of 20 m. Find the time to ground. Use g=10."
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m", **extra}}
+    (scene,) = _drawn(question, [], block)
+    assert scene["type"] == "projectile_motion"
+    assert not _drawn(question.replace("g=10", "n=10"), [], block)
+
+
 def test_animation_uses_the_stated_fall_and_does_not_answer_a_different_question() -> None:
     from app.modules.physics.extract import extract_physics_intent
 

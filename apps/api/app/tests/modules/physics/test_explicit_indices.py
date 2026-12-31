@@ -45,7 +45,7 @@ def test_an_explicit_incident_index_cannot_fill_both_media() -> None:
     assert extract_physics_intent(question) is None
 
 
-@pytest.mark.parametrize("link", ["to", "into"])
+@pytest.mark.parametrize("link", ["to", "into", "through a slab of"])
 def test_unstated_source_does_not_take_the_destination_index(link: str) -> None:
     text = (
         f"Light goes from air {link} glass of refractive index 1.5 at 30° to the normal. "
