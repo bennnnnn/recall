@@ -14,8 +14,13 @@ import math
 import re
 from collections.abc import Iterable
 
+from app.modules.physics.bodies import names_body_without_school_gravity, names_two_school_gravities
 from app.modules.physics.extractors.kinematics import gravity_moves_it
-from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.extractors.surface_gravity import (
+    detect_gravity,
+    gravity_unit_unread,
+    stated_gravity,
+)
 from app.modules.physics.force_mentions import air_resistance_set_aside, air_resistance_stated
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.scene_drawing.values import plain_text, starts_from_rest
@@ -106,11 +111,18 @@ def is_vertical_release(text: str, accelerations: Iterable[float] = ()) -> bool:
     """A body released from rest that gravity alone moves straight down, at ``accelerations``
     too (the reading's own a, which is the fall's g: "it accelerates at 10 m/s²" is solved
     and drawn at 10, review of #3114)."""
+    if not released_from_rest(text) or not gravity_moves_it(text.lower()):
+        return False
+    if gravity_unit_unread(text) or (
+        stated_gravity(text) is None
+        and (
+            names_body_without_school_gravity(text.lower())
+            or names_two_school_gravities(text.lower())
+        )
+    ):
+        return False
     taken = [abs(acceleration) for acceleration in accelerations]
     g = taken[0] if taken else None
-    return (
-        released_from_rest(text)
-        and gravity_moves_it(text.lower())
-        and not fall_disturbed(text, g=g)
-        and all(falls_at_g(acceleration, text, g) for acceleration in taken)
+    return not fall_disturbed(text, g=g) and all(
+        falls_at_g(acceleration, text, g) for acceleration in taken
     )

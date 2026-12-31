@@ -7,8 +7,8 @@ import re
 
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.surface_gravity import detect_gravity
-from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.apparatus import powered_load
+from app.modules.physics.scene_drawing.guards import free_release
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
@@ -20,9 +20,9 @@ from app.modules.physics.solvers.si import params_in_si
 
 def stated_scene(question: str) -> SimulationBlockSpec | None:
     """Use every quantity once. No second body, alternative value or viewing window."""
-    from app.modules.physics.scene_drawing.describe import _CONDITION_OR_COMPARISON
+    from app.modules.physics.scene_drawing.describe import conditional_setup
 
-    if _CONDITION_OR_COMPARISON.search(question):
+    if conditional_setup(question):
         return None
     stated = Stated.of(question)
     values = {g.dimension: g.si for g in stated.left}
@@ -54,7 +54,7 @@ _DROP = re.compile(
 
 
 def _release(stated: Stated) -> SimulationBlockSpec | None:
-    if not is_vertical_release(stated.text):
+    if not free_release(stated.text):
         return None
     length = next(g for g in stated.left if g.dimension == dimension_of("m"))
     mass = next(g.si for g in stated.left if g.dimension == dimension_of("kg"))

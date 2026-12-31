@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
+from app.modules.physics.scene_drawing import figure_read
 from app.modules.physics.scene_drawing.figure_read import draw_physics_figure, problem_fences
 from app.modules.physics.scene_drawing.known_setup import stated_scene
 
@@ -19,8 +20,9 @@ LOAD = "A 12 V battery powers a 4 Ω resistor. Find current and power, then anim
     ("query", "kind"), [(WORK, "vector_sum"), (FALL, "projectile_motion"), (LOAD, "circuit")]
 )
 async def test_missing_read_still_draws_an_explicit_setup(query: str, kind: str) -> None:
-    with patch(
-        "app.modules.physics.scene_drawing.figure_read.read_physics_picture",
+    with patch.object(
+        figure_read,
+        "read_physics_picture",
         new=AsyncMock(return_value=[]),
     ):
         drawn = await draw_physics_figure(
@@ -82,3 +84,25 @@ def test_load_keeps_the_actual_resistance_and_source() -> None:
 )
 def test_incomplete_or_extra_data_has_no_fallback(query: str) -> None:
     assert stated_scene(query) is None
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "On Jupiter, a 2 kg ball is dropped from 5 m.",
+        "On a distant planet a 2 kg ball falls from rest through 5 m.",
+        "A 2 kg pendulum bob is released from rest from a height of 0.5 m above its lowest point.",
+        "A 2 kg mass attached to a spring is released from a height of 1 m.",
+        "A 2 kg block on a track is released from rest from a height of 5 m.",
+    ],
+)
+def test_height_alone_does_not_determine_a_drop(setup: str) -> None:
+    assert not problem_fences([], setup + " Animate its motion.", [], True)
+
+
+@pytest.mark.parametrize(
+    ("setting", "energy"), [("On Jupiter, g=24 m/s².", 240), ("On the Moon,", 16.2)]
+)
+def test_release_respects_a_known_or_stated_gravity(setting: str, energy: float) -> None:
+    scene = stated_scene(f"{setting} A 2 kg ball is dropped from 5 m. Animate its fall.")
+    assert scene and scene.alt and str(energy) in scene.alt
