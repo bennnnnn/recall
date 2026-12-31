@@ -189,7 +189,9 @@ def _elastic_line(text: str) -> list[tuple[float, float]]:
     x, f = values.get(dimension_of("m")), values.get(dimension_of("N"))
     if not x or not f or min(x, f) <= 0 or not math.isfinite(x * f):
         return []
-    for reading in setup_readings(text):
+    # Reuse the ordinary extension reader when the only ask is the plot.
+    setup = without_picture_requests(text)
+    for reading in setup_readings(setup + " Find the spring constant.") + setup_readings(text):
         if reading.physics_op == "spring_constant_force" and params_in_si(reading) == {
             "x": x,
             "F": f,

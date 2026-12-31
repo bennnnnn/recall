@@ -91,3 +91,20 @@ def test_waterline_is_set_by_density_ratio() -> None:
 )
 def test_not_enough_for_this_scene(q: str) -> None:
     assert not problem_fences([], q, [], True)
+
+
+def test_quantity_requests_do_not_gate_a_complete_picture() -> None:
+    assert _scene(_WHEEL.replace("centripetal acceleration", "acceleration")).type == "orbit"
+    assert _scene(_SPRING.replace("period", "frequency")).bodies == _scene(_SPRING).bodies
+    graph_only = _ELASTIC.replace("Find its spring constant and stored energy. ", "")
+    assert problem_fences([], graph_only, [], True) == problem_fences([], _ELASTIC, [], True)
+    assert not problem_fences([], _WHEEL + " It has angular acceleration.", [], True)
+
+
+def test_hanging_release_starts_on_the_stated_side() -> None:
+    hanging = _SPRING.replace("on a", "hanging from a")
+    for side, start in [("above", max), ("below", min)]:
+        scene = _scene(hanging.replace("to the right of", side))
+        ys = [y for _, y in scene.bodies[0].path]
+        assert not scene.ground and ys[0] == start(ys)
+        assert max(ys) - min(ys) == pytest.approx(0.1, rel=0.002)

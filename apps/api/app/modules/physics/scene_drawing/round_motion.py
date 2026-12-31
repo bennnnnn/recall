@@ -45,7 +45,12 @@ def round_motion(stated: Stated) -> SimulationBlockSpec | None:
 
 def permits_uniform_lap(text: str) -> bool:
     """Radial acceleration changes the heading, not the speed along the path."""
-    along = re.sub(r"\b(?:centripetal|radial|inward|normal)\s+acceleration\b", "", text, flags=re.I)
+    # An unqualified acceleration in the ask may be the inward acceleration.
+    # Angular and tangential acceleration, or a verb stating a speed change,
+    # still rule out one constant-speed revolution.
+    if re.search(r"\b(?:angular|tangential)\s+acceleration\b", text, re.I):
+        return False
+    along = re.sub(r"\bacceleration\b", "", text, flags=re.I)
     return not read_motion(along).changes_speed and not re.search(
         r"\b(?:vertical|banked|diameter|chang(?:e[sd]?|ing)|slowing|instantaneous|initially|"
         r"variable|var(?:y|ies|ying)|non[- ]?uniform|increas\w*|decreas\w*)\b",

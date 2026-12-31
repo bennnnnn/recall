@@ -8,6 +8,7 @@ import re
 from app.modules.physics.display import plain_number
 from app.modules.physics.force_mentions import force_set_aside
 from app.modules.physics.page_sense import stated_turns
+from app.modules.physics.request_context import with_request_context
 from app.modules.physics.scene_drawing.round_motion import permits_uniform_lap
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -37,6 +38,19 @@ def _other_effects(text: str) -> bool:
     )
 
 
+def _release(scene: SimulationBlockSpec, text: str) -> SimulationBlockSpec | None:
+    """The hanging solver starts below equilibrium. An upper release is half a cycle later."""
+    if scene.type != "spring" or not re.search(r"\b(?:above|upwards?|lifted|raised)\b", text, re.I):
+        return scene
+    if scene.ground or re.search(r"\b(?:below|downwards?)\b", text, re.I):
+        return None
+    body = scene.bodies[0]
+    ys = [y for _, y in body.path]
+    twice_rest = max(ys) + min(ys)
+    path = [[x, twice_rest - y] for x, y in body.path]
+    return scene.model_copy(update={"bodies": [body.model_copy(update={"path": path})]})
+
+
 def solved_motion(stated: Stated) -> SimulationBlockSpec | None:
     """Prefer the solver's own samples when multiple asks describe one motion."""
     text = stated.text
@@ -60,15 +74,30 @@ def solved_motion(stated: Stated) -> SimulationBlockSpec | None:
         return None
     scenes = []
     for reading in setup_readings(text):
-        if reading.physics_op not in allowed or params_in_si(reading) != expected:
+        if reading.physics_op not in allowed:
             return None
+        params = params_in_si(reading)
+        # A frequency reading carries no amplitude. It can corroborate a
+        # complete reading, but cannot supply the displacement on its own.
+        if reading.physics_op == "shm_frequency" and params == {
+            "m": expected["m"],
+            "k": expected["k"],
+        }:
+            continue
+        if params != expected:
+            return None
+        if reading.physics_op == "spring_max_speed":
+            # Same complete physical setup. Only the period solver owns the path.
+            reading = with_request_context(
+                reading.model_copy(update={"physics_op": "shm_period"}), text
+            )
         try:
             scenes.extend(solve_physics(reading).simulation_specs or [])
         except (SolveServiceError, ArithmeticError, ValueError):
             return None
     if not scenes or any(scene.bodies != scenes[0].bodies for scene in scenes):
         return None
-    return scenes[0]
+    return _release(scenes[0], text)
 
 
 def uniform_rotation(stated: Stated) -> SimulationBlockSpec | None:
