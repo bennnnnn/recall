@@ -36,6 +36,7 @@ from app.services.stem.answer_fence import mark_server_answer_fences
         "Draw the line where x = -2.5",
         "Show x=6",
         "Show a line at x=3",
+        "Draw a straight line at x=3",
     ],
 )
 async def test_literal_plot_preserves_canonical_data_and_reaches_first_token_without_model(query):
@@ -110,6 +111,12 @@ def test_evaluation_does_not_replace_the_requested_operation(query, kind, operat
     intent = extract_math_intent(query)
     assert intent is not None
     assert (intent.kind, intent.operation) == (kind, operation)
+
+
+@pytest.mark.parametrize("style", ["straight", "dashed", "dotted", "solid", "dashed vertical"])
+def test_line_presentation_preserves_the_literal_coordinate(style):
+    intent = extract_math_intent(f"Draw a {style} line at x=-2.5")
+    assert intent and intent.kind == "vertical" and intent.point_x == -2.5
 
 
 def _vertical_block(**changes) -> VerifiedMathBlock:

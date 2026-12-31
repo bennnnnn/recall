@@ -168,7 +168,7 @@ def _literal_vertical(
         return False
     if request.lower().startswith("a "):
         request = request[2:]
-    for prefix in ("vertical line ", "line "):
+    for prefix in ("vertical line ", "straight line ", "line "):
         if request.lower().startswith(prefix):
             request = request[len(prefix) :]
             # A locator belongs to the line noun, never to a bare evaluation.

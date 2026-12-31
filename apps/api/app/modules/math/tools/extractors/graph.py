@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.math.match.graph import _COORDINATE_LIST
+from app.modules.math.match.graph import COORDINATE_LIST
 from app.modules.math.match.letter_runs import MATH_MULTI_LETTER
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
@@ -329,7 +329,7 @@ def _extract_graph_intent(cleaned: str) -> MathIntent | None:
     guarded = math_expr_or_none(stripped)
     # Lists of observations are chart data, not scalar relations. A
     # supported multi-curve request has already been read separately.
-    if guarded is None or _COORDINATE_LIST.match(guarded):
+    if guarded is None or COORDINATE_LIST.match(guarded):
         return MathIntent(
             kind="graph", expr="", operation="graph", graph_x_min=x_min, graph_x_max=x_max
         )
