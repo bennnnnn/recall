@@ -7,6 +7,7 @@ import re
 
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.cues import FROM_REST_RE
+from app.modules.physics.motion import read_motion
 from app.modules.physics.page_sense import stated_turns
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -42,13 +43,21 @@ def round_motion(stated: Stated) -> SimulationBlockSpec | None:
     return None
 
 
+def permits_uniform_lap(text: str) -> bool:
+    """Radial acceleration changes the heading, not the speed along the path."""
+    along = re.sub(r"\b(?:centripetal|radial|inward|normal)\s+acceleration\b", "", text, flags=re.I)
+    return not read_motion(along).changes_speed and not re.search(
+        r"\b(?:vertical|banked|diameter|chang(?:e[sd]?|ing)|slowing|instantaneous|initially|"
+        r"variable|var(?:y|ies|ying)|non[- ]?uniform|increas\w*|decreas\w*)\b",
+        along,
+        re.I,
+    )
+
+
 def _uniform(stated: Stated, p: dict[str, float], clockwise: bool) -> SimulationBlockSpec | None:
     # A vertical loop or a speed at an instant does not determine a whole lap.
-    if not re.search(r"\b(?:circle|circular)\b", stated.text, re.I) or re.search(
-        r"\b(?:vertical|banked|diameter|changing|slowing|accelerating|instantaneous"
-        r"|initially|variable|non[- ]?uniform|slows?|speeds up|accelerates?)\b",
-        stated.text,
-        re.I,
+    if not re.search(r"\b(?:circle|circular)\b", stated.text, re.I) or not permits_uniform_lap(
+        stated.text
     ):
         return None
     if not {"r", "v"} <= p.keys() <= {"r", "v", "m"}:

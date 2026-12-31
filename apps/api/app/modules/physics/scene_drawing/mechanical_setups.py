@@ -6,7 +6,9 @@ import math
 import re
 
 from app.modules.physics.display import plain_number
+from app.modules.physics.force_mentions import force_set_aside
 from app.modules.physics.page_sense import stated_turns
+from app.modules.physics.scene_drawing.round_motion import permits_uniform_lap
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
@@ -19,16 +21,26 @@ from app.services.solving import SolveServiceError
 
 _OTHER = re.compile(
     r"\b(?:not|instead|except|another|then|initially|varying|variable|decelerat\w*|"
-    r"accelerating|drag|resistance|friction|damp\w*|left|compressed|rolling|diameter|"
+    r"accelerating|left|compressed|rolling|diameter|"
     r"height above|altitude|elliptic\w*|slows?|slowing|speeds up|slipping)\b",
     re.I,
 )
 
 
+_LOSS = re.compile(r"\b(?:(?:air\s+)?(?:drag|resistance|friction)|damp\w*)\b")
+
+
+def _other_effects(text: str) -> bool:
+    lower = text.lower()
+    return bool(_OTHER.search(lower)) or any(
+        not force_set_aside(lower, mention) for mention in _LOSS.finditer(lower)
+    )
+
+
 def solved_motion(stated: Stated) -> SimulationBlockSpec | None:
     """Prefer the solver's own samples when multiple asks describe one motion."""
     text = stated.text
-    if _OTHER.search(text) or unread_in_request(text):
+    if _other_effects(text) or unread_in_request(text):
         return None
     values = {g.dimension: g.si for g in stated.left}
     if len(values) != len(stated.left):
@@ -63,7 +75,13 @@ def uniform_rotation(stated: Stated) -> SimulationBlockSpec | None:
     """One fixed radius and either angular speed or a central gravitational parameter."""
     text = stated.text
     senses = stated_turns(text)
-    if len(stated.left) != 2 or len(senses) > 1 or _OTHER.search(text) or unread_in_request(text):
+    if (
+        len(stated.left) != 2
+        or len(senses) > 1
+        or not permits_uniform_lap(text)
+        or _other_effects(text)
+        or unread_in_request(text)
+    ):
         return None
     lengths = [g for g in stated.left if g.dimension == dimension_of("m")]
     if len(lengths) != 1:
@@ -117,7 +135,7 @@ def floating_cube(stated: Stated) -> SimulationBlockSpec | None:
     afloat = re.search(r"\bfloat(?:s|ing)?\s+(?:freely\s+)?(?:on|in)\b", text, re.I)
     if (
         not afloat
-        or _OTHER.search(text)
+        or _other_effects(text)
         or re.search(r"\b(?:held|load|attached|tilted|string|tether\w*)\b", text, re.I)
     ):
         return None

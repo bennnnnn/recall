@@ -33,6 +33,13 @@ def test_complete_motion_uses_one_setup_across_asks() -> None:
     assert min(x for x, y in spring.bodies[0].path) == pytest.approx(-0.05, rel=0.001)
 
 
+@pytest.mark.parametrize(
+    "assumption", ["Ignore friction.", "Neglect drag.", "Damping is negligible."]
+)
+def test_absent_losses_leave_the_solved_path(assumption: str) -> None:
+    assert _scene(_SPRING + " " + assumption).bodies == _scene(_SPRING).bodies
+
+
 def test_constant_angular_speed_and_circular_orbit() -> None:
     wheel = _scene(_WHEEL)
     assert wheel.type == "orbit" and wheel.bodies[0].path[1][1] < 0
@@ -68,6 +75,12 @@ def test_waterline_is_set_by_density_ratio() -> None:
         _SPRING.replace("spring", "damped spring"),
         _SPRING + " It collides with a wall after 0.1 s.",
         _ELASTIC.replace("within", "beyond"),
+        _SPRING + " Do not ignore friction.",
+        _SPRING + " Ignore friction. Air resistance acts.",
+        _WHEEL + " Its angular speed is changing.",
+        _WHEEL + " The wheel accelerates.",
+        _WHEEL + " Its angular velocity decreases.",
+        _WHEEL + " It starts from rest.",
         _WHEEL.replace("radius", "diameter"),
         _WHEEL.replace("wheel", "rolling wheel"),
         _ORBIT.replace("circular", "elliptical"),
