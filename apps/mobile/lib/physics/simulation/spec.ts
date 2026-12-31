@@ -75,6 +75,11 @@ export type SimulationTether = { anchor: { x: number; y: number }; body: number 
 /** The wheel an Atwood machine's rope runs over. */
 export type SimulationPulley = { centre: { x: number; y: number }; radius: number };
 
+export type SimulationTackle = {
+  wheels: (SimulationPulley & { mount: { x: number; y: number } })[];
+  rope: { x: number; y: number }[];
+};
+
 /** The planet an orbit goes round, drawn at the scene's `centre` at true scale. */
 export type SimulationPlanet = { radius: number; label?: string };
 
@@ -166,6 +171,7 @@ export type SimulationSpec = {
   anchor?: { x: number; y: number };
   tethers: SimulationTether[];
   pulley?: SimulationPulley;
+  tackle?: SimulationTackle;
   centralBody?: SimulationPlanet;
   angles: SimulationAngle[];
   solids: SimulationSolid[];

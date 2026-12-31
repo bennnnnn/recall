@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import given_number
 from app.modules.physics.scene_drawing.describe import conditional_setup
+from app.modules.physics.scene_drawing.tackle import tackle_scene
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 from app.modules.physics.unread import unread_in_request
@@ -85,6 +86,8 @@ def _read(question: str, lever: bool) -> _Machine | None:
 
 
 def machine_scene(question: str) -> SimulationBlockSpec | None:
+    if (tackle := tackle_scene(question)) is not None:
+        return tackle
     lever = bool(_LEVER.search(question))
     if (
         lever == bool(_RAMP.search(question))

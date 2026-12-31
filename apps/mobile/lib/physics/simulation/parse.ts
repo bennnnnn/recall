@@ -12,6 +12,7 @@ import {
   type SimulationPulley,
   type SimulationSolid,
   type SimulationSpec,
+  type SimulationTackle,
   type SimulationTether,
   type SimulationVector,
   type SimulationVectorRole,
@@ -158,6 +159,19 @@ function parsePulley(raw: unknown): SimulationPulley | undefined {
   const radius = finiteNumber(raw.radius);
   if (radius === null || radius <= 0) refuse();
   return { centre: requirePoint(raw.centre), radius };
+}
+
+function parseTackle(raw: unknown): SimulationTackle | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isJsonRecord(raw)) refuse();
+  const wheels = optionalList(raw.wheels, 8).map((entry) => {
+    const wheel = parsePulley(entry);
+    if (!wheel || !isJsonRecord(entry)) refuse();
+    return { ...wheel, mount: requirePoint(entry.mount) };
+  });
+  const rope = optionalList(raw.rope, 160).map(requirePoint);
+  if (wheels.length < 2 || rope.length < 4) refuse();
+  return { wheels, rope };
 }
 
 function parsePlanet(raw: unknown): SimulationPlanet | undefined {
@@ -392,6 +406,8 @@ function readParts(
 ) {
   const tethers = optionalList(row.tethers, MAX_PARTS).map(parseTether);
   const pulley = parsePulley(row.pulley);
+  const tackle = parseTackle(row.tackle);
+  if (tackle && (row.type !== "free_body" || pulley || tethers.length)) return null;
   const centralBody = parsePlanet(row.central_body);
   const angles = optionalList(row.angles, MAX_PARTS).map(parseAngle);
   const solids = optionalList(row.solids, MAX_PARTS).map(parseSolid);
@@ -415,6 +431,7 @@ function readParts(
   return {
     tethers,
     pulley,
+    ...(tackle ? { tackle } : {}),
     centralBody,
     angles,
     solids,

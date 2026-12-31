@@ -153,6 +153,32 @@ class SimulationPulley(BaseModel):
         return self
 
 
+class MountedWheel(SimulationPulley):
+    """Where a sheave is pinned to the upper or lower block."""
+
+    mount: list[float]
+
+    @model_validator(mode="after")
+    def finite_mount(self) -> MountedWheel:
+        _check_point(self.mount, "wheel mount")
+        return self
+
+
+class SimulationTackle(BaseModel):
+    """One continuous rope, sampled around the rims in world coordinates."""
+
+    wheels: list[MountedWheel] = Field(min_length=2, max_length=8)
+    rope: list[list[float]] = Field(min_length=4, max_length=160)
+
+    @model_validator(mode="after")
+    def finite_rope(self) -> SimulationTackle:
+        for point in self.rope:
+            _check_point(point, "rope sample")
+        if any(not math.isfinite(w.radius) for w in self.wheels):
+            raise ValueError("wheel radius must be finite")
+        return self
+
+
 class SimulationPlanet(BaseModel):
     """The body an orbit goes round, drawn at the scene's `centre` at true scale."""
 
@@ -511,6 +537,7 @@ class SimulationBlockSpec(BaseModel):
     # Strings and ropes, each from a fixed point to a body.
     tethers: list[SimulationTether] = Field(default_factory=list, max_length=4)
     pulley: SimulationPulley | None = None
+    tackle: SimulationTackle | None = None
     # The planet an orbit goes round, drawn at `centre`.
     central_body: SimulationPlanet | None = None
     angles: list[SimulationAngle] = Field(default_factory=list, max_length=4)
@@ -534,6 +561,8 @@ class SimulationBlockSpec(BaseModel):
     def coherent_scene(self) -> SimulationBlockSpec:
         # A scene with neither is an empty box. One or the other is what makes
         # it a picture; a circuit, a ray diagram and a wave carry their own.
+        if self.tackle and (self.type != "free_body" or self.pulley or self.tethers):
+            raise ValueError("a block and tackle requires its own rope diagram")
         if self.type not in _BODILESS and not self.bodies and not self.vectors:
             raise ValueError("a simulation needs at least one body or vector")
         if self.type in _BODILESS and (self.bodies or self.tethers):
@@ -615,6 +644,7 @@ class SimulationBlockSpec(BaseModel):
             anchor=None,
             tethers=[],
             pulley=None,
+            tackle=None,
             central_body=None,
             angles=[],
             solids=[],
