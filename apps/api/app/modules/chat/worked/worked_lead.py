@@ -385,15 +385,39 @@ def _restates(paragraph: str, shown: set[str], known: set[str], comma: bool) -> 
     return bool(numbers) and numbers <= shown and _words(text) - _GLUE <= known
 
 
+# The worked contract puts the substitution under its own heading after
+# the card. Its numbers normally all occur in the question or the answer.
+_CHECK_SECTION = re.compile(r"^\*\*Check(?: \([a-h]\))?:?\*\*:?", re.I)
+
+
+def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
+    """Keep a headed check and its maths together, even across a blank line."""
+    pieces: list[tuple[str, bool]] = []
+    for begin, end in _paragraphs(prose):
+        paragraph = prose[begin:end].strip("\n")
+        check = False
+        if "$" in paragraph and _VALUE_SIGN.search(paragraph):
+            if _CHECK_SECTION.match(paragraph.strip()):
+                check = True
+            elif pieces and not pieces[-1][1] and paragraph.lstrip().startswith("$"):
+                # A substitution and the equality it reaches may each be
+                # their own paragraph, as may each of several roots.
+                check = True
+            elif pieces and _CHECK_SECTION.fullmatch(pieces[-1][0].strip()):
+                pieces[-1] = (pieces[-1][0], False)
+                check = True
+        pieces.append((paragraph, not check))
+    return pieces
+
+
 def _tail_pieces(tail: str) -> list[tuple[str, bool]]:
-    """The text after the last card in pieces, each with whether it is prose: a fence is
-    one piece, and the prose between fences is a piece per paragraph."""
+    """Each piece and whether it can be recap prose. Fences and checks stay intact."""
     pieces: list[tuple[str, bool]] = []
     cursor = 0
     for fence in [*iter_fences(tail), None]:
         stop = len(tail) if fence is None else fence.start
         prose = tail[cursor:stop]
-        pieces += [(prose[begin:end].strip("\n"), True) for begin, end in _paragraphs(prose)]
+        pieces.extend(_tail_paragraphs(prose))
         if fence is not None:
             pieces.append((tail[fence.start : fence.end].strip("\n"), False))
             cursor = fence.end

@@ -146,7 +146,7 @@ def test_pure_power_takes_the_square_root() -> None:
     # A check is added only when the user asks for one.
     assert "Check**" not in reply
     asked = maybe_direct_math_reply(_block(text), f"{text} and check")
-    assert asked is not None and "**3. Check**" in asked
+    assert asked is not None and asked.index("\n```\n") < asked.index("**Check**")
 
 
 def test_rational_equation_clears_the_denominator_and_finishes_at_the_chip() -> None:

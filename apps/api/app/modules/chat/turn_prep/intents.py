@@ -60,7 +60,7 @@ from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
 from app.services.subjects.dispatch import detect_subject
-from app.services.subjects.registry import adapter_named, subject_adapter
+from app.services.subjects.registry import adapter_named, equation_check_request, subject_adapter
 
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
@@ -223,6 +223,9 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
+    # Substituting the solution back is part of the same equation lesson.
+    if equation_check_request(text):
+        return single_plan(text)
     sheet = read_worksheet(text, chemistry_enabled=chemistry_enabled)
     whole = sheet is not None and not sheet.questions
     if whole and sheet is not None and not _asks_beside(sheet.context):

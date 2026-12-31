@@ -25,9 +25,11 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled
 from app.core.config import Settings
+from app.core.readings import kept_reading
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
-from app.services.subjects.registry import subject_adapter
+from app.services.solving import VerifiedMathBlock
+from app.services.subjects.registry import equation_check_request, subject_adapter
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
@@ -68,6 +70,15 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
     if verified.solved_questions:
         return  # a worksheet's plan already says which questions are the model's
     text = ctx.user_message_content or ""
+    # A verified substitution is already in the lesson. A model counting
+    # the check separately cannot turn that complete lesson into a partial one.
+    if (
+        ctx.instant_reply
+        and isinstance(verified, VerifiedMathBlock)
+        and verified.check_latex
+        and kept_reading(equation_check_request, text)
+    ):
+        return
     task = ctx.live_read
     # A read already in is always used; only waiting for one is gated on the words.
     if task is None or task.cancelled() or (not task.done() and not _may_ask_more(text)):

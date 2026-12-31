@@ -413,8 +413,8 @@ def test_inventory_change_problem_shows_equation_working() -> None:
 def test_word_problem_check_only_when_asked() -> None:
     reply = _reply(BOOKS_SETUP, f"{BOOKS} and check it")
     assert reply is not None
-    moves = "$g = 5$\n\n**3. Check**  \n$(5) + 5 = 10$\n\ngreen books"
-    assert moves in reply
+    assert "$g = 5$\n\ngreen books" in reply
+    assert reply.index("\n```\n") < reply.index("**Check**") < reply.index("$(5) + 5 = 10$")
 
 
 def test_reply_strips_markup_from_the_translation() -> None:

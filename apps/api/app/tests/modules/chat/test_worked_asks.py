@@ -364,6 +364,21 @@ def test_a_ratio_noted_as_a_pair_stays_on_the_card() -> None:
     assert card == r"S_{ratio} = 5/7,\quad P_l = 56\,\mathrm{cm}"
 
 
+def test_only_the_check_is_kept_when_a_recap_follows() -> None:
+    check = "\n\n**Check (a)**\n\n$12 - 2 = 10$\n\n$10 = 10$"
+    tail = "\n\n**Answer**\n\n$n = 12$\n$h = 3$"
+    assert drop_recap_tail(_HEAD + check + tail, "10") == _HEAD + check
+
+
+@pytest.mark.parametrize("gap", [" ", "  \n", "\n\n"])
+def test_saving_keeps_a_check_with_only_numbers_already_in_the_question(gap: str) -> None:
+    block = "```worked\ngiven: x^2 | 4\nrequired: x\nstep: x = 2\nanswer: x | 2\n```"
+    check = f"**Check**{gap}$2^2 = 4$"
+    saved = _saved("Assume x is positive. Solve x^2=4 and check x.", f"{block}\n\n{check}")
+    assert _cards(saved) == ["x = 2"]
+    assert saved.index("\n```\n") < saved.index("**Check**") < saved.index("$2^2 = 4$")
+
+
 _RECAP_TAIL = "\n\n**a) Height:** $3$ cm  \n\n**b) Area:** $48$ cm²  \n\n**c) Perimeter:** $42$ cm"
 _DERIVED_AGAIN = (
     "\n\nUsing the formula for the interior angle, $\\frac{(n-2) \\times 180°}{n} = 150°$:\n"
