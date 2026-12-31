@@ -131,6 +131,8 @@ def _qualified(label: str, before_label: str) -> str:
 
 def holds(variable: VariableSpec, label: str | None) -> bool:
     """This input can take a value named as ``label``: any input can take an unnamed one."""
+    if variable.required_label is not None:
+        return label == variable.required_label
     if label is None:
         return True
     if label == QUALIFIED:

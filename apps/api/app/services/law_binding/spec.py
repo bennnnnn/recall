@@ -61,6 +61,8 @@ class VariableSpec:
     # when it is the only input of its kind: an object's density is not the
     # fluid's, and a tube's diameter is not its radius.
     needs_words: bool = False
+    # A value must carry this measurement label as well as name its owner.
+    required_label: str | None = None
     # Words for the situation that has this value ("cliff", "top of" for a launch
     # height): said with no value stated, the law cannot take its form without it
     # (a launch from the ground), so it declines.
@@ -201,6 +203,7 @@ def var(
     negated: Callable[[str, int, int], bool] | None = None,
     fallback: str | None = None,
     needs_words: bool = False,
+    required_label: str | None = None,
     named_by: tuple[str, ...] = (),
 ) -> VariableSpec:
     return VariableSpec(
@@ -217,6 +220,7 @@ def var(
         negated=negated,
         fallback=fallback,
         needs_words=needs_words,
+        required_label=required_label,
         named_by=named_by,
     )
 

@@ -550,6 +550,11 @@ The binder reads these laws, beside the extractors' own:
 
 ## Numbers and units
 
+Wheel and axle calculations keep the two stated lengths on the card. The
+machine catalog uses the ratio of lever arms for ideal advantage, effort
+and efficiency. It halves a diameter only for the part it describes. When
+both measurements are diameters, their factors of two cancel.
+
 - **Answers** are written by the rule every card follows, but for a gas law's (below)
   (`services/stem/rounding_rule.py`, owner 2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
   significant figures only below 0.1 (`0.0649`), in full below 10⁹ and a power of ten only

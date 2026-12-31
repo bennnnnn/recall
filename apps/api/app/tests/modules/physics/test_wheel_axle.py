@@ -1,0 +1,47 @@
+"""A diameter specifies twice the lever arm for just the part it names."""
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.physics import build_verified_physics_block, extract_physics_intent
+
+
+@pytest.mark.parametrize("wheel", ["radius 20 cm", "diameter 0.40 m"])
+@pytest.mark.parametrize("axle", ["radius 50 mm", "diameter 10 cm"])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("ask", "expected"),
+    [
+        ("Find its mechanical advantage.", "4"),
+        ("What effort lifts a load of 800 N?", "200 N"),
+        ("Its efficiency is 80%. What effort lifts a load of 800 N?", "250 N"),
+        ("An effort of 250 N raises a load of 800 N. What is its efficiency?", "80 %"),
+    ],
+)
+def test_wheel_laws(wheel: str, axle: str, reverse: bool, ask: str, expected: str) -> None:
+    parts = [f"a wheel of {wheel}", f"an axle of {axle}"]
+    if reverse:
+        parts.reverse()
+    question = f"A wheel and axle has {parts[0]} and {parts[1]}. {ask}"
+    intent = extract_physics_intent(question)
+    assert intent and intent.physics_params
+    for part, measurement in (("wheel", wheel), ("axle", axle)):
+        assert f"{part}_{measurement.split()[0]}" in intent.physics_params
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == expected
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "a wheel of diameter 40 cm and a wheel of radius 5 cm",
+        "an axle of diameter 10 cm and an axle of radius 5 cm",
+        "a wheel of diameter 40 cm and an axle of radius 5 cm and a wheel of radius 10 cm",
+        "a diameter of 40 cm and another diameter of 5 cm",
+    ],
+)
+def test_decline_ambiguous_arms(given: str) -> None:
+    assert (
+        extract_physics_intent(f"A wheel and axle has {given}. What effort lifts a load of 800 N?")
+        is None
+    )
