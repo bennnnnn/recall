@@ -58,6 +58,8 @@ def test_area(question: str, axis: str, vertices: list[list[float]], title: str)
         "nonlinearly from 2 N to 10 N over 4 m",
         "linearly from 2 N to 10 N over 4 m at 30 degrees",
         "linearly from 2 N to 10 N over 4 m then falls to zero",
+        "linearly from 2 N to 10 N over 4 m and remains constant for another two metres",
+        "linearly from 2 N to 10 N over 4 m then calculate the effect of another 2 m",
         "linearly from 2 N to 10 N over 4 m then changes linearly to zero by 3 m",
         "linearly from 2 N to 10 N over 4 m then changes linearly from 5 N to 0 N in 1 m",
         "linearly to 10 N over 4 m",
@@ -124,3 +126,17 @@ async def test_formal_work_must_agree_with_the_projection(direction: str, valid:
         assert answer and answer.values[0].value == 24
     else:
         assert answer is None
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        "Plot the force-displacement graph, then find the work.",
+        "Find work then plot force against displacement.",
+        "Draw F vs x then calculate the signed area.",
+    ],
+)
+def test_instruction_order_keeps_the_physical_path(instruction: str) -> None:
+    q = f"A force increases linearly from 2 N to 10 N over 4 m. {instruction}"
+    (fence,) = problem_fences([], q, [], True)
+    assert json.loads(fence.splitlines()[1])["title"] == "Signed area = 24 N·m"

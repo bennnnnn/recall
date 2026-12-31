@@ -9,8 +9,11 @@ from itertools import pairwise
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number
 from app.modules.physics.scene_drawing.describe import conditional_setup
+from app.modules.physics.scene_drawing.setup import without_picture_requests
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.unread import unread_in_request
 from app.modules.physics.work_direction import conflicting_work_direction, work_angle
+from app.services.law_binding.ask import ASK_VERBS
 
 _AXES = re.compile(
     r"\b(?:force|F)\s*(?:[-\u2013\u2212]|vs\.?|versus|against)\s*(time|t|displacement|distance|position|x)\b",
@@ -25,9 +28,8 @@ _CHANGE = re.compile(
 
 
 def _segment(
-    text: str, unit: str, previous: float | None
+    stated: Stated, unit: str, previous: float | None
 ) -> tuple[float, float, float, bool] | None:
-    stated = Stated.of(text)
     values: list[float] = []
     names = {dimension_of("N"): "@force", dimension_of(unit): "@axis"}
     pattern = ""
@@ -54,12 +56,19 @@ def _vertices(text: str, unit: str) -> list[tuple[float, float]]:
     """Follow a continuous path from the origin of the horizontal axis.
     'In' and 'over' give increments. 'By' and 'at' give endpoints."""
     parts = _STEP.split(text)
-    if len(parts) > 10 or "@" in text:
+    if len(parts) > 10 or "@" in text or unread_in_request(text) is not None:
         return []
     points: list[tuple[float, float]] = []
     x = 0.0
     for part in parts:
-        segment = _segment(part, unit, points[-1][1] if points else None)
+        stated = Stated.of(part)
+        # An instruction may follow a phase separator. Skip only a
+        # standalone request with no additional measurements.
+        if not stated.left and not any(c.isdigit() for c in part):
+            request = without_picture_requests(part.strip())
+            if not request or ASK_VERBS.match(request):
+                continue
+        segment = _segment(stated, unit, points[-1][1] if points else None)
         if not segment:
             return []
         start, end, extent, absolute = segment
