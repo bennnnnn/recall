@@ -42,8 +42,8 @@ _OPTICS_CUES = (
     "double slit",
     "double-slit",
     "fringe spacing",
-    "single slit diffraction",
-    "single-slit diffraction",
+    "single slit",
+    "single-slit",
     "malus",
     "brewster",
     # Not a bare "mirror": "I bought a bathroom mirror for 30 dollars" is not optics.
