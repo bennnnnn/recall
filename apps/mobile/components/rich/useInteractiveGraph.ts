@@ -170,7 +170,7 @@ type ViewportArgs = {
 export function useGraphViewport({ width, height, pad, equal, initialView: requestedInitialView }: ViewportArgs) {
   const plotAspect = (width - pad * 2) / (height - pad * 2 || 1);
   const initialView = useMemo(
-    () => clampGraphViewW(requestedInitialView ?? defaultInteractiveBounds(plotAspect)),
+    () => clampGraphViewW(requestedInitialView ?? defaultInteractiveBounds(plotAspect), requestedInitialView),
     [plotAspect, requestedInitialView],
   );
   const [view, setBounds] = useState<GraphView>(initialView);
@@ -201,9 +201,9 @@ export function useGraphViewport({ width, height, pad, equal, initialView: reque
     (scale: number, focalX: number, focalY: number) => {
       const start = startRef.current;
       const focal = unmapPointW(focalX, focalY, start, width, height, pad);
-      setBounds(zoomGraphViewW(start, scale, focal.x, focal.y));
+      setBounds(zoomGraphViewW(start, scale, focal.x, focal.y, initialView));
     },
-    [height, pad, width],
+    [height, initialView, pad, width],
   );
 
   const applyPan = useCallback(
@@ -217,8 +217,8 @@ export function useGraphViewport({ width, height, pad, equal, initialView: reque
 
   /** Skia explorer commit: one JS resample per gesture end, not per frame. */
   const commitBounds = useCallback((next: GraphView) => {
-    setBounds(clampGraphViewW(next));
-  }, []);
+    setBounds(clampGraphViewW(next, initialView));
+  }, [initialView]);
 
   /* eslint-disable react-hooks/refs -- the gesture callbacks read refs on touch, not in render */
   const gesture = useMemo(() => {
