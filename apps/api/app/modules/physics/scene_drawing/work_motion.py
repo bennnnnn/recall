@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.extractors.cues import says_no_friction
 from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.net_force import others_share_the_force
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of, starts_from_rest
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
@@ -37,15 +38,18 @@ def _run(question: str, force: Arrow) -> tuple[float, float] | None:
         or not starts_from_rest(question)
         or not _LEVEL.search(question)
         or not says_no_friction(question)
+        or others_share_the_force(question.lower())
     ):
         return None
     mass = force.mass.si
     ux, uy = force.unit
     if mass <= 0 or force.si <= 0 or ux <= 0 or force.si * uy >= mass * detect_gravity(question):
         return None  # no forward travel from rest, or the body lifts off the surface
+    stated = Stated.of(question)
+    stated.take_gravity()
     remaining = [
         g
-        for g in Stated.of(question).left
+        for g in stated.left
         if g.start not in (force.given.start, force.mass.start) and g.dimension != dimension_of("°")
     ]
     if len(remaining) != 1 or remaining[0].dimension != dimension_of("m"):

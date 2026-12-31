@@ -102,11 +102,30 @@ def test_work_displacement_and_force_are_in_the_same_frame() -> None:
         _CART.replace("level", "inclined"),
         _CART.replace("from rest", "at constant speed"),
         _CART.split("Animate")[0],
+        _CART + " The cart is attached to a stretched spring.",
+        _CART + " The cart pulls a hanging load over a pulley.",
+        _CART + " The acceleration is 3 m/s².",
     ],
 )
 def test_unsupported_trajectories_leave_the_checked_force_static(text: str) -> None:
     scene = _cart(text)
     assert scene.type == "free_body"
+    assert scene.bodies[0].path[0] == scene.bodies[0].path[-1]
+
+
+def test_work_track_allows_a_stated_gravity() -> None:
+    assert _cart(_CART + " Use g=10 m/s².") == _cart(_CART)
+
+
+def test_equilibrium_acceleration_shows_actual_static_friction() -> None:
+    question = (
+        "A 3 kg block rests on a 15° incline with coefficient of static friction 0.5. "
+        "Find its acceleration. Draw the forces."
+    )
+    reading = extract_physics_intent(question)
+    assert reading is not None
+    (scene,) = solve_physics(reading).simulation_specs
+    assert scene.arrow_labels["friction"] == "f = 7.62 N"
     assert scene.bodies[0].path[0] == scene.bodies[0].path[-1]
 
 

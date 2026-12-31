@@ -209,7 +209,7 @@ def _incline_acceleration(s: _Incline) -> PhysicsResult:
             quantities=(QuantityResult("a", 0.0, "m/s^2"),),
             # a = 0 is the answer, so the block stays put and the diagram
             # is the free body that explains why.
-            simulation_specs=incline_scene(deg, mu=mu, mass=m or None, g=g),
+            simulation_specs=incline_scene(deg, mu=mu, held=bool(theta), mass=m or None, g=g),
         )
     sign = "+" if motion < 0 else "-"
     formula = rf"a = g(\sin\theta {sign} \mu\cos\theta)"
