@@ -287,8 +287,23 @@ def test_wire_force_uses_the_current_cross_field_direction(sense: str, sign: int
 
 
 @pytest.mark.parametrize(
-    "condition", ["at 30 degrees to", "horizontally through", "in a region with a downward"]
+    "condition",
+    [
+        "at 30 degrees to",
+        "horizontally through",
+        "in a region with a downward",
+        "out of the page in an upward",
+    ],
 )
 def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> None:
     question = f"A 0.4 m wire carries 5 A {condition} 0.3 T magnetic field. Find the force."
+    assert not _pictures(question)
+
+
+@pytest.mark.parametrize("direction", ["up", "down", "north", "along the x-axis", "to the left"])
+def test_wire_force_cannot_rotate_a_stated_field(direction: str) -> None:
+    question = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform "
+        f"0.3 T magnetic field pointing {direction}. Calculate the force and draw a diagram."
+    )
     assert not _pictures(question)
