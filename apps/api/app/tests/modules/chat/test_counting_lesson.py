@@ -85,10 +85,33 @@ async def test_keep_counting_across_saved_replies(
         "animate √3+4",
         "animate 3+4!",
         "animate 3+4²",
+        "animate 3+4 squared",
+        "show 3 plus 4 plus 3",
+        "show 2 times 3 percent",
+        "animate 12 divided by 3 with 15 objects",
+        "show 12 divided by 3 with 12.5 apples",
+        "animate 4 + 2, then 4 * 2",
+        "show 4 + 2 with 4 apples and 3 pears",
+        "show 4 + 2 with 4 apples and 2 pears and 4 oranges",
     ],
 )
 def test_do_not_substitute_a_previous_fact(line: str) -> None:
     assert counting_problem(_exchange("1+5", "6"), line) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "fact"),
+    [
+        ("Let me tap to solve 12 divided by 3.", "12÷3"),
+        ("Show 2 plus 3 using dots.", "2+3"),
+        ("Show 3 times 4 with 3 groups of 4 objects.", "3*4"),
+        ("Explain 6 minus 5 with 6 counters.", "6-5"),
+        ("Teach 12 ÷ 3 by sharing 12 apples equally among three kids.", "12÷3"),
+    ],
+)
+def test_one_counting_fact_can_restate_its_operands(line: str, fact: str) -> None:
+    assert counting_problem([], line) == fact
+    assert "counting" in (lesson_questions([], line) or {})
 
 
 def test_check_the_adjacent_exchange_and_release_other_intents() -> None:

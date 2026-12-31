@@ -34,7 +34,10 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
             "instructions": (
                 f"The calculation is {problem}. What should happen to the counting "
                 "demonstration for that calculation? A correction about the medium or source "
-                "of its visual means show it here using the app's own moving objects."
+                "of its visual means show it here using the app's own moving objects. "
+                "If the learner wants to control each step, choose try even when they "
+                "also ask for an explanation. Choose other if any quantities describe a "
+                "different task instead of illustrating this same calculation."
             ),
             "criteria": {
                 "other": "a plain calculation, unrelated or different intent, an answer, "

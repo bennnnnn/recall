@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Literal
 
+from app.modules.math.match.spoken import spoken_math_to_plain
 from app.modules.math.match.written import requests_written_method, written_arithmetic_request
 from app.modules.math.response_intent import (
     MathResponseMode,
@@ -139,9 +140,7 @@ _SIGNS: dict[_Operation, str] = {"add": "+", "subtract": "-", "multiply": "*", "
 # A single fact embedded in prose may be a request to animate it. The subject
 # reader must consume both numbers and everything between them. Never silently
 # drop a sign, decimal, unit exponent, equality, third operand or second task.
-_EMBEDDED = re.compile(
-    r"([^\d]*?)(?<![\w.])(\d{1,2}\s*[xX+*/÷\u00d7\u2212-]\s*\d{1,2})(?!\w)([^\d]*)"
-)
+_EMBEDDED = re.compile(r"([^\d]*?)(?<![\w.])(\d{1,2}\s*[xX+*/÷\u00d7\u2212-]\s*\d{1,2})(?!\w)")
 
 
 def _prose(s: str) -> bool:
@@ -149,11 +148,22 @@ def _prose(s: str) -> bool:
     return all(c.isalpha() or c.isspace() or c in ".,?':\u2019" for c in s)
 
 
+_COUNT = re.compile(r"(?<!\S)\d{1,2}(?=\s+[^\W\d_])")
+
+
+def _restates(suffix: str, first: str, second: str) -> bool:
+    """A demonstration can repeat the inputs as counts before nouns. Every other
+    digit or operator still rules it out. The turn read decides the teaching intent."""
+    counts = _COUNT.findall(suffix)
+    return counts == [first, second][: len(counts)] and _prose(_COUNT.sub("", suffix))
+
+
 def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     """The only fact a presentation request may draw. A fresh input owns its turn."""
     if not line or len(line) > 500:
         return None
-    fresh = any(c.isdigit() for c in line)
+    plain = spoken_math_to_plain(line)
+    fresh = any(c.isdigit() for c in plain)
     if not fresh and (not chat or VERIFIED_ANSWER_MARKER not in chat[-1][1]):
         return None
     if requests_written_method(line):
@@ -182,15 +192,19 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     # Ordinary closed sums already have their own answer and teaching paths.
     if written_arithmetic_request(line) is not None:
         return None
-    match = _EMBEDDED.fullmatch(line)
-    if not match or not _prose(match[1]) or not _prose(match[3]):
+    match = _EMBEDDED.match(plain)
+    if not match or not _prose(match[1]):
         return None
     expression = re.sub(r"(?<=\d)[xX](?=\d)", "*", match[2])
     parsed = written_arithmetic_request(f"calculate {expression}")
     if parsed is None:
         return None
     left, right, sign, _ = parsed
-    if not left.isdecimal() or not right.isdecimal():
+    if (
+        not left.isdecimal()
+        or not right.isdecimal()
+        or not _restates(plain[match.end() :], left, right)
+    ):
         return None
     first, second = int(left), int(right)
     op = _operation(sign)
