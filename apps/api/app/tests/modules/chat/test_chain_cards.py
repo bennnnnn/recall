@@ -540,3 +540,33 @@ def test_held_to_chains_a_real_slip_beside_a_cosine_is_still_named() -> None:
     )
     _, notes = held_to_chains(reply, "A 50 N pull at 60° moves a box 6 m. What work does it do?")
     assert notes.slip is not None and "300(0.6)" in notes.slip
+
+
+@pytest.mark.parametrize(
+    ("source", "converted", "cut", "left", "unit"),
+    [
+        (r"2.35\,\mathrm{m}", "235", "80", "155", "cm"),
+        (r"1.25\,\mathrm{kg}", "1250", "340", "910", "g"),
+        (r"4.75\,\mathrm{m}", "4750", "120", "4630", "mm"),
+    ],
+)
+def test_a_converted_given_is_not_a_power_of_ten_slip(
+    source: str, converted: str, cut: str, left: str, unit: str
+) -> None:
+    suffix = rf"\,\mathrm{{{unit}}}"
+    working = (
+        rf"$L_0 = {source} = {converted}{suffix}$"
+        "\n"
+        rf"$c = {cut}{suffix}$"
+        "\n"
+        r"$L = L_0 - c$"
+        "\n"
+        rf"$L = {converted} - {cut}$"
+        "\n"
+        rf"$L = {left}{suffix}$"
+    )
+    reply = working + _card(f"L = {left}{suffix}")
+    corrected, notes = held_to_chains(reply, f"Start with {source} and remove {cut} {unit}.")
+    assert corrected == reply
+    assert not notes.changed
+    assert notes.slip is None

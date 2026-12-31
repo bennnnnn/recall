@@ -1,10 +1,8 @@
 # ruff: noqa: RUF001, RUF002, RUF003 -- the module reads × and − as replies write them.
 """Each value the working works out, worked again from its own method at full precision.
 
-A working names a value and works it out over one line or several ("$e = \\frac{4.905
-\\times 1.5}{(1.0 \\times 10^{11}) \\times (2.25\\pi \\times 10^{-8})}$", then "$e =
-\\frac{7.3575}{2250\\pi \\times 10^{-3}}$", then "$e \\approx 1.041\\,\\mathrm{m}$"): a
-chain. Its first form of numbers is its method, the formula with the values put in; every
+A chain follows one named quantity over one or more lines. Its first numeric form
+is the method, the formula with the values put in. Each
 form after it only does arithmetic, so each must keep the method's value. The value is
 worked at full precision: a number an earlier chain showed rounded ("ω = 50.56"), or a card
 stated, is that chain's whole value; a number put in for a name of the formula ("T =
@@ -185,7 +183,9 @@ class _Env:
         return self.standard.get(written)
 
     def known_name(self, name: str) -> float | None:
-        """The one value ``name`` has had, or None when it has had none or several."""
+        """Only an unambiguous name whose last chain still represents the same quantity."""
+        if (source := self.chains.get(name)) is not None and source.broken:
+            return None
         values = self.names.get(name, [])
         if not values or any(not math.isclose(v, values[0], rel_tol=1e-6) for v in values):
             return None
@@ -300,6 +300,8 @@ def _statement(
     for index in range(1, len(parts)):
         part = parts[index].strip()
         if chain is not None:
+            if chain.broken:
+                break
             _hold(chain, part, units[index], env, starts[index])
             chain.end = starts[index] + len(part)
             continue
@@ -358,17 +360,15 @@ def _void_stated(chain: Chain, chains: list[Chain], env: _Env) -> None:
     another t, and "m = 100 g" then 0.1 kg, are no slips."""
     for earlier in chains:
         written = plain_arithmetic(earlier.method)
-        if earlier.name != chain.name or not earlier.given or written is None:
+        if earlier.broken or earlier.name != chain.name or not earlier.given or written is None:
             continue
         key = key_of(written)
         certain = read_for_certain(earlier.unit) and earlier.unit != ""
         if key in env.question or not _carried(written) or not certain:
             continue
         if chain.unit not in ("", earlier.unit):
-            # A given of the question, a small count, or the value in another unit.
             continue
         if not _ten_fold(earlier.value, chain.value):
-            # Another value of a name used twice ("t = 205 s", then t of another event).
             continue
         env.numbers[key] = (chain.value, figures(written))
         env.clashed.discard(key)
