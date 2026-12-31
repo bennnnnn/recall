@@ -100,3 +100,56 @@ def test_named_interaction_wins_over_carried_charges() -> None:
     intent = extract_physics_intent(q)
     assert intent and "grav" in (intent.physics_op or "")
     assert solve_physics(intent).quantities[0].value == pytest.approx(1.483e-9, rel=0.002)
+
+
+@pytest.mark.parametrize(
+    "environment", ["in oil", "in water", "within liquid argon", "in an unknown solvent"]
+)
+def test_unspecified_permittivity_blocks_direct_and_catalog_answers(environment: str) -> None:
+    pair = f"Spheres carrying +2 μC and +3 μC are separated by 0.30 m {environment}."
+    assert extract_physics_intent(f"{pair} Find the force between them.") is None
+    field = (
+        f"A point charge of 2 μC is {environment}. Find the electric field strength 0.30 m from it."
+    )
+    assert extract_physics_intent(field) is None
+
+
+@pytest.mark.parametrize(
+    "transition",
+    [
+        "They touch",
+        "They are brought into contact",
+        "Charge is transferred between them",
+        "The spheres are connected by a wire",
+    ],
+)
+@pytest.mark.parametrize("ask", ["force between them", "electric potential energy"])
+def test_initial_charges_do_not_determine_the_final_pair(transition: str, ask: str) -> None:
+    q = f"Two identical small conducting spheres initially carry +2 μC and +6 μC. {transition}. They are then separated by 0.30 m in vacuum. Find the {ask}."
+    assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "signs", ["One is positive and the other is negative.", "They have opposite signs."]
+)
+def test_unassigned_polarities_do_not_default_to_two_positive_charges(signs: str) -> None:
+    pair = f"Two charges of 2 μC and 3 μC are 0.30 m apart. {signs}"
+    for ask in ("electric potential energy", "force on each"):
+        assert extract_physics_intent(f"{pair} Find the {ask}.") is None
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Using the permittivity of free space, find the electrostatic force.",
+        "Use vacuum permittivity to calculate the force between them in newtons.",
+        "Find the net electric force on each charge.",
+        "Find the magnitude and direction of the electric force.",
+        "Find the magnitude and direction of the net electrostatic force on each.",
+    ],
+)
+def test_electric_force_request_with_modifiers(ask: str) -> None:
+    pair = "Two point charges of +2 μC and +3 μC are separated by 0.30 m in vacuum."
+    intent = extract_physics_intent(f"{pair} {ask}")
+    assert intent and intent.physics_op == "electric_force"
+    assert solve_physics(intent).quantities[0].value == pytest.approx(0.60, rel=0.002)

@@ -554,6 +554,11 @@ Coulomb force calculations and field drawings share charge signs and
 multiplicity. Two measured charges and their separation can identify
 the pair without an explicit count. A lone value only represents a
 pair when the problem states that both charges share that amount.
+The checked point-charge calculation assumes a single charge state in
+free space or air. When charge is redistributed, the stated polarities
+cannot be assigned to the measurements, or a different medium surrounds
+the charges, the direct solver defers to the worked explanation and its
+separate arithmetic checks.
 
 - **Answers** are written by the rule every card follows, but for a gas law's (below)
   (`services/stem/rounding_rule.py`, owner 2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three

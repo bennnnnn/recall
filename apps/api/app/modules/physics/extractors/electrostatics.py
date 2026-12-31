@@ -15,7 +15,7 @@ from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
 )
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
-from app.modules.physics.field_lines.stated import stated_charges
+from app.modules.physics.field_lines.stated import named_signs, stated_charges
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ask_clause
@@ -38,6 +38,50 @@ _ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
+# The point-charge formula describes one charge state. A redistribution
+# requires a separate solve before its final charges can be used as givens.
+_REDISTRIBUTION = re.compile(
+    r"\b(?:touch(?:es|ed|ing)?|contact|ground(?:ed|ing)?|redistribut\w*|"
+    r"transfer(?:s|red|ring)?|connect\w*\s+(?:by|with|via)\s+(?:a\s+)?(?:conducting\s+)?wire)\b",
+    re.I,
+)
+_OPPOSITE = re.compile(
+    r"\b(?:opposite(?:ly)?|unlike)\s+(?:in\s+)?(?:signs?|charg\w*|polarities)\b", re.I
+)
+
+
+def _signed_measurements(text: str) -> list[tuple[float, str]]:
+    """Match measurements to the same signed sources the diagram will label."""
+    values = charge_values(text)
+    sources = [c for c in stated_charges([text]) if c.kind == "unit"]
+    if len(sources) != len(values) or _REDISTRIBUTION.search(text):
+        return []
+    # A set of signs need not identify which measurement has which sign.
+    # Avoid silently assigning positive labels to an unresolved pair.
+    if any(not c.named for c in sources):
+        words = named_signs([text], None)
+        if _OPPOSITE.search(text) or (words and len(words[0]) > sum(c.named for c in sources)):
+            return []
+    return [(c.sign * abs(q), unit) for (q, unit), c in zip(values, sources, strict=True)]
+
+
+def _electric_interaction(text: str) -> bool:
+    """Read the interaction modifying force independently of the requested properties."""
+    ask = ask_clause(text) or text
+    # Only the requested force owns the interaction. A later request to
+    # illustrate force vectors does not change the quantity to solve for.
+    force = re.search(r"\bforces?\b", ask)
+    if force is None:
+        return True
+    prefix = ask[: force.start()].rstrip()
+    return not prefix or bool(
+        re.search(
+            r"\b(?:electric|electrostatic|coulomb(?:'s)?|the|a|is|are|of|net|mutual|attractive|repulsive)$",
+            prefix,
+        )
+    )
+
+
 def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     # Two measured charges with a force request are sufficient evidence,
     # independently of how the pair is introduced.
@@ -52,14 +96,9 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     # The axial dipole field is not the field of one of its charges.
     if "dipole" in lower:
         return None
-    charges = charge_values(cleaned)
+    charges = _signed_measurements(cleaned)
     if not named and len(charges) != 2:
         return None
-    # Words can state a sign even where the printed number is unsigned.
-    # Keep the extractor's units, and use the same signs as the field diagram.
-    signs = [c.sign for c in stated_charges([cleaned]) if c.kind == "unit"]
-    if len(charges) == len(signs):
-        charges = [(sign * abs(q), unit) for (q, unit), sign in zip(charges, signs, strict=True)]
     separation = find_value_with_specific_unit(
         cleaned,
         LENGTH_UNIT_PATTERN,
@@ -110,16 +149,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     # Measured charges only disambiguate an unqualified force. A named
     # interaction owns its own question even if the same bodies carry charge.
-    ask = (ask_clause(lower) or "").strip()
-    if (
-        ask
-        and "force" in ask
-        and not re.search(
-            r"^(?:(?:the|a|an|is|are|magnitude|of|mutual|attractive|repulsive|electric|"
-            r"electrostatic|coulomb(?:'s)?)\s+)*forces?\b",
-            ask,
-        )
-    ):
+    if not _electric_interaction(lower):
         return None
     params = {"q1": charges[0][0], "q2": charges[1][0], "r": separation[0]}
     units = {"q1": charges[0][1] or "C", "q2": charges[1][1] or "C", "r": separation[1] or "m"}
