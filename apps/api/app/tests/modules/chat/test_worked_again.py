@@ -268,3 +268,26 @@ def test_words_before_the_working_starts_again_stay() -> None:
     text = _finalized(f"{BLOCK}\n\n{described}\n\n**Part (b): Again**\n\n{RECAP}")
     assert described in text
     assert "Part (b)" not in text and "step-by-step" not in text and "$$" not in text
+
+
+async def test_three_substitutions_survive_every_save_pass() -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    prompt = "Assume x is positive. Solve x^3 - 6x^2 + 11x - 6 = 0 and check each root."
+    block = (
+        "```worked\ngiven: x^3 - 6x^2 + 11x - 6 | 0\nrequired: x | positive roots\n"
+        "step: (x-1)(x-2)(x-3)=0\nanswer: x | 1, 2, 3\n```"
+    )
+    checks = [f"${x}^3 - 6({x})^2 + 11({x}) - 6 = 0$" for x in range(1, 4)]
+    text, accum = _streamed(block + "\n\n**Check**\n\n" + "\n\n".join(checks))
+    assert len(accum.worked_layouts) == 1
+    route = await route_case(Case("root-checks", "math", prompt, Expect(), ""))
+    route.context.instant_reply = None
+    route.context.worked = PHYSICS
+    route.context.worked_layouts = accum.worked_layouts
+    route.instant_text = text
+    saved = await saved_reply(route)
+    assert saved.index("```answer") < saved.index("**Check**")
+    for line in checks:
+        assert line in saved

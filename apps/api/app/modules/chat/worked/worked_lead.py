@@ -347,7 +347,7 @@ _TAIL_MOST_WORDS = 50
 _TAIL_MOST_SENTENCES = 3
 _SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
 # Not a sentence: a heading, a list, a table, a quote or a picture (a fence is a piece of
-# its own, ``_tail_pieces``).
+# its own, ``recap_pieces``).
 _NOT_PROSE = re.compile(r"^\s*(?:#|[-*+]\s|\d+[.)]\s|\||>|!\[|\[Image:)")
 _LETTERS = re.compile(r"[^\W\d_]{2,}")
 _TEX_COMMAND = re.compile(r"\\[A-Za-z]+")
@@ -410,7 +410,7 @@ def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
     return pieces
 
 
-def _tail_pieces(tail: str) -> list[tuple[str, bool]]:
+def recap_pieces(tail: str) -> list[tuple[str, bool]]:
     """Each piece and whether it can be recap prose. Fences and checks stay intact."""
     pieces: list[tuple[str, bool]] = []
     cursor = 0
@@ -434,7 +434,7 @@ def drop_restated_tail(text: str, question: str = "", *, decimal_comma: bool = F
     head, tail = text[: cards[-1].fence.end].rstrip(), text[cards[-1].fence.end :]
     shown = _card_numbers(head, decimal_comma)
     known = _words(head) | _words(question)
-    pieces = _tail_pieces(tail)
+    pieces = recap_pieces(tail)
     # A one-line summary closing the reply stays, whatever it repeats (owner, 2026-11-22).
     last_prose = next((at for at in range(len(pieces) - 1, -1, -1) if pieces[at][1]), None)
     keep = [
@@ -509,7 +509,7 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     if not cards or asks_reasoning(question):
         return text
     head, tail = text[: cards[-1].fence.end].rstrip(), text[cards[-1].fence.end :]
-    pieces = _tail_pieces(tail)
+    pieces = recap_pieces(tail)
     prose = [piece for piece, is_prose in pieces if is_prose]
     if not prose or (len(prose) == 1 and is_one_line_summary(prose[0])):
         return text
