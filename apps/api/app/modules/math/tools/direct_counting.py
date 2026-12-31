@@ -9,13 +9,21 @@ Larger numbers keep the written method, which is the right tool there.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from typing import Literal
 
+from app.modules.math.match.written import requests_written_method, written_arithmetic_request
+from app.modules.math.response_intent import (
+    MathResponseMode,
+    classify_math_response_intent,
+)
 from app.modules.math.schemas import ArithmeticWorkSpec
 from app.modules.math.schemas.teaching import CountingSpec
 from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
+from app.services.text.md_fence_scan import iter_fences
 
 # (emoji, one, many). The object is picked from the numbers, so the same
 # question always shows the same picture.
@@ -47,8 +55,12 @@ def counting_picture(spec: ArithmeticWorkSpec) -> CountingSpec | None:
         result = int(spec.answer)
     except ValueError:
         return None
-    if min(first, second, result) < 0 or not _fits(operation, first, second, result):
+    if min(first, second, result) < 0 or not _fits(operation, first, second):
         return None
+    return _objects(operation, first, second, result)
+
+
+def _objects(operation: _Operation, first: int, second: int, result: int) -> CountingSpec | None:
     emoji, one, many = _OBJECTS[(first + second) % len(_OBJECTS)]
 
     def count(n: int) -> str:
@@ -74,12 +86,16 @@ def counting_picture(spec: ArithmeticWorkSpec) -> CountingSpec | None:
         return None
 
 
-def _fits(operation: str, first: int, second: int, result: int) -> bool:
+def _fits(operation: str, first: int, second: int) -> bool:
     if operation in {"add", "subtract"}:
-        return first <= _MAX_ADD_SUBTRACT and second <= _MAX_ADD_SUBTRACT
+        return (
+            first <= _MAX_ADD_SUBTRACT
+            and second <= _MAX_ADD_SUBTRACT
+            and (operation == "add" or first >= second)
+        )
     if operation == "multiply":
-        return 1 <= first <= 10 and 1 <= second <= 10 and result <= _MAX_OBJECTS
-    return 1 <= second <= 10 and first <= _MAX_OBJECTS and first == second * result
+        return 1 <= first <= 10 and 1 <= second <= 10 and first * second <= _MAX_OBJECTS
+    return 1 <= second <= 10 and first <= _MAX_OBJECTS and first % second == 0
 
 
 def _left(result: int, count: Callable[[int], str]) -> str:
@@ -108,6 +124,139 @@ def verified_counting_fence(body: str, verified: VerifiedMathBlock | None) -> st
         return None
     spec = arithmetic_work_spec(verified)
     picture = counting_picture(spec) if spec is not None else None
-    if picture is None or picture.model_dump() != data:
+    # Playback is a presentation choice. Every mathematical field must still match.
+    expected = picture.model_dump() if picture else {}
+    if data.get("manual") is True:
+        expected["manual"] = True
+    if picture is None or expected != data:
         return None
     return f"```arithmetic\n{json.dumps(data, separators=(',', ':'), ensure_ascii=False)}\n```"
+
+
+_SIGNS: dict[_Operation, str] = {"add": "+", "subtract": "-", "multiply": "*", "divide": "÷"}
+
+
+# A single fact embedded in prose may be a request to animate it. The subject
+# reader must consume both numbers and everything between them. Never silently
+# drop a sign, decimal, unit exponent, equality, third operand or second task.
+_EMBEDDED = re.compile(
+    r"[^\d+*/=^÷\u00d7\u2212-]*?(?<![\w.])(\d{1,2}[^\d]*\d{1,2})(?!\w)"
+    r"[^\d+*/=^÷\u00d7\u2212-]*"
+)
+
+
+def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
+    """The only fact a presentation request may draw. A fresh input owns its turn."""
+    if not line or len(line) > 500:
+        return None
+    fresh = any(c.isdigit() for c in line)
+    if not fresh and (not chat or VERIFIED_ANSWER_MARKER not in chat[-1][1]):
+        return None
+    if requests_written_method(line):
+        return None
+    intent = classify_math_response_intent(line)
+    if (
+        intent.mode
+        not in {
+            MathResponseMode.SOLVE,
+            MathResponseMode.STEPS,
+            MathResponseMode.EXPLAIN,
+            MathResponseMode.DETAILED,
+        }
+        or intent.requested_method
+    ):
+        return None
+    if not fresh:
+        return _last_fact(chat)
+    # Ordinary closed sums already have their own answer and teaching paths.
+    if written_arithmetic_request(line) is not None:
+        return None
+    match = _EMBEDDED.fullmatch(line)
+    if not match:
+        return None
+    expression = re.sub(r"(?<=\d)[xX](?=\d)", "*", match[1])
+    parsed = written_arithmetic_request(f"calculate {expression}")
+    if parsed is None:
+        return None
+    left, right, sign, _ = parsed
+    if not left.isdecimal() or not right.isdecimal():
+        return None
+    first, second = int(left), int(right)
+    op = _operation(sign)
+    if op is None or not _fits(op, first, second):
+        return None
+    return f"{first}{_SIGNS[op]}{second}"
+
+
+def _operation(sign: str) -> _Operation | None:
+    return next((op for op, symbol in _SIGNS.items() if symbol == sign.replace("/", "÷")), None)
+
+
+def _last_fact(chat: Sequence[tuple[str, str]]) -> str | None:
+    """Only the adjacent checked fact can start or continue a counting lesson.
+
+    Re-read a saved picture as data, never as instructions. The schema proves
+    the operation against the answer before we ask about a continuation.
+    """
+    if len(chat) < 2 or chat[-2][0] != "user" or chat[-1][0] != "assistant":
+        return None
+    question, reply = chat[-2][1], chat[-1][1]
+    if VERIFIED_ANSWER_MARKER not in reply:
+        return None
+    values: list[str] = []
+    picture = None
+    for fence in iter_fences(reply):
+        if not fence.closed:
+            return None
+        body = reply[fence.body_start : fence.body_end]
+        if fence.lang == "answer":
+            headers, value = answer_header_and_value(body)
+            if VERIFIED_ANSWER_MARKER not in headers:
+                return None
+            values.append(value)
+        elif fence.lang == "arithmetic" and picture is None:
+            try:
+                picture = CountingSpec.model_validate_json(body)
+            except ValueError:
+                return None
+        else:
+            return None
+    if len(values) != 1 or not values[0].isdecimal() or len(values[0]) > 2:
+        return None
+    result = int(values[0])
+    if picture is None:
+        parsed = written_arithmetic_request(question)
+        if parsed is None or requests_written_method(question):
+            return None
+        left, right, sign, _ = parsed
+        if not all(n.isdecimal() and len(n) <= 2 for n in (left, right)):
+            return None
+        operation = _operation(sign)
+        if operation is None:
+            return None
+        picture = _objects(operation, int(left), int(right), result)
+    if picture is None or picture.result != result:
+        return None
+    return f"{picture.first}{_SIGNS[picture.operation]}{picture.second}"
+
+
+def counting_reply(picture: CountingSpec, *, manual: bool = False) -> str:
+    # A completed zero-step board has no controls to invite the learner to tap.
+    if (picture.operation == "subtract" and picture.second == 0) or (
+        picture.operation != "subtract" and picture.first == picture.result == 0
+    ):
+        manual = False
+    data = picture.model_dump()
+    if manual:
+        data["manual"] = True
+    body = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    lead = picture.speech
+    if manual:
+        lead = {
+            "add": "Let's count together. Tap once for each object. Watch the number grow.",
+            "subtract": f"Tap to take away {picture.second}. Watch how many are left.",
+            "multiply": f"Count one row at a time. Each row has {picture.second}.",
+            "divide": "Give one to each group in turn. Look at how many each gets.",
+        }[picture.operation]
+        lead += " Want to watch me do it?"
+    return f"```arithmetic\n{body}\n```\n\n{lead}\n\n```answer\n{picture.answer}\n```\n"

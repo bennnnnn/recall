@@ -9,21 +9,33 @@ the first subject that claims the line owns the turn.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.aio import settled_result
+from app.core.config import Settings
+from app.core.readings import LIVE_READ, kept_for_turn
 from app.modules.chat.continuation_subject import (
     blocks_math_followup,
     chemistry_working_followup_problem,
     effective_presentation_subject,
     exchange_pairs,
 )
+from app.modules.chat.decision.referent_read import chat_before
 from app.modules.chat.prompt.prompt_inject import conversation_turns
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.problem_followup import changes_relatively, message_role_content
-from app.services.subjects.registry import SUBJECTS, SubjectName, subject_adapter
+from app.services.subjects.registry import (
+    SUBJECTS,
+    SubjectName,
+    counting_lesson,
+    counting_problem,
+    subject_adapter,
+)
 
 
 @dataclass(frozen=True)
@@ -288,3 +300,21 @@ def read_prompt_inputs(
             detect_subject(text)
     effective_presentation_subject(query_text, exchange_pairs(exchange))
     return followup_subject(query_text, exchange)
+
+
+async def counting_followup(
+    line: str, recent: list[Any], settings: Settings
+) -> tuple[str, VerifiedMathBlock, str] | None:
+    """Only a request about the same fact takes over the normal subject flow."""
+    task = kept_for_turn(LIVE_READ)
+    if not settings.math_tools_enabled or not isinstance(task, asyncio.Task):
+        return None
+    problem = counting_problem(chat_before(recent, line), line)
+    if not problem:
+        return None
+    await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
+    decision = settled_result(task)
+    if decision is None or not decision.counting:
+        return None
+    lesson = await counting_lesson(problem, settings, manual=decision.counting == "try")
+    return (problem, *lesson) if lesson else None

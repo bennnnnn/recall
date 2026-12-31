@@ -1,0 +1,107 @@
+"""A counting demonstration belongs to the checked fact the learner is discussing."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from app.core.config import Settings
+from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
+from app.modules.chat.decision.decider_read import decision_fields
+from app.modules.chat.decision.lesson_questions import lesson_questions
+from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.turn_prep.followups import counting_followup
+from app.services.stem.answer_fence import mark_server_answer_fences
+from app.services.subjects.registry import counting_lesson, counting_problem
+
+
+def _exchange(question: str, result: str) -> list[tuple[str, str]]:
+    return [("user", question), ("assistant", f"```answer\nverified: true\n{result}\n```")]
+
+
+def _read(choice: str) -> TurnDecision:
+    fields = decision_fields(
+        {
+            "subject": {"choice": "everyday"},
+            "picture": {"choice": "image"},
+            "follow": {"choice": "draw"},
+            "counting": {"choice": choice},
+            **{name: {"noul": 0.0} for name in ("live", "asked", "think", "hard")},
+        },
+        has_earlier=True,
+    )
+    assert fields
+    return TurnDecision(**fields)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "operation", "result"),
+    [
+        ("1+5", "add", "6"),
+        ("3-3", "subtract", "0"),
+        ("3*4", "multiply", "12"),
+        ("12 ÷ 3", "divide", "4"),
+    ],
+)
+async def test_keep_counting_across_saved_replies(
+    question: str, operation: str, result: str
+) -> None:
+    settings = Settings(math_tools_enabled=True)
+    chat = _exchange(question, result)
+    for line, choice in [("How", "show"), ("I lost track", "try"), ("Animate it", "show")]:
+        begin_turn()
+        rows = [SimpleNamespace(role=r, content=c) for r, c in chat]
+        assert "counting" in (lesson_questions(rows, line) or {})
+        read = _read(choice)
+        assert (read.subject, read.picture) == ("maths", "none")
+        keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=read)))
+        rows.append(SimpleNamespace(role="user", content=line))
+        lesson = await counting_followup(line, rows, settings)
+        assert lesson
+        _, verified, reply = lesson
+        assert verified.canonical_answer == result
+        assert f'"operation":"{operation}"' in reply
+        assert ('"manual":true' in reply) == (choice == "try")
+        assert '"type":"arithmetic"' not in reply
+        chat = [("user", line), ("assistant", mark_server_answer_fences(reply))]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "just a hint",
+        "show me carrying in columns",
+        "I counted 7",
+        "9+5",
+        "just the answer",
+        "show -2+3 moving",
+        "animate 3.4+1",
+        "animate 7/3",
+        "show 3+4+5 moving",
+        "animate 11+3",
+    ],
+)
+def test_do_not_substitute_a_previous_fact(line: str) -> None:
+    assert counting_problem(_exchange("1+5", "6"), line) is None
+
+
+def test_check_the_adjacent_exchange_and_release_other_intents() -> None:
+    assert counting_problem(_exchange("3+3", "7"), "how") is None
+    assert counting_problem([("user", "3+3"), ("assistant", "6")], "how") is None
+    assert (
+        counting_problem([*_exchange("3+3", "6"), ("user", "hi"), ("assistant", "hi")], "how")
+        is None
+    )
+    assert counting_problem(_exchange("1+5", "6"), "animate 4x3 for me") == "4*3"
+    assert counting_problem([], "show 12 ÷ 4 using moving objects") == "12÷4"
+    assert _read("other").picture == "image"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("problem", ["0+0", "3-0", "0÷2"])
+async def test_no_tap_invitation_when_there_are_no_moves(problem: str) -> None:
+    lesson = await counting_lesson(problem, Settings(math_tools_enabled=True), manual=True)
+    assert lesson
+    assert '"manual"' not in lesson[1]
+    assert "Tap" not in lesson[1]

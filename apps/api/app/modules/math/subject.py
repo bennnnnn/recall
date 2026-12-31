@@ -25,11 +25,15 @@ from app.modules.math.followup import (
     restated_math_problem,
 )
 from app.modules.math.reply_policy import MATH_REPLY_POLICY, math_prompt_hints
+from app.modules.math.response_intent import MathResponseIntent, MathResponseMode
+from app.modules.math.tools.direct_counting import counting_picture, counting_reply
+from app.modules.math.tools.direct_counting import counting_problem as counting_problem
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
 
 # What the subject order (services/subjects/order) asks maths of a line: its cue, and the
 # two readers below.
 from app.modules.math.tools.prompt import needs_symbolic_math as needs_symbolic_math
+from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.modules.turn_reading.see_request import asks_to_see_still
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedMathBlock
@@ -42,6 +46,21 @@ if TYPE_CHECKING:
     from app.services.solving import VerifiedSolveBlock
     from app.services.stem.rounding_rule import Precision
     from app.services.subjects.registry import SubjectRequest
+
+
+async def counting_lesson(
+    problem: str, settings: Settings, *, manual: bool
+) -> tuple[VerifiedMathBlock, str] | None:
+    """Verify again on this turn. Never reuse a previous answer or model drawing."""
+    _, verified = await build_math_augmentation(problem, settings, needs_math=True)
+    if verified is None:
+        return None
+    spec = arithmetic_work_spec(verified)
+    picture = counting_picture(spec) if spec is not None else None
+    if picture is None or picture.answer != verified.canonical_answer:
+        return None
+    intent = MathResponseIntent(mode=MathResponseMode.EXPLAIN, referential=True)
+    return replace(verified, response_intent=intent), counting_reply(picture, manual=manual)
 
 
 # A line that added to the open problem ("3", "the area"): the problem it completes.

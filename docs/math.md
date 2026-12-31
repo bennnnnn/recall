@@ -59,6 +59,20 @@ Camera math is a specialization of step 1: an image with the scanner prompt or a
 
 **Display math is MathJax-SVG, not a WebView.** `mathjax-full` (tex → svg) loads behind a dynamic `import()` on the first display-math block, and converted formulas sit in an LRU cache (`lib/math/svgMath.ts`), so chat cold start pays nothing. The old KaTeX/MathJax WebView host (`MathFormulaWebView`, `lib/katexRender.ts`, `lib/math/html*.ts`) is deleted; KaTeX remains only as the native math faces; the PDF export draws its maths with the same MathJax SVG (`latexToHtmlSvg`), so a PDF typesets every command the chat does. Native Skia math canvases are likewise lazy (`React.lazy` + `isSkiaAvailable()`), so Expo Go and non-graph chats never bundle or probe them.
 
+### Counting small whole numbers
+
+A plain calculation gets a short checked answer. For a request to see or understand
+the same fact, the turn reader chooses between a demonstration and counting by hand.
+The math adapter verifies the problem again before sending a counting card. The
+mobile card reveals objects, crosses them out, fills rows or shares objects in
+rounds. A student can replay it or advance one step per tap. Reduce Motion starts
+with the completed demonstration. No painted image supplies quantities.
+
+Addition and subtraction use operands up to ten and a nonnegative result. Positive
+multiplication and exact division draw at most thirty objects. A named written
+procedure keeps its trace. A new problem, a learner’s answer, or a request for a
+hint does not reuse an earlier fact.
+
 ### How a formula is drawn
 
 One layout tree (`lib/math/layout.ts`) owns native measurement. Renderers do not invent a second width.

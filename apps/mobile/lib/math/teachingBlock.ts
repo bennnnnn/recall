@@ -37,6 +37,26 @@ export function parseTeaching(raw: string): TeachingSpec | null {
   if (typeof data.answer !== "string" || typeof data.speech !== "string" || !data.speech.trim()) {
     return null;
   }
+  if (data.type === "counting") {
+    const { operation, first, second, result, object, manual } = data;
+    if (
+      typeof operation !== "string" ||
+      !["add", "subtract", "multiply", "divide"].includes(operation) ||
+      typeof object !== "string" ||
+      !object.trim() ||
+      object.length > 8 ||
+      (manual !== undefined && typeof manual !== "boolean") ||
+      ![first, second, result].every(
+        (n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 30,
+      ) ||
+      Number(second) > 10 ||
+      (operation !== "divide" && Number(first) > 10) ||
+      (operation === "divide" && second === 0) ||
+      (operation === "multiply" && (first === 0 || second === 0)) ||
+      data.answer !== String(result)
+    )
+      return null;
+  }
   return data as TeachingSpec;
 }
 

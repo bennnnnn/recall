@@ -134,6 +134,7 @@ class TurnDecision(BaseModel):
     picture: Picture | None = None
     no_picture_odds: float | None = None
     follow: Follow | None = None
+    counting: Literal["show", "try"] | None = None
     # Whether the reply works a result out, laid out as working (``decided_turn``): the
     # Decider's alone; None from the text read, and the rules decide.
     work: bool | None = None
@@ -596,7 +597,7 @@ def start_turn_decision(
     ``timezone``: the user's, whose day a query about today is dated with."""
     if not settings.live_read_enabled:
         return None
-    lesson = lesson_questions(recent)
+    lesson = lesson_questions(recent, text if settings.math_tools_enabled and not attached else "")
     asked = StepsAsked(steps and no_lesson_asked(lesson))
 
     async def read() -> TurnDecision | None:

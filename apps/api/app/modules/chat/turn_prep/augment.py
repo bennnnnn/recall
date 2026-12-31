@@ -41,6 +41,7 @@ from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,
+    counting_followup,
     resolve_posed_followup,
     resolve_subject_followup,
     role_content_dicts,
@@ -387,6 +388,26 @@ async def _reply_for_followup(
     return await augmented.direct_reply(request, followup, settings)
 
 
+async def _posed_request(
+    request: TurnRequest, settings: Settings, problem: str, requirements: str | None
+) -> TurnRequest:
+    """Read the offered problem as if typed, in the same pool as an ordinary request."""
+    if requirements:
+        problem += f"\n{requirements}"
+    request = replace(request, content=problem)
+    await read_off_loop(
+        ask_turn_readings,
+        problem,
+        prior_user=None,
+        prior_model=None,
+        lesson_active=False,
+        has_image_attachment=request.has_image_attachment,
+        settings=settings,
+        timeout=settings.subject_read_timeout_seconds,
+    )
+    return request
+
+
 async def augment_after_prompt(
     request: TurnRequest,
     identity: TurnIdentity,
@@ -398,6 +419,20 @@ async def augment_after_prompt(
 ) -> tuple[Augmentation, str | None]:
     """Phases B and C after the prompt: a follow-up's subject, the verified solve (none for a
     money turn, whose numbers are worked already), and a reply the solve writes itself."""
+    if (
+        instant_reply is None
+        and money is None
+        and not (request.holds_attachment or request.has_image_attachment)
+    ):
+        counting = await counting_followup(request.content, reads_window(request), settings)
+        if counting is not None:
+            if request.timing is not None:
+                request.timing.mark_phase("augment_done")
+                request.timing.mark_prompt_ready()
+            problem, verified, reply = counting
+            return Augmentation(
+                prompt_messages, verified_subject=verified, subject="math", followup_problem=problem
+            ), reply
     # "thanks", and a bare "ok" or "yes" that answers the reply: no problem to read for.
     mode = identity.mode
     followup, referent = await _turn_followup(
@@ -409,22 +444,7 @@ async def augment_after_prompt(
         answered=instant_reply is not None or money is not None,
     )
     if followup.asked is not None:
-        # "Do it" after a posed problem: the turn is the problem, as if typed, and read so,
-        # in the pool.
-        problem = followup.asked
-        if followup.requirements:
-            problem += f"\n{followup.requirements}"
-        request = replace(request, content=problem)
-        await read_off_loop(
-            ask_turn_readings,
-            problem,
-            prior_user=None,
-            prior_model=None,
-            lesson_active=False,
-            has_image_attachment=request.has_image_attachment,
-            settings=settings,
-            timeout=settings.subject_read_timeout_seconds,
-        )
+        request = await _posed_request(request, settings, followup.asked, followup.requirements)
     if instant_reply is None:
         instant_reply = location_not_set_reply(
             request.content, identity.geo, followup, role_content_dicts(prompt_messages)

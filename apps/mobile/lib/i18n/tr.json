@@ -1,4 +1,6 @@
 {
+  "chat.count_tap": "Saymak için dokun",
+  "chat.count_replay": "Tekrar oynat",
   "app.name": "Raylem",
   "chat.archive": "Arşivle",
   "chat.archive_failed": "Bu sohbet arşivlenemedi. Tekrar deneyin.",

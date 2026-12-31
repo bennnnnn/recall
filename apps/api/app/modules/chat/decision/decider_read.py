@@ -468,6 +468,9 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
     live, asked = get("live", "noul"), get("asked", "noul")
     if subject is None or None in (think, hard, live, asked):
         return None
+    counting = get_choice(answers, "counting")
+    if counting not in ("show", "try"):
+        counting = None
     work = get("work", "noul")
     effort: str
     if subject in _STEM:
@@ -479,13 +482,14 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
             else ("low" if think >= _THINK_AT else "none")
         )
     return {
-        "subject": subject,
+        "subject": "maths" if counting else subject,
+        "counting": counting,
         "think": effort != "none",
         "hard": effort == "high",
         "hard_odds": hard,
-        "picture": get("picture", "choice"),
+        "picture": "none" if counting else get("picture", "choice"),
         "no_picture_odds": (get("picture", "probabilities") or {}).get("none"),
-        "follow": get("follow", "choice") if has_earlier else "none",
+        "follow": get("follow", "choice") if has_earlier and not counting else "none",
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,
