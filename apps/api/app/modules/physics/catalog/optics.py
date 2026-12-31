@@ -157,9 +157,8 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "n_1",
                 dimensionless=True,
                 words=("from", "leaves", "travelling in", "traveling in"),
-                # Not "in air": "the angle of refraction in air" puts the asked angle there, and
-                # read as n₁ = 1 light from glass went 19.5° for 48.6°.
-                implied=(("from air", 1.0), ("from a vacuum", 1.0)),
+                # Bind explicit indices before applying the incident medium's default.
+                # Otherwise a stated n₁ fills n₂ and leaves the second index unused.
                 fallback="incident_from_air",
             ),
             var(

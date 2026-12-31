@@ -122,6 +122,10 @@ _PASSES_FROM_INSIDE_RE = re.compile(
 
 def light_enters_from_air(lower: str) -> bool:
     """A ray that strikes a medium and is never said to start inside one."""
+    # The incident medium has to be the source. "Refraction in air"
+    # describes the destination and cannot imply the incident index.
+    if word_index(lower, "from air") >= 0 or word_index(lower, "from a vacuum") >= 0:
+        return True
     return _ENTERS_RE.search(lower) is not None and _STARTS_INSIDE_RE.search(lower) is None
 
 
