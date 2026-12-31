@@ -38,6 +38,7 @@ from app.modules.math.drawing.plot_items import (
 from app.modules.math.drawing.plot_pieces import formula, formula_shape
 from app.modules.math.drawing.plot_question import (
     PlotQuestion,
+    Written,
     adds_onto_a_graph,
     graph_before,
     read_plot_question,
@@ -92,7 +93,10 @@ def plot_spec(
     if (
         "crossings" in scene.asked
         and len(scene.curves) + len(scene.lines) == 2
-        and all(isinstance(item, AxisNames | Curve | Line | Point | KeyPoints) for item in read)
+        and all(
+            isinstance(item, AxisNames | Curve | Line | Point | KeyPoints | Written)
+            for item in read
+        )
     ):
         if {"roots", "y-axis"}.intersection(scene.asked):
             _lines_as_curves(scene, reach(question))

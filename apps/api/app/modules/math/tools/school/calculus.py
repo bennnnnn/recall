@@ -249,7 +249,8 @@ def series_for_plot(text: str) -> MathIntent | None:
         return None
     task = re.split(
         r"(?:[.;]\s+|\s+and\s+)(?=(?:show|plot|sketch|graph|draw|compare)\b)"
-        r"|\s+(?:on|for|over)\s+(?=[-+\d\[(π])",
+        r"|\s+(?:on|over)\s+(?=[-+\d\[(π])"
+        r"|\s+for\s+(?=(?:\[[^]\n]+,|\([^()\n]+,|[-+\d.π /]+(?:<|≤)))",
         text,
         maxsplit=1,
         flags=re.I,

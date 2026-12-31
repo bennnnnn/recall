@@ -76,3 +76,26 @@ def test_nonzero_center_and_natural_log_round_trip() -> None:
 def test_nonanalytic_center_does_not_lose_a_valid_description() -> None:
     spec = _plot("Plot the Taylor polynomial of 1/x at 0 and graph 1/x.", "1/x")
     assert len(spec.curves) == 1 and len(spec.curves[0].segments) == 2
+
+
+def test_family_inherits_one_sided_domain() -> None:
+    plot = _plot("Graph y = a*x^2 for x >= 0. Use a = 1, 2, 3.")
+    assert len(plot.curves) == 3
+    for curve in plot.curves:
+        assert curve.segments[0][0][0] == 0
+
+
+def test_assignments_are_not_plot_bounds() -> None:
+    plot = _plot("Graph y=a*x for a=[1,2].")
+    assert plot.curves == _plot("Graph y=a*x for a=1,2.").curves
+    assert all(c.segments[0][0][0] < 0 for c in plot.curves)
+
+
+def test_generated_curves_can_meet() -> None:
+    plot = _plot("Plot y=a*x+1 for a=1,2. Label their intersection.")
+    assert {(p.x, p.y) for p in plot.points if p.label} == {(0, 1)}
+
+
+def test_numeric_numerator_is_part_of_the_series() -> None:
+    plot = _plot("Plot the Taylor polynomial of degree 3 for 1/(1-x) at 0 on [-0.5, 0.5].")
+    assert sorted(c.segments[-1][-1][1] for c in plot.curves) == pytest.approx([1.875, 2])

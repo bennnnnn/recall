@@ -95,14 +95,23 @@ def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, 
     endpoints, labels, deduplication, sampling, and the plot size limit."""
     try:
         source = plain(text)
-        members = _family(source, question) or _series(source)
+        members = _family(source, question)
+        own = None
+        if members:
+            original = next(w for w in question.formulas if w.defines)
+            own = question.domain_of(original.expr)
+        else:
+            members = _series(source)
         if not members:
             return question, []
         clauses = question.clauses
         intervals = {i for i in question.intervals if i.of in ("", "x")}
         if len(intervals) > 1:
             return question, []
-        if intervals:
+        if own:
+            domains = tuple(replace(own, formula=w.expr) for w in members)
+            clauses += (Clause((), (), (), domains),)
+        elif intervals:
             (span,) = intervals
             bounds = (
                 Condition(">=" if span.low_closed else ">", span.low),
