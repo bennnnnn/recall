@@ -13,7 +13,7 @@ from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.calculus_variable import implied_variable
-from app.modules.math.tools.request_text import _split_response_instruction_sentence
+from app.modules.math.tools.request_text import without_response_instruction
 from app.services.text.number_text import bounded_decimal
 from app.services.text.text_match import parens_balanced
 
@@ -364,7 +364,7 @@ def _calculation_text(request: str) -> str:
     # Apply the same boundary to the strict whole-query guard. Without this,
     # a complete verified worked solution was discarded solely because the
     # learner explicitly asked to see its working.
-    request = _split_response_instruction_sentence(request).rstrip(".?").rstrip()
+    request = without_response_instruction(request).rstrip(".?").rstrip()
     if request.lower().startswith("please "):
         request = request[7:]
     for prefix in (

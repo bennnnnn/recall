@@ -211,7 +211,7 @@ def _shown(value: str) -> str:
     """A conversion as people read it: exact when it ends within six decimals (1 mile
     is 1.609344 km), else four significant figures (72 °F is 22.22 °C, not 22.22222222)."""
     number = float(value)
-    if math.isclose(number, round(number, 6), rel_tol=0, abs_tol=1e-9):
+    if round(number, 6) and math.isclose(number, round(number, 6), rel_tol=0, abs_tol=1e-9):
         return f"{round(number, 6):.10g}"
     return f"{number:.4g}"
 

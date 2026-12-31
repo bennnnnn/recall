@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.match.units import length_powers
 from app.modules.math.schemas import MathIntent
 
 # "25 degrees Celsius": one unit, written in words.
@@ -96,7 +97,9 @@ def _ask(clause: str) -> re.Match[str] | None:
 def extract_worded_conversion(cleaned: str) -> MathIntent | None:
     """The one quantity in ``cleaned`` and the one other unit its ask names."""
     text = " ".join(_TEMPERATURE_WORDS.sub(r"\1", cleaned).split())
-    numbers = _NUMBER.findall(text)
+    text = length_powers(text)
+    # Only exclude exponents inside a unit, never a second measured value.
+    numbers = _NUMBER.findall(re.sub(r"(?<=[a-zA-Z])\^[23]\b", "", text))
     if len(numbers) != 1 or "," in numbers[0] or _NOT_A_READING.search(text):
         return None
     clauses = [clause.strip(" ?.!") for clause in _CLAUSES.split(text) if clause.strip(" ?.!")]
@@ -152,7 +155,7 @@ _TERM_PARTS = re.compile(rf"(?<!\d)(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT})")
 def extract_quantity_sum(cleaned: str) -> MathIntent | None:
     """The sum of amounts of one kind, in the unit its ask names: every amount is put in
     the last one's unit and added, "2 hr + 20 min + 60 sec" is 8460 sec."""
-    text = " ".join(cleaned.split()).strip(" ?.!")
+    text = length_powers(" ".join(cleaned.split()).strip(" ?.!"))
     asked = next((m for pattern in _SUM_ASKS if (m := pattern.fullmatch(text))), None)
     if asked is None:
         return None

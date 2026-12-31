@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 
+from app.modules.math.match.units import length_powers
 from app.services.text.number_text import bounded_decimal
 from app.services.text.text_match import word_index
 
@@ -15,7 +16,7 @@ _CONVERSION = re.compile(rf"({_NUMBER})\s*({_UNIT})\s+to\s+({_UNIT})", re.IGNORE
 
 def unit_direct_request(text: str) -> bool | None:
     """Require the whole request and existing extractor to agree, preserving case."""
-    request = " ".join(text.split())
+    request = length_powers(" ".join(text.split()))
     if word_index(request.lower(), "convert") == -1:
         # "Whats 72 fahrenheit in celsius": that grammar reads the whole request.
         from app.modules.math.match.units import asked_conversion

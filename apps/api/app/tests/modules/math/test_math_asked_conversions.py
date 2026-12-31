@@ -83,3 +83,41 @@ async def test_a_question_after_chat_is_verified(text: str, answer: str) -> None
 async def test_chat_with_no_closed_question_after_it_is_not_read(text: str) -> None:
     canonical, _reply = await _verified(text)
     assert canonical is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("How many cm3 are there in 0.8m3?", r"800000\ \mathrm{cm}^3"),
+        ("How many cm² are in 0.08 square metres?", r"800\ \mathrm{cm}^2"),
+        ("Express 3 cubic feet in cubic inches", r"5184\ \mathrm{inch}^3"),
+        ("How many cm3 are in 1,000 m3?", r"1000000000\ \mathrm{cm}^3"),
+        (
+            "How many cm3 are there in 0.8 m3? Explain why the conversion factor changes.",
+            r"800000\ \mathrm{cm}^3",
+        ),
+        ("Convert 1 mm3 to m3", r"1e-09\ \mathrm{m}^3"),
+        ("Convert 4 m² to cm²", r"40000\ \mathrm{cm}^2"),
+        ("0.5 m^3 in litres", r"500\ \mathrm{litres}"),
+        ("Convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+    ],
+)
+async def test_unit_powers_are_part_of_the_unit(text: str, answer: str) -> None:
+    canonical, _reply = await _verified(text)
+    assert canonical == answer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text",
+    [
+        "How many cm3 are in 3 m2?",
+        "How many cm² are in 2 m² and 5 m²?",
+        "How many cm3 are in 4 m30?",
+        "How many cm3 are in 1.2.3 m3?",
+    ],
+)
+async def test_power_syntax_does_not_hide_other_values(text: str) -> None:
+    canonical, _reply = await _verified(text)
+    assert canonical is None

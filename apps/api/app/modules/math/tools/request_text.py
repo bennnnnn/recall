@@ -97,7 +97,7 @@ _RESPONSE_SENTENCE_STARTS = (
 )
 
 
-def _split_response_instruction_sentence(s: str) -> str:
+def without_response_instruction(s: str) -> str:
     """Peel a trailing presentation instruction from a captured expression.
 
     Requests such as ``... = 7. Show every step`` used to feed the second
@@ -127,7 +127,7 @@ def strip_trailing_filler(expr: str) -> str:
     # Const length compare must sit in this function for CodeQL's ReDoS barrier.
     if len(s) > _MAX_MATH_INPUT:
         return s[:_MAX_MATH_INPUT]
-    s = _split_response_instruction_sentence(s)
+    s = without_response_instruction(s)
     # A conjunction essentially never appears inside a math expression
     # itself — anything from " and "/" then " onward is a new clause of
     # natural language (e.g. "sin(x) and explain it"), not part of the expr.

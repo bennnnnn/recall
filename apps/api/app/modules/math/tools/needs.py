@@ -61,4 +61,12 @@ def needs_symbolic(text: str, *, has_image_attachment: bool = False) -> bool:
     if any(signal(cleaned, lower) for signal in NEED_SIGNALS):
         return True
     # Last, the requests only a grammar can read. Extraction reuses these reads.
-    return an_extractor_reads(cleaned, lower)
+    if an_extractor_reads(cleaned, lower):
+        return True
+    # Extraction retries the closed request before a presentation sentence.
+    # A request for an explanation must keep the same verified quantity.
+    from app.modules.math.tools.request_text import without_response_instruction
+    from app.modules.math.tools.school.worded_units import extract_worded_conversion
+
+    question = without_response_instruction(cleaned).strip()
+    return bool(question and question != cleaned and extract_worded_conversion(question))
