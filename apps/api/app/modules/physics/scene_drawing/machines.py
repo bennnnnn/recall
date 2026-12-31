@@ -52,6 +52,8 @@ class _Machine:
     load: float
     drive: float
     lift: float
+    effort_sign: float | None = None
+    load_sign: float | None = None
 
 
 def _attached(before: str, after: str, words: tuple[str, ...]) -> bool:
@@ -84,6 +86,18 @@ def _read(question: str, lever: bool) -> _Machine | None:
         dimension_of("m"): (("drive", "lift"), distances),
     }
     found: dict[str, float] = {}
+    # Explicit arrow directions belong to the adjacent force, independent
+    # of the order in which the measurements are stated. An unattached
+    # direction might describe motion instead, so don't guess its force.
+    directions = (
+        {
+            match.start(): sign
+            for pattern, sign in ((_UP, 1), (_DOWN, -1))
+            for match in pattern.finditer(stated.text)
+        }
+        if lever
+        else {}
+    )
     for g in stated.left:
         if g.dimension not in roles or g.si is None or not math.isfinite(g.si) or g.si <= 0:
             return None
@@ -97,7 +111,11 @@ def _read(question: str, lever: bool) -> _Machine | None:
         if len(matches) != 1 or matches[0] in found:
             return None
         found[matches[0]] = g.si
-    return _Machine(**found)
+        if directions and g.dimension == dimension_of("N"):
+            at = len(stated.text) - len(after.lstrip())
+            if at in directions:
+                found[matches[0] + "_sign"] = directions.pop(at)
+    return None if directions else _Machine(**found)
 
 
 def machine_scene(question: str) -> SimulationBlockSpec | None:
@@ -139,7 +157,8 @@ def _lever(m: _Machine, question: str) -> SimulationBlockSpec | None:
     b = m.lift
     left, right = min(a, 0), max(b, a)
     span = right - left
-    sign = -1 if kind == 1 else 1
+    sign = m.effort_sign or (-1 if kind == 1 else 1)
+    load_sign = m.load_sign or -1
     return SimulationBlockSpec(
         type="lever",
         title=f"Class {kind} lever" if classes else "Example · first-class lever",
@@ -154,14 +173,15 @@ def _lever(m: _Machine, question: str) -> SimulationBlockSpec | None:
                 anchor=[a, 0], dx=0, dy=sign * m.effort, label=f"Effort {given_number(m.effort)} N"
             ),
             SimulationVector(
-                anchor=[b, 0], dx=0, dy=-m.load, label=f"Load {given_number(m.load)} N"
+                anchor=[b, 0], dx=0, dy=load_sign * m.load, label=f"Load {given_number(m.load)} N"
             ),
             _measure([0, span * 0.14], a, 0, m.drive),
             _measure([0, span * (0.14 if kind == 1 else -0.14)], b, 0, m.lift),
         ],
         alt=(
             f"Class {kind} lever example. Effort {given_number(m.effort)} N "
-            f"at {given_number(m.drive)} m and load {given_number(m.load)} N "
+            f"{'up' if sign > 0 else 'down'} at {given_number(m.drive)} m and "
+            f"load {given_number(m.load)} N {'up' if load_sign > 0 else 'down'} "
             f"at {given_number(m.lift)} m from the pivot."
         ),
     )

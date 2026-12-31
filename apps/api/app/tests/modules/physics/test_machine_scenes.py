@@ -104,3 +104,27 @@ def test_force_along_negative_slope(action: str) -> None:
     assert effort.dx < 0 and effort.dy == pytest.approx(-30)
     assert load.dy == -600 and length.dx > 0 and rise.dy == 1
     assert s.alt and "down the ramp" in s.alt
+
+
+@pytest.mark.parametrize(
+    ("name", "forces", "effort", "load"),
+    [
+        ("first", "The effort is 100 N upward and the load is 320 N", 100, -320),
+        ("second", "The load is 320 N upwards and the effort is 100 N down", -100, 320),
+        ("first", "The load is 320 N down and the effort is 100 N upward", 100, -320),
+    ],
+)
+def test_lever_force_directions_follow_the_measurements(
+    name: str, forces: str, effort: int, load: int
+) -> None:
+    q = f"Draw a {name}-class lever with effort arm 0.8 m and load arm 0.2 m. {forces}."
+    s = _scene(q)
+    assert [v.dy for v in s.vectors[:2]] == [effort, load]
+
+
+def test_ambiguous_direction_is_not_attached_to_a_lever_force() -> None:
+    q = (
+        "Draw a class II lever with effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 100 N and the load is 320 N. One force points upward."
+    )
+    assert not problem_fences([], q, [], True)
