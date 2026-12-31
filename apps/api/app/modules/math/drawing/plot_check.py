@@ -23,7 +23,7 @@ from app.modules.math.drawing.plot_reading import number as value
 from app.modules.math.drawing.plot_reading import same_number
 from app.modules.math.drawing.plot_scene import DrawnCurve, Place, Scene
 from app.modules.math.drawing.plot_x import Interval
-from app.modules.math.drawing.real_curve import RealFunction, X
+from app.modules.math.drawing.real_curve import RealFunction, X, defined_at
 from app.modules.math.tool_check import same_value
 
 _WRITTEN_X = Symbol("x")
@@ -141,14 +141,10 @@ def stated_end(number: Any, question: PlotQuestion, meet: float) -> Any | None:
     return None
 
 
-def reach(question: PlotQuestion) -> float:
-    """How far out places are looked for: 10, or three times the farthest value the question
-    says of x. A number said of something else ("(12 marks)", "after 100 seconds") moves
-    nothing: it drew sin x on [-38.9, 5.9]."""
-    far = [abs(float(v)) for v in question.x_values if math.isfinite(float(v))]
+def affine_crossing(question: PlotQuestion) -> tuple[float, float] | None:
     # Two straight lines can meet beyond both intercepts. Include their
     # crossing in the bounded search before sampling or looking for marks.
-    lines = {w.expr for w in question.formulas if w.name == "y" and w.defines}
+    lines = {w.expr for w in question.formulas if w.defines}
     if len(lines) == 2 and all(
         f.free_symbols == {_WRITTEN_X} and f.is_polynomial(_WRITTEN_X) for f in lines
     ):
@@ -158,7 +154,20 @@ def reach(question: PlotQuestion) -> float:
         if slope.is_number and slope.is_zero is False:
             x = -delta.subs(_WRITTEN_X, 0) / slope
             if x.is_real and x.is_finite:
-                far.append(abs(float(x)))
+                y = first.subs(_WRITTEN_X, x)
+                if y.is_real and y.is_finite:
+                    return float(x), float(y)
+    return None
+
+
+def reach(question: PlotQuestion) -> float:
+    """How far out places are looked for: 10, or three times the farthest value the question
+    says of x. A number said of something else ("(12 marks)", "after 100 seconds") moves
+    nothing: it drew sin x on [-38.9, 5.9]."""
+    far = [abs(float(v)) for v in question.x_values if math.isfinite(float(v))]
+    crossing = affine_crossing(question)
+    if crossing is not None:
+        far.append(abs(crossing[0]))
     return min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
 
 
@@ -175,6 +184,11 @@ def edge_function(name: str, scene: Scene) -> RealFunction | None:
     return None
 
 
+def _contains(curve: DrawnCurve, x: Any) -> bool:
+    span = curve.span_holding(float(x))
+    return span is not None and defined_at(span.fn.expr, x)
+
+
 def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
     """Where ``curve`` meets each other curve and line the picture draws."""
     own = curve.single
@@ -187,12 +201,15 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
         edge = edge_function(other, scene)
         if edge is None:
             line = scene.lines.get(other)
-            if line is not None and line.vertical is not None:
+            if line is not None and line.vertical is not None and _contains(curve, line.vertical):
                 found.append(Place(line.vertical, own.at(float(line.vertical))))
             continue
         difference = RealFunction(own.expr - edge.expr)
         for x in zeros(difference.values, low, high):
             exact = snapped(x, [], difference.expr)
+            partner = scene.curves.get(other)
+            if not _contains(curve, exact) or (partner and not _contains(partner, exact)):
+                continue
             found.append(Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(x)))
     return [p for p in found if math.isfinite(float(p.y))]
 

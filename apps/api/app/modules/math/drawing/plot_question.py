@@ -23,6 +23,7 @@ from typing import Any
 
 from sympy import Expr, Rational, Symbol
 
+from app.modules.math.drawing.plot_equations import affine_functions, compound_left
 from app.modules.math.drawing.plot_reading import (
     Condition,
     conditions,
@@ -245,10 +246,7 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
             continue
         head = text[:at].rstrip()
         name = head[-4:] if head.endswith(")") and head[-4:-3].isalpha() else head[-1:]
-        # A trailing variable in a larger left side (2x + y = 7) does
-        # not name a function equal to the right side.
-        preceding = head[: len(head) - len(name)].rstrip()
-        if preceding and preceding[-1] in "+-*/^0123456789)":
+        if compound_left(head, name):
             continue
         words: list[str] = []
         for word in text[at + 1 :].split(" "):
@@ -333,28 +331,6 @@ def sideways(name: str, expr: Any) -> bool:
     """A formula "x = g(y)" (or "x = 3") is a curve on its side, drawn apart; "x = t² - 4t"
     names a position in t, a curve as any other. One rule for every reader of the formulas."""
     return name == "x" and not (expr.free_symbols - {Symbol("x"), Symbol("y")})
-
-
-def affine_functions(text: str) -> list[Expr]:
-    """Isolate y in complete linear relations. Reading both sides unevaluated
-    keeps a cancelled denominator from turning a punctured curve into a line."""
-    from sympy import linear_eq_to_matrix
-    from sympy.solvers.solveset import NonlinearError
-
-    x, y = Symbol("x"), Symbol("y")
-    functions: list[Expr] = []
-    for lhs, op, rhs in written_relations(text, evaluate=False):
-        if op != "=" or lhs.free_symbols | rhs.free_symbols != {x, y}:
-            continue
-        try:
-            coefficients, values = linear_eq_to_matrix([lhs, rhs], x, y)
-        except NonlinearError:
-            continue
-        a, b = coefficients[0, 0] - coefficients[1, 0], coefficients[0, 1] - coefficients[1, 1]
-        c = values[0] - values[1]
-        if b.is_zero is False and all(v.is_real and v.is_finite for v in (a, b, c)):
-            functions.append((c - a * x) / b)
-    return functions
 
 
 def _formulas(text: str) -> list[Written]:

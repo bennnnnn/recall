@@ -402,8 +402,8 @@ def drawn_fences(
         if fence is not None and kind not in drawn:
             drawn[kind] = fence
     if not bodies and texts and facts is None:
+        from app.modules.math.drawing.plot_equations import affine_functions
         from app.modules.math.drawing.plot_items import Curve, KeyPoints
-        from app.modules.math.drawing.plot_question import affine_functions
         from app.modules.math.drawing.plot_reading import plain
 
         source = plain(texts[0])

@@ -15,7 +15,7 @@ from typing import Any
 from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
-from app.modules.math.drawing.plot_check import asked_places, reach
+from app.modules.math.drawing.plot_check import affine_crossing, asked_places, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
 from app.modules.math.drawing.plot_items import (
@@ -84,9 +84,18 @@ def plot_spec(
     if (
         "crossings" in scene.asked
         and len(scene.curves) + len(scene.lines) == 2
-        and all(isinstance(item, Curve | Line) for item in read)
+        and all(isinstance(item, Curve | Line | Point | KeyPoints) for item in read)
     ):
-        read.append(KeyPoints(item="points", of=next(iter(scene.curves)), show=["crossings"]))
+        if not any(
+            isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
+            for item in read
+        ):
+            target = next(iter(scene.curves))
+            read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
+        # When the graph is the entire answer the checked linear system
+        # supplies its own working. Never replace a written answer.
+        if not reply.strip() and (crossing := affine_crossing(question)) is not None:
+            scene.reply_values = crossing
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
         try:
