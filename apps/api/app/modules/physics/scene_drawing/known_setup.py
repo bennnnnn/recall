@@ -1,0 +1,111 @@
+"""Diagrams fixed by the complete stated setup even without a model description."""
+
+from __future__ import annotations
+
+import math
+import re
+
+from app.modules.physics.display import given_number, plain_number
+from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.release import is_vertical_release
+from app.modules.physics.scene_drawing.apparatus import powered_load
+from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
+from app.modules.physics.schemas.simulation import SimulationAngle
+from app.modules.physics.solvers.line_scenes import SEES_MOTION
+from app.modules.physics.solvers.motion_scenes import vertical_scene
+from app.modules.physics.solvers.si import params_in_si
+
+
+def stated_scene(question: str) -> SimulationBlockSpec | None:
+    """Use every quantity once. No second body, alternative value or viewing window."""
+    from app.modules.physics.scene_drawing.describe import _CONDITION_OR_COMPARISON
+
+    if _CONDITION_OR_COMPARISON.search(question):
+        return None
+    stated = Stated.of(question)
+    values = {g.dimension: g.si for g in stated.left}
+    if (
+        not values
+        or len(values) != len(stated.left)
+        or any(v is None or not math.isfinite(v) or v <= 0 for v in values.values())
+    ):
+        return None
+    if values.keys() == {dimension_of("N"), dimension_of("m"), dimension_of("degrees")}:
+        return _work_vectors(question)
+    if not SEES_MOTION.search(question):
+        return None
+    if values.keys() == {dimension_of("V"), dimension_of("Ω")}:
+        specs = powered_load(question)
+        return specs[0] if len(specs) == 1 else None
+    stated.take_gravity()
+    if {g.dimension for g in stated.left} == {dimension_of("kg"), dimension_of("m")}:
+        return _release(stated)
+    return None
+
+
+# Bind the length to the drop itself. A length of a body, rope or incline is no height.
+_DROP = re.compile(
+    r"\b(?:fall(?:s|ing)?|fell|drops?|dropped|released)\s+(?:from\s+rest\s+)?"
+    r"(?:(?:from|through|by)\s+)?(?:(?:a|the)\s+)?(?:(?:height|distance)\s+of\s+)?$",
+    re.I,
+)
+
+
+def _release(stated: Stated) -> SimulationBlockSpec | None:
+    if not is_vertical_release(stated.text):
+        return None
+    length = next(g for g in stated.left if g.dimension == dimension_of("m"))
+    mass = next(g.si for g in stated.left if g.dimension == dimension_of("kg"))
+    height = length.si
+    if not height or not mass or not _DROP.search(stated.text[: length.start]):
+        return None
+    g = detect_gravity(stated.text)
+    if g <= 0 or not math.isfinite(mass * g * height):
+        return None
+    scene = vertical_scene(height, 0, g, math.sqrt(2 * height / g), ground=True)
+    if scene:
+        scene.bodies[0].label = f"{given_number(mass)} kg"
+        scene.alt = (
+            f"A {given_number(mass)} kg body falls {given_number(height)} m from rest. "
+            f"After the drop, {plain_number(mass * g * height)} J of potential energy "
+            "has become kinetic energy."
+        )
+    return scene
+
+
+def _work_vectors(question: str) -> SimulationBlockSpec | None:
+    """A relative angle in displacement coordinates, independent of any world heading."""
+    # The setup reader may remove the drawing request or read the parts
+    # separately. Only draw a unique physical interpretation.
+    readings = [params_in_si(i) for i in setup_readings(question) if i.physics_op == "work"]
+    if not readings or any(p != readings[0] for p in readings):
+        return None
+    p = readings[0]
+    if set(p) != {"F", "d", "angle"} or not 0 < p["angle"] < math.pi:
+        return None
+    angle = p["angle"]
+    force = f"F = {given_number(p['F'])} N"
+    distance = f"d = {given_number(p['d'])} m"
+    label = f"{given_number(math.degrees(angle))}°"
+    return SimulationBlockSpec(
+        type="vector_sum",
+        title="Force and displacement",
+        vectors=[
+            SimulationVector(anchor=[0, 0], dx=1, dy=0, label=distance, role="measure"),
+            SimulationVector(
+                anchor=[0, 0], dx=math.cos(angle), dy=math.sin(angle), label=force, stage=1
+            ),
+        ],
+        angles=[
+            SimulationAngle(
+                vertex=[0, 0], start_deg=0, end_deg=math.degrees(angle), label=label, stage=1
+            )
+        ],
+        x_min=min(-0.35, math.cos(angle) - 0.35),
+        x_max=1.4,
+        y_min=-0.4,
+        y_max=1.35,
+        alt=f"{force} at {label} relative to the displacement {distance}.",
+    )

@@ -259,6 +259,20 @@ def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | Non
     return math.isclose(params["V"], si(supply), rel_tol=1e-9)
 
 
+def powered_load(text: str) -> list[SimulationBlockSpec]:
+    """A single passive load. Let the ordinary solver own its source and labels."""
+    from app.modules.physics.extract import extract_physics_intent
+
+    if names_another_part(text) or _CHANGED.search(text):
+        return []
+    reading = extract_physics_intent(text)
+    if not reading or reading.physics_op not in {"current", "electrical_power"}:
+        return []
+    if set(reading.physics_params or {}) != {"V", "R"}:
+        return []
+    return _drawn(reading)
+
+
 def _drawn(reading: PhysicsIntent) -> list[SimulationBlockSpec]:
     try:
         specs = solve_physics(reading).simulation_specs

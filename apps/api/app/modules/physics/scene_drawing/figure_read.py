@@ -198,16 +198,21 @@ def problem_fences(
         asked,  # but only the student's own request reads a setup with its question
     )
 
-    if fences or not asked or earlier or not SEES_MOTION.search(question):
+    if fences or not asked or earlier:
         return fences
     # A missing model description must not lose a motion the whole
     # question independently determines. Never infer from a partial follow-up.
     from app.modules.physics.fence import scene_fence
     from app.modules.physics.force_drawn import sliding
     from app.modules.physics.force_pictures import force_picture
+    from app.modules.physics.scene_drawing.known_setup import stated_scene
     from app.modules.physics.scene_drawing.vectors import stated_force_motion
 
-    scene = stated_force_motion(question)
+    scene = stated_scene(question)
+    if scene is None:
+        if not SEES_MOTION.search(question):
+            return []
+        scene = stated_force_motion(question)
     if scene is None:
         picture = force_picture(question, asked=False)
         if picture is not None and (resolved := sliding(picture, question)) is not picture:
@@ -225,7 +230,7 @@ async def draw_physics_figure(
     if not asked and not settings.teaching_figures_enabled:
         return None
     blocks = await read_physics_picture(settings, question, earlier, asked=asked)
-    if not blocks and not (asked and not earlier and SEES_MOTION.search(question)):
+    if not blocks and (not asked or earlier):
         return None
     try:
         fences = await sympy_executor.run_sympy(
