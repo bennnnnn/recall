@@ -72,6 +72,7 @@ def test_no_reflected_path_for_an_incomplete_or_transmitting_setup(given: str) -
         "The refracted ray is at",
         "The angle of refraction is",
         "The transmitted beam makes an angle of",
+        "The outgoing transmitted ray is at",
     ],
 )
 @pytest.mark.parametrize("degrees", [30, 60])
@@ -102,3 +103,19 @@ def test_inverse_snell_ray(given: str, degrees: int) -> None:
 def test_impossible_transmission_has_no_ray() -> None:
     q = "Light goes from air (n=1) to glass (n=1.5). The transmitted angle is 60 degrees to the normal. Draw the ray."
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize(
+    "subject", ["outgoing reflected ray", "reflected outgoing beam", "angle of reflection"]
+)
+def test_reflection_and_transmission_are_distinct_outgoing_paths(subject: str) -> None:
+    q = (
+        f"Light goes from glass (n=1.5) into air (n=1). The {subject} is at 60 degrees "
+        "to the normal. Draw the ray."
+    )
+    (fence,) = problem_fences([], q, [], True)
+    scene = SimulationBlockSpec.model_validate_json(fence.split("\n")[1])
+    assert scene.optics and scene.optics.rays[0].points[-1][1] > 0
+    assert [a.label for a in scene.angles] == ["60°", "60°"]
+    assert [a.role for a in scene.angles] == ["result", "given"]
+    assert not problem_fences([], q.replace(subject, "outgoing ray"), [], True)

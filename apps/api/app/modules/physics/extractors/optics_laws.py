@@ -149,19 +149,19 @@ def _critical_angle(cleaned: str) -> PhysicsIntent | None:
 
 # What names an angle: "the angle of incidence", "the refracted ray", "is refracted at".
 # "Refractive index" and "index of refraction" name the asked index, not an angle.
-_INCIDENCE_RE = re.compile(r"\binciden", re.IGNORECASE)
-_REFRACTION_RE = re.compile(
-    r"(?<!index of )\b(?:refract(?!ive)|transmit|transmission|emergent|outgoing)", re.IGNORECASE
+_RAY_ROLE = re.compile(
+    r"\b(?P<incidence>inciden)|\b(?P<reflection>reflected|reflection\b)"
+    r"|(?<!index of )\b(?P<refraction>refract(?!ive)|transmit|transmission|emergent)",
+    re.I,
 )
 
 
 def ray_angle_role(before: str) -> str | None:
-    """Which angle the words before one name, by the last of them: incidence or refraction."""
-    incidence = max((m.end() for m in _INCIDENCE_RE.finditer(before)), default=-1)
-    refraction = max((m.end() for m in _REFRACTION_RE.finditer(before)), default=-1)
-    if incidence == refraction:
-        return None
-    return "incidence" if incidence > refraction else "refraction"
+    """Bind to the last named ray. Either branch can be outgoing."""
+    matches = list(_RAY_ROLE.finditer(before))
+    if matches:
+        return matches[-1].lastgroup
+    return "outgoing" if re.search(r"\boutgoing\b", before, re.I) else None
 
 
 # What an angle is measured from, said right after it: "30° to the normal", "40° with the
@@ -187,6 +187,8 @@ def _incidence_first(cleaned: str, found: list[re.Match[str]]) -> list[float] | 
     angles: list[float] = []
     for index, angle in enumerate(found):
         name = ray_angle_role(cleaned[(found[index - 1].end() if index else 0) : angle.start()])
+        if name in {"reflection", "outgoing"}:
+            return None
         measured = _MEASURED_FROM.match(cleaned, angle.end())
         line = None if measured is None else measured.group("line").lower()
         if name is None and line is None:

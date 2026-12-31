@@ -170,7 +170,7 @@ def angle_role(stated: Stated, angle: Given) -> str | None:
 
 def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
     angle = held.get("angle")
-    if angle is not None and angle_role(stated, angle) == "refraction":
+    if angle is not None and angle_role(stated, angle) not in {None, "incidence"}:
         return True
     return invalid_interface(stated, held)
 
