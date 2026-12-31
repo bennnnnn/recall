@@ -407,16 +407,21 @@ def drawn_fences(
         from app.modules.math.drawing.plot_reading import plain
 
         source = plain(texts[0])
-        items: list[tuple[str, Any]] = []
         plain_pair = source.count("=") == 2 and not any(sign in source for sign in "<>[]")
         lines = affine_functions(source) if plain_pair else []
-        if len(lines) == 2 and lines[0] != lines[1]:
-            items = [
+        if len(lines) != 2 or lines[0] == lines[1]:
+            # The comparison reader can construct its curves from a
+            # single formula or series request without any proposed items.
+            graph = _graph_fence([], texts, reply, facts)
+            if graph:
+                drawn["graph"] = graph
+        else:
+            items: list[tuple[str, Any]] = [
                 ("curve", Curve(item="curve", name=name, y=str(line)))
                 for name, line in zip(("f", "g"), lines, strict=True)
             ]
             items.append(("points", KeyPoints(item="points", of="f", show=["crossings"])))
-        graph = _graph_fence(items, texts[:1], reply, facts)
-        if graph:
-            drawn["graph"] = graph
+            graph = _graph_fence(items, texts[:1], reply, facts)
+            if graph:
+                drawn["graph"] = graph
     return list(drawn.values())
