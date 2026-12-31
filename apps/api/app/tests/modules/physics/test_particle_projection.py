@@ -52,3 +52,33 @@ def test_particle_diagram(
 )
 def test_no_assumed_or_conflicting_directions(text: str) -> None:
     assert particle_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    ("origin", "axis"), [("east", "-x"), ("west", "+x"), ("south", "+y"), ("north", "-y")]
+)
+def test_origin_is_opposite_to_motion(origin: str, axis: str) -> None:
+    q = f"A proton moves from the {origin} at 500 m/s in a 0.4 T magnetic field into the page."
+    assert particle_projection(q) == ("field_into_page", axis, 1)
+
+
+@pytest.mark.parametrize("direction", ["into and out of", "out of or into"])
+def test_wire_requires_one_field_direction(direction: str) -> None:
+    q = f"A 0.5 m wire carries 4 A north in a 0.2 T magnetic field pointing {direction} the page. Find the force."
+    intent = extract_physics_intent(q)
+    assert intent
+    assert not solve_physics(intent).simulation_specs
+
+
+@pytest.mark.parametrize(
+    "carrier", ["A particle of charge 2e-6 C moves at 500 m/s", "A 0.5 m wire carries 4 A"]
+)
+@pytest.mark.parametrize("orientation", ["parallel to", "antiparallel to", "along"])
+def test_no_force_along_field(carrier: str, orientation: str) -> None:
+    q = f"{carrier} {orientation} a 0.4 T magnetic field. Find the magnetic force."
+    intent = extract_physics_intent(q)
+    assert intent
+    result = solve_physics(intent)
+    assert result.quantities[0].value == 0
+    assert not result.simulation_specs
+    assert "perpendicular" not in (result.quantities[0].detail or "")

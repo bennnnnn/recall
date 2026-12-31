@@ -213,13 +213,7 @@ def _stated_field_intent(
             "v": speed[1] or "m/s",
             "b_field": field[1] or "T",
         }
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_force_charge",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_force_charge", params, units)
 
     if current is not None and length is not None:
         params = {"I": current[0], "wire_L": length[0], "b_field": field[0]}
@@ -228,36 +222,44 @@ def _stated_field_intent(
             "wire_L": length[1] or "m",
             "b_field": field[1] or "T",
         }
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_force_wire",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_force_wire", params, units)
 
     if area is not None:
         params = {"area": area[0], "b_field": field[0]}
         units = {"area": area[1] or "m^2", "b_field": field[1] or "T"}
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_flux",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_flux", params, units)
     return None
 
 
-def _with_stated_angle(text: str, params: dict[str, float]) -> dict[str, float]:
-    angle = _stated_angle(text)
-    if angle is None:
-        return params
-    return {**params, "angle": angle[0]}
+_PARALLEL_FIELD = re.compile(
+    rf"\b(?:(?P<anti>anti[- ]?)?parallel (?:to|with)|along|(?P<opposite>opposite to))\s+"
+    rf"(?:(?:a|an|the|uniform)\s+)*(?:{NUMBER}\s*(?:{_TESLA})\s+)?"
+    r"(?:(?:uniform|magnetic)\s+)*field\b",
+    re.I,
+)
 
 
-def _with_stated_angle_unit(text: str, units: dict[str, str]) -> dict[str, str]:
+def _field_law(
+    text: str, op: str, params: dict[str, float], units: dict[str, str]
+) -> PhysicsIntent | None:
+    """Both magnetic forces use the angle between the carrier and the field."""
     angle = _stated_angle(text)
-    if angle is None:
-        return units
-    return {**units, "angle": angle[1]}
+    if op != "magnetic_flux":
+        parallel = _PARALLEL_FIELD.search(text)
+        if parallel:
+            if angle or re.search(
+                r"\b(?:not|never|perpendicular|orthogonal|oblique\w*)\b", text, re.I
+            ):
+                return None
+            angle = (180.0 if parallel["anti"] or parallel["opposite"] else 0.0, "deg")
+        elif not angle and re.search(r"\boblique\w*\b", text, re.I):
+            return None
+    if angle is not None:
+        params["angle"], units["angle"] = angle
+    return PhysicsIntent(
+        kind="magnetism",
+        physics_op=op,
+        physics_params=params,
+        physics_units=units,
+        operation="solve",
+    )

@@ -44,6 +44,7 @@ _IN_PAGE_WAY = (
 )
 _IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
 # Unsigned orientation fixes an axis, without specifying the sign along it.
+_PAGE_ALTERNATIVES = re.compile(r"\b(?:into|out\s+of)\s+(?:and|or)\s+(?:out\s+of|into)\b", re.I)
 _PAGE_NORMAL = re.compile(rf"\b(?:normal|perpendicular|orthogonal)\s+to\s+{_PAGE}\b", re.I)
 # Another direction a field may be said to have: no page direction, so no picture.
 _OTHER_WAY = re.compile(
@@ -152,7 +153,7 @@ def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     "unread" when one is the charge's own or its force's, or another direction is said."""
     # Coordinated alternatives can share the final noun ("into and out
     # of the page"). The final direction alone does not settle the sign.
-    if re.search(r"\b(?:into|out of)\s+(?:and|or)\s+(?:out of|into)\b", text, re.I):
+    if _PAGE_ALTERNATIVES.search(text):
         return "unread"
     ways = set()
     for sentence, match, way in _page_directions(text):
@@ -187,7 +188,9 @@ def _plane_axis(match: re.Match[str]) -> Axis | None:
         if axis["axis"] == "x":
             return "-x" if negative else "+x"
         return "-y" if negative else "+y"
-    heading = read_heading(words)
+    # The point a motion comes from is opposite to its heading.
+    origin = re.search(r"\bfrom\s+(?:the\s+)?(?:due\s+)?$", match.string[: match.start()], re.I)
+    heading = read_heading((origin[0] if origin else "") + words)
     return _CARDINAL.get(heading.angle % 360) if isinstance(heading, Mention) else None
 
 
@@ -229,7 +232,7 @@ def _plane_direction(text: str, owner: str) -> Axis | None:
 
 def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
     """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
-    if _PAGE_NORMAL.search(text):
+    if _PAGE_NORMAL.search(text) or _PAGE_ALTERNATIVES.search(text):
         return None
     normals: set[WireNormal] = set()
     for sentence, match, way in _page_directions(text):
@@ -261,6 +264,8 @@ def running(text: str) -> Running | None:
     sets it; one tied to the field, said in a clause about the field, or tied to nothing, or
     two that disagree, gives no picture, nor does a current said to run in the page ("along
     the page from left to right"). With none stated, the picture shows it out of the page."""
+    if _PAGE_ALTERNATIVES.search(text):
+        return None
     senses: set[Running] = set()
     for sentence, match, way in _page_directions(text):
         before = sentence[: match.start()]

@@ -313,10 +313,15 @@ def _magnetic_force_scene(
     ]
 
 
+def _transverse_fraction(angle: float) -> float:
+    """Parallel and antiparallel directions have exactly zero transverse component."""
+    return 0.0 if angle % math.pi == 0 else abs(math.sin(angle))
+
+
 def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     value = p["b_field"] * p["I"] * p["wire_L"]
     if "angle" in p:
-        value *= math.sin(p["angle"])
+        value *= _transverse_fraction(p["angle"])
         return PhysicsResult(
             answer=(
                 rf"F = BIL\sin\theta = {p['b_field']:g} \cdot {p['I']:g} \cdot "
@@ -351,7 +356,7 @@ def _magnetic_force_charge(intent: PhysicsIntent, p: dict[str, float]) -> Physic
     product = rf"\lvert {latex_given(p['Q'])}\rvert \cdot {p['v']:g} \cdot {p['b_field']:g}"
     detail: str | None = "field perpendicular to the motion"
     if "angle" in p:
-        value *= abs(math.sin(p["angle"]))
+        value *= _transverse_fraction(p["angle"])
         formula += r"\sin\theta"
         product += rf" \cdot \sin({_angle_label(intent)})"
         detail = None
