@@ -2,6 +2,42 @@
   "about": "How an assistant reply is presented before anyone reads it: a Python >>> transcript becomes a code block, closed inline tokens get a word space (at**40** -> at **40**), and a chain of transformations becomes one reasoning state per row ($v = d/t = 5$ -> $v = d/t$ / $v = 5$). apps/api/app/modules/chat/presentation.py does it before a reply is saved, so a persisted row is already presented; apps/mobile/lib/markdown/presentation.ts does it for the text still streaming. Both test suites present every input and expect the output exactly, and present the output again and expect no change. Change a rule on both sides and update these cases in the same change. areas: boundaries, inline_code, calculation, maths, fences, lists, repl, replies.",
   "cases": [
     {
+      "id": "strict-bound",
+      "area": "calculation",
+      "input": "$|x^2 - 4| = |x-2|\\,|x+2| < 5|x-2| < 5 \\cdot \\frac{\\varepsilon}{5} = \\varepsilon$",
+      "expected": "$|x^2 - 4| = |x-2|\\,|x+2| < 5|x-2| < 5 \\cdot \\frac{\\varepsilon}{5} = \\varepsilon$"
+    },
+    {
+      "id": "tex-bound",
+      "area": "calculation",
+      "input": "$s = a+b \\leq 2b = t$",
+      "expected": "$s = a+b \\leq 2b = t$"
+    },
+    {
+      "id": "opposite-bound",
+      "area": "calculation",
+      "input": "$L = 2x ≥ 2y = R$",
+      "expected": "$L = 2x ≥ 2y = R$"
+    },
+    {
+      "id": "distinct-values",
+      "area": "calculation",
+      "input": "$a = x \\ne y = b$",
+      "expected": "$a = x \\ne y = b$"
+    },
+    {
+      "id": "approx-then-exact",
+      "area": "calculation",
+      "input": "$x \\approx 0.5 = 1/2$",
+      "expected": "$x \\approx 0.5 = 1/2$"
+    },
+    {
+      "id": "separate-with-bound",
+      "area": "calculation",
+      "input": "$x = y < z = w; v = d/t = 3$",
+      "expected": "$x = y < z = w$  \n$v = d/t$  \n$v = 3$"
+    },
+    {
       "id": "bold-glued-train",
       "area": "boundaries",
       "input": "A train travels at**60 km/h** and returns at**40 km/h**.",

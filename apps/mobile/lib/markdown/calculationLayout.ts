@@ -188,9 +188,13 @@ function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
   return { ops, segments };
 }
 
+const OTHER_RELATION = /[<>≤≥≠≈≲≳≡∈∉⇒⇔→]|!=|\\(?:lt|gt|le|ge|leq|geq|leqslant|geqslant|ne|neq|lesssim|gtrsim|sim|simeq|equiv|in|notin|to|implies|iff|Rightarrow|Leftrightarrow|rightarrow)(?![a-zA-Z])/;
+
 function equalsChain(expr: string): string[] | null {
   const { ops, segments } = equalsSegments(expr);
-  if (ops.length < 2) return null;
+  // Repeating the left side across a bound can turn a = b < c = d into a = d.
+  if (ops.length < 2 || OTHER_RELATION.test(expr)) return null;
+  if (ops.some((op, i) => op.kind === "approx" && ops[i + 1]?.kind === "equals")) return null;
   if (segments.some((part) => !part.trim())) return null;
   if (segments.slice(1, -1).some(segmentBlocksChain)) return null;
   if (joinedByWords(segments)) return null;

@@ -9,6 +9,7 @@ two independent equations, becomes separate rows, unless its sentence goes on af
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.inline_code import (
@@ -193,9 +194,20 @@ def _equals_segments(
     return ops, segments
 
 
+_OTHER_RELATION = re.compile(
+    r"[<>≤≥≠≈≲≳≡∈∉⇒⇔→]|!=|\\(?:lt|gt|le|ge|leq|geq|leqslant|geqslant|ne|neq|"
+    r"lesssim|gtrsim|sim|simeq|equiv|in|notin|to|implies|iff|"
+    r"Rightarrow|Leftrightarrow|rightarrow)(?![a-zA-Z])"
+)
+
+
 def _equals_chain(expr: str) -> list[str] | None:
     ops, segments = _equals_segments(expr)
-    if len(ops) < 2:
+    # Repeating the left side across a bound can assert a false equality
+    # (a = b < c = d). An approximation cannot become exact again either.
+    if len(ops) < 2 or _OTHER_RELATION.search(expr):
+        return None
+    if any(a[0] == "approx" and b[0] == "equals" for a, b in pairwise(ops)):
         return None
     if any(not part.strip() for part in segments):
         return None
