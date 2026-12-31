@@ -110,12 +110,6 @@ def plot_spec(
             _add(item, question, scene)
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
-    # With no written answer, the checked crossing itself answers the
-    # request. Keep this local to actual intersections on the drawn curves.
-    if not working.strip() and "crossings" in scene.asked:
-        for point in scene.points:
-            if point.meet:
-                point.held = ()
     return draw_plot(scene)
 
 

@@ -99,3 +99,27 @@ def test_requested_axis_crossings_do_not_add_pair_intersections(explicit: bool) 
     )
     assert plot and len(plot.curves) == 2
     assert {(p.x, p.y) for p in plot.points} == {(-2, 0), (2, 0)}
+
+
+@pytest.mark.parametrize("bounds", [{}, {"from": "-1", "to": "2"}])
+def test_shade_requires_a_common_domain(bounds: dict[str, str]) -> None:
+    plot = _plot(
+        "Graph f(x)=x^2 for x<0; g(x)=x+2 for x>0. Label intersections and shade any enclosed region.",
+        _curve("f", "x^2"),
+        _curve("g", "x+2"),
+        {"item": "shade", "between": ["f", "g"], **bounds},
+    )
+    assert plot and len(plot.curves) == 2 and not plot.regions
+    assert all(p.x == 0 and p.open for p in plot.points)
+
+
+@pytest.mark.parametrize("intro", ["", "### Graph", "Here is the graph:"])
+def test_crossing_retains_its_label_when_also_an_intercept(intro: str) -> None:
+    plot = _plot(
+        "Graph y=x^2-1 and y=x-1. Label both intersections.",
+        _curve("f", "x^2-1"),
+        _curve("g", "x-1"),
+        {"item": "points", "of": "f", "show": ["intercepts", "crossings"]},
+        reply=intro,
+    )
+    assert plot and {(p.x, p.y) for p in plot.points if p.label} == {(0, -1), (1, 0)}

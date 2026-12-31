@@ -188,7 +188,7 @@ def edge_function(name: str, scene: Scene) -> RealFunction | None:
     return None
 
 
-def _contains(curve: DrawnCurve, x: Any) -> bool:
+def contains_point(curve: DrawnCurve, x: Any) -> bool:
     span = curve.span_holding(float(x))
     return span is not None and defined_at(span.fn.expr, x)
 
@@ -205,7 +205,11 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
         edge = edge_function(other, scene)
         if edge is None:
             line = scene.lines.get(other)
-            if line is not None and line.vertical is not None and _contains(curve, line.vertical):
+            if (
+                line is not None
+                and line.vertical is not None
+                and contains_point(curve, line.vertical)
+            ):
                 found.append(Place(line.vertical, own.at(float(line.vertical))))
             continue
         difference = RealFunction(own.expr - edge.expr)
@@ -220,7 +224,7 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
             if not exact.is_real or not exact.is_finite:
                 continue
             partner = scene.curves.get(other)
-            if not _contains(curve, exact) or (partner and not _contains(partner, exact)):
+            if not contains_point(curve, exact) or (partner and not contains_point(partner, exact)):
                 continue
             found.append(
                 Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(float(exact)))

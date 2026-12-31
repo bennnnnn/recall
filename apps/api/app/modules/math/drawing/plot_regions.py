@@ -20,6 +20,7 @@ from sympy import nsimplify
 from app.modules.math.drawing.curve_breaks import has_pole
 from app.modules.math.drawing.curve_features import snapped, zeros
 from app.modules.math.drawing.plot_check import (
+    contains_point,
     edge_function,
     on_a_stated_interval,
     stated_end,
@@ -88,10 +89,20 @@ def _bounds(item: Shade, low_edge: RealFunction, high_edge: RealFunction, scene:
     reach = max(abs(v) for curve in scene.curves.values() for v in curve.search)
     difference = RealFunction(low_edge.expr - high_edge.expr)
     meets = zeros(difference.values, -reach, reach)
+    # Solving the formulas alone ignores a restricted curve's domain.
+    # Reject areas spanning a gap and never mark an excluded endpoint.
+    curves = [scene.curves[n] for n in item.between if n in scene.curves and item.wrt == "x"]
     if not item.start and not item.end:
         # Left out, the bounds are the outermost places the edges meet: only when they meet
         # that often and no more (sin x and cos x meet without end; b04 drew five lobes).
         if len(meets) < 2 or len(zeros(difference.values, -2 * reach, 2 * reach)) != len(meets):
+            return None
+        meets = [
+            m
+            for m in meets
+            if all(contains_point(c, snapped(m, [], difference.expr)) for c in curves)
+        ]
+        if len(meets) < 2:
             return None
         found = [meets[0], meets[-1]]
     else:
@@ -100,6 +111,8 @@ def _bounds(item: Shade, low_edge: RealFunction, high_edge: RealFunction, scene:
             return None
         found = stated_ends
     low, high = sorted(found)
+    if any(not curve.covers(low, high) for curve in curves):
+        return None
     edges = (low_edge.expr, high_edge.expr)
     if item.wrt == "x" and not on_a_stated_interval(low, high, question, edges):
         return None  # the question's own interval, or no region
@@ -143,6 +156,11 @@ def shade(item: Shade, question: PlotQuestion, scene: Scene) -> None:
     difference = first.expr - second.expr
     for meet in meets:
         exact = snapped(meet, [], difference)
+        if item.wrt == "x" and any(
+            name in scene.curves and not contains_point(scene.curves[name], exact)
+            for name in item.between
+        ):
+            continue
         other = first.exact_at(exact) if not exact.is_Float else None
         across = other if other is not None else first.at(meet)
         x, y = (across, exact) if item.wrt == "y" else (exact, across)
