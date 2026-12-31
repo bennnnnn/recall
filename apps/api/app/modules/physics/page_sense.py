@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from typing import Literal
 
 from app.modules.physics.field_lines.stated import stated_charges
+from app.modules.physics.scene_drawing.headings import Mention, read_heading
 
 # A page direction: into it, or out of it toward whoever looks at it.
 _PAGE = r"(?:the\s+)?(?:page|paper|screen|plane|board|diagram)"
@@ -34,7 +35,8 @@ _OUT_OF = re.compile(
 # In-plane directions. A side modifying a rule or an angle is not a
 # direction of a physical quantity. Apply this to all magnetic pictures.
 _IN_PAGE_WAY = (
-    r"\b(?:(?:up|down)(?:wards?)?|north\w*|south\w*|east\w*|west\w*"
+    r"\b(?:positive|negative)\s+[xy]\b|"
+    r"\b(?:(?:up|down|left|right)wards?|(?:up|down)|north\w*|south\w*|east\w*|west\w*"
     r"|(?:left|right)(?![\s-]*(?:angles?\b|hand[\s-]+rule\b))"
     r"|horizontal\w*|vertical\w*|[xy]\s*-?\s*(?:axis|direction))\b|(?<![\w+-])[+-]\s?[xy]\b"
     r"|\b(?:along|parallel\s+to|towards?|in\s+the)\s+(?:the\s+)?(?:positive\s+|negative\s+)?[xy]\b"
@@ -159,12 +161,52 @@ def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     return "unread" if _OTHER_WAY.search(text) else "unstated"
 
 
-def wire_projection(text: str) -> Running | None:
-    """A wire seen end-on with the applied field to the right. Only a
-    freely oriented plane can be turned to put the field there."""
-    # Only a stated orientation constrains the projection. The broader
-    # ambiguity check for an unknown field direction also matches asks.
-    return None if _IN_PAGE.search(text) or _PAGE_NORMAL.search(text) else running(text)
+Axis = Literal["+x", "-x", "+y", "-y"]
+_CARDINAL: dict[float, Axis] = {0: "+x", 90: "+y", 180: "-x", 270: "-y"}
+_AXIS = re.compile(r"(?:(?P<sign>[+-]|positive|negative)\s*)?(?P<axis>[xy])$", re.I)
+
+
+def _field_axis(match: re.Match[str]) -> Axis | None:
+    """Signed coordinates, a directed basis vector, or a cardinal heading."""
+    words = match[0].lower()
+    if axis := _AXIS.search(words):
+        sign = axis["sign"]
+        if not sign:
+            # 'along y' names the basis vector. 'parallel to y' and
+            # 'along the y-axis' leave the sign undetermined.
+            if not words.startswith("along ") or re.match(
+                r"[\s-]*axis\b", match.string[match.end() :], re.I
+            ):
+                return None
+        negative = sign in {"-", "negative"}
+        if axis["axis"] == "x":
+            return "-x" if negative else "+x"
+        return "-y" if negative else "+y"
+    heading = read_heading(words)
+    return _CARDINAL.get(heading.angle % 360) if isinstance(heading, Mention) else None
+
+
+def wire_projection(text: str) -> tuple[Running, Axis] | None:
+    """An end-on wire and a perpendicular field in the page. Choose a
+    convenient rightward field only when the plane is free to rotate."""
+    current = running(text)
+    if current is None or _PAGE_NORMAL.search(text):
+        return None
+    if not _IN_PAGE.search(text):
+        return current, "+x"
+    if not any(_page_directions(text)):
+        return None
+    axes: set[Axis] = set()
+    for sentence in _sentences(text):
+        for match in _IN_PAGE.finditer(sentence):
+            before = sentence[: match.start()]
+            if _said_of(before) != "field" or re.search(r"\b(?:not|never|except)\b", before, re.I):
+                return None
+            axis = _field_axis(match)
+            if axis is None:
+                return None
+            axes.add(axis)
+    return (current, axes.pop()) if len(axes) == 1 else None
 
 
 def running(text: str) -> Running | None:

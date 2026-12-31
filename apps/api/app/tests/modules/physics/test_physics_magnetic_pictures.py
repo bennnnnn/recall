@@ -331,14 +331,12 @@ def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> 
 @pytest.mark.parametrize(
     "direction",
     [
-        "up",
-        "down",
-        "north",
         "along the x-axis",
-        "along y",
         "parallel to x",
-        "along the negative y",
-        "to the left",
+        "up and down",
+        "to the left or to the right",
+        "not to the left",
+        "vertically",
         "normal to the page",
         "perpendicular to the paper",
     ],
@@ -365,3 +363,40 @@ def test_direction_request_does_not_set_an_orientation(ask: str) -> None:
     )
     (scene,) = _pictures(question)
     assert scene.vectors[0].dx > 0 and scene.vectors[1].dy > 0
+
+
+@pytest.mark.parametrize(("current", "sign"), [("out of", 1), ("into", -1)])
+@pytest.mark.parametrize(
+    ("direction", "x", "y"),
+    [
+        ("up", 0, 1),
+        ("down", 0, -1),
+        ("north", 0, 1),
+        ("to the left", -1, 0),
+        ("along y", 0, 1),
+        ("along the negative y", 0, -1),
+        ("along +x", 1, 0),
+        ("in the -x direction", -1, 0),
+        ("along the positive y-axis", 0, 1),
+    ],
+)
+def test_wire_force_respects_each_field_axis(
+    current: str, sign: int, direction: str, x: int, y: int
+) -> None:
+    q = (
+        f"A straight 0.4 m wire carries 5 A {current} the page perpendicular to a uniform "
+        f"0.3 T magnetic field pointing {direction}. Calculate the force and draw a diagram."
+    )
+    (scene,) = _pictures(q)
+    field, force = scene.vectors
+    assert (field.dx, field.dy) == (x, y)
+    assert (force.dx, force.dy) == (-sign * y, sign * x)
+    assert force.label == "F = 0.60 N"
+    assert force.anchor == pytest.approx([force.dx * 0.13, force.dy * 0.13])
+
+
+def test_a_stated_field_does_not_supply_an_unknown_current_sign() -> None:
+    assert not _pictures(
+        "A straight 0.4 m wire carries 5 A perpendicular to a uniform "
+        "0.3 T magnetic field along y. Calculate the force and draw a diagram."
+    )
