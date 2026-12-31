@@ -35,7 +35,7 @@ from app.modules.math.drawing.plot_labels import (
     line_text,
     number_text,
 )
-from app.modules.math.drawing.plot_pieces import formula, formula_shape, pieces_shape
+from app.modules.math.drawing.plot_pieces import Shape, formula, formula_shape, pieces_shape
 from app.modules.math.drawing.plot_question import PlotQuestion, Written, sideways
 from app.modules.math.drawing.plot_reading import Condition, as_exact, number, plain, same_number
 from app.modules.math.drawing.plot_scene import DrawnCurve, DrawnLine, Scene
@@ -319,6 +319,35 @@ def _family_member(text: str, question: PlotQuestion) -> tuple[_Own | None, Any 
     return found, shift
 
 
+def _separate_functions(shape: Shape, question: PlotQuestion, color: int) -> list[DrawnCurve]:
+    """A description can group distinct functions as pieces. Use the
+    checked spans, including pieces recovered from the question. A true
+    piecewise definition has one name and stays together."""
+    if len(shape.spans) < 2 or shape.dots:
+        return []
+    functions: dict[str, DrawnCurve] = {}
+    for span in shape.spans:
+        own = _own_expr(span.expr, question)
+        written = own.written if own else None
+        if (
+            not written
+            or not written.defines
+            or written.name in {"", "y"}
+            or written.name in functions
+            or question.domain_of(written.expr) is None
+        ):
+            return []
+        functions[written.name] = DrawnCurve(
+            written.name,
+            equation_text("y", span.expr),
+            color + len(functions),
+            Shape([span]),
+            search=_search(None, question),
+            stated_domain=True,
+        )
+    return list(functions.values())
+
+
 def _curves(
     curve: Curve,
     question: PlotQuestion,
@@ -355,6 +384,8 @@ def _curves(
         shape = pieces_shape(curve, question)
         if shape is None:
             return []
+        if separate := _separate_functions(shape, question, color):
+            return separate
         drawn = DrawnCurve(name, "", color, shape, search=search)
         drawn.label = _one_formula_for(drawn, question)
         return [drawn]

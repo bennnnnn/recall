@@ -955,3 +955,29 @@ async def test_fractional_level_line_rounding(height: float, count: int) -> None
     graphs = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
     assert len(graphs) == count
     assert graphs[-1]["type"] == "plot" and len(graphs[-1]["lines"]) == 1
+
+
+@pytest.mark.parametrize("count", [1, 2])
+async def test_distinct_named_domains_do_not_become_one_piecewise_curve(count: int) -> None:
+    question = (
+        "Graph f(x)=x^2 for x<0; g(x)=x+2 for x>0. "
+        "Label intersections and shade any enclosed region."
+    )
+    ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
+    pieces = [{"y": "x^2", "when": "x<0"}, {"y": "x+2", "when": "x>0"}]
+    items = [{"item": "curve", "name": "f", "pieces": pieces[:count]}]
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps({"kind": "plot", "items": items})])
+    xs = [-4 + 8 * i / 95 for i in range(96)]
+    original = {
+        "type": "function",
+        "expr": "x^2",
+        "expr2": "x + 2",
+        "points": [[x, x * x] for x in xs],
+        "points2": [[x, x + 2] for x in xs],
+    }
+    out = await attach_drawing(_state(ctx, "```graph\n" + json.dumps(original) + "\n```"))
+    (plot,) = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert plot["type"] == "plot" and len(plot["curves"]) == 2
+    assert all(c["label"] for c in plot["curves"])
+    assert {p["y"] for p in plot["points"] if p["open"]} == {0, 2}
+    assert not plot["regions"]
