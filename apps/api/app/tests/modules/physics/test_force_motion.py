@@ -266,3 +266,11 @@ def test_static_friction_never_becomes_a_kinetic_force(angle: int, held: bool) -
     else:
         assert scene.arrow_labels["friction"] == "f"
         assert scene.alt and "m/s" not in scene.alt
+
+
+@pytest.mark.parametrize("name", ["thrust force", "tension force", "thrust-force"])
+def test_a_compound_force_name_is_one_interaction(name: str) -> None:
+    setup = f"A 12 N {name} pulls a 3 kg cart from rest for 3 s along a smooth level track. "
+    ask = "Find its final speed."
+    assert extract_physics_intent(setup + ask) is not None
+    assert extract_physics_intent(setup + "An auxiliary engine supplies thrust. " + ask) is None

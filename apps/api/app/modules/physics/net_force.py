@@ -104,7 +104,9 @@ def in_a_lift(lower: str) -> bool:
 # Use the same dimensions as the question reader, irrespective of the source
 # of the force. A label in the drawing instructions is not another interaction.
 _FORCE_NAME = re.compile(
-    r"\b(?:" + "|".join(re.escape(name) for name in quantity_names_for_unit("newton")) + r")\b"
+    r"\b(?:"
+    + "|".join(re.escape(name) for name in quantity_names_for_unit("newton"))
+    + r")\b(?:[ -]+forces?\b)?"
 )
 _FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
 _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
