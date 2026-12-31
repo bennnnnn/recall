@@ -550,6 +550,11 @@ The binder reads these laws, beside the extractors' own:
 
 ## Numbers and units
 
+Coulomb force calculations and field drawings share charge signs and
+multiplicity. Two measured charges and their separation can identify
+the pair without an explicit count. A lone value only represents a
+pair when the problem states that both charges share that amount.
+
 - **Answers** are written by the rule every card follows, but for a gas law's (below)
   (`services/stem/rounding_rule.py`, owner 2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
   significant figures only below 0.1 (`0.0649`), in full below 10⁹ and a power of ten only

@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.modules.physics.extractors.electrostatics import shared_charge_pair
+from app.modules.physics.extractors.charge_pairs import shared_charge_pair
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.stem.question_parts import PART_LETTER

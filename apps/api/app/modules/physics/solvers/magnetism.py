@@ -220,7 +220,7 @@ def _electric_force(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult
             rf"\rvert}}{{{latex_num(separation, square=True)}}}",
         ),
         quantities=(QuantityResult("", value, "N"),),
-        simulation_specs=[_charges(intent, value)],
+        simulation_specs=[_charges(intent, value)] if value > 0 else [],
     )
 
 

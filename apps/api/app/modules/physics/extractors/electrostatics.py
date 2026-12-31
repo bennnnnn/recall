@@ -2,23 +2,20 @@
 
 from __future__ import annotations
 
-import re
-
 from app.modules.physics.extractors.assignments import strip_param_assignments
-from app.modules.physics.extractors.circuit_patterns import _COULOMB_PATTERN
+from app.modules.physics.extractors.charge_pairs import CHARGE_PAIR_CUES, charge_values
 from app.modules.physics.extractors.cues import (
     _has_cue_either_case,
 )
 from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
-    ordered_values,
 )
-from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, NUMBER
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
+from app.modules.physics.field_lines.stated import stated_charges
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.units import dimension_of
-from app.services.text.number_text import fold_scientific
 from app.services.text.text_match import has_equation
 
 _ELECTROSTATICS_CUES = (
@@ -33,32 +30,15 @@ _ELECTROSTATICS_CUES = (
     "electric potential energy",
 )
 
-_PAIR = r"\b(?:two|2)\s+(?:(?:positive|negative)\s+)?(?:point\s+)?charges\b"
-_TWO_CHARGES_RE = re.compile(_PAIR, re.I)
-_AMOUNT = rf"\+?{NUMBER}\s*(?:{_COULOMB_PATTERN})\b"
-# A shared amount must belong to the pair. "Each" in a later question
-# about the force on each charge does not supply a missing second charge.
-_EACH_AMOUNT = rf"each\s+(?:(?:of|carry|carries|have|has|are|is)\s+)?{_AMOUNT}"
-_TWO_EQUAL_CHARGES_RE = re.compile(
-    rf"{_PAIR}(?:\s+of\s+{_AMOUNT}\s+each\b|,?\s+{_EACH_AMOUNT})"
-    rf"|\b(?:two|2)\s+(?:(?:identical|equal|like|similar|positive|negative)\s+){{0,2}}"
-    rf"{_AMOUNT}\s+(?:point\s+)?charges\b"
-    r"|\b(?:two|2)\s+(?:identical|equal)\s+(?:point\s+)?charges\b",
-    re.I,
-)
-
-
-def shared_charge_pair(text: str) -> bool:
-    """Whether one stated amount describes both charges in the solve and the field."""
-    return _TWO_EQUAL_CHARGES_RE.search(fold_scientific(text)) is not None
-
-
-_ELECTROSTATICS_CUE_RES: tuple[re.Pattern[str], ...] = (_TWO_CHARGES_RE, _TWO_EQUAL_CHARGES_RE)
+_ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
 def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
-    if not _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES):
+    # Two measured charges with a force request are sufficient evidence,
+    # independently of how the pair is introduced.
+    named = _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES)
+    if not named and "force" not in cleaned.lower():
         return None
     if blocks_field(cleaned):
         return None
@@ -68,9 +48,14 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     # The axial dipole field is not the field of one of its charges.
     if "dipole" in lower:
         return None
-    charges = ordered_values(cleaned, _COULOMB_PATTERN)
-    if len(charges) == 1 and shared_charge_pair(cleaned):
-        charges = [charges[0], charges[0]]
+    charges = charge_values(cleaned)
+    if not named and len(charges) != 2:
+        return None
+    # Words can state a sign even where the printed number is unsigned.
+    # Keep the extractor's units, and use the same signs as the field diagram.
+    signs = [c.sign for c in stated_charges([cleaned]) if c.kind == "unit"]
+    if len(charges) == len(signs):
+        charges = [(sign * abs(q), unit) for (q, unit), sign in zip(charges, signs, strict=True)]
     separation = find_value_with_specific_unit(
         cleaned,
         LENGTH_UNIT_PATTERN,

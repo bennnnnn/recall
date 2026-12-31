@@ -371,7 +371,7 @@ def test_a_shared_charge_is_checked_against_both_sources(pair: str, sign: str) -
 
 
 def test_the_question_cannot_supply_a_missing_charge_by_asking_about_each() -> None:
-    from app.modules.physics.extractors.electrostatics import shared_charge_pair
+    from app.modules.physics.extractors.charge_pairs import shared_charge_pair
 
     text = "Two charges are 0.3 m apart. One is 2 nC. Find the force on each."
     assert not shared_charge_pair(text)
