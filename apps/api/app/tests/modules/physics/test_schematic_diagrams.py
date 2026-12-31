@@ -156,3 +156,18 @@ def test_malformed_clock_is_refused() -> None:
     s["tracks"][0]["samples"].pop()
     with pytest.raises(ValidationError):
         Schematic.model_validate(s)
+
+
+@pytest.mark.parametrize(
+    "overlay",
+    [
+        {"angles": [{"vertex": [10, 10], "start_deg": 0, "end_deg": 45}]},
+        {"vectors": [{"anchor": [10, 10], "dx": 1, "dy": 0, "role": "measure", "label": "d"}]},
+    ],
+)
+def test_schematic_cannot_carry_overlays_the_phone_would_refuse(overlay: dict[str, object]) -> None:
+    spec = picture(PIPE, block("pipe", **FLOW))
+    with pytest.raises(ValidationError, match="schematic"):
+        SimulationBlockSpec.model_validate(
+            {"type": "schematic", "schematic": spec, "x_max": 320, "y_max": 200, **overlay}
+        )

@@ -553,6 +553,10 @@ class SimulationBlockSpec(BaseModel):
         if self.type in _BODILESS and any(v.role != "measure" for v in self.vectors):
             # Only a measure line has meaning on a diagram the phone lays out.
             raise ValueError(f"a {self.type} diagram draws only measure lines")
+        # A schematic already includes every annotation in its sampled drawing.
+        # Mobile rejects separate world-space angles and measure vectors on it.
+        if self.schematic is not None and (self.vectors or self.angles):
+            raise ValueError("a schematic carries its own measurements and angles")
         for kind, field_name in _DIAGRAM_FIELDS:
             if (self.type == kind) != (getattr(self, field_name) is not None):
                 raise ValueError(f"a {kind} scene, and only one, carries `{field_name}`")
