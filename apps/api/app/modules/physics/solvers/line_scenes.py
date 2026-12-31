@@ -53,14 +53,20 @@ def _measures(
     if delta:
         vectors.append(
             SimulationVector(
-                anchor=[track[0], -gap], dx=delta, dy=0, role="measure",
+                anchor=[track[0], -gap],
+                dx=delta,
+                dy=0,
+                role="measure",
                 label=f"Δx = {plain_number(delta)} m",
             )
         )
     if body.a and not (body.halts and 0 < -body.u / body.a < t_end):
         vectors.append(
             SimulationVector(
-                anchor=[(max(track) + min(track)) / 2, gap], dx=body.a, dy=0, role="motion",
+                anchor=[(max(track) + min(track)) / 2, gap],
+                dx=body.a,
+                dy=0,
+                role="motion",
                 label=f"a = {plain_number(body.a)} m/s²",
             )
         )
