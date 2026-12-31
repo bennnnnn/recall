@@ -339,7 +339,7 @@ def _solved_for_the_ask(
     for variable in spec.variables:
         if (
             not variable.visible
-            or (variable.words in owners and named != {variable.words})
+            or (named and variable.words in owners and named != {variable.words})
             or variable_kind(variable) != asked
             or implied_value(variable, lower) is not None
             or (end is not None and variable_role(variable) not in (None, end.role))

@@ -95,3 +95,15 @@ def test_diameter_label_survives_owner_phrase(owner: str, part: str) -> None:
     assert intent and intent.physics_params and f"{part}_diameter" in intent.physics_params
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block and block.canonical_answer == "200 N"
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"), [("wheel radius", "5 cm"), ("axle radius", "80 cm")]
+)
+def test_given_identifies_the_missing_owner(given: str, expected: str) -> None:
+    q = f"A wheel and axle has a mechanical advantage of 4. The {given} is 20 cm. Find the missing radius."
+    intent = extract_physics_intent(q)
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == expected
+    assert extract_physics_intent(q.replace(given, "radius")) is None
