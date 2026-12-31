@@ -213,9 +213,23 @@ def _field_subject(before: str) -> bool:
     return any(_FIELD_SUBJECT.match(before, pos) for pos in starts)
 
 
+# A coordinated direction describes the same subject as the orientation
+# before it. The reference object ("perpendicular to its velocity") has
+# no independent direction here. Keep independent subjects as cues.
+_ORIENTATION = re.compile(
+    r"\b(?:perpendicular|parallel|normal|orthogonal|antiparallel)\s+to\s+"
+    r"(?:(?:the|its|their|a|an|initial|\w+['\u2019]s|magnetic)\s+)*"
+    r"(?:velocity|motion|field|current|force|B),?\s+and\s+"
+    r"(?:(?:is\s+)?(?:directed|pointing|oriented)\s+)?$",
+    re.IGNORECASE,
+)
+
+
 def _said_of(before: str) -> str | None:
     """What the words before a page direction say it of: the kind of the nearest cue (the
     current, the field, or a charge's motion), or None with none."""
+    if modifier := _ORIENTATION.search(before):
+        before = before[: modifier.start()]
     nearest = [
         (max((m.end() for m in pattern.finditer(before)), default=-1), kind)
         for kind, pattern in _CUES

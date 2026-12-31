@@ -106,6 +106,22 @@ def test_a_charge_goes_round_its_circle(text: str, anticlockwise: bool) -> None:
             "field into the page. radius of its path?",
             "turns_clockwise",
         ),
+        (
+            "An electron moves at 3e6 m/s in a uniform 0.2 T magnetic field perpendicular to its velocity and directed into the page.",
+            "turns_clockwise",
+        ),
+        (
+            "A proton in a field normal to the motion and pointing out of the page.",
+            "turns_clockwise",
+        ),
+        (
+            "An electron has a velocity perpendicular to the magnetic field and directed into the page.",
+            None,
+        ),
+        (
+            "A proton in a magnetic field perpendicular to its velocity and its velocity is directed into the page.",
+            None,
+        ),
         # A sense the question states is the picture's; one its field contradicts, none.
         (
             "A proton moves in a clockwise circle at 2e5 m/s in a 0.5 T magnetic field. What "
