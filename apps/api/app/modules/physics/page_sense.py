@@ -154,6 +154,12 @@ def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     return "unread" if _OTHER_WAY.search(text) else "unstated"
 
 
+def wire_projection(text: str) -> Running | None:
+    """A wire seen end-on with the applied field to the right. Only a
+    freely oriented plane can be turned to put the field there."""
+    return None if _IN_PAGE.search(text) else running(text)
+
+
 def running(text: str) -> Running | None:
     """Which way a wire's current runs as its picture sees it end-on. A page direction the
     nearest cue before it in its sentence ties to the current ("carrying 20 A into the page")

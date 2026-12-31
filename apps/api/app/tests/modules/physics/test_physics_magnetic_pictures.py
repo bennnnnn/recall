@@ -270,3 +270,25 @@ def test_the_first_circle_leaves_the_label_room() -> None:
     assert spec.field is not None and spec.field.wires[0].label == "I = 20 A"
     first = spec.field.lines[0][0]
     assert first[0] * wire_field._PX_PER_UNIT > wire_field._LABEL_BOTTOM_PX + 15
+
+
+@pytest.mark.parametrize("sense,sign", [("", 1), ("out of the page", 1), ("into the page", -1)])
+def test_wire_force_uses_the_current_cross_field_direction(sense: str, sign: int) -> None:
+    question = (
+        f"A straight 0.4 m wire carries 5 A {sense} perpendicular to a uniform 0.3 T magnetic "
+        "field. Calculate the force and draw a labelled diagram of the wire, field and force."
+    )
+    (scene,) = _pictures(question)
+    field, force = scene.vectors
+    assert field.dx > 0 and field.dy == 0 and field.label == "B = 0.3 T"
+    assert force.dx == 0 and force.dy * sign > 0 and force.label == "F = 0.60 N"
+    assert field.stage == 0 and force.stage == 1
+    assert scene.bodies[0].label == ("⊙ I = 5 A" if sign > 0 else "⊗ I = 5 A")
+
+
+@pytest.mark.parametrize(
+    "condition", ["at 30 degrees to", "horizontally through", "in a region with a downward"]
+)
+def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> None:
+    question = f"A 0.4 m wire carries 5 A {condition} 0.3 T magnetic field. Find the force."
+    assert not _pictures(question)
