@@ -22,7 +22,7 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.stem.school_rounding import without_asked_rounding
 
 _AXES = re.compile(
-    r"\b(?:force|F)\s*(?:[-\u2013\u2212]|vs\.?|versus|against)\s*(time|t|displacement|distance|position|x)\b",
+    r"\b(?:force|F)\s*(?:[-\u2013\u2212]|vs\.?|versus|against)\s*(time|t|displacement|distance|position|extension|x)\b",
     re.I,
 )
 _STEP = re.compile(r"\bthen\b", re.I)
@@ -171,6 +171,33 @@ def projected_work(question: str) -> float | None:
     return work if math.isfinite(work) else None
 
 
+def _elastic_line(text: str) -> list[tuple[float, float]]:
+    """The through-origin line is justified only in the linear elastic regime."""
+    from app.modules.physics.scene_drawing.setup import setup_readings
+    from app.modules.physics.solvers.si import params_in_si
+
+    if not re.search(
+        r"\b(?:within the elastic limit|hooke['\u2019]?s law|linear spring)\b", text, re.I
+    ):
+        return []
+    if re.search(r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed)\b", text, re.I):
+        return []
+    stated = Stated.of(text)
+    if len(stated.left) != 2 or unread_in_request(stated.text):
+        return []
+    values = {g.dimension: g.si for g in stated.left}
+    x, f = values.get(dimension_of("m")), values.get(dimension_of("N"))
+    if not x or not f or min(x, f) <= 0 or not math.isfinite(x * f):
+        return []
+    for reading in setup_readings(text):
+        if reading.physics_op == "spring_constant_force" and params_in_si(reading) == {
+            "x": x,
+            "F": f,
+        }:
+            return [(0.0, 0.0), (x, f)]
+    return []
+
+
 def force_path(question: str) -> GraphBlockSpec | None:
     axes = _AXES.findall(question)
     if len(axes) != 1 or conditional_setup(question):
@@ -186,13 +213,18 @@ def force_path(question: str) -> GraphBlockSpec | None:
     if angle is not None and angle not in _PROJECTION:
         return None
     var, unit = ("t", "s") if time else ("x", "m")
-    vertices = _vertices(question, unit)
+    elastic = axes[0].casefold() == "extension"
+    if elastic and angle is not None:
+        return None
+    vertices = _elastic_line(question) if elastic else _vertices(question, unit)
     if not vertices:
         return None
     area = _area(vertices)
     if not math.isfinite(area):
         return None
     title = f"Signed area = {given_number(area)} N·{unit}"
+    if elastic:
+        title = f"Elastic energy = {given_number(area)} J"
     if angle is not None:
         title = f"Work = {given_number(area * _PROJECTION[angle])} J"
     points = []

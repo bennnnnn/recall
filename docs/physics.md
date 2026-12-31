@@ -808,6 +808,12 @@ that ends at rest ("decelerates uniformly to rest in 6 s") ends at 0, as "from r
 there; one that comes "almost to rest" or "nearly stops" states no final speed, and draws
 nothing.
 
+For a vertical throw or an oscillator with several asks, the scene reader reuses the
+solver's samples when its readings agree on the physical setup and all measurements.
+For a wheel the reader distinguishes revolutions from radians. A freely floating
+upright cube uses the density ratio for the waterline. A linear spring graph uses
+the measured extension and applied force, with its elastic energy as the shaded area.
+
 A requested pressure-volume diagram for one constant-pressure process keeps volume in
 litres and pressure in kPa. The signed area gives the work done by the gas in joules.
 The trajectory's optional `shade_to_zero` flag shades the region under its path without

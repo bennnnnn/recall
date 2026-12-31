@@ -10,6 +10,11 @@ from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
 from app.modules.physics.scene_drawing.internal_reflection import reflected_ray
+from app.modules.physics.scene_drawing.mechanical_setups import (
+    floating_cube,
+    solved_motion,
+    uniform_rotation,
+)
 from app.modules.physics.scene_drawing.round_motion import round_motion
 from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.standing import stated_standing
@@ -32,6 +37,10 @@ def stated_scene(question: str, *, infer_launch: bool = False) -> SimulationBloc
         ray = reflected_ray(stated)
         if ray is not None:
             return ray
+    if (cube := floating_cube(stated)) is not None:
+        return cube
+    if (rotation := uniform_rotation(stated)) is not None:
+        return rotation
     values = {g.dimension: g.si for g in stated.left}
     if (
         not values
@@ -47,6 +56,8 @@ def stated_scene(question: str, *, infer_launch: bool = False) -> SimulationBloc
             return mode
     if not SEES_MOTION.search(question):
         return None
+    if (motion := solved_motion(stated)) is not None:
+        return motion
     if values.keys() == {dimension_of("V"), dimension_of("Ω")}:
         specs = powered_load(question)
         return specs[0] if len(specs) == 1 else None
