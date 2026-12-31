@@ -149,13 +149,6 @@ def _scene(text: str) -> SimulationBlockSpec:
             "down the slope with 18.92 N",
         ),
         (
-            "A 2 kg cart moving at 3 m/s compresses a spring of constant 200 N/m. "
-            "What is the maximum compression?",
-            "spring",
-            "spring",
-            "squeezes the spring 0.30 m",
-        ),
-        (
             "A stone is dropped from rest. How far does it fall in 2 seconds?",
             "projectile_motion",
             "free_fall",
@@ -171,6 +164,18 @@ def test_a_question_carries_the_picture_of_its_apparatus(
     assert scene.type == kind
     assert scene.title_key == title_key
     assert scene.alt is not None and alt in scene.alt, scene.alt
+
+
+def test_cart_compression_keeps_the_dynamic_spring_title_visible() -> None:
+    scene = _scene(
+        "A 2 kg cart moving at 3 m/s compresses a spring of constant 200 N/m. "
+        "What is the maximum compression?"
+    )
+    assert scene.type == "spring"
+    assert scene.title_key is None  # A localized key would hide the stated stiffness.
+    assert scene.title == "k = 200 N/m"
+    assert scene.bodies[0].label == "m = 2 kg"
+    assert scene.alt and "squeezes the spring 0.30 m" in scene.alt
 
 
 @pytest.mark.parametrize(
