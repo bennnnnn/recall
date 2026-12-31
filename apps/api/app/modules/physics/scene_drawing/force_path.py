@@ -10,6 +10,7 @@ from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.work_direction import conflicting_work_direction, work_angle
 
 _AXES = re.compile(
     r"\b(?:force|F)\s*(?:[-\u2013\u2212]|vs\.?|versus|against)\s*(time|t|displacement|distance|position|x)\b",
@@ -77,9 +78,15 @@ def force_path(question: str) -> GraphBlockSpec | None:
     if len(axes) != 1 or conditional_setup(question):
         return None
     time = axes[0].casefold() in ("t", "time")
-    var, unit, quantity, area_unit = (
-        ("t", "s", "Impulse", "N·s") if time else ("x", "m", "Work", "J")
-    )
+    # "Force against displacement" names the axes. It says nothing about
+    # the direction of the force relative to the motion. The plot is of the
+    # given force, so never silently treat its magnitude as a projection.
+    setup = _AXES.sub(" ", question)
+    if not time and (
+        conflicting_work_direction(setup) or work_angle(setup) not in (None, (0.0, "deg"))
+    ):
+        return None
+    var, unit = ("t", "s") if time else ("x", "m")
     vertices = _vertices(question, unit)
     if not vertices:
         return None
@@ -103,5 +110,5 @@ def force_path(question: str) -> GraphBlockSpec | None:
         x_label=f"{var} ({unit})",
         y_label="F (N)",
         shade_to_zero=True,
-        title=f"{quantity} = {given_number(area)} {area_unit}",
+        title=f"Signed area = {given_number(area)} N·{unit}",
     )
