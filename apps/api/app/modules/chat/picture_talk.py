@@ -15,7 +15,9 @@ is drawn):
   no scene for this"), says the app's picture appears with the reply, or offers to draw one
   on the reader's say-so ("I can draw the graphs if you want them", "Shall I sketch it?");
 - the kind of picture it names, a graph or a diagram, is one the reply shows;
-- it holds nothing else: no number, no "=", no "but" going on to say something of its own.
+- it holds nothing else. A leading denial can also be removed on its own, leaving
+  a coordinated explanation intact. A reference to motion without a picture noun
+  needs an actual animated payload, not just a still diagram.
 
 An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
 flowchart of the process") goes too. An offer of code to draw or animate it goes too, whatever
@@ -34,11 +36,13 @@ never read.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Set as AbstractSet
 from typing import Literal
 
 from app.modules.turn_reading.coding import is_programming_turn
+from app.modules.turn_reading.see_request import asks_to_see_it, asks_to_see_moving
 from app.services.text.md_fence_scan import iter_fences, line_fences
 from app.services.text.text_normalize import REPLY_SENTENCE_BREAK
 
@@ -69,9 +73,12 @@ _THE_APP = re.compile(
     re.IGNORECASE,
 )
 # The reply saying it cannot draw: "I can't draw diagrams here", "I'm unable to render it".
-_CANNOT = re.compile(
+_DENIAL = (
     rf"\bI\s*(?:{_NOT}|am\s+unable\s+to|{_APOS}m\s+unable\s+to|am\s+not\s+able\s+to"
-    rf"|{_APOS}m\s+not\s+able\s+to)\s+{_SHOWS}\b[^.!?]{{0,60}}?\b{_PICTURE}\b",
+    rf"|{_APOS}m\s+not\s+able\s+to)\s+"
+)
+_CANNOT = re.compile(
+    rf"{_DENIAL}{_SHOWS}\b[^.!?]{{0,60}}?\b{_PICTURE}\b",
     re.IGNORECASE,
 )
 # An offer to draw, asked ("Want me to sketch it?", "Shall I plot the graphs?") or on the
@@ -117,6 +124,48 @@ _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
+_DENIED_ACTION = re.compile(_DENIAL, re.IGNORECASE)
+
+
+def _has_motion(text: str) -> bool:
+    """Require actual atom transfers or a moving body's sampled path."""
+    for fence in iter_fences(text):
+        if not fence.closed or fence.lang not in {"chem_scene", "simulation"}:
+            continue
+        try:
+            data = json.loads(text[fence.body_start : fence.body_end])
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if fence.lang == "chem_scene":
+            if data.get("transfers"):
+                return True
+            continue
+        bodies = data.get("bodies")
+        if isinstance(bodies, list) and any(
+            isinstance(b, dict) and isinstance(b.get("path"), list) and len(b["path"]) > 1
+            for b in bodies
+        ):
+            return True
+    return False
+
+
+def _denies_motion(clause: str) -> bool:
+    """Only an implicit reference to the animation. Keep other subjects and conditions."""
+    action = _DENIED_ACTION.match(clause)
+    if not action or _CONTENT.search(clause):
+        return False
+    request = clause[action.end() :].strip().rstrip(".!?")
+    # A verb with a pronoun and at most one modifier. Never strip a second
+    # clause, another named object or a condition on the simulation.
+    words = request.split()
+    if len(words) > 3 or not all(word.isalpha() for word in words):
+        return False
+    core = " ".join(words[:2])
+    return asks_to_see_moving(core) and asks_to_see_it(core)
+
+
 def without_picture_talk(
     text: str,
     drawn: AbstractSet[Kind],
@@ -128,6 +177,7 @@ def without_picture_talk(
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
     nothing else would be left."""
+    moving = "diagram" in drawn and _DENIED_ACTION.search(text) is not None and _has_motion(text)
     owners = line_fences(text)
     lines = text.split("\n")
     out: list[str] = []
@@ -147,11 +197,20 @@ def without_picture_talk(
             # Keep the explanation after a coordinated denial. Only split a leading
             # denial, never quoted speech or a clause containing its own calculation.
             parts = _CONTRAST.split(sentence, maxsplit=1)
+            denies_motion = moving and _denies_motion(parts[0])
+            if denies_motion and len(parts) == 1:
+                cut = after_cut = True
+                continue
             if (
                 len(parts) == 2
                 and parts[1].strip()
-                and (_CANNOT.match(parts[0]) or _THE_APP.match(parts[0]))
-                and _denies_or_offers(parts[0], drawn, offers=False, code=False)
+                and (
+                    denies_motion
+                    or (
+                        (_CANNOT.match(parts[0]) or _THE_APP.match(parts[0]))
+                        and _denies_or_offers(parts[0], drawn, offers=False, code=False)
+                    )
+                )
             ):
                 kept.append(_without_turn(parts[1], standalone=True))
                 continue

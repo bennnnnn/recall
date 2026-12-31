@@ -366,3 +366,27 @@ def test_split_denial_preserves_the_entire_scientific_claim() -> None:
     text = "I can't draw the v–t graph here, but v rises from 0 to 16 m/s over 5 s."
     assert without_picture_talk(text, _BOTH) == "v rises from 0 to 16 m/s over 5 s."
     assert without_picture_talk(text, _DIAGRAM_ONLY) == text
+
+
+@pytest.mark.parametrize(
+    "scene",
+    [
+        '```chem_scene\n{"transfers":[{"element":"H"}]}\n```',
+        '```simulation\n{"bodies":[{"path":[[0,0],[1,0]]}]}\n```',
+    ],
+)
+def test_motion_denial_requires_motion_data_and_keeps_the_lesson(scene: str) -> None:
+    claim = "I can't animate it here, but the total is 4 mol."
+    still = '```chem_scene\n{"kind":"vsepr"}\n```'
+    text = f"Working. {claim}\n\n{scene}"
+    assert without_picture_talk(text, _DIAGRAM_ONLY) == f"Working. The total is 4 mol.\n\n{scene}"
+    static = text.replace(scene, still)
+    assert without_picture_talk(static, _DIAGRAM_ONLY) == static
+    for claim in ("I can't simulate that.", "I cannot animate this directly."):
+        assert (
+            without_picture_talk(f"Working. {claim}\n\n{scene}", _DIAGRAM_ONLY)
+            == f"Working.\n\n{scene}"
+        )
+    for claim in ("I can't animate a collision.", "I cannot simulate that without friction."):
+        other = f"Working. {claim}\n\n{scene}"
+        assert without_picture_talk(other, _DIAGRAM_ONLY) == other

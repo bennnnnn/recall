@@ -7,6 +7,8 @@ CHEMISTRY_PRESENTATION_HINT = (
     "Explain the science without claiming what the interface can display. "
     "Never substitute browser instructions, HTML, code or text art for a requested visual. "
     "An atom tally shows one balanced reaction, not amounts of leftover material. "
+    "When counting atoms, keep each compound formula intact. A subscript counts atoms "
+    "within that compound and does not name a separate substance. "
     "Write species with Unicode sub- and superscripts (H₂O, Fe³⁺, SO₄²⁻), reactions with → "
     "or ⇌, and never put a bare species or unit in LaTeX. "
     "When you calculate, follow the calculation layout: one reasoning state per row."
