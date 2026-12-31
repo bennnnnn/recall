@@ -102,8 +102,6 @@ function PlaneCanvas({
         gridColor={theme.border}
         xName="x"
         yName="y"
-        keepAxesInView
-        fractionalTicks
       />
       {graph.quadrants
         ? quadrantNumerals(graph).map((numeral) => {

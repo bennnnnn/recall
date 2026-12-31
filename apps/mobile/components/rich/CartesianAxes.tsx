@@ -26,10 +26,6 @@ type Props = {
   gridColor: string;
   xName: string;
   yName: string;
-  /** Viewports that exclude zero still need visible axis labels at the edge. */
-  keepAxesInView?: boolean;
-  /** Explicit viewports may require noninteger tick labels. */
-  fractionalTicks?: boolean;
   /** Label x in multiples of π (an x-range given as 0…2π). */
   piTicks?: boolean;
 };
@@ -48,24 +44,22 @@ export function CartesianAxes({
   gridColor,
   xName,
   yName,
-  keepAxesInView = false,
-  fractionalTicks = false,
   piTicks = false,
 }: Props) {
   const innerW = width - pad * 2;
   const innerH = height - pad * 2;
   const origin = mapGraphPoint(0, 0, bounds, width, height, pad);
-  const yAxisX = keepAxesInView ? Math.max(pad, Math.min(width - pad, origin.px)) : origin.px;
-  const xAxisY = keepAxesInView ? Math.max(pad, Math.min(height - pad, origin.py)) : origin.py;
+  const yAxisX = Math.max(pad, Math.min(width - pad, origin.px));
+  const xAxisY = Math.max(pad, Math.min(height - pad, origin.py));
   const xTicks = piTicks
     ? piTicksW(bounds.xMin, bounds.xMax)
-    : graphAxisTicks(bounds.xMin, bounds.xMax, tickCountW(bounds.xMin, bounds.xMax), fractionalTicks);
-  const xLabel = (n: number) => (piTicks ? formatPiTickW(n) : formatAxisNumber(n, fractionalTicks));
+    : graphAxisTicks(bounds.xMin, bounds.xMax, tickCountW(bounds.xMin, bounds.xMax), true);
+  const xLabel = (n: number) => (piTicks ? formatPiTickW(n) : formatAxisNumber(n, true));
   const yTicks = graphAxisTicks(
     bounds.yMin,
     bounds.yMax,
     tickCountW(bounds.yMin, bounds.yMax),
-    fractionalTicks,
+    true,
   );
 
   return (
@@ -152,7 +146,7 @@ export function CartesianAxes({
             {...Weight.regular}
             textAnchor="end"
           >
-            {formatAxisNumber(n, fractionalTicks)}
+            {formatAxisNumber(n, true)}
           </SvgText>
         );
       })}

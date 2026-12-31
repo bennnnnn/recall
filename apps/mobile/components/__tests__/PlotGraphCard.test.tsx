@@ -76,13 +76,18 @@ describe("a plot fence", () => {
     expect(viewer.getByTestId("graph-shade-0")).toBeTruthy();
   });
 
-  it("keeps both coordinate scales visible in a fractional window away from zero", async () => {
+  it.each([
+    { type: "points", points: [{ x: -3, y: -3, label: "A" }] },
+    { ...body("c029"), type: "plot", equal: false },
+  ])("docks both scales in a fractional $type window away from zero", async (source) => {
     const fence = {
-      type: "points", points: [{ x: -3, y: -3, label: "A" }],
+      ...source,
       x_min: -4, x_max: -2, y_min: -4, y_max: -2,
     };
     await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
-    const svg = screen.getByTestId("points-graph");
+    if (source.type === "plot") await fireEvent.press(screen.getByTestId("graph-expand"));
+    const scope = source.type === "plot" ? within(screen.getByTestId("full-screen-modal-page")) : screen;
+    const svg = scope.getByTestId("base-graph").queryAll(node => node.type === "RNSVGSvgView")[0];
     const labels = svg.queryAll(node => node.props.content === "-3.5");
     expect(labels).toHaveLength(2);
     for (const label of labels) {

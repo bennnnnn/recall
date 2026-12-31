@@ -88,7 +88,6 @@ export function GraphCanvas({
         gridColor={theme.border}
         xName={graphAxisNames(spec).x}
         yName={graphAxisNames(spec).y}
-        fractionalTicks
         piTicks={xAxisInPi(spec)}
       />
       <G clipPath={clip}>

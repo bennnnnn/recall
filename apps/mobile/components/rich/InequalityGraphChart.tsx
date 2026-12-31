@@ -137,8 +137,6 @@ function HalfPlane({ source, width, height, bounds, accessibilityLabel }: PlaneP
         gridColor={theme.border}
         xName="x"
         yName="y"
-        keepAxesInView
-        fractionalTicks
       />
       <G clipPath={`url(#${clipId})`}>
         {geometry.boundary.length >= 2 ? (

@@ -189,6 +189,30 @@ describe("InteractiveFunctionPlot", () => {
     expect(queryByTestId("graph-mark-0")).toBeNull();
   });
 
+  it("keeps a panned plane square as the keyboard opens and closes", async () => {
+    const base = {
+      equal: true, pad: 16, heightAt: (w: number) => w,
+      bounds: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 },
+    };
+    const { result } = await renderHook(() => useFunctionPlotState(PARABOLA, 300, lightTheme, base));
+    const layout = (height: number) => act(async () => {
+      result.current.explorer.onPlotLayout({
+        nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+      } as LayoutChangeEvent);
+    });
+    await layout(600);
+    await act(async () => {
+      result.current.explorer.viewport.commitBounds({ xMin: 2, xMax: 6, yMin: 2, yMax: 10 });
+    });
+    for (const height of [600, 260, 600]) {
+      await layout(height);
+      const { xMin, xMax, yMin, yMax } = result.current.explorer.viewport.bounds;
+      expect([xMin, xMax]).toEqual([2, 6]);
+      expect((yMin + yMax) / 2).toBeCloseTo(6);
+      expect((height - 32) / (yMax - yMin)).toBeCloseTo(328 / (xMax - xMin));
+    }
+  });
+
   it("keeps the explorer's view when the keyboard shrinks its plot", async () => {
     // Re-made for each plot height, the view jumped back to its start when the keyboard came
     // up to type a function, throwing the user's pan and zoom away (review, 2026-11-09).

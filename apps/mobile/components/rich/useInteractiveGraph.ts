@@ -164,15 +164,24 @@ type ViewportArgs = {
   height: number;
   pad: number;
   initialView?: GraphView;
+  equal?: boolean;
 };
 
-export function useGraphViewport({ width, height, pad, initialView: requestedInitialView }: ViewportArgs) {
+export function useGraphViewport({ width, height, pad, equal, initialView: requestedInitialView }: ViewportArgs) {
   const plotAspect = (width - pad * 2) / (height - pad * 2 || 1);
   const initialView = useMemo(
     () => clampGraphViewW(requestedInitialView ?? defaultInteractiveBounds(plotAspect)),
     [plotAspect, requestedInitialView],
   );
-  const [bounds, setBounds] = useState<GraphView>(initialView);
+  const [view, setBounds] = useState<GraphView>(initialView);
+  // Keep zoom and centre while a keyboard or an editor changes the available
+  // height. Both gestures and sampling must see the same visible coordinates.
+  const bounds = useMemo(() => {
+    if (!equal || width <= 2 * pad || height <= 2 * pad) return view;
+    const middle = (view.yMin + view.yMax) / 2;
+    const half = (view.xMax - view.xMin) / (2 * plotAspect);
+    return { ...view, yMin: middle - half, yMax: middle + half };
+  }, [equal, height, pad, plotAspect, view, width]);
   // A new window (the explorer's plot laid out, the finished fence) is the view, as on the
   // Skia viewport: kept from the first render, the SVG explorer opened on a stale shape.
   // Compared by value: the plot's size re-makes the object while the keyboard comes and goes.

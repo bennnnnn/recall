@@ -139,6 +139,7 @@ function useExplorerPlot(
     height: modalPlot.height,
     pad,
     initialView: modalInitialView,
+    equal: base?.equal,
   });
   const onModalPlotLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
