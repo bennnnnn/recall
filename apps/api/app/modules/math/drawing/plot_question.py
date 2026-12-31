@@ -470,11 +470,24 @@ def _domains(part: str, letters: frozenset[str]) -> list[Domain]:
     start = 0
     for name, formula, end in _equals_spans(part):
         equation, start = part[start:end], end
-        if not name:
+        if not name or name == "x":
             restriction = _written_with(part[end:], letters)
-            if restriction is not None and (lines := affine_functions(equation)):
-                found.append(Domain(lines[-1], restriction.conditions, restriction.named))
-            continue
+            vertical = (
+                _written_with(part[end:], frozenset("y"))
+                if not restriction or name == "x"
+                else None
+            )
+            if (vertical or restriction) and (lines := affine_functions(equation)):
+                line = lines[-1]
+                slope = line.coeff(Symbol("x"))
+                if vertical and slope.is_zero is False:
+                    offset = line.subs(Symbol("x"), 0)
+                    bounds = tuple(c.on_affine_input(slope, offset) for c in vertical.conditions)
+                    found.append(Domain(line, bounds, vertical.named))
+                elif restriction:
+                    found.append(Domain(line, restriction.conditions, restriction.named))
+            if not name:
+                continue
         parsed = parse_formula(_without_unit(formula, given))
         if not isinstance(parsed, Expr) or sideways(name, parsed):
             continue

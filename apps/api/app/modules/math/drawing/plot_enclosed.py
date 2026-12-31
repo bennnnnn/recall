@@ -98,7 +98,11 @@ def enclosed(item: Shade, scene: Scene) -> None:
             y = y if y is not None else Float(fns[i].at(x), 12)
             scene.add_point(
                 DrawnPoint(
-                    float(exact), float(y), point_text(exact, y), held=(float(exact), float(y))
+                    float(exact),
+                    float(y),
+                    point_text(exact, y),
+                    held=(float(exact), float(y)),
+                    meet=True,
                 )
             )
         low, high = min(c for _, c in placed), max(c for _, c in placed)

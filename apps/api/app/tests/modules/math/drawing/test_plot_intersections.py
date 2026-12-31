@@ -181,3 +181,52 @@ def test_fallback_uses_existing_graph_only_on_followup() -> None:
     ]:
         (graph,) = drawn_fences([], [task, "Graph y=x^2"], "")
         assert len(PlotGraphSpec.model_validate_json(graph.splitlines()[1]).curves) == count
+
+
+def test_isolating_y_transfers_and_reverses_bounds() -> None:
+    graph = _plot(
+        "Graph x=2-y for y between 0 and 1; x=y+4 for y between 0 and 1. Label intersections.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+    )
+    assert graph and len(graph.curves) == 2
+    assert {(c.segments[0][0][0], c.segments[-1][-1][0]) for c in graph.curves} == {(1, 2), (4, 5)}
+    assert not any(p.x == 3 for p in graph.points)
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("Graph x+y=2 and x-y=4. Mark only where each line crosses the x-axis.", {(2, 0), (4, 0)}),
+        ("Graph x-y=98 and y=2. Label their intersection.", {(100, 2)}),
+    ],
+)
+def test_affine_fallback_marks_only_the_requested_targets(
+    question: str, expected: set[tuple[int, int]]
+) -> None:
+    from app.modules.math.drawing.build import drawn_fences
+    from app.modules.math.schemas.plot import PlotGraphSpec
+
+    (graph,) = drawn_fences([], [question], "")
+    spec = PlotGraphSpec.model_validate_json(graph.splitlines()[1])
+    assert {(p.x, p.y) for p in spec.points} == expected
+
+
+def test_triangle_corner_labels_come_from_the_checked_edges() -> None:
+    graph = _plot(
+        "Graph y=2-x and y=x-4. Label all intersections and shade the region enclosed by these lines and the x-axis.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+        {"item": "shade", "between": ["f", "g", "x-axis"]},
+    )
+    assert graph and graph.regions
+    assert {(p.x, p.y) for p in graph.points if p.label} == {(2, 0), (3, -1), (4, 0)}
+
+
+def test_y_intercepts_are_not_also_roots() -> None:
+    graph = _plot(
+        "Graph y=x^2-4 and y=x+2. Mark only their y-intercepts and intersections.",
+        _curve("f", "x^2-4"),
+        _curve("g", "x+2"),
+    )
+    assert graph and {(p.x, p.y) for p in graph.points} == {(0, -4), (0, 2), (-2, 0), (3, 5)}

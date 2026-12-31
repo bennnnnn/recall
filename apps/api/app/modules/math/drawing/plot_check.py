@@ -258,12 +258,13 @@ _ASKED_PLACES = (
     (re.compile(r"\binflections?\b"), "inflections"),
     (
         re.compile(
-            r"\b(?:x-)?intercepts?\b|(?<!square )(?<!cube )\broots?\b|\bzeros?\b|\bx-axis\b"
+            r"(?<!\by[ -])\b(?:x[ -])?intercepts?\b|"
+            r"(?<!square )(?<!cube )\broots?\b|\bzeros?\b|\bx-axis\b"
         ),
         "roots",
     ),
     (_CROSSING, "crossings"),
-    (re.compile(r"\by-(?:axis|intercepts?)\b|\bintercepts\b"), "y-axis"),
+    (re.compile(r"\by[ -](?:axis|intercepts?)\b|(?<!\bx[ -])\bintercepts\b"), "y-axis"),
     (re.compile(r"\borigin\b"), "origin"),
 )
 
