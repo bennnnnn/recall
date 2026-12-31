@@ -12,9 +12,10 @@ from typing import Literal
 from app.core.readings import reading
 from app.modules.math.match.arithmetic import bare_arithmetic_expr
 from app.modules.math.match.chatter import without_chat_opener
+from app.modules.math.match.stated import already_solved
 from app.modules.math.solve.discrete import guess_variables
 from app.modules.math.solve.extract_eq import free_standing_equation
-from app.services.stem.question_parts import labelled_equations
+from app.services.stem.question_parts import ordered_equations
 
 _ACTION = r"(?:double[- ]check|check|verify|confirm|prove)"
 _CHECK = re.compile(rf"\b{_ACTION}\b", re.I)
@@ -89,9 +90,10 @@ def _equation_request(text: str, *, require_check: bool) -> str | Literal[False]
     return question.removesuffix(suffix).rstrip()
 
 
-def checked_equations(text: str, *, limit: int) -> tuple[str, ...]:
+def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     """Distribute one request to check a list only when every item is a
-    complete single-variable problem. A system stays one solve.
+    complete single-variable problem. Return (label, question) pairs. A
+    system or a student's proposed answers stay together.
     """
     count = text.count("=")
     if not 2 <= count <= limit or len(text) > 1000 or not _CHECK.search(text):
@@ -102,29 +104,29 @@ def checked_equations(text: str, *, limit: int) -> tuple[str, ...]:
         if not ending:
             return ()
         body = body[: ending.start()].rstrip(" \t\n,;.")
-    parts = labelled_equations(body)
-    labelled = bool(parts)
-    if not parts:
-        if not coordinated and not _SOLVE.match(body):
-            return ()
-        parts = tuple(_SEPARATOR.split(body))
+    labelled = ordered_equations(body)
+    parts = labelled or tuple(("", part) for part in _SEPARATOR.split(body))
     if len(parts) != count:
         return ()
     variables: set[str] = set()
-    questions: list[str] = []
+    questions: list[tuple[str, str]] = []
     linked = False
-    for part in parts:
+    for label, part in parts:
         original = _SOLVE.sub("", part.strip()).rstrip(".?")
         found = free_standing_equation(original)
         if not found or found[0].strip() or found[2]:
             return ()
+        left, _, right = found[1].partition("=")
+        if already_solved(left, right):
+            return (("", text),)
         names = guess_variables(found[1])
         if len(names) != 1 or names[0] not in found[1]:
             linked = True
         variables.update(names)
-        questions.append(f"Solve {original} and check")
-    # One shared solve verb governs a system too. Do not split off the
-    # verb as a request in its own right. Labels can reuse a lone x.
-    if linked or (not labelled and len(variables) != count):
-        return (text,)
+        questions.append((label, f"Solve {original} and check"))
+    # Separate instructions or labels can reuse a lone x. A shared
+    # instruction with repeated unknowns can describe a system.
+    separate = labelled or all(_SOLVE.match(part.strip()) for _, part in parts)
+    if linked or (not separate and len(variables) != count):
+        return (("", text),)
     return tuple(questions)

@@ -244,7 +244,7 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     if checks := checked_equations(text, limit=MAX_CLAUSES):
         if len(checks) == 1:
             return single_plan(text)
-        return TurnPlan(tuple(TurnPart(question, "solve") for question in checks))
+        return TurnPlan(tuple(TurnPart(question, "solve", label) for label, question in checks))
     sheet = read_worksheet(text, chemistry_enabled=chemistry_enabled)
     whole = sheet is not None and not sheet.questions
     if whole and sheet is not None and not _asks_beside(sheet.context):

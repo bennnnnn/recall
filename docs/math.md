@@ -339,7 +339,9 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   and before any alternative method, including for prebuilt word problems. Each root gets
   its own substitution. Independent calculations keep separate answer cards even when
   their numbers overlap. A request to check all the equations applies to each independent
-  solve. A system still has one joint answer. For model-written lessons each `check` record
+  solve. Numbered, lettered and Roman-numeral lists retain the student's labels,
+  including when an instruction touches its label. Unlabelled equations can stand alone
+  without a shared verb. A system still has one joint answer. For model-written lessons each `check` record
   follows the `answer` it checks inside the worked block. Streaming and saved replies put
   the substitutions below that part's card before starting the next part. Both recap
   filters also preserve headed substitutions outside the block. Grading a student's

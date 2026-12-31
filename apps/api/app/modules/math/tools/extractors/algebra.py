@@ -5,14 +5,14 @@ from __future__ import annotations
 import re
 
 from app.modules.math import solve as math_solve
-from app.modules.math.schemas import MathIntent, declined_reading
-from app.modules.math.solve.declines import declines
-from app.modules.math.tools.extractors.stated import (
+from app.modules.math.match.stated import (
     already_solved,
     lists_alternatives,
     names_a_constant,
     one_of_several_answers,
 )
+from app.modules.math.schemas import MathIntent, declined_reading
+from app.modules.math.solve.declines import declines
 from app.modules.math.tools.function_def import substituted_eval_expr
 from app.modules.math.tools.newton_request import parse_newton_guess, strip_newton_leadin
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
