@@ -123,3 +123,38 @@ def test_crossing_retains_its_label_when_also_an_intercept(intro: str) -> None:
         reply=intro,
     )
     assert plot and {(p.x, p.y) for p in plot.points if p.label} == {(0, -1), (1, 0)}
+
+
+def test_pair_crossings_and_axis_marks_can_be_requested_together() -> None:
+    plot = _plot(
+        "Graph y=x^2-4 and y=x+2. Mark where the curves meet and where each crosses the x-axis.",
+        _curve("f", "x^2-4"),
+        _curve("g", "x+2"),
+    )
+    assert plot and {(p.x, p.y) for p in plot.points} == {(-2, 0), (2, 0), (3, 5)}
+
+
+def test_mark_on_a_group_uses_the_checked_spans() -> None:
+    plot = _plot(
+        "Graph f(x)=(x+2)^2 for x<0; g(x)=x+2 for x>0. Mark the minimum.",
+        _curve("sketch", pieces=[{"y": "(x+2)^2", "when": "x<0"}, {"y": "x+2", "when": "x>0"}]),
+        {"item": "points", "of": "sketch", "show": ["extrema"]},
+    )
+    assert plot and (-2, 0) in {(p.x, p.y) for p in plot.points}
+
+
+@pytest.mark.parametrize("lhs", ["xy", "ay", "xy(x)"])
+def test_tail_of_a_product_is_not_a_definition(lhs: str) -> None:
+    assert not _plot(f"Graph {lhs}=2.", _curve("f", "2"))
+
+
+@pytest.mark.parametrize("end, shaded", [(2, False), (4, True)])
+def test_three_edges_must_cover_their_own_corners(end: int, shaded: bool) -> None:
+    plot = _plot(
+        f"Graph x+y=2 for x between 0 and 4; x-y=4 for x between 0 and {end}. "
+        "Shade any region enclosed by the two curves and the x-axis.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+        {"item": "shade", "between": ["f", "g", "x-axis"]},
+    )
+    assert plot and bool(plot.regions) is shaded

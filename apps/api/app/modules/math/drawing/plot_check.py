@@ -232,6 +232,19 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
     return [p for p in found if math.isfinite(float(p.y))]
 
 
+_CROSSING = re.compile(r"\b(?:meets?|intersect\w*|cross(?:es|ing)?)\b")
+_AXIS_TARGET = re.compile(r"\s+(?:with\s+)?(?:the\s+)?[xy][ -]axis\b")
+
+
+def asks_pair_crossing(question: PlotQuestion) -> bool:
+    """A request can name both kinds of crossings. Bind each occurrence
+    to its own target rather than suppressing all marks on seeing an axis."""
+    return any(
+        not _AXIS_TARGET.match(question.words, match.end())
+        for match in _CROSSING.finditer(question.words)
+    )
+
+
 # The places a question asks a tangent or a point to stand at, by the words that ask: whole
 # words, so "minutes", "the square root" and "across" ask for none.
 _ASKED_PLACES = (
@@ -249,7 +262,7 @@ _ASKED_PLACES = (
         ),
         "roots",
     ),
-    (re.compile(r"\b(?:meets?|intersect\w*|cross(?:es|ing)?)\b"), "crossings"),
+    (_CROSSING, "crossings"),
     (re.compile(r"\by-(?:axis|intercepts?)\b|\bintercepts\b"), "y-axis"),
     (re.compile(r"\borigin\b"), "origin"),
 )

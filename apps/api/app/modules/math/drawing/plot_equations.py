@@ -16,6 +16,10 @@ def compound_left(head: str, name: str) -> bool:
     """An operator or factor before the variable belongs to the equation.
     A separate homework part label before a definition does not."""
     prefix = head[: len(head) - len(name)]
+    # Adjacent symbols or a numeric coefficient are a product, even
+    # when the multiplication sign is omitted.
+    if prefix[-1:].isalpha():
+        return True
     before = prefix.rstrip()
     if not before or before[-1] not in "+-*/^0123456789)":
         return False

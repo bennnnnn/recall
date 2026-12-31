@@ -16,7 +16,7 @@ import numpy as np
 from sympy import Float
 
 from app.modules.math.drawing.curve_features import snapped, zeros
-from app.modules.math.drawing.plot_check import edge_function
+from app.modules.math.drawing.plot_check import contains_point, edge_function
 from app.modules.math.drawing.plot_items import Shade
 from app.modules.math.drawing.plot_labels import point_text
 from app.modules.math.drawing.plot_scene import DrawnPoint, DrawnRegion, Scene, Shaded
@@ -62,12 +62,31 @@ def enclosed(item: Shade, scene: Scene) -> None:
     reach = max(abs(v) for curve in scene.curves.values() for v in curve.search)
     meets: dict[tuple[int, int], list[float]] = {}
     for i, j in combinations(range(3), 2):
-        found = zeros(RealFunction(fns[i].expr - fns[j].expr).values, -reach, reach)
+        difference = RealFunction(fns[i].expr - fns[j].expr)
+        found = []
+        for x in zeros(difference.values, -reach, reach):
+            at = snapped(x, [], difference.expr)
+            if all(
+                (curve := scene.curves.get(item.between[k])) is None or contains_point(curve, at)
+                for k in (i, j)
+            ):
+                found.append(x)
+                if len(found) == _MOST_CORNERS:
+                    break
         if not found:
             return
-        meets[(i, j)] = found[:_MOST_CORNERS]
+        meets[(i, j)] = found
     for corners in product(*meets.values()):
-        drawn = _drawn(fns, list(zip(meets.keys(), corners, strict=True)))
+        placed_edges = list(zip(meets.keys(), corners, strict=True))
+        # Each edge must exist between its two corners, even when a
+        # different pair of edges spans the full width of the triangle.
+        if any(
+            not curve.covers(*sorted(x for pair, x in placed_edges if i in pair))
+            for i, name in enumerate(item.between)
+            if (curve := scene.curves.get(name)) is not None
+        ):
+            continue
+        drawn = _drawn(fns, placed_edges)
         if drawn is None:
             continue
         parts, placed = drawn

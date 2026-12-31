@@ -355,6 +355,7 @@ def _curves(
     scene: Scene,
     split: bool,
     tasks: list[tuple[Any, Any]],
+    referenced: bool,
 ) -> list[DrawnCurve]:
     search = _search(None, question)
     name = curve.name or f"curve{color}"
@@ -384,7 +385,7 @@ def _curves(
         shape = pieces_shape(curve, question)
         if shape is None:
             return []
-        if separate := _separate_functions(shape, question, color):
+        if not referenced and (separate := _separate_functions(shape, question, color)):
             return separate
         drawn = DrawnCurve(name, "", color, shape, search=search)
         drawn.label = _one_formula_for(drawn, question)
@@ -590,9 +591,23 @@ def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
     ]
     names = Counter(item.name for item in items if isinstance(item, Curve) and item.name)
     tasks = _task_intervals(items)
+    # Keep a named piecewise group intact when another item acts on
+    # the group as a whole (a minimum, tangent, region or average).
+    references = {
+        ref
+        for item in items
+        for ref in (
+            item.between
+            if isinstance(item, Shade)
+            else [getattr(item, key, None) for key in ("of", "on", "to", "under")]
+        )
+        if isinstance(ref, str) and ref
+    }
     for item in items:
         if isinstance(item, Curve) and len(scene.curves) < _MOST_CURVES:
-            for drawn in _curves(item, question, color, scene, names[item.name] > 1, tasks):
+            for drawn in _curves(
+                item, question, color, scene, names[item.name] > 1, tasks, item.name in references
+            ):
                 # The same curve described twice is drawn once (a family's members differ).
                 drawn_already = any(_drawn_as(c) == _drawn_as(drawn) for c in scene.curves.values())
                 if len(scene.curves) < _MOST_CURVES and not drawn_already:

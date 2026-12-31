@@ -15,7 +15,7 @@ from typing import Any
 from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
-from app.modules.math.drawing.plot_check import asked_places, reach
+from app.modules.math.drawing.plot_check import asked_places, asks_pair_crossing, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
 from app.modules.math.drawing.plot_items import (
@@ -98,7 +98,7 @@ def plot_spec(
                     for i in read
                 ):
                     read.append(KeyPoints(item="points", of=name, show=["intercepts"]))
-        elif not any(
+        if asks_pair_crossing(question) and not any(
             isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
             for item in read
         ):
