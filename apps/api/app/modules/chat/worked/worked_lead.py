@@ -402,7 +402,9 @@ def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
         elif _a_heading(first):
             pending = None
         pieces.append((paragraph, True))
-        if pending is not None and "$" in paragraph and _VALUE_SIGN.search(paragraph):
+        # The heading already gives this equality its role. The stream
+        # can carry it as plain text, inline maths or display maths.
+        if pending is not None and _VALUE_SIGN.search(paragraph):
             # A section can explain the previous equality before checking
             # the next root. Keep everything through its last substitution,
             # leaving trailing prose and empty headings to the recap filters.

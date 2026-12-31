@@ -270,8 +270,21 @@ def test_words_before_the_working_starts_again_stay() -> None:
     assert "Part (b)" not in text and "step-by-step" not in text and "$$" not in text
 
 
-@pytest.mark.parametrize(("labelled", "explain"), [(False, False), (True, False), (True, True)])
-async def test_three_substitutions_survive_every_save_pass(labelled: bool, explain: bool) -> None:
+@pytest.mark.parametrize(
+    ("opening", "closing", "labelled", "explain"),
+    [
+        ("$", "$", False, False),
+        ("$", "$", True, False),
+        ("$", "$", True, True),
+        ("\\[\n", "\n\\]", False, False),
+        (r"\(", r"\)", False, True),
+        ("$$", "$$", False, True),
+        ("", "", False, False),
+    ],
+)
+async def test_three_substitutions_survive_every_save_pass(
+    opening: str, closing: str, labelled: bool, explain: bool
+) -> None:
     from app.tests.behavior.cases import Case, Expect
     from app.tests.behavior.harness import route_case, saved_reply
 
@@ -280,7 +293,7 @@ async def test_three_substitutions_survive_every_save_pass(labelled: bool, expla
         "```worked\ngiven: x^3 - 6x^2 + 11x - 6 | 0\nrequired: x | positive roots\n"
         "step: (x-1)(x-2)(x-3)=0\nanswer: x | 1, 2, 3\n```"
     )
-    checks = [f"${x}^3 - 6({x})^2 + 11({x}) - 6 = 0$" for x in range(1, 4)]
+    checks = [f"{opening}{x}^3 - 6({x})^2 + 11({x}) - 6 = 0{closing}" for x in range(1, 4)]
     if labelled:
         checks = [f"For $x={x}$:\n{line}" for x, line in enumerate(checks, 1)]
     if explain:
@@ -294,8 +307,12 @@ async def test_three_substitutions_survive_every_save_pass(labelled: bool, expla
     route.instant_text = text
     saved = await saved_reply(route)
     assert saved.index("```answer") < saved.index("**Check**")
+    # Finalization normalizes inline parentheses to dollar delimiters.
+    tail = saved.split("**Check**", 1)[1]
     for line in checks:
-        assert line in saved
+        expected = line.replace(r"\(", "$").replace(r"\)", "$")
+        assert expected in tail
+        tail = tail.split(expected, 1)[1]
 
 
 def test_a_new_heading_ends_the_substitutions() -> None:
