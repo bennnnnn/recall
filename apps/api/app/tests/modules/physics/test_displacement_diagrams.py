@@ -91,3 +91,32 @@ async def test_bearing_context_matches_the_diagram(route: str, axis: str, bearin
     note, block, failed, impossible = await build_physics_augmentation(q, Settings())
     assert note and axis in note and bearing in note
     assert block is None and not failed and not impossible
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "the bearing of the displacement needed to get back to the starting point",
+        "the displacement from the finish to the origin",
+        "the displacement of the last leg",
+        "the displacement needed to close the triangle",
+        "the resultant displacement with a further rotation of 15°",
+    ],
+)
+def test_different_requested_vector(request_text: str) -> None:
+    q = f"A walker goes 6 m west then 8 m north then 2 m east. Find {request_text}. Draw the vectors."
+    assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize(
+    ("heading", "east"),
+    [("30° west of north", -3), ("on a bearing of 030°", 3)],
+)
+def test_heading_owns_its_angle(heading: str, east: int) -> None:
+    q = f"A displacement is 6 m {heading} then 8 m east. Find its magnitude and bearing. Draw the vectors."
+    (fence,) = problem_fences([], q, [], True)
+    scene = json.loads(fence.splitlines()[1])
+    first, _, result = scene["vectors"]
+    assert first["dx"] == pytest.approx(east)
+    assert result["dx"] == pytest.approx(8 + east)
+    assert result["dy"] == pytest.approx(27**0.5, abs=0.001)

@@ -4,7 +4,17 @@ import re
 
 from app.modules.physics.scene_drawing.headings import Mention, stated_headings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.givens import Given
+
+# Only infer the sum when the ask describes the trip itself. An additional
+# destination, purpose clause or origin can ask for a different vector.
+_RESULT_REQUEST = re.compile(
+    r"(?:[\s.,?!:;]|\b(?:is|are|its|the|his|her|their|"
+    r"magnitude|direction|bearing|angle|compass|final|total|net|resultant|displacements?|"
+    r"draw|show|sketch|vectors?|diagram|arrows?|and|of|this|it|please)\b)+",
+    re.I,
+)
 
 
 def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
@@ -17,8 +27,9 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     ):
         return None
     stated = Stated.of(question)
-    givens = stated.left
-    if not 2 <= len(givens) <= 5 or any(g.dimension != dimension_of("m") for g in givens):
+    givens = [g for g in stated.left if g.dimension == dimension_of("m")]
+    angles = [g for g in stated.left if g.dimension == dimension_of("°")]
+    if not 2 <= len(givens) <= 5 or len(givens) + len(angles) != len(stated.left):
         return None
     text = stated.text
     ends = [stated.after_at(g) for g in givens]
@@ -31,7 +42,7 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
             return None
         heading = headings[0]
         if heading.start < end or not re.fullmatch(
-            r"\s*(?:due\s+|to the\s+)?", text[end : heading.start], re.I
+            r"\s*(?:due\s+|to the\s+|at\s+|on (?:a )?)?", text[end : heading.start], re.I
         ):
             return None
         # Do not connect separate bodies, alternatives, or different origins.
@@ -44,5 +55,14 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     if not re.search(r"\bthen\b", text, re.I) and not re.search(
         r"\b(?:sum|resultant|net|total)\b", text, re.I
     ):
+        return None
+    # An angle is part of one heading, never a spare condition on the trip.
+    if any(
+        not any(h.start <= angle.start and angle.end <= h.end for _, h, _ in legs)
+        for angle in angles
+    ):
+        return None
+    request = ASK_VERBS.sub(" ", text[legs[-1][1].end :])
+    if not request.strip(" .?!") or not _RESULT_REQUEST.fullmatch(request):
         return None
     return legs
