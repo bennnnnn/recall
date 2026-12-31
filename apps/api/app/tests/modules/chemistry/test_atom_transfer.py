@@ -4,7 +4,7 @@ import pytest
 
 from app.modules.chemistry.block import checked_chemistry
 from app.modules.chemistry.extract import extract_chemistry_intent
-from app.modules.chemistry.scene import _balance
+from app.modules.chemistry.scene import balance_scene
 from app.modules.chemistry.schemas.scene import TitrationScene
 from app.modules.chemistry.solvers import solve_chemistry
 
@@ -19,7 +19,7 @@ from app.modules.chemistry.solvers import solve_chemistry
 def test_each_atom_has_a_formula_unit_on_each_side(
     equation: str, start: list[str], end: list[str]
 ) -> None:
-    scene = _balance(equation)
+    scene = balance_scene(equation)
     assert scene and scene.transfers
     for field, expected in (("reactant", start), ("product", end)):
         groups = [""] * len(expected)
@@ -33,7 +33,7 @@ def test_each_atom_has_a_formula_unit_on_each_side(
 
 @pytest.mark.parametrize("equation", ["Na+ + Cl- -> NaCl", "C8H18 + O2 -> CO2 + H2O"])
 def test_large_and_ionic_equations_keep_only_the_tally(equation: str) -> None:
-    scene = _balance(equation)
+    scene = balance_scene(equation)
     assert scene and scene.transfers is None and scene.rows
 
 

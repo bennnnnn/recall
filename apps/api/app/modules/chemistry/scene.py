@@ -34,7 +34,7 @@ def attach_scene(intent: ChemistryIntent, result: ChemistryResult) -> ChemistryR
     if result.scene is not None:
         return result
     if intent.chemistry_op == "vsepr" and intent.formula and "," in intent.formula:
-        scenes = [_vsepr(formula.strip()) for formula in intent.formula.split(",")]
+        scenes = [vsepr_scene(formula.strip()) for formula in intent.formula.split(",")]
         drawn = [scene for scene in scenes if scene is not None]
         if len(drawn) != len(scenes) or not drawn:
             return result
@@ -61,9 +61,9 @@ def attach_scene(intent: ChemistryIntent, result: ChemistryResult) -> ChemistryR
 def _scene(intent: ChemistryIntent) -> ChemistryScene | None:
     op = intent.chemistry_op
     if op == "balance" and intent.equation:
-        return _balance(intent.equation)
+        return balance_scene(intent.equation)
     if op == "vsepr" and intent.formula:
-        return _vsepr(intent.formula)
+        return vsepr_scene(intent.formula)
     return None
 
 
@@ -97,7 +97,7 @@ def _tally(side: dict[str, int]) -> tuple[dict[str, int], int, dict[str, list[in
     return atoms, charge, groups
 
 
-def _balance(equation: str) -> BalanceScene | None:
+def balance_scene(equation: str) -> BalanceScene | None:
     balanced = balance_equation(equation)
     if not balanced.balanced:
         return None
@@ -129,7 +129,7 @@ def _balance(equation: str) -> BalanceScene | None:
     )
 
 
-def _vsepr(formula: str) -> VseprScene | None:
+def vsepr_scene(formula: str) -> VseprScene | None:
     structure = lewis_structure(formula)
     if structure is None:
         return None

@@ -243,7 +243,7 @@ async def draw_structure(
 def _scene_fence(question: str, read: CompoundRead) -> str | None:
     """The model selects a view. The current message alone supplies its data."""
     from app.modules.chemistry.formula_patterns import EQUATION_RE
-    from app.modules.chemistry.scene import _balance, _vsepr
+    from app.modules.chemistry.scene import balance_scene, vsepr_scene
     from app.modules.chemistry.schemas.scene import ChemistryScene, dump_scene
     from app.modules.chemistry.species_words import substance_mentions
 
@@ -252,12 +252,12 @@ def _scene_fence(question: str, read: CompoundRead) -> str | None:
         equations = list(EQUATION_RE.finditer(question))
         if len(equations) != 1:
             return None
-        scene = _balance(equations[0][1].strip())
+        scene = balance_scene(equations[0][1].strip())
     elif read.scene == "vsepr" and written_by_user(read.name, [question]):
         mentions = substance_mentions(read.name)
         if not mentions or len(mentions) != 1:
             return None
-        scene = _vsepr(mentions[0].formula)
+        scene = vsepr_scene(mentions[0].formula)
     else:
         return None
     if scene is None:
