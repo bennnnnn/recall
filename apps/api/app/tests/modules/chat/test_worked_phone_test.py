@@ -337,3 +337,53 @@ def test_eulers_e_is_a_number_and_its_unit_is_written(tex: str, symbolic: bool) 
     from app.modules.chat.worked.worked_render import in_symbols
 
     assert in_symbols(tex) is symbolic
+
+
+@pytest.mark.parametrize(
+    ("symbol", "expression", "unit", "field"),
+    [
+        ("F", r"\frac{0.5993}{\varepsilon_r}", "N", "N"),
+        ("E", r"\frac{2\times 10^{5}}{\varepsilon_r}", "N/C", ""),
+        ("v", r"12\cos\theta", "m/s", "m/s"),
+    ],
+)
+def test_partial_substitution_keeps_the_worked_unit(
+    symbol: str, expression: str, unit: str, field: str
+) -> None:
+    from app.modules.chat.worked.working_pass import checked_working
+
+    body = rf"""```worked
+required: {symbol} | requested quantity
+substitution: {symbol} = {expression.replace("times 10", "times10")}\,\mathrm{{{unit}}}
+say: The remaining parameter is unknown.
+answer: {symbol} | {expression} | {field}
+```"""
+    shown = _laid_out(body)
+    split = WorkedFilter(PHYSICS)
+    for char in body:
+        split.feed(char)
+    split.close()
+    assert split.text == shown
+    result = checked_working(
+        shown, "Find the result.", school=True, laid_out=True, decimal_comma=False
+    )
+    card = result.split("```answer\n")[1].split("```")[0]
+    assert card.count(rf"\mathrm{{{unit}}}") == 1
+    assert "verified: false" in card
+
+
+@pytest.mark.parametrize(
+    "last",
+    [
+        r"W = 12x\,\mathrm{J}",
+        r"F = 14x\,\mathrm{N}",
+        r"F = 1 2x\,\mathrm{N}",
+        r"F = 12x + 1\,\mathrm{N}",
+        r"F = 12x\,\mathrm{kN}",
+        r"F = 12x",
+        r"F = 12x\,\text{east}",
+    ],
+)
+def test_symbolic_answer_never_borrows_another_quantity_or_unit(last: str) -> None:
+    body = f"```worked\nsubstitution: {last}\nanswer: F | 12x | N\n```"
+    assert _laid_out(body).rstrip().endswith("$F = 12x$")

@@ -42,7 +42,7 @@ from app.modules.chat.worked.worked_text import (
     tidy_symbol,
     tidy_tex,
 )
-from app.modules.chat.worked.worked_units import quantity_tex
+from app.modules.chat.worked.worked_units import quantity_tex, unit_tex
 from app.modules.chat.worked.worked_values import writes_its_unit
 from app.services.stem.rounding_rule import working_figures
 from app.services.stem.workout import (
@@ -398,7 +398,38 @@ def _finer(part: Part) -> tuple[Answer, ...]:
     working = [step.tex for step in last.working if step.kind != "say"]
     if len(part.answers) != 1:
         return part.answers
-    return (finer_answer(part.answers[0], working),)
+    answer = finer_answer(part.answers[0], working)
+    return (_with_worked_unit(answer, working[-1]) if working else answer,)
+
+
+def _with_worked_unit(answer: Answer, last: str) -> Answer:
+    """A formula normally carries its dimensions in its variables. A partial
+    substitution can instead end on a number times a dimensionless expression.
+    Keep the explicit unit only on a repeat of that exact result."""
+    value = answer.value.strip()
+    if not answer.symbol or not any(c.isdigit() for c in value) or not in_symbols(value):
+        return answer
+    name, _, side = last.strip(" $").partition("=")
+    if name.strip() != answer.symbol.strip() or "=" in side:
+        return answer
+    # Compare the complete expression, including TeX groups and operator order.
+    # Only the spacing of the model's two copies can differ.
+    found = _RESULT_UNIT.search(side)
+    if found is None or _RESULT_UNIT.search(value):
+        return answer
+    if _TEX_TOKEN.findall(value) != _TEX_TOKEN.findall(side[: found.start()]):
+        return answer
+    suffix = found["unit"]
+    from app.modules.chat.worked.working_units import quantity_unit, unit_after
+
+    unit = unit_after(suffix)
+    if quantity_unit(unit) is None or (answer.unit and unit_after(unit_tex(answer.unit)) != unit):
+        return answer
+    return answer.model_copy(update={"value": value + r"\," + suffix})
+
+
+_RESULT_UNIT = re.compile(r"(?:\\[,; ]\s*)?(?P<unit>\\(?:mathrm|text)\{[^{}]+\})$")
+_TEX_TOKEN = re.compile(r"\\[a-zA-Z]+|\\.|[0-9.]+|\S")
 
 
 def _staged_body(
