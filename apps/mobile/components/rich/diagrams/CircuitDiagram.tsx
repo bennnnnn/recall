@@ -22,6 +22,7 @@ import {
   BRACKET_TICK,
   describeCircuit,
   layoutCircuit,
+  type CircuitLayout,
   type CircuitRole,
   type TextMark,
 } from "@/lib/physics/circuit";
@@ -43,6 +44,138 @@ function ink(role: CircuitRole, theme: Theme, fallback: string): string {
  */
 function Label({ mark, font, color, theme }: { mark: TextMark; font: SkFont; color: string; theme: Theme }) {
   return <HaloText x={mark.x} y={mark.y} text={mark.text} font={font} color={color} halo={theme.bg} />;
+}
+
+function circuitPaths(layout: CircuitLayout) {
+  const wires = Skia.PathBuilder.Make();
+  for (const segment of layout.wires) {
+    wires.moveTo(segment.x1, segment.y1);
+    wires.lineTo(segment.x2, segment.y2);
+  }
+  const brackets = layout.groups.map((group) => {
+    const path = Skia.PathBuilder.Make();
+    path.moveTo(group.x1, group.y + BRACKET_TICK);
+    path.lineTo(group.x1, group.y);
+    path.lineTo(group.x2, group.y);
+    path.lineTo(group.x2, group.y + BRACKET_TICK);
+    return path.detach();
+  });
+  const current = layout.current
+    ? arrowPath(
+        layout.current.x,
+        layout.current.tailY,
+        0,
+        -1,
+        layout.current.tailY - layout.current.tipY,
+        CURRENT_HEAD,
+        "filled",
+      )
+    : null;
+  return {
+    wires: wires.detach(),
+    brackets,
+    current,
+    source: sourceSymbolPaths(layout.source.kind, layout.source.cx, layout.source.cy),
+    parts: layout.parts.map((part) => partSymbolPaths(part.part, part.cx, part.cy)),
+  };
+}
+
+function CircuitSymbols({
+  layout,
+  drawing,
+  theme,
+}: {
+  layout: CircuitLayout;
+  drawing: ReturnType<typeof circuitPaths>;
+  theme: Theme;
+}) {
+  const wireColor = theme.textSecondary;
+  return (
+    <>
+      <Path
+        path={drawing.source.stroke}
+        color={wireColor}
+        style="stroke"
+        strokeWidth={WIRE_STROKE}
+        strokeCap="round"
+        strokeJoin="round"
+      />
+      {drawing.source.heavy ? (
+        <Path path={drawing.source.heavy} color={wireColor} style="stroke" strokeWidth={PLATE_STROKE} />
+      ) : null}
+      {drawing.parts.map((paths, index) => {
+        const color = ink(layout.parts[index].role, theme, wireColor);
+        return (
+          <Group key={`part-${index}`}>
+            <Path
+              path={paths.stroke}
+              color={color}
+              style="stroke"
+              strokeWidth={WIRE_STROKE}
+              strokeCap="round"
+              strokeJoin="round"
+            />
+            {paths.heavy ? (
+              <Path path={paths.heavy} color={color} style="stroke" strokeWidth={2} strokeCap="round" />
+            ) : null}
+          </Group>
+        );
+      })}
+      {drawing.brackets.map((path, index) => (
+        <Path
+          key={`bracket-${index}`}
+          path={path}
+          color={ink(layout.groups[index].role, theme, theme.textTertiary)}
+          style="stroke"
+          strokeWidth={1}
+          strokeJoin="round"
+        />
+      ))}
+      {drawing.current ? (
+        <>
+          <Path path={drawing.current} color={wireColor} style="stroke" strokeWidth={WIRE_STROKE} strokeJoin="round" />
+          <Path path={drawing.current} color={wireColor} style="fill" />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function CircuitLabels({ layout, font, theme }: { layout: CircuitLayout; font: SkFont; theme: Theme }) {
+  return (
+    <>
+      {layout.parts.map((part, index) => (
+        <Group key={`part-labels-${index}`}>
+          {part.label ? (
+            <Label mark={part.label} font={font} color={ink(part.role, theme, theme.text)} theme={theme} />
+          ) : null}
+          {part.detail ? (
+            <Label
+              mark={part.detail}
+              font={font}
+              color={ink(part.role, theme, theme.textSecondary)}
+              theme={theme}
+            />
+          ) : null}
+        </Group>
+      ))}
+      {layout.groups.map((group, index) => (
+        <Label
+          key={`group-label-${index}`}
+          mark={group.text}
+          font={font}
+          color={ink(group.role, theme, theme.textSecondary)}
+          theme={theme}
+        />
+      ))}
+      {layout.source.label ? (
+        <Label mark={layout.source.label} font={font} color={theme.text} theme={theme} />
+      ) : null}
+      {layout.current ? (
+        <Label mark={layout.current.label} font={font} color={theme.text} theme={theme} />
+      ) : null}
+    </>
+  );
 }
 
 export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; content: string }) {
@@ -68,40 +201,7 @@ export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; co
   // so the transition back to the start has no jump.
   const phase = useDerivedValue(() => -progress.value * 20 * 8);
 
-  const drawing = useMemo(() => {
-    const wires = Skia.PathBuilder.Make();
-    for (const segment of layout.wires) {
-      wires.moveTo(segment.x1, segment.y1);
-      wires.lineTo(segment.x2, segment.y2);
-    }
-    const brackets = layout.groups.map((group) => {
-      const path = Skia.PathBuilder.Make();
-      path.moveTo(group.x1, group.y + BRACKET_TICK);
-      path.lineTo(group.x1, group.y);
-      path.lineTo(group.x2, group.y);
-      path.lineTo(group.x2, group.y + BRACKET_TICK);
-      return path.detach();
-    });
-    const current = layout.current
-      ? arrowPath(
-          layout.current.x,
-          layout.current.tailY,
-          0,
-          -1,
-          layout.current.tailY - layout.current.tipY,
-          CURRENT_HEAD,
-          "filled",
-        )
-      : null;
-    return {
-      wires: wires.detach(),
-      brackets,
-      current,
-      source: sourceSymbolPaths(layout.source.kind, layout.source.cx, layout.source.cy),
-      parts: layout.parts.map((part) => partSymbolPaths(part.part, part.cx, part.cy)),
-    };
-  }, [layout]);
-
+  const drawing = useMemo(() => circuitPaths(layout), [layout]);
   const markers = useMemo(
     () => [
       `diagram-source-${spec.circuit.source.kind}`,
@@ -152,86 +252,9 @@ export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; co
         {layout.junctions.map((junction, index) => (
           <Circle key={`junction-${index}`} cx={junction.x} cy={junction.y} r={JUNCTION_RADIUS} color={wireColor} />
         ))}
-        <Path
-          path={drawing.source.stroke}
-          color={wireColor}
-          style="stroke"
-          strokeWidth={WIRE_STROKE}
-          strokeCap="round"
-          strokeJoin="round"
-        />
-        {drawing.source.heavy ? (
-          <Path path={drawing.source.heavy} color={wireColor} style="stroke" strokeWidth={PLATE_STROKE} />
-        ) : null}
-        {drawing.parts.map((paths, index) => {
-          const color = ink(layout.parts[index].role, theme, wireColor);
-          return (
-            <Group key={`part-${index}`}>
-              <Path
-                path={paths.stroke}
-                color={color}
-                style="stroke"
-                strokeWidth={WIRE_STROKE}
-                strokeCap="round"
-                strokeJoin="round"
-              />
-              {paths.heavy ? (
-                <Path path={paths.heavy} color={color} style="stroke" strokeWidth={2} strokeCap="round" />
-              ) : null}
-            </Group>
-          );
-        })}
-        {drawing.brackets.map((path, index) => (
-          <Path
-            key={`bracket-${index}`}
-            path={path}
-            color={ink(layout.groups[index].role, theme, theme.textTertiary)}
-            style="stroke"
-            strokeWidth={1}
-            strokeJoin="round"
-          />
-        ))}
-        {drawing.current ? (
-          <>
-            <Path path={drawing.current} color={wireColor} style="stroke" strokeWidth={WIRE_STROKE} strokeJoin="round" />
-            <Path path={drawing.current} color={wireColor} style="fill" />
-          </>
-        ) : null}
+        <CircuitSymbols layout={layout} drawing={drawing} theme={theme} />
         {/* Labels last, each with a halo, so no wire strikes one through. */}
-        {font ? (
-          <>
-            {layout.parts.map((part, index) => (
-              <Group key={`part-labels-${index}`}>
-                {part.label ? (
-                  <Label mark={part.label} font={font} color={ink(part.role, theme, theme.text)} theme={theme} />
-                ) : null}
-                {part.detail ? (
-                  <Label
-                    mark={part.detail}
-                    font={font}
-                    color={ink(part.role, theme, theme.textSecondary)}
-                    theme={theme}
-                  />
-                ) : null}
-              </Group>
-            ))}
-            {layout.groups.map((group, index) => (
-              <Label
-                key={`group-label-${index}`}
-                mark={group.text}
-                font={font}
-                color={ink(group.role, theme, theme.textSecondary)}
-                theme={theme}
-              />
-            ))}
-            {layout.source.label ? (
-              <Label mark={layout.source.label} font={font} color={theme.text} theme={theme} />
-            ) : null}
-            {layout.current ? (
-              <Label mark={layout.current.label} font={font} color={theme.text} theme={theme} />
-            ) : null}
-          </>
-        ) : null}
+        {font ? <CircuitLabels layout={layout} font={font} theme={theme} /> : null}
       </Group>
     </DiagramFrame>
   );
