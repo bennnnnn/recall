@@ -51,6 +51,16 @@ def _parameters(text: str, letter: str) -> list[Any]:
     return list(dict.fromkeys(values))
 
 
+def _substitute_raw(expr: Any, parameter: Any, value: Any) -> Any:
+    """Keep the original operations so substitution cannot cancel a denominator."""
+    if expr is None or parameter not in expr.free_symbols:
+        return expr
+    if expr == parameter:
+        return value
+    args = (_substitute_raw(arg, parameter, value) for arg in expr.args)
+    return expr.func(*args, evaluate=False)
+
+
 def _family(text: str, question: PlotQuestion) -> list[Written]:
     definitions = {w.expr: w for w in reversed(question.formulas) if w.defines}
     if len(definitions) != 1:
@@ -68,7 +78,7 @@ def _family(text: str, question: PlotQuestion) -> list[Written]:
         expr = formula.expr.subs(parameter, value)
         if expr.is_finite is False or expr.is_real is False:
             return []
-        raw = formula.raw.subs(parameter, value) if formula.raw is not None else None
+        raw = _substitute_raw(formula.raw, parameter, value)
         members.append(Written("y", expr, True, raw))
     return members
 
@@ -104,6 +114,8 @@ def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, 
             members = _series(source)
         if not members:
             return question, []
+        # Domains are looked up by expression, including coincident family members.
+        members = list({w.expr: w for w in members}.values())
         clauses = question.clauses
         intervals = {i for i in question.intervals if i.of in ("", "x")}
         if len(intervals) > 1:

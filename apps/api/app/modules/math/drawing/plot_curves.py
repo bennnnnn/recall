@@ -581,8 +581,9 @@ def _unique(name: str, scene: Scene) -> str:
 
 def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
     color = 0
-    # An infinite line has no interval. Route a bounded formula through
-    # the same domain and endpoint checks regardless of its description.
+    # Use the curve path for bounded lines and generated comparisons so
+    # endpoint checks and deduplication agree across descriptions.
+    generated = [item.expr for item in items if isinstance(item, Written)]
     items = [
         Curve(item="curve", name=item.name, y=item.y)
         if isinstance(item, Line)
@@ -590,7 +591,7 @@ def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
         and not item.x
         and not item.through
         and (expr := formula(item.y)) is not None
-        and question.domain_of(expr) is not None
+        and (question.domain_of(expr) is not None or any(same_value(expr, f) for f in generated))
         else item
         for item in items
     ]

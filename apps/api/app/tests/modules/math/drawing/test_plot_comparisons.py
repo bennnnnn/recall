@@ -99,3 +99,33 @@ def test_generated_curves_can_meet() -> None:
 def test_numeric_numerator_is_part_of_the_series() -> None:
     plot = _plot("Plot the Taylor polynomial of degree 3 for 1/(1-x) at 0 on [-0.5, 0.5].")
     assert sorted(c.segments[-1][-1][1] for c in plot.curves) == pytest.approx([1.875, 2])
+
+
+def test_identical_members_keep_a_single_domain() -> None:
+    (curve,) = _plot("Graph y=a^2*x for a=-1,1 on [0,2].").curves
+    (segment,) = curve.segments
+    assert (segment[0][0], segment[-1][0]) == (0, 2)
+
+
+def test_family_preserves_removable_holes() -> None:
+    plot = _plot("Graph y=a*x^2/x for a=1,2.")
+    assert [len(c.segments) for c in plot.curves] == [2, 2]
+    assert any(p.open and (p.x, p.y) == (0, 0) for p in plot.points)
+
+
+def test_described_lines_and_generated_curves_share_one_plot() -> None:
+    items = [{"item": "line", "name": name, "y": y} for name, y in (("f", "x+1"), ("g", "2*x+1"))]
+    body = json.dumps({"kind": "plot", "items": items})
+    question = "Plot y=a*x+1 for a=1,2. Label their intersection."
+    (fence,) = drawn_fences([body], [question], "")
+    plot = PlotGraphSpec.model_validate_json(fence.splitlines()[1])
+    assert len(plot.curves) == 2 and not plot.lines
+    assert {(p.x, p.y) for p in plot.points if p.label} == {(0, 1)}
+
+
+def test_taylor_over_normalized_pi_interval() -> None:
+    plot = _plot("Plot the Taylor polynomial of degree 3 for sin(x) at 0 for -π ≤ x ≤ π.")
+    assert len(plot.curves) == 2
+    for curve in plot.curves:
+        (segment,) = curve.segments
+        assert (segment[0][0], segment[-1][0]) == pytest.approx((-math.pi, math.pi), abs=0.0001)
