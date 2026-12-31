@@ -445,3 +445,10 @@ def test_labelled_zero_at_rest(name: str) -> None:
     assert _drawn(text, [], block)
     assert not _drawn(text.replace(name + " =", "n ="), [], block)
     assert not _drawn(text.replace("= 0", "= 2"), [], block)
+
+
+def test_release_uses_the_same_initial_speed_as_a_rest_statement() -> None:
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m"}}
+    text = "A ball is dropped. Given v0 = 0 and h0 = 20 m, how long until it hits?"
+    assert _drawn(text, [], block)
+    assert not _drawn(text.replace("v0 = 0", "v0 = 6"), [], block)

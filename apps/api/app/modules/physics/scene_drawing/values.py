@@ -245,7 +245,9 @@ class Stated:
         if given.dimension is None:
             prefix = self.text[max(0, given.start - 32) : given.start]
             speed = _INITIAL_VELOCITY.search(prefix) is not None
-        return speed and starts_from_rest(self.text)
+        from app.modules.physics.release import released_from_rest
+
+        return speed and released_from_rest(self.text)
 
     def restated(self, given: Given) -> bool:
         """``given`` names again a value one of the scene's parts took ("the 8 N force")."""
