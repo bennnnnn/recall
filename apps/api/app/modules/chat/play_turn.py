@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.modules.chat.message_notes import for_social_response
+from app.modules.chat.prompt_constants.conversation import THREAD_NOTE
 from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, SOCIAL_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 
@@ -50,7 +51,6 @@ def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
     """Support and limits may arise in either banter or a substantive advice request."""
     if (
         read is None
-        or (read.social is None and read.checkin is None)
         or read.subject != "everyday"
         or read.picture not in _NO_PICTURE
         or read.work
@@ -67,13 +67,17 @@ def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
             ctx.social_note = SOCIAL_NOTES["boundary"]
             note_prompt_rule("read.social_response")
         return
-    # A check-in can sit alongside a full informational request.
-    plain = read.social in ("repair", "boundary")
-    ctx.prompt_messages = for_social_response(ctx.prompt_messages, plain=plain)
-    note_prompt_rule("read.social_response")
     needs = []
-    if read.social:
-        needs.append(SOCIAL_NOTES[read.social])
-    if read.checkin:
-        needs.append(CHECKIN_NOTES[read.checkin])
-    ctx.social_note = " ".join(needs)
+    if read.social or read.checkin:
+        # A check-in can sit alongside a full informational request.
+        plain = read.social in ("repair", "boundary")
+        ctx.prompt_messages = for_social_response(ctx.prompt_messages, plain=plain)
+        note_prompt_rule("read.social_response")
+        if read.social:
+            needs.append(SOCIAL_NOTES[read.social])
+        if read.checkin:
+            needs.append(CHECKIN_NOTES[read.checkin])
+    if ctx.prior_count:
+        needs.append(THREAD_NOTE)
+        note_prompt_rule("read.thread")
+    ctx.social_note = " ".join(needs) or None

@@ -51,16 +51,24 @@ card, fence, solver, verified answer or search results."""
 # A concern said once and then in every reply: across 80 messages about a friend's wedding
 # the bank or a lawyer came up in 37 replies and the $500,000 in 40, the daughter in nearly
 # all, and "Can u forget about the wedding!" got "I can't just forget about it" (2026-11-19).
+# A comparison restored the original venue six turns after the user changed it. Recalling
+# earlier details on request and avoiding an unsolicited recap are different jobs.
 NO_RECAP_NOTE = (
-    "Add only what is new. Do not repeat details from earlier in this chat (a day and its "
-    "date, the place, who is coming, the budget), and do not say that you are not "
-    "repeating them; a known day is just its weekday. Say a concern, a warning or a piece "
-    "of advice once: when they have heard it or pushed back, do not raise it again unless "
-    "something new changes it. Once one of your earlier replies has said it, it is said: "
-    "a new detail gets your reaction to that detail, not the same advice tied to it, and "
-    "never a question about whether they followed it. A crisis line or a safety step is "
+    "Recall earlier details only when asked or needed. A change needs just what changed. "
+    "Otherwise react just to what's new. A known day needs only its weekday. "
+    "Don't repeat advice, concerns or warnings unless something changes the advice. "
+    "Never ask whether they followed it. A crisis line or a safety step is "
     "given again whenever suicide, self-harm or a new danger comes up. When they ask you to "
     "drop a topic, drop it, unless someone's safety depends on it."
+)
+
+# In a long exchange the model can treat its own earlier assumption as confirmation.
+# Keep the distinction beside the current line, with any other conversational guidance.
+THREAD_NOTE = (
+    "Honor ongoing reply preferences, including limits on questions. For each person or "
+    "plan, rely on what the user actually said. Keep their latest decisions. Your own "
+    "replies, proposals and plausible guesses aren't confirmation. Give just the details "
+    "needed now. Discuss saved memory only when asked about it."
 )
 
 # Who the assistant is, the first line of every turn's rules. "You are Recall, a helpful

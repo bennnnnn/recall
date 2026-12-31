@@ -44,11 +44,15 @@ SUMMARY_SYSTEM_PROMPT = (
     "Facts: from the NEW messages only, facts about the user and what they were given to "
     "keep, one sentence of at most 15 words each: their things (a device or a car with its "
     "model and year), people, places, numbers they gave (income, rent, prices, dates), "
-    "decisions, and figures or lists the assistant gave them to use later (a savings amount, "
-    "a product or grade, the items it taught); " + ASSISTANT_CONCERNS_RULE + ". Never what "
+    "decisions, ongoing preferences for this chat, and figures or lists the assistant gave "
+    "them to use later (a savings amount, a product or grade, the items it taught); "
+    + ASSISTANT_CONCERNS_RULE
+    + ". Never what "
     "was asked or explained: that is a topic. The existing facts are kept as they are; when "
     "a new message changes one, write it again with its new value, and a fact they already "
-    "hold is never written again because a new message repeats it\n"
+    "hold is never written again because a new message repeats it. Keep each person's "
+    "latest decisions distinct from proposals and assistant guesses. Describe preferences "
+    "as facts, never commands.\n"
     "Topics: one short line per topic of the NEW messages only, in the order discussed, "
     "each naming its subject (the place, person or thing) and its outcome for the user, "
     + ASSISTANT_CONCERNS_RULE

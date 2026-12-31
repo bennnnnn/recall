@@ -145,21 +145,22 @@ MEMORY_PARTIAL_HINT = (
 # user had said in that chat as what Raylem has about them; none was on the Memory page (QA
 # chat, 2026-12-13; Spanish, Russian and Hindi replies said "it's all saved", 2026-12-14). The
 # chat's messages, its summary and earlier chats are not saved memory: a self question is
-# told, after the history, which facts are saved, and that the rest is this chat's.
+# told, after the history, which facts are saved. The same read can also pick up an
+# ordinary follow-up about someone in the conversation. That needs no inventory.
 _NOT_SAVED = (
-    "What they told you in this conversation (its messages or its summary) or in an earlier "
-    "chat, that no saved fact says, is not in their saved memory: never list it as saved, "
-    "remembered or something you have about them, and never say it was saved. Give the saved "
-    "facts first; if you mention anything else, do it after them, in a sentence of its own "
-    "that says it is from this chat (or an earlier one) and not in their saved memory yet. "
-    "Never promise it will be saved."
+    "Only when asked what you know or have saved about them, give the relevant saved "
+    "facts first. Never call chat history or a summary saved memory. Distinguish any "
+    "extra detail as coming from the conversation. Never promise to save it. When they "
+    "simply ask about a person, event or decision in the conversation, answer directly "
+    "from their words without mentioning storage or listing other facts."
 )
 # What the prompt may use, never what the Memory page shows: with Include sensitive topics off,
 # a private fact saved while it was on is on the page and kept out of every prompt
 # (``retrieval.usable_facts``), so "the page is empty" or "nothing else" would be false.
 _PAGE = "Settings → Memory shows everything saved"
 NOTHING_SAVED_NOTE = (
-    f"You have no saved facts about them to use. Say so, and that {_PAGE}. " + _NOT_SAVED
+    f"You have no saved facts about them to use. If asked what is saved, say so and "
+    f"mention that {_PAGE}. " + _NOT_SAVED
 )
 # The facts listed one per line, as the server read them from the block: a model told "the
 # facts in this prompt" still added the chat's own (2026-12-14, Spanish, Russian, Turkish).

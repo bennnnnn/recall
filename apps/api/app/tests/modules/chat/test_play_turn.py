@@ -18,6 +18,7 @@ from app.modules.chat.message_notes import message_notes
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
+from app.modules.chat.prompt_constants.conversation import THREAD_NOTE
 from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, PLAY_HINT, SOCIAL_NOTES
@@ -517,3 +518,34 @@ def test_only_an_ambiguous_opener_can_use_the_social_read_to_break_a_split_vote(
     fields = decision_fields(answers, has_earlier=earlier)
     assert fields and fields["subject"] == expected
     assert fields["social"] == ("support" if expected == "everyday" else None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("prior", [0, 2, 44, 80])
+@pytest.mark.parametrize("support", [True, False])
+async def test_thread_guidance_follows_the_chat_and_preserves_its_layout(
+    prior: int, support: bool
+) -> None:
+    ctx = _ctx(_read(play=False, social="support" if support else None))
+    ctx.prior_count = prior
+    line = "How did we leave things?"
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    notes = ctx.social_note or ""
+    assert notes.count(THREAD_NOTE) == int(prior > 0)
+    assert (SOCIAL_NOTES["support"] in notes) == support
+    assert ctx.prompt_messages[-1]["content"] == line
+    assert ctx.prompt_messages[4]["content"] == "short context"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [{"subject": "maths"}, {"work": True}, {"picture": "photo"}, {"writes": True}],
+)
+async def test_a_specialized_follow_up_keeps_its_own_instructions(fields: dict[str, Any]) -> None:
+    ctx = _ctx(_read(play=False, **fields))
+    ctx.prior_count = 40
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = "Write a letter to my friend."
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note is None
