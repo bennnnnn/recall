@@ -485,3 +485,12 @@ This pass checked the path from user notation through extraction and verified an
 The verified extractor is deliberately narrower than general mathematical language. Combined/prefixed trig expressions, weighted expectations/statistics, some natural-language geometry forms, and the school-homework gaps above still use the language-model path. Bare numeric trig shorthand such as `sin(30)` retains the existing degrees convention; specify radians explicitly when intended. The separate Vite web client does not yet have parity with the mobile math renderer.
 
 Prompt tests verify that brevity and formatting instructions reach the model; they do not establish how every live provider will follow those instructions. Visual verification used the iOS simulator with representative formulas, not an exhaustive proof of every possible LaTeX expression or an Android device run.
+
+### Checked curve comparisons
+
+A requested maths graph can supply its own missing curves from the current
+question. The plot worker substitutes a single parameter with an explicit
+finite list (up to five values) or asks the Taylor solver for its terms and
+translates the polynomial from the expansion centre to x. The same domain,
+sampling and deduplication checks apply to described and calculated curves.
+See `drawing/plot_comparisons.py` and `test_plot_comparisons.py`.

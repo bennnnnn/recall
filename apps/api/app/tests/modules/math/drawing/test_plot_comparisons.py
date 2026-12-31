@@ -1,0 +1,78 @@
+"""Comparisons are server calculations, independent of the model's proposed samples."""
+
+import json
+import math
+
+import pytest
+
+from app.modules.math.drawing.build import drawn_fences
+from app.modules.math.schemas.plot import PlotGraphSpec
+
+
+def _plot(question: str, *ys: str) -> PlotGraphSpec:
+    items = [{"item": "curve", "name": f"f{i}", "y": y} for i, y in enumerate(ys)]
+    body = json.dumps({"kind": "plot", "items": items})
+    (fence,) = drawn_fences([body] if items else [], [question], "")
+    return PlotGraphSpec.model_validate_json(fence.splitlines()[1])
+
+
+@pytest.mark.parametrize("proposed", [(), ("x^2",), ("x^2+10", "x^2-2")])
+def test_every_requested_member_once_without_extra_model_offsets(proposed: tuple[str, ...]) -> None:
+    spec = _plot("Plot y = x² + C for C = −2, −1, 0, 1, 2. Show all five curves.", *proposed)
+    assert len({c.color for c in spec.curves}) == len(spec.curves) == 5
+    offsets = []
+    for curve in spec.curves:
+        assert curve.label
+        (points,) = curve.segments
+        x, y = points[0]
+        offsets.append(round(y - x * x, 3))
+    assert sorted(offsets) == [-2, -1, 0, 1, 2]
+
+
+def test_family_with_scaling_shares_the_stated_interval() -> None:
+    spec = _plot("Graph f(x) = a sin(x) for a = 1, 2, 3 on -3 ≤ x ≤ 3.")
+    assert len(spec.curves) == 3
+    for a, curve in enumerate(spec.curves, 1):
+        (points,) = curve.segments
+        assert (points[0][0], points[-1][0]) == (-3, 3)
+        for x, y in points:
+            assert y == pytest.approx(a * math.sin(x), abs=0.00021)
+
+
+@pytest.mark.parametrize("values", ["-2, 0, and 1/2", "{-2, 0, 1/2}"])
+def test_zero_member_and_rational_assignment(values: str) -> None:
+    spec = _plot(f"Graph y=k*x for k = {values}.")
+    assert [c.segments[0][-1][1] / c.segments[0][-1][0] for c in spec.curves] == pytest.approx(
+        [-2, 0, 0.5], abs=0.0002
+    )
+
+
+@pytest.mark.parametrize(
+    "values", ["1, 2, junk", "1, 2, 3, 4, 5, 6", "1, 1/0", "1, 2t", "{1, 2", "1, 2, ..."]
+)
+def test_partial_or_invalid_list_cannot_create_a_graph(values: str) -> None:
+    assert not drawn_fences([], [f"Graph y=a*x for a={values}."], "")
+
+
+def test_taylor_completes_the_description_and_rejects_wrong_coefficients() -> None:
+    q = "Find the Taylor polynomial of degree 4 for cos(2x) at 0 and show the graph next to cos(2x) for -1 ≤ x ≤ 1."
+    spec = _plot(q, "cos(2x)", "1-2*x^2+7*x^4")
+    assert len(spec.curves) == 2
+    assert sorted(c.segments[0][-1][1] for c in spec.curves) == pytest.approx(
+        [math.cos(2), -1 / 3], abs=0.0001
+    )
+    for curve in spec.curves:
+        assert (curve.segments[0][0][0], curve.segments[-1][-1][0]) == (-1, 1)
+
+
+def test_nonzero_center_and_natural_log_round_trip() -> None:
+    spec = _plot("Plot the third-degree Taylor polynomial of ln(x) about 1 on [0.5, 1.5].")
+    assert len(spec.curves) == 2
+    assert sorted(c.segments[0][0][1] for c in spec.curves) == pytest.approx(
+        [math.log(0.5), -2 / 3], abs=0.0001
+    )
+
+
+def test_nonanalytic_center_does_not_lose_a_valid_description() -> None:
+    spec = _plot("Plot the Taylor polynomial of 1/x at 0 and graph 1/x.", "1/x")
+    assert len(spec.curves) == 1 and len(spec.curves[0].segments) == 2

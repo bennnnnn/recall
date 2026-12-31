@@ -532,14 +532,13 @@ async def attach_drawing(state: FinalizeState) -> str:
         return text
     line = ctx.user_message_content or ""
     if not descriptions:
-        # A missing description can still leave two complete equations to plot.
+        # Only the subject worker decides whether the question alone fixes a plot.
         decision = settled_result(ctx.live_read)
         if not (
             drawing.subject == "math"
             and decision is not None
             and decision.subject == "maths"
             and decision.picture == "graph"
-            and line.count("=") == 2
             and not has_closed_fence(text, "graph")
         ):
             return text

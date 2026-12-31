@@ -21,7 +21,7 @@ _REF_CHARS = 24
 _MOST_PIECES = 6
 _MOST_RECTANGLES = 40
 _MOST_SHOWN = 6
-_MOST_SHIFTS = 5
+MAX_PLOT_CURVES = 5
 
 
 def _text(value: object) -> str:
@@ -62,7 +62,7 @@ class Curve(_Item):
     x: Formula = ""
     pieces: list[Piece] = Field(default_factory=list, max_length=_MOST_PIECES)
     domain: Pair | None = None
-    shifts: list[Value] = Field(default_factory=list, max_length=_MOST_SHIFTS)
+    shifts: list[Value] = Field(default_factory=list, max_length=MAX_PLOT_CURVES)
 
 
 class Line(_Item):

@@ -16,6 +16,7 @@ from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
 from app.modules.math.drawing.plot_check import asked_places, asks_pair_crossing, reach
+from app.modules.math.drawing.plot_comparisons import comparison_curves
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
 from app.modules.math.drawing.plot_items import (
@@ -68,6 +69,9 @@ def plot_spec(
     read = _axes_by_name([item for _name, item in items if item is not None])
     onto = _onto_earlier_graph(read, texts)
     question = read_plot_question(texts, facts, onto_earlier=onto)
+    if facts is None and texts and not onto:
+        question, generated = comparison_curves(texts[0], question)
+        read.extend(generated)
     if onto:
         read = [*_earlier_curves(read, question), *read]
     # A solver graph may be replaced by this plot. Its sampled coordinates

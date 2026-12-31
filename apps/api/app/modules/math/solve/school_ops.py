@@ -402,6 +402,16 @@ def taylor_series(
     "cos x to 4 terms" means four non-zero terms (up to x^6), not order 3. A
     series about 0 is written in ascending powers, as textbooks write it.
     """
+    _, var, pt, out = taylor_terms(expr, variable, point, order, nonzero_terms=nonzero_terms)
+    power_of = {} if pt == 0 else {var: rf"\left({latex(var - pt)}\right)"}
+    tex = str(latex(out, order="rev-lex", symbol_names=power_of))
+    return MathExprResult(result=tex, latex=tex, solved=True)
+
+
+def taylor_terms(
+    expr: str, variable: str, point: str, order: int, *, nonzero_terms: int | None = None
+) -> tuple[Any, Any, Any, Any]:
+    """The function, variable, centre and polynomial in powers of the displacement."""
     parsed = parse_expression(expr, [variable])
     var = Symbol(variable)
     pt = parse_expression(point, [variable])
@@ -431,9 +441,7 @@ def taylor_series(
             raise SolveServiceError("More terms than are worked out")
         ascending = sorted(out.as_poly(var).terms())[:nonzero_terms]
         out = Add(*(number * var**power for (power,), number in ascending))
-    power_of = {} if pt == 0 else {var: rf"\left({latex(var - pt)}\right)"}
-    tex = str(latex(out, order="rev-lex", symbol_names=power_of))
-    return MathExprResult(result=tex, latex=tex, solved=True)
+    return parsed, var, pt, out
 
 
 def partial_derivative(expr: str, variable: str) -> MathExprResult:
