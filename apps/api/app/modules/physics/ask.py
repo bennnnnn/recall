@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from app.modules.physics.ask_numbers import PURE_NUMBER, STATE_ASK, last_state_ask, pure_number_ask
 from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES, _UNKNOWN
 from app.modules.physics.givens import ANGLE, scan_givens, unit_at, unit_dimension, unit_readings
-from app.modules.physics.unit_runs import whole_unit
+from app.modules.physics.unit_runs import unit_run, whole_unit
 from app.modules.turn_reading.see_request import asks_to_see
 from app.services.law_binding.ask import ASK_VERBS, SELF_NAMING
 from app.services.law_binding.ask import ask_clause as _verb_ask_clause
@@ -637,6 +637,24 @@ _CLAUSE_END = re.compile(
 _HOW_MANY = re.compile(r"\bhow\s+many\s+", re.IGNORECASE)
 
 
+def _attached_unit(text: str, match: re.Match[str], unit: tuple[str, str]) -> bool:
+    """A complete unit attached to its requested quantity survives trailing
+    instructions and constants. Never take a prefix of a longer compound."""
+    start = match.end()
+    end = start + len(unit[0])
+    if not re.match(r"\s+[^\W\d_]", text[end:]):
+        return False
+    run = unit_run(text, start, unit_at(text, start))
+    if run is not None and run != unit[0]:
+        return False
+    before = text[: match.start()].rstrip()
+    names = asked_phrases(before)
+    if not names or not before.casefold().endswith(names[-1].casefold()):
+        return False
+    reading = result_reading(unit[1])
+    return reading is not None and reading[0] == _dimension(names[-1], before)
+
+
 def asked_unit(text: str) -> str | None:
     """The unit the question wants its answer in, as written; None when unsaid."""
     found: str | None = None
@@ -657,6 +675,6 @@ def asked_unit(text: str) -> str | None:
         if unit is None:
             continue
         end = match.end() + len(unit[0]) + (1 if text[match.end() : match.end() + 1] == " " else 0)
-        if _CLAUSE_END.match(text[end:]):
+        if _CLAUSE_END.match(text[end:]) or _attached_unit(text, match, unit):
             found = unit[1]
     return found

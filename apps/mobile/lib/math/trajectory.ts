@@ -17,6 +17,17 @@ import { tickCountW } from "@/lib/math/graphWorklets";
 
 export type ScreenPoint = { px: number; py: number };
 
+/** Close the shaded area on the horizontal axis without adding any
+ * fictitious samples to the playback path, including during compression. */
+export function areaToAxis(points: ScreenPoint[], axisY: number): ScreenPoint[] {
+  if (points.length < 2) return [];
+  return [
+    { px: points[0].px, py: axisY },
+    ...points,
+    { px: points[points.length - 1].px, py: axisY },
+  ];
+}
+
 type TrajectoryBounds = {
   xMin: number;
   xMax: number;

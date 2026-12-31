@@ -9,6 +9,7 @@ import { formatGraphExpr, mapGraphPoint } from "@/lib/math/graphBlock";
 import { type GraphSpec } from "@/lib/math/graphSpec";
 import { trajectorySpeech } from "@/lib/math/trajectorySpeech";
 import {
+  areaToAxis,
   trajectoryAxisLayout,
   trajectoryAxisCaptionPosition,
   trajectoryBounds,
@@ -16,7 +17,7 @@ import {
   trajectoryPointAt,
 } from "@/lib/math/trajectory";
 import { Motion } from "@/lib/theme/motion";
-import { Theme } from "@/lib/theme/colors";
+import { Theme, withAlpha } from "@/lib/theme/colors";
 import { TRAJECTORY_CHART_HEIGHT } from "@/components/rich/graphPlaceholder";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { usePlayback } from "@/components/rich/usePlayback";
@@ -55,6 +56,10 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
   const axes = useMemo(
     () => trajectoryAxisLayout(bounds, chartWidth, TRAJECTORY_CHART_HEIGHT, TRAJECTORY_PAD),
     [bounds, chartWidth],
+  );
+  const areaPath = useMemo(
+    () => spec.shade_to_zero ? pointsPath(areaToAxis(screenPoints, axes.xAxisY)) : null,
+    [spec.shade_to_zero, screenPoints, axes.xAxisY],
   );
   const gridPath = useMemo(() => {
     const path = Skia.PathBuilder.Make();
@@ -137,6 +142,7 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
           <Path path={gridPath} color={theme.border} style="stroke" strokeWidth={1} />
           <Path path={axesPath} color={theme.textSecondary} style="stroke" strokeWidth={1.25} />
           <Group clip={clip}>
+            {areaPath ? <Path path={areaPath} style="fill" color={withAlpha(theme.primary, 0.2)} /> : null}
             <Path
               path={curvePath}
               color={theme.primary}

@@ -1,0 +1,91 @@
+"""Pressure-volume work and requested units at the actual reply boundary."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.physics import build_verified_physics_block, extract_physics_intent
+from app.modules.physics.ask import asked_unit
+from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+
+def test_pressure_keeps_requested_units_before_a_stated_constant() -> None:
+    intent = extract_physics_intent(
+        "An ideal gas has 2 moles at 300 K in 0.050 m³. Find its pressure in kPa using R = 8.314 J/(mol K)."
+    )
+    assert intent and intent.asked_unit == "kPa"
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "99.77 kPa"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Find its speed in km/h assuming constant acceleration.", "km/h"),
+        ("What is the energy in kJ rounded to 3 significant figures?", "kJ"),
+        ("Calculate the distance in cm with all steps.", "cm"),
+        ("Find the time in kPa using that equation.", None),
+        ("Find the distance in metres per unknown unit.", None),
+    ],
+)
+def test_attached_output_units(text: str, expected: str | None) -> None:
+    assert asked_unit(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "initial", "final", "pressure", "work"),
+    [
+        (
+            "A gas expands at a constant pressure of 150 kPa from 2 L to 5 L and absorbs 900 J of heat. (a) Find the work done by the gas. (b) Find its change in internal energy. Draw a P-V diagram showing the work.",
+            2,
+            5,
+            150,
+            450,
+        ),
+        (
+            "A gas is compressed from 6 L to 2 L at constant pressure 100 kPa. Draw its PV graph.",
+            6,
+            2,
+            100,
+            -400,
+        ),
+        (
+            "A gas expands from 0.001 m³ to 3 L at constant pressure 200000 Pa. Draw a pressure-volume diagram.",
+            1,
+            3,
+            200,
+            400,
+        ),
+    ],
+)
+def test_area_and_playback_follow_the_order_of_states(
+    text: str, initial: int, final: int, pressure: int, work: int
+) -> None:
+    (fence,) = problem_fences([], text, [], True)
+    graph = json.loads(fence.split("\n")[1])
+    assert graph["shade_to_zero"] is True
+    assert graph["title"] == f"Work by gas = {work} J"
+    assert graph["points"][0] == [initial, pressure]
+    assert graph["points"][-1] == [final, pressure]
+    assert all(p == pressure for v, p in graph["points"])
+    assert graph["x_min"] == min(initial, final)
+    assert graph["x_max"] == max(initial, final)
+    assert not problem_fences([], text, [], False)
+    assert not problem_fences([], text, ["Now change the pressure."], True)
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "at constant temperature from 2 L to 5 L with initial pressure 150 kPa",
+        "at constant pressure 200 kPa with volumes 2 L and 5 L",
+        "at constant pressure 200 kPa from 2 L to 5 L then back to 2 L",
+        "at constant pressure 200 kPa from 2 L to 5 L and another pressure 100 kPa",
+        "at constant pressure 200 kPa from 2 L to 5 L at 300 K",
+    ],
+)
+def test_ambiguous_or_incomplete_isobar_has_no_area(setup: str) -> None:
+    assert not problem_fences([], f"A gas expands {setup}. Draw a P-V graph.", [], True)
