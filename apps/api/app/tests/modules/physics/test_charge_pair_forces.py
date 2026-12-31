@@ -82,3 +82,21 @@ def test_non_vacuum_pair_is_not_certified(material: str, ask: str) -> None:
         f"Spheres carrying +2 μC and +3 μC are separated by 0.30 m {material}. Find the {ask}."
     )
     assert extract_physics_intent(question) is None
+
+
+def test_medium_also_excludes_catalog_field() -> None:
+    q = "A point charge of 2 μC is immersed in oil. Find the electric field strength at a distance of 0.30 m from it."
+    assert extract_physics_intent(q) is None
+
+
+def test_insulating_bodies_do_not_set_the_medium() -> None:
+    q = "Two small insulating spheres with charges +2 μC and +3 μC are separated by 0.30 m in vacuum. Find the electric force."
+    intent = extract_physics_intent(q)
+    assert intent and intent.physics_op == "electric_force"
+
+
+def test_named_interaction_wins_over_carried_charges() -> None:
+    q = "A 1 kg sphere carrying +2 μC and a 2 kg sphere carrying +3 μC are separated by 0.30 m. Find the gravitational force between them."
+    intent = extract_physics_intent(q)
+    assert intent and "grav" in (intent.physics_op or "")
+    assert solve_physics(intent).quantities[0].value == pytest.approx(1.483e-9, rel=0.002)

@@ -9,6 +9,7 @@ from app.modules.physics.extractors.charge_pairs import CHARGE_PAIR_CUES, charge
 from app.modules.physics.extractors.cues import (
     _has_cue_either_case,
 )
+from app.modules.physics.extractors.field_medium import material_field
 from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
@@ -17,6 +18,7 @@ from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.field_lines.stated import stated_charges
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
+from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.units import dimension_of
 from app.services.text.text_match import has_equation
 
@@ -33,13 +35,6 @@ _ELECTROSTATICS_CUES = (
 )
 
 _ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
-# The available point-charge laws use free-space permittivity. A material
-# or a supplied permittivity changes the law for force, energy and field alike.
-_MATERIAL = re.compile(
-    r"\b(?:dielectrics?|permittivit\w*|medium|kappa|insulating|immersed|submerged)\b"
-    r"|κ|[εϵ](?!\s*_?\s*\{?[0₀])|\b(?:epsilon|eps)_?\s*r\b",
-    re.I,
-)
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
@@ -49,7 +44,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
     named = _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES)
     if not named and "force" not in cleaned.lower():
         return None
-    if blocks_field(cleaned) or _MATERIAL.search(cleaned):
+    if blocks_field(cleaned) or material_field(cleaned):
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None
@@ -112,6 +107,19 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
         )
 
     if ("force" not in lower and "coulomb" not in lower) or len(charges) != 2:
+        return None
+    # Measured charges only disambiguate an unqualified force. A named
+    # interaction owns its own question even if the same bodies carry charge.
+    ask = (ask_clause(lower) or "").strip()
+    if (
+        ask
+        and "force" in ask
+        and not re.search(
+            r"^(?:(?:the|a|an|is|are|magnitude|of|mutual|attractive|repulsive|electric|"
+            r"electrostatic|coulomb(?:'s)?)\s+)*forces?\b",
+            ask,
+        )
+    ):
         return None
     params = {"q1": charges[0][0], "q2": charges[1][0], "r": separation[0]}
     units = {"q1": charges[0][1] or "C", "q2": charges[1][1] or "C", "r": separation[1] or "m"}
