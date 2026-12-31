@@ -64,3 +64,41 @@ def test_internal_reflection_stays_inside(source: float, target: float, degrees:
 )
 def test_no_reflected_path_for_an_incomplete_or_transmitting_setup(given: str) -> None:
     assert not problem_fences([], f"Light goes {given}. Draw the ray.", [], True)
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "The refracted ray is at",
+        "The angle of refraction is",
+        "The transmitted beam makes an angle of",
+    ],
+)
+@pytest.mark.parametrize("degrees", [30, 60])
+def test_inverse_snell_ray(given: str, degrees: int) -> None:
+    q = (
+        f"Light goes from glass (n=1.5) into air (n=1). {given} {degrees} degrees to the normal. "
+        "Find the angle of incidence and draw the ray."
+    )
+    wrong = json.dumps(
+        {
+            "kind": "scene",
+            "scene": "refraction",
+            "values": {"angle": f"{degrees} degrees", "index": "1", "index_from": "1.5"},
+        }
+    )
+    for blocks in ([], [wrong]):
+        (fence,) = problem_fences(blocks, q, [], True)
+        scene = SimulationBlockSpec.model_validate_json(fence.split("\n")[1])
+        assert scene.optics
+        start, hit, end = scene.optics.rays[0].points
+        assert start[1] > 0 > end[1]
+        assert hit == [0, 0]
+        assert end[0] == pytest.approx(2 * math.sin(math.radians(degrees)), rel=5e-6)
+        assert -start[0] * 1.5 == pytest.approx(end[0], rel=1e-5)
+        assert [a.role for a in scene.angles] == ["result", "given"]
+
+
+def test_impossible_transmission_has_no_ray() -> None:
+    q = "Light goes from air (n=1) to glass (n=1.5). The transmitted angle is 60 degrees to the normal. Draw the ray."
+    assert not problem_fences([], q, [], True)

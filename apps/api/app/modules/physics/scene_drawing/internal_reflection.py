@@ -1,4 +1,4 @@
-"""A supercritical ray has a reflected path even though no refraction angle exists."""
+"""Interface paths for a known transmitted angle or a supercritical incident ray."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.givens import PHYSICS_UNITS
-from app.modules.physics.scene_drawing.guards import GUARDS
+from app.modules.physics.scene_drawing.guards import angle_role, invalid_interface
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solvers.optics_scenes import interface_scene
@@ -16,16 +16,12 @@ from app.services.law_binding.fit import read_givens
 _INDEX = re.compile(
     r"\b(?:n[12]?|(?:refractive )?index|index of refraction)\s*(?:=|is|of|:)?\s*$", re.I
 )
-_INCIDENCE = re.compile(
-    r"\b(?:angle of incidence|inciden(?:t|ce) angle|(?:to|from|with) (?:the )?normal)\b", re.I
-)
+_NORMAL = re.compile(r"\b(?:(?:to|from|with) (?:the )?normal)\b", re.I)
 
 
 def reflected_ray(stated: Stated) -> SimulationBlockSpec | None:
-    """Only a single incident angle and two ordered, explicit indices define this path."""
+    """Decide which ray the angle belongs to before testing the critical angle."""
     text = stated.text
-    if not _INCIDENCE.search(text):
-        return None
     # Read integer indices too (n = 1). A drawing request can repeat the same angle.
     givens = read_givens(text, PHYSICS_UNITS)
     angles = [g for g in givens if g.dimension == dimension_of("degrees")]
@@ -33,26 +29,40 @@ def reflected_ray(stated: Stated) -> SimulationBlockSpec | None:
     if len(indices) != 2 or not angles or len(angles) + 2 != len(givens):
         return None
     source, target = indices
-    incidence = angles[0]
-    theta = incidence.si
+    theta = angles[0].si
     if theta is None or not 0 < theta < math.pi / 2 or any(a.si != theta for a in angles):
         return None
-    if not _INCIDENCE.search(stated.sentence(incidence)):
+    role = angle_role(stated, angles[0])
+    if any(angle_role(stated, a) not in (None, role) for a in angles[1:]):
+        return None
+    if role is None and not _NORMAL.search(stated.sentence(angles[0])):
         return None
     if any(
-        GUARDS["refraction"](stated, {"index_from": source, "index": target, "angle": a})
+        invalid_interface(stated, {"index_from": source, "index": target, "angle": a})
         for a in angles
     ):
         return None
     n1, n2 = source.value, target.value
-    if not 1 <= n2 < n1 or not math.isfinite(n1):
-        return None
-    # At the critical angle the transmitted ray grazes the boundary.
-    if n1 * math.sin(theta) <= n2 or math.isclose(n1 * math.sin(theta), n2, rel_tol=1e-12):
+    if not all(math.isfinite(n) and n >= 1 for n in (n1, n2)):
         return None
     deg = math.degrees(theta)
     media = (f"n = {given_number(n1)}", f"n = {given_number(n2)}")
     shown = plain_number(deg)
+    if role == "refraction":
+        sine = (n2 / n1) * math.sin(theta)
+        if not 0 < sine < 1:
+            return None
+        incident = math.degrees(math.asin(sine))
+        return interface_scene(
+            incident,
+            deg,
+            media,
+            asked="incident",
+            alt=f"Incidence {plain_number(incident)}°, refraction {shown}° from the normal.",
+        )[0]
+    # At the critical angle the transmitted ray grazes the boundary.
+    if n1 * math.sin(theta) <= n2 or math.isclose(n1 * math.sin(theta), n2, rel_tol=1e-12):
+        return None
     return interface_scene(
         deg,
         None,
