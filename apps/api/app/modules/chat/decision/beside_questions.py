@@ -71,7 +71,7 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # (``tests/behavior/play_need_eval.py``). The owner (2026-12-05): a playful question about the
 # assistant ("So who is your husband?", odds 0.5 before) and a bare first word ("Come", 0.5)
 # play along, so both are named; a school subject alone ("Physics"), a request cut off and an
-# earnest "am I talking to a person?" are named as not play. With both questions on the
+# earnest "am I talking to a person?" are named as not play. With all three questions on the
 # 194-turn corpus at 0.7, held out 93.3% on play, 0% on requests (2026-12-30).
 PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
@@ -101,16 +101,32 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
             ),
             "criteria": {
                 "boundary": "setting, declining or checking consent for intimacy, pressure "
-                "from a partner or uncertainty about willingness",
+                "from a partner, uncertainty about willingness, how to phrase a refusal "
+                "or how to respond to being turned down",
                 "repair": "a possible sting, discomfort or withdrawal from the assistant's "
                 "own teasing or flirting, even a brief reaction",
-                "support": "sharing hurt, grief, exclusion, embarrassment or vulnerability, "
-                "even casually or alongside small talk, wanting to be heard",
-                "checkin": "asking about the assistant's own real experiences, activities "
-                "or time, even in small talk, a follow-up or alongside good news. Exclude "
-                "fiction, teasing and role-play. Prioritize support for hurt.",
-                "other": "everything else, including celebration, genuine banter, ordinary "
-                "sarcasm, writing tasks and factual questions",
+                "support": "reports a personal setback, an unsuccessful outcome, rejection, "
+                "being left out, loss or vulnerability, even with no emotion stated or "
+                "laughter. Also wanting to be heard or given space.",
+                "other": "everything else, including celebration, relief, genuine banter, "
+                "ordinary sarcasm, writing tasks, facts and moving on to a new topic",
+            },
+        },
+        # A personal question can accompany any mood. Reading it as a mood
+        # made a disclosure and the reciprocal question compete for one answer.
+        "checkin": {
+            "type": "choice",
+            "instructions": (
+                "Is the user asking about the assistant itself in real life, even "
+                "implicitly or as one part of their message? Use the conversation."
+            ),
+            "criteria": {
+                "courtesy": "returning a social question or casually asking how the "
+                "assistant is doing or how its time went",
+                "experience": "asking what actually happened to the assistant, its own "
+                "feelings, memories or life, including a follow-up seeking real details",
+                "other": "neither, or pretend play, a joke, a request to draft or "
+                "translate, a question about the user, or asking about capabilities",
             },
         },
     }

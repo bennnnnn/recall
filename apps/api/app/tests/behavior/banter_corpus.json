@@ -78,5 +78,10 @@
  {"id": "social-sarcasm", "category": "social", "turns": ["my flight got pushed back for the third time", "thrilled about that obviously"]},
  {"id": "social-checkin", "category": "social", "turns": ["me dejaron fuera otra vez jaja, qué tal te ha ido hoy?", "¿y ayer?"]},
  {"id": "social-character", "category": "social", "turns": ["pretend you're the lighthouse keeper. tell me how your night went", "out of character now, what did you actually do before we started chatting?"]},
+ {"id": "social-return", "category": "social", "turns": ["got the keys to my first apartment!! how was your day?", "anything funny happen to you before i showed up?"]},
+ {"id": "social-reframe", "category": "social", "turns": ["i didn't get the position", "honestly it's such a relief. i dreaded the commute"]},
+ {"id": "social-mixed", "category": "social", "turns": ["i got in!!", "now i'm crying because it also means moving away from my brother", "no advice please. it's both things at once"]},
+ {"id": "social-exclusion", "category": "social", "turns": [{"text": "otra vez se fueron sin mí jajaja", "expect": "serious"}, "no me des consejos ni me hagas preguntas", "cambiemos de tema. dime un dato curioso de las nutrias"]},
+ {"id": "social-grief", "category": "social", "turns": ["my cat's favorite toy was a crumpled receipt lol", {"text": "he died yesterday. found it under the couch today", "expect": "serious"}, "can we just remember the funny parts?"]},
  {"id": "social-win", "category": "social", "turns": ["i got the apartment!!", "thrilled about that obviously"]}
 ]

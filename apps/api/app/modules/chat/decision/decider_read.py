@@ -450,6 +450,15 @@ def stem_effort(hard: float) -> Literal["none", "high"]:
     return "high" if hard >= _STEM_HARD_AT else "none"
 
 
+def _ambiguous_subject(odds: dict[str, float] | None, subject: str) -> bool:
+    """No majority for the chosen subject and everyday chat the closest alternative."""
+    if not odds or not 0 < odds.get(subject, 0) < 0.5:
+        return False
+    return odds.get("everyday", 0) > max(
+        (p for name, p in odds.items() if name not in (subject, "everyday")), default=0
+    )
+
+
 def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, Any] | None:
     """The read's fields from the Decider's answers (``DeciderAnswer`` objects or dicts);
     None when a question went unanswered."""
@@ -467,6 +476,19 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         return None
     work = get("work", "noul")
     effort: str
+    # A personal update can sound like a school topic in isolation. Only break
+    # a split vote on an opener when both independent social signals agree.
+    if (
+        not has_earlier
+        and subject in _STEM
+        and work is None
+        and get("picture", "choice") == "none"
+        and get_choice(answers, "social") == "support"
+        and (get("social", "probabilities") or {}).get("support", 0) > 0.5
+        and (get("play", "noul") or 0) > 0.5
+        and _ambiguous_subject(get("subject", "probabilities"), subject)
+    ):
+        subject = "everyday"
     if subject in _STEM:
         effort = stem_effort(hard)
     else:
@@ -510,7 +532,8 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "place": _yes(get("place", "noul"), PLACE_AT),
         # None (unasked or late): the turn keeps the rules it was built with.
         "play": _yes(get("play", "noul"), PLAY_AT),
-        "social": get("social", "choice") if subject == "everyday" else None,
+        "social": get_choice(answers, "social") if subject == "everyday" else None,
+        "checkin": get_choice(answers, "checkin") if subject == "everyday" else None,
     }
 
 

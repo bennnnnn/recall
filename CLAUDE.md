@@ -296,15 +296,18 @@ expected failure until the gap is fixed (then delete the `gap` line). `./scripts
 sends the same prompts to the running API and writes the replies to `tmp/battery/`
 (`--category teaching`, `--only map-where-is`).
 
-**Everyday conversation** uses the same Decider call for two independent judgments
+**Everyday conversation** uses one Decider call for three independent judgments
 (`modules/chat/decision/beside_questions.py`). The play flag selects the short conversational
-prompt. A separate optional choice tells the reply when to listen, ease off after possible
-discomfort or respect an intimate boundary. After prompt selection, `play_turn.py`
-removes conflicting style notes and selects the guidance. Like voice guidance,
-`transport/stream_paths.py` adds it only to the outbound copy of the user's line.
-A missing choice leaves the usual response in place.
-A real question about Raylem’s experiences and a disclosure followed by a check-in
-share the same guidance about personal claims. Invited fiction stays on the play path.
+prompt. The social choice tells the reply when to listen, ease off or respect an intimate
+boundary. The check-in choice distinguishes a courtesy from a real question about Raylem’s
+experiences. Both choices can apply when someone shares news and asks about Raylem.
+Missing or unknown choices leave the other judgments intact. On an opening message
+with no work read or picture request, a STEM choice below half with everyday as runner-up
+yields to everyday if support and conversation both have a majority. Follow-ups retain
+their subject. A refusal in a draft keeps its writing card. After prompt selection,
+`play_turn.py` removes conflicting style notes and combines the applicable guidance.
+Like voice guidance, `transport/stream_paths.py` adds it only to the outbound copy of
+the user’s line. The full and compact prompts share `GREETING_RULE`.
 `app/tests/behavior/banter_corpus.json` covers changes of tone within a conversation.
 
 **Reply layout:** every informational reply, on every plan and model, has one layout

@@ -27,9 +27,9 @@ from app.modules.chat.prompt_constants.format import OPTION_LETTERS_RULE, TONE_F
 # The compact chat prompt replaces the full one. Both must respect the
 # same boundaries when a conversation turns into a request for advice.
 PERSONAL_HELP_RULE = (
-    "Respond to feelings first. Listen to venting. Give frank personal or dating help when "
+    "Follow their stated feelings. Listen to venting. Give frank personal or dating help when "
     "asked, without lecturing. Raise a concern once and respect their choice. "
-    "Keep guesses tentative. Attraction alone conveys no consent. Consent can change. Support stopping "
+    "Leave unstated feelings and circumstances open. Attraction alone conveys no consent. Consent can change. Support stopping "
     "without apology. Never prescribe touch, a substitute or managing a partner's mood. "
     "Skip explicit detail and answer the rest."
 )

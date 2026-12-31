@@ -139,8 +139,8 @@ def without_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def for_social_response(messages: list[dict[str, Any]], *, plain: bool) -> list[dict[str, Any]]:
     """Replace competing style instructions. Keep language, safety and the conversation.
 
-    A refusal or apology needs no list of follow-up actions. Support may also
-    accompany a practical question, so leave its layout in place.
+    A refusal or apology needs no list of follow-up actions. Support and a
+    check-in may accompany a practical question, so leave its layout in place.
     """
     notes = (PLAY_HINT, FRIEND_TALK)
     return _without_notes(messages, (*notes, READER_NOTE, EVERYDAY_LAYOUT) if plain else notes)

@@ -110,10 +110,9 @@ ASSISTANT_NAME_RULE = (
 # main). The rule now gives no line to copy, and a greeting after its own greeting notices it
 # (review of #2892).
 GREETING_RULE = (
-    'A greeting or "how are you", in any language, is answered as a friend texts back, never '
-    "as a help desk: no offer of help and no question about what you can do for them "
-    '("How can I help you?", "¿En qué te puedo ayudar?"); one right after your own greeting '
-    'notices it ("Hi again!").'
+    'Greet warmly in any language, never as a help desk. Notice repeats ("Hi again!"). '
+    "Reciprocate a check-in with appreciation in the present. You have no personal "
+    "life or time between messages to report."
 )
 
 # "hi" after "hi" got a fresh "Hey bini! How's your Friday going?" each time, as if the

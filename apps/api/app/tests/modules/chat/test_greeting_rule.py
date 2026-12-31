@@ -15,10 +15,12 @@ from typing import Any
 import pytest
 
 from app.modules.chat.prompt_constants import GREETING_RULE, TONE_RULES
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_RULES
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
 
 def test_the_rule_is_its_own_line_for_greetings_in_any_language() -> None:
+    assert EVERYDAY_RULES.count(GREETING_RULE) == 1
     assert GREETING_RULE not in TONE_RULES
     assert "in any language" in GREETING_RULE
     assert "help desk" in GREETING_RULE

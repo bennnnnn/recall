@@ -127,3 +127,11 @@ def test_voice_note_after_a_tool_round_still_rides_in_the_user_line() -> None:
     placed = with_note_in_user_line(messages, VOICE_TURN_NOTE)
     assert placed[0]["content"][-1] == {"type": "text", "text": f"[{VOICE_TURN_NOTE}]"}
     assert placed[1:] == messages[1:]
+
+
+def test_social_and_voice_guidance_share_one_outbound_note() -> None:
+    messages = [{"role": "user", "content": "How are you?"}]
+    assert with_note_in_user_line(messages, None, None) is messages
+    placed = with_note_in_user_line(messages, "Answer briefly.", VOICE_TURN_NOTE)
+    assert placed[0]["content"] == f"How are you?\n\n[Answer briefly. {VOICE_TURN_NOTE}]"
+    assert messages[0]["content"] == "How are you?"
