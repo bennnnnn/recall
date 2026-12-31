@@ -54,7 +54,7 @@ from app.modules.physics.scene_drawing.headings import (
     states_angle,
     writes_a_direction,
 )
-from app.modules.physics.scene_drawing.journey import displacement_legs
+from app.modules.physics.scene_drawing.journey import displacement_legs, to_origin
 from app.modules.physics.scene_drawing.ties import (
     label_before,
     label_of,
@@ -268,6 +268,10 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
         logger.info("described vectors not read: %s", exc.errors()[0].get("loc"))
         return []
     question = texts[0] if texts else ""
+    if described.quantity == "displacement" and to_origin(question):
+        # A model's outgoing sum would answer the opposite question.
+        scene = stated_displacements(question)
+        return [scene] if scene else []
     arrows = _checked(described, question)
     if arrows is None:
         return []

@@ -17,11 +17,26 @@ _RESULT_REQUEST = re.compile(
 )
 
 
+# The endpoint must be the original point. An arbitrary new destination
+# cannot be inferred from the known leg coordinates.
+_TO_ORIGIN = re.compile(
+    r"\b(?:from (?:the )?(?:finish|end|endpoint) |(?:needed|required) )?"
+    r"(?:to (?:get |travel |go )?back |to return |back )?to (?:the |its |his |her )?"
+    r"(?:start(?:ing point)?|origin|initial position|original position)\b"
+    r"|\b(?:needed |required )?to close the (?:triangle|loop|polygon)\b",
+    re.I,
+)
+
+
+def to_origin(question: str) -> bool:
+    return _TO_ORIGIN.search(question) is not None
+
+
 def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     if len(question) > 1000 or not re.search(r"\bdisplacements?\b", question, re.I):
         return None
     if re.search(
-        r"\b(?:not|never|except|relative|difference|reverse\w*|return\w*|graph|plot|chart|or)\b",
+        r"\b(?:not|never|except|relative|difference|reverse\w*|graph|plot|chart|or)\b",
         question,
         re.I,
     ):
@@ -63,6 +78,7 @@ def displacement_legs(question: str) -> list[tuple[Given, Mention, str]] | None:
     ):
         return None
     request = ASK_VERBS.sub(" ", text[legs[-1][1].end :])
+    request = _TO_ORIGIN.sub(" ", request)
     if not request.strip(" .?!") or not _RESULT_REQUEST.fullmatch(request):
         return None
     return legs

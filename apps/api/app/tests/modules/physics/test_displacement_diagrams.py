@@ -96,10 +96,7 @@ async def test_bearing_context_matches_the_diagram(route: str, axis: str, bearin
 @pytest.mark.parametrize(
     "request_text",
     [
-        "the bearing of the displacement needed to get back to the starting point",
-        "the displacement from the finish to the origin",
         "the displacement of the last leg",
-        "the displacement needed to close the triangle",
         "the resultant displacement with a further rotation of 15°",
     ],
 )
@@ -120,3 +117,37 @@ def test_heading_owns_its_angle(heading: str, east: int) -> None:
     assert first["dx"] == pytest.approx(east)
     assert result["dx"] == pytest.approx(8 + east)
     assert result["dy"] == pytest.approx(27**0.5, abs=0.001)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "the bearing of the displacement needed to get back to the starting point",
+        "the displacement from the finish to the origin",
+        "the displacement needed to close the triangle",
+    ],
+)
+def test_return_vector_closes_both_drawing_paths(target: str) -> None:
+    q = f"A walker goes 6 m west then 8 m north then 2 m east. Find {target}. Draw the vectors."
+    description = json.dumps(
+        {
+            "kind": "vectors",
+            "layout": "chain",
+            "quantity": "displacement",
+            "arrows": [
+                {"size": "6 m", "direction": "west"},
+                {"size": "8 m", "direction": "north"},
+                {"size": "2 m", "direction": "east"},
+            ],
+            "resultant": True,
+        }
+    )
+    (fence,) = problem_fences([], q, [], True)
+    assert problem_fences([description], q, [], True) == [fence]
+    scene = json.loads(fence.splitlines()[1])
+    first, _, last, result = scene["vectors"]
+    assert first["anchor"] == [4, -8]
+    assert last["anchor"] == [-2, 0]
+    assert result["anchor"] == [0, 0]
+    assert [result["dx"], result["dy"]] == first["anchor"]
+    assert scene["angles"][0]["label"] == "26.57° E of S"

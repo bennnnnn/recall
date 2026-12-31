@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.modules.physics.display import plain_number
+from app.modules.physics.scene_drawing.journey import to_origin
 from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationAxes,
@@ -103,7 +104,8 @@ def laid_out(
         scenes = [_bodies(arrows, quantity, question)]
         moving_off = _after(arrows) if after else None
         return [*scenes, moving_off] if moving_off is not None else scenes
-    return [_summed(arrows, layout == "chain", quantity, resultant)]
+    closing = quantity == "displacement" and to_origin(question)
+    return [_summed(arrows, layout == "chain" or closing, quantity, resultant or closing, closing)]
 
 
 def _bodies(arrows: Sequence[Arrow], quantity: str, question: str) -> SimulationBlockSpec:
@@ -277,7 +279,7 @@ def _off_axis(
 
 
 def _summed(
-    arrows: Sequence[Arrow], chained: bool, quantity: str, resultant: bool
+    arrows: Sequence[Arrow], chained: bool, quantity: str, resultant: bool, closing: bool
 ) -> SimulationBlockSpec:
     """Arrows from one point, or head to tail, at their true relative lengths; with
     ``resultant``, their sum from the start to the end, labelled with its size."""
@@ -300,6 +302,12 @@ def _summed(
             x, y = x + dx, y + dy
     sx = sum(v.dx for v in vectors)
     sy = sum(v.dy for v in vectors)
+    if closing:
+        # Measure the return from the last waypoint. Translate the entire path
+        # so the compass origin and angle vertex are at that waypoint.
+        for leg in vectors:
+            leg.anchor = [leg.anchor[0] - sx, leg.anchor[1] - sy]
+        sx, sy = -sx, -sy
     angles: list[SimulationAngle] = []
     if resultant and math.hypot(sx, sy) > 1e-9 * max(a.si for a in arrows):
         size = in_stated_unit(math.hypot(sx, sy), arrows, quantity)
@@ -308,7 +316,7 @@ def _summed(
                 anchor=[0.0, 0.0],
                 dx=sx,
                 dy=sy,
-                label=f"R = {size}"[:24],
+                label=f"{'Return' if closing else 'R'} = {size}"[:24],
                 role="result",
                 stage=min(len(arrows), _MOST_STAGE),
             )
@@ -323,6 +331,8 @@ def _summed(
         else:
             angles = _resultant_angle(arrows[0], sx, sy, len(arrows))
     tips = [(v.anchor[0] + v.dx, v.anchor[1] + v.dy) for v in vectors]
+    if closing:
+        tips.append((sx, sy))
     xs = [0.0, *(t[0] for t in tips)]
     ys = [0.0, *(t[1] for t in tips)]
     reach = max(max(xs) - min(xs), max(ys) - min(ys)) or 1.0
