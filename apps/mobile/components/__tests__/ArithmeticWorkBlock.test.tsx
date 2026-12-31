@@ -1,5 +1,7 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 
+import { AccessibilityInfo } from "react-native";
+
 import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { ArithmeticWorkBlock } from "@/components/rich/ArithmeticWorkBlock";
 import { parseTeaching } from "@/lib/math/teachingBlock";
@@ -525,6 +527,7 @@ describe("ArithmeticWorkBlock", () => {
     });
 
     it("waits for each tap in practice and crosses out only the objects taken away", async () => {
+      const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
       const content = JSON.stringify({ ...JSON.parse(counting("subtract", 3, 3, 0)), manual: true });
       const board = await render(<ArithmeticWorkBlock content={content} />);
       await tick();
@@ -534,6 +537,9 @@ describe("ArithmeticWorkBlock", () => {
         expect(board.getAllByTestId("counting-crossed")).toHaveLength(n);
         expect(board.queryAllByTestId("counting-object")).toHaveLength(3 - n);
       }
+      expect(announce).toHaveBeenCalledWith("2");
+      expect(announce).toHaveBeenLastCalledWith(JSON.parse(content).speech);
+      announce.mockRestore();
       expect(board.getByText("3 − 3 = 0")).toBeOnTheScreen();
       await fireEvent.press(board.getByTestId("counting-step"));
       expect(board.getAllByTestId("counting-crossed")).toHaveLength(1);

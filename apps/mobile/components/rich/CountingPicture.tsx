@@ -9,6 +9,8 @@ import { useReduceMotionSetting } from "@/lib/theme/reduceMotion";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
 
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
+
 const STEP_MS = 600;
 
 export function CountingPicture({ spec }: { spec: TeachingSpec }) {
@@ -37,6 +39,9 @@ function Board({ spec }: { spec: TeachingSpec }) {
   );
   const progress = mode === "auto" && reduced ? steps : step;
   const done = progress === steps;
+  const currentCount = subtract ? first - progress : progress;
+  const spoken = done ? String(spec.speech) : share ? progress + " / " + first : String(currentCount);
+  useLiveAnnouncement(mode === "manual" && step > 0 ? spoken : null);
   const playing = !done && (mode === "replay" || (mode === "auto" && reduced === false));
   useEffect(() => {
     if (!playing) return;
@@ -97,7 +102,7 @@ function Board({ spec }: { spec: TeachingSpec }) {
           {first} {symbol} {second} = {done ? result : "?"}
         </Text>
         <Text style={s.number} testID="counting-progress" accessibilityLiveRegion="polite">
-          {subtract ? first - progress : progress}
+          {currentCount}
           {share ? " / " + first : ""}
         </Text>
       </View>

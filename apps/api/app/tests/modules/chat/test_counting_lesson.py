@@ -80,6 +80,11 @@ async def test_keep_counting_across_saved_replies(
         "animate 7/3",
         "show 3+4+5 moving",
         "animate 11+3",
+        "animate (3+4) squared",
+        "show 3+4% moving",
+        "animate √3+4",
+        "animate 3+4!",
+        "animate 3+4²",
     ],
 )
 def test_do_not_substitute_a_previous_fact(line: str) -> None:

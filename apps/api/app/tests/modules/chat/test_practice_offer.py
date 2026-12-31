@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.practice_offer import (
     offer_practice,
@@ -15,6 +16,7 @@ from app.modules.chat.practice_offer import (
     with_practice_offer,
 )
 from app.modules.chat.practice_offer_line import OFFERS, ends_on_practice_offer
+from app.services.subjects.registry import counting_lesson
 
 _ANSWER = "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```"
 
@@ -574,3 +576,14 @@ def test_a_reaction_to_a_practice_card_keeps_the_problem_open() -> None:
     assert OPEN_PROBLEM_NOTE in (follow_note(ctx(f"Try this.\n\n{card}"), "react") or "")
     assert follow_note(ctx("Paris is the capital of France."), "react") == FOLLOW_NOTES["react"]
     assert follow_note(ctx(card), "explain") == FOLLOW_NOTES["explain"]
+
+
+@pytest.mark.asyncio
+async def test_manual_board_leaves_one_offer_after_the_answer() -> None:
+    line = "I want to try counting 2+3"
+    lesson = await counting_lesson("2+3", Settings(math_tools_enabled=True), mode="try", line=line)
+    assert lesson
+    verified, reply = lesson
+    saved = offer_practice(_state(reply, instant=reply, verified=verified, line=line))
+    assert saved.rstrip().endswith("Want to watch me do it?")
+    assert saved.count("?") == 1

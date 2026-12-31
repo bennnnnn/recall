@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.reply_language import message_reply_language, reply_language_hint
+from app.modules.chat.reply_language import (
+    allows_english_lesson,
+    message_reply_language,
+    reply_language_hint,
+)
 
 
 @pytest.mark.parametrize(
@@ -244,3 +248,12 @@ def test_a_hindi_word_is_one_word() -> None:
     #2873)."""
     prior = [("user", "What is the derivative of x squared and why?"), ("assistant", "2x.")]
     assert reply_language_hint("धन्यवाद", prior, None) is None
+
+
+def test_english_only_lesson_defers_to_reply_language() -> None:
+    french = "Explique 2+3 avec des objets"
+    assert not allows_english_lesson(french, [], None, "en")
+    assert not allows_english_lesson("ok", [("user", french)], None, "en")
+    assert not allows_english_lesson("Show 2+3 in Spanish", [], None, "en")
+    assert not allows_english_lesson("animate 2+3", [], None, "fr")
+    assert allows_english_lesson("animate 2+3", [], None, "en")

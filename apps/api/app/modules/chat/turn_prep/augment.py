@@ -38,6 +38,7 @@ from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.practice_shown import practice_to_show
 from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
 from app.modules.chat.quiz_cards import last_reply_cards
+from app.modules.chat.reply_language import allows_english_lesson
 from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,
@@ -422,6 +423,13 @@ async def augment_after_prompt(
     if (
         instant_reply is None
         and money is None
+        and settings.math_tools_enabled
+        and allows_english_lesson(
+            request.content,
+            chat_before(reads_window(request), request.content),
+            identity.user.custom_instructions,
+            identity.user.locale,
+        )
         and not (request.holds_attachment or request.has_image_attachment)
     ):
         counting = await counting_followup(request.content, reads_window(request), settings)

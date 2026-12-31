@@ -140,9 +140,13 @@ _SIGNS: dict[_Operation, str] = {"add": "+", "subtract": "-", "multiply": "*", "
 # reader must consume both numbers and everything between them. Never silently
 # drop a sign, decimal, unit exponent, equality, third operand or second task.
 _EMBEDDED = re.compile(
-    r"[^\d+*/=^÷\u00d7\u2212-]*?(?<![\w.])(\d{1,2}[^\d]*\d{1,2})(?!\w)"
-    r"[^\d+*/=^÷\u00d7\u2212-]*"
+    r"([^\d]*?)(?<![\w.])(\d{1,2}\s*[xX+*/÷\u00d7\u2212-]\s*\d{1,2})(?!\w)([^\d]*)"
 )
+
+
+def _prose(s: str) -> bool:
+    """Only words, spaces and prose punctuation may surround the entire fact."""
+    return all(c.isalpha() or c.isspace() or c in ".,?':\u2019" for c in s)
 
 
 def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
@@ -173,9 +177,9 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     if written_arithmetic_request(line) is not None:
         return None
     match = _EMBEDDED.fullmatch(line)
-    if not match:
+    if not match or not _prose(match[1]) or not _prose(match[3]):
         return None
-    expression = re.sub(r"(?<=\d)[xX](?=\d)", "*", match[1])
+    expression = re.sub(r"(?<=\d)[xX](?=\d)", "*", match[2])
     parsed = written_arithmetic_request(f"calculate {expression}")
     if parsed is None:
         return None
@@ -273,5 +277,5 @@ def counting_reply(picture: CountingSpec, *, manual: bool = False) -> str:
             "multiply": f"Count one row at a time. Each row has {picture.second}.",
             "divide": "Give one to each group in turn. Look at how many each gets.",
         }[picture.operation]
-        lead += " Want to watch me do it?"
-    return f"```arithmetic\n{body}\n```\n\n{lead}\n\n```answer\n{picture.answer}\n```\n"
+    offer = "\nWant to watch me do it?\n" if manual else ""
+    return f"```arithmetic\n{body}\n```\n\n{lead}\n\n```answer\n{picture.answer}\n```\n{offer}"
