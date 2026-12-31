@@ -8,6 +8,7 @@ import re
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
+from app.modules.physics.scene_drawing.capacitor_network import capacitor_network
 from app.modules.physics.scene_drawing.guards import free_release
 from app.modules.physics.scene_drawing.internal_reflection import reflected_ray
 from app.modules.physics.scene_drawing.mechanical_setups import (
@@ -37,6 +38,8 @@ def stated_scene(question: str, *, infer_launch: bool = False) -> SimulationBloc
         ray = reflected_ray(stated)
         if ray is not None:
             return ray
+    if (network := capacitor_network(stated)) is not None:
+        return network
     if (cube := floating_cube(stated)) is not None:
         return cube
     if (rotation := uniform_rotation(stated)) is not None:

@@ -649,6 +649,12 @@ The binder reads these laws, beside the extractors' own:
 
 ## Pictures
 
+For one DC supply across an explicitly listed series or parallel bank, a
+requested circuit can be drawn from the capacitances and supply voltage.
+The schematic names each capacitor in the order stated. It carries no
+steady current arrow. Mixed wiring and individual voltage drops do not
+define a complete bank.
+
 For an explicitly requested capacitor voltage curve the reader uses the
 catalog's RC law, the supply voltage for an explicitly uncharged capacitor
 or the initial voltage for discharge, one resistance, one

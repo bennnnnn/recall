@@ -44,6 +44,19 @@ def _farads(value: float, *, given: bool = True) -> str:
     return _prefixed(value, "F", _FARAD_PREFIXES, GIVEN_FIGURES if given else 3)
 
 
+def capacitor_scene(values: list[float], voltage: float, series: bool) -> SimulationBlockSpec:
+    """An ideal DC supply and a single bank. No steady current through a capacitor."""
+    source = CircuitSource(label=f"{plain_number(voltage, GIVEN_FIGURES)} V")
+    labels = [f"C{str(i).translate(TO_SUBSCRIPT)} = {_farads(c)}" for i, c in enumerate(values, 1)]
+    parts = [CircuitNode(part="capacitor", label=label) for label in labels]
+    load = CircuitNode(series=parts) if series else CircuitNode(parallel=parts)
+    connection = "series" if series else "parallel"
+    return _scene(
+        CircuitSpec(source=source, load=load),
+        f"Capacitors in {connection} across {source.label}: {', '.join(labels)}.",
+    )[0]
+
+
 def _scene(spec: CircuitSpec, alt: str) -> list[SimulationBlockSpec]:
     return [
         SimulationBlockSpec(
