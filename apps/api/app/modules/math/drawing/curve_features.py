@@ -199,12 +199,32 @@ def continuous_at(fn: RealFunction, x: float) -> bool:
     return gaps[1] < 1e-3 * (1.0 + abs(here)) or gaps[1] < 0.5 * gaps[0]
 
 
-def _polynomial_roots(expr: Any) -> list[Any]:
+def _small_polynomial(expr: Any) -> Any | None:
     try:
         poly = Poly(expr, X)
     except (PolynomialError, ValueError, TypeError):
-        return []
+        return None
     if poly.degree() < 1 or poly.degree() > _HIGHEST_DEGREE or not poly.domain.is_Exact:
+        return None
+    return poly
+
+
+def symmetry_axis(expr: Any) -> Any | None:
+    """For a polynomial symmetric about h, translating by h kills every odd power.
+    The next-to-leading coefficient gives the only candidate. Check all the others.
+    """
+    poly = _small_polynomial(expr)
+    if poly is None or poly.degree() % 2:
+        return None
+    n = poly.degree()
+    h = -poly.nth(n - 1) / (n * poly.LC())
+    shifted = poly.to_field().shift(h)
+    return h if all(shifted.nth(i) == 0 for i in range(1, n, 2)) else None
+
+
+def _polynomial_roots(expr: Any) -> list[Any]:
+    poly = _small_polynomial(expr)
+    if poly is None:
         return []
     try:
         roots = poly.real_roots()

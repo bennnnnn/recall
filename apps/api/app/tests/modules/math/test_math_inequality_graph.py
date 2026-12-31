@@ -189,3 +189,49 @@ def test_the_number_line_draws_the_answer_cards_set(text: str) -> None:
 
     assert spec is not None
     assert spec.intervals == expected
+
+
+@pytest.mark.parametrize(
+    "question, coefficients, comparator",
+    [
+        ("Graph y > 2x + 1. Shade the solution region and show the boundary.", (-2, 1, 1), ">"),
+        ("Graph the solution set of y <= -x + 3 on a coordinate plane.", (1, 1, 3), "<="),
+        ("Plot the region where 3x + 2y ≥ 7. Explain.", (3, 2, 7), ">="),
+        ("Graph the set satisfying -x + 3y < 1/2.", (-1, 3, 0.5), "<"),
+    ],
+)
+def test_graph_with_prose_preserves_the_complete_relation(
+    question: str, coefficients: tuple[float, float, float], comparator: str
+) -> None:
+    intent = extract_math_intent(question)
+    assert intent and intent.kind == "graph"
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_fence
+    spec = GraphBlockSpec.model_validate(block.canonical_fence)
+    assert spec.type == "inequality"
+    assert (spec.a, spec.b, spec.c) == coefficients
+    assert spec.comparator == comparator
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "y > 2x and y <= 3x",
+        "y < 2x on x > 0",
+        "y < (x - 1)/(x - 1) + x",
+        "x < y < 4",
+        "y < 2x!",
+        "y >= x^2",
+        "y < 2x + 4%",
+        "y > x + z",
+        "y > x + 2xy",
+        "y > x + 2ab",
+        "y > 2x. Show y = x as well",
+    ],
+)
+@pytest.mark.parametrize("prefix", ["Graph ", "Graph the set satisfying "])
+def test_never_draw_a_partial_half_plane_from_prose(expr: str, prefix: str) -> None:
+    intent = extract_math_intent(f"{prefix}{expr}. Explain the drawing.")
+    if intent and intent.kind == "graph":
+        block = _build_verified_block(intent, Settings())
+        assert block is None or not block.canonical_fence

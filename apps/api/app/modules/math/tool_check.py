@@ -191,6 +191,9 @@ class _UserMath:
         if "\\" in text:
             # The keypad and a photo's reading type LaTeX: \frac{1}{x}, \int_{1}^{2}, x^{2}.
             runs += [run for run in _math_runs(_latex_as_typed(text)) if run not in runs]
+        # Runs keep commas only inside parentheses. A coordinate tuple supplies
+        # its own data even when it cannot be parsed as a scalar expression.
+        self.has_tuple = any("," in run for run in runs)
         pairs = self._extracted_pairs(text)
         for run in runs[:_MAX_CANDIDATES]:
             relations = _split_relation(run)
@@ -242,7 +245,7 @@ class _UserMath:
 
     @property
     def empty(self) -> bool:
-        return not (self.expressions or self.equations or self.inequalities)
+        return not (self.expressions or self.equations or self.inequalities or self.has_tuple)
 
 
 def _zero(expr: Any) -> bool:
@@ -453,6 +456,33 @@ def _matches(args: dict[str, Any], user: _UserMath) -> bool:
 def holds_no_formula(text: str) -> bool:
     """``text`` has no formula this check could match a call against."""
     return _UserMath(text).empty
+
+
+def single_graph_inequality(text: str) -> str | None:
+    """The sole written comparison in a graph request, without evaluating either side.
+
+    Leaving the original operations intact matters for domain restrictions. Only
+    prose may surround the relation. A second formula or an unsupported operator
+    must not be silently stripped by the more permissive tool-call matcher.
+    """
+    if len(text) > _MAX_TEXT:
+        return None
+    plain = _normalize(text)
+    if not any(op in plain for op in "<>") or re.search(r"[^a-zA-Z0-9\s.,?:'()+*/^=<>-]", plain):
+        return None
+    formulas = [s for s in _math_runs(plain) if len(s) > 1 or s.isdigit()]
+    if len(formulas) != 1:
+        return None
+    # Unknown identifiers end a run. Reject a cut inside a product such as
+    # "2xy", where the scanner sees "xy" as a word, not two factors.
+    before, _, after = plain.partition(formulas[0])
+    if before[-1:].isalnum() or after[:1].isalnum():
+        return None
+    run = formulas[0].removesuffix(".").strip()
+    pieces = _split_relation(run)
+    if len(pieces) != 1 or pieces[0][1] not in _COMPARATORS:
+        return None
+    return run
 
 
 def written_relations(text: str) -> list[tuple[Any, str, Any]]:

@@ -77,3 +77,38 @@ def test_a_stated_point_beyond_the_curve_keeps_its_window() -> None:
         {"item": "point", "at": ["8", "35"]},
     ]
     assert _drawn(question, items).x_min > -2
+
+
+def _features(y: str, working: str, *, restricted: bool = False) -> PlotGraphSpec:
+    question = f"Plot y = {y} and label its turning points and symmetry axis."
+    curve: dict[str, object] = {"item": "curve", "name": "f", "y": y}
+    if restricted:
+        question = f"Plot y = {y} for 0 <= x <= 5 and label its turning points and symmetry axis."
+        curve["domain"] = ["0", "5"]
+    points = {"item": "points", "of": "f", "show": ["extrema", "symmetry"]}
+    fence = drawn_fence(json.dumps({"kind": "plot", "items": [curve, points]}), [question], working)
+    assert fence
+    return PlotGraphSpec.model_validate_json(fence.split("\n", 1)[1].rsplit("\n```", 1)[0])
+
+
+@pytest.mark.parametrize(
+    ("y", "h", "k"),
+    [("(x-2)^2 - 3", 2, -3), ("-x^2 - 6x - 5", -3, 4), ("(2x-1)^2", 0.5, 0), ("(x+1)^4", -1, 0)],
+)
+def test_verified_symmetry_axis_and_vertex(y: str, h: float, k: float) -> None:
+    graph = _features(y, f"Vertex $({h}, {k})$, axis $x = {h}$.")
+    (line,) = graph.lines
+    assert line.start[0] == line.end[0] == h and line.label
+    assert any((p.x, p.y) == (h, k) and p.label for p in graph.points)
+
+
+def test_symmetry_needs_the_whole_curve_to_reflect() -> None:
+    assert not _features("x^4 + x", "Axis x = 0.").lines
+    assert not _features("(x-2)^2", "Axis x = 2.", restricted=True).lines
+
+
+@pytest.mark.parametrize("working", ["", "Vertex (5, 9), axis x = 5."])
+def test_invented_or_missing_work_cannot_supply_a_label(working: str) -> None:
+    graph = _features("(x-2)^2 - 3", working)
+    assert not any(p.label for p in graph.points)
+    assert not any(line.label for line in graph.lines)
