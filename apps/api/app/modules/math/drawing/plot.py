@@ -15,7 +15,7 @@ from typing import Any
 from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
-from app.modules.math.drawing.plot_check import asked_places
+from app.modules.math.drawing.plot_check import asked_places, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
 from app.modules.math.drawing.plot_items import (
@@ -76,9 +76,17 @@ def plot_spec(
     )
     add_curves(read, question, scene)
     if not scene.curves:
-        _lines_as_curves(scene)
+        _lines_as_curves(scene, reach(question))
     if not scene.curves:
         return None
+    # A two-edge graph can be complete except for the requested marks.
+    # Use the same verified coordinates and label checks as explicit marks.
+    if (
+        "crossings" in scene.asked
+        and len(scene.curves) + len(scene.lines) == 2
+        and all(isinstance(item, Curve | Line) for item in read)
+    ):
+        read.append(KeyPoints(item="points", of=next(iter(scene.curves)), show=["crossings"]))
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
         try:
@@ -145,14 +153,16 @@ def _axes_by_name(read: list[Any]) -> list[Any]:
     ]
 
 
-def _lines_as_curves(scene: Scene) -> None:
+def _lines_as_curves(scene: Scene, far: float) -> None:
     """A picture of lines alone (a triangle's three sides) draws its stated lines as its
     curves, so shading between them holds as between any curves."""
     for name, line in list(scene.lines.items()):
         if line.vertical is None and len(scene.curves) < _MOST_LINE_CURVES:
             expr = line.slope * X + line.offset
             shape = formula_shape(expr, None)
-            curve = DrawnCurve(name, line.label, line.color, shape, held=line.held)
+            curve = DrawnCurve(
+                name, line.label, line.color, shape, search=(-far, far), held=line.held
+            )
             scene.curves[name] = curve
             del scene.lines[name]
 

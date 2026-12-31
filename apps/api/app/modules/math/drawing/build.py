@@ -401,4 +401,22 @@ def drawn_fences(
         kind = fence.split("\n", 1)[0].removeprefix("```") if fence else ""
         if fence is not None and kind not in drawn:
             drawn[kind] = fence
+    if not bodies and texts and facts is None:
+        from app.modules.math.drawing.plot_items import Curve, KeyPoints
+        from app.modules.math.drawing.plot_question import affine_functions
+        from app.modules.math.drawing.plot_reading import plain
+
+        source = plain(texts[0])
+        if source.count("=") != 2 or any(sign in source for sign in "<>[]"):
+            return []
+        lines = affine_functions(source)
+        if len(lines) == 2 and lines[0] != lines[1]:
+            items: list[tuple[str, Any]] = [
+                ("curve", Curve(item="curve", name=name, y=str(line)))
+                for name, line in zip(("f", "g"), lines, strict=True)
+            ]
+            items.append(("points", KeyPoints(item="points", of="f", show=["crossings"])))
+            graph = _graph_fence(items, texts[:1], reply, facts)
+            if graph:
+                drawn["graph"] = graph
     return list(drawn.values())

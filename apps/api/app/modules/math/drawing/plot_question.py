@@ -245,6 +245,11 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
             continue
         head = text[:at].rstrip()
         name = head[-4:] if head.endswith(")") and head[-4:-3].isalpha() else head[-1:]
+        # A trailing variable in a larger left side (2x + y = 7) does
+        # not name a function equal to the right side.
+        preceding = head[: len(head) - len(name)].rstrip()
+        if preceding and preceding[-1] in "+-*/^0123456789)":
+            continue
         words: list[str] = []
         for word in text[at + 1 :].split(" "):
             bare = word.strip().lower().rstrip(".,;:")
@@ -330,6 +335,28 @@ def sideways(name: str, expr: Any) -> bool:
     return name == "x" and not (expr.free_symbols - {Symbol("x"), Symbol("y")})
 
 
+def affine_functions(text: str) -> list[Expr]:
+    """Isolate y in complete linear relations. Reading both sides unevaluated
+    keeps a cancelled denominator from turning a punctured curve into a line."""
+    from sympy import linear_eq_to_matrix
+    from sympy.solvers.solveset import NonlinearError
+
+    x, y = Symbol("x"), Symbol("y")
+    functions: list[Expr] = []
+    for lhs, op, rhs in written_relations(text, evaluate=False):
+        if op != "=" or lhs.free_symbols | rhs.free_symbols != {x, y}:
+            continue
+        try:
+            coefficients, values = linear_eq_to_matrix([lhs, rhs], x, y)
+        except NonlinearError:
+            continue
+        a, b = coefficients[0, 0] - coefficients[1, 0], coefficients[0, 1] - coefficients[1, 1]
+        c = values[0] - values[1]
+        if b.is_zero is False and all(v.is_real and v.is_finite for v in (a, b, c)):
+            functions.append((c - a * x) / b)
+    return functions
+
+
 def _formulas(text: str) -> list[Written]:
     found: list[Written] = []
     given = frozenset(_GIVEN.findall(text))
@@ -351,6 +378,10 @@ def _formulas(text: str) -> list[Written]:
             # An equation in one variable ("x² - 4 = 0", "x² = 4"): solved graphically, its
             # two sides are its curves, and so is their difference, whose roots it asks for.
             found += [Written("", side, side.is_number) for side in (lhs, rhs, lhs - rhs)]
+    if "x" in text and "y" in text and "=" in text:
+        for line in affine_functions(text):
+            if not any(w.name == "y" and w.expr == line for w in found):
+                found.append(Written("y", line, True))
     found += [Written("", expr) for expr in written_expressions(text)]
     return found
 

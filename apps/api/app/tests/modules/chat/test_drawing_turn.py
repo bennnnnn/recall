@@ -854,3 +854,85 @@ async def test_a_json_fence_on_a_turn_that_asks_for_no_picture_stays() -> None:
     text = 'Use this config:\n\n```json\n{"kind": "service", "port": 80}\n```\n'
     ctx = _ctx("Write me a service config.", live_read=_read(subject="everyday", picture="none"))
     assert await attach_drawing(_state(ctx, text)) == text
+
+
+@pytest.mark.parametrize("count", [0, 2, 3])
+async def test_two_linear_equations_draw_the_verified_lines_and_crossing(count: int) -> None:
+    question = "Solve 2x+y=7 and x-y=2 graphically. Show the lines and label where they meet."
+    ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
+    items = [
+        {"item": "curve", "name": "f", "y": "7-2x"},
+        {"item": "curve", "name": "g", "y": "x-2"},
+        {"item": "points", "of": "f", "show": ["crossings"]},
+    ]
+    body = json.dumps({"kind": "plot", "items": items[:count]})
+    ctx.drawing = ReplyDrawing("read", descriptions=[body] if count else [])
+    out = await attach_drawing(_state(ctx, "They meet at (3, 1)."))
+    (plot,) = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert len(plot["curves"]) == 2
+    assert any((p["x"], p["y"]) == (3, 1) and p["label"] for p in plot["points"])
+
+
+@pytest.mark.parametrize("picture", ["graph", "none"])
+async def test_equation_tails_are_not_level_lines(picture: str) -> None:
+    ctx = _ctx("Sketch 3x - y = 7.", live_read=_read(subject="maths", picture=picture))
+    items = [{"item": "curve", "name": "f", "y": "7"}]
+    ctx.drawing = ReplyDrawing("words", descriptions=[json.dumps({"kind": "plot", "items": items})])
+    assert await attach_drawing(_state(ctx, "The line.")) == "The line."
+
+
+@pytest.mark.parametrize("intercept", [-1, 0])
+async def test_plot_with_line_replaces_only_a_complete_match(intercept: int) -> None:
+    line = "Graph y = x^2 - 4 and y = 2x - 1. Find and label both intersections."
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="graph"))
+    items = [
+        {"item": "curve", "name": "f", "y": "x^2-4"},
+        {"item": "line", "name": "g", "y": "2x-1"},
+        {"item": "points", "of": "f", "show": ["crossings"]},
+    ]
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps({"kind": "plot", "items": items})])
+    # The solver's 96 samples and the checked plot round independently.
+    xs = [-10 + 20 * i / 95 for i in range(96)]
+    original = {
+        "type": "function",
+        "expr": "x^2-4",
+        "expr2": f"2x+{intercept}",
+        "points": [[x, x * x - 4] for x in xs],
+        "points2": [[round(x, 4), round(2 * x + intercept, 4)] for x in xs],
+    }
+    text = "(-1, -3) and (3, 5)\n\n```graph\n" + json.dumps(original) + "\n```"
+    out = await attach_drawing(_state(ctx, text))
+    graphs = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert len(graphs) == (1 if intercept == -1 else 2)
+    assert graphs[-1]["type"] == "plot" and len(graphs[-1]["lines"]) == 1
+
+
+@pytest.mark.parametrize("item", ["", "line", "curve"])
+async def test_far_crossing_is_in_the_window(item: str) -> None:
+    ctx = _ctx(
+        "Solve 2x-y=198 and x+y=102 graphically. Label the point of intersection.",
+        live_read=_read(subject="maths", picture="graph"),
+    )
+    items = [{"item": item, "y": "2x-198"}, {"item": item, "y": "102-x"}]
+    body = json.dumps({"kind": "plot", "items": items})
+    ctx.drawing = ReplyDrawing("read", descriptions=[body] if item else [])
+    out = await attach_drawing(_state(ctx, "They meet at (100, 2)."))
+    (plot,) = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert plot["x_min"] < 100 < plot["x_max"]
+    assert any((p["x"], p["y"]) == (100, 2) and p["label"] for p in plot["points"])
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Graph x+y=2 and x-y=4 for x>1",
+        "Graph y=(x^2-x)/x and x+y=2",
+        "Graph xy=2 and x+y=2",
+        "Graph x+y=2 and x-y=4 and y=5",
+        "Graph x=3 and y=4",
+    ],
+)
+async def test_no_partial_or_domain_losing_system_plot(question: str) -> None:
+    ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
+    ctx.drawing = ReplyDrawing("read")
+    assert await attach_drawing(_state(ctx, "Working.")) == "Working."

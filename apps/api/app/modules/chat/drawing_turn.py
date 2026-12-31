@@ -62,7 +62,7 @@ from app.services.solving import (
 )
 from app.services.stem.question_parts import labelled_parts_by_label
 from app.services.subjects.registry import SubjectFigure, subject_adapter
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import has_closed_fence, iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -528,9 +528,21 @@ async def attach_drawing(state: FinalizeState) -> str:
     if drawing is None or figure is None or state.was_cancelled:
         return text
     descriptions = list(dict.fromkeys([*drawing.descriptions, *written]))
-    if not descriptions or not _still_wanted(ctx, drawing, state.settings):
+    if not _still_wanted(ctx, drawing, state.settings):
         return text
     line = ctx.user_message_content or ""
+    if not descriptions:
+        # A missing description can still leave two complete equations to plot.
+        decision = settled_result(ctx.live_read)
+        if not (
+            drawing.subject == "math"
+            and decision is not None
+            and decision.subject == "maths"
+            and decision.picture == "graph"
+            and line.count("=") == 2
+            and not has_closed_fence(text, "graph")
+        ):
+            return text
     users = [line, *earlier_user_lines(ctx.recent_messages, line)]
     texts = list(users)
     # Maths only: a physics illustration is drawn only from text with no value in it, and the

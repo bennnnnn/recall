@@ -146,6 +146,19 @@ def reach(question: PlotQuestion) -> float:
     says of x. A number said of something else ("(12 marks)", "after 100 seconds") moves
     nothing: it drew sin x on [-38.9, 5.9]."""
     far = [abs(float(v)) for v in question.x_values if math.isfinite(float(v))]
+    # Two straight lines can meet beyond both intercepts. Include their
+    # crossing in the bounded search before sampling or looking for marks.
+    lines = {w.expr for w in question.formulas if w.name == "y" and w.defines}
+    if len(lines) == 2 and all(
+        f.free_symbols == {_WRITTEN_X} and f.is_polynomial(_WRITTEN_X) for f in lines
+    ):
+        first, second = lines
+        delta = first - second
+        slope = delta.diff(_WRITTEN_X)
+        if slope.is_number and slope.is_zero is False:
+            x = -delta.subs(_WRITTEN_X, 0) / slope
+            if x.is_real and x.is_finite:
+                far.append(abs(float(x)))
     return min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
 
 

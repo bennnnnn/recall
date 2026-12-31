@@ -172,6 +172,12 @@ def _drawn_segments(text: str) -> list[list[list[tuple[float, float]]]]:
             continue
         for curve in spec.get("curves") or []:
             found.append([[(float(x), float(y)) for x, y in seg] for seg in curve["segments"]])
+        for line in spec.get("lines") or []:
+            if line.get("role") != "line":
+                continue
+            left, right = sorted((line["start"], line["end"]))
+            if left[0] < right[0]:
+                found.append([[tuple(left), tuple(right)]])
     return found
 
 
@@ -189,6 +195,17 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
             beside = next(((a, b) for a, b in pairwise(seg) if a[0] <= x <= b[0]), None)
             if beside is None or not min(ys) <= y <= max(ys):
                 continue
+            if len(seg) == 2:
+                (x0, y0), (x1, y1) = beside
+                if x1 <= x0:
+                    continue
+                # A straight line may span the whole plot in just two points.
+                # Its bounding box alone would also admit unrelated curves.
+                slope = (y1 - y0) / (x1 - x0)
+                expected = y0 + slope * (x - x0)
+                # Each fence rounds both coordinates to four decimal places.
+                if abs(y - expected) > 0.0001 * (1 + abs(slope)) + 1e-9:
+                    return False
             low, high = sorted((beside[0][1], beside[1][1]))
             if not low - slack <= y <= high + slack:
                 return False
