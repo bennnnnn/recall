@@ -223,6 +223,11 @@ def _replaced(spec: dict[str, Any], drawn: list[list[list[tuple[float, float]]]]
         return False
     # Its points, as the maths fence pass sampled them before the picture comes.
     curves = [points for key in ("points", "points2") if (points := spec.get(key))]
+    # A solver using y as the independent variable samples (y, x).
+    # The plot stores Cartesian points even for sideways curves, in
+    # increasing y. Compare in the solver's order for both curves.
+    if spec.get("variable") == "y":
+        drawn = [[[(y, x) for x, y in seg] for seg in segments] for segments in drawn]
     return bool(curves) and all(
         any(_on_curve(points, segments) for segments in drawn) for points in curves
     )

@@ -230,3 +230,44 @@ def test_y_intercepts_are_not_also_roots() -> None:
         _curve("g", "x+2"),
     )
     assert graph and {(p.x, p.y) for p in graph.points} == {(0, -4), (0, 2), (-2, 0), (3, 5)}
+
+
+@pytest.mark.parametrize("with_axis", [True, False])
+def test_missing_shade_requires_a_unique_third_edge(with_axis: bool) -> None:
+    q = "Graph y=2-x and y=x-4. Label all intersections and shade the region enclosed by these lines"
+    graph = _plot(
+        q + (" and the x-axis." if with_axis else "."), _curve("f", "2-x"), _curve("g", "x-4")
+    )
+    assert graph and bool(graph.regions) is with_axis
+
+
+def test_sideways_samples_are_compared_in_their_original_order() -> None:
+    import json
+
+    from app.modules.math.figure.substitutes import without_drawn_substitutes
+
+    graph = _plot(
+        "Graph x=2-y for y between 0 and 1; x=y+4 for y between 0 and 1.",
+        {"item": "curve", "name": "f", "x": "2-y"},
+        {"item": "curve", "name": "g", "x": "y+4"},
+    )
+    assert graph
+    ys = [i / 40 for i in range(41)]
+    spec = {
+        "type": "function",
+        "variable": "y",
+        "points": [[y, 2 - y] for y in ys],
+        "points2": [[y, y + 4] for y in ys],
+    }
+    drawing = f"```graph\n{graph.model_dump_json()}\n```"
+    for offset in (4, 7):
+        spec["points2"] = [[y, y + offset] for y in ys]
+        solver = f"```graph\n{json.dumps(spec)}\n```"
+        out = without_drawn_substitutes(f"{solver}\n\n{drawing}")
+        assert (solver in out) == (offset != 4)
+
+
+def test_no_enclosure_from_a_separate_axis_task() -> None:
+    q = "Graph y=2-x and y=x-4. Mark the x-axis crossings. Do not shade the enclosed triangle."
+    graph = _plot(q, _curve("f", "2-x"), _curve("g", "x-4"))
+    assert graph and not graph.regions

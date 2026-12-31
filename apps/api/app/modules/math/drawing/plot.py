@@ -18,6 +18,7 @@ from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_
 from app.modules.math.drawing.plot_check import asked_places, asks_pair_crossing, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
+from app.modules.math.drawing.plot_enclosed import complete_enclosure
 from app.modules.math.drawing.plot_items import (
     Asymptotes,
     Average,
@@ -110,6 +111,8 @@ def plot_spec(
             _add(item, question, scene)
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
+    if not question.x_intervals:
+        complete_enclosure(question.words, scene)
     return draw_plot(scene)
 
 
