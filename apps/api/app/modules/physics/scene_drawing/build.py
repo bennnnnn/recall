@@ -20,6 +20,23 @@ from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.stem.question_parts import statement_before_parts
 
 
+def _resolved_vector(question: str) -> str | None:
+    """A component calculation already gives the full, signed triangle.
+    A description of its single given arrow would lose both projections."""
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+    from app.services.solving import SolveServiceError
+
+    intent = extract_physics_intent(question)
+    if intent is None or intent.physics_op != "resolve_vector":
+        return None
+    try:
+        scenes = solve_physics(intent).simulation_specs
+    except SolveServiceError:
+        return None
+    return scene_fence(scenes[0].model_dump(mode="json", exclude_none=True)) if scenes else None
+
+
 def scene_fences(
     descriptions: Sequence[str],
     texts: Sequence[str],
@@ -34,7 +51,12 @@ def scene_fences(
     asks no quantity is read with its scene's question (``describe._kind_readings``); a
     teaching picture is drawn under the asked contracts but was never asked for."""
     to_see = asked if asked_to_see is None else asked_to_see
+    # Both the reply description and the independent picture read pass here.
+    # The latter supplies the same text twice for a standalone problem.
     fences: list[str] = []
+    if asked and to_see and texts and len(set(texts)) == 1:
+        if triangle := _resolved_vector(texts[0]):
+            fences.append(triangle)
     # A question in parts is about what it sets out before its first part: the readers read
     # that setup when the whole question, its asks and their numbers, reads as no one scene
     # (a block on a slope asked for in ten parts, 2026-11-27).
