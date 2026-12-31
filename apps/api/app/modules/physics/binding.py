@@ -92,7 +92,7 @@ from app.services.law_binding.inverse import (
 from app.services.law_binding.roles import contradicts, counterparts, variable_role
 from app.services.law_binding.spec import FormulaSpec
 from app.services.law_binding.units import dimension_of
-from app.services.law_binding.words import excluded, implied_value, last_said
+from app.services.law_binding.words import excluded, implied_value, last_said, without_setup
 
 # Reading a paste full of numbers would cost every chat turn.
 _MAX_GIVENS = 16
@@ -329,9 +329,7 @@ def _solved_for_the_ask(
     clause = ask_clause(lower) or ""
     owners = {v.words for v in spec.variables if v.required_label and variable_kind(v) == asked}
     if owners and spec.binding:
-        # A machine name in the ask describes the setup, not either input.
-        for cue in spec.binding.cues:
-            clause = re.sub(rf"\b{re.escape(cue)}\b", "", clause)
+        clause = without_setup(clause, spec.binding)
     named = {words for words in owners if last_said(clause, words) >= 0}
     alike = twins(spec)
     found = []

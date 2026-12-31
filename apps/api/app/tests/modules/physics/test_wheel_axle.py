@@ -107,3 +107,24 @@ def test_given_identifies_the_missing_owner(given: str, expected: str) -> None:
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block and block.canonical_answer == expected
     assert extract_physics_intent(q.replace(given, "radius")) is None
+
+
+@pytest.mark.parametrize(
+    "wheel", ["40 cm diameter wheel", "0.20 m radius wheel", "wheel of radius 20 cm"]
+)
+@pytest.mark.parametrize(
+    "axle", ["100 mm diameter axle", "5 cm radius axle", "axle of diameter 10 cm"]
+)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("link", ["and", "with"])
+def test_each_measurement_belongs_to_its_local_part(
+    wheel: str, axle: str, reverse: bool, link: str
+) -> None:
+    parts = [f"a {wheel}", f"a {axle}"]
+    if reverse:
+        parts.reverse()
+    q = f"A wheel and axle has {parts[0]} {link} {parts[1]}. What effort lifts a load of 800 N?"
+    intent = extract_physics_intent(q)
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "200 N"
