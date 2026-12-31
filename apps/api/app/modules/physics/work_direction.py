@@ -61,3 +61,8 @@ def work_angle(text: str) -> tuple[float, str] | None:
     stated = _stated_angle(text)
     angle = direction_angle(text)
     return stated or (None if angle is None else (angle, "deg"))
+
+
+def relative_to_motion(after_angle: str) -> bool:
+    """Whether a numeric angle explicitly uses motion as its reference."""
+    return re.match(_LINK, after_angle, re.I) is not None

@@ -8,6 +8,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.physics import formal_read
 from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.scene_drawing.force_path import projected_work
 from app.services.formal.problem import FormalProblem
 
 
@@ -112,6 +113,8 @@ def test_axis_separator_is_not_a_direction() -> None:
     [
         ("perpendicular", "work", False),
         ("opposite", "work", False),
+        ("at 90 degrees", "work", False),
+        ("at 180 degrees", "work", False),
         ("parallel", "work", True),
         ("opposite", "magnitude of the work", True),
         ("perpendicular", "magnitude of the work", False),
@@ -176,3 +179,42 @@ async def test_energy_change_is_not_the_forces_work() -> None:
     with patch.object(formal_read, "read_physics_setup", AsyncMock(return_value=setup)):
         answer = await formal_read.formal_answer(q, Settings())
     assert answer and answer.values[0].value == -24
+
+
+@pytest.mark.parametrize(("degrees", "work"), [(0, 24), (90, 0), (180, -24)])
+def test_explicit_projections(degrees: int, work: int) -> None:
+    q = (
+        f"A force at {degrees} degrees to the displacement increases linearly "
+        "from 2 N to 10 N over 4 m. Find the work. Draw F-x."
+    )
+    assert projected_work(q) == work
+    (fence,) = problem_fences([], q, [], True)
+    assert json.loads(fence.splitlines()[1])["title"] == f"Work = {work} J"
+    assert projected_work(q.replace("the displacement", "the horizontal")) is None
+
+
+def test_integrate_only_a_confirmed_whole_path() -> None:
+    path = (
+        "A force parallel to the displacement increases linearly from 2 N to 10 N over 4 m "
+        "then falls linearly to zero over 4 m. "
+    )
+    assert projected_work(path + "Find the total work.") == 44
+    assert projected_work(path + "Find the work during the first phase.") is None
+    assert projected_work(path + "Find the work in the last interval.") is None
+
+
+def test_continuity_after_unit_conversion() -> None:
+    q = (
+        "Force rises linearly from 0 N to 700 mN over 1 m then falls linearly "
+        "from 0.7 N to 0 N over 1 m. Plot F-x."
+    )
+    (fence,) = problem_fences([], q, [], True)
+    assert json.loads(fence.splitlines()[1])["points"][40] == [1, 0.7]
+    assert not problem_fences([], q.replace("0.7 N", "0.71 N"), [], True)
+
+
+def test_scientific_notation_and_unread_arithmetic() -> None:
+    q = "A force increases linearly from 2 × 10^3 N to 6 × 10^3 N over 4 m. Plot F-x."
+    (fence,) = problem_fences([], q, [], True)
+    assert json.loads(fence.splitlines()[1])["points"][::40] == [[0, 2000], [4, 6000]]
+    assert not problem_fences([], q.replace("2 × 10^3", "2 × 1000"), [], True)
