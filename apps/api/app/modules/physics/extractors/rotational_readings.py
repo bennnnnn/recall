@@ -43,9 +43,11 @@ def _omega_pair(text: str) -> tuple[tuple[float, str], tuple[float, str]] | None
 
 
 def _time(text: str) -> tuple[float, str] | None:
-    match = re.search(rf"\b(?:after|in)\s+({NUMBER})\s*({_TIME_UNIT})\b", text, re.IGNORECASE)
-    if match is None:
+    # A duration and a later observation time are not interchangeable.
+    times = list(re.finditer(rf"\b(?:after|in|for)\s+({NUMBER})\s*({_TIME_UNIT})\b", text, re.I))
+    if len(times) != 1:
         return None
+    match = times[0]
     return float(match.group(1)), match.group(2)
 
 

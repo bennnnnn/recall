@@ -139,23 +139,25 @@ class _Round:
     r: float
     v: float
     omega: float | None
-    scene: list[SimulationBlockSpec]
+    clockwise: bool
+
+    def scenes(self, radial: str = "") -> list[SimulationBlockSpec]:
+        return [circle_scene(self.r, self.v, self.clockwise, radial)]
 
 
-def _circle_scene(r: float, v: float, asked: str, value: str) -> list[SimulationBlockSpec]:
+def circle_scene(r: float, v: float, clockwise: bool, radial: str = "") -> SimulationBlockSpec:
     """The lap with its speed on the velocity arrow and, when asked, the answer inward."""
     shown_r = plain_number(r, GIVEN_FIGURES)
     shown_v = plain_number(abs(v))
     labels = {"velocity": f"v = {shown_v} m/s", "centripetal": "toward the centre"}
-    if asked:
-        labels["centripetal"] = value
-    return [
-        orbit_scene(
-            r,
-            arrow_labels=labels,
-            alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",
-        )
-    ]
+    if radial:
+        labels["centripetal"] = radial
+    return orbit_scene(
+        r,
+        clockwise=clockwise,
+        arrow_labels=labels,
+        alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",
+    )
 
 
 def solve_circular(intent: PhysicsIntent) -> PhysicsResult:
@@ -173,7 +175,7 @@ def solve_circular(intent: PhysicsIntent) -> PhysicsResult:
     v = p.get("v", abs(omega) * r if omega is not None else 0.0)
     if r <= 0:
         raise SolveServiceError("radius must be positive")
-    motion = _Round(r, v, omega, _circle_scene(r, v, "", ""))
+    motion = _Round(r, v, omega, intent.scene_setup == "turns_clockwise")
 
     if op == "orbital_period":
         return _orbital_period(p, motion)
@@ -245,7 +247,7 @@ def _orbital_period(p: dict[str, float], motion: _Round) -> PhysicsResult:
         formulas=(period_formula,),
         substitutions=(period_substitution,),
         quantities=(QuantityResult("", t_val, "s"),),
-        simulation_specs=motion.scene,
+        simulation_specs=motion.scenes(),
     )
 
 
@@ -263,7 +265,7 @@ def _omega_from_speed(p: dict[str, float], motion: _Round) -> PhysicsResult:
         formulas=(r"\omega = \frac{v}{r}",),
         substitutions=(rf"\omega = \frac{{{abs(v):g}}}{{{r:g}}}",),
         quantities=(QuantityResult("", omega_val, "rad/s"),),
-        simulation_specs=motion.scene,
+        simulation_specs=motion.scenes(),
     )
 
 
@@ -281,7 +283,7 @@ def _centripetal_acceleration(motion: _Round, a_c: float) -> PhysicsResult:
         formulas=(law,),
         substitutions=(rf"a_c = {plugged}",),
         quantities=(QuantityResult("", a_c, "m/s^2"),),
-        simulation_specs=_circle_scene(r, v, "a", f"a = {plain_number(a_c)} m/s²"),
+        simulation_specs=motion.scenes(f"a = {plain_number(a_c)} m/s²"),
     )
 
 
@@ -302,5 +304,5 @@ def _centripetal_force(p: dict[str, float], motion: _Round, a_c: float) -> Physi
         formulas=(law,),
         substitutions=(rf"F_c = {plugged}",),
         quantities=(QuantityResult("", f_val, "N"),),
-        simulation_specs=_circle_scene(r, v, "F", f"F = {plain_number(f_val)} N"),
+        simulation_specs=motion.scenes(f"F = {plain_number(f_val)} N"),
     )

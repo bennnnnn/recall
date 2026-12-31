@@ -9,7 +9,8 @@ from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.round_motion import round_motion
+from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
 from app.modules.physics.schemas.simulation import SimulationAngle
@@ -39,9 +40,15 @@ def stated_scene(question: str) -> SimulationBlockSpec | None:
     if values.keys() == {dimension_of("V"), dimension_of("Ω")}:
         specs = powered_load(question)
         return specs[0] if len(specs) == 1 else None
+    if dimension_of("m/s") in values or dimension_of("rad/s²") in values:
+        return round_motion(stated)
     stated.take_gravity()
-    if {g.dimension for g in stated.left} == {dimension_of("kg"), dimension_of("m")}:
-        return _release(stated)
+    dimensions = {g.dimension for g in stated.left}
+    window = fall_window_seconds(question)
+    if window is not None and values.get(dimension_of("s")) == window:
+        dimensions.discard(dimension_of("s"))
+    if dimensions == {dimension_of("kg"), dimension_of("m")}:
+        return _release(stated, window)
     return None
 
 
@@ -53,7 +60,7 @@ _DROP = re.compile(
 )
 
 
-def _release(stated: Stated) -> SimulationBlockSpec | None:
+def _release(stated: Stated, window: float | None) -> SimulationBlockSpec | None:
     if not free_release(stated.text):
         return None
     length = next(g for g in stated.left if g.dimension == dimension_of("m"))
@@ -64,12 +71,18 @@ def _release(stated: Stated) -> SimulationBlockSpec | None:
     g = detect_gravity(stated.text)
     if g <= 0 or not math.isfinite(mass * g * height):
         return None
-    scene = vertical_scene(height, 0, g, math.sqrt(2 * height / g), ground=True)
+    duration = math.sqrt(2 * height / g)
+    if window is not None:
+        if not 0 < window <= duration:
+            return None
+        duration = window
+    distance = height if window is None else 0.5 * g * duration * duration
+    scene = vertical_scene(height, 0, g, duration, ground=True)
     if scene:
         scene.bodies[0].label = f"{given_number(mass)} kg"
         scene.alt = (
-            f"A {given_number(mass)} kg body falls {given_number(height)} m from rest. "
-            f"After the drop, {plain_number(mass * g * height)} J of potential energy "
+            f"A {given_number(mass)} kg body falls {given_number(distance)} m from rest. "
+            f"After the drop, {plain_number(mass * g * distance)} J of potential energy "
             "has become kinetic energy."
         )
     return scene

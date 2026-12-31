@@ -113,15 +113,16 @@ def is_vertical_release(text: str, accelerations: Iterable[float] = ()) -> bool:
     and drawn at 10, review of #3114)."""
     if not released_from_rest(text) or not gravity_moves_it(text.lower()):
         return False
+    taken = [abs(acceleration) for acceleration in accelerations]
     if gravity_unit_unread(text) or (
         stated_gravity(text) is None
+        and not (taken and _accelerations(text))
         and (
             names_body_without_school_gravity(text.lower())
             or names_two_school_gravities(text.lower())
         )
     ):
         return False
-    taken = [abs(acceleration) for acceleration in accelerations]
     g = taken[0] if taken else None
     return not fall_disturbed(text, g=g) and all(
         falls_at_g(acceleration, text, g) for acceleration in taken

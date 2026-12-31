@@ -106,3 +106,22 @@ def test_height_alone_does_not_determine_a_drop(setup: str) -> None:
 def test_release_respects_a_known_or_stated_gravity(setting: str, energy: float) -> None:
     scene = stated_scene(f"{setting} A 2 kg ball is dropped from 5 m. Animate its fall.")
     assert scene and scene.alt and str(energy) in scene.alt
+
+
+@pytest.mark.parametrize(("when", "duration"), [("the first second", 1), ("the first 2 s", 2)])
+def test_closed_release_stops_at_requested_window(when: str, duration: int) -> None:
+    question = f"A 2 kg ball is dropped from 50 m. Use g=10 m/s². Animate its motion during {when}."
+    scene = stated_scene(question)
+    assert scene
+    body = scene.bodies[0]
+    assert body.path[-1][1] - body.radius == pytest.approx(50 - 5 * duration**2)
+    assert scene.alt and f"{100 * duration**2:g} J" in scene.alt
+
+
+def test_unknown_body_accepts_only_a_stated_acceleration() -> None:
+    from app.modules.physics.release import is_vertical_release
+
+    text = "On planet X, a rock is dropped from rest and accelerates at 4 m/s² for 3 s. How far does it fall?"
+    assert is_vertical_release(text, (4,))
+    assert not is_vertical_release(text, (5,))
+    assert not is_vertical_release("On planet X, a rock is dropped from rest for 3 s.", (9.81,))

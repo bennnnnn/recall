@@ -62,14 +62,23 @@ _FALL_WINDOW = re.compile(
 )
 
 
+def fall_window_seconds(text: str) -> float | None:
+    """Last requested instant, including a first second stated in words."""
+    match = _FALL_WINDOW.search(text)
+    return float(_last_time(match)) if match else None
+
+
+def _last_time(match: re.Match[str]) -> str:
+    times = re.findall(r"\d+(?:\.\d+)?|\.\d+", match.group())
+    return max(times, key=float) if times else "1"
+
+
 def fall_window_question(text: str) -> str:
     """Translate viewing times into the position reader's own question for drawing only."""
     match = _FALL_WINDOW.search(text)
     if match is None:
         return text
-    times = re.findall(r"\d+(?:\.\d+)?|\.\d+", match.group())
-    # "the first second" ends at 1 s. For snapshots play through the last instant.
-    last = max(times, key=float) if times else "1"
+    last = _last_time(match)
     return f"{text[: match.start()]} Find its position after {last} s."
 
 
