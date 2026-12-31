@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
+from app.modules.math.response_intent import MathMethod, classify_math_response_intent
 from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     EquationInput,
@@ -31,6 +32,7 @@ from app.modules.math.solve.key_steps import (
     used_factor_trace,
     written_side,
 )
+from app.modules.math.solve.linear_system_steps import elimination_trace
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
 from app.modules.math.solve.step_rules import (
@@ -46,6 +48,7 @@ from app.modules.math.tools.answer_text import (
     _format_system_answer,
 )
 from app.modules.math.tools.canonical import _diagram_block, finish_with_answer
+from app.modules.math.tools.lesson import wants_answer_check
 from app.services.solving import VerifiedMathBlock
 
 
@@ -482,26 +485,38 @@ def _verified_block_system(
 ) -> VerifiedMathBlock | None:
     if not intent.system_equations:
         return None
-    capped_equations = [
-        (
-            lhs,
-            rhs,
-        )
-        for lhs, rhs in intent.system_equations
-    ]
+    request = intent._request_text or ""
+    method = classify_math_response_intent(request).requested_method
     sys_input = SystemOfEquationsInput(
-        equations=capped_equations,
+        equations=intent.system_equations,
         variables=intent.system_variables or ["x", "y"],
         complex_solutions=names_complex_numbers(intent._request_text or ""),
     )
     sys_result = math_solve.solve_system(sys_input)
     lines.extend(sys_result.steps)
     answer = _format_system_answer(sys_result.solutions, sys_result.solution_kind)
-    key_steps, given, check = system_trace(capped_equations, sys_input.variables)
+    key_steps, given, check = system_trace(sys_input.equations, sys_input.variables, method=method)
+    if not key_steps and method != MathMethod.SUBSTITUTION and not sys_input.complex_solutions:
+        trace = elimination_trace(
+            sys_input.equations, sys_input.variables, sys_result.solution_kind
+        )
+        if trace:
+            key_steps, given, check = trace
     lines.extend(stringify_key_steps(key_steps))
-    return finish_with_answer(
-        lines, answer, key_steps=key_steps, given_latex=given, check_latex=check
+    block = finish_with_answer(
+        lines,
+        answer,
+        key_steps=key_steps,
+        given_latex=given,
+        check_latex=check,
+        allow_direct=(not method or bool(key_steps))
+        and (not wants_answer_check(request) or bool(check)),
     )
+    if check and sys_result.solution_kind == "none":
+        return replace(block, check_rule="The equations imply a contradiction")
+    if check:
+        return replace(block, check_rule="Substitute into each original equation")
+    return block
 
 
 @declines(None)
