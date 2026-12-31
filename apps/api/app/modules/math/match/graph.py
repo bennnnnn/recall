@@ -578,8 +578,14 @@ def graph_expr_pair(text: str) -> tuple[str, str] | None:
 
 # The words that put "x = 2" on a curve: "at x = 2", "when x = 2", "where x = 2".
 _AT_A_POINT = re.compile(r"\b(?:at|when|where|for)\s+x\s*$")
-_LINE_TARGET = re.compile(r"\b(?:vertical(?:\s+line)?|line)\s+(?:at|where)\s+x\s*$")
-_SHOW_TARGET = re.compile(r"\bshow\s+(?:me\s+)?(?:(?:the\s+)?line\s+(?:(?:at|where)\s+)?)?x\s*$")
+_COMMAND = rf"\b(?:{'|'.join(sorted(VIZ_COMMANDS))})\s+(?:me\s+)?"
+_LINE = r"(?:(?:the|a)\s+)?line\s+"
+# The noun must be the direct object of the command. In "draw the tangent
+# line at x=2" the noun is qualified and the coordinate is a point.
+_LINE_TARGET = re.compile(rf"(?:\bvertical(?:\s+line)?\s+|{_COMMAND}{_LINE})(?:at|where)\s+x\s*$")
+_SHOW_TARGET = re.compile(rf"\bshow\s+(?:me\s+)?(?:{_LINE}(?:(?:at|where)\s+)?)?x\s*$")
+_NEXT_COORDINATE = rf"[,;]\s*[+\u2212-]?\s*{DECIMAL}"
+_COORDINATE_LIST = re.compile(rf"[xy]\s*=\s*[+\u2212-]?\s*{DECIMAL}\s*{_NEXT_COORDINATE}", re.I)
 
 
 def vertical_line_x(text: str) -> float | None:
@@ -617,7 +623,7 @@ def vertical_line_x(text: str) -> float | None:
         end = m.end()
         rest = lower[end:].lstrip()
         if rest:
-            if rest[0] in "*/^(" or re.match(r"[,;]\s*[+-]?\d", rest):
+            if rest[0] in "*/^(" or re.match(_NEXT_COORDINATE, rest):
                 idx = end
                 continue
             if rest[0].isalnum():

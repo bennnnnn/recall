@@ -35,6 +35,7 @@ from app.services.stem.answer_fence import mark_server_answer_fences
         "Plot the vertical line at x = 3.",
         "Draw the line where x = -2.5",
         "Show x=6",
+        "Show a line at x=3",
     ],
 )
 async def test_literal_plot_preserves_canonical_data_and_reaches_first_token_without_model(query):

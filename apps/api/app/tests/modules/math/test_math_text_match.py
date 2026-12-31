@@ -417,6 +417,11 @@ class TestVerticalLine:
         "text, expected",
         [
             ("graph x=4", 4.0),
+            ("Given f(x)=x^2, draw the tangent line at x=2.", None),
+            ("Plot the normal line where x=4", None),
+            ("Plot the secant line at x=4", None),
+            ("Show a line at x=3", 3.0),
+            ("Draw a box plot of x=1, .5, .25", None),
             ("Plot this data: x=1, 2, 3", None),
             ("Draw the vertical line at x=0.", 0.0),
             ("Draw a tangent to x² at x=2.", None),

@@ -166,6 +166,8 @@ def _literal_vertical(
     request = plot_command_object(user_text)
     if request is None or verified.canonical_answer:
         return False
+    if request.lower().startswith("a "):
+        request = request[2:]
     for prefix in ("vertical line ", "line "):
         if request.lower().startswith(prefix):
             request = request[len(prefix) :]

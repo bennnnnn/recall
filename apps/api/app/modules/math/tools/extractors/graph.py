@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.match.graph import _COORDINATE_LIST
 from app.modules.math.match.letter_runs import MATH_MULTI_LETTER
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
@@ -172,8 +173,7 @@ def _solve_for_y_as_function_of_x(expr: str) -> str | None:
     """
     if "=" not in expr:
         return None
-    from sympy import Eq, Symbol, solve
-    from sympy.core.relational import Relational
+    from sympy import Eq, Expr, Symbol, solve
 
     from app.core.sympy_notation import school_text
     from app.modules.math.solve.parse import parse_expression
@@ -195,7 +195,7 @@ def _solve_for_y_as_function_of_x(expr: str) -> str | None:
         rhs = parse_expression(rhs_str, ["x", "y"], real=True)
     if declined:
         return None
-    if isinstance(lhs, Relational) or isinstance(rhs, Relational):
+    if not isinstance(lhs, Expr) or not isinstance(rhs, Expr):
         return None
     y = Symbol("y", real=True)
     with sympy_decline() as declined:
@@ -233,7 +233,7 @@ def _equation_as_function_of_x(expr: str) -> str | None:
         return None
     if _has_non_math_word(lhs_str) or _has_non_math_word(rhs_str):
         return None
-    from sympy.core.relational import Relational
+    from sympy import Expr
 
     from app.core.sympy_notation import school_text
     from app.modules.math.solve.parse import parse_expression
@@ -243,7 +243,7 @@ def _equation_as_function_of_x(expr: str) -> str | None:
         rhs = parse_expression(rhs_str, ["x"], real=True)
     if declined:
         return None
-    if isinstance(lhs, Relational) or isinstance(rhs, Relational):
+    if not isinstance(lhs, Expr) or not isinstance(rhs, Expr):
         return None
     diff = lhs - rhs
     extra = {str(s) for s in diff.free_symbols} - {"x"}
@@ -327,7 +327,9 @@ def _extract_graph_intent(cleaned: str) -> MathIntent | None:
     # solver. Empty expr skips the verified fence; the honesty note still
     # fires because needs_symbolic saw the graph cue.
     guarded = math_expr_or_none(stripped)
-    if guarded is None:
+    # Lists of observations are chart data, not scalar relations. A
+    # supported multi-curve request has already been read separately.
+    if guarded is None or _COORDINATE_LIST.match(guarded):
         return MathIntent(
             kind="graph", expr="", operation="graph", graph_x_min=x_min, graph_x_max=x_max
         )
