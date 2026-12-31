@@ -9,7 +9,7 @@ from app.modules.physics.display import given_number
 from app.modules.physics.page_sense import stated_turns
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody
 from app.modules.physics.schemas.simulation import SimulationGear
-from app.modules.turn_reading.see_request import asks_for_a_drawing
+from app.modules.turn_reading.see_request import see_request_object
 from app.services.solving import VerifiedPhysicsBlock
 
 # Distinguish the driver by the subject of the rotation clause or the action
@@ -29,10 +29,15 @@ _OTHER = re.compile(
 def _counts(text: str, at: int) -> tuple[int, int] | None:
     pair = _PAIR.search(text)
     each = list(_TEETH.finditer(text))
-    subject = _SUBJECT.search(text[:at])
+    subjects = list(_SUBJECT.finditer(text[:at]))
+    if len(subjects) > 1:
+        return None
+    subject = subjects[0] if subjects else None
     if pair:
         if (
-            not subject
+            len(each) != 1
+            or each[0].end() != pair.end()
+            or not subject
             or subject[1] not in ("smaller", "larger")
             or not re.search(r"\bmesh\w*\b", text)
         ):
@@ -55,16 +60,39 @@ def _counts(text: str, at: int) -> tuple[int, int] | None:
     return int(first[1]), int(last[1])
 
 
+def _wants_mesh(question: str) -> bool:
+    """Require a request for the mechanism itself, not another plot or force diagram."""
+    targets = [
+        target
+        for part in re.split(r"[.!?;]\s+", question)
+        if (target := see_request_object(part)) is not None
+    ]
+    return bool(targets) and all(
+        re.fullmatch(
+            r"(?:(?:the|both|these|two|meshing|rotating|their|this)\s+)*"
+            r"(?:gears?|gear pair|rotation|motion|it|them|this|setup)",
+            target,
+        )
+        for target in targets
+    )
+
+
 def gear_scene(question: str) -> SimulationBlockSpec | None:
     text = question.lower()
-    if not re.search(r"\bgears?\b", text) or _OTHER.search(text):
+    if not re.search(r"\bgears?\b", text) or _OTHER.search(text) or not _wants_mesh(question):
         return None
     speed = _SPEED.search(text)
     # Direction must belong to the same rotation as the one input speed.
     if not speed:
         return None
-    clause = re.split(r"[.!?;]\s+", text[: speed.start()])[-1]
-    senses = stated_turns(clause)
+    # Only a single rotation predicate can govern the input. A direction
+    # can precede or follow its speed but cannot cross a clause boundary.
+    before = re.split(r"[.!?;,]\s+|\b(?:while|whereas|but)\b", text[: speed.start()])[-1]
+    after = re.split(r"[.!?;,]\s+|\b(?:and|while|whereas|but|drives)\b", text[speed.end() :])[0]
+    rotations = re.findall(r"\b(?:rotat(?:e[sd]?|ing)|turn(?:s|ing)?|spin(?:s|ning)?)\b", before)
+    if len(rotations) != 1:
+        return None
+    senses = stated_turns(before + " " + after)
     if float(speed[1]) <= 0 or len(senses) != 1 or senses != stated_turns(text):
         return None
     counts = _counts(text, speed.start())
@@ -117,7 +145,7 @@ def _mesh(a: int, b: int, rpm: float, clockwise: bool) -> SimulationBlockSpec:
 def gear_picture_block(question: str) -> VerifiedPhysicsBlock | None:
     """Keep the narrative and the picture on the same angular convention."""
     scene = gear_scene(question)
-    if scene is None or not any(asks_for_a_drawing(s) for s in re.split(r"[.!?;]\s+", question)):
+    if scene is None:
         return None
     return VerifiedPhysicsBlock(
         subject="physics",

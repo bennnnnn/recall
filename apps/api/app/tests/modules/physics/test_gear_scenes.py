@@ -103,3 +103,20 @@ def test_gear_marker_cannot_leave_its_wheel() -> None:
 
     with pytest.raises(ValueError, match="pitch circle"):
         SimulationBody(gear=SimulationGear(centre=(0, 0), teeth=12), path=[[8, 0], [0, 13]])
+
+
+def test_rotation_clause_and_requested_object() -> None:
+    base = "A 12-tooth gear rotates at 60 rpm clockwise and drives a 24-tooth gear. "
+    (fence,) = problem_fences([], base + "Animate the gears.", [], True)
+    assert "30 rpm CCW" in fence
+    for other in [
+        "Plot output speed against input speed.",
+        "Draw a free-body diagram of the driven gear.",
+    ]:
+        assert not problem_fences([], base + other, [], True)
+    pair = "Two meshing gears have 12 and 48 teeth. The smaller gear rotates clockwise"
+    for clause in [
+        ", while the larger gear rotates at 30 rpm.",
+        " at 60 rpm. The larger gear drives a 36-tooth gear.",
+    ]:
+        assert not problem_fences([], pair + clause + " Animate the gears.", [], True)
