@@ -236,12 +236,22 @@ _CROSSING = re.compile(r"\b(?:meets?|intersect\w*|cross(?:es|ing)?)\b")
 _AXIS_TARGET = re.compile(r"\s+(?:with\s+)?(?:the\s+)?[xy][ -]axis\b")
 
 
+_EXCLUDED = re.compile(r"\b(?:not|no|without|except|omit|exclude)\b|n['\u2019]t\b")
+_CLAUSE_BREAK = re.compile(r"[.;?!]|\b(?:but|then)\b")
+
+
+def _requested(words: str) -> list[str]:
+    """Only infer marks from the affirmative part of each instruction."""
+    return [_EXCLUDED.split(clause, maxsplit=1)[0] for clause in _CLAUSE_BREAK.split(words)]
+
+
 def asks_pair_crossing(question: PlotQuestion) -> bool:
     """A request can name both kinds of crossings. Bind each occurrence
     to its own target rather than suppressing all marks on seeing an axis."""
     return any(
-        not _AXIS_TARGET.match(question.words, match.end())
-        for match in _CROSSING.finditer(question.words)
+        not _AXIS_TARGET.match(clause, match.end())
+        for clause in _requested(question.words)
+        for match in _CROSSING.finditer(clause)
     )
 
 
@@ -271,7 +281,8 @@ _ASKED_PLACES = (
 
 def asked_places(question: PlotQuestion) -> list[str]:
     """The kinds of place the question's words ask for: "turns", "roots", "crossings"…"""
-    return [kind for pattern, kind in _ASKED_PLACES if pattern.search(question.words)]
+    clauses = _requested(question.words)
+    return [kind for pattern, kind in _ASKED_PLACES if any(pattern.search(c) for c in clauses)]
 
 
 def places_of(curve: DrawnCurve, scene: Scene, question: PlotQuestion) -> list[Any]:

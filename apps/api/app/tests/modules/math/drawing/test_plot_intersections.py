@@ -281,3 +281,52 @@ def test_bold_working_releases_verified_triangle_labels() -> None:
         reply="The lines meet at **(3, -1)**. The roots of y=2-x and y=x-4 are **(2, 0)** and **(4, 0)**.",
     )
     assert plot and {(p.x, p.y) for p in plot.points if p.label} == {(2, 0), (3, -1), (4, 0)}
+
+
+def test_output_bounds_apply_to_ordinary_affine_definitions() -> None:
+    graph = _plot(
+        "Graph y=x for y between 0 and 1; y=4-x for y between 0 and 1. Label intersections.",
+        _curve("f", "x"),
+        _curve("g", "4-x"),
+    )
+    assert graph and len(graph.curves) == 2
+    assert {(c.segments[0][0][0], c.segments[-1][-1][0]) for c in graph.curves} == {(0, 1), (3, 4)}
+    assert not any(p.x == 2 for p in graph.points)
+
+
+def test_excluded_intersections_are_not_added() -> None:
+    graph = _plot(
+        "Graph y=x^2-4 and y=x+2. Do not mark their intersections.",
+        _curve("f", "x^2-4"),
+        _curve("g", "x+2"),
+    )
+    assert graph and not graph.points
+
+
+def test_axis_label_task_cannot_replace_an_explicit_edge() -> None:
+    graph = _plot(
+        "Graph y=2-x and y=x-4. Shade the triangle enclosed by these lines and the line y=-2, and label the x-axis intercepts.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+    )
+    assert graph and not graph.regions
+
+
+def test_each_solver_curve_has_its_own_sampling_variable() -> None:
+    import json
+
+    from app.modules.math.figure.substitutes import without_drawn_substitutes
+
+    graph = _plot("Graph x=y and y=2x+1.", _curve("f", "x"), _curve("g", "2*x+1"))
+    assert graph
+    xs = [i / 40 for i in range(41)]
+    spec = {
+        "type": "function",
+        "variable": "y",
+        "points": [[x, x] for x in xs],
+        "variable2": "x",
+        "points2": [[x, 2 * x + 1] for x in xs],
+    }
+    drawing = f"```graph\n{graph.model_dump_json()}\n```"
+    solver = f"```graph\n{json.dumps(spec)}\n```"
+    assert solver not in without_drawn_substitutes(f"{solver}\n\n{drawing}")

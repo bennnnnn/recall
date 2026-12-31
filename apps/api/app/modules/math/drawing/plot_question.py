@@ -400,14 +400,18 @@ def _domains(part: str, letters: frozenset[str]) -> list[Domain]:
     start = 0
     for name, formula, end in _equals_spans(part):
         equation, start = part[start:end], end
-        if not name or name == "x":
+        if not name or name in {"x", "y"}:
             restriction = _written_with(part[end:], letters)
             vertical = (
                 _written_with(part[end:], frozenset("y"))
                 if not restriction or name == "x"
                 else None
             )
-            if (vertical or restriction) and (lines := affine_functions(equation)):
+            # A direct y definition already retains its x restriction below.
+            # Its output bounds need the same inverse as an implicit line.
+            if (vertical or (restriction and name != "y")) and (
+                lines := affine_functions(equation)
+            ):
                 line = lines[-1]
                 slope = line.coeff(Symbol("x"))
                 if vertical and slope.is_zero is False:

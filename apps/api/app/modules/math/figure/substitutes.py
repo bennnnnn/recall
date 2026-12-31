@@ -222,22 +222,28 @@ def _replaced(spec: dict[str, Any], drawn: list[list[list[tuple[float, float]]]]
     if spec.get("type", "function") != "function":
         return False
     # Its points, as the maths fence pass sampled them before the picture comes.
-    curves = [points for key in ("points", "points2") if (points := spec.get(key))]
-    # A solver using y as the independent variable samples (y, x).
-    # The plot stores Cartesian points even for sideways curves, in
-    # increasing y. Compare in the solver's order for both curves.
-    if spec.get("variable") == "y":
+    # Each series has its own input coordinate. Older paired graphs
+    # omit variable2 when both curves use the same independent variable.
+    found = False
+    for suffix in ("", "2"):
+        points = spec.get("points" + suffix)
+        if not points:
+            continue
+        found = True
+        variable = spec.get("variable" + suffix) or spec.get("variable")
+        if not any(
+            _on_curve(points, [_along_y(seg) for seg in segments] if variable == "y" else segments)
+            for segments in drawn
+        ):
+            return False
+    return found
 
-        def along_y(seg: list[tuple[float, float]]) -> list[tuple[float, float]]:
-            pairs = [(y, x) for x, y in seg]
-            if pairs and pairs[0][0] > pairs[-1][0]:
-                pairs.reverse()
-            return pairs
 
-        drawn = [[along_y(seg) for seg in segments] for segments in drawn]
-    return bool(curves) and all(
-        any(_on_curve(points, segments) for segments in drawn) for points in curves
-    )
+def _along_y(seg: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    pairs = [(y, x) for x, y in seg]
+    if pairs and pairs[0][0] > pairs[-1][0]:
+        pairs.reverse()
+    return pairs
 
 
 def _without_replaced_graphs(text: str) -> str:

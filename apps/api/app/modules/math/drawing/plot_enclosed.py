@@ -67,7 +67,11 @@ def complete_enclosure(words: str, scene: Scene) -> None:
     request = re.search(r"\b(?:shade|shading|fill)\b([^.;?!]*)", words)
     if not request or not re.search(r"\b(?:enclosed|bounded|triangle)\b", request[1]):
         return
-    if not re.search(r"\bx[ -]axis\b", request[1]):
+    # Infer an edge only from the boundary list. Later tasks can name
+    # another axis, and an explicit equation is not an omitted boundary.
+    if "=" in request[1] or not re.search(
+        r"\b(?:and|with|by|against)\s+(?:the\s+)?x[ -]axis\b(?!\s+intercepts?\b)", request[1]
+    ):
         return
     names = [*scene.curves, *scene.lines]
     if not scene.curves or not all(names):
