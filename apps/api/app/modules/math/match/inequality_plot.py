@@ -1,0 +1,59 @@
+"""Closed presentations of a solution set. Keep every constraint in the request."""
+
+from __future__ import annotations
+
+import re
+
+from app.core.readings import reading
+
+_GRAPH = r"(?:graph|plot|sketch|draw)"
+_LINE = r"on\s+(?:a|the)\s+number\s+line"
+_TARGET = r"(?:it|(?:the\s+)?(?:answer|solution(?:\s+set)?))"
+_NUMBER_LINE = re.compile(
+    rf"(?:please\s+)?solve\s+(?P<before>and\s+{_GRAPH}\s+)?(?:the\s+inequality\s+)?"
+    r"(?P<math>[-+*/^().\d\s|\u2212a-z²³<>≤≥=]+?)"
+    rf"(?P<after>(?:\s+and\s+|[.,;]\s*)(?:{_GRAPH}\s+{_TARGET}(?:\s+{_LINE})?"
+    rf"|show\s+{_TARGET}\s+{_LINE})|\s+{_LINE})?[.?]*",
+    re.I,
+)
+_COMPARISON = re.compile(r"<=|>=|[<>≤≥]")
+_WORD = re.compile(r"[a-z]{2,}", re.I)
+_REGION = re.compile(
+    rf"(?:please\s+)?{_GRAPH}\s+(?P<body>.+?)"
+    r"(?:(?:[.;,]\s*|\s+and\s+)shade\s+(?:the\s+)?(?:overlap|intersection|common region))?[.?]*",
+    re.I | re.S,
+)
+_SEPARATOR = re.compile(r"\s*(?:[,;]\s*(?:and\s+)?|\band\b|\n)\s*", re.I)
+
+
+@reading()
+def number_line_request(text: str) -> str | None:
+    """A single inequality or chain with a coordinated graph instruction."""
+    if len(text) > 1000 or not _COMPARISON.search(text):
+        return None
+    match = _NUMBER_LINE.fullmatch(text.strip())
+    if not match or not (match["before"] or match["after"]):
+        return None
+    core = match["math"].strip().rstrip(".?")
+    if _WORD.search(core) or not 1 <= len(_COMPARISON.findall(core)) <= 2:
+        return None
+    return core
+
+
+def region_request(text: str) -> tuple[str, ...]:
+    """All the written constraints, never just the first boundary."""
+    if len(text) > 1000 or len(_COMPARISON.findall(text)) < 2:
+        return ()
+    match = _REGION.fullmatch(text.strip())
+    if not match:
+        return ()
+    parts = tuple(_SEPARATOR.split(match["body"].strip()))
+    if not 2 <= len(parts) <= 4 or not {"x", "y"}.issubset(match["body"]):
+        return ()
+    if any(
+        len(_COMPARISON.findall(part)) != 1
+        or not re.fullmatch(r"[-+*/^().\d\s\u2212xy<>≤≥=]+", part)
+        for part in parts
+    ):
+        return ()
+    return parts

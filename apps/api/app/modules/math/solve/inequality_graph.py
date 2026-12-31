@@ -15,7 +15,7 @@ from app.modules.math.solve.parse import SolveServiceError, parse_expression
 
 
 def affine_inequality_graph_spec(
-    expr: str, *, x_min: float = -10, x_max: float = 10
+    expr: str, *, x_min: float = -10, x_max: float = 10, in_system: bool = False
 ) -> GraphBlockSpec | None:
     """Verify a two-variable linear relation without dropping its domain.
 
@@ -36,7 +36,8 @@ def affine_inequality_graph_spec(
         right = parse_expression(rhs, ["x", "y"], real=True, evaluate=False)
         if not isinstance(left, Expr) or not isinstance(right, Expr):
             return None
-        if left.free_symbols | right.free_symbols != {x, y}:
+        symbols = left.free_symbols | right.free_symbols
+        if symbols != {x, y} and not (in_system and symbols in ({x}, {y})):
             return None
         if not left.is_polynomial(x, y) or not right.is_polynomial(x, y):
             return None

@@ -29,7 +29,11 @@ from app.core.readings import kept_reading
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.services.solving import VerifiedMathBlock
-from app.services.subjects.registry import equation_check_request, subject_adapter
+from app.services.subjects.registry import (
+    equation_check_request,
+    number_line_request,
+    subject_adapter,
+)
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
@@ -77,6 +81,16 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
         and isinstance(verified, VerifiedMathBlock)
         and verified.check_latex
         and kept_reading(equation_check_request, text)
+    ):
+        return
+    # A verified number line and the interval are two views of the same set.
+    if (
+        ctx.instant_reply
+        and isinstance(verified, VerifiedMathBlock)
+        and verified.canonical_answer
+        and isinstance(verified.canonical_fence, dict)
+        and verified.canonical_fence.get("type") == "number_line"
+        and kept_reading(number_line_request, text)
     ):
         return
     task = ctx.live_read

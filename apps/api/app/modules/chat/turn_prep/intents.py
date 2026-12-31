@@ -66,6 +66,7 @@ from app.services.subjects.registry import (
     checked_equations,
     equation_check_request,
     independent_calculation,
+    number_line_request,
     subject_adapter,
 )
 
@@ -239,7 +240,7 @@ def _keeps_cut(
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
     # Substituting the solution back is part of the same equation lesson.
-    if equation_check_request(text):
+    if equation_check_request(text) or number_line_request(text):
         return single_plan(text)
     if checks := checked_equations(text, limit=MAX_CLAUSES):
         if len(checks) == 1:
