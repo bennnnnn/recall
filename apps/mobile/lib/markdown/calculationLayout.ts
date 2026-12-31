@@ -76,9 +76,17 @@ function breakEnd(expr: string, index: number): number {
   return index + 1;
 }
 
+// Order and comparison commands, shared with calculation_layout.py.
 const RELATIONS = new Set([
-  "lt", "gt", "le", "ge", "leq", "geq", "leqslant", "geqslant", "ne", "neq", "lesssim", "gtrsim",
-  "sim", "simeq", "equiv", "in", "notin", "to", "implies", "iff", "Rightarrow", "Leftrightarrow", "rightarrow",
+  "Bumpeq", "Doteq", "Leftrightarrow", "Rightarrow", "approxeq", "asymp", "backsim", "between",
+  "bumpeq", "circeq", "cong", "doteq", "doteqdot", "eqcirc", "eqsim", "equiv", "fallingdotseq", "ge",
+  "geq", "geqq", "geqslant", "gg", "gneqq", "gt", "gtrless", "gtrsim", "gvertneqq", "iff", "implies",
+  "in", "le", "leq", "leqq", "leqslant", "lessgtr", "lesssim", "ll", "lneqq", "lt", "lvertneqq",
+  "ncong", "ne", "neq", "ngeq", "ngeqq", "ngtr", "nleq", "nleqq", "nless", "notin", "nprec", "nsim",
+  "nsubseteq", "nsubseteqq", "nsucc", "nsupseteq", "nsupseteqq", "prec", "preccurlyeq", "precsim",
+  "propto", "rightarrow", "risingdotseq", "sim", "simeq", "subset", "subseteq", "subsetneq", "succ",
+  "succcurlyeq", "succsim", "supset", "supseteq", "supsetneq", "thickapprox", "thicksim", "to",
+  "triangleq", "varsubsetneq", "varsupsetneq",
 ]);
 
 function tokenize(expr: string): Tok[] {
@@ -106,7 +114,7 @@ function tokenize(expr: string): Tok[] {
     else if (char === ")") paren = Math.max(0, paren - 1);
     else if (char === "[") bracket += 1;
     else if (char === "]") bracket = Math.max(0, bracket - 1);
-    else if (top && ("<>≤≥≠≈≲≳≡∈∉⇒⇔→".includes(char) || expr.startsWith("!=", index))) {
+    else if (top && (/[<>∈∉⇒⇔→∝∼-⊋]/.test(char) || expr.startsWith("!=", index))) {
       out.push({ kind: "relation", start: index, end: index + 1, top });
     } else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
     // "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
@@ -184,9 +192,9 @@ function isSimpleNumeric(segment: string): boolean {
   return true;
 }
 
-function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
+function equalsSegments(expr: string): { ops: Tok[]; segments: string[]; mixed: boolean } {
   const tokens = tokenize(expr);
-  if (tokens.some((tok) => tok.top && tok.kind === "relation")) return { ops: [], segments: [expr] };
+  const mixed = tokens.some((tok) => tok.top && tok.kind === "relation");
   const ops = tokens.filter((tok) => tok.top && (tok.kind === "equals" || tok.kind === "approx"));
   const segments: string[] = [];
   let start = 0;
@@ -195,13 +203,13 @@ function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
     start = op.end;
   }
   segments.push(expr.slice(start));
-  return { ops, segments };
+  return { ops, segments, mixed };
 }
 
 function equalsChain(expr: string): string[] | null {
-  const { ops, segments } = equalsSegments(expr);
+  const { ops, segments, mixed } = equalsSegments(expr);
   // Repeating the left side across a bound can turn a = b < c = d into a = d.
-  if (ops.length < 2) return null;
+  if (mixed || ops.length < 2) return null;
   if (ops.some((op, i) => op.kind === "approx" && ops[i + 1]?.kind === "equals")) return null;
   if (segments.some((part) => !part.trim())) return null;
   if (segments.slice(1, -1).some(segmentBlocksChain)) return null;

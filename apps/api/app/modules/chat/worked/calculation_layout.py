@@ -90,9 +90,17 @@ def _command_end(text: str, index: int) -> tuple[str, int]:
     return text[cursor], cursor + 1
 
 
+# Comparison and order symbols from the mobile LaTeX vocabulary. Approximation
+# has its own token since exact-to-approximate rows can still be separated.
 _RELATIONS = frozenset(
-    "lt gt le ge leq geq leqslant geqslant ne neq lesssim gtrsim sim simeq equiv in notin "
-    "to implies iff Rightarrow Leftrightarrow rightarrow".split()
+    "Bumpeq Doteq Leftrightarrow Rightarrow approxeq asymp backsim between bumpeq "
+    "circeq cong doteq doteqdot eqcirc eqsim equiv fallingdotseq ge geq geqq "
+    "geqslant gg gneqq gt gtrless gtrsim gvertneqq iff implies in le leq leqq "
+    "leqslant lessgtr lesssim ll lneqq lt lvertneqq ncong ne neq ngeq ngeqq ngtr "
+    "nleq nleqq nless notin nprec nsim nsubseteq nsubseteqq nsucc nsupseteq "
+    "nsupseteqq prec preccurlyeq precsim propto rightarrow risingdotseq sim simeq "
+    "subset subseteq subsetneq succ succcurlyeq succsim supset supseteq supsetneq "
+    "thickapprox thicksim to triangleq varsubsetneq varsupsetneq".split()
 )
 
 
@@ -129,7 +137,9 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
             bracket += 1
         elif char == "]":
             bracket = max(0, bracket - 1)
-        elif top and (char in "<>≤≥≠≈≲≳≡∈∉⇒⇔→" or expr.startswith("!=", index)):
+        elif top and (
+            char in "<>∈∉⇒⇔→∝" or "\u223c" <= char <= "\u228b" or expr.startswith("!=", index)
+        ):
             out.append(("relation", index, index + 1, True))
         elif char == "=" and top:
             out.append(("equals", index, index + 1, True))
@@ -192,11 +202,10 @@ def _independent_pieces(expr: str, only: str = "") -> list[str] | None:
 
 def _equals_segments(
     expr: str,
-) -> tuple[list[tuple[str, int, int, bool]], list[str]]:
+) -> tuple[list[tuple[str, int, int, bool]], list[str], bool]:
     """The top-level = and ≈ of ``expr`` and the sides between them."""
     tokens = _tokenize(expr)
-    if any(tok[3] and tok[0] == "relation" for tok in tokens):
-        return [], [expr]
+    mixed = any(tok[3] and tok[0] == "relation" for tok in tokens)
     ops = [tok for tok in tokens if tok[3] and tok[0] in {"equals", "approx"}]
     segments: list[str] = []
     start = 0
@@ -204,14 +213,14 @@ def _equals_segments(
         segments.append(expr[start:op_start])
         start = op_end
     segments.append(expr[start:])
-    return ops, segments
+    return ops, segments, mixed
 
 
 def _equals_chain(expr: str) -> list[str] | None:
-    ops, segments = _equals_segments(expr)
+    ops, segments, mixed = _equals_segments(expr)
     # Repeating the left side across a bound can assert a false equality
     # (a = b < c = d). An approximation cannot become exact again either.
-    if len(ops) < 2:
+    if mixed or len(ops) < 2:
         return None
     if any(a[0] == "approx" and b[0] == "equals" for a, b in pairwise(ops)):
         return None
