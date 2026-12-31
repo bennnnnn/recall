@@ -2,6 +2,18 @@
   "about": "How an assistant reply is presented before anyone reads it: a Python >>> transcript becomes a code block, closed inline tokens get a word space (at**40** -> at **40**), and a chain of transformations becomes one reasoning state per row ($v = d/t = 5$ -> $v = d/t$ / $v = 5$). apps/api/app/modules/chat/presentation.py does it before a reply is saved, so a persisted row is already presented; apps/mobile/lib/markdown/presentation.ts does it for the text still streaming. Both test suites present every input and expect the output exactly, and present the output again and expect no change. Change a rule on both sides and update these cases in the same change. areas: boundaries, inline_code, calculation, maths, fences, lists, repl, replies.",
   "cases": [
     {
+      "id": "nested-bound-limit",
+      "area": "calculation",
+      "input": "$\\lim_{x\\to 2} x^2 = 2^2 = 4$",
+      "expected": "$\\lim_{x\\to 2} x^2 = 2^2$  \n$\\lim_{x\\to 2} x^2 = 4$"
+    },
+    {
+      "id": "nested-bound-conditional",
+      "area": "calculation",
+      "input": "$P(X>0) = 1-P(X=0) = 0.5$",
+      "expected": "$P(X>0) = 1-P(X=0)$  \n$P(X>0) = 0.5$"
+    },
+    {
       "id": "strict-bound",
       "area": "calculation",
       "input": "$|x^2 - 4| = |x-2|\\,|x+2| < 5|x-2| < 5 \\cdot \\frac{\\varepsilon}{5} = \\varepsilon$",

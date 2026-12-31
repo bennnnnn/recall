@@ -76,6 +76,11 @@ function breakEnd(expr: string, index: number): number {
   return index + 1;
 }
 
+const RELATIONS = new Set([
+  "lt", "gt", "le", "ge", "leq", "geq", "leqslant", "geqslant", "ne", "neq", "lesssim", "gtrsim",
+  "sim", "simeq", "equiv", "in", "notin", "to", "implies", "iff", "Rightarrow", "Leftrightarrow", "rightarrow",
+]);
+
 function tokenize(expr: string): Tok[] {
   const out: Tok[] = [];
   let brace = 0;
@@ -88,7 +93,8 @@ function tokenize(expr: string): Tok[] {
     if (char === "\\") {
       const { name, end } = commandEnd(expr, index);
       let kind = "command";
-      if (name === "approx") kind = "approx";
+      if (RELATIONS.has(name)) kind = "relation";
+      else if (name === "approx") kind = "approx";
       else if (name === "quad" || name === "qquad") kind = "break";
       out.push({ kind, start: index, end, top });
       index = end;
@@ -100,7 +106,9 @@ function tokenize(expr: string): Tok[] {
     else if (char === ")") paren = Math.max(0, paren - 1);
     else if (char === "[") bracket += 1;
     else if (char === "]") bracket = Math.max(0, bracket - 1);
-    else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
+    else if (top && ("<>≤≥≠≈≲≳≡∈∉⇒⇔→".includes(char) || expr.startsWith("!=", index))) {
+      out.push({ kind: "relation", start: index, end: index + 1, top });
+    } else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
     // "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
     else if (char === ";" && top) out.push({ kind: "break", start: index, end: index + 1, top: true });
     else if (char === "," && top && !thousandsSeparator(expr, index)) {
@@ -177,7 +185,9 @@ function isSimpleNumeric(segment: string): boolean {
 }
 
 function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
-  const ops = tokenize(expr).filter((tok) => tok.top && (tok.kind === "equals" || tok.kind === "approx"));
+  const tokens = tokenize(expr);
+  if (tokens.some((tok) => tok.top && tok.kind === "relation")) return { ops: [], segments: [expr] };
+  const ops = tokens.filter((tok) => tok.top && (tok.kind === "equals" || tok.kind === "approx"));
   const segments: string[] = [];
   let start = 0;
   for (const op of ops) {
@@ -188,12 +198,10 @@ function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
   return { ops, segments };
 }
 
-const OTHER_RELATION = /[<>≤≥≠≈≲≳≡∈∉⇒⇔→]|!=|\\(?:lt|gt|le|ge|leq|geq|leqslant|geqslant|ne|neq|lesssim|gtrsim|sim|simeq|equiv|in|notin|to|implies|iff|Rightarrow|Leftrightarrow|rightarrow)(?![a-zA-Z])/;
-
 function equalsChain(expr: string): string[] | null {
   const { ops, segments } = equalsSegments(expr);
   // Repeating the left side across a bound can turn a = b < c = d into a = d.
-  if (ops.length < 2 || OTHER_RELATION.test(expr)) return null;
+  if (ops.length < 2) return null;
   if (ops.some((op, i) => op.kind === "approx" && ops[i + 1]?.kind === "equals")) return null;
   if (segments.some((part) => !part.trim())) return null;
   if (segments.slice(1, -1).some(segmentBlocksChain)) return null;

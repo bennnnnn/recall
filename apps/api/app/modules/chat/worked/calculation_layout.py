@@ -90,6 +90,12 @@ def _command_end(text: str, index: int) -> tuple[str, int]:
     return text[cursor], cursor + 1
 
 
+_RELATIONS = frozenset(
+    "lt gt le ge leq geq leqslant geqslant ne neq lesssim gtrsim sim simeq equiv in notin "
+    "to implies iff Rightarrow Leftrightarrow rightarrow".split()
+)
+
+
 def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
     """Yield ``(kind, start, end, top_level)`` for relations and row breaks."""
     out: list[tuple[str, int, int, bool]] = []
@@ -102,7 +108,9 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
         if char == "\\":
             name, end = _command_end(expr, index)
             kind = "command"
-            if name == "approx":
+            if name in _RELATIONS:
+                kind = "relation"
+            elif name == "approx":
                 kind = "approx"
             elif name in {"quad", "qquad"}:
                 kind = "break"
@@ -121,6 +129,8 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
             bracket += 1
         elif char == "]":
             bracket = max(0, bracket - 1)
+        elif top and (char in "<>≤≥≠≈≲≳≡∈∉⇒⇔→" or expr.startswith("!=", index)):
+            out.append(("relation", index, index + 1, True))
         elif char == "=" and top:
             out.append(("equals", index, index + 1, True))
         elif char == ";" and top:
@@ -184,7 +194,10 @@ def _equals_segments(
     expr: str,
 ) -> tuple[list[tuple[str, int, int, bool]], list[str]]:
     """The top-level = and ≈ of ``expr`` and the sides between them."""
-    ops = [tok for tok in _tokenize(expr) if tok[3] and tok[0] in {"equals", "approx"}]
+    tokens = _tokenize(expr)
+    if any(tok[3] and tok[0] == "relation" for tok in tokens):
+        return [], [expr]
+    ops = [tok for tok in tokens if tok[3] and tok[0] in {"equals", "approx"}]
     segments: list[str] = []
     start = 0
     for _kind, op_start, op_end, _top in ops:
@@ -194,18 +207,11 @@ def _equals_segments(
     return ops, segments
 
 
-_OTHER_RELATION = re.compile(
-    r"[<>≤≥≠≈≲≳≡∈∉⇒⇔→]|!=|\\(?:lt|gt|le|ge|leq|geq|leqslant|geqslant|ne|neq|"
-    r"lesssim|gtrsim|sim|simeq|equiv|in|notin|to|implies|iff|"
-    r"Rightarrow|Leftrightarrow|rightarrow)(?![a-zA-Z])"
-)
-
-
 def _equals_chain(expr: str) -> list[str] | None:
     ops, segments = _equals_segments(expr)
     # Repeating the left side across a bound can assert a false equality
     # (a = b < c = d). An approximation cannot become exact again either.
-    if len(ops) < 2 or _OTHER_RELATION.search(expr):
+    if len(ops) < 2:
         return None
     if any(a[0] == "approx" and b[0] == "equals" for a, b in pairwise(ops)):
         return None
