@@ -17,6 +17,11 @@ def _scene(q: str) -> SimulationBlockSpec:
     ("kind", "drive", "lift", "side"),
     [
         ("first-class", 80, 20, -1),
+        ("class I", 80, 20, -1),
+        ("class II", 80, 20, 1),
+        ("III-class", 20, 80, 1),
+        ("class 3", 20, 80, 1),
+        ("class III", 20, 80, 1),
         ("class 2", 80, 20, 1),
         ("third class", 20, 80, 1),
     ],
@@ -73,6 +78,10 @@ def test_slope_and_dimensions_follow_the_given_geometry(q: str) -> None:
 @pytest.mark.parametrize(
     "setup",
     [
+        "A class IV lever with effort arm 1 m and load arm 2 m",
+        "A class I or class III lever with effort arm 1 m and load arm 2 m",
+        "A 5 m ramp rising 1 m with a crate sliding down the slope",
+        "A 5 m ramp rising 1 m with a crate pushed up and down",
         "A third-class lever with effort arm 2 m and load arm 1 m",
         "A lever with effort arm 1 m and effort arm 2 m",
         "A lever with effort arm 1 m and load arm 2 m and another arm of three metres",
@@ -85,3 +94,13 @@ def test_slope_and_dimensions_follow_the_given_geometry(q: str) -> None:
 def test_no_incomplete_or_conflicting_machine(setup: str) -> None:
     q = setup + ". The load is 400 N and the effort is 150 N. Draw the machine."
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize("action", ["pushed down", "pulled downhill along", "pushed down along"])
+def test_force_along_negative_slope(action: str) -> None:
+    q = f"A 600 N crate is {action} a 5 m ramp rising 1 m. The effort is 150 N along the ramp. Draw it."
+    s = _scene(q)
+    effort, load, length, rise = s.vectors
+    assert effort.dx < 0 and effort.dy == pytest.approx(-30)
+    assert load.dy == -600 and length.dx > 0 and rise.dy == 1
+    assert s.alt and "down the ramp" in s.alt

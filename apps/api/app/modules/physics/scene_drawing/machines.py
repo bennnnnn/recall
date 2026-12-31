@@ -17,14 +17,30 @@ from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 from app.modules.physics.unread import unread_in_request
+from app.modules.physics.vertical_work import downward_displacement
 
 _LEVER = re.compile(r"\blever\b", re.I)
 _RAMP = re.compile(r"\b(?:ramp|inclined plane|slope|plank)\b", re.I)
-_CLASS = re.compile(r"\b(first|second|third|1st|2nd|3rd)[ -]class\b|\bclass\s+([123])\b", re.I)
+_ORDERS = (
+    ("first", "1st", "1", "i"),
+    ("second", "2nd", "2", "ii"),
+    ("third", "3rd", "3", "iii"),
+)
+_ORDER = {label: n for n, group in enumerate(_ORDERS, 1) for label in group}
+_TOKEN = "|".join(_ORDER)
+_CLASS = re.compile(rf"\b({_TOKEN})[ -]+class\b|\bclass[ -]+({_TOKEN})\b")
+_DOWN = re.compile(r"\bdown(?:hill|slope|wards?)?\b", re.I)
+_UP = re.compile(r"\bup(?:hill|slope|wards?)?\b", re.I)
+# A motion direction alone cannot determine the applied force (e.g. braking).
+_DRIVE = re.compile(
+    r"\b(?:push(?:es|ed|ing)?|pull(?:s|ed|ing)?|effort)"
+    r"(?:\s+(?:is|acts?|directed|applied|points?))*\s*$",
+    re.I,
+)
 # A schematic with the load and effort alone is not a free-body diagram.
 _OTHER = re.compile(
     r"\b(?:pulleys?|gears?|fulcrums|levers|ramps|free[ -]body|FBD|"
-    r"horizontal(?:ly)?|vertical(?:ly)?|left|right|downhill|perpendicular|"
+    r"horizontal(?:ly)?|vertical(?:ly)?|left|right|perpendicular|"
     r"accelerat\w*|frictional force|not|instead|except)\b",
     re.I,
 )
@@ -102,7 +118,7 @@ def machine_scene(question: str) -> SimulationBlockSpec | None:
         return None
     if any(len(given_number(v)) > 14 for v in (m.drive, m.lift, m.effort, m.load)):
         return None
-    return _lever(m, question) if lever else _ramp(m)
+    return _lever(m, question) if lever else _ramp(m, question)
 
 
 def _measure(anchor: list[float], dx: float, dy: float, value: float) -> SimulationVector:
@@ -113,11 +129,10 @@ def _measure(anchor: list[float], dx: float, dy: float, value: float) -> Simulat
 
 def _lever(m: _Machine, question: str) -> SimulationBlockSpec | None:
     classes = _CLASS.findall(question.lower())
-    if len(classes) > 1:
+    if len(classes) > 1 or len(classes) != len(re.findall(r"\bclass\b", question, re.I)):
         return None
     # Without a named class, show one possible arrangement explicitly.
-    order = (classes[0][0] or classes[0][1])[0] if classes else "1"
-    kind = {"f": 1, "s": 2, "t": 3, "1": 1, "2": 2, "3": 3}[order]
+    kind = _ORDER[classes[0][0] or classes[0][1]] if classes else 1
     if kind != 1 and (m.drive == m.lift or (m.drive > m.lift) != (kind == 2)):
         return None
     a = -m.drive if kind == 1 else m.drive
@@ -152,8 +167,20 @@ def _lever(m: _Machine, question: str) -> SimulationBlockSpec | None:
     )
 
 
-def _ramp(m: _Machine) -> SimulationBlockSpec | None:
-    if m.lift >= m.drive:
+def _drive_sign(question: str) -> int | None:
+    down = _DOWN.search(question)
+    if not down:
+        return None if downward_displacement(question, 0, len(question)) else 1
+    if _UP.search(question) or _DOWN.search(question, down.end()):
+        return None
+    # Accept a direction attached to an applied effort. Do not transfer a
+    # direction across a clause or through another action.
+    return -1 if _DRIVE.search(question[: down.start()]) else None
+
+
+def _ramp(m: _Machine, question: str) -> SimulationBlockSpec | None:
+    sign = _drive_sign(question)
+    if sign is None or m.lift >= m.drive:
         return None
     sine = m.lift / m.drive
     cosine = math.sqrt(1 - sine * sine)
@@ -173,8 +200,8 @@ def _ramp(m: _Machine) -> SimulationBlockSpec | None:
         vectors=[
             SimulationVector(
                 anchor=centre,
-                dx=cosine * m.effort,
-                dy=sine * m.effort,
+                dx=sign * cosine * m.effort,
+                dy=sign * sine * m.effort,
                 label=f"Effort {given_number(m.effort)} N",
             ),
             SimulationVector(
@@ -185,6 +212,7 @@ def _ramp(m: _Machine) -> SimulationBlockSpec | None:
         ],
         alt=(
             f"A {given_number(m.drive)} m ramp rises {given_number(m.lift)} m. "
-            f"Effort {given_number(m.effort)} N up the ramp, load {given_number(m.load)} N down."
+            f"Effort {given_number(m.effort)} N {'up' if sign > 0 else 'down'} the ramp, "
+            f"load {given_number(m.load)} N down."
         ),
     )
