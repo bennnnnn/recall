@@ -21,8 +21,7 @@ from app.modules.physics.extractors.optics_laws import (
     diverging_lens_image,
     image_distance,
 )
-from app.modules.physics.extractors.unit_patterns import NUMBER
-from app.modules.physics.optic_elements import diverging_element
+from app.modules.physics.optic_elements import REFRACTIVE_INDEX, diverging_element
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.text.text_match import has_equation
@@ -146,7 +145,7 @@ def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _OPTICS_CUES):
         return None
-    without_index_assignments = re.sub(r"\bn[12]\s*=\s*" + NUMBER, "", cleaned, flags=re.I)
+    without_index_assignments = REFRACTIVE_INDEX.sub("", cleaned)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None
     # The image's place and size asked together, any element: signs said in words.

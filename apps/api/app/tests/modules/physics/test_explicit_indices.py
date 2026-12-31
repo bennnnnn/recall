@@ -138,3 +138,26 @@ def test_explicit_indices_bind_in_order_across_solver_and_scene(
     assert problem_fences([json.dumps(block)], text, [], True)
     values.update(index_from=target, index=source)
     assert not problem_fences([json.dumps(block)], text, [], True)
+
+
+@pytest.mark.parametrize(
+    "source", ["air (n1 = 1)", "air of refractive index 1", "a vacuum (n = 1)"]
+)
+def test_unit_source_does_not_supply_the_unknown_destination(source: str) -> None:
+    q = (
+        f"Light passes from {source} into glass at an angle of incidence of 45° "
+        "and an angle of refraction of 30°. Find the refractive index of the glass."
+    )
+    reading = extract_physics_intent(q)
+    assert reading and reading.physics_op == "refractive_index"
+    assert solve_physics(reading).quantities[0].value == pytest.approx(2**0.5)
+
+
+@pytest.mark.parametrize("transition", ["air into glass (n2 = 1)", "air (n1 = 1.1) into glass"])
+def test_unit_source_assumption_does_not_swallow_other_assignments(transition: str) -> None:
+    q = (
+        f"Light passes from {transition} at an angle of incidence of 45° "
+        "and an angle of refraction of 30°. Find the refractive index of the glass."
+    )
+    reading = extract_physics_intent(q)
+    assert not reading or reading.physics_op != "refractive_index"

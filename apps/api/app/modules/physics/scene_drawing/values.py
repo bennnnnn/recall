@@ -245,8 +245,6 @@ class Stated:
         if given.dimension is None:
             prefix = self.text[max(0, given.start - 32) : given.start]
             speed = _INITIAL_VELOCITY.search(prefix) is not None
-        from app.modules.physics.release import released_from_rest
-
         return speed and released_from_rest(self.text)
 
     def restated(self, given: Given) -> bool:
@@ -314,6 +312,16 @@ class Stated:
         start = max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
         end_match = _SENTENCE_END.search(self.text, given.end)
         return self.text[start : end_match.start() if end_match else len(self.text)]
+
+
+# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
+_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
+
+
+def released_from_rest(text: str) -> bool:
+    """The body starts from rest ("released from rest", "falls from rest", the scenes'
+    ``starts_from_rest``) or is let go ("dropped")."""
+    return starts_from_rest(text) or _LET_GO.search(plain_text(text)) is not None
 
 
 def starts_from_rest(text: str) -> bool:

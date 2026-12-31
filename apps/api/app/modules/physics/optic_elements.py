@@ -24,15 +24,24 @@ _ASSIGNMENT = r"(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])"
 REFRACTIVE_INDEX = re.compile(
     rf"\b(?:(?:refractive\s+index|index\s+of\s+refraction)\s*{_ASSIGNMENT}?"
     rf"|n(?:_?[12])?\b\s*{_ASSIGNMENT})\s*"
-    r"(-?\d+(?:\.\d+)?)",
+    r"(-?\d+(?:\.\d+)?)(?!\w|\.\d|\s*[-+*/^])",
     re.IGNORECASE,
 )
-_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|a\s+vacuum)\b")
+_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|(?:a\s+)?vacuum)\b")
 MEDIUM_TRANSITION = re.compile(
     # A comparison with a value ("index equal to 1") stays in its medium.
     r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b",
     re.IGNORECASE,
 )
+
+
+def incident_air_clause(lower: str) -> str | None:
+    """The source's description, excluding any destination values."""
+    source = _INCIDENT_AIR.search(lower)
+    if not source:
+        return None
+    transition = MEDIUM_TRANSITION.search(lower, source.end())
+    return lower[source.end() : transition.start() if transition else len(lower)]
 
 
 def implied_incident_index(lower: str) -> float | None:
@@ -41,15 +50,13 @@ def implied_incident_index(lower: str) -> float | None:
     Read the source's own quantities, ending at the transition. A number
     attached to the destination cannot suppress an incident default.
     """
-    source = _INCIDENT_AIR.search(lower)
-    if not source:
+    clause = incident_air_clause(lower)
+    if clause is None:
         return None
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
 
-    transition = MEDIUM_TRANSITION.search(lower, source.end())
-    end = transition.start() if transition else len(lower)
-    incident = read_givens(lower[source.end() : end], PHYSICS_UNITS)
+    incident = read_givens(clause, PHYSICS_UNITS)
     return None if any(item.dimension is None for item in incident) else 1.0
 
 
