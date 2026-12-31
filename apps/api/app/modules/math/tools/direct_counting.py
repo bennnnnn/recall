@@ -173,6 +173,12 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
         return None
     if not fresh:
         return _last_fact(chat)
+    # A named representation owns the whole request, even when the
+    # student also writes a fact that can be counted.
+    from app.modules.math.tools.extractors.teaching import extract_teaching_intent
+
+    if extract_teaching_intent(line) is not None:
+        return None
     # Ordinary closed sums already have their own answer and teaching paths.
     if written_arithmetic_request(line) is not None:
         return None

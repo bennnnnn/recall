@@ -126,3 +126,9 @@ async def test_a_hint_never_counts_to_the_result(
     assert verified.response_intent and not verified.response_intent.reveal_answer
     assert verified.canonical_answer and verified.canonical_answer not in reply
     assert "```" not in reply
+
+
+@pytest.mark.parametrize("line", ["Show ten frames for 7 + 5.", "Show an array of 3 x 4."])
+def test_explicit_teaching_request_keeps_its_representation(line: str) -> None:
+    assert counting_problem([], line) is None
+    assert counting_problem(_exchange("1+5", "6"), line) is None
