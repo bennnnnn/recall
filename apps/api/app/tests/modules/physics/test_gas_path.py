@@ -130,3 +130,16 @@ def test_no_checked_work_for_an_unsupported_process(constraint: str) -> None:
     intent = extract_physics_intent(q)
     assert intent is None or intent.physics_op != "isobaric_work"
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reference", ["(gauge)", "above atmospheric pressure", "relative to ambient"]
+)
+async def test_reference_pressure_reaches_the_unverified_reply(reference: str) -> None:
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = f"A gas expands from 2 L to 5 L at constant pressure 150 kPa {reference}. Find the work."
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block is None
+    assert note and "absolute pressure" in note and "reference pressure" in note

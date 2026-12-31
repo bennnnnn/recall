@@ -53,3 +53,18 @@ def single_isobar(question: str) -> bool:
         if not (ASK_VERBS.match(clause) or asks_for_a_drawing(clause) or asks_to_see(clause)):
             return False
     return True
+
+
+def pressure_reference_note(question: str) -> str:
+    """Keep the pressure datum when a template cannot check the calculation."""
+    if not _RELATIVE.search(question) or not re.search(
+        r"\b(?:pressure|isobaric|gas|[km]?pa|psi|bar)\b", question, re.I
+    ):
+        return ""
+    return (
+        "Distinguish gauge and absolute pressure. Total gas boundary work uses absolute "
+        "pressure, so add the reference pressure to gauge pressure first. If that reference "
+        "is unspecified, leave it symbolic and explain why the total is undetermined. "
+        "Never silently assume an atmosphere. The gauge area alone gives work relative "
+        "to that reference. Use a pressure difference directly only when requested. "
+    )
