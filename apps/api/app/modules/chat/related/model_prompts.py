@@ -29,11 +29,12 @@ _SIMILAR = (
 )
 
 QUESTION_NOTE = (
-    "Optional metadata only after the complete final answer, outside all fences: "
+    "Metadata, only after the complete final answer and outside all fences: "
     f"{_SIMILAR}"
     "Match the answer's language. Omit metadata for small talk, drafts, personal updates, tool "
     "calls or questions awaiting the user. "
-    "Otherwise append one final line in this format:\n" + _MARKER + '{"questions":["..."]}'
+    "After every other answer, a how-to, an explanation or a worked problem, end with one "
+    "final line in this format:\n" + _MARKER + '{"questions":["..."]}'
 )
 
 # A reply the server wrote whole (a directly solved "Solve x+1=2") has no answering model.
