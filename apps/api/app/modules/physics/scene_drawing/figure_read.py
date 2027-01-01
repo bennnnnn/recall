@@ -40,6 +40,7 @@ from app.modules.physics.scene_drawing.contract import (
     VECTORS_DRAW_CONTRACT,
     WAVE_VOCABULARY,
 )
+from app.modules.physics.scene_drawing.schematics.contract import SCHEMATIC_CONTRACT
 from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.services.stem.figure_read_message import figure_read_message
 
@@ -118,6 +119,7 @@ def _prompt(asked: bool) -> str:
         # Asked to see: a law's curve, a field's lines, a wave, and a setup with no values
         # as an illustration.
         blocks += [
+            SCHEMATIC_CONTRACT,
             RELATION_VOCABULARY,
             FIELD_DRAW_CONTRACT,
             WAVE_VOCABULARY,
@@ -188,7 +190,23 @@ def problem_fences(
     so a line that is no part of it ("for the exercise i got 0.314 s, option b" before
     "animate the pendulum") draws nothing rather than a picture of another setting (review
     of #2782)."""
+    from app.modules.physics.fence import scene_fence
     from app.modules.physics.scene_drawing.build import physics_fences
+    from app.modules.physics.scene_drawing.schematics.read import schematic_for
+
+    drawings = []
+    if asked:
+        # Hold each block to its own system in a multi-picture turn. Only a
+        # single request can use the standalone fallback without a matching read.
+        multi = len(descriptions) > 1
+        for group in [[raw] for raw in descriptions[:_MOST_BLOCKS]] if multi else [descriptions]:
+            drawing = schematic_for(
+                group, problem_text(question, earlier), followup=bool(earlier) or multi
+            )
+            if drawing:
+                drawings.append(scene_fence(drawing.model_dump(mode="json", exclude_none=True)))
+        if drawings and not multi:
+            return drawings
 
     fences = physics_fences(
         descriptions,
@@ -198,11 +216,12 @@ def problem_fences(
         asked,  # but only the student's own request reads a setup with its question
     )
 
+    if drawings:
+        return list(dict.fromkeys([*drawings, *fences]))[:_MOST_BLOCKS]
     if fences or not asked or earlier:
         return fences
     # A missing model description must not lose a motion the whole
     # question independently determines. Never infer from a partial follow-up.
-    from app.modules.physics.fence import scene_fence
     from app.modules.physics.force_drawn import sliding
     from app.modules.physics.force_pictures import force_picture
     from app.modules.physics.scene_drawing.known_setup import stated_scene

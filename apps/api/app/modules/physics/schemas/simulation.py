@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from app.modules.physics.schemas.field_lines import FieldSpec
 from app.modules.physics.schemas.scene_titles import TitleKey
+from app.modules.physics.schemas.schematic import Schematic
 
 # Matches GraphBlockSpec.points: the solver never legitimately needs more
 # samples than the canonical solve produced.
@@ -430,6 +431,7 @@ SimulationType = Literal[
     "rays",
     "wave",
     "field",
+    "schematic",
 ]
 
 # The one place a scene's `type` values are written down. Both the fence layer
@@ -453,12 +455,19 @@ _DEFAULT_TITLES: dict[str, str] = {
     "rays": "Ray Diagram",
     "wave": "Wave",
     "field": "Electric Field",
+    "schematic": "Physics diagram",
 }
 
 ArrowKind = Literal["gravity", "velocity", "centripetal", "normal", "friction"]
-_BODILESS = frozenset({"circuit", "rays", "wave", "field"})
+_BODILESS = frozenset({"circuit", "rays", "wave", "field", "schematic"})
 # The object each diagram carries, and only it.
-_DIAGRAM_FIELDS = (("circuit", "circuit"), ("rays", "optics"), ("wave", "wave"), ("field", "field"))
+_DIAGRAM_FIELDS = (
+    ("circuit", "circuit"),
+    ("rays", "optics"),
+    ("wave", "wave"),
+    ("field", "field"),
+    ("schematic", "schematic"),
+)
 
 
 class SimulationBlockSpec(BaseModel):
@@ -527,6 +536,7 @@ class SimulationBlockSpec(BaseModel):
     optics: OpticsSpec | None = None
     wave: WaveSpec | None = None
     field: FieldSpec | None = None
+    schematic: Schematic | None = None
     # The x and y axes a vector diagram stands on (``SimulationAxes``).
     axes: SimulationAxes | None = None
 
@@ -543,6 +553,10 @@ class SimulationBlockSpec(BaseModel):
         if self.type in _BODILESS and any(v.role != "measure" for v in self.vectors):
             # Only a measure line has meaning on a diagram the phone lays out.
             raise ValueError(f"a {self.type} diagram draws only measure lines")
+        # A schematic already includes every annotation in its sampled drawing.
+        # Mobile rejects separate world-space angles and measure vectors on it.
+        if self.schematic is not None and (self.vectors or self.angles):
+            raise ValueError("a schematic carries its own measurements and angles")
         for kind, field_name in _DIAGRAM_FIELDS:
             if (self.type == kind) != (getattr(self, field_name) is not None):
                 raise ValueError(f"a {kind} scene, and only one, carries `{field_name}`")
@@ -626,5 +640,6 @@ class SimulationBlockSpec(BaseModel):
             optics=None,
             wave=None,
             field=None,
+            schematic=None,
             axes=None,
         )

@@ -58,10 +58,21 @@ def _particle_in_box(cleaned: str) -> PhysicsIntent | None:
     )
 
 
+def specifies_nuclear_charge(text: str) -> bool:
+    """The neutral-hydrogen formula cannot represent an arbitrary nuclear charge."""
+    return bool(
+        re.search(
+            r"hydrogen(?:[-\u2010\u2011\u2013\s]+like|ic)|atomic\s+number|\bZ\s*(?:=|:|\bis\b)",
+            text,
+            re.I,
+        )
+    )
+
+
 def _hydrogen_level(cleaned: str) -> PhysicsIntent | None:
     """The energy of one hydrogen level."""
     # Z = 1 is this law. A stated atomic number is the hydrogen-like formula.
-    if re.search(r"hydrogen-like|hydrogenic|atomic number|\bZ\s*=", cleaned, re.IGNORECASE):
+    if specifies_nuclear_charge(cleaned):
         return None
     # One level is its energy; two ("falls from n = 3 to n = 2") are a
     # transition, whose photon the level formula would misreport as E₃.
