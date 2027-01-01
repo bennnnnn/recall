@@ -109,8 +109,20 @@ _FORCE_NAME = re.compile(
     + r")\b(?:[ -]+forces?\b)?"
 )
 _FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
+# "The force acts for 3 s", "when this force stops": the force already measured, unless the
+# words after it say whose it is ("the force of the wind").
+_SAME_FORCE = re.compile(r"\b(?:the|this|that|the\s+same)\s+$")
+_ITS_SOURCE = re.compile(r"\s+(?:of|from|by|due|exerted|between|in|on|that|which)\b")
 _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
 _CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
+
+
+def _refers_back(clause: str, name: re.Match[str]) -> bool:
+    return (
+        name.group() == "force"
+        and _SAME_FORCE.search(clause, 0, name.start()) is not None
+        and _ITS_SOURCE.match(clause, name.end()) is None
+    )
 
 
 def _unbound_force(lower: str) -> bool:
@@ -124,7 +136,10 @@ def _unbound_force(lower: str) -> bool:
             continue
         for clause in _CLAUSE.split(setup):
             names = [m for m in _FORCE_NAME.finditer(clause) if not force_set_aside(clause, m)]
-            if names and len(names) > len(_FORCE_VALUE.findall(clause)):
+            values = len(_FORCE_VALUE.findall(clause))
+            if not values:
+                names = [m for m in names if not _refers_back(clause, m)]
+            if len(names) > values:
                 return True
     return False
 
