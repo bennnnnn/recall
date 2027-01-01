@@ -291,6 +291,9 @@ _DRAW_NOT_A_PICTURE = frozenset(
         "inspiration",
         "lots",
         "straws",
+        # "Draw twice without replacement": taken from a bag.
+        "once",
+        "twice",
     }
 )
 

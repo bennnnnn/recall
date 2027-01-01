@@ -380,3 +380,55 @@ async def test_a_reply_that_asks_for_the_numbers_owes_no_line(
 ) -> None:
     text = held_to_the_ask(reply, _ctx(line, _decision("maths", "graph")), "en")
     assert (not_drawn_line("graph", "en") in text) is says_so
+
+
+@pytest.mark.parametrize("ask", ["Draw a probability tree for a fair die.", "expanded form of 347"])
+@pytest.mark.asyncio
+async def test_teaching_picture_fulfills_a_diagram_request(ask: str) -> None:
+    from app.modules.chat.owed_picture import drawn_kinds, dropped_kind
+    from app.tests.modules.math.test_math_teaching import _block
+
+    _, block = _block(ask)
+    reply = block.direct_reply
+    assert reply
+    assert drawn_kinds(reply) == {"diagram"}
+    assert held_to_the_ask(reply, _ctx(ask, _decision("maths", "diagram")), "en") == reply
+    assert dropped_kind(reply, "The answer.") == "diagram"
+
+
+@pytest.mark.parametrize("data", ['{"type":"fraction"}', '{"type":"ten_frame"}', "[]", "{"])
+def test_work_or_invalid_card_is_no_drawing(data: str) -> None:
+    assert not shows_a_picture(f"```arithmetic\n{data}\n```")
+
+
+@pytest.mark.parametrize("ask", ["ten frame for 7 + 5", "array of 3 by 4"])
+def test_only_explicit_grids_fulfil_a_drawing(ask: str) -> None:
+    import json
+
+    from app.tests.modules.math.test_math_teaching import _block, _picture
+
+    _, block = _block(ask)
+    assert block.direct_reply and shows_a_picture(block.direct_reply)
+    old = dict(_picture(block))
+    del old["requested"]
+    assert not shows_a_picture(f"```arithmetic\n{json.dumps(old)}\n```")
+
+
+@pytest.mark.parametrize(
+    "ask, visible",
+    [
+        ("Draw a probability tree for a fair die.", True),
+        ("Show scatter plot of (1, 2), (3, 4)", False),
+    ],
+)
+def test_summary_and_reply_agree_on_visual_cards(ask: str, visible: bool) -> None:
+    from app.modules.chat.compaction import summary_text
+    from app.tests.modules.math.test_math_teaching import _block
+
+    _, block = _block(ask)
+    assert block.direct_reply
+    assert shows_a_picture(block.direct_reply) is visible
+    summary = summary_text(block.direct_reply)
+    assert ("[shown: a diagram]" in summary) is visible
+    if visible:
+        assert '"branches"' not in summary

@@ -66,6 +66,7 @@ class NumberBondSpec(BaseModel):
 
 
 class TenFrameSpec(BaseModel):
+    requested: bool = False
     type: Literal["ten_frame"] = "ten_frame"
     first: int = Field(ge=0, le=9)
     second: int = Field(ge=0, le=9)
@@ -86,6 +87,7 @@ class TenFrameSpec(BaseModel):
 
 
 class ArraySpec(BaseModel):
+    requested: bool = False
     type: Literal["array"] = "array"
     rows: int = Field(ge=1, le=10)
     columns: int = Field(ge=1, le=10)
@@ -275,12 +277,17 @@ class ScatterSpec(BaseModel):
 class ProbabilityBranch(BaseModel):
     label: str
     probability: str
+    # probability is the joint probability of reaching this node.
+    # The conditional edge probability is different after the first draw.
+    conditional: str | None = None
+    selected: bool = False
     children: list[ProbabilityBranch] = Field(default_factory=list, max_length=6)
 
 
 class ProbabilityTreeSpec(BaseModel):
     type: Literal["probability_tree"] = "probability_tree"
     branches: list[ProbabilityBranch] = Field(min_length=2, max_length=6)
+    # The asked event's probability; empty when the tree alone was asked.
     answer: str
     speech: str
 

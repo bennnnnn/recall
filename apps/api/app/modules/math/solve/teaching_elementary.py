@@ -156,6 +156,7 @@ def ten_frame_spec(first: int, second: int, answer: str | None = None) -> TenFra
     else:
         speech = f"{first} plus {second} fills {total} cells in the ten frame."
     return TenFrameSpec(
+        requested=True,
         first=first,
         second=second,
         make_ten=make_ten,
@@ -172,6 +173,7 @@ def array_spec(rows: int, columns: int, answer: str | None = None) -> ArraySpec 
         return None
     product = rows * columns
     return ArraySpec(
+        requested=True,
         rows=rows,
         columns=columns,
         product=product,

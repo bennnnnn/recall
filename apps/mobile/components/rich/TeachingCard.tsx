@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { cardFrame } from "@/components/rich/cardFrame";
 import { CountingPicture } from "@/components/rich/CountingPicture";
 import { MathText } from "@/components/rich/MathText";
+import { ProbabilityTree } from "@/components/rich/ProbabilityTree";
 import { spokenText } from "@/lib/markdown/plain";
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
 import { Radius } from "@/lib/theme/radius";
@@ -57,6 +58,8 @@ function Picture({ spec, styles }: { spec: TeachingSpec; styles: ReturnType<type
       return <Box spec={spec} styles={styles} />;
     case "histogram":
       return <Histogram spec={spec} styles={styles} />;
+    case "probability_tree":
+      return <ProbabilityTree spec={spec} />;
     case "counting":
       return <CountingPicture spec={spec} />;
     default:

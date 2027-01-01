@@ -352,11 +352,10 @@ export function ArithmeticWorkBlock({ content }: { content: string }) {
   const spec = teaching ? null : parseArithmeticWork(content);
   const fraction = teaching || spec ? null : parseFractionWork(content);
   useFenceRefused("arithmetic", content, !teaching && !spec && !fraction, ARITHMETIC_BODY);
-  // Bonds, dot arrays, and ten frames repeat the fact the answer line states.
+  // Old automatic cards repeated the answer. Only draw explicitly requested grids.
   if (
     teaching?.type === "number_bond" ||
-    teaching?.type === "array" ||
-    teaching?.type === "ten_frame"
+    ((teaching?.type === "array" || teaching?.type === "ten_frame") && teaching.requested !== true)
   ) {
     return null;
   }

@@ -1,10 +1,9 @@
-"""Verified data pictures: box plot, frequency, stem-and-leaf, histogram, scatter, trees."""
+"""Verified data pictures: box plot, frequency, stem-and-leaf, histogram, scatter."""
 
 from __future__ import annotations
 
 import math
 import statistics
-from fractions import Fraction
 
 from app.modules.math.schemas.teaching import (
     BoxPlotSpec,
@@ -12,8 +11,6 @@ from app.modules.math.schemas.teaching import (
     FrequencyTableSpec,
     HistogramBin,
     HistogramSpec,
-    ProbabilityBranch,
-    ProbabilityTreeSpec,
     ScatterPoint,
     ScatterSpec,
     StemLeafRow,
@@ -138,59 +135,3 @@ def scatter_spec(payload: str) -> ScatterSpec | None:
         answer=listed,
         speech=f"The scatter plot has the points {listed}.",
     )
-
-
-def probability_tree_spec(kind: str) -> ProbabilityTreeSpec | None:
-    if kind == "coin":
-        branches = [
-            ProbabilityBranch(label="heads", probability=r"\frac{1}{2}"),
-            ProbabilityBranch(label="tails", probability=r"\frac{1}{2}"),
-        ]
-        speech = "A fair coin has two branches, heads and tails, each with probability 1/2."
-    elif kind == "coins2":
-        branches = [
-            ProbabilityBranch(
-                label=first,
-                probability=r"\frac{1}{2}",
-                children=[
-                    ProbabilityBranch(label=f"{first}, {second}", probability=r"\frac{1}{4}")
-                    for second in ("heads", "tails")
-                ],
-            )
-            for first in ("heads", "tails")
-        ]
-        speech = "Two fair coin flips have four outcomes, each with probability 1/4."
-    elif kind == "die":
-        branches = [
-            ProbabilityBranch(label=str(face), probability=r"\frac{1}{6}") for face in range(1, 7)
-        ]
-        speech = "A fair die has six branches, each with probability 1/6."
-    else:
-        return None
-    if not _leaves_sum_to_one(branches):
-        return None
-    return ProbabilityTreeSpec(branches=branches, answer=speech, speech=speech)
-
-
-def _leaves_sum_to_one(branches: list[ProbabilityBranch]) -> bool:
-    total = Fraction(0)
-
-    def walk(branch: ProbabilityBranch) -> None:
-        nonlocal total
-        if branch.children:
-            for child in branch.children:
-                walk(child)
-            return
-        total += _latex_fraction(branch.probability)
-
-    for branch in branches:
-        walk(branch)
-    return total == 1
-
-
-def _latex_fraction(value: str) -> Fraction:
-    inside = value.removeprefix(r"\frac{").removesuffix("}")
-    numerator, separator, denominator = inside.partition("}{")
-    if not separator:
-        raise ValueError(value)
-    return Fraction(int(numerator), int(denominator))

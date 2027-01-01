@@ -357,6 +357,18 @@ def _asks_another_operation(text: str, intent: MathIntent) -> bool:
     7 and x - y = 2. Find x, then find y." is one system, solved once, whose solution holds
     both, where "then find" was read as a request the reading did not carry and the system
     went unsolved (2026-12-14)."""
+    if intent.teaching_op == "probability_tree" and intent.teaching_payload:
+        # The same closed request may specify both the entire distribution
+        # and one path through it. Check the full text, never a trimmed prefix.
+        from app.modules.math.tools.extractors.teaching import extract_teaching_intent
+
+        complete = extract_teaching_intent(text)
+        if (
+            complete
+            and complete.teaching_op == intent.teaching_op
+            and complete.teaching_payload == intent.teaching_payload
+        ):
+            return False
     unknowns = set(intent.system_variables or [])
     if intent.kind == "equation" and intent.variable:
         unknowns.add(intent.variable)

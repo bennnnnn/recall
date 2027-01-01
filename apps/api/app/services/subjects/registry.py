@@ -65,7 +65,9 @@ from app.modules.chemistry.subject import CHEMISTRY_SUBJECT
 
 # What maths read off a photo: chat holds it for the turn and hands it back (``photo``).
 from app.modules.math.schemas import MathImageExtract as MathImageExtract
+from app.modules.math.schemas.teaching import TeachingSpec as TeachingSpec
 from app.modules.math.subject import MATH_SUBJECT
+from app.modules.math.subject import one_teaching_request as one_teaching_request
 from app.modules.money.subject import MONEY_PEER
 from app.modules.physics.subject import PHYSICS_SUBJECT
 

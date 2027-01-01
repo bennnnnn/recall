@@ -17,6 +17,7 @@ from app.modules.math.tools.extractors.fractions import extract_fraction_intent
 from app.modules.math.tools.extractors.functions import _extract_function_analysis_intent
 from app.modules.math.tools.extractors.geometry import _extract_square_intent
 from app.modules.math.tools.extractors.readings import Reader, read
+from app.modules.math.tools.extractors.teaching import extract_teaching_intent
 from app.modules.math.tools.function_def import substituted_eval_expr
 from app.modules.math.tools.school.algebra_facts import extract_algebra_fact_intent
 from app.modules.math.tools.school.arithmetic import extract_arithmetic_formulas
@@ -45,6 +46,9 @@ _ALWAYS_ASKED: tuple[Reader, ...] = (
     # A missing leg or polygon angles; roots, percentages, standard form and
     # sums in words; completing the square and the cosine rule.
     extract_geometry_fact_intent,
+    # Closed teaching requests can be entirely verbal. Use the same reader
+    # as extraction so pictures do not depend on the presence of an operator.
+    extract_teaching_intent,
     extract_geometry_measure_intent,
     extract_number_fact_intent,
     extract_algebra_fact_intent,

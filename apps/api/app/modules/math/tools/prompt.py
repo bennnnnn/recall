@@ -93,13 +93,19 @@ def _withhold_hint_answer(
     response_intent: MathResponseIntent,
 ) -> VerifiedMathBlock:
     """Remove every answer-bearing channel before a hint reaches the model/UI."""
-    if verified.canonical_answer is None:
-        return replace(verified, response_intent=response_intent)
-    next_move = (
-        verified.key_steps[0].label
-        if verified.key_steps
-        else "Identify one reversible operation you can apply next"
+    # A tree with no single answer is itself the answer: every branch is worked out on it.
+    tree = any(
+        isinstance(fence, dict) and fence.get("type") == "probability_tree"
+        for fence in verified.canonical_fences
     )
+    if verified.canonical_answer is None and not tree:
+        return replace(verified, response_intent=response_intent)
+    if verified.key_steps:
+        next_move = verified.key_steps[0].label
+    elif tree:
+        next_move = "Draw a branch for each thing that can happen first, and write its chance on it"
+    else:
+        next_move = "Identify one reversible operation you can apply next"
     hint = f"{next_move}. Try only that move, then send me your next line."
     safe_text = (
         f"{VERIFIED_MATH_BEGIN}\n"

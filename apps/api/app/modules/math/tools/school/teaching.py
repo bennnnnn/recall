@@ -31,4 +31,8 @@ def _block_teaching(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock |
     if picture is None:
         return None
     lines.append(picture.speech)
-    return _attach_picture(finish_with_answer(lines, picture.answer), picture, intent, direct=True)
+    if picture.answer:
+        block = finish_with_answer(lines, picture.answer)
+    else:
+        block = VerifiedMathBlock(text="\n".join(lines), allow_direct=True)
+    return _attach_picture(block, picture, intent, direct=True)
