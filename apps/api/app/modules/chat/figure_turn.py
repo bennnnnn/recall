@@ -31,7 +31,6 @@ from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.figure_answers import with_found_values
 from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
@@ -655,9 +654,10 @@ async def attach_figure(state: FinalizeState) -> str:
         if contradicts_the_reply(fence, reply, question):
             logger.info("figure left out: its values are not the reply's")
             continue
-        kept.append(with_found_values(fence, reply))
+        kept.append(fence)
     if not kept:
         return state.text
+    ctx.figure_fences = kept  # the values the reply finds are written on them last
     fence = "\n\n".join(kept)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
     # Under the empty heading the reply gave its picture, when its sketch there went; else a

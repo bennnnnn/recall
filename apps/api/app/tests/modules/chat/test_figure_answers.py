@@ -8,8 +8,11 @@ from typing import Any
 import pytest
 
 from app.modules.chat.figure_answers import with_found_values
+from app.modules.chat.finalize.finalize_parts import label_found_values
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.math.figure.build import figure_fence
 from app.modules.math.figure.request import FigureRequest
+from app.tests.modules.chat.test_drawing_turn import _ctx, _state
 
 
 def _m(what: str, value: float, name: str = "") -> dict[str, Any]:
@@ -313,3 +316,60 @@ def test_a_planes_coordinate_area_or_gradient_is_no_length(
 def test_a_planes_distance_is_written_however_it_is_named(reply: str) -> None:
     spec = _spec(with_found_values(_plane(([1, 2], [5, 2])), reply))
     assert spec["segments"][0]["label"].endswith("4")
+
+
+def _rectangle(width: str, height: float = 4, side: str | None = None) -> str:
+    """A rectangle ``width`` long, its other side free (4 high) unless ``side`` labels it."""
+    long = float(width.split()[0])
+    corners = {"A": (0.0, 0.0), "B": (long, 0.0), "C": (long, height), "D": (0.0, height)}
+    return _figure(
+        "rectangle",
+        corners,
+        segments=[
+            {"a": "A", "b": "B", "label": width},
+            {"a": "B", "b": "C", **({"label": side} if side else {})},
+            {"a": "C", "b": "D"},
+            {"a": "D", "b": "A"},
+        ],
+        faces=[["A", "B", "C", "D"]],
+    )
+
+
+def _height(fence: str) -> float:
+    return float(max(point["y"] for point in _spec(fence)["points"]))
+
+
+def test_a_side_found_equal_to_the_given_one_makes_a_square() -> None:
+    said = "$8 \\times w = 64$\n\n$w = 8\\text{ cm}$"
+    card = "\n\n```answer\nw = 8\\,\\mathrm{cm}\n```"
+    assert _height(with_found_values(_rectangle("8 cm"), said + card)) == pytest.approx(8)
+    # The given 8 beside a 64 of its own (8^2) is no answer: the side found is 6.
+    other = "$8^2 = 64$\n\n$w = 6\\text{ cm}$\n\n```answer\nw = 6\\,\\mathrm{cm}\n```"
+    assert _height(with_found_values(_rectangle("8 cm"), other)) == pytest.approx(4)
+
+
+def _labelled(reply: str, *fences: str) -> str:
+    return label_found_values(_state(_ctx("Find it.", figure_fences=list(fences)), reply))
+
+
+def test_the_label_is_the_cards_value_after_every_correction() -> None:
+    passes = [item.name for item in FINALIZE_PASSES]
+    assert passes.index("figure_answers") > max(
+        passes.index(name) for name in ("formal_answer", "pictures_by_part", "card_numbers")
+    )
+    fence = _rectangle("8 cm")
+    card = "$8 w = 40$\n\n```answer\nw = 5\\,\\mathrm{cm}\n```"
+    text = _labelled(f"{card}\n\n{fence}", fence)
+    assert '"label":"w = 5 cm"' in text and "4 cm" not in text
+
+
+def test_another_parts_answer_is_not_written_on_a_parts_picture() -> None:
+    first, second = _rectangle("3 cm", 4, "4 cm"), _rectangle("8 cm")
+    reply = (
+        f"**(a) Perimeter**\n\n**Answer (a)**\n\n```answer\nP = 14 cm\n```\n\n{first}\n\n---\n\n"
+        "**(b) Width**\n\n$5^2 = 25$, $r = 5\\text{ cm}$ and $8 w = 40$\n\n"
+        f"**Answer (b)**\n\n```answer\nw = 5\\,\\mathrm{{cm}}\n```\n\n{second}\n"
+    )
+    text = _labelled(reply, first, second)
+    assert first in text  # no diagonal of 5 cm from part (b)
+    assert second not in text and '"label":"w = 5 cm"' in text

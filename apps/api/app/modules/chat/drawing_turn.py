@@ -41,7 +41,6 @@ from app.modules.chat.decision.referent_read import kept_referent
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.draw_stream import without_draw_blocks, without_misnamed_draw_blocks
 from app.modules.chat.drawn_picture import solve_draws
-from app.modules.chat.figure_answers import with_found_values
 from app.modules.chat.figure_turn import (
     earlier_user_lines,
     names_nothing,
@@ -569,16 +568,10 @@ async def attach_drawing(state: FinalizeState) -> str:
         fences = [fence for fence in fences if not names_nothing(fence, shown)]
     if not fences:
         return text
-    found = [with_found_values(fence, text) for fence in fences]
+    drawing.fences = fences
     if parted is not None:
         text = parted[0]
-        for fence, labelled in zip(fences, found, strict=True):
-            text = text.replace(fence, labelled)
-        # The later pass that puts each under its part's card looks for it as it now is.
-        now = dict(zip(fences, found, strict=True))
-        drawing.placed = [(key, now.get(fence, fence)) for key, fence in drawing.placed]
-    fences = drawing.fences = found
-    if parted is None:
+    else:
         text = text.rstrip()
         pictures = "\n\n".join(fences)
         text = f"{text}\n\n{pictures}\n" if text else f"{pictures}\n"

@@ -222,11 +222,16 @@ def pictures_follow_parts(text: str, parts: dict[str, str]) -> str:
 
 def _section_holds(text: str, key: str, at: int) -> bool:
     """``at`` lies inside part ``key``'s own section."""
+    span = _section(text, key)
+    return span is not None and span[0] <= at < span[1]
+
+
+def _section(text: str, key: str) -> tuple[int, int] | None:
     fences = list(iter_fences(text))
     start = _first(_part_heading(key), text, fences)
     if start < 0:
         start = _first(_answer_heading(key), text, fences)
-    return start >= 0 and start <= at < _section_end(text, key, start, fences)
+    return (start, _section_end(text, key, start, fences)) if start >= 0 else None
 
 
 def _under_a_card(text: str, at: int, parts: dict[str, str]) -> bool:
@@ -246,3 +251,13 @@ def _under_a_card(text: str, at: int, parts: dict[str, str]) -> bool:
         if not gap.strip():
             return True
     return False
+
+
+def part_around(text: str, at: int) -> str:
+    """The section of the part ``at`` lies in, or the whole text when it lies in none: what a
+    picture there may be labelled from."""
+    for key in "abcdefgh12345678":
+        span = _section(text, key)
+        if span is not None and span[0] <= at < span[1]:
+            return text[span[0] : span[1]]
+    return text

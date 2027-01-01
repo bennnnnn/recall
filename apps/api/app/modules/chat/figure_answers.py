@@ -117,15 +117,18 @@ def with_found_values(fence: str, reply: str) -> str:
     if spec.get("type") != "figure":
         return fence
     unit = _length_unit(spec)
+    resized = False
     if unit is not None:
         shown = {value for s in spec["segments"] for value in _numbers(s.get("label"))}
         heights = [f.value for f in _values_of(said, unit) if f.value not in shown]
+        # A size that equals a given one (a square's) is the reply's only as its answer.
+        heights += [f.value for f in _values_of(_cards(said), unit) if f.value in shown]
         numbers = [written_number(n)[0] for n in _NUMBERS.findall(plain_words(said))]
-        fit_height(spec, heights, numbers)
+        resized = fit_height(spec, heights, numbers)
     at = {p["name"]: (float(p["x"]), float(p["y"])) for p in spec["points"]}
     named = _label_sides(spec, at, said)
     named = _label_angles(spec, at, said) or named
-    if not named:
+    if not named and not resized:
         return fence
     if spec["shape"] in _SCENES:
         spec["angles"] = [a for a in spec.get("angles", []) if a.get("label") or a.get("right")]
@@ -175,15 +178,17 @@ def _worked(said: str) -> Iterator[tuple[str, str, str]]:
         yield name.replace("{", "").replace("}", ""), end.group(1), end.group(2)
 
 
+def _cards(said: str) -> str:
+    """The answer cards' text."""
+    fences = (f for f in iter_fences(said) if f.closed and f.lang == "answer")
+    return "\n".join(said[f.body_start : f.body_end] for f in fences)
+
+
 def _values_of(said: str, unit: str) -> list[_Found]:
     """The reply's values of ``unit``, its answer card's first and then the shortest written,
     each with the one letter the reply gives it; for lengths, the numbers its working ends on
     with no unit too."""
-    card = "\n".join(
-        said[f.body_start : f.body_end]
-        for f in iter_fences(said)
-        if f.closed and f.lang == "answer"
-    )
+    card = _cards(said)
     found: list[_Found] = []
     for text in (card, said):
         part = [
