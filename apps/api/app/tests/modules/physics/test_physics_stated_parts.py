@@ -285,6 +285,21 @@ def test_set_aside_answers_with_what_is_left(text: str, answer: str) -> None:
     assert _answer(text) == answer
 
 
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Ignoring friction, find the acceleration. Then find the acceleration with friction "
+        "included.",
+        "Ignore friction and find the acceleration, then find the acceleration with friction.",
+        "Ignore friction. What is its acceleration? What is it if friction acts?",
+        # Not an instruction that opens a clause: too uncertain to zero the coefficient.
+        "Please ignore friction. What is its acceleration?",
+    ],
+)
+def test_a_coefficient_is_not_zeroed_unless_the_whole_question_drops_it(ask: str) -> None:
+    assert _answer(f"A 10 kg box is pulled by a 50 N force on a floor with μ = 0.3. {ask}") is None
+
+
 def test_an_ambiguous_slope_still_declines() -> None:
     assert (
         _answer(

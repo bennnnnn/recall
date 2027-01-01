@@ -95,6 +95,21 @@ _SET_ASIDE_LIST = re.compile(
 )
 
 
+# The question also asks for the case with the part: "Ignoring friction, find the acceleration.
+# Then find the acceleration with friction included." One answer without it is not the whole.
+_TAKEN_BACK = re.compile(
+    r"\b(?:with|includ(?:e|ing)|consider(?:ing)?|account(?:ing)?\s+for|(?:if|when)(?:\s+there\s+is)?)"
+    rf"\s+(?:the\s+)?(?:{_PART})\b(?!\s+(?:ignored|neglected|disregarded))"
+    rf"|\b(?:{_PART})\s+(?:(?:is|are)\s+)?(?:now\s+)?(?:included|considered|acts?|present|added)\b",
+    re.IGNORECASE,
+)
+
+
+def takes_back_part(text: str) -> bool:
+    """A part set aside in one place of the question and counted in another."""
+    return _TAKEN_BACK.search(text) is not None
+
+
 def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
     """A law would take a value for a part the question says to ignore. A part taken as none
     (μ = 0 for "neglect friction") is the setting aside itself: "a block slides down a 25

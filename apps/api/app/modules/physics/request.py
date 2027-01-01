@@ -593,7 +593,7 @@ def complete_physics_intent(
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
     from app.modules.physics.request_context import with_request_context
-    from app.modules.physics.set_aside import excluded_inputs
+    from app.modules.physics.set_aside import excluded_inputs, takes_back_part
     from app.modules.physics.unread import unread_in_reading
 
     intent = with_request_context(intent, request.text)
@@ -612,6 +612,7 @@ def complete_physics_intent(
             spec is None
             or spec.binding is None
             or not omitted <= excluded_inputs(request.text, direct=True)
+            or takes_back_part(request.text)
         ):
             return None
         params = {**params, **dict.fromkeys(omitted, 0.0)}
