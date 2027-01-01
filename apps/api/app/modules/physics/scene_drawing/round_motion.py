@@ -9,7 +9,7 @@ from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.cues import FROM_REST_RE
 from app.modules.physics.motion import read_motion
 from app.modules.physics.page_sense import stated_turns
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationTether
 from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX, MAX_PATH_POINTS
@@ -36,9 +36,11 @@ def round_motion(stated: Stated) -> SimulationBlockSpec | None:
             if inputs.setdefault(name, value) != value:
                 return None
     ops = {reading.physics_op for reading in readings}
+    window = fall_window_seconds(text)
     if ops <= _CIRCLE:
-        return _uniform(stated, inputs, clockwise)
-    if ops <= _SPIN:
+        # A lap is the whole circle: an asked first second of it is another picture.
+        return _uniform(stated, inputs, clockwise) if window is None else None
+    if ops <= _SPIN and window in (None, inputs.get("t")):
         return _spin(stated, inputs, clockwise)
     return None
 

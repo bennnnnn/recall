@@ -816,6 +816,10 @@ the measured extension and applied force, with its elastic energy as the shaded 
 
 A requested pressure-volume diagram for one constant-pressure process keeps volume in
 litres and pressure in kPa. The signed area gives the work done by the gas in joules.
+The graph and work solver share the process check in `isobar.py`. They decline
+relative pressure, conflicting constraints and unsupported additional stages.
+On a chart with a time axis, the playback dot interpolates by elapsed time across
+unequal intervals. Parametric motion keeps the solver's sampling clock.
 The trajectory's optional `shade_to_zero` flag shades the region under its path without
 adding any samples to playback. Compression runs from the larger volume to the smaller.
 
