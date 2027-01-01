@@ -587,7 +587,7 @@ _COMMAND = rf"\b(?:{'|'.join(sorted(VIZ_COMMANDS))})\s+(?:me\s+)?"
 _LINE = r"(?:(?:the|a)\s+)?(?:(?:straight|solid|dashed|dotted|vertical)\s+)*line\s+"
 # The noun must be the direct object of the command. In "draw the tangent
 # line at x=2" the noun is qualified and the coordinate is a point.
-_LINE_TARGET = re.compile(rf"(?:\bvertical(?:\s+line)?\s+|{_COMMAND}{_LINE})(?:at|where)\s+x\s*$")
+_LINE_TARGET = re.compile(rf"(?:\bvertical(?:\s+line)?\s+|{_COMMAND}{_LINE})(?:at|where|for)\s+x\s*$")
 _SHOW_TARGET = re.compile(rf"\bshow\s+(?:me\s+)?(?:{_LINE}(?:(?:at|where)\s+)?)?x\s*$")
 _NEXT_COORDINATE = rf"[,;]\s*[+\u2212-]?\s*{DECIMAL}"
 # "x = 1, .5, .25", and the same letter given value after value ("x=1, x=2, x=3").

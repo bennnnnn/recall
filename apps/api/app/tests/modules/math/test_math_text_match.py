@@ -427,6 +427,7 @@ class TestVerticalLine:
             ("Graph x=3, please", 3.0),
             ("Plot this data: x=1, 2, 3", None),
             ("Draw the vertical line at x=0.", 0.0),
+            ("Draw the vertical line for x=3", 3.0),
             ("Draw a tangent to x² at x=2.", None),
             ("Graph f(x) for x=1.", None),
             ("Show your answer when x=-5.", None),
