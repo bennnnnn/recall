@@ -64,6 +64,9 @@ async def test_list_key_uses_the_same_display_lesson_as_counting(call: str, valu
         "mean(2e999999999,4)",
         "mean(x,3)",
         "median(1,,2)",
+        "mean([1;3})",
+        "mean([1;;3])",
+        "mean([1,3];[4,6])",
         "min(2,3) + max(3,4)",
         "count(" + ",".join(["1"] * 33) + ")",
     ],
@@ -103,6 +106,11 @@ async def test_maximum_list_counts_repeated_observations() -> None:
 @pytest.mark.parametrize(
     ("call", "value"),
     [
+        ("mean([1,3])", "2"),
+        ("mean(1;3)", "2"),
+        ("sum({-1;2;3})", "4"),
+        ("median((8,2,3))", "3"),
+        ("sum((1+2);(3+4))", "10"),
         ("mean(5.,6.)", "5.50"),
         ("mean(1e-3,3e-3)", "0.00200"),
         ("median(3.5E+1,2e1,0)", "20"),

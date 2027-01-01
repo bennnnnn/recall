@@ -112,6 +112,7 @@ def test_work_displacement_and_force_are_in_the_same_frame() -> None:
         _CART + " Drag cannot be neglected.",
         _CART + " The cart pulls a hanging load over a pulley.",
         _CART + " The acceleration is 3 m/s².",
+        _CART.replace("A 20 N force", "A varying force averaging 20 N"),
     ],
 )
 def test_unsupported_trajectories_leave_the_checked_force_static(text: str) -> None:
@@ -266,3 +267,76 @@ def test_static_friction_never_becomes_a_kinetic_force(angle: int, held: bool) -
     else:
         assert scene.arrow_labels["friction"] == "f"
         assert scene.alt and "m/s" not in scene.alt
+
+
+@pytest.mark.parametrize("name", ["thrust force", "tension force", "thrust-force"])
+def test_a_compound_force_name_is_one_interaction(name: str) -> None:
+    setup = f"A 12 N {name} pulls a 3 kg cart from rest for 3 s along a smooth level track. "
+    ask = "Find its final speed."
+    assert extract_physics_intent(setup + ask) is not None
+    assert extract_physics_intent(setup + "An auxiliary engine supplies thrust. " + ask) is None
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        "The force acts for 3 s. Find its final speed.",
+        "How fast is it going when this force stops after 3 s?",
+    ],
+)
+def test_a_later_mention_of_the_measured_force_is_the_same_force(later: str) -> None:
+    from app.modules.physics.net_force import others_share_the_force
+
+    setup = "A 12 N force pulls a 3 kg cart from rest along a smooth level track. "
+    assert not others_share_the_force((setup + later).lower())
+    assert others_share_the_force((setup + "The force of the wind slows it. " + later).lower())
+
+
+def test_a_force_description_keeps_its_picture_beside_the_checked_run() -> None:
+    forces = ["weight", "normal", "tension"]
+    description = json.dumps({"kind": "forces", "body": "cart", "forces": forces})
+    question = (
+        "A 12 N force pulls a 3 kg cart 6 m from rest along a smooth level surface. "
+        "Calculate work done. Animate the cart."
+    )
+    motion, still = described_forces(description, [question])
+    assert motion.bodies[0].path[-1] == [6, 0]
+    assert still.type == "free_body"
+    assert described_forces(description, [question.split("Animate")[0]]) == [still]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A 12 N force pulls a 3 kg cart from rest 6 m along a level track. "
+        "Neglect friction and air resistance. Find its final speed.",
+        "A 12 N force pulls a 3 kg cart from rest 6 m along a level track. "
+        "Ignore friction, air resistance and the mass of the rope. Find its final speed.",
+        "A 12 N force pulls a 3 kg cart from rest along a smooth level track. "
+        "The applied force acts for 3 s. Find its final speed.",
+        "A 3 kg cart is pushed from rest by a horizontal force. If the force is 12 N and acts "
+        "for 4 s, find its final speed.",
+        "Workers drag a 20 kg crate from rest with a force of 100 N for 3 s across a smooth "
+        "floor. How fast is it moving?",
+    ],
+)
+def test_the_one_force_said_again_keeps_its_answer(question: str) -> None:
+    assert extract_physics_intent(question) is not None
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "Another force acts on it.",
+        "A resistive force slows it.",
+        "Do not neglect friction.",
+        "Ignoring the wind, air resistance slows it.",
+        "Drag slows the cart.",
+        "It moves while friction acts.",
+    ],
+)
+def test_a_force_clearly_beside_it_still_declines(other: str) -> None:
+    from app.modules.physics.net_force import others_share_the_force
+
+    setup = "A 12 N force pulls a 3 kg cart from rest 6 m along a level track. "
+    assert others_share_the_force((setup + other).lower())

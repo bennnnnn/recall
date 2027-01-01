@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from app.core.config import Settings
 from app.modules.math.match.coordinate_vector import literal_math_tuples
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
-from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
@@ -88,29 +88,40 @@ def _angle_vectors(text: str) -> list[list[float]]:
     return literal_math_tuples(text, "<", ">") or literal_math_tuples(text, "(", ")") or []
 
 
-def _component(value: float) -> str:
+def _number(value: Fraction) -> str:
+    """Components are terminating decimals. Allow every place of a product or sum."""
+    precision = len(str(abs(value.numerator))) + value.denominator.bit_length()
+    with localcontext(prec=precision):
+        return format(Decimal(value.numerator) / Decimal(value.denominator), "f")
+
+
+def _component(value: Fraction) -> str:
     """A component inside a sum of squares or products: ``(-2)``, bare otherwise."""
     return f"\\left({_number(value)}\\right)" if value < 0 else _number(value)
 
 
-def _vector_working(intent: MathIntent) -> str | None:
+def _vector_working(intent: MathIntent, answer: str) -> str | None:
     """One working line before the answer.
 
     ``|v| = \\sqrt{3^2 + 4^2} = \\sqrt{25}``;
     ``a \\cdot b = (1)(4) + (2)(5) + (3)(6) = 4 + 10 + 18``.
     """
-    a = intent.vec_a or []
+    a = [Fraction(str(x)) for x in intent.vec_a or []]
     if intent.school_op == "magnitude":
         squares = " + ".join(f"{_component(value)}^2" for value in a)
-        total = sum(value * value for value in a)
-        return rf"|\vec{{v}}| = \sqrt{{{squares}}} = \sqrt{{{_number(total)}}}"
-    if intent.school_op == "dot" and intent.vec_b:
-        products = " + ".join(
-            f"({_number(x)})({_number(y)})" for x, y in zip(a, intent.vec_b, strict=True)
-        )
-        terms = " + ".join(_number(x * y) for x, y in zip(a, intent.vec_b, strict=True))
-        return rf"\vec{{a}} \cdot \vec{{b}} = {products} = {terms}".replace("+ -", "- ")
-    return None
+        total = sum((value * value for value in a), Fraction())
+        rounded = Fraction(answer) ** 2 != total
+        working = rf"|\vec{{v}}| = \sqrt{{{squares}}} = \sqrt{{{_number(total)}}}"
+    elif intent.school_op == "dot" and intent.vec_b:
+        b = [Fraction(str(x)) for x in intent.vec_b]
+        products = " + ".join(f"({_number(x)})({_number(y)})" for x, y in zip(a, b, strict=True))
+        values = [x * y for x, y in zip(a, b, strict=True)]
+        terms = " + ".join(map(_number, values))
+        rounded = Fraction(answer) != sum(values)
+        working = rf"\vec{{a}} \cdot \vec{{b}} = {products} = {terms}".replace("+ -", "- ")
+    else:
+        return None
+    return completed_calculation(working, answer, approximate=rounded)
 
 
 def _verified_block_vector(
@@ -139,18 +150,10 @@ def _verified_block_vector(
     else:
         return None
     lines.append(f"{intent.school_op}: {answer}")
-    working = _vector_working(intent)
-    if working is None:
+    shown = _vector_working(intent, answer)
+    if shown is None:
         return finish_with_answer(lines, answer)
-
-    a = [Fraction(str(x)) for x in intent.vec_a]
-    if intent.school_op == "magnitude":
-        rounded = Fraction(answer) ** 2 != sum(x * x for x in a)
-    else:
-        b = [Fraction(str(x)) for x in intent.vec_b or []]
-        rounded = Fraction(answer) != sum(x * y for x, y in zip(a, b, strict=True))
-    shown = completed_calculation(working, answer, approximate=rounded)
-    lines.append(f"Working: ${working}$")
+    lines.append(f"Working: {shown}")
     return replace(
         finish_with_answer(lines, answer),
         worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n",

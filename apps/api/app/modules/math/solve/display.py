@@ -51,7 +51,7 @@ def derivative_latex(expr: Any) -> str:
     return rf"\frac{{{latex(top)}}}{{{latex(bottom)}}}"
 
 
-def format_verified_latex(expr: Any) -> str:
+def format_verified_latex(expr: Any, *, mark_approximation: bool = False) -> str:
     """Exact latex when short; decimal via evalf when the exact form is a wall."""
     from sympy import latex, simplify
     from sympy.functions.elementary.trigonometric import TrigonometricFunction
@@ -78,7 +78,11 @@ def format_verified_latex(expr: Any) -> str:
     # ``evalf`` also converts harmless exact integer coefficients inside a
     # symbolic expression (``3`` -> ``3.0``).  Only use the approximation when
     # it actually makes a long exact result easier to read.
-    return approximate if len(approximate) < len(tex) else tex
+    if len(approximate) >= len(tex):
+        return tex
+    # Working that ends in a number needs the relation chosen here, before
+    # an exact decimal and a rounded one become indistinguishable.
+    return rf"\approx {approximate}" if mark_approximation else approximate
 
 
 def _trig_decimal(value: Any) -> Any:
