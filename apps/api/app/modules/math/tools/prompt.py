@@ -425,15 +425,21 @@ async def build_math_augmentation(
     # The canonical block remains data-only for direct replies/fence validation.
     from app.modules.math.reply_policy import CALCULATION_LESSON_HINT
     from app.modules.math.response_intent import MathResponseMode
-    from app.modules.math.tools.keyboard_notation import standalone_formula
+    from app.modules.math.solve.school_ops import UNDEFINED_LATEX
+    from app.modules.math.tools.keyboard_notation import standalone_calculation
 
     guidance = VERIFIED_MATH_REPLY_HINT
     if (
         response_intent.mode == MathResponseMode.SOLVE
-        and intent.kind not in {"equation", "inequality", "system"}
-        and standalone_formula(response_intent_text or user_content)
+        and intent.kind in {"arithmetic", "trig", "calculus", "limit", "series"}
+        and not verified.display_answer
+        and not intent.arithmetic_operands
+        and not verified.worked_reply
+        and standalone_calculation(response_intent_text or user_content)
         and verified.canonical_answer
+        and verified.canonical_answer != UNDEFINED_LATEX
     ):
+        verified = replace(verified, needs_calculation_lesson=True)
         guidance = CALCULATION_LESSON_HINT
     return f"{verified.text}\n\n{response_intent_prompt(response_intent)}\n{guidance}", verified
 

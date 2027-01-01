@@ -16,7 +16,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.tools.calculation_lesson import calculation_lesson
 from app.modules.math.tools.canonical import finish_with_answer
-from app.modules.math.tools.keyboard_notation import standalone_formula
+from app.modules.math.tools.keyboard_notation import standalone_calculation
 from app.services.solving import VerifiedMathBlock
 
 
@@ -74,7 +74,9 @@ def _verified_block_combinatorics(
         # One checked line, like ``17 * 23 = 391``: ``5! = 5 * 4 * 3 * 2 * 1 = 120``.
         product = " \u00d7 ".join(str(factor) for factor in range(n, 0, -1))
         answer = f"{n}! = {product} = {answer}"
-    working = _counting_working(result, keyboard=standalone_formula(intent._request_text or ""))
+    working = _counting_working(
+        result, standalone=standalone_calculation(intent._request_text or "")
+    )
     if working is None:
         return finish_with_answer(lines, answer)
     # The answer card supplies its own heading. Keep its fence out of model hints.
@@ -105,10 +107,10 @@ def _counting_steps(n: int, r: int, choose: bool) -> list[str]:
     return steps
 
 
-def _counting_working(result: CombinatoricsResult, *, keyboard: bool) -> str | None:
+def _counting_working(result: CombinatoricsResult, *, standalone: bool) -> str | None:
     """Teach from the checked operation, including empty and complete selections."""
     n, r = result.n, result.k
-    if result.operation == "factorial" and keyboard:
+    if result.operation == "factorial" and standalone:
         product_tex = _descending(n, n) if n else "1"
         return calculation_lesson(
             name="factorial",
