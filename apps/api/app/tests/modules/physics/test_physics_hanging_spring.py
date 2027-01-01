@@ -348,7 +348,25 @@ def test_the_illustration_cannot_change_a_stated_displacement() -> None:
 def test_equivalent_level_spring_releases(release: str, condition: str) -> None:
     question = _HORIZONTAL.replace("pulled", release) + " " + condition
     scene = _scene(question, [], _HORIZONTAL_BLOCK)
-    assert scene and scene["ground"] and scene["bodies"][0]["path"][0][0] == pytest.approx(0.1)
+    assert scene and scene["ground"]
+    wall = scene["anchor"][0]
+    lengths = [x - wall for x, _ in scene["bodies"][0]["path"]]
+    # A squeezed spring lets go at its shortest, a stretched or pulled one at its longest.
+    assert lengths[0] == pytest.approx((min if release == "compressed" else max)(lengths))
+
+
+@pytest.mark.parametrize("release", ["compressed", "stretched"])
+def test_a_solved_spring_starts_where_it_is_released(release: str) -> None:
+    question = (
+        f"A 0.5 kg mass on a horizontal spring of stiffness 50 N/m is {release} 0.1 m and "
+        "released. Find its period."
+    )
+    result = solve_physics(extract_physics_intent(question))
+    sign = -1 if release == "compressed" else 1
+    (scene,), (graph,) = result.simulation_specs, result.graph_specs
+    assert scene.bodies[0].path[0][0] == pytest.approx(sign * 0.1)
+    assert graph.points and graph.points[0][1] == pytest.approx(sign * 0.1)
+    assert ("= -" in graph.expr) is (release == "compressed")
 
 
 @pytest.mark.parametrize(
