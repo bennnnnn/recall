@@ -261,6 +261,8 @@ def test_math_prompts_number_each_move() -> None:
     not repeat it (about 460 tokens a maths turn)."""
     prompt = MATH_REPLY_POLICY
     assert MATH_WORKOUT_PROMPT_RULE in prompt
+    assert "substitute the actual values" in prompt
+    assert "last working line before its answer card" in prompt
     assert MATH_WORKOUT_PROMPT_RULE not in MATH_INTENT_HINT
     assert "`**1. Subtract 4 from both sides** — Subtraction property of equality`" in prompt
     assert "never a **Steps** heading" in prompt

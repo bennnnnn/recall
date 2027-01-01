@@ -14,6 +14,7 @@ from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, note_from_label, render_workout, text_line
@@ -293,7 +294,9 @@ def _average_value_working(intent: MathIntent, answer: str) -> str | None:
                     rf"{integral} = \left[{latex(antiderivative)}\right]_{{{lo}}}^{{{hi}}}"
                     rf" = {latex(total)}"
                 ),
-                math_line(rf"\bar{{f}} = \frac{{1}}{{{latex(width)}}} \times {latex(total)}"),
+                completed_calculation(
+                    rf"\bar{{f}} = \frac{{1}}{{{latex(width)}}} \times {latex(total)}", answer
+                ),
             ),
         ),
         answer,

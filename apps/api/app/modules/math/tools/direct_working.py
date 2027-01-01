@@ -2,7 +2,7 @@
 
 The solver's checked line reads ``1 ÷ 2 + 1 ÷ 4 = \\frac{3}{4}``. The card shows
 ``\\frac{3}{4}`` (``services.stem.card_value``), and the reply writes the working above it,
-typeset: ``$\\frac{1}{2} + \\frac{1}{4}$``. A reply that was only its card still shows
+typeset: ``$\\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4}$``. A card-only reply still shows
 what was worked out.
 """
 
@@ -13,6 +13,7 @@ import re
 from app.services.part.answer_cards import ANSWER_BOLD
 from app.services.stem.answer_fence import answer_header_and_value
 from app.services.stem.card_value import split_working
+from app.services.stem.workout import math_line
 from app.services.text.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
 
 _ANSWER_HEADING = re.compile(rf"^{ANSWER_BOLD}\b", re.MULTILINE)
@@ -23,18 +24,27 @@ _DIVISION = re.compile(r"(?<!÷ )(?<![\d.])(\d+) ÷ (\d+)(?![\d.])(?! ÷)")
 
 def working_above_card(reply: str, user_text: str) -> str:
     """``reply`` with its card's working moved above the card, typeset."""
-    start, _end, body = next(iter_closed_fences(reply, "answer"), (0, 0, None))
-    # A worked layout (column sums, Given and Required) already shows its working.
-    if body is None or _ANSWER_HEADING.search(reply, 0, start):
-        return reply
-    headers, value = answer_header_and_value(body)
-    working, answer = split_working(value)
-    carded = replace_first_closed_fence_body(reply, "answer", "\n".join([*headers, answer]))
-    if working is None or carded is None:
-        return reply
-    before = carded[:start].rstrip("\n")
-    lead = f"{before}\n\n" if before else ""
-    return f"{lead}${typeset_working(working, user_text)}$\n\n{carded[start:]}"
+    pieces: list[str] = []
+    cursor = 0
+    for start, end, body in iter_closed_fences(reply, "answer"):
+        lead, card = reply[cursor:start], reply[start:end]
+        cursor = end
+        headers, value = answer_header_and_value(body)
+        working, answer = split_working(value)
+        # A worked layout (column sums, Given and Required) owns its steps.
+        if working is None or _ANSWER_HEADING.search(lead):
+            pieces.extend((lead, card))
+            continue
+        carded = replace_first_closed_fence_body(card, "answer", "\n".join([*headers, answer]))
+        if carded is None:
+            pieces.extend((lead, card))
+            continue
+        # Keep the original relation and all operands. Only the card is shortened.
+        before = lead.rstrip("\n")
+        pieces.append(f"{before}\n\n" if before else lead)
+        pieces.append(f"${typeset_working(value, user_text)}$\n\n{carded}")
+    pieces.append(reply[cursor:])
+    return "".join(pieces)
 
 
 def typeset_working(working: str, user_text: str) -> str:
@@ -49,3 +59,23 @@ def typeset_working(working: str, user_text: str) -> str:
     for char, command in _OPERATORS:
         text = text.replace(char, command)
     return text
+
+
+def completed_calculation(
+    expression: str, result: str, note: str | None = None, *, approximate: bool = False
+) -> str:
+    """Finish a solver's equality on a short line before the answer card.
+
+    Call only for two expressions for the same quantity. The last operand may
+    already be the exact part of a result that also gives a decimal.
+    """
+    shown = math_line(expression, note)
+    last = expression.rsplit(" = ", 1)[-1]
+    if result == last:
+        return shown
+    if result.startswith((last + " = ", last + r" \approx ")):
+        continuation = result[len(last) :].strip()
+    else:
+        relation = r"\approx" if approximate else "="
+        continuation = f"{relation} {result}"
+    return f"{shown}  \n{math_line(continuation)}"

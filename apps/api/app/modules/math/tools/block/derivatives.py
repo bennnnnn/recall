@@ -7,6 +7,7 @@ from dataclasses import replace
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
 
 
@@ -16,7 +17,7 @@ def _derivative_at_point(
     out = math_solve.differentiate_at_point(expr, intent.variable, point)
     lines.extend(out.steps)
     answer = out.latex
-    working = _derivative_at_point_working(expr, intent.variable, point, out.result)
+    working = _derivative_at_point_working(expr, intent.variable, point, out.result, answer)
     if working is None:
         working = f"At ${intent.variable} = {point}$: {out.steps[0]}"
     direct = f"{working}\n\n```answer\n{answer}\n```\n"
@@ -27,7 +28,9 @@ def _derivative_at_point(
     )
 
 
-def _derivative_at_point_working(expr: str, variable: str, point: str, value: str) -> str | None:
+def _derivative_at_point_working(
+    expr: str, variable: str, point: str, value: str, answer: str
+) -> str | None:
     """``dy/dx = 2x``, then ``dy/dx`` at ``x = 3`` with 3 put in: ``2(3)``.
 
     None when the derivative's formula does not give the checked value there
@@ -49,10 +52,10 @@ def _derivative_at_point_working(expr: str, variable: str, point: str, value: st
     except (math_solve.SolveServiceError, TypeError, ValueError, SyntaxError):
         return None
     d = rf"\frac{{dy}}{{d{variable}}}"
-    return (
-        f"${d} = {latex(derivative)}$  \n"
-        rf"$\left.{d}\right|_{{{variable} = {latex(at)}}} = "
-        f"{_substituted_tex(derivative, variable, at)}$"
+    return f"${d} = {latex(derivative)}$  \n" + completed_calculation(
+        rf"\left.{d}\right|_{{{variable} = {latex(at)}}} = "
+        f"{_substituted_tex(derivative, variable, at)}",
+        answer,
     )
 
 
@@ -83,10 +86,10 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
         return None
     answer = format_verified_latex(value)
     d = rf"\frac{{d^{{{order}}}y}}{{d{variable}^{{{order}}}}}"
-    working = (
-        f"${d} = {latex(derivative)}$  \n"
-        rf"$\left.{d}\right|_{{{variable} = {latex(at)}}} = "
-        f"{_substituted_tex(derivative, variable, at)}$"
+    working = f"${d} = {latex(derivative)}$  \n" + completed_calculation(
+        rf"\left.{d}\right|_{{{variable} = {latex(at)}}} = "
+        f"{_substituted_tex(derivative, variable, at)}",
+        answer,
     )
     lines.append(
         f"Derivative of order {order}: {latex(derivative)}; at {variable} = {at}: {answer}"

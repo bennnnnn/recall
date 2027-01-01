@@ -13,6 +13,7 @@ from dataclasses import replace
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
@@ -130,7 +131,7 @@ def _exact_decimal_block(
 
 
 def _factorial_block(expr: str, answer: str, lines: list[str]) -> VerifiedMathBlock | None:
-    """``6!/4! = 720/24``, then the answer on its own line: the left side is written once."""
+    """``6!/4! = 720/24``, then the simplified value: the left side is written once."""
     if "!" not in expr:
         return None
     from sympy import Rational
@@ -147,4 +148,7 @@ def _factorial_block(expr: str, answer: str, lines: list[str]) -> VerifiedMathBl
     lines.append(f"Working: ${working.tex}$")
     lines.append(f"Result: {answer}")
     block = finish_with_answer(lines, answer)
-    return replace(block, worked_reply=f"{math_line(working.tex)}\n\n```answer\n{answer}\n```\n")
+    return replace(
+        block,
+        worked_reply=f"{completed_calculation(working.tex, answer)}\n\n```answer\n{answer}\n```\n",
+    )

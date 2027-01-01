@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from fractions import Fraction
 
 from app.core.config import Settings
 from app.modules.math.match.coordinate_vector import literal_math_tuples
@@ -11,6 +12,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
 from app.services.text.text_match import word_index
 
@@ -141,10 +143,15 @@ def _verified_block_vector(
     if working is None:
         return finish_with_answer(lines, answer)
 
-    from app.services.stem.workout import math_line
-
+    a = [Fraction(str(x)) for x in intent.vec_a]
+    if intent.school_op == "magnitude":
+        rounded = Fraction(answer) ** 2 != sum(x * x for x in a)
+    else:
+        b = [Fraction(str(x)) for x in intent.vec_b or []]
+        rounded = Fraction(answer) != sum(x * y for x, y in zip(a, b, strict=True))
+    shown = completed_calculation(working, answer, approximate=rounded)
     lines.append(f"Working: ${working}$")
     return replace(
         finish_with_answer(lines, answer),
-        worked_reply=f"{math_line(working)}\n\n```answer\n{answer}\n```\n",
+        worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n",
     )

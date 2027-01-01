@@ -130,6 +130,10 @@ def _evaluated(
     if plain is None or worked is None or not OPERATOR.search(_POWER_OF_TEN.sub("1", plain)):
         return None
     shown = Number(Fraction(worked).limit_denominator(10**9), card.places + 3, card.unit)
+    # For an unnamed continuation, only an exact match to a bare number
+    # justifies a new equality. A rounded or labelled answer needs its own name.
+    if not name and (card.unit or not _equal(worked, float(card.value))):
+        return None
     # A value the card only rounds is written where ``rounded_end`` ends it on the card's
     # rounding: a card of one plain value (review of #2720).
     if not (_equal(worked, float(card.value)) or (rounds and rounding_of(card, shown))):
@@ -144,12 +148,13 @@ def _evaluated(
     if _LINE_END.match(above, line_end) is None:
         return None
     # A row of its own under the line, after a hard break ("  " then the newline).
-    return line_end, f"  \n${name} = {number}{unit}$"
+    prefix = f"{name} " if name else ""
+    return line_end, f"  \n${prefix}= {number}{unit}$"
 
 
 def _line_for(above: str, label: str | None, *, alone: bool) -> tuple[str, str, int] | None:
     """The working's last line for a card value: its name, its last side and where the line's
-    maths closes. The line is maths alone on its line, and states a name."""
+    maths closes. A compound left side can continue with an unnamed equality."""
     lines = [match for match in INLINE_MATH.finditer(above) if _alone_on_line(above, match)]
     if label is not None:
         named = [match for match in lines if _name(match.group(1)) == _plain_name(label)]
@@ -163,8 +168,16 @@ def _line_for(above: str, label: str | None, *, alone: bool) -> tuple[str, str, 
     else:
         return None
     statement = last.group(1)
-    if "=" not in statement or _name(statement) is None:
+    if "=" not in statement:
         return None
+    if _name(statement) is None:
+        # A standalone calculation (including f(x), a determinant or a continuation)
+        # can supply a bare card. Never attach it to a different named quantity.
+        if label is not None or not alone or _ROUNDED.search(statement):
+            return None
+        if any(sign in statement for sign in "<>!"):
+            return None
+        return "", statement.rsplit("=", 1)[1], last.end()
     following = _next_maths(above, last.end())
     # Already worked further: "$= 1$", or "$b \\approx 13.47$" under "$b = …$".
     if (

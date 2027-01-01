@@ -57,8 +57,10 @@ async def test_the_read_is_told_whether_the_user_asked(asked: bool) -> None:
     [
         ("Just the answer: area of a right triangle with legs 9 and 12?", _settings()),
         (_TRIANGLE, _settings(teaching_figures_enabled=False)),
+        ("C(8,3)", _settings()),
+        ("P(10, 4)", _settings()),
     ],
-    ids=["answer-only", "switched-off"],
+    ids=["answer-only", "switched-off", "combination", "permutation"],
 )
 async def test_no_unasked_figure_for_only_the_answer_or_with_the_switch_off(
     question: str, settings: Settings
@@ -96,3 +98,13 @@ async def test_an_unasked_figure_with_a_number_the_question_never_wrote_is_not_d
     )
     with patch.object(read, "read_figure", AsyncMock(return_value=reading)):
         assert await read.draw_figure(_TRIANGLE, [], _settings(), asked=False) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("question", "asked"), [("C(8,3)", True), ("A(4, 2)", False)])
+async def test_requested_and_non_counting_points_reach_the_reader(
+    question: str, asked: bool
+) -> None:
+    with patch.object(read, "read_figure", AsyncMock(return_value=None)) as reading:
+        await read.draw_figure(question, [], _settings(), asked=asked)
+    reading.assert_awaited_once()

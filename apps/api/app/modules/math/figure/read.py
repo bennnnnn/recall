@@ -14,6 +14,7 @@ reading that does not hold, draws nothing.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 
 from app.core import sympy_executor
@@ -21,6 +22,7 @@ from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.math.figure.build import build_figure_fence
 from app.modules.math.figure.request import FigureRequest
+from app.modules.math.match.discrete import combinatorics_signal
 from app.modules.math.tools.lesson import wants_answer_only
 from app.services.stem.figure_read_message import figure_read_message
 
@@ -325,6 +327,11 @@ async def draw_figure(
         return None
     if not asked and (not settings.teaching_figures_enabled or wants_answer_only(question)):
         return None
+    # A standalone counting call looks like a labelled point. Let the maths
+    # reader disambiguate it before commissioning an unsolicited picture.
+    if not asked and re.fullmatch(r"[A-Za-z]\(\d{1,12},\d{1,12}\)", "".join(question.split())):
+        if combinatorics_signal(question.strip()) is not None:
+            return None
     request = await read_figure(settings, question, earlier, asked=asked)
     if request is None or request.kind == "none":
         return None

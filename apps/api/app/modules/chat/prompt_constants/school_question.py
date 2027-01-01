@@ -37,7 +37,7 @@ from app.modules.turn_reading.school_question import ASSERTION, is_school_exerci
 # is its working.
 WORK_FIRST = (
     "A calculation opens with its working instead (what is given, the formula, the "
-    "substitution) and states its result once, at the end; never write a number before "
+    "substitution) and works through to the result before the answer card; never write a number before "
     "working it out, and never think aloud ('actually', 'wait', 'let me recheck')."
 )
 # Told "stay at that level" and "no specialist detail", a Class 10 book's "Which signals

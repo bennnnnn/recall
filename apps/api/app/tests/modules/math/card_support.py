@@ -9,5 +9,5 @@ from app.services.stem.card_value import split_working
 def card_with_working(equation: str, user_text: str) -> str:
     """The end of a direct reply whose checked line is ``equation``."""
     working, answer = split_working(equation)
-    lead = "" if working is None else f"${typeset_working(working, user_text)}$\n\n"
+    lead = "" if working is None else f"${typeset_working(equation, user_text)}$\n\n"
     return f"{lead}```answer\n{answer}\n```\n"

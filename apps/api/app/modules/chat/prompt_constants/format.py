@@ -164,7 +164,7 @@ SCAN_LAYOUT = (
     "A one-line answer (a name, a date, a number, yes or no) is that line, key part bold, "
     "plus at most one more: no title or list. "
     "A maths, physics or chemistry calculation is the exception to (1): it opens with its "
-    "working, never its result, and states the answer once, at the end, in its card. "
+    "working, never its result, and works through to the result before a single answer card. "
     "A card or table this turn's rules ask for (a steps card, a comparison table, code) "
     "replaces the list, under the short answer and title. A format the user asked for (one "
     "paragraph, a draft, a poem) replaces this layout; several requests take the headings "
@@ -239,7 +239,7 @@ roadmap in phases: a ## heading per phase, numbered steps under it.
 # A school subject's turn: its working is laid out by its own rules, never the scan list.
 _FORMAT_SUBJECT_LAYOUT = """\
   - Layout: a maths, physics or chemistry working opens with its working, never its result, and \
-states the answer once, at the end, in its card; an explanation with no working follows the \
+works through to the result before a single answer card; an explanation with no working follows the \
 layout note beside the message.
 """
 _FORMAT_REST = """\
@@ -303,7 +303,7 @@ PAINFUL_NEWS_RULE = (
 _UNIVERSAL_FORMAT_CORE = (
     """\
 Lead with the answer in a sentence or two, the detail after it; a calculation leads with its \
-working and gives its result once, at the end. Paragraphs are 1-3 short sentences unless a \
+working and finishes the calculation before the answer card. Paragraphs are 1-3 short sentences unless a \
 length or shape was asked for. No colon alone on a line: a label before a formula drops its \
 colon. A standard question (a definition, a textbook or exam question) gets the standard answer \
 at its level; never open by disputing it, and correct a false premise in one line after the \
@@ -359,7 +359,7 @@ UNIVERSAL_FORMAT_BASELINE = " ".join(
 )
 
 # What the calculation layout says that a maths or physics reply policy does not: those
-# policies state the worked layout itself (rows, substitution, the result once).
+# policies state the worked layout itself (rows, substitution, one answer card).
 CALCULATION_INK_RULE = """\
 Multiply with $\\times$ ($0.5 \\times 2$), never a dot; a vector dot product keeps its dot. No \
 HTML line breaks."""

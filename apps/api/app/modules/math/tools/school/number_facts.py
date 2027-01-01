@@ -1,8 +1,7 @@
 """Closed number facts asked in words.
 
 Roots (``cube root of 27``), a fraction or decimal as a percentage, standard
-form, and the sum of the first n natural, odd or even numbers. Each writes one
-working line and leaves the result to the answer.
+form, and the sum of the first n natural, odd or even numbers.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from math import isqrt
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import has_terminating_decimal
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school._parse import request_body
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
@@ -291,5 +291,15 @@ def number_fact_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock
     working, _, note = working.partition("|")
     lines.append(f"Working: ${working}$")
     block = finish_with_answer(lines, answer)
-    shown = math_line(working, note or None)
+    if intent.school_op == "factor_count":
+        # The product is the integer, not its number of factors.
+        count = math_line(rf"\text{{Number of factors}} = {answer}")
+        shown = f"{math_line(working, note)}  \n{count}"
+    else:
+        rounded = (
+            intent.school_op == "root_words"
+            and "." in (intent.expr or "")
+            and Fraction(answer) ** (intent.combo_n or 2) != Fraction(intent.expr or "0")
+        )
+        shown = completed_calculation(working, answer, note or None, approximate=rounded)
     return replace(block, worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n")

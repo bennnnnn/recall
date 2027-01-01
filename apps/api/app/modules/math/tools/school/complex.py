@@ -187,13 +187,14 @@ def _verified_block_complex(
     if working is None:
         return finish_with_answer(lines, answer)
 
-    from app.services.stem.workout import math_line
+    from app.modules.math.tools.direct_working import completed_calculation
 
     lines.append(f"Working: ${working}$ (i^2 = -1)")
     note = "using $i^2 = -1$" if "i^{2}" in working else None
+    shown = completed_calculation(working, answer, note)
     return replace(
         finish_with_answer(lines, answer),
-        worked_reply=f"{math_line(working, note)}\n\n```answer\n{answer}\n```\n",
+        worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n",
     )
 
 
@@ -208,7 +209,7 @@ def _complex_tex(real: str, sign: str, imaginary: str | None) -> str:
 def _binomial_working(expr: str) -> str | None:
     """``(2 + 3i)(1 - i) = 2 - 2i + 3i - 3i^{2}``; a quotient times the conjugate over itself.
 
-    The answer line then reads the result with ``i^2 = -1`` applied.
+    The working ends with ``i^2 = -1`` applied.
     """
     match = _PRODUCT.fullmatch(expr.strip())
     if match is None:

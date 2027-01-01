@@ -5,7 +5,7 @@ expression first: ``evaluate 2x^2 - 3 when x = 4``. Read as an equation, the
 definition ``f(x) = ...`` used to be solved for ``f``.
 
 The working writes the call once with the value substituted beside it
-(``f(4) = 2(4)^{2} - 3 = 32 - 3``) and leaves the result to the answer.
+(``f(4) = 2(4)^{2} - 3 = 32 - 3``), then simplifies the last expression.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from typing import Any
 from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school._parse import request_body
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
@@ -361,7 +362,9 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
     lines.append(f"Result: {answer}")
     block = finish_with_answer(lines, answer)
 
-    shown = "  \n".join(math_line(row) for row in rows)
+    shown_rows = [math_line(row) for row in rows[:-1]]
+    shown_rows.append(completed_calculation(rows[-1], answer))
+    shown = "  \n".join(shown_rows)
     return replace(block, worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n")
 
 

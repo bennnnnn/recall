@@ -10,21 +10,21 @@ from app.modules.math.tools.direct_working import typeset_working, working_above
 def test_a_reply_that_was_only_its_card_shows_the_working_above_it() -> None:
     reply = "```answer\n1 ÷ 2 + 1 ÷ 4 = \\frac{3}{4}\n```\n"
     assert working_above_card(reply, "What if it was 1/2 + 1/4?") == (
-        "$\\frac{1}{2} + \\frac{1}{4}$\n\n```answer\n\\frac{3}{4}\n```\n"
+        "$\\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4}$\n\n```answer\n\\frac{3}{4}\n```\n"
     )
 
 
 def test_the_working_is_its_own_paragraph_after_text_above_the_card() -> None:
     reply = "4 rows of 4 strawberries make 16 strawberries.\n```answer\n4 × 4 = 16\n```\n"
     assert working_above_card(reply, "what is 4 x 4") == (
-        "4 rows of 4 strawberries make 16 strawberries.\n\n$4 \\times 4$\n\n```answer\n16\n```\n"
+        "4 rows of 4 strawberries make 16 strawberries.\n\n$4 \\times 4 = 16$\n\n```answer\n16\n```\n"
     )
 
 
 def test_a_card_header_stays_with_the_card() -> None:
     reply = "```answer\nverified: true\n5! = 5 × 4 × 3 × 2 × 1 = 120\n```"
     assert working_above_card(reply, "5!") == (
-        "$5! = 5 \\times 4 \\times 3 \\times 2 \\times 1$\n\n```answer\nverified: true\n120\n```"
+        "$5! = 5 \\times 4 \\times 3 \\times 2 \\times 1 = 120$\n\n```answer\nverified: true\n120\n```"
     )
 
 
@@ -52,3 +52,11 @@ def test_a_reply_without_working_is_unchanged(reply: str) -> None:
 )
 def test_typeset_working(working: str, user_text: str, typeset: str) -> None:
     assert typeset_working(working, user_text) == typeset
+
+
+def test_approximation_and_every_part_keep_the_last_step() -> None:
+    reply = "```answer\nverified: true\n3 × 4 = 12\n```\n\n```answer\nverified: false\n2 ÷ 3 \\approx 0.667\n```"
+    shown = working_above_card(reply, "")
+    assert "$3 \\times 4 = 12$\n\n```answer\nverified: true\n12\n```" in shown
+    assert "$2 \\div 3 \\approx 0.667$\n\n```answer\nverified: false\n\\approx 0.667\n```" in shown
+    assert working_above_card(shown, "") == shown

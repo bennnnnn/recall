@@ -7,10 +7,10 @@ import json
 from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
 from app.modules.math.schemas import ArithmeticWorkSpec, FractionWorkSpec
 from app.modules.math.tools.direct_counting import counting_picture
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.lesson import lesson_math_text
 from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.services.solving import VerifiedMathBlock
-from app.services.stem.workout import math_line
 
 
 def equation_line_hides_for_answer_only(verified: VerifiedMathBlock) -> bool:
@@ -192,8 +192,8 @@ def format_direct_fraction(spec: FractionWorkSpec, user_text: str) -> str:
     if not response.wants_explanation:
         from app.modules.math.solve.fractions import fraction_working
 
-        # ``3/4 divided by 2/5 = 3/4 times 5/2``, then the answer on its own line.
+        # ``3/4 divided by 2/5 = 3/4 times 5/2``, then simplify the product.
         working = fraction_working(spec)
-        return f"{math_line(working)}\n\n{answer}" if working else answer
+        return f"{completed_calculation(working, spec.answer)}\n\n{answer}" if working else answer
     body = json.dumps(spec.model_dump(), separators=(",", ":"))
     return f"```arithmetic\n{body}\n```\n\n{answer}"

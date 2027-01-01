@@ -101,8 +101,7 @@ def test_a_single_digit_sum_is_one_forward_equation(text, equation, value):
         verified=replace(block, response_intent=classify_math_response_intent(text)),
     )
     assert shown.count("```answer") == 1
-    working = equation.removesuffix(f" = {value}")
-    assert f"${working}$" in shown and f"```answer\nverified: true\n{value}\n```" in shown
+    assert f"${equation}$" in shown and f"```answer\nverified: true\n{value}\n```" in shown
     assert "number_bond" not in shown
 
 
