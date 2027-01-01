@@ -98,6 +98,8 @@ async def test_the_solver_and_model_agree_on_when_to_teach(
     [
         ("2^4", "$2^{4}$", r"$$= 4 \times 2 \times 2$$"),
         ("(-2)^3", "$(-2)^{3}$", r"(-2) \times (-2) \times (-2)"),
+        ("27^(1/3)", r"$\sqrt[3]{27}$", r"3^{3} = 27"),
+        ("16^(1/4)", r"$\sqrt[4]{16}$", r"2^{4} = 16"),
         ("sqrt(81)", r"$\sqrt{81}$", r"9^{2} = 81"),
     ],
 )

@@ -53,9 +53,12 @@ def power_lesson(expression: str, answer: str) -> str | None:
     written = parse_expression(expression, ["x"], evaluate=False)
     if not isinstance(written, Pow) or not written.base.is_Integer:
         return None
-    base, exponent = written.base, written.exp
+    # An indexed radical stores its exponent as an unevaluated quotient.
+    # Keep the outer power intact so the lesson can still show the substitution.
+    base, exponent = written.base, written.exp.doit()
     if not exponent.is_Rational or exponent <= 0:
         return None
+    power = latex(Pow(base, exponent, evaluate=False))
     if exponent.p == 1 and 2 <= exponent.q <= 12 and base >= 0:
         root, degree = int(answer), int(exponent.q)
         if root < 0 or root**degree != base:
@@ -64,7 +67,7 @@ def power_lesson(expression: str, answer: str) -> str | None:
             name="principal root",
             rule=r"\sqrt[n]{a^n} = a \quad (a \ge 0)",
             substitute=f"$n = {degree}$ and $a = {root}$ since ${root}^{{{degree}}} = {base}$",
-            substituted=rf"{latex(written)} = \sqrt[{degree}]{{{root}^{{{degree}}}}}",
+            substituted=rf"{power} = \sqrt[{degree}]{{{root}^{{{degree}}}}}",
             steps=[],
             answer=answer,
             meaning=f"Raising **{root}** to the power {degree} gives {base}.",
@@ -85,7 +88,7 @@ def power_lesson(expression: str, answer: str) -> str | None:
         name="power",
         rule=r"a^n = \underbrace{a \times a \times \cdots \times a}_{n\text{ factors}}",
         substitute=f"$a = {base}$ and $n = {n}$",
-        substituted=rf"{latex(written)} = {times.join(factors)}",
+        substituted=rf"{power} = {times.join(factors)}",
         steps=steps,
         answer=answer,
         meaning=f"The exponent tells us how many factors of ${base}$ to use.",
