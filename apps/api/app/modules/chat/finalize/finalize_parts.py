@@ -13,11 +13,12 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.drawn_picture import app_draws_the_picture
+from app.modules.chat.figure_answers import with_found_values
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.finalize.request_sections import label_sections
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.images.reply_picture import ReplyPicture
-from app.services.part.place import pictures_follow_parts, pictures_under_cards
+from app.services.part.place import part_around, pictures_follow_parts, pictures_under_cards
 from app.services.stem.question_parts import labelled_parts_by_label
 from app.services.text.md_fence_scan import line_fences
 
@@ -82,6 +83,22 @@ def place_pictures_by_part(state: FinalizeState) -> str:
     drawing = state.ctx.drawing
     text = pictures_under_cards(state.text, drawing.placed if drawing is not None else [])
     text = pictures_follow_parts(text, parts)
+    if text != state.text:
+        state.committed = fallback_text(text, server_text=state.server_text)
+    return text
+
+
+def label_found_values(state: FinalizeState) -> str:
+    """Each picture drawn for this turn, labelled with what the reply finds for it: last, so
+    its label is the card's value as it is saved (a formal answer may have corrected it), and
+    only from the part it stands under."""
+    ctx, text = state.ctx, state.text
+    drawn = [*(ctx.drawing.fences if ctx.drawing is not None else []), *ctx.figure_fences]
+    for fence in drawn:
+        at = text.find(fence)
+        if at >= 0:
+            labelled = with_found_values(fence, part_around(text, at))
+            text = text[:at] + labelled + text[at + len(fence) :]
     if text != state.text:
         state.committed = fallback_text(text, server_text=state.server_text)
     return text

@@ -67,6 +67,7 @@ from app.modules.chat.finalize.finalize_money import attach_money_card
 from app.modules.chat.finalize.finalize_parts import (
     attach_reply_picture,
     divide_request_sections,
+    label_found_values,
     place_pictures_by_part,
 )
 from app.modules.chat.finalize.finalize_subjects import (
@@ -460,6 +461,13 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"evaluated_end"})),
     FinalizePass(
         "result_comparison", check_result_comparison, kind=TEXT, after=frozenset({"rounded_end"})
+    ),
+    # Once the cards hold their final values: what the reply found, on the picture of it.
+    FinalizePass(
+        "figure_answers",
+        label_found_values,
+        kind=TEXT,
+        after=frozenset({"pictures_by_part", "formal_answer", "card_numbers", "rounded_end"}),
     ),
     # Once every picture pass is done and every fence closed (a molecule's enrichment too):
     # what was asked and not drawn is said in one line, never stood in for (``owed_picture``).

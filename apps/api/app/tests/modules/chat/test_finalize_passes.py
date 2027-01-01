@@ -130,6 +130,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "evaluated_end",
         "rounded_end",
         "result_comparison",
+        "figure_answers",
         "owed_picture",
         "clarify_card",
         "new_practice",
