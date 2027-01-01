@@ -108,6 +108,8 @@ async def test_only_a_single_topology_change_can_reuse_supply(
         ("For 5 s", "8 s at 10 m/s", "5 s", "8 s", None),
         ("For 5 s", "8 s", "5", "8", None),
         ("For 5 s", "8 s", "5 s", "9 s", None),
+        ("90 g floats in water", "80 grams, in oil not water", "90 g", "80 g", None),
+        ("90 g floats in water", "80 grams, not 90", "90 g", "80 g", "80 grams floats in water"),
     ],
 )
 def test_correction_uses_only_the_original_measurements(
