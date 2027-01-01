@@ -211,18 +211,20 @@ def _binomial_working(expr: str) -> str | None:
 
     The working ends with ``i^2 = -1`` applied.
     """
+    from sympy import Rational, latex
+
     match = _PRODUCT.fullmatch(expr.strip())
     if match is None:
         return None
     a, sign_b, b_text, operator, c, sign_d, d_text = match.groups()
-    b = float(b_text or 1) * (1 if sign_b == "+" else -1)
-    d = float(d_text or 1) * (1 if sign_d == "+" else -1)
-    real_a, real_c = float(a), float(c)
+    b = Rational(b_text or 1) * (1 if sign_b == "+" else -1)
+    d = Rational(d_text or 1) * (1 if sign_d == "+" else -1)
+    real_a, real_c = Rational(a), Rational(c)
     left = _complex_tex(a, sign_b, b_text)
     right = _complex_tex(c, sign_d, d_text)
 
-    def term(value: float, suffix: str) -> str:
-        coefficient = f"{abs(value):g}"
+    def term(value: Rational, suffix: str) -> str:
+        coefficient = latex(abs(value))
         if suffix and coefficient == "1":
             coefficient = ""
         return f"{'-' if value < 0 else '+'} {coefficient}{suffix}"
@@ -232,14 +234,15 @@ def _binomial_working(expr: str) -> str | None:
         top_real, top_imaginary = real_a * real_c + b * d, b * real_c - real_a * d
         bottom = real_c**2 + d**2
         base = f"({c})" if c.startswith("-") else c
-        top = f"{top_real:g} {term(top_imaginary, 'i')}"
+        top = f"{latex(top_real)} {term(top_imaginary, 'i')}"
         return (
             rf"\frac{{{left}}}{{{right}}} \times \frac{{{conjugate}}}{{{conjugate}}} = "
-            rf"\frac{{{top}}}{{{base}^{{2}} + {abs(d):g}^{{2}}}} = \frac{{{top}}}{{{bottom:g}}}"
+            rf"\frac{{{top}}}{{{base}^{{2}} + {d_text or 1}^{{2}}}} = "
+            rf"\frac{{{top}}}{{{latex(bottom)}}}"
         )
     expanded = (
-        f"{real_a * real_c:g} {term(real_a * d, 'i')} {term(b * real_c, 'i')} "
+        f"{latex(real_a * real_c)} {term(real_a * d, 'i')} {term(b * real_c, 'i')} "
         f"{term(b * d, 'i^{2}')}"
     )
-    collected = f"{real_a * real_c:g} {term(real_a * d + b * real_c, 'i')} {term(-b * d, '')}"
+    collected = f"{latex(real_a * real_c)} {term(real_a * d + b * real_c, 'i')} {term(-b * d, '')}"
     return f"({left})({right}) = {expanded} = {collected}"

@@ -111,6 +111,14 @@ def test_workout_finishes_on_its_own_row(question: str, answer: str) -> None:
 @pytest.mark.parametrize(
     ("question", "working", "answer"),
     [
+        ("find the derivative of x^2/6 at x = 0.1", r"\frac{1}{10}", r"\frac{1}{30}"),
+        ("find the second derivative of x^3/18 at x = 0.1", r"\frac{1}{10}", r"\frac{1}{30}"),
+        ("(1234+i)(1234-i)", "1522756 - 1234i", "1522757"),
+        (
+            "(1234+i)/(1234-i)",
+            r"\frac{1522755 + 2468i}{1522757}",
+            r"\frac{1522755}{1522757} + \frac{2468}{1522757} i",
+        ),
         ("if f(x) = x/3, find f(0.1)", r"\frac{1}{10}", r"\frac{1}{30}"),
         ("(2+3i)/(-1+i)", r"(-1)^{2} + 1^{2}", r"\frac{1}{2} - \frac{5}{2} i"),
         ("sum of the first 20 whole numbers", r"0 + 1 + \cdots + 19", "190"),

@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve.calculus import derivative_point
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
@@ -43,7 +44,7 @@ def _derivative_at_point_working(
 
     try:
         parsed = math_solve.parse_expression(expr, [variable])
-        at = sympify(point)
+        at = derivative_point(point, variable)
         derivative = simplify(diff(parsed, Symbol(variable)))
         if derivative.free_symbols - {Symbol(variable)}:
             return None
@@ -65,16 +66,18 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
     The difference-quotient check covers a first derivative only; read with
     it, "the second derivative of x^4 at x = 2" was answered with the first (32).
     """
-    from sympy import Symbol, diff, latex, simplify, sympify
+    from sympy import Symbol, diff, latex, simplify
 
     from app.modules.math.solve.display import format_verified_latex
     from app.modules.math.tools.school.function_value import _substituted_tex
 
+    if intent.evaluation_point is None:
+        return None
     order = intent.derivative_order
     variable = intent.variable
     try:
         parsed = math_solve.parse_expression(intent.expr or "", [variable])
-        at = sympify(intent.evaluation_point)
+        at = derivative_point(intent.evaluation_point, variable)
     except (math_solve.SolveServiceError, TypeError, ValueError, SyntaxError):
         return None
     symbol = Symbol(variable)
