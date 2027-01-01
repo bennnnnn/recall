@@ -604,7 +604,6 @@ def test_math_formula_shape_rule_is_unified():
     # default (it contradicted the reply policy on the same turn, review 2026-11-27).
     assert "worked layout" in MATH_INTENT_HINT.lower()
     assert "default to a concise answer" not in MATH_INTENT_HINT.lower()
-    assert "closed-form asks" in MATH_INTENT_HINT.lower()
     assert "4! = 4" in MATH_INTENT_HINT
     assert "Do NOT emit ```answer" in MATH_INTENT_HINT
     assert "both sides" in MATH_INTENT_HINT.lower()

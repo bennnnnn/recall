@@ -48,7 +48,7 @@ GRAPH_NO_SUBSTITUTE_CLAUSE = (
     "question. Code, SVG, HTML, CSS or ASCII art the user asks for is theirs to have."
 )
 
-_CLOSED_FORM = (
+CLOSED_FORM_CLAUSE = (
     "Closed-form calculations follow the compact formula layout when supplied, even for "
     "one operation. Otherwise give just the evaluated instance."
 )
@@ -70,7 +70,7 @@ MATH_INTENT_HINT = (
     "  - Never invent geometry or graph measures: only those the user stated or a verified "
     "block gives. A graph of y=f(x): no interview about its domain, no Python/Colab; one "
     f"sentence describes the curve. {GRAPH_NO_SUBSTITUTE_CLAUSE}\n"
-    f"  - {_CLOSED_FORM} Examples of just the instance are `$3 + 0 = 3$` and "
+    f"  - {CLOSED_FORM_CLAUSE} Examples of just the instance are `$3 + 0 = 3$` and "
     "`$4! = 4 \\times 3 \\times 2 \\times 1 = 24$`.\n"
     "  - Use the worked layout. Finish the calculation before its single answer card. "
     "Keep the number out of headings and unrelated callouts. Show the steps in "
@@ -120,7 +120,7 @@ SHORT_MATH_SAFETY_HINT = (
     "If no verified block is present, do NOT claim verification. Never invent "
     "geometry dimensions. "
     f"{GRAPH_NO_SUBSTITUTE_CLAUSE} "
-    f"{_CLOSED_FORM} Use braced fractional "
+    f"{CLOSED_FORM_CLAUSE} Use braced fractional "
     "exponents such as `9^{1/6}`. Preserve domains, units, all solution branches, "
     "and constants of integration. Never use a step-card fence. "
     f"{MATH_NOTATION_CLARIFICATION_HINT}"
