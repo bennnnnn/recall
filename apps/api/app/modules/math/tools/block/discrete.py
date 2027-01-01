@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import (
     CombinatoricsInput,
+    CombinatoricsResult,
     MathIntent,
     NumberTheoryInput,
     NumberTheoryResult,
 )
 from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
-from app.services.stem.workout import math_line
 
 
 def _format_number_theory_answer(result: NumberTheoryResult) -> str:
@@ -71,35 +72,73 @@ def _verified_block_combinatorics(
         # One checked line, like ``17 * 23 = 391``: ``5! = 5 * 4 * 3 * 2 * 1 = 120``.
         product = " \u00d7 ".join(str(factor) for factor in range(n, 0, -1))
         answer = f"{n}! = {product} = {answer}"
-    working = _counting_working(intent.combo_op, n, intent.combo_k)
+    working = _counting_working(result)
     if working is None:
         return finish_with_answer(lines, answer)
-    lines.append(f"Working: ${working}$")
-    return replace(
-        finish_with_answer(lines, answer),
-        worked_reply=f"{math_line(working)}\n\n```answer\n{answer}\n```\n",
+    # The answer card supplies its own heading. Keep its fence out of model hints.
+    return replace(finish_with_answer(lines, answer), worked_reply=working)
+
+
+def _descending(first: int, count: int) -> str:
+    """Show cancellation without printing hundreds of factors."""
+    last = first - count + 1
+    if count > 6:
+        return rf"{first} \times {first - 1} \times \cdots \times {last}"
+    return r" \times ".join(str(i) for i in range(first, last - 1, -1))
+
+
+def _counting_steps(n: int, r: int, choose: bool, answer: int) -> list[str]:
+    """Cancel the larger factorial and carry the arithmetic through to the checked value."""
+    count = min(r, n - r) if choose else r
+    final = f"= {answer}"
+    if count == 0:
+        return [r"0! = 1", rf"= \frac{{{n}!}}{{{n}!}}", final]
+
+    top = _descending(n, count)
+    if not choose:
+        return [f"= {top}", final] if count > 1 else [final]
+    bottom = _descending(count, count)
+    steps = [rf"= \frac{{{top}}}{{{bottom}}}"]
+    if 1 < count <= 6:
+        steps.append(rf"= \frac{{{math.perm(n, count)}}}{{{math.factorial(count)}}}")
+    return [*steps, final]
+
+
+def _counting_working(result: CombinatoricsResult) -> str | None:
+    """Teach from the checked operation, including empty and complete selections."""
+    n, r = result.n, result.k
+    if r is None or result.operation == "factorial":
+        return None
+    choose = result.operation == "combinations"
+    if choose:
+        name = "combination"
+        rule = r"\binom{n}{r} = \frac{n!}{r!(n-r)!}"
+        substituted = rf"\binom{{{n}}}{{{r}}} = \frac{{{n}!}}{{{r}!\,{n - r}!}}"
+    else:
+        name = "permutation"
+        rule = r"P(n,r) = \frac{n!}{(n-r)!}"
+        substituted = rf"P({n},{r}) = \frac{{{n}!}}{{{n - r}!}}"
+
+    steps = _counting_steps(n, r, choose, result.result)
+    ways = "is **1 way**" if result.result == 1 else f"are **{result.result} different ways**"
+    action = "choose" if choose else "arrange"
+    order = "does not matter" if choose else "matters"
+    selection = f"{r} {'item' if r == 1 else 'items'} from {n} {'item' if n == 1 else 'items'}"
+    meaning = f"There {ways} to {action} {selection} when order {order}."
+    if len(str(result.result)) > 20:
+        meaning = f"This counts the ways to {action} {selection} when order {order}."
+    return "\n\n".join(
+        [
+            f"**Using the {name} formula**",
+            f"$${rule}$$",
+            f"Substitute $n = {n}$ and $r = {r}$.",
+            f"$${substituted}$$",
+            "**Simplify**",
+            *(f"$${step}$$" for step in steps),
+            f"```answer\n{result.result}\n```",
+            meaning,
+        ]
     )
-
-
-def _counting_working(op: str | None, n: int, k: int | None) -> str | None:
-    """Choose or arrange: the factorial formula, then the short product.
-
-    ``{}^{10}C_{3} = \\frac{10!}{3!\\,7!} = \\frac{10 \\times 9 \\times 8}{3 \\times 2 \\times 1}``
-    and ``{}^{7}P_{3} = \\frac{7!}{4!} = 7 \\times 6 \\times 5``. Long products are left out.
-    """
-    if k is None or op not in {"combinations", "permutations"}:
-        return None
-    if op == "permutations":
-        if not 0 < k <= 8:
-            return None
-        product = r" \times ".join(str(factor) for factor in range(n, n - k, -1))
-        return rf"{{}}^{{{n}}}P_{{{k}}} = \frac{{{n}!}}{{{n - k}!}} = {product}"
-    shorter = min(k, n - k)
-    if not 0 < shorter <= 6:
-        return None
-    top = r" \times ".join(str(factor) for factor in range(n, n - shorter, -1))
-    bottom = r" \times ".join(str(factor) for factor in range(shorter, 0, -1))
-    return rf"{{}}^{{{n}}}C_{{{k}}} = \frac{{{n}!}}{{{k}!\,{n - k}!}} = \frac{{{top}}}{{{bottom}}}"
 
 
 def _verified_block_number_theory(
