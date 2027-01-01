@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.modules.physics import formal_read
 from app.modules.physics.scene_drawing.figure_read import problem_fences
 from app.modules.physics.scene_drawing.force_path import projected_work
+from app.modules.physics.work_direction import direction_angle
 from app.services.formal.problem import FormalProblem
 
 
@@ -218,3 +219,38 @@ def test_scientific_notation_and_unread_arithmetic() -> None:
     (fence,) = problem_fences([], q, [], True)
     assert json.loads(fence.splitlines()[1])["points"][::40] == [[0, 2000], [4, 6000]]
     assert not problem_fences([], q.replace("2 × 10^3", "2 × 1000"), [], True)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "A force parallel to the displacement {}. Find the work over the final quarter of the displacement.",
+        "A friction force opposite to the displacement {}. Find the work done against friction.",
+        "Two identical forces parallel to the displacement {}. Find the total work.",
+    ],
+)
+def test_no_total_is_held_to_another_request(asked: str) -> None:
+    assert projected_work(asked.format("increases linearly from 2 N to 10 N over 4 m")) is None
+
+
+@pytest.mark.parametrize("word", ["anti-parallel", "antiparallel", "anti parallel"])
+def test_antiparallel_is_opposite(word: str) -> None:
+    q = f"A force {word} to the displacement increases linearly from 2 N to 10 N over 4 m. Find the work."
+    assert projected_work(q) == -24
+    plain = f"A 10 N force acts {word} to the displacement of 4 m. Find the work."
+    assert direction_angle(plain) == 180
+
+
+def test_a_reversed_phase_does_not_carry_the_last_force_on() -> None:
+    q = (
+        "The force rises linearly from 0 N to 40 N in 0.1 s, then {} linearly to zero by 0.3 s. "
+        "Plot force against time."
+    )
+    assert problem_fences([], q.format("it falls back"), [], True)
+    assert not problem_fences([], q.format("reverses direction and changes"), [], True)
+
+
+def test_an_ask_to_shade_the_area_keeps_the_graph() -> None:
+    q = "A force increases linearly from 2 N to 10 N over 4 m. Plot force against displacement and shade the area."
+    (fence,) = problem_fences([], q, [], True)
+    assert json.loads(fence.splitlines()[1])["title"] == "Signed area = 24 N·m"
