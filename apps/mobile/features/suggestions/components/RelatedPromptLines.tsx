@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
-import { RichMathBody } from "@/components/rich/RichMathBody";
+import { RichBodyText } from "@/components/rich/RichBodyText";
+import { hasRichMath, RichMathBody } from "@/components/rich/RichMathBody";
 import {
   spokenPrompt,
   suggestionToSend,
@@ -12,7 +14,7 @@ import {
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
-import { Icon } from "@/ui/icons/Icon";
+import { IconButton } from "@/ui/controls/IconButton";
 import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {
@@ -20,15 +22,21 @@ type Props = {
   onSelect: (prompt: string) => void;
 };
 
+/** The round grey button behind the chevron; its touch target stays 44 pt. */
+const CHEVRON_WELL = 28;
+/** Rounding in a measured width is no cut word. */
+const CUT_SLACK = 1;
+
 /**
- * Follow-up questions under the latest reply: three tappable rows. Each has a
- * dotted underline under its words, the way a link reads, so it looks tappable
- * without a rule between rows. VoiceOver reads each row as it is drawn: its maths in
+ * Similar questions under the latest reply: up to three rows, one line each with a rule between
+ * them, as a search page lists them (owner, 2027-01-01). A tap on the words asks the question. A
+ * question too long for its line is cut, and a chevron at its end opens it in full; one that fits
+ * has no chevron, as there is nothing more to show. VoiceOver reads each row whole, its maths in
  * words ("v sub f equals 36 km/h"), never the LaTeX source.
  *
  * The lines are a model's words drawn as maths, beside the reply's row rather than inside
  * it, so the row's boundary does not hold them: lines that cannot be drawn leave the reply
- * without follow-ups, never reach the screen's boundary, which replaces the whole chat.
+ * without questions, never reach the screen's boundary, which replaces the whole chat.
  */
 export function RelatedPromptLines({ prompts, onSelect }: Props) {
   return (
@@ -40,9 +48,7 @@ export function RelatedPromptLines({ prompts, onSelect }: Props) {
 
 function RelatedPromptRows({ prompts, onSelect }: Props) {
   const theme = useTheme();
-  const s = makeStyles(theme);
-
-  if (prompts.length === 0) return null;
+  const s = useMemo(() => makeStyles(theme), [theme]);
 
   const lines = prompts
     .map((prompt) => suggestionToSend(prompt))
@@ -51,89 +57,167 @@ function RelatedPromptRows({ prompts, onSelect }: Props) {
   if (lines.length === 0) return null;
   return (
     <View style={s.wrap}>
-      {lines.map((prompt) => (
+      {lines.map((prompt, index) => (
         <View key={prompt}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={spokenPrompt(prompt)}
-            onPress={() => onSelect(prompt)}
-            style={({ pressed }) => [s.row, pressed && s.rowPressed]}
-          >
-            <Icon name="enter" size={IconSize.xs} color={theme.textTertiary} />
-            {/* The button's label reads the line; the line is not a stop of its own. */}
-            <AccessibleElementChildren>
-              <View style={s.body}>
-                <View style={s.underlined}>
-                  <RichMathBody
-                    content={wrapSuggestionMath(prompt)}
-                    style={s.line}
-                    textColor={theme.text}
-                  />
-                  <DottedUnderline color={theme.textTertiary} />
-                </View>
-              </View>
-            </AccessibleElementChildren>
-          </Pressable>
+          {index > 0 ? <View testID="related-prompt-divider" style={s.divider} /> : null}
+          <PromptRow prompt={prompt} onSelect={onSelect} s={s} theme={theme} />
         </View>
       ))}
     </View>
   );
 }
 
-const DOT = 2;
-const DOT_GAP = 3;
+type RowProps = {
+  prompt: string;
+  onSelect: (prompt: string) => void;
+  s: ReturnType<typeof makeStyles>;
+  theme: Theme;
+};
 
-/** Round dots across the words' width. A dotted border on one side is not
- * drawn reliably on Android, so the dots are drawn as views. */
-function DottedUnderline({ color }: { color: string }) {
-  const [width, setWidth] = useState(0);
-  const count = Math.max(0, Math.floor((width + DOT_GAP) / (DOT + DOT_GAP)));
+function PromptRow({ prompt, onSelect, s, theme }: RowProps) {
+  const { t } = useTranslation();
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  const content = wrapSuggestionMath(prompt);
+  const Line = hasRichMath(content) ? MathLine : WordsLine;
   return (
-    <View
-      testID="related-prompt-underline"
-      style={dots.row}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={[dots.dot, { backgroundColor: color }]} />
-      ))}
+    <View style={s.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={spokenPrompt(prompt)}
+        onPress={() => onSelect(prompt)}
+        style={({ pressed }) => [s.question, pressed && s.pressed]}
+      >
+        {/* The button's label reads the line; the line is not a stop of its own. */}
+        <AccessibleElementChildren>
+          <Line content={content} open={open} cut={cut} onCut={setCut} s={s} theme={theme} />
+        </AccessibleElementChildren>
+      </Pressable>
+      {cut ? (
+        <IconButton
+          name={open ? "chevron-up" : "chevron-down"}
+          size={IconSize.xs}
+          color={theme.textSecondary}
+          well={CHEVRON_WELL}
+          expanded={open}
+          accessibilityLabel={t(open ? "rich.collapse" : "rich.expand")}
+          onPress={() => setOpen((was) => !was)}
+        />
+      ) : null}
     </View>
   );
 }
 
-const dots = StyleSheet.create({
-  row: { flexDirection: "row", gap: DOT_GAP, height: DOT, marginTop: 2, overflow: "hidden" },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
-});
+type LineProps = {
+  content: string;
+  open: boolean;
+  cut: boolean;
+  onCut: (cut: boolean) => void;
+  s: ReturnType<typeof makeStyles>;
+  theme: Theme;
+};
+
+/** Words alone: the platform cuts them with its own ellipsis. Cut text reports one line, so an
+ *  unseen copy, laid out in the same width, says how many the question needs. */
+function WordsLine({ content, open, onCut, s }: LineProps) {
+  return (
+    <View>
+      <RichBodyText
+        testID="related-prompt-words"
+        style={s.line}
+        numberOfLines={open ? undefined : 1}
+        ellipsizeMode="tail"
+      >
+        {content}
+      </RichBodyText>
+      <RichBodyText
+        testID="related-prompt-measure"
+        style={[s.line, s.measure]}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onTextLayout={(event) => onCut(event.nativeEvent.lines.length > 1)}
+      >
+        {content}
+      </RichBodyText>
+    </View>
+  );
+}
+
+/** With drawn maths the line is a row of views, which no ellipsis reaches: it is clipped at the
+ *  row's edge, with the mark after it. */
+function MathLine({ content, open, cut, onCut, s, theme }: LineProps) {
+  // The row's width and the line's: both are laid out in one pass, so each report reads the
+  // other's latest, not the last render's.
+  const measured = useRef({ room: 0, needed: 0 });
+  const measure = (part: Partial<typeof measured.current>) => {
+    const { room, needed } = Object.assign(measured.current, part);
+    if (room > 0 && needed > 0) onCut(needed > room + CUT_SLACK);
+  };
+  if (open) {
+    return <RichMathBody content={content} style={s.line} textColor={theme.text} selectable={false} />;
+  }
+  return (
+    <View
+      testID="related-prompt-math"
+      style={s.mathLine}
+      onLayout={(event) => measure({ room: event.nativeEvent.layout.width })}
+    >
+      <View style={s.clip}>
+        <RichMathBody
+          content={content}
+          style={s.line}
+          textColor={theme.text}
+          selectable={false}
+          onOneLineWidth={(needed) => measure({ needed })}
+        />
+      </View>
+      {cut ? <Text style={s.line}>…</Text> : null}
+    </View>
+  );
+}
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     wrap: {
       marginHorizontal: Space.md,
-      marginTop: Space.xs,
-      marginBottom: Space.xs,
+      marginVertical: Space.xs,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.border,
     },
     row: {
       flexDirection: "row",
       alignItems: "center",
       gap: Space.sm,
-      minHeight: Space.minTouch,
-      paddingVertical: Space.xs,
     },
-    rowPressed: {
-      backgroundColor: theme.pressed,
-    },
-    body: {
+    question: {
       flex: 1,
+      minHeight: Space.minTouch,
+      justifyContent: "center",
+      paddingVertical: Space.sm,
     },
-    // As wide as the words, so the dots underline them and not the empty row.
-    underlined: {
-      alignSelf: "flex-start",
-      maxWidth: "100%",
+    pressed: {
+      backgroundColor: theme.pressed,
     },
     line: {
       ...Type.secondary,
       color: theme.text,
+    },
+    measure: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      opacity: 0,
+    },
+    mathLine: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    clip: {
+      flexShrink: 1,
+      overflow: "hidden",
     },
   });
 }
