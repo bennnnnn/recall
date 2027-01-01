@@ -111,9 +111,16 @@ _TAKEN_BACK = re.compile(
 )
 
 
+_ASKS = re.compile(r"\b(?:find|calculate|determine|compute|work\s+out|what|how)\b", re.IGNORECASE)
+
+
 def takes_back_part(text: str) -> bool:
-    """A part set aside in one place of the question and counted in another."""
-    return _TAKEN_BACK.search(text) is not None
+    """A part set aside in one place of the question and counted in another, or set aside only
+    for a second ask: "Find its acceleration. Then, ignoring friction, find it again."."""
+    return _TAKEN_BACK.search(text) is not None or any(
+        _ASKS.search(text, 0, found.start()) and _ASKS.search(text, found.end("parts"))
+        for found in _SET_ASIDE_LIST.finditer(text)
+    )
 
 
 def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
