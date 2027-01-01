@@ -34,6 +34,7 @@ from app.modules.physics.notation import shown
 from app.modules.physics.parts import asks_more_than_answered
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
+from app.modules.physics.solvers.momentum import positive_direction
 from app.modules.physics.solvers.suvat import motion_condition
 from app.modules.physics.working import result_symbol_for
 from app.modules.physics.working_steps import (
@@ -212,6 +213,8 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
     naming = where_line(definitions)
     if naming:
         given_rows.append(naming)
+    if frame := positive_direction(intent):
+        given_rows.append(frame)
 
     if condition := motion_condition(intent):
         given_rows.append(condition)

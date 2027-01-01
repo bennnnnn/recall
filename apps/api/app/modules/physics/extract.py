@@ -272,10 +272,21 @@ def _extract_physics_intent(text: str) -> PhysicsIntent | None:
         return None
     # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
     if intent.physics_op in {"double_slit_fringe_spacing", "diffraction_central_width"}:
-        from app.modules.physics.extractors.wave_optics import asks_for_slit_result
+        from app.modules.physics.extractors.wave_optics import (
+            asks_for_slit_result,
+            separation_is_a_width,
+        )
         from app.modules.turn_reading.see_request import asks_for_a_drawing
 
-        if not asks_for_slit_result(text, intent.physics_op):
+        plain = without_markup(text)
+        if not asks_for_slit_result(plain, intent.physics_op):
+            return None
+        size = (intent.physics_params or {}).get("d")
+        if (
+            intent.physics_op == "double_slit_fringe_spacing"
+            and size
+            and separation_is_a_width(plain, size)
+        ):
             return None
         shown = any(asks_for_a_drawing(s.strip()) for s in re.split(r"[.?!;\n]|,\s+|\band\b", text))
     else:

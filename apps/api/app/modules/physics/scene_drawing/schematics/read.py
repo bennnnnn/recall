@@ -149,8 +149,8 @@ def _consistent_role(text: str, g: Given, role: str, system: str) -> bool:
         ) or re.match(r"(primary|secondary)\b", after)
         if owner and not role.startswith(owner[1]):
             return False
-        if not owner and role.endswith("_turns"):
-            # A trailing winding label can modify the count rather than
+        if not owner:
+            # A trailing winding label can modify the value rather than
             # immediately precede it. Stop at the next number or clause.
             segment = re.split(r"[\d.;?!,\n]", after, maxsplit=1)[0]
             labels = set(re.findall(r"\b(primary|secondary)\b", segment))
@@ -237,7 +237,7 @@ def _stated(text: str, system: str | None = None) -> SimulationBlockSpec | None:
     if (
         system in (None, "double_slit")
         and _TWO_SLITS.search(text)
-        and (intent := double_slit(text))
+        and (intent := double_slit(_TWO_SLITS.sub("double slits", text)))
     ):
         # The adjacent labels resolve all three lengths even without a model
         # description or a request in the form the numerical solver expects.
@@ -253,8 +253,6 @@ def schematic_for(
     if len(descriptions) > 1:
         return None
     text = plain_text(question)
-    if not followup and (scene := _stated(text)):
-        return scene
     for raw in descriptions:
         try:
             block = json.loads(raw)
@@ -281,4 +279,6 @@ def schematic_for(
                 return scene
         except (ValueError, ArithmeticError, SolveServiceError):
             continue
-    return None
+    # A drawing the read named comes first: "draw the spectrum and mark the emitted photon"
+    # states a hydrogen transition too.
+    return None if followup else _stated(text)

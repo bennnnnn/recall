@@ -15,8 +15,9 @@ from app.services.stem.answer_fence import (
 from app.services.stem.figure_choice import FigureChoice
 from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
-# Consume the complete number even when the typeset unit touches it.
-_NUMBER = re.compile(r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
+# Consume the complete number even when the typeset unit touches it, and the bracket that
+# closes a value with its uncertainty: "(0.48 ± 0.02) cm/N".
+_NUMBER = re.compile(r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)(?:\s*\))?")
 
 
 def _values(text: str) -> list[str]:
@@ -104,6 +105,9 @@ def _plots_same_points(body: str, points: list[tuple[float, float]]) -> bool:
                 return False
             mark = layer["mark"]
             kind = mark.get("type") if isinstance(mark, dict) else mark
+            # A stepped or smoothed curve is not the straight-line fit.
+            if isinstance(mark, dict) and "interpolate" in mark:
+                return False
             if kind not in ("point", "line", "circle") or set(encoding) - {"x", "y", "tooltip"}:
                 return False
             x, y = encoding["x"], encoding["y"]
