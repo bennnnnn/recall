@@ -24,6 +24,7 @@ from app.modules.physics.notation import shown
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult, solve_physics
 from app.modules.physics.solvers.chip import render_quantity, render_quantity_latex
+from app.modules.physics.solvers.momentum import positive_direction
 from app.modules.physics.solvers.results import PartResult, QuantityResult
 from app.modules.physics.solvers.suvat import motion_condition
 from app.modules.physics.working_steps import carried_to_answer, exact_givens, result_units
@@ -233,6 +234,8 @@ def _layout_rules(intent: PhysicsIntent, result: PhysicsResult) -> list[str]:
     lines: list[str] = []
     if condition := motion_condition(intent):
         lines.append(condition)
+    if frame := positive_direction(intent):
+        lines.append(f"{frame} Say so under Given.")
     if intent.requested_ops and intent.kind == "projectile":
         lines.append("Every requested projectile quantity below was solved for the same givens.")
         lines.append(
