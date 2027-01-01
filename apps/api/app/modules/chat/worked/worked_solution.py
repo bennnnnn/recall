@@ -459,6 +459,14 @@ class _PartDraft:
             if "=" in step.tex and step.kind != "say"
         )
 
+    def answers_another(self, asked: Required) -> bool:
+        """It is answered, in a value or in words alone, and not with what ``asked`` names."""
+        said = not self.answers and {step.kind for step in self.working} == {"say"}
+        named = bool(self.title) or said
+        symbols = {_bare(answer.symbol) for answer in self.answers}
+        other = bool(asked.symbol) and "" not in symbols and _bare(asked.symbol) not in symbols
+        return (said or bool(self.answers)) and (named or other)
+
     @property
     def has_content(self) -> bool:
         """A line of its own to show: a part with a label and nothing else is no part."""
@@ -515,12 +523,11 @@ def _labelled_part(
         # requested title after a completed part can disambiguate a reused label.
         previous = drafts[named]
         title = label.title.casefold()
+        wanted = [item for item in asked if title and item.meaning.casefold() == title]
         if (
-            previous.answers
-            and previous.title
-            and title
+            len(wanted) == 1
             and previous.title.casefold() != title
-            and sum(item.meaning.casefold() == title for item in asked) == 1
+            and previous.answers_another(wanted[0])
         ):
             named = next(
                 (at for at, draft in enumerate(drafts) if draft.title.casefold() == title), None
