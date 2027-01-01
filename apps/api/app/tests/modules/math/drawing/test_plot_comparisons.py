@@ -9,10 +9,10 @@ from app.modules.math.drawing.build import drawn_fences
 from app.modules.math.schemas.plot import PlotGraphSpec
 
 
-def _plot(question: str, *ys: str) -> PlotGraphSpec:
+def _plot(question: str, *ys: str, before: tuple[str, ...] = ()) -> PlotGraphSpec:
     items = [{"item": "curve", "name": f"f{i}", "y": y} for i, y in enumerate(ys)]
     body = json.dumps({"kind": "plot", "items": items})
-    (fence,) = drawn_fences([body] if items else [], [question], "")
+    (fence,) = drawn_fences([body] if items else [], [question, *before], "")
     return PlotGraphSpec.model_validate_json(fence.splitlines()[1])
 
 
@@ -129,3 +129,28 @@ def test_taylor_over_normalized_pi_interval() -> None:
     for curve in plot.curves:
         (segment,) = curve.segments
         assert (segment[0][0], segment[-1][0]) == pytest.approx((-math.pi, math.pi), abs=0.0001)
+
+
+def test_a_family_of_constants_is_horizontal_lines() -> None:
+    plot = _plot("Graph y=a for a=1,2,3.")
+    assert [{y for _, y in c.segments[0]} for c in plot.curves] == [{1}, {2}, {3}]
+
+
+def test_a_shaded_interval_does_not_cut_the_curves() -> None:
+    plot = _plot("Graph y=a*x for a=1,2. Shade between the curves from x=0 to x=2.")
+    assert len(plot.curves) == 2 and all(c.segments[0][0][0] < 0 for c in plot.curves)
+
+
+def test_members_meeting_far_away_are_marked_there() -> None:
+    plot = _plot("Graph y=a*x+a^2 for a=10,20. Label their intersection.")
+    assert {(p.x, p.y) for p in plot.points if p.label} == {(-30, -200)}
+    assert plot.x_min < -30 and plot.y_min < -200
+
+
+def test_a_follow_up_is_held_to_the_family_it_points_at() -> None:
+    """The members check what the reply describes; a follow-up that describes nothing may ask
+    for another graph ("graph its derivative"), and draws none of them."""
+    family = ("Graph y=a*x for a=1,2,3.",)
+    assert len(_plot("Now graph it.", "x", "2*x", "3*x", before=family).curves) == 3
+    assert not drawn_fences([], ["Graph its derivative.", *family], "")
+    assert len(_plot("Graph y=x^2+1.", "x^2+1", before=family).curves) == 1

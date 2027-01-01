@@ -30,6 +30,7 @@ def graph(question: str, bodies: list[str]) -> PlotGraphSpec:
         ("-2-0i", -2, 180),
         ("2.5", 2.5, 0),
         ("-0.4-.4i", -0.4 - 0.4j, -135),
+        (r"$-3+3\mathrm{i}$", -3 + 3j, 135),
     ],
 )
 def test_principal_argument(expression: str, value: complex, angle: int) -> None:
@@ -55,6 +56,7 @@ def test_principal_argument(expression: str, value: complex, angle: int) -> None
             8,
         ),
         ("Plot $z^{3} = -i$ on an Argand diagram", 3, -1j),
+        (r"Plot $z^{3}=-\mathrm{i}$ on an Argand diagram", 3, -1j),
         ("Plot z¹² = 1 on the complex plane", 12, 1),
         ("Draw z³ = -i on an Argand diagram", 3, -1j),
         ("Plot z^5 = -1 + 2i in the complex plane", 5, -1 + 2j),
@@ -99,3 +101,11 @@ def test_no_partial_or_stale_picture(object_text: str) -> None:
         "What is the current I?",
     ):
         assert drawn_fences([], [question, old], "") == []
+
+
+def test_crowded_roots_are_labelled_by_their_argument() -> None:
+    """Four pairs of coordinates overlapped on a phone's chart."""
+    plot = graph("Plot z^4=-1 on an Argand diagram", [])
+    assert [p.label for p in plot.points] == ["45°", "135°", "-135°", "-45°"]
+    three = graph("Plot the cube roots of 8 on an Argand diagram", [])
+    assert three.points[0].label == "(2, 0)"
