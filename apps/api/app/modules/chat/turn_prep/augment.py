@@ -18,6 +18,7 @@ from app.core.readings import read_off_loop
 from app.modules.chat.decision.posed_read import (
     may_refer_to_a_problem,
     posed_for_turn,
+    same_problem_text,
     states_new_values,
 )
 from app.modules.chat.decision.referent_read import (
@@ -597,7 +598,12 @@ async def _turn_followup(
         subject = await _posed_subject(request, settings, recent)
         posed = await posed_for_turn(settings, request.content, recent, claimed=subject)
         if posed is not None and (
-            referent is None or (posed.changed and posed.problem == referent.problem)
+            referent is None
+            or (
+                posed.changed
+                and referent.problem is not None
+                and same_problem_text(posed.problem) == same_problem_text(referent.problem)
+            )
         ):
             followup = await read_off_loop(
                 resolve_posed_followup,

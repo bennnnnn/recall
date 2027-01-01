@@ -376,6 +376,10 @@ async def _draw(
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
+    if fence and wanted[0] == "chemistry" and decision is not None and not shows_it(decision):
+        # "The phase diagram of water" is no picture of its molecule.
+        if decision.picture == "diagram" and "```smiles" in fence:
+            return None
     # A picture no one asked for teaches only what it names: "What is the formula for the
     # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
     # the problem the chat worked on: "can u show me a picture" after 7 notebooks at $2 each

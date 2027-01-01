@@ -1248,3 +1248,19 @@ async def test_verified_motion_uses_only_the_solved_setup_even_after_playback(
         assert fence
         graph = json.loads(fence.split("```graph")[1].split("```")[0])
         assert graph["points"][-1] == [8, 0]
+
+
+@pytest.mark.parametrize(
+    ("fence", "drawn"),
+    [("```smiles\nwater\nO\n```", False), ('```chem_scene\n{"kind": "balance"}\n```', True)],
+)
+async def test_a_chemistry_diagram_is_never_just_its_molecule(
+    monkeypatch: pytest.MonkeyPatch, fence: str, drawn: bool
+) -> None:
+    """ "Draw the phase diagram of water" got H-O-H, and no line said the diagram was missing."""
+    monkeypatch.setattr(figure_turn, "subject_figure", lambda _subject: _Figure(fence))
+    line = "Draw the phase diagram of water"
+    ctx = _ctx(line, live_read=_read(subject="chemistry", picture="diagram"))
+    figure_turn.start_figure(ctx, _settings())
+    assert ctx.figure is not None
+    assert await ctx.figure == (fence if drawn else None)
