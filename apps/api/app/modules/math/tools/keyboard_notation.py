@@ -212,3 +212,12 @@ def keyboard_math_to_plain(text: str) -> str:
 def standalone_formula(text: str) -> bool:
     """One complete math-keyboard entry, with no prose or second request."""
     return _SPAN_RE.fullmatch(text.strip()) is not None
+
+
+def standalone_calculation(text: str) -> bool:
+    """Once the solver recognizes an operation, accept either input notation."""
+    from app.modules.math.match.letter_runs import looks_like_math_expr
+
+    if "$" in text:
+        return standalone_formula(text)
+    return looks_like_math_expr(text)

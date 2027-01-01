@@ -44,11 +44,15 @@ def can_direct_written_arithmetic(
     if len(user_text) > 1000 or verified.canonical_answer != final_answer(spec):
         return False
     from app.modules.math import match as mtm
+    from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain, standalone_formula
 
+    expression = lesson_math_text(user_text)
+    if standalone_formula(expression):
+        expression = keyboard_math_to_plain(expression).strip("$")
     if spec.operation == "addition" and len(spec.operands) > 2:
-        requested_addends = mtm.written_addition_request(lesson_math_text(user_text))
+        requested_addends = mtm.written_addition_request(expression)
         return requested_addends == spec.operands
-    requested = mtm.written_arithmetic_request(lesson_math_text(user_text))
+    requested = mtm.written_arithmetic_request(expression)
     solved = mtm.written_arithmetic_request(f"calculate {spec.expression}")
     return requested is not None and requested == solved
 

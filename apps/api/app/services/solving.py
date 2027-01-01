@@ -211,6 +211,8 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     grades_work: bool = False
     # A standalone equation can pack several verified roots into one ± expression.
     standalone_root_count: int = 0
+    # Prompt and direct output share the same decision about a bare calculation.
+    needs_calculation_lesson: bool = False
 
 
 @dataclass(frozen=True)

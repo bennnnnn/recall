@@ -81,9 +81,7 @@ def test_no_partial_verification_for_unreadable_or_incomplete_calls(question: st
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "question", [r"$\sin(30)$", r"$\sqrt{81}$", "$8!+2!$", r"$\frac{d}{dx}x^{3}$"]
-)
+@pytest.mark.parametrize("question", [r"$\sin(30)$", r"$\sqrt{7}$", r"$\frac{d}{dx}x^{3}$"])
 async def test_keyboard_teaches_around_the_solver_when_a_card_needs_work(question: str) -> None:
     from app.modules.math.reply_policy import CALCULATION_LESSON_HINT
     from app.modules.math.tools.prompt import build_math_augmentation
@@ -128,13 +126,19 @@ async def test_numeric_list_literals_keep_the_checked_lesson(call: str, value: s
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("n", "value"), [(0, "1"), (1, "1"), (5, "120"), (11, "39916800")])
-async def test_keyboard_factorial_shares_the_counting_lesson(n: int, value: str) -> None:
+@pytest.mark.parametrize(
+    ("n", "value"), [(0, "1"), (1, "1"), (4, "24"), (5, "120"), (11, "39916800")]
+)
+async def test_factorial_shares_the_counting_lesson(n: int, value: str) -> None:
     question = f"${n}!$"
     settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
     block = (await build_subject_augmentation(question, settings)).verified
     assert isinstance(block, VerifiedMathBlock)
     reply = maybe_direct_subject_reply(block, question)
+    plain = f"{n}!"
+    typed = (await build_subject_augmentation(plain, settings)).verified
+    assert isinstance(typed, VerifiedMathBlock)
+    assert reply == maybe_direct_subject_reply(typed, plain)
     assert reply and "Substitute" in reply and f"${n}! = " in reply
     assert reply.count("```answer") == 1
     assert f"= {value}$$\n\n```answer\n{value}\n```" in reply
