@@ -274,3 +274,17 @@ async def test_checked_column_work_can_be_reopened_as_a_manual_board() -> None:
             keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read("try"))))
             result = await counting_followup(line, [*chat, ("user", line)], settings)
             assert result and '"manual":true' in result[2] and '"result":5' in result[2]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Show synthetic division of (x+1)^10000 by x-1", "show me the unit circle at 30 degrees"],
+)
+def test_a_line_without_a_small_fact_reads_no_lesson(
+    line: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked on the event loop for every message: the lesson reader expanded the power there."""
+    from app.modules.math.tools.extractors import teaching
+
+    monkeypatch.setattr(teaching, "extract_teaching_intent", lambda text: pytest.fail(text))
+    assert counting_problem([], line) is None

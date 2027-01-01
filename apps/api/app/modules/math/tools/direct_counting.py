@@ -188,12 +188,20 @@ def counting_problem(chat: Sequence[tuple[str, str]], line: str) -> str | None:
     if not fresh:
         previous = _last_picture(chat)
         return _fact(previous) if previous else None
+    fact = _written_fact(chat, line, plain)
+    if fact is None:
+        return None
     # A named representation owns the whole request, even when the
-    # student also writes a fact that can be counted.
+    # student also writes a fact that can be counted. Asked last, of a line that holds a
+    # small fact: this runs on the event loop, and reading "divide (x+1)^10000 by x-1"
+    # for its lesson expanded it there, 2.7 seconds.
     from app.modules.math.tools.extractors.teaching import extract_teaching_intent
 
-    if extract_teaching_intent(line) is not None:
-        return None
+    return None if extract_teaching_intent(line) is not None else fact
+
+
+def _written_fact(chat: Sequence[tuple[str, str]], line: str, plain: str) -> str | None:
+    """The one small fact a line of its own numbers asks to see, by its words alone."""
     # Ordinary closed sums already have their own answer and teaching paths.
     if written_arithmetic_request(line) is not None:
         return None
