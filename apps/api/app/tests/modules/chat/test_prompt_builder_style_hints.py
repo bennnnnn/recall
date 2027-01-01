@@ -146,18 +146,17 @@ def test_only_maths_pack_says_a_shape_is_never_drawn_in_text():
     assert GRAPH_NO_SUBSTITUTE_CLAUSE in SHORT_MATH_SAFETY_HINT
 
 
-def test_closed_form_math_prompt_is_instance_first_not_a_lecture():
-    """4! used to get 'start with n! definition + numbered steps + You can check'
-    plus a fun-fact callout. Prompt now matches a one-line identity."""
+def test_closed_form_math_keeps_the_requested_calculator_layout_in_both_styles():
     from app.modules.math.reply_policy import MATH_INTENT_HINT, SHORT_MATH_SAFETY_HINT
 
-    assert "Closed-form" in SHORT_MATH_SAFETY_HINT
+    for hint in (MATH_INTENT_HINT, SHORT_MATH_SAFETY_HINT):
+        assert "compact formula layout when supplied" in hint
+        assert "Otherwise give just the evaluated instance" in hint
     from app.modules.math.reply_policy import GRAPH_NO_SUBSTITUTE_CLAUSE
 
     assert GRAPH_NO_SUBSTITUTE_CLAUSE in SHORT_MATH_SAFETY_HINT
     assert "$3 + 0 = 3$" in MATH_INTENT_HINT
     assert "$4! = 4 \\times 3 \\times 2 \\times 1 = 24$" in MATH_INTENT_HINT
-    assert "no general" in MATH_INTENT_HINT
     assert "Never mention SymPy" in MATH_INTENT_HINT
     assert "You can check" not in MATH_INTENT_HINT
     assert "markdown checkbox" in MATH_INTENT_HINT
