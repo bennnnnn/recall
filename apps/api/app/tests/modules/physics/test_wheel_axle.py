@@ -154,3 +154,17 @@ def test_an_arm_named_after_its_size(arms: str) -> None:
 )
 def test_the_next_values_diameter_is_not_this_ones(after: str) -> None:
     assert value_label("a ", after) is None
+
+
+@pytest.mark.parametrize("joined", ["rotating about", "turning around", "mounted on"])
+def test_a_wheel_about_its_axle_keeps_both_radii(joined: str) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    _, block = solve_physics_request(
+        f"A wheel and axle has a wheel of radius 20 cm {joined} an axle of radius 5 cm. "
+        "What effort lifts a load of 800 N?",
+        get_settings(),
+        True,
+    )
+    assert block is not None and block.canonical_answer == "200 N"
