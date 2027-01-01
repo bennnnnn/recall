@@ -723,3 +723,48 @@ def test_a_worksheet_label_is_no_part_of_the_question(
     intent = extract_chemistry_intent(f"{label} {question}")
     assert intent is not None
     assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [
+        ("Calculate the number of moles in 48.0 g of Mg.", "1.97 mol"),
+        ("What is the number of moles in 48.0 g of Mg?", "1.97 mol"),
+        ("How many moles are in 48.0 g of Mg? Molar mass of Mg is 24 g/mol.", "2.0 mol"),
+        (
+            "How many moles are in 36.0 g of water? The molar mass of water is 18.0 g/mol.",
+            "2.00 mol",
+        ),
+        ("How many moles are in 48.0 g of Mg? Use a molar mass of 0.024 kg/mol.", "2.0 mol"),
+        ("Using molar mass, calculate the number of moles in 25.0 g of NaCl.", "0.428 mol"),
+        ("Using molar mass find moles in 25.0 g of NaCl.", "0.428 mol"),
+        ("Convert 36.0 g of H2O to moles using its molar mass.", "2.00 mol"),
+        ("Using the molar mass of NaCl, find the number of moles in 25.0 g of NaCl.", "0.428 mol"),
+        (
+            "Using the molar mass of glucose (C6H12O6), find the mass of 0.500 mol of glucose.",
+            "90.1 g",
+        ),
+        ("Find the molar mass of NaCl using the periodic table.", "58.44 g/mol"),
+    ],
+)
+def test_a_molar_mass_is_a_given_a_method_or_the_ask(question: str, value: str) -> None:
+    """A stated value is used, the method named alone keeps the table's, and neither is ever
+    answered with the molar mass itself."""
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == value
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "The molar mass of Na is 23 g/mol.",
+        "Molar mass of Mg is 24 g/mol, or maybe 25 g/mol.",
+        "Use a molar mass of 24 g/mol for Na.",
+        "Use M = 24 g/mol. Use M = 25 g/mol.",
+        "Use a molar mass of 24 g/L.",
+        "Use the molar mass of Na.",
+    ],
+)
+def test_an_unclear_molar_mass_declines(extra: str) -> None:
+    assert extract_chemistry_intent(f"How many moles are in 48.0 g of Mg? {extra}") is None

@@ -79,6 +79,13 @@ _CLAUSE_BREAK = re.compile(r"\band\b|[;.!?](?=\s+\S)", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
 _QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
+# "Using molar mass, …", "… using the molar mass of NaCl": the method named, with no value.
+_BY_MOLAR_MASS = re.compile(
+    r"\b(?:using|with|from|use)\s+(?:(?:the|its|a|their)\s+)?molar\s+mass(?:es)?"
+    r"(?=(?:\s+of\s+[\w()\[\]]{1,40}(?:\s+[a-z]+)?(?:\s*\([\w()]{1,40}\))?)?"
+    r"\s*(?:$|[,.!?]|(?:to|find|calculate|determine|work|convert|what|how)\b))",
+    re.I,
+)
 _ATOM_FACT = re.compile(
     r"\((?P<substance>\w+) (?:has|contains) (?P<count>[a-z]+|[0-9]{1,4}) "
     r"(?P<element>[a-z]+) atoms? (?:in (?:each|every)|per) molecule\.?\)",
@@ -113,12 +120,13 @@ def _measurements(text: str) -> list[Given]:
 
 
 def molar_mass_is_given(text: str, formula_end: int) -> bool:
-    """A sample in grams or moles leaves its molar mass unknown.
+    """A sample in grams or moles leaves its molar mass unknown, unless it is the method
+    ("using the molar mass of NaCl").
 
     An explicit assignment is a given even when its units are missing or wrong.
     Leave validation to the conversion reader instead of answering a different ask.
     """
-    if _ASSIGNED_VALUE.match(text, formula_end):
+    if _ASSIGNED_VALUE.match(text, formula_end) or _BY_MOLAR_MASS.search(text):
         return True
     if asks_several(text):
         return False
@@ -431,6 +439,7 @@ def _calculation(text: str) -> tuple[str, list[str]]:
     includes a sample, a condition or anything other than presentation.
     """
     text = re.sub(r"[^\S\n]+", " ", _without_label(text).strip())
+    text = _BY_MOLAR_MASS.sub(" ", text, count=1).strip(" ,")
     # A named nearest also asks for the result in that unit. Let the target
     # reader check it against any other requested units and dimensions.
     _, _, precision = asked_rounding(text)
