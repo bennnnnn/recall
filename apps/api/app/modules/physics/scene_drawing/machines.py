@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import given_number
 from app.modules.physics.scene_drawing.describe import conditional_setup
-from app.modules.physics.scene_drawing.tackle import tackle_scene
+from app.modules.physics.scene_drawing.tackle import EVERY_FORCE, tackle_scene
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 from app.modules.physics.unread import unread_in_request
@@ -42,9 +42,7 @@ _DRIVE = re.compile(
 )
 # A schematic with the load and effort alone is not a free-body diagram.
 _OTHER = re.compile(
-    r"\b(?:pulleys?|gears?|fulcrums|levers|ramps|free[ -]body|FBD|"
-    # The pivot's own push is not drawn, so a picture of every force is another one.
-    r"forces? diagrams?|(?:all|every|each)(?: (?:of )?the)? forces?|reactions?|"
+    r"\b(?:pulleys?|gears?|fulcrums|levers|ramps|reactions?|"
     r"horizontal(?:ly)?|vertical(?:ly)?|left|right|perpendicular|"
     r"accelerat\w*|frictional force|not|instead|except)\b",
     re.I,
@@ -130,6 +128,7 @@ def machine_scene(question: str) -> SimulationBlockSpec | None:
     if (
         lever == bool(_RAMP.search(question))
         or _OTHER.search(question)
+        or EVERY_FORCE.search(question)
         or conditional_setup(question)
     ):
         return None

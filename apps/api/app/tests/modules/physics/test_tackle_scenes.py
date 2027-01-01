@@ -52,9 +52,19 @@ def test_lift_is_not_a_second_force() -> None:
         "ideal pulley with 24 supporting strands",
         "ideal pulley with 3 supporting strands and an effort of 50 N",
         "ideal pulley with four supporting strands pulling upward",
+        "ideal pulley with four supporting strands, pulling the free end up,",
         "ideal pulley with two movable pulleys and four supporting strands",
         "ideal pulley with four supporting strands and radius 3 m",
     ],
 )
 def test_incomplete_or_different_machine(setup: str) -> None:
     assert not problem_fences([], f"Draw an {setup} and a 400 N load.", [], True)
+
+
+@pytest.mark.parametrize(
+    "asked", ["free-body diagram of the load", "force diagram", "all the forces"]
+)
+def test_the_rope_path_is_no_free_body_diagram(asked: str) -> None:
+    setup = "An ideal pulley system has four supporting strands and a load of 840 N. "
+    assert problem_fences([], f"{setup}Draw the rope path.", [], True)
+    assert not problem_fences([], f"{setup}Draw {asked}.", [], True)
