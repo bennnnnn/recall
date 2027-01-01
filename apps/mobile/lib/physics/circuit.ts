@@ -199,7 +199,9 @@ export const PART_HALF_SPAN: Record<CircuitPartKind, number> = {
 
 /** A label: `x` is its left edge and `y` its baseline, in layout units. */
 export type TextMark = { text: string; x: number; y: number; width: number };
-type WireSegment = { x1: number; y1: number; x2: number; y2: number };
+/** `from`: how far the current has come from the source at (x1, y1), so a pattern that moves
+ * along the wires keeps its step from one to the next. */
+export type WireSegment = { x1: number; y1: number; x2: number; y2: number; from: number };
 type PartMark = {
   part: CircuitPartKind;
   cx: number;
@@ -319,18 +321,20 @@ function centred(text: string, width: number, cx: number, baseline: number): Tex
   return { text, x: cx - width / 2, y: baseline, width };
 }
 
-function wire(out: Out, x1: number, y1: number, x2: number, y2: number) {
-  if (x1 !== x2 || y1 !== y2) out.wires.push({ x1, y1, x2, y2 });
+/** A wire the current runs along from (x1, y1), `from` the source's outgoing end. */
+function wire(out: Out, from: number, x1: number, y1: number, x2: number, y2: number) {
+  if (x1 !== x2 || y1 !== y2) out.wires.push({ x1, y1, x2, y2, from });
 }
 
-/** Lay `m` out with its slot starting at `x` and its wire at `y`. */
-function placeNode(m: Measured, x: number, y: number, out: Out, measure: MeasureText) {
+/** Lay `m` out with its slot starting at `x` and its wire at `y`, which the current reaches
+ * `from` the source. It leaves the slot `m.width` further on, through the top branch. */
+function placeNode(m: Measured, x: number, y: number, from: number, out: Out, measure: MeasureText) {
   const node = m.node;
   if (node.kind === "part") {
     const cx = x + m.width / 2;
     const half = PART_HALF_SPAN[node.part];
-    wire(out, x, y, cx - half, y);
-    wire(out, cx + half, y, x + m.width, y);
+    wire(out, from, x, y, cx - half, y);
+    wire(out, from + m.width / 2 + half, cx + half, y, x + m.width, y);
     out.parts.push({
       part: node.part,
       cx,
@@ -349,32 +353,35 @@ function placeNode(m: Measured, x: number, y: number, out: Out, measure: Measure
   // A label wider than the members pads the group with wire on both sides.
   const left = x + (m.width - m.contentWidth) / 2;
   const right = left + m.contentWidth;
-  wire(out, x, y, left, y);
-  wire(out, right, y, x + m.width, y);
+  wire(out, from, x, y, left, y);
+  wire(out, from + right - x, right, y, x + m.width, y);
 
   if (node.kind === "series") {
     let cursor = left;
     m.children.forEach((child, index) => {
       if (index > 0) {
-        wire(out, cursor, y, cursor + SERIES_GAP, y);
+        wire(out, from + cursor - x, cursor, y, cursor + SERIES_GAP, y);
         cursor += SERIES_GAP;
       }
-      placeNode(child, cursor, y, out, measure);
+      placeNode(child, cursor, y, from + cursor - x, out, measure);
       cursor += child.width;
     });
   } else {
     const inner = m.contentWidth - RAIL_LEAD * 2;
     const last = m.offsets[m.offsets.length - 1];
-    wire(out, left, y, left, y + last);
+    const split = from + left - x;
+    wire(out, split, left, y, left, y + last);
     // Branches carry conventional current left to right. The return
     // rail joins them back up to the outgoing top wire.
-    wire(out, right, y + last, right, y);
+    wire(out, split + last + m.contentWidth, right, y + last, right, y);
     m.children.forEach((child, index) => {
       const branchY = y + m.offsets[index];
       const start = left + RAIL_LEAD + (inner - child.width) / 2;
-      wire(out, left, branchY, start, branchY);
-      placeNode(child, start, branchY, out, measure);
-      wire(out, start + child.width, branchY, right, branchY);
+      const branch = split + m.offsets[index];
+      wire(out, branch, left, branchY, start, branchY);
+      placeNode(child, start, branchY, branch + start - left, out, measure);
+      const end = start + child.width;
+      wire(out, branch + end - left, end, branchY, right, branchY);
       // A dot where a branch tees off a rail; the last branch turns a corner.
       if (index < m.children.length - 1) {
         out.junctions.push({ x: left, y: branchY }, { x: right, y: branchY });
@@ -418,16 +425,19 @@ export function layoutCircuit(spec: CircuitSpec, width: number, measure: Measure
   const rightX = networkX + root.width + CORNER_LEAD;
   const bottomY = topY + Math.max(MIN_LOOP_HEIGHT, root.descent + BOTTOM_GAP);
 
-  placeNode(root, networkX, topY, out, measure);
-  // The loop: top-left corner to the network, network to the right edge,
-  // down, and back along the bottom. The left edge is split by the source.
+  // The loop, in the current's own order from the source: up the left edge, along the top
+  // through the network, down the right edge and back along the bottom.
   const sourceY = (topY + bottomY) / 2;
-  wire(out, leftX, topY, networkX, topY);
-  wire(out, networkX + root.width, topY, rightX, topY);
-  wire(out, rightX, topY, rightX, bottomY);
-  wire(out, rightX, bottomY, leftX, bottomY);
-  wire(out, leftX, sourceY - SOURCE_HALF_SPAN, leftX, topY);
-  wire(out, leftX, bottomY, leftX, sourceY + SOURCE_HALF_SPAN);
+  const top = sourceY - SOURCE_HALF_SPAN - topY;
+  wire(out, 0, leftX, sourceY - SOURCE_HALF_SPAN, leftX, topY);
+  wire(out, top, leftX, topY, networkX, topY);
+  placeNode(root, networkX, topY, top + networkX - leftX, out, measure);
+  const leaves = networkX + root.width;
+  wire(out, top + leaves - leftX, leaves, topY, rightX, topY);
+  const down = top + rightX - leftX;
+  wire(out, down, rightX, topY, rightX, bottomY);
+  wire(out, down + bottomY - topY, rightX, bottomY, leftX, bottomY);
+  wire(out, down + bottomY - topY + rightX - leftX, leftX, bottomY, leftX, sourceY + SOURCE_HALF_SPAN);
 
   // Labels sit in the gutter, right-aligned against the source.
   const gutterRight = leftX - SOURCE_HALF_WIDTH - SOURCE_TEXT_GAP;

@@ -326,6 +326,31 @@ describe("describeCircuit", () => {
 });
 
 
+describe("the distance along the current", () => {
+  const wiresOf = (load: unknown) =>
+    layoutCircuit(parse({ source: { label: "12 V" }, load, current: "I = 2 A" }), 390, measure).wires;
+
+  it("goes on from one wire to the next round a loop, across its parts", () => {
+    const wires = wiresOf({ series: [R("6 Ω"), R("3 Ω")] });
+    let at = 0;
+    for (const [index, wire] of wires.entries()) {
+      const before = wires[index - 1];
+      // A part stands between two wires: the current crosses it too.
+      if (before) at += Math.abs(wire.x1 - before.x2) + Math.abs(wire.y1 - before.y2);
+      expect(wire.from).toBeCloseTo(at, 6);
+      at += Math.abs(wire.x2 - wire.x1) + Math.abs(wire.y2 - wire.y1);
+    }
+  });
+
+  it("enters each branch where the rail has brought it", () => {
+    const wires = wiresOf({ parallel: [R("6 Ω"), R("3 Ω"), R("2 Ω")] });
+    const rail = wires.find((w) => w.x1 === w.x2 && w.y2 > w.y1)!;
+    const leads = wires.filter((w) => w.x1 === rail.x1 && w.y1 === w.y2);
+    expect(leads).toHaveLength(3);
+    for (const lead of leads) expect(lead.from).toBeCloseTo(rail.from + lead.y1 - rail.y1, 6);
+  });
+});
+
 describe("showsCurrentFlow", () => {
   it.each(["0 A", "I = 0.00 A", "-1 A", "?", "I", "2 V", "1e999 A", undefined])(
     "does not infer current from %s",

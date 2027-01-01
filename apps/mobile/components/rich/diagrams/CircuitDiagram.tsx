@@ -3,13 +3,13 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Circle, DashPathEffect, Group, Path, Skia, type SkFont } from "@shopify/react-native-skia";
 
-import { useDerivedValue } from "react-native-reanimated";
+import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { usePlayback } from "@/components/rich/usePlayback";
 import { figureWidth } from "@/components/rich/figure";
 import { HaloText } from "@/components/rich/skia/HaloText";
-import { arrowPath } from "@/components/rich/skia/paths";
+import { arrowPath, linePath } from "@/components/rich/skia/paths";
 import { partSymbolPaths, sourceSymbolPaths } from "@/components/rich/diagrams/circuitSymbols";
 import {
   DiagramFrame,
@@ -25,6 +25,7 @@ import {
   type CircuitLayout,
   type CircuitRole,
   type TextMark,
+  type WireSegment,
 } from "@/lib/physics/circuit";
 import { useTheme, type Theme } from "@/lib/theme/colors";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
@@ -78,6 +79,24 @@ function circuitPaths(layout: CircuitLayout) {
     source: sourceSymbolPaths(layout.source.kind, layout.source.cx, layout.source.cy),
     parts: layout.parts.map((part) => partSymbolPaths(part.part, part.cx, part.cy)),
   };
+}
+
+const PULSE = [3, 17];
+const PULSE_PERIOD = PULSE[0] + PULSE[1];
+/** Whole periods in one loop, so going back to its start has no jump. */
+const PULSES_A_LOOP = 8;
+
+/** The current along one wire, direction only. A wire is its own path, so its pulses start
+ * where the wire before it left off and go round a corner without a jump. */
+function CurrentPulses({ segment, progress, color }: { segment: WireSegment; progress: SharedValue<number>; color: string }) {
+  const { x1, y1, x2, y2, from } = segment;
+  const phase = useDerivedValue(() => from - progress.value * PULSE_PERIOD * PULSES_A_LOOP);
+  const path = useMemo(() => linePath(x1, y1, x2, y2), [x1, y1, x2, y2]);
+  return (
+    <Path path={path} color={color} style="stroke" strokeWidth={3.5} strokeCap="round">
+      <DashPathEffect intervals={PULSE} phase={phase} />
+    </Path>
+  );
 }
 
 function CircuitSymbols({
@@ -197,10 +216,6 @@ export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; co
     loop: true,
     resetKey: content,
   });
-  // Direction only. One loop covers an integral number of dash periods
-  // so the transition back to the start has no jump.
-  const phase = useDerivedValue(() => -progress.value * 20 * 8);
-
   const drawing = useMemo(() => circuitPaths(layout), [layout]);
   const markers = useMemo(
     () => [
@@ -245,9 +260,9 @@ export function CircuitDiagram({ spec, content }: { spec: CircuitDiagramSpec; co
           strokeJoin="round"
         />
         {moving ? (
-          <Path path={drawing.wires} color={theme.primary} style="stroke" strokeWidth={3.5} strokeCap="round">
-            <DashPathEffect intervals={[3, 17]} phase={phase} />
-          </Path>
+          layout.wires.map((segment, index) => (
+            <CurrentPulses key={`pulses-${index}`} segment={segment} progress={progress} color={theme.primary} />
+          ))
         ) : null}
         {layout.junctions.map((junction, index) => (
           <Circle key={`junction-${index}`} cx={junction.x} cy={junction.y} r={JUNCTION_RADIUS} color={wireColor} />
