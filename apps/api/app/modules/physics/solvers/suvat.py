@@ -55,6 +55,8 @@ def motion_condition(intent: PhysicsIntent | None) -> str | None:
     if "d" not in p:
         return None
     if p.get("distance_path", 1.0):
+        if p["d"] * 2 * abs(a) <= u * u * (1 + 1e-9):
+            return None  # covered before it turns back
         return (
             "The given distance counts travel on both legs. Compare it with the distance "
             "to zero velocity. Only the remaining distance belongs to the return leg."

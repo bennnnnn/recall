@@ -34,6 +34,11 @@ _UNITS = LENGTH_UNITS | TIME_UNITS | MASS_UNITS
 _VALUE = re.compile(rf"({SIGNED_DECIMAL})\s*({alternation(_UNITS)})?", re.I)
 
 
+_IN_PLACE_OF = re.compile(
+    r"\b(?:not|instead\s+of|rather\s+than)\s+(?:in\s+|an?\s+|the\s+)*([a-z]{3,})\b", re.I
+)
+
+
 def _quantity(text: str, quoted: str | None) -> tuple[re.Match[str], str] | None:
     """Locate a unique scalar in the source. Unit aliases share the same scale."""
     quote = _VALUE.fullmatch(quoted or "")
@@ -65,6 +70,9 @@ def corrected_problem(problem: str, line: str, pick: PosedPick) -> str | None:
         or changes_relatively(line)
     ):
         return None
+    swapped = _IN_PLACE_OF.search(line)
+    if swapped and re.search(rf"\b{swapped[1]}\b", problem, re.I):
+        return None  # "80 grams, in oil not water": the setup changed too
     pair = pick.changes[0]
     old = _quantity(problem, pair.given)
     new = _quantity(line, pair.new)
