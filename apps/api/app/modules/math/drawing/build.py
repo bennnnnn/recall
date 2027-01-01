@@ -208,7 +208,8 @@ def _found_readings(
         for kind, value, unit in amounts
         # A square's side or a circle's radius is its one size: the measure settles it alone.
         # With a π of its own ("taking π = 3.14") the card and this reading would differ.
-        if (lengths or (len(form.sizes) == 1 and stated_pi(question.words) is None))
+        if (lengths or len(form.sizes) == 1)
+        and stated_pi(question.words) is None
         and _ASKED[kind].search(question.words)
         and not (kind == "perimeter" and value in lengths)
     ]
