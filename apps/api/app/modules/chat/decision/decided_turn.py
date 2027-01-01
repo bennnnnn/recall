@@ -62,7 +62,7 @@ from app.modules.chat.decision.turn_lane import fast_by_the_rules, move_the_lane
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
 from app.modules.chat.emoji_repeat import drop_on_school_turn
-from app.modules.chat.figure_turn import shows_it
+from app.modules.chat.figure_turn import earlier_user_lines, shows_it
 from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
@@ -209,8 +209,12 @@ async def _apply_the_read(
     else:
         _worked_layout(ctx, settings, read)
     _follow_note(ctx, read)
-    if note := measurement_hint(ctx, read):
-        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
+    if read.subject in {"physics", "maths"} and ctx.verified_subject is None:
+        line = ctx.user_message_content or ""
+        prior = read.follow in {"explain", "answer", "solve"}
+        previous = earlier_user_lines(ctx.recent_messages, line, most=1) if prior else []
+        if note := measurement_hint(line, previous):
+            ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
 
 
 def _take_the_ordinary_prompt(
