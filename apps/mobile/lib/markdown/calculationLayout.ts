@@ -4,6 +4,7 @@
  * docs/fixtures/presentation_cases.json holds both to the same output.
  */
 
+import { PROTECTED_ESCAPE_MARKER } from "@/lib/math/textMarkers";
 import {
   CHAIN_STOP_COMMANDS,
   CHAIN_STOP_WORDS,
@@ -47,6 +48,12 @@ const NUMERIC_COMMANDS = new Set([
 const TRAILING_PUNCT = new Set([...".,;:!?"]);
 
 type Tok = { kind: string; start: number; end: number; top: boolean };
+
+// CommonMark protection can run before layout. Keep the marker and its
+// punctuation together so TeX spacing is never read as a statement break.
+function startsCommand(char: string): boolean {
+  return char === "\\" || char === PROTECTED_ESCAPE_MARKER;
+}
 
 function commandEnd(text: string, index: number): { name: string; end: number } {
   let cursor = index + 1;
@@ -98,7 +105,7 @@ function tokenize(expr: string): Tok[] {
   while (index < expr.length) {
     const top = brace === 0 && paren === 0 && bracket === 0;
     const char = expr[index];
-    if (char === "\\") {
+    if (startsCommand(char)) {
       const { name, end } = commandEnd(expr, index);
       let kind = "command";
       if (RELATIONS.has(name)) kind = "relation";
@@ -155,7 +162,7 @@ function independentPieces(expr: string, only = ""): string[] | null {
 function segmentBlocksChain(segment: string): boolean {
   let index = 0;
   while (index < segment.length) {
-    if (segment[index] === "\\") {
+    if (startsCommand(segment[index])) {
       const { name, end } = commandEnd(segment, index);
       if (CHAIN_STOP_COMMANDS.has(name)) return true;
       index = end;
@@ -173,7 +180,7 @@ function segmentBlocksChain(segment: string): boolean {
 function isSimpleNumeric(segment: string): boolean {
   let index = 0;
   while (index < segment.length) {
-    if (segment[index] === "\\") {
+    if (startsCommand(segment[index])) {
       const { name, end } = commandEnd(segment, index);
       if (TEXT_COMMANDS.has(name)) {
         // A unit or label is a different quantity, not a factorial expansion.
@@ -305,7 +312,7 @@ function layoutInline(body: string): string {
   let changed = false;
   let index = 0;
   while (index < body.length) {
-    if (body[index] === "\\") {
+    if (startsCommand(body[index])) {
       const end = commandEnd(body, index).end;
       buf += body.slice(index, end);
       index = end;
