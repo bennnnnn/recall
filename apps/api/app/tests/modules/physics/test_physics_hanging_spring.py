@@ -370,7 +370,23 @@ def test_a_solved_spring_starts_where_it_is_released(release: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "condition", ["Do not neglect friction.", "No damping. Friction acts.", "Air resistance acts."]
+    "condition",
+    [
+        "Do not neglect friction.",
+        "No damping. Friction acts.",
+        "Air resistance acts.",
+        "Friction acts but damping is negligible.",
+        "Friction acts while air resistance is negligible.",
+    ],
 )
 def test_an_active_force_is_not_excluded(condition: str) -> None:
     assert _scene(_HORIZONTAL + " " + condition, [], _HORIZONTAL_BLOCK) is None
+
+
+def test_a_squeezed_spring_s_own_graph_starts_where_the_solved_one_does() -> None:
+    """The requested displacement graph began at +0.1 m under a solve that began at -0.1 m."""
+    from app.modules.physics.scene_drawing.relation_laws import start_phase
+
+    squeezed = "The spring is compressed 0.1 m and released. Draw its displacement-time graph."
+    assert start_phase(squeezed) == pytest.approx(-math.pi / 2)
+    assert start_phase(squeezed.replace("compressed", "stretched")) == pytest.approx(math.pi / 2)

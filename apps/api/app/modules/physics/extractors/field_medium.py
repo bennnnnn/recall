@@ -54,7 +54,10 @@ def charge_moved(text: str) -> bool:
 def _names_a_unit(text: str, at: int) -> bool:
     """ "in millinewtons", "in N": the unit an answer is asked in."""
     word = _UNIT_WORD.match(text, at)
-    return word is not None and unit_expression(word[0]) is not None
+    if word is None:
+        return False
+    # The catalog's rules read lowercase text: "in n/c" is still N/C.
+    return unit_expression(word[0]) is not None or unit_expression(word[0].upper()) is not None
 
 
 def material_field(text: str) -> bool:

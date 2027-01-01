@@ -81,6 +81,10 @@ def share_reading(lower: str) -> Reading | None:
     return readings.pop() if len(readings) == 1 else "unsaid"
 
 
+# The share itself said gone; "the decay" only names the process.
+_GONE_SAID = re.compile(r"\b(?:decayed|disintegrated|lost|gone)\b")
+
+
 def asked_share(text: str) -> Reading | None:
     """What an asked share is: "what percentage has decayed" asks the share gone, "what
     fraction remains" the share left, and an ask naming both is "unsaid"; None when the ask
@@ -92,7 +96,10 @@ def asked_share(text: str) -> Reading | None:
         return None
     # A drawing can name the process without changing the quantity asked
     # for. In "find the mass, then graph the decay", decay is not a loss verb.
-    sentence = without_picture_requests(sentence).lower()
+    # One that shares its object with the ask ("find and graph the mass decayed") keeps it.
+    without = without_picture_requests(sentence).lower()
+    if len(_GONE_SAID.findall(without)) == len(_GONE_SAID.findall(sentence.lower())):
+        sentence = without
     gone_verbs = list(_GONE_AFTER.finditer(sentence))
     # "Has not decayed" is the share left; "not how much has decayed" sets that ask aside.
     negated = [verb for verb in gone_verbs if _NEGATED.search(sentence, 0, verb.start())]

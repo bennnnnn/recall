@@ -209,3 +209,33 @@ def test_one_amount_said_of_both_is_two_charges(pair: str) -> None:
     q = f"{pair} are 0.30 m apart. Find the electrostatic force between them."
     intent = extract_physics_intent(q)
     assert intent and solve_physics(intent).quantities[0].value == pytest.approx(0.4, rel=0.002)
+
+
+@pytest.mark.parametrize(
+    ("question", "newtons"),
+    [
+        (
+            "Two point charges of +2 μC and +3 μC are separated by 0.30 m in vacuum."
+            " Both have positive charge. Find the electric force.",
+            0.5992,
+        ),
+        (
+            "Two identical point charges, each with charge q (2 μC), are separated by 0.30 m"
+            " in vacuum. Find the electrostatic force.",
+            0.3994,
+        ),
+    ],
+)
+def test_words_about_the_pair_add_no_third_charge(question: str, newtons: float) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.physics_op == "electric_force"
+    assert solve_physics(intent).quantities[0].value == pytest.approx(newtons, rel=1e-3)
+
+
+@pytest.mark.parametrize(("place", "answered"), [("vacuum", True), ("oil", False)])
+def test_an_answer_s_unit_is_no_medium(place: str, answered: bool) -> None:
+    """ "In N/C" read lowercase was a substance named n."""
+    intent = extract_physics_intent(
+        f"A point charge of 2 μC is 0.30 m from P in {place}. Find the field strength in N/C."
+    )
+    assert (intent is not None) is answered

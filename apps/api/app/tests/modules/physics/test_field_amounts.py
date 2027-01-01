@@ -365,7 +365,7 @@ def test_a_shared_charge_is_checked_against_both_sources(pair: str, sign: str) -
     text = f"{pair} are 0.3 m apart. Find the force and draw the field lines."
     one = {"sign": sign, "amount": "2 μC"}
     fences = field_fences([_charges(one, one)], [text])
-    assert len(fences) == 1 and "microcoulombs" not in fences[0]
+    assert len(fences) == 1 and "microcoulombs" not in fences[0] and "uC" not in fences[0]
     assert not field_fences([_charges(one)], [text])
     assert not field_fences([_charges(one, {**one, "amount": "2 nC"})], [text])
 
@@ -376,3 +376,30 @@ def test_the_question_cannot_supply_a_missing_charge_by_asking_about_each() -> N
     text = "Two charges are 0.3 m apart. One is 2 nC. Find the force on each."
     assert not shared_charge_pair(text)
     assert len(stated_charges([text])) == 1
+
+
+def test_a_probe_s_size_is_no_source_s() -> None:
+    text = (
+        "Two identical point charges are both positive. A test charge of +2 nC probes their "
+        "field. Draw only the two source charges and their field lines."
+    )
+    one = {"sign": "+", "amount": "2 nC"}
+    assert not field_fences([_charges(one, one)], [text])
+
+
+@pytest.mark.parametrize(
+    "pair",
+    [
+        "Two point charges each of magnitude 3 µC are 0.2 m apart.",
+        "Two charges, each of magnitude 3 µC, are 0.2 m apart.",
+        "Two charges of magnitude 3 µC each are 0.2 m apart.",
+        "Two charges are 20 cm apart. Each has a charge of 3 µC.",
+    ],
+)
+def test_one_amount_said_of_each_charge_is_both_s(pair: str) -> None:
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    intent = extract_physics_intent(f"{pair} Find the force between them.")
+    assert intent is not None and intent.physics_op == "electric_force"
+    assert solve_physics(intent).quantities[0].value == pytest.approx(2.02, abs=0.01)

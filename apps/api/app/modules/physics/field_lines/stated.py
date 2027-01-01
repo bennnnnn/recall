@@ -28,6 +28,8 @@ _MINUS = frozenset({"-", "\u2212", "\u2013"})
 # is at most one character apart, so the scan stays linear.
 _IN_Q = re.compile(r"(?<![\w.])([+\-\u2212\u2013])?(?:[ \t]?(\d+(?:\.\d+)?))?[ \t]?q(?!\w)")
 
+_LABELS_IT = re.compile(r"(?<![\w.])q[ \t]?(?:=|\(|,?[ \t]of[ \t])[ \t]?[+\-\u2212\u2013]?\d")
+
 # A sign word in a charge's own phrase ("a negative charge of 2 nC", "a 2 nC negative
 # charge"), never a test charge's ("the force on a positive test charge") nor a direction's
 # ("moves in the negative x direction").
@@ -40,6 +42,7 @@ _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
 _SHARED = re.compile(r"[ \t]+(?:point[ \t]+)?charges\b", re.IGNORECASE)
+_TEST_CHARGE = re.compile(r"\b(?:test|probe)[ \t]+charge\b", re.IGNORECASE)
 _TEST_CHARGE_BEFORE = re.compile(r"\btest[ \t]+charge[ \t,]*$", re.IGNORECASE)
 
 Kind = Literal["q", "unit"]
@@ -70,8 +73,14 @@ def stated_charges(texts: Sequence[str], part: str | None = None) -> list[Charge
     if span is not None:
         stem, start, end = span
         text = f"{text[:stem]} {text[start:end]}"
-    charges = _in_units(text) + _in_q(text)
-    if len(charges) == 1 and charges[0].kind == "unit" and shared_charge_pair(text):
+    units, symbols = _in_units(text), _in_q(text)
+    # "Charge q (2 μC)" and "q = 2 μC" name the measured charge, no second one.
+    if len(units) == len(symbols) == 1 and _LABELS_IT.search(text):
+        symbols = []
+    charges = units + symbols
+    # A probe's own size ("a test charge of +2 nC probes their field") is no source's.
+    probed = _TEST_CHARGE.search(text) is not None
+    if len(charges) == 1 and charges[0].kind == "unit" and not probed and shared_charge_pair(text):
         return charges * 2
     return charges
 

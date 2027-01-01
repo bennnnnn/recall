@@ -4,7 +4,7 @@
  * junction, as the server sent them for the owner's question (live, 2026-11-25), the
  * cars moving off together after it, and a walk drawn head to tail.
  */
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { SimulationBlock } from "@/components/rich/SimulationBlock";
 import fr from "@/lib/i18n/fr.json";
@@ -136,4 +136,15 @@ describe("SimulationBlock: arrows a reply describes", () => {
       expect(getAllByTestId(`simulation-vector-turn-${turn}`, HIDDEN)).toHaveLength(1);
     }
   });
+});
+
+it("submits a still scene again once its native canvas has a layout", async () => {
+  const spec = parseSimulationSpec(JUNCTION);
+  if (!spec) throw new Error("the scene did not parse");
+  const { getByTestId, getByRole } = await render(<SimulationBlock content={JUNCTION} />);
+  const canvas = () => getByTestId("simulation-canvas", HIDDEN);
+  const initial = canvas().props.children;
+  const event = { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 240 } } };
+  await fireEvent(getByRole("image"), "layout", event);
+  expect(canvas().props.children).not.toBe(initial);
 });

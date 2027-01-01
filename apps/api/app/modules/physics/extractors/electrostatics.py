@@ -42,8 +42,10 @@ _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 _MORE_SOURCES = re.compile(
     r"\b(?:(?:three|four|five|six|[3-9])\s+"
     r"(?:(?:small|point|identical|equal|charged|conducting|metal|other)\s+){0,4}"
-    r"(?:charges|spheres|balls|particles|ions|bodies|objects)|(?:a|the)\s+third|both\s+"
-    r"(?:carry|have|hold|bear))\b",
+    r"(?:charges|spheres|balls|particles|ions|bodies|objects)|(?:a|the)\s+third)\b"
+    # "Both have positive charge" only describes the pair.
+    r"|\bboth\s+(?:carry|have|hold|bear)\s+(?:(?:an?|charges?|of|positive|negative)\s+){0,4}"
+    r"[-+\u2212]?\d",
     re.I,
 )
 _OPPOSITE = re.compile(
@@ -64,7 +66,9 @@ def _signed_measurements(text: str) -> list[tuple[float, str]]:
     # Avoid silently assigning positive labels to an unresolved pair.
     if any(not c.named for c in sources):
         words = named_signs([text], None)
-        if _OPPOSITE.search(text) or (words and len(words[0]) > sum(c.named for c in sources)):
+        # "Both have positive charge" says what an unsigned amount already means.
+        unplaced = words and -1 in words[0] and len(words[0]) > sum(c.named for c in sources)
+        if _OPPOSITE.search(text) or unplaced:
             return []
     return [(c.sign * abs(q), unit) for (q, unit), c in zip(values, sources, strict=True)]
 
