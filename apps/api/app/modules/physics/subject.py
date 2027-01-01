@@ -11,7 +11,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
-from app.core.readings import kept_reading
+from app.core.readings import kept_reading, reading
 from app.modules.physics.cross_check import (
     cross_check,
     cross_check_on,
@@ -73,9 +73,8 @@ def _physics_request_text(user_content: str) -> str:
     return confirmed_scan_reading(user_content) or user_content
 
 
+@reading()
 def _measurement_note(text: str) -> str | None:
-    if not (6 <= len(text) <= 4000) or text.count(",") + text.count(";") < 4:
-        return None
     from app.modules.physics.scene_drawing.quantity_roles import measurement_note
 
     return measurement_note(text)

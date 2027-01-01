@@ -121,3 +121,46 @@ def test_network_comparison_uses_the_whole_resistance_list() -> None:
     series, parallel = _draw(question, **setup)
     assert "1.09 A" in series["alt"] and "12 A" in parallel["alt"]
     assert not _draw(question + " with 5 A", **setup)
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"), [("newtons", "N"), ("grams", "g"), ("centimetres", "cm")]
+)
+def test_header_and_measurement_units_have_the_same_identity(name: str, symbol: str) -> None:
+    text = f"Time (s): 1, 2, 3. Reading ({name}): 2, 4, 6."
+    block = dict(kind="fit", x="Time", y="Reading", x_unit="s", y_unit=symbol)
+    (plot,) = _draw(text, **block)
+    assert "Slope 2," in plot["alt"]
+    assert _draw(text, **(block | dict(y_unit=name))) == [plot]
+    assert not _draw(text, **(block | dict(y_unit="kW")))
+
+
+@pytest.mark.parametrize("sep", ["; ", ";"])
+def test_decimal_commas_survive_list_scanning(sep: str) -> None:
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    question = "Time (s): 1,5; 2,5; 3,5. Force (N): 2,5; 4,5; 6,5.".replace("; ", sep)
+    block = dict(kind="fit", x="Time", x_unit="s", y="Force", y_unit="N")
+    assert '"fit"' in (setup_prompt(question) or "")
+    (plot,) = _draw(question, **block)
+    assert "3 observations. Slope 2, intercept -0.5" in plot["alt"]
+    assert "slope 2, intercept -0.5" in (measurement_note(question) or "")
+    assert _draw(question.replace(",", "."), **block) == [plot]
+
+
+def test_resistor_identity_distinguishes_reference_from_count() -> None:
+    desc = dict(kind="setup", system="networks", roles=[])
+    text = "Compare a 4 Ω resistor and a 6 Ω resistor in series and parallel across 12 V."
+    assert not _draw(text + " Find the voltage across the 4 Ω resistor in each case.", **desc)
+    first, second = _draw("4 Ω, 4 Ω and 6 Ω across 12 V", **desc)
+    assert "14 Ω" in first["alt"] and "8 A" in second["alt"]
+    assert len(_draw("A 2 kΩ resistor and a 3 kΩ resistor across 12 V", **desc)) == 2
+
+
+def test_one_list_cannot_be_split_into_two_measurements() -> None:
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    for question in ("Distances in cm: 1,2,3,4,5,6", "Time: 1s, 2s, 3s. Length: 2cm, 4m, 6cm"):
+        assert setup_prompt(question) != FIT_CONTRACT
+        assert not measurement_note(question)

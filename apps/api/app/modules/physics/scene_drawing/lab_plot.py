@@ -8,21 +8,28 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.modules.physics.givens import scan_givens
+from app.modules.physics.givens import unit_at, unit_expression, unit_symbol
 from app.modules.physics.numbers import normalize_physics_numbers
 from app.modules.physics.scene_drawing.schematics.drawing import Drawing
 from app.modules.physics.scene_drawing.values import plain_text
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value, stated_answers
+from app.services.stem.figure_choice import FigureChoice
+from app.services.text.md_fence_scan import iter_fences
 
 FIT_CONTRACT = """
-For a straight-line fit of two measured lists, use
+When a straight-line fit helps answer a question about paired data, return JSON
 {"draw":{"kind":"fit","x":"...","y":"...","x_unit":"...","y_unit":"..."}}.
 Copy each axis name (a short noun, up to 16 characters) and unit VERBATIM from the
-question. Choose x for the variable set by the experimenter, y for the response.
+question. Use the axes of the latest request. Otherwise put the controlled variable
+on x and the response on y. Respect the order of the original observations.
 Only if units alone cannot distinguish the lists add order xy (x first) or yx (y first).
 Only two complete, ordered lists of equal length, same units within each list.
-Never use for alternating pairs, unrelated numbers, nonlinear or constrained fits.
+A constant response is a valid horizontal line. Equal y values give slope zero.
+Whenever the question asks about this fit or its gradient, include the fit.
+For alternating pairs, unrelated numbers, nonlinear or constrained fits or if a
+straight-line fit is irrelevant, return {"draw":null}.
 """
 
 
@@ -36,11 +43,24 @@ class _Fit(BaseModel):
     y_unit: str = Field(min_length=1, max_length=12)
 
 
-def compact_readings(text: str) -> str | None:
-    """Retry only paired lists whose comma delimiters failed scalar parsing."""
-    if len(text) > 4000 or text.count(",") < 4:
+def measurement_text(source: str) -> str | None:
+    """Resolve list delimiters before the scalar reader interprets commas as grouping."""
+    if len(source) > 4000:
         return None
-    return normalize_physics_numbers(re.sub(r"(?<=\d),(?=\d)", ", ", text))
+    if source.count(";") >= 4:
+        # A semicolon separates observations in each column. A comma inside a
+        # number is decimal. Decline ambiguous grouped integers and mixed formats.
+        decimals = re.findall(r"(?<=\d),(\d+)", source)
+        if decimals:
+            if all(len(part) == 3 for part in decimals) or re.search(r"\d\.\d", source):
+                return None
+            source = re.sub(r"(?<=\d),(?=\d)", ".", source)
+        return normalize_physics_numbers(source)
+    normalized = normalize_physics_numbers(source)
+    if normalized or source.count(",") < 4:
+        return normalized
+    # Retry only paired lists. Keep the normal scalar grammar for all other setups.
+    return normalize_physics_numbers(re.sub(r"(?<=\d),(?=\d)", ", ", source))
 
 
 def _after(text: str, reading: Given) -> int:
@@ -56,10 +76,17 @@ def _after(text: str, reading: Given) -> int:
 def paired_lists(text: str, values: list[Given]) -> bool:
     if not 6 <= len(values) <= 24 or len(values) % 2:
         return False
+    if any(not math.isfinite(g.value) for g in values):
+        return False
     half = len(values) // 2
+    if not any(c.isalpha() for c in text[_after(text, values[half - 1]) : values[half].start]):
+        return False
+    a, b = values[:half], values[half:]
+    if any(len({unit_expression(g.unit) for g in col if g.unit}) > 1 for col in (a, b)):
+        return False
     return all(
         re.fullmatch(r"[\s,;]+", text[_after(text, left) : right.start])
-        for col in (values[:half], values[half:])
+        for col in (a, b)
         for left, right in pairwise(col)
     )
 
@@ -67,23 +94,62 @@ def paired_lists(text: str, values: list[Given]) -> bool:
 def _axis(source: str, column: list[Given], name: str, unit: str) -> str | None:
     if not re.fullmatch(r"[\w -]+", name) or name.casefold() not in source.casefold():
         return None
-    normalized = normalize_physics_numbers(plain_text("1 " + unit))
-    if not normalized:
+    expression = unit_expression(plain_text(unit).strip())
+    if not expression:
         return None
-    sample = scan_givens(normalized)
-    if len(sample) != 1 or not sample[0].unit or normalized[1:].strip() != sample[0].unit:
-        return None
-    unit = sample[0].unit
-    if not any(g.unit for g in column) and not re.search(
-        rf"(?<!\w){re.escape(unit)}(?!\w)", source
-    ):
-        return None
-    if any((g.unit and g.unit != sample[0].unit) or not math.isfinite(g.value) for g in column):
-        return None
+    explicit = {unit_expression(g.unit) for g in column if g.unit}
+    if explicit:
+        if explicit != {expression}:
+            return None
+    else:
+        # A unit in a heading has no preceding number. Read it directly
+        # from the same unit table as the individual measurements.
+        if not any(
+            found and found[1] == expression
+            for found in (
+                unit_at(source, match.start()) for match in re.finditer(r"(?<!\w)\S", source)
+            )
+        ):
+            return None
+    unit = unit_symbol(expression) or unit
     return f"{name} ({unit})"
 
 
-def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | None:
+class _FitPicture(FigureChoice):
+    """Both regressions use the original data, including when the reply reverses axes."""
+
+    x_unit: str
+    y_unit: str
+    swapped: str | None
+
+    def for_reply(self, text: str) -> str | None:
+        # Figures attach before unboxed answers become cards. Read the same
+        # answer the card pass will use, never the surrounding discussion.
+        answers = [
+            answer_fence_value(text[f.body_start : f.body_end])
+            for f in iter_fences(text)
+            if f.closed and f.lang in ANSWER_FENCE_LANGS
+        ]
+        if not answers:
+            stated, working = stated_answers(text)
+            answers = [stated or working or ""]
+        directions: set[bool] = set()
+        for answer in answers:
+            for line in plain_text(answer).splitlines():
+                ratio = re.search(r"(?<=\d)\s*([^\s/]+)\s*/\s*([^\s/]+)$", line.strip(" $."))
+                if not ratio:
+                    continue
+                units = tuple(unit_expression(part) for part in ratio.groups())
+                if units == (self.x_unit, self.y_unit):
+                    directions.add(True)
+                if units == (self.y_unit, self.x_unit):
+                    directions.add(False)
+        return self.swapped if directions == {True} else self
+
+
+def lab_plot(raw: str, text: str, values: list[Given]) -> str | None:
+    from app.modules.physics.fence import scene_fence
+
     if not paired_lists(text, values):
         return None
     try:
@@ -106,7 +172,18 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | 
     if len(matches) != 1:
         return None
     x, y, xlabel, ylabel = matches[0]
-    return _plot([g.value for g in x], [g.value for g in y], xlabel, ylabel)
+    xs, ys = [g.value for g in x], [g.value for g in y]
+    plot = _plot(xs, ys, xlabel, ylabel)
+    if not plot:
+        return None
+    picture = _FitPicture(scene_fence(plot.model_dump(mode="json", exclude_none=True)))
+    picture.x_unit = unit_expression(fit.x_unit) or fit.x_unit
+    picture.y_unit = unit_expression(fit.y_unit) or fit.y_unit
+    reverse = _plot(ys, xs, ylabel, xlabel)
+    picture.swapped = (
+        scene_fence(reverse.model_dump(mode="json", exclude_none=True)) if reverse else None
+    )
+    return picture
 
 
 def _fit(x: list[float], y: list[float]) -> tuple[float, float] | None:
@@ -122,11 +199,7 @@ def fit_note(text: str, values: list[Given]) -> str | None:
     if not paired_lists(text, values):
         return None
     half = len(values) // 2
-    if not any(c.isalpha() for c in text[_after(text, values[half - 1]) : values[half].start]):
-        return None
     a, b = values[:half], values[half:]
-    if any(len({g.unit for g in col if g.unit}) > 1 for col in (a, b)):
-        return None
     x, y = [g.value for g in a], [g.value for g in b]
     forward, reverse = _fit(x, y), _fit(y, x)
     if not forward and not reverse:
@@ -135,12 +208,13 @@ def fit_note(text: str, values: list[Given]) -> str | None:
     def coefficients(fit: tuple[float, float] | None) -> str:
         return f"slope {fit[0]:.10g}, intercept {fit[1]:.10g}" if fit else "undefined"
 
-    relation = ""
+    relation = "A perfect nonhorizontal straight line has reciprocal slopes at ANY intercept."
+
     if forward and reverse:
         product = forward[0] * reverse[0]
         if math.isfinite(product) and not math.isclose(product, 1.0, rel_tol=1e-12):
-            relation = (
-                f"These are DIFFERENT fitted lines. The slope product is {product:.12g}, "
+            relation += (
+                f" These are DIFFERENT fitted lines. The slope product is {product:.12g}, "
                 "so a reciprocal would give a different answer. Explain this if comparing axes."
             )
     return (

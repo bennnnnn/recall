@@ -1517,3 +1517,34 @@ async def test_regression_facts_follow_measured_lists_across_subjects() -> None:
         ctx = _turn("How do the units work?", decision, recent_messages=recent)
         await decide_from_the_read(ctx, _SETTINGS)
         assert (note in [m["content"] for m in ctx.prompt_messages]) == (follow != "none")
+
+
+@pytest.mark.asyncio
+async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from app.core import readings
+    from app.modules.chat.decision import posed_read
+
+    readings.begin_turn()
+    source = "Force (N): 1,2,3,4. Extension (cm): 1,4,3,6."
+    question = "Explain the gradient of my first experiment"
+    recent = [
+        SimpleNamespace(role=role, content=text, completion=None)
+        for role, text in [
+            ("user", source),
+            ("assistant", "That slope is 1.4."),
+            ("user", source.replace("1,4,3,6", "2,4,6,8")),
+            ("assistant", "That slope is 2."),
+        ]
+    ]
+    decision = _read("physics", False, work=False).model_copy(update={"follow": "explain"})
+    ctx = _turn(question, decision, recent_messages=recent)
+    pick = posed_read.PosedPick(kind="explain", message=1)
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+        posed_read.start_posed_read(_SETTINGS, question, recent)
+        await decide_from_the_read(ctx, _SETTINGS)
+    content = [m["content"] for m in ctx.prompt_messages]
+    assert any(source in m for m in content)
+    assert any("slope 1.4," in m for m in content)
+    assert not any("slope 2," in m for m in content)

@@ -36,19 +36,16 @@ Example structure: {"kind":"setup","system":"mirrors","roles":["d_obj","focal"]}
 def _network(text: str, givens: list[Given]) -> list[Diagram]:
     supplies = [g.si for g in givens if g.dimension == dimension_of("V")]
     components = [g for g in givens if g.dimension != dimension_of("V")]
-    loads = [g.si for g in components if g.dimension == dimension_of("Ω")]
-    if len(components) != len(loads):
-        # Share the circuit solver's list grammar. Every unnamed value must
-        # occupy its own exact position in the recognized resistance list.
-        listed = resistor_values(text)
-        if len(listed) != len(components) or any(
-            (g.unit and (g.dimension != dimension_of("Ω") or g.si != value))
-            or (not g.unit and g.value != value)
-            for g, value in zip(components, listed, strict=True)
-        ):
-            return []
-        loads = [*listed]
-    if len(supplies) != 1 or not 2 <= len(loads) <= 4 or len(loads) + 1 != len(givens):
+    # A later mention of a part is not another component. Always let the
+    # circuit reader establish identity, even when every number carries a unit.
+    loads = resistor_values(text)
+    if len(loads) != len(components) or any(
+        (g.unit and (g.dimension != dimension_of("Ω") or g.si != value))
+        or (not g.unit and g.value != value)
+        for g, value in zip(components, loads, strict=True)
+    ):
+        return []
+    if len(supplies) != 1 or not 2 <= len(loads) <= 4:
         return []
     params = {}
     for key, value in zip(

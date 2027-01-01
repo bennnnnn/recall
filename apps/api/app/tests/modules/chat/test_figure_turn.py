@@ -1169,3 +1169,73 @@ async def test_physics_can_teach_a_concept_without_a_calculation(figure: _Figure
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert text.endswith(_FENCE + "\n") and figure.modes == [False]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+async def test_measured_lists_can_teach_with_a_plot_on_a_maths_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.physics.scene_drawing import figure_read
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+
+    async def select_axes(
+        settings: Settings, question: str, earlier: Any, instruction: str
+    ) -> list[dict[str, str]]:
+        assert instruction == FIT_CONTRACT
+        return [dict(kind="fit", x="Time", y="Position", x_unit="s", y_unit="m")]
+
+    monkeypatch.setattr(figure_read, "_read_blocks", select_axes)
+    line = "Time (s): 1,2,3,4. Position (metres): 5,7,9,11. What's the gradient?"
+    ctx = _ctx(line, live_read=_read(subject="maths", work=True, picture="none"))
+    settings = _settings(teaching_figures_enabled=True)
+    ctx.figure = figure_turn.start_figure(settings, ctx)
+    assert ctx.figure is not None
+    await asyncio.wait([ctx.figure], timeout=5)
+    text = await figure_turn.attach_figure(_state(ctx, "It is 2 m/s.", settings))
+    assert "Position (m) against Time (s), 4 observations. Slope 2, intercept 3" in text
+
+
+async def test_non_fit_math_picture_still_gets_its_own_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    maths, plots = _Figure(), _Figure(None)
+    monkeypatch.setattr(
+        figure_turn, "subject_figure", lambda subject="math": maths if subject == "math" else plots
+    )
+    line = "x: 1,2,3. y: 1,4,9. Graph the quadratic through my points."
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="graph"))
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert ctx.figure is not None
+    assert await ctx.figure == _FENCE
+    assert plots.asked == maths.asked == [(line, [])]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (r"0.48\,\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"2.06\ \text{N/cm}", "Loads (N) against Extensions (cm), 4 observations. Slope 2.0645"),
+    ],
+)
+@pytest.mark.parametrize("card", [True, False])
+async def test_plot_uses_the_answer_card_axes(
+    monkeypatch: pytest.MonkeyPatch, answer: str, expected: str, card: bool
+) -> None:
+    from app.modules.physics.scene_drawing import figure_read
+
+    async def select_axes(*args: Any, **kwargs: Any) -> list[dict[str, str]]:
+        return [dict(kind="fit", x="Extensions", y="Loads", x_unit="cm", y_unit="N")]
+
+    monkeypatch.setattr(figure_read, "_read_blocks", select_axes)
+    line = "Extensions (cm): 1.1,2.0,3.2,3.9. Loads (N): 2,4,6,8. What's my gradient?"
+    ctx = _ctx(line, live_read=_read(subject="physics", work=True, picture="none"))
+    settings = _settings(teaching_figures_enabled=True)
+    ctx.figure = figure_turn.start_figure(settings, ctx)
+    assert ctx.figure is not None
+    await asyncio.wait([ctx.figure], timeout=5)
+    body = f"Both N/cm and cm/N are possible.\n\n```answer\nverified: false\nm = {answer}\n```"
+    if not card:
+        body = f"**Answer**\n\n$m = {answer}$\n\nThe other direction is different."
+    text = await figure_turn.attach_figure(_state(ctx, body, settings))
+    assert expected in text

@@ -37,9 +37,11 @@ from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
+from app.modules.chat.prompt.prompt_subjects import measurement_hint
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
+from app.services.stem.figure_choice import FigureChoice
 from app.services.stem.question_form import asks_answer_only
 from app.services.subjects.registry import ChangedFigure, SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
@@ -345,12 +347,14 @@ async def _draw(
     topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
-    fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
-    # A picture no one asked for teaches only what it names: "What is the formula for the
-    # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
-    # the problem the chat worked on: "can u show me a picture" after 7 notebooks at $2 each
-    # got a bare rectangle (QA round, 2026-11-22).
     unasked = wanted[1] != "asked"
+    fence = None
+    if wanted[0] == "math" and not solved_by and await measurement_hint(settings, line):
+        if plots := subject_figure("physics"):
+            fence = await plots.draw(line, topic, settings, asked=not unasked)
+    if not fence:
+        fence = await figure.draw(line, topic, settings, asked=not unasked)
+    # A bare unlabelled shape teaches nothing (QA, 2026-11-22).
     held_to = None if unasked else [line, *topic]
     if fence and (unasked or shows_it(read.result())) and names_nothing(fence, held_to):
         logger.info("figure left out: it names nothing")
@@ -615,11 +619,8 @@ async def attach_figure(state: FinalizeState) -> str:
         if read is not None
         else None
     )
-    # No read, or one that has not said the message is a maths or chemistry question (or
-    # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
     figure = subject_figure(wanted[0]) if wanted is not None else None
-    # The reply's own described pictures, checked and drawn (``drawing_turn``), are no reply
-    # picture this one is judged against: only what they stand for is (below).
+    # Judge duplicate pictures against what the reply's drawings actually depict.
     drawn = ctx.drawing.fences if ctx.drawing is not None else []
     if state.was_cancelled or figure is None or figure.whole(_without(state.text, drawn)):
         stop_figure(ctx)
@@ -633,6 +634,8 @@ async def attach_figure(state: FinalizeState) -> str:
         logger.info("figure task failed: %r", None if task.cancelled() else task.exception())
         return state.text
     result = task.result()
+    if isinstance(result, FigureChoice):
+        result = result.for_reply(state.text)
     if not result:
         return state.text
     reply, kept = state.text, []
