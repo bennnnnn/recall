@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.scene_drawing.guards import released_compressed
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
 
@@ -192,7 +193,8 @@ def start_phase(text: str) -> float | None:
         return None
     if not from_an_end:
         return 0.0
-    return -math.pi / 2 if _NEGATIVE_END.search(text) else math.pi / 2
+    below = _NEGATIVE_END.search(text) is not None or released_compressed(text)
+    return -math.pi / 2 if below else math.pi / 2
 
 
 # The quantity of an oscillation a graph shows, by the block's "y".

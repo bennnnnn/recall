@@ -38,6 +38,7 @@ _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
 _SHARED = re.compile(r"[ \t]+(?:point[ \t]+)?charges\b", re.IGNORECASE)
+_TEST_CHARGE = re.compile(r"\b(?:test|probe)[ \t]+charge\b", re.IGNORECASE)
 _TEST_CHARGE_BEFORE = re.compile(r"\btest[ \t]+charge[ \t,]*$", re.IGNORECASE)
 
 Kind = Literal["q", "unit"]
@@ -69,7 +70,9 @@ def stated_charges(texts: Sequence[str], part: str | None = None) -> list[Charge
         stem, start, end = span
         text = f"{text[:stem]} {text[start:end]}"
     charges = _in_units(text) + _in_q(text)
-    if len(charges) == 1 and charges[0].kind == "unit" and shared_charge_pair(text):
+    # A probe's own size ("a test charge of +2 nC probes their field") is no source's.
+    probed = _TEST_CHARGE.search(text) is not None
+    if len(charges) == 1 and charges[0].kind == "unit" and not probed and shared_charge_pair(text):
         return charges * 2
     return charges
 

@@ -376,3 +376,12 @@ def test_the_question_cannot_supply_a_missing_charge_by_asking_about_each() -> N
     text = "Two charges are 0.3 m apart. One is 2 nC. Find the force on each."
     assert not shared_charge_pair(text)
     assert len(stated_charges([text])) == 1
+
+
+def test_a_probe_s_size_is_no_source_s() -> None:
+    text = (
+        "Two identical point charges are both positive. A test charge of +2 nC probes their "
+        "field. Draw only the two source charges and their field lines."
+    )
+    one = {"sign": "+", "amount": "2 nC"}
+    assert not field_fences([_charges(one, one)], [text])
