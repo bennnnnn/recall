@@ -109,3 +109,42 @@ def test_force_uses_included_angle_throughout(carrier: str, expected: float) -> 
     result = solve_physics(intent)
     assert result.quantities[0].value == pytest.approx(expected)
     assert "30" in result.substitutions[0] and "-30" not in result.substitutions[0]
+
+
+@pytest.mark.parametrize(
+    "carrier", ["a particle of charge 2 C moves at 10 m/s", "a 0.5 m wire carries a current of 4 A"]
+)
+def test_a_conditional_setup_states_the_carrier_angle(carrier: str) -> None:
+    q = f"If {carrier} parallel to a 0.4 T magnetic field, what is the magnetic force?"
+    intent = extract_physics_intent(q)
+    assert intent
+    assert solve_physics(intent).quantities[0].value == 0
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "A 0.5 m wire carries 4 A in a 0.4 T magnetic field. What is the magnetic force if the "
+        "current is parallel to the field?",
+        "A 0.5 m wire carries 4 A in a 0.4 T magnetic field. What is the magnetic force if the "
+        "wire is parallel to the field?",
+        "A charge of 2 C moves at 10 m/s in a 0.4 T magnetic field. What would the magnetic force "
+        "be if it moved along the field?",
+    ],
+)
+def test_a_supposed_direction_is_never_solved_as_perpendicular(q: str) -> None:
+    """Parallel to the field the force is 0; the full qvB or BIL was certified."""
+    assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "carrier", ["A charge of 2 C moves at 10 m/s", "A 0.5 m wire carries a current of 4 A"]
+)
+@pytest.mark.parametrize(
+    "heading",
+    ["30 degrees north of east", "30° above the horizontal", "30 degrees from the x-axis"],
+)
+def test_a_heading_is_no_angle_to_the_field(carrier: str, heading: str) -> None:
+    """The motion is in the page and the field into it: F = qvB, never qvB sin 30°."""
+    q = f"{carrier} at {heading} in a 0.4 T magnetic field into the page. Find the magnetic force."
+    assert extract_physics_intent(q) is None

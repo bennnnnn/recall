@@ -318,12 +318,28 @@ _ORIENTATION = re.compile(
 )
 
 
-def describes_carrier(before: str, *, wire: bool) -> bool:
-    """A direction describes the carrier in its own statement, never a question about F."""
+# The carrier itself just before its direction ("the wire is parallel to …"), never the one a
+# force acts on ("is the force on the wire parallel to …").
+_CARRIER_NAMED = re.compile(
+    r"(?<!\bon )(?<!\bon the )(?<!\bon a )\b(?:wire|conductor|rod|particle|charge|proton|electron)"
+    r"\s+(?:(?:is|was|were|lies|runs|moves|lying|placed|held|laid|kept)\s+)*$",
+    re.IGNORECASE,
+)
+
+
+def describes_carrier(before: str, *, wire: bool) -> Literal["stated", "supposed"] | None:
+    """How the words before a direction give it to the carrier: "stated" by the setup ("If a
+    charge of 2 C moves at 10 m/s parallel to …" included, its own values beside it),
+    "supposed" or asked ("what if the wire is parallel to …?"), None when it is not the
+    carrier's ("is the force parallel to …?")."""
     clause = _SENTENCE.split(before)[-1]
-    if re.search(r"\b(?:whether|if|does|would|could)\b", clause, re.I):
-        return False
-    return _said_of(clause) == ("current" if wire else "motion")
+    if _said_of(clause) != ("current" if wire else "motion") and not _CARRIER_NAMED.search(clause):
+        return None
+    if re.search(r"\b(?:whether|does|would|could)\b", clause, re.I):
+        return "supposed"
+    if re.search(r"\bif\b(?!.*\d)", clause, re.I):
+        return "supposed"
+    return "stated"
 
 
 def _said_of(before: str) -> str | None:

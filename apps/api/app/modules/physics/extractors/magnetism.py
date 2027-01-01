@@ -21,6 +21,8 @@ from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.unit_patterns import (
     AMP_PATTERN,
+    DECIMAL,
+    DEGREE_WORD,
     LENGTH_UNIT_PATTERN,
     MASS_UNITS,
     NUMBER,
@@ -249,6 +251,16 @@ _PARALLEL_FIELD = re.compile(
 )
 
 
+# "30 degrees north of east", "30° above the horizontal", "30° from the x-axis": a heading or
+# a slope, never the angle between the carrier and the field.
+_HEADING_ANGLE = re.compile(
+    rf"{DECIMAL}\s*{DEGREE_WORD}\s*(?:(?:due\s+)?(?:north|south|east|west)\b|(?:above|below|from"
+    r"|to|with|off)\s+(?:the\s+)?(?:horizontal|vertical|(?:[+-]|positive\s+|negative\s+)?[xyz]\b"
+    r"|(?:due\s+)?(?:north|south|east|west)\b))",
+    re.I,
+)
+
+
 def _field_law(
     text: str, op: str, params: dict[str, float], units: dict[str, str]
 ) -> PhysicsIntent | None:
@@ -260,14 +272,17 @@ def _field_law(
             value, unit = angle
             period = math.tau if unit == "rad" else 360.0
             angle = (abs(math.remainder(value, period)), unit)
-        parallel = next(
-            (
-                match
-                for match in _PARALLEL_FIELD.finditer(text)
-                if describes_carrier(text[: match.start()], wire=op == "magnetic_force_wire")
-            ),
-            None,
-        )
+        if _HEADING_ANGLE.search(text):
+            return None
+        said = [
+            (match, describes_carrier(text[: match.start()], wire=op == "magnetic_force_wire"))
+            for match in _PARALLEL_FIELD.finditer(text)
+        ]
+        # "What is the force if the wire is parallel to the field?" asks about a setup the
+        # givens do not state.
+        if any(way == "supposed" for _match, way in said):
+            return None
+        parallel = next((match for match, way in said if way == "stated"), None)
         if parallel:
             if angle or re.search(
                 r"\b(?:not|never|perpendicular|orthogonal|oblique\w*)\b", text, re.I
