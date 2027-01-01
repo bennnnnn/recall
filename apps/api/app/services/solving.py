@@ -135,6 +135,9 @@ class VerifiedSolveBlock:
     # Every card answers a law graded in its data's figures (the gas laws): the card keeps
     # ``data_figures`` unasked, never the rule's two places (``physics.data_precision``).
     figures_graded: bool = False
+    # A requested diagram may only be partly determined. Keep the solver's
+    # explanation in the reply language even beside a picture of the known part.
+    diagram_note: dict[str, str] | None = None
     # The solver writes its card's numbers to the precision the subject grades, and the card
     # pass leaves them so unless the user asks another (``chat.worked.card_numbers``): chemistry's
     # significant figures of the data. False: the card is shown by the one rule.

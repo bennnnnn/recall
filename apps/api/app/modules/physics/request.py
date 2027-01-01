@@ -34,7 +34,7 @@ from app.modules.physics.numbers import (
 )
 from app.modules.physics.registry import has_supported_physics_cue
 from app.modules.physics.schemas import PhysicsIntent
-from app.modules.physics.schemas.intent import ProjectileQuantity
+from app.modules.physics.schemas.intent import CollisionAxis, ProjectileQuantity
 from app.modules.physics.unread import logged, unread_in_request
 from app.services.text.number_text import numeric_spans
 
@@ -45,9 +45,13 @@ _MASS = re.compile(rf"({NUMBER})\s*({MASS_UNITS})(?![A-Za-z0-9/^])", re.IGNORECA
 _SPEED = re.compile(rf"({NUMBER})\s*({VELOCITY_UNIT_PATTERN})(?![A-Za-z0-9/^])", re.IGNORECASE)
 _LENGTH = re.compile(rf"({NUMBER})\s*({LENGTH_UNIT_PATTERN})(?![A-Za-z0-9/^])", re.IGNORECASE)
 _REST = re.compile(r"\bat rest\b|\bstationary\b|\binitially still\b", re.IGNORECASE)
-# "sticks to a stationary 1 kg cart": the rest word before a mass is that body's.
+# A state immediately before the mass belongs to that body, whether the
+# mass precedes its noun or follows it as an attribute. Allow a single head
+# noun, never an intervening clause ("at rest collides with a ...").
+_MASS_ATTRIBUTE = r"(?:(?:of|with)\s+(?:a\s+)?mass(?:\s+of)?|whose\s+mass\s+is)"
 _REST_BEFORE_MASS = re.compile(
-    r"(?:\bat rest\b|\bstationary\b|\binitially still\b)\s*$", re.IGNORECASE
+    rf"(?:{_REST.pattern})(?:\s+(?:[A-Za-z-]+\s+)?{_MASS_ATTRIBUTE})?\s*$",
+    re.IGNORECASE,
 )
 _ELASTIC = re.compile(r"\belastic(?:ally)?\b", re.IGNORECASE)
 # The collision's type asked about, not stated: "Is the collision elastic?", "whether it
@@ -130,6 +134,16 @@ class PhysicsRequest:
     projectile_ops: tuple[ProjectileQuantity, ...] = ()
 
 
+def reversed_speed(text: str) -> str | None:
+    """Invert the sign of the sole nonzero velocity literal, keeping its precision."""
+    speeds = [m for m in _SPEED.finditer(text) if float(m[1]) != 0]
+    if len(speeds) != 1:
+        return None
+    speed = speeds[0]
+    opposite = speed[1][1:] if speed[1].startswith("-") else "-" + speed[1].lstrip("+")
+    return text[: speed.start(1)] + opposite + text[speed.end(1) :]
+
+
 def _accounted_for(text: str, quantities: list[tuple[int, int]]) -> bool:
     return all(
         any(left <= start and end <= right for left, right in quantities)
@@ -168,7 +182,7 @@ def _asked_body(all_masses: list[re.Match[str]], bodies: list[re.Match[str]]) ->
 def _collision_intent(text: str) -> PhysicsIntent | None:
     """Accept exactly two explicitly specified bodies and a supported model.
 
-    Speeds are signed along the first body's motion. A second body moving the
+    Velocities are signed along the stated line. A second body moving the
     other way ("moving west" after "moving east", or "toward each other")
     carries a negative speed; a direction that is not on the first body's
     line is two-dimensional and declines.
@@ -254,13 +268,26 @@ def _collision_intent(text: str) -> PhysicsIntent | None:
         return None
     if not _signed_pair(params, directions, text[:ask_start], signed_literal):
         return None
-    if not energy_lost and not _as_asked(params, directions, clause or ""):
-        return None
-    if "speeds" in params:
-        units["speeds"] = ""
+    return _collision_result(params, units, directions, clause or "", energy_lost)
+
+
+def _collision_result(
+    params: dict[str, float],
+    units: dict[str, str],
+    directions: list[tuple[str, int] | None],
+    clause: str,
+    energy_lost: bool,
+) -> PhysicsIntent:
+    # A magnitude is a display choice. Reflecting the frame to get a positive
+    # answer also reflected the incoming bodies in the animation.
+    axes: tuple[CollisionAxis, ...] = ("left-right", "east-west", "north-south")
+    axis = next((a for a in axes if any(sense and sense[0] == a for sense in directions)), None)
+    if not energy_lost and _asks_a_size(clause):
+        params["speeds"], units["speeds"] = 1.0, ""
     return PhysicsIntent(
         kind="momentum",
         physics_op="collision_energy_lost" if energy_lost else "final_velocity",
+        collision_axis=axis,
         physics_params=params,
         physics_units=units,
     )
@@ -278,8 +305,6 @@ _NEXT_BODY_WORDS = re.compile(
 _ASKS_SPEED = re.compile(r"\bspeeds?\b|\bhow\s+fast\b", re.IGNORECASE)
 _ASKS_VELOCITY = re.compile(r"\bvelocit", re.IGNORECASE)
 _ASKS_MAGNITUDE = re.compile(r"\bmagnitudes?\b", re.IGNORECASE)
-# The senses a compass or a hand names; a +x or -x is a signed axis of its own.
-_NAMED_SENSES = frozenset({"east-west", "north-south", "left-right"})
 
 
 def _signed_pair(
@@ -333,39 +358,6 @@ def _asks_a_size(clause: str) -> bool:
     if _ASKS_MAGNITUDE.search(clause):
         return True
     return _ASKS_SPEED.search(clause) is not None and not _ASKS_VELOCITY.search(clause)
-
-
-def _as_asked(
-    params: dict[str, float], directions: list[tuple[str, int] | None], clause: str
-) -> bool:
-    """The velocities set so the answer is what the question asks, or False when it cannot
-    be. A speed asked is a size: the frame is turned so a sticking pair's speed is positive
-    ("moving west at 20 m/s hits the back of … moving west at 10 m/s", 16 m/s, never -16),
-    and a pair moving apart is answered by its speeds' sizes (the ``speeds`` flag).
-    A velocity along a compass or a hand's direction, with no positive sense the question
-    names, is never a bare negative number; a ±x axis is signed of itself (Gemini on #2491)."""
-    m1, m2, v1, v2 = params["m1"], params["m2"], params["v1"], params["v2"]
-    total = m1 + m2
-    results: tuple[float, ...]
-    if params["elastic"]:
-        results = (((m1 - m2) * v1 + 2 * m2 * v2) / total, ((m2 - m1) * v2 + 2 * m1 * v1) / total)
-        if params.get("asked_body"):
-            results = (results[int(params["asked_body"]) - 1],)
-    else:
-        results = ((m1 * v1 + m2 * v2) / total,)
-    named = any(sense is not None and sense[0] in _NAMED_SENSES for sense in directions)
-    if _asks_a_size(clause):
-        if all(result <= 0 for result in results):
-            params["v1"], params["v2"] = -v1, -v2
-            return True
-        if any(result < 0 for result in results):
-            # Speeds asked of a pair moving apart: their sizes, never a negative speed
-            # (Gemini on #2491: "final speeds" were -1 m/s and 2 m/s).
-            params["speeds"] = 1.0
-        return True
-    # A pair moving apart ("an elastic head-on collision with a stationary 4 kg ball": -2 and
-    # 4 m/s) is signed along the first body's motion, unless a compass names the line.
-    return not named or all(result >= 0 for result in results)
 
 
 # "(a) what is the max height (b) the range": a question in labelled parts.

@@ -168,7 +168,10 @@ def _closing(
     if reciprocal is None and _same(reduction.value, verified):
         return [*middle, f"{lhs} = {_unrounded(reduction.value, shown)}"]
     if reciprocal is None and reduction.value < 0 < verified and _same(-reduction.value, verified):
-        return [*middle, f"{lhs} = -{_unrounded(-reduction.value, shown)}"]
+        # The negative component already conveys the sense. A suffix on the
+        # positive size belongs to the card, never to the signed calculation.
+        magnitude = shown.partition(r"\ \text{")[0]
+        return [*middle, f"{lhs} = -{_unrounded(-reduction.value, magnitude)}"]
     if reciprocal is not None and reduction.value and _same(1 / reduction.value, verified):
         value, of = f"{latex_given(reduction.value)}{unit}", reciprocal.group("of")
         last = _unrounded(1 / reduction.value, shown)
@@ -187,7 +190,9 @@ def _worked_rows(rows: Sequence[str]) -> list[int]:
         following = rows[at + 1] if at + 1 < len(rows) else None
         if is_conversion_row(row) or is_value_row(row) or _ROW.match(row) is None:
             continue
-        if following is not None and is_value_row(following):
+        # "|v_f| = 2 m/s" under "v_f = ..." states the size of its value, not the value.
+        sized = following is not None and following.lstrip().startswith("|")
+        if following is not None and is_value_row(following) and not sized:
             continue
         found.append(at)
     return found

@@ -19,6 +19,7 @@ import {
   WORK_INDENT,
   WORK_RULE,
 } from "@/components/markdown/markdownContentStyles";
+import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
 import { mathSizeOf } from "@/components/markdown/rules/textWithMath";
 import {
   partLabel,
@@ -201,6 +202,8 @@ function renderWorkoutLine(
   const { state, note } = sentence
     ? { state: marked.text, note: null }
     : splitWorkoutNote(asked || given ? askedLine(marked.text) : marked.text);
+  // Let prose wrap word by word and keep formulas with their punctuation.
+  const Line = sentence && state.includes("$") ? InlineFlow : View;
   const naming = given && /^where\s/i.test(state);
   const move = !note && SOLVE_FOR.test(state);
   const part = asked ? partLabel(state) : null;
@@ -242,7 +245,7 @@ function renderWorkoutLine(
           </View>
         ))
       ) : (
-        <View
+        <Line
           testID={asked ? "workout-asked" : move ? "workout-move" : undefined}
           // The unknown stays beside its meaning on one line; a long meaning wraps
           // inside it, never onto a row of its own.
@@ -261,7 +264,7 @@ function renderWorkoutLine(
             move ? t.textSecondary : t.assistantText,
             move ? undefined : t.success,
           )}
-        </View>
+        </Line>
       )}
       {marked.caret ? <StreamingCursor key={`${lineKey}-caret`} /> : null}
     </View>

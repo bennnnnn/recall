@@ -114,7 +114,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
         specs = _drawn(asked)
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
-            return [titled(spec) for spec in specs]
+            return [titled(spec, unmeasured=spec.type == "pendulum") for spec in specs]
     return []
 
 

@@ -1,65 +1,61 @@
-"""A force picture as it is drawn: a block that slides on a slope drawn sliding.
+"""Ground an isolated block's free-body picture in its checked incline solve.
 
-Whether it slides is the server's own solve's to say.
-
-"a 20 kg box sits on a 25° ramp. μs = 0.4. does it slide?" was answered "Yes, it starts
-sliding." beside a picture of the box standing still on the slope (physics round,
-2026-12-17, T3 #4). The question's own reading (``incline_sliding``) decides it: tan θ
-against μs, as the answer does. A block that slides is drawn sliding; its pace comes from
-the static coefficient, the least it can speed up by (the kinetic one, never stated in
-such a question, is no larger), and the slide stops half-way down as every incline's does.
-
-Applied to a picture being drawn, never in ``force_picture`` itself: the physics reader asks
-that whether a line is physics, and this asks the reader.
+Apply after reading the picture. The physics reader calls force_picture itself,
+so reading the solve inside that function would recurse.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 
 from app.modules.physics.force_pictures import ForcePicture, force_picture, picture_note
-from app.services.solving import VerifiedPhysicsBlock
-
-_G = 9.81
-
-
-def slide_acceleration(text: str) -> float | None:
-    """The acceleration a block the question asks "does it slide?" of is drawn with, or
-    None when the question is no such ask or the block stays put."""
-    from app.modules.physics.extract import extract_physics_intent
-
-    intent = extract_physics_intent(text)
-    if intent is None or intent.physics_op != "incline_sliding":
-        return None
-    params = intent.physics_params or {}
-    angle, mu_s = params.get("angle"), params.get("mu_s")
-    if angle is None or mu_s is None or not 0.0 < angle < 90.0 or mu_s < 0.0:
-        return None
-    theta = math.radians(angle)
-    accel = params.get("g", _G) * (math.sin(theta) - mu_s * math.cos(theta))
-    return accel if accel > 1e-9 else None
+from app.services.solving import SolveServiceError, VerifiedPhysicsBlock
 
 
 def sliding(picture: ForcePicture, text: str) -> ForcePicture:
-    """``picture`` with its block sliding down the slope when the question's block slides;
-    as it was otherwise (a held block, a level surface, no such ask)."""
-    from app.modules.physics.solvers.friction import incline_scene
+    """Use the same checked motion and force magnitudes as the acceleration answer.
 
-    spec = picture.spec
-    if spec.type != "incline" or spec.incline_deg is None or not spec.bodies:
+    An applied force, a second body, or inconsistent set of givens cannot be
+    replaced by the solver's isolated block.
+    """
+    from app.modules.physics.scene_drawing.setup import setup_readings
+    from app.modules.physics.solver import solve_physics
+
+    original = picture.spec
+    if (
+        original.type != "incline"
+        or original.vectors
+        or picture.also
+        or len(original.bodies) != 1
+        or original.bodies[0].path[0] != original.bodies[0].path[-1]
+    ):
         return picture
-    if spec.bodies[0].path[0] != spec.bodies[0].path[-1]:
+    matches = [
+        r
+        for r in setup_readings(text)
+        if r.physics_op in {"incline_acceleration", "incline_sliding"}
+    ]
+    if not matches or any(
+        (r.physics_params, r.physics_units) != (matches[0].physics_params, matches[0].physics_units)
+        for r in matches[1:]
+    ):
         return picture
-    accel = slide_acceleration(text)
-    if accel is None:
+    try:
+        scenes = solve_physics(matches[0]).simulation_specs
+    except (SolveServiceError, ValueError, ArithmeticError):
         return picture
-    slid = incline_scene(spec.incline_deg, mu=0.0, accel=accel)
-    if not slid:
+    if len(scenes) != 1:
         return picture
-    body = spec.bodies[0].model_copy(update={"path": slid[0].bodies[0].path})
-    moved = spec.model_copy(update={"bodies": [body, *spec.bodies[1:]]})
-    return replace(picture, spec=moved)
+    scene = scenes[0]
+    if (
+        scene.type != original.type
+        or scene.incline_deg != original.incline_deg
+        or set(scene.arrows) != set(original.arrows)
+        or scene.vectors
+        or not scene.bodies
+    ):
+        return picture
+    return replace(picture, spec=scene)
 
 
 def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:

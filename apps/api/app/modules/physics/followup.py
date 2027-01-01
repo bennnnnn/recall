@@ -15,6 +15,8 @@ from typing import Any
 
 from app.modules.physics.ask import QUANTITY, ask_clause, asked_phrases, asks
 from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES
+from app.modules.physics.collision_change import collision_reversal, matches_answer
+from app.modules.physics.collision_words import collision_text
 from app.modules.physics.extract import extract_physics_intent, needs_physics
 from app.modules.physics.givens import ANGLE, PHYSICS_UNITS
 from app.modules.physics.kept_property import kept_property_problem
@@ -126,7 +128,37 @@ def _chain(recent: Sequence[Any], depth: int = 0) -> tuple[str, str] | None:
         replayed = _followed(line, earlier[0])
         if replayed is not None:
             return replayed, earlier[1]
-    return (line, line) if needs_physics(line) else None
+        # A previous semantic edit has no literal replacement to replay. Recover
+        # it only from a checked card unique to the opposite initial velocity.
+        if len(line) <= 300 and not any(c.isdigit() for c in line) and "```simulation" in answer:
+            if collision_text(earlier[0]) and matches_answer(
+                earlier[0], answer, require_scene=True
+            ):
+                return earlier
+            opposite = collision_reversal(earlier[0])
+            if opposite and matches_answer(opposite, answer, require_scene=True):
+                return opposite, earlier[1]
+    # A contact verb can bind a checked collision without a general physics cue.
+    if needs_physics(line) or (collision_text(line) and matches_answer(line, answer)):
+        return line, line
+    return None
+
+
+def motion_change_options(recent: Sequence[Any]) -> tuple[str, str] | None:
+    """The last checked velocity problem and its sole valid reversal, if any."""
+    if not any(
+        role == "user" and text and len(text) <= 600 and collision_text(text)
+        for role, text in map(message_role_content, recent)
+    ):
+        return None
+    chain = _chain(recent)
+    if chain is None:
+        return None
+    prior = chain[0]
+    opposite = collision_reversal(prior)
+    if not opposite or not matches_answer(prior, message_role_content(recent[-1])[1]):
+        return None
+    return prior, opposite
 
 
 def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | None:

@@ -68,6 +68,7 @@ from app.modules.math.schemas import MathImageExtract as MathImageExtract
 from app.modules.math.subject import MATH_SUBJECT
 from app.modules.money.subject import MONEY_PEER
 from app.modules.physics.subject import PHYSICS_SUBJECT
+from app.modules.physics.subject import motion_change_options as motion_change_options
 
 # What a subject read off a photo (``photo``).
 from app.services.formal.answer import FormalAnswer

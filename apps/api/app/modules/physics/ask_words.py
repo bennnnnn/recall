@@ -270,6 +270,12 @@ _QUANTITIES: dict[str, str] = {
     "answer": _UNKNOWN,
 }
 
+
+def quantity_names_for_unit(unit: str) -> tuple[str, ...]:
+    """Names the quantity reader recognizes for this unit."""
+    return tuple(name for name, kind in _QUANTITIES.items() if kind == unit)
+
+
 # The asked quantities of ``_QUANTITIES`` that are signed along an axis: a stated positive
 # direction gives their sign. Every other one (a time, an energy, a height, a distance, a speed,
 # a named force's size) is the same whatever the axis.

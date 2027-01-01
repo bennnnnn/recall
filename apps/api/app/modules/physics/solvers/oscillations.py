@@ -15,6 +15,7 @@ from app.modules.physics.schemas import (
     SimulationBlockSpec,
     SimulationBody,
     SimulationTether,
+    SimulationVector,
 )
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import gravity_of, params_in_si
@@ -131,6 +132,8 @@ def _pendulum_scene(
         angle = swing * math.cos(2 * math.pi * index / (_SAMPLES - 1))
         path.append([round(length * math.sin(angle), 6), round(-length * math.cos(angle), 6)])
     reach = length * math.sin(swing)
+    # A length the solve worked out is written as its card writes it.
+    shown = plain_number(length, GIVEN_FIGURES) if length_given else plain_number(length)
     return SimulationBlockSpec(
         type="pendulum",
         title="Pendulum",
@@ -138,16 +141,28 @@ def _pendulum_scene(
         bodies=[SimulationBody(path=path, radius=length * 0.06)],
         tethers=[SimulationTether(anchor=[0.0, 0.0], body=0)],
         angles=[SimulationAngle(vertex=[0.0, 0.0], start_deg=-90.0, end_deg=-75.0, label="θ")],
-        arrows=["velocity", "gravity"],
-        arrow_labels={"velocity": "v", "gravity": "mg"},
+        # The renderer's radial arrow follows the bob toward the fixed pivot.
+        # It gives the direction of tension, not the magnitude of the net force.
+        centre=[0.0, 0.0],
+        arrows=["velocity", "gravity", "centripetal"],
+        # "T" is the period the working beside it solves.
+        arrow_labels={"velocity": "v", "gravity": "mg", "centripetal": "tension"},
+        vectors=[
+            SimulationVector(
+                anchor=[-1.85 * reach, 0.0],
+                dx=0.0,
+                dy=-length,
+                role="measure",
+                label=f"L = {shown} m",
+            )
+        ],
         x_min=-reach * 2.4,
         x_max=reach * 2.4,
         y_min=-length * 1.2,
         y_max=length * 0.12,
         alt=(
-            f"A {plain_number(length, GIVEN_FIGURES if length_given else 3)} m pendulum "
-            "swinging back and forth "
-            f"every {plain_number(period)} s."
+            f"A {shown} m pendulum swinging back and forth every {plain_number(period)} s. "
+            "Tension points toward the pivot, weight downward and velocity along the arc."
         ),
     )
 

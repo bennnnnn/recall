@@ -99,6 +99,9 @@ def read_collision(text: str, bind: Callable[[str], PhysicsIntent | None]) -> Co
     declines = _told(text) or told_by_contact(text)
     bodies = collision_text(text)
     intent = None if bodies is None else bind(bodies)
+    if intent is not None and intent.collision_axis and without_axis(text) != text:
+        # A question with its own sign convention asks for a signed component.
+        intent = intent.model_copy(update={"collision_axis": None})
     if intent is None and not declines:
         return None
     return CollisionRead(intent)

@@ -958,6 +958,19 @@ no card, no number. A plain-text sketch the model drew beside a server picture i
 situation neither knows (a pulley on a slope, a cart in a loop of track, two ropes, a spring)
 draws nothing.
 
+For an isolated block with a checked incline reading, `force_drawn.py` uses the solver's
+path and labels when the force set and angle agree. A static-friction threshold decides
+whether the block starts moving. A held block shows the balancing force. Once it slips,
+the static coefficient alone cannot supply the kinetic force or a numeric acceleration.
+A measured simple pendulum shows its length and tension toward the pivot. Illustrations
+leave off the length measure.
+
+For a requested animation on a frictionless level track, `scene_drawing/work_motion.py`
+checks the applied force, mass, direction and displacement against the work reading.
+The body must start from rest and remain in contact. The force travels with the body
+while the displacement measure stays fixed. The same checks can recover a missing
+description for a self-contained question. Follow-ups still require the earlier setup.
+
 An electric field's pattern is the one picture a reply describes ("draw the field around a
 positive and a negative charge" names no number for a solver to read). On a physics message
 the turn's read says asks to see a diagram that no solve drew, the reply gets physics' draw

@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+CollisionAxis = Literal["left-right", "east-west", "north-south"]
 ProjectileQuantity = Literal["time_of_flight", "max_height", "range", "impact_speed"]
 SuvatQuantity = Literal[
     "suvat_velocity",
@@ -81,6 +82,8 @@ class PhysicsIntent(BaseModel):
         ]
         | None
     ) = None
+    # The named axis of a collision. The working and paths keep signed components.
+    collision_axis: CollisionAxis | None = None
     # Initial conditions / knowns: {"h0": 20.0, "v0": 0.0, "g": 9.81, ...}.
     # Keys are the canonical variable names the solver expects.
     physics_params: dict[str, float] | None = None

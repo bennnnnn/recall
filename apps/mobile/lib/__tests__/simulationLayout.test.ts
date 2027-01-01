@@ -431,6 +431,29 @@ describe("a vector resolved into components", () => {
 });
 
 describe("vector labels", () => {
+  it("keeps a riding vector label clear of its body's path", () => {
+    const { scene } = layout(parse({
+      type: "collision",
+      title: "Straight-Line Motion",
+      bodies: [{ label: "3 kg", radius: 0.24, path: [[0, 0], [1.5, 0], [6, 0]], role: "primary", shape: "box" }],
+      x_min: -0.72,
+      x_max: 9,
+      y_min: -1.34,
+      y_max: 2.66,
+      arrows: [],
+      ground: false,
+      vectors: [
+        { anchor: [0, -0.72], dx: 6, dy: 0, label: "Δx = 6 m", role: "measure" },
+        { anchor: [0.36, 0], dx: 12, dy: 0, label: "12 N", role: "force", body: 0 },
+      ],
+    }));
+    const force = scene.vectors[1];
+    const box = force.label!.box;
+    const pathY = scene.tracks[0][0].py;
+    expect(force.ride).not.toBeNull();
+    expect(box.y > pathY || box.y + box.height < pathY).toBe(true);
+  });
+
   it("labels components beside their middles and the result at its tip", () => {
     const { scene } = layout(parse(RESOLVE));
     const [horizontal, vertical, result] = scene.vectors;
