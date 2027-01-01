@@ -284,3 +284,34 @@ async def test_requested_scene_is_built_from_the_current_question(
         assert (
             await ChemistryFigure().draw("Draw NaCl", [question], _settings(), asked=True) is None
         )
+
+
+@pytest.mark.asyncio
+async def test_a_scene_of_an_earlier_compound_falls_back_to_its_structure() -> None:
+    """ "Tell me about ammonia", then "draw its Lewis structure": nothing was drawn."""
+    read = figure.CompoundRead(scene="vsepr", name="ammonia")
+    with (
+        patch.object(figure, "read_compound", AsyncMock(return_value=read)),
+        patch.object(figure, "_structure", AsyncMock(return_value="```smiles\nN\n```")) as drawn,
+    ):
+        line = "draw its Lewis structure"
+        fence = await figure.draw_structure(
+            line, ["Tell me about ammonia"], _settings(), asked=True
+        )
+        assert fence == "```smiles\nN\n```"
+        assert await figure.draw_structure(line, ["Hi"], _settings(), asked=True) is None
+    drawn.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("Show me the structure of caffeine, please", "caffeine"),
+        ("Draw the structure of benzene in 3D", "benzene"),
+        ("Show me the structure of caffeine and aspirin", None),
+    ],
+)
+def test_courtesy_and_view_words_are_no_second_target(line: str, name: str | None) -> None:
+    from app.modules.chemistry.request import extract_compound_name
+
+    assert extract_compound_name(line, whole_target=True) == name

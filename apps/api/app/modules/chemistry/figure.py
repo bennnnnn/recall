@@ -227,9 +227,13 @@ async def draw_structure(
     if isinstance(name, CompoundRead):
         from app.core.readings import read_off_loop
 
-        return await read_off_loop(
+        scene = await read_off_loop(
             _scene_fence, question, name, timeout=settings.stem_solve_timeout_seconds
         )
+        # "Draw its Lewis structure" after ammonia: the name is the chat's, so its structure.
+        if scene is not None or not name.name or not written_by_user(name.name, earlier):
+            return scene
+        return await _structure(name.name, settings, asked)
     if isinstance(name, tuple):
         if not asked or not all(written_by_user(item, [question]) for item in name):
             return None

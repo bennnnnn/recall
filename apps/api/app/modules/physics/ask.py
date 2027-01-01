@@ -514,6 +514,32 @@ def _one_per_quantity(
     return merged
 
 
+def quantity_questions(text: str, limit: int) -> list[str]:
+    """Read each noun in one list under its original verb, givens and conditions.
+
+    Only the connector-checked quantity list changes. Keep what follows the
+    final noun in every reading, including any extra conditions or values.
+    """
+    clause = ask_clause(text)
+    if not clause or text.count(clause) != 1:
+        return []
+    nouns = _one_per_quantity(clause, _asked_nouns(clause, text))
+    if not 2 <= len(nouns) <= limit:
+        return []
+    parts: list[str] = []
+    start = 0
+    for _, noun in nouns:
+        if parts:
+            separator = _SEPARATOR.search(clause, start, noun.start())
+            if separator is None:
+                return []
+            start = separator.end()
+        parts.append(clause[start : noun.end()].strip())
+        start = noun.end()
+    before, _, after = text.partition(clause)
+    return [f"{before} {part}{clause[start:]}{after}" for part in parts]
+
+
 def asked_dimensions(text: str) -> tuple[str, ...]:
     """Dimensions of the asked quantities; empty unless every one is certain."""
     dimensions = [_dimension(phrase, text) for phrase in asked_phrases(text)]

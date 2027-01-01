@@ -21,9 +21,11 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
+from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, named_body, replacement_value
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,
+    is_anothers,
     owns,
     plays_role,
     scaled_name,
@@ -66,7 +68,7 @@ _NEW_VALUE = re.compile(
     _LEAD + r"(?:(?:what about|how about|what if|try|with|instead)[ ,]+)?"
     r"(?:(?:it|she|he|they)(?:'s|'re| is| was| were| are)? )?"
     r"(?:[a-z]+ )?"
-    r"(?:(?:after|for|from|at|with|over|of|to|in) )?"
+    rf"(?:{MEASURE_LINK} )?"
     r"(?P<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?) ?"
     r"(?P<unit>[a-zμµ°/][a-zμµ°/^0-9.]{0,11})"
     r"(?: instead)?",
@@ -151,10 +153,25 @@ def asked_unit(line: str) -> str | None:
 _CLOCK_UNITS = frozenset({"am", "pm", "a.m", "p.m", "a.m.", "p.m.", "oclock", "o'clock"})
 
 
+# "$2 kg$" and "$2$ kg": the dollars round inline maths, never a price's ("$5 and $6").
+_INLINE_MATHS = re.compile(r"(?<![\w$])\$(?!\s)([^$\n]*[^$\s])\$(?![\w$])")
+
+
+def _plain_values(text: str) -> str:
+    """Fold scientific notation before stripping markup so positions and exponents agree."""
+    return _INLINE_MATHS.sub(r"\1", without_markup(fold_scientific(text)))
+
+
 def new_value(line: str) -> tuple[str, str] | None:
     """``and after 10 s`` → ``("10", "s")``: one value with its unit, nothing else."""
     match = _NEW_VALUE.fullmatch(line)
-    if match is None or match.group("unit").lower() in _CLOCK_UNITS:
+    if (
+        match is None
+        or match.group("unit").lower() in _CLOCK_UNITS
+        or not replacement_value(
+            line, match.start("value"), match.end("value"), match.group("unit")
+        )
+    ):
         return None
     return match.group("value"), match.group("unit")
 
@@ -258,7 +275,7 @@ def changes_relatively(line: str) -> bool:
 
 
 # A word that only introduces a value ("stops in 4 s"), left behind when the value goes.
-_INTRODUCER = re.compile(r"(?:in|after|for|within|over|at|of|from|to|with|by)[ \t]+$")
+_INTRODUCER = re.compile(rf"(?:{MEASURE_LINK}|of|to|by)[ \t]+$")
 
 
 def same_quantities(line: str, names: Mapping[str, object]) -> list[str]:
@@ -513,21 +530,31 @@ class GivenRewriter:
         unchanged given. The line asks nothing of its own or what the rewrite asks.
         "What is the momentum of a 5 kg ball?" is a new
         question, not a change to a kinetic energy problem."""
-        taken = [given for value in new for given in self._values(value)]
+        taken = [given for value in new for given in self._values(_plain_values(value))]
         # Every value the line states must be the problem's kind: a quantity the problem
         # lacks ("thrown downward at 10 m/s" after a drop) is another problem, which no
         # rewrite of the old one solves. A pure number counts as a decimal one: "diamond
         # (n = 2.42)" is a change the rewrite must take, never one it drops.
-        original = self._values(prior)
+        original = self._values(_plain_values(prior))
         kinds = Counter(given.dimension for given in original)
+        line = _plain_values(line)
         stated_all = self._values(line)
-        if any(given.dimension not in kinds for given in stated_all):
+        if any(
+            given.dimension not in kinds
+            or not (
+                any(_same_value(given, old) for old in original)
+                or replacement_value(line, given.start, given.end, given.unit, prior=prior)
+            )
+            for given in stated_all
+        ):
+            return False
+        if self.gives_to_another(rewritten, line):
             return False
         # One to one: "3.0 pC and 3.0 pC" are two values, which one named change never takes.
         # A repeated given needs no model edit. Only a dimension with one
         # unambiguous owner that stays unchanged can account for itself.
         left = list(taken)
-        remaining = self._values(rewritten)
+        remaining = self._values(_plain_values(rewritten))
         for given in original:
             if (
                 given.dimension
@@ -557,6 +584,19 @@ class GivenRewriter:
         # range" is no rewrite that still asks for the range.
         return self._asks_the_same(line, rewritten)
 
+    def gives_to_another(self, rewritten: str, line: str) -> bool:
+        """The rewrite hands a body a value ``line`` says of another one: "what if the cart
+        has a mass of 3 kg?" is no new mass for the box on it."""
+        new = self._values(rewritten)
+        for given in self._values(_plain_values(line)):
+            body = named_body(_plain_values(line), given.start)
+            if body and any(
+                _same_value(value, given) and is_anothers(rewritten, value, body, self._is_quantity)
+                for value in new
+            ):
+                return True
+        return False
+
     def _asks_the_same(self, line: str, rewritten: str) -> bool:
         """A line that asks by name asks exactly what ``rewritten`` asks, whole names both
         ways: "and find the maximum height" after "its range and maximum height" would
@@ -569,19 +609,16 @@ class GivenRewriter:
     def states_new(self, prior: str, line: str) -> bool:
         """``line`` states a value ``prior`` does not, read with its unit: "20 minutes" after
         "20 seconds" is new, "Solve 1" names an item and states nothing."""
-        stated = self._values(prior)
+        stated = self._values(_plain_values(prior))
         return any(
-            not any(_same_value(given, old) for old in stated) for given in self._values(line)
+            not any(_same_value(given, old) for old in stated)
+            for given in self._values(_plain_values(line))
         )
 
-    def _values(self, text: str) -> list[Given]:
-        """The values ``text`` states: each with its unit, and each pure number that is a
+    def _values(self, plain: str) -> list[Given]:
+        """The values ``plain`` states: each with its unit, and each pure number that is a
         value (``pure_value``: an index, a coefficient, "n = 2"); never a count or an
         item's number."""
-        # Scientific notation folded first, before markup comes off ("$2 \\times 10^{-6}$"
-        # loses its caret and braces), so "2 x 10^-6 C" is one value, in any spelling;
-        # "$T_C = 200\\,\\mathrm{K}$" is 200 K.
-        plain = without_markup(fold_scientific(text))
         return [
             given
             for given in read_givens(plain, self.units)
@@ -647,7 +684,6 @@ def fully_read(prior: str) -> bool:
 _KELVIN = frozenset({"k", "kelvin", "kelvins"})
 # What every body has, so "the mass" of a two-body problem may be either's.
 _EVERY_BODYS = ("mass", "speed", "charge")
-_CHANGE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
 
 
 def _scales(prior: str, given: Given) -> bool:
@@ -655,4 +691,4 @@ def _scales(prior: str, given: Given) -> bool:
     Kelvin scales, and so does a change ("raised by 10 °C")."""
     if "temperature" not in (given.dimension or "") or given.unit.lower() in _KELVIN:
         return True
-    return _CHANGE.search(prior[: given.start]) is not None
+    return CHANGE_BEFORE.search(prior[: given.start]) is not None
