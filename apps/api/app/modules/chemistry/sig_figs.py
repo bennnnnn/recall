@@ -24,7 +24,7 @@ from functools import lru_cache
 from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_DECIMALS, MAX_WRITTEN
-from app.services.stem.problem_followup import item_number
+from app.services.stem.problem_numbers import item_number
 from app.services.stem.rounding_rule import (
     GRADED_MOST_FIGURES,
     graded_figures,
