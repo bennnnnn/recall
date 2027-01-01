@@ -32,7 +32,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import DRAWN_PICTURES, answered_read
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.chat.picture_fences import APP_PICTURES, GRAPH_LANGS
+from app.modules.chat.picture_fences import GRAPH_LANGS, draws_a_picture
 from app.modules.chat.picture_section import HEADING, NAMES_A_PICTURE, reply_blocks
 from app.modules.chat.picture_talk import Kind as TalkKind
 from app.modules.chat.picture_talk import (
@@ -152,9 +152,18 @@ def owed_kind(
     return picture if picture in ("graph", "diagram", "molecule") else None
 
 
+def _picture_langs(text: str) -> list[str]:
+    """The fences of ``text`` that draw one of the app's pictures, in order, by language."""
+    return [
+        fence.lang
+        for fence in iter_fences(text)
+        if fence.closed and draws_a_picture(fence.lang, text[fence.body_start : fence.body_end])
+    ]
+
+
 def shows_a_picture(text: str) -> bool:
     """The reply carries one of the app's pictures."""
-    return any(fence.closed and fence.lang in APP_PICTURES for fence in iter_fences(text))
+    return bool(_picture_langs(text))
 
 
 # The kind of picture each app fence draws, for the line that says one was not drawn.
@@ -164,9 +173,7 @@ _MOLECULE_LANGS = frozenset({"smiles", "chemistry", "molecule", "molecule3d", "m
 def drawn_kinds(text: str) -> set[TalkKind]:
     """The kinds of the app's pictures ``text`` shows: "graph" for a curve or a chart,
     "diagram" for any other picture (a scene, a figure, a molecule)."""
-    langs = {
-        fence.lang for fence in iter_fences(text) if fence.closed and fence.lang in APP_PICTURES
-    }
+    langs = set(_picture_langs(text))
     kinds: set[TalkKind] = set()
     if langs & GRAPH_LANGS:
         kinds.add("graph")
@@ -181,10 +188,7 @@ def dropped_kind(raw: str, text: str) -> Kind | None:
     drew none, or still shows one."""
     if shows_a_picture(text):
         return None
-    lang = next(
-        (fence.lang for fence in iter_fences(raw) if fence.closed and fence.lang in APP_PICTURES),
-        None,
-    )
+    lang = next(iter(_picture_langs(raw)), None)
     if lang is None:
         return None
     if lang in _MOLECULE_LANGS:

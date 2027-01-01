@@ -271,7 +271,7 @@ def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
         return None
     # Match the two simple fractions as complete tokens, preserving their order.
     source = re.fullmatch(
-        rf"(?:[^\d+*/=\u2212-]*[ :])?(?P<op>{_F}\s*[+-]\s*{_F})(?!\w)(?P<tail>.*)",
+        rf"(?P<lead>[^\d+*/=\u2212-]*[ :])?(?P<op>{_F}\s*[+-]\s*{_F})(?!\w)(?P<tail>.*)",
         collapse_ws(question),
     )
     if source is None or _compact_fraction(source["op"]) != _compact_fraction(expr):
@@ -281,7 +281,8 @@ def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
     if not asked.reveal_answer:
         return None
     tail = source["tail"]
-    if any(word not in _ILLUSTRATING for word in re.findall(r"[a-z]+", tail.lower())):
+    beside = f"{source['lead'] or ''} {tail}".lower()
+    if any(word not in _ILLUSTRATING for word in re.findall(r"[a-z]+", beside)):
         return None
     if not re.fullmatch(r"[ .?!,;:'a-zA-Z]*", tail):
         if asked.mode != MathResponseMode.CHECK:

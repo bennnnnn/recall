@@ -204,3 +204,35 @@ def test_written_work_leaves_room_for_a_picture_and_bars_do_not() -> None:
     for kind in ("arithmetic", "fraction", "polynomial_division"):
         assert adds_to(f'Working:\n\n```arithmetic\n{{"type":"{kind}"}}\n```\n', line)
     assert not adds_to('Bars:\n\n```arithmetic\n{"type":"fraction_bar"}\n```\n', line)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Show half the sum of 1/2 + 1/4 with fraction bars.",
+        "Draw fraction bars for double 1/2 + 1/4.",
+    ],
+)
+def test_an_operation_before_the_sum_is_not_drawn_as_the_sum_alone(question: str) -> None:
+    from app.modules.math.tools.extractors.fractions import illustrated_sum
+
+    assert illustrated_sum("1/2 + 1/4", question) is None
+    assert illustrated_sum("1/2 + 1/4", "Can you show me 1/2 + 1/4 with fraction bars?")
+
+
+@pytest.mark.parametrize(
+    ("problem", "given", "new", "written"),
+    [
+        ("Solve x/2 = 3", "2", "1/2", "Solve x/(1/2) = 3"),
+        ("Solve 2x = 3", "2", "1/2", "Solve (1/2)x = 3"),
+        ("Solve 5-x^2 = 1", "2", "-2", "Solve 5-x^(-2) = 1"),
+        ("Solve 2x = 3", "3", "1/2", "Solve 2x = 1/2"),
+        ("Solve x/2 = 3", "2", "5", "Solve x/5 = 3"),
+    ],
+)
+def test_a_fraction_replaces_a_number_as_one_value(
+    problem: str, given: str, new: str, written: str
+) -> None:
+    from app.modules.math.followup_what_if import replace_expression_part
+
+    assert replace_expression_part(problem, given, new) == written

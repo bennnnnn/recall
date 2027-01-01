@@ -48,6 +48,11 @@ def replace_expression_part(problem: str, given: str, new: str) -> str | None:
         before, after = problem.split(given)
         if re.search(r"[\d.]$", before) or re.match(r"\d|\.\d", after):
             return None
+        # x/2 with 1/2 for the 2 is x/(1/2), never x/1/2: one number gives way to one value.
+        joined = re.search(r"[-+*/^\w)]\s*$", before) or re.match(r"\s*[\^!]", after)
+        multiplies = "/" in new and re.match(r"\s*[*/(a-zA-Z]", after)
+        if (joined and re.search(r"[-+/]", new)) or multiplies:
+            new = f"({new.strip()})"
     return problem.replace(given, new)
 
 
