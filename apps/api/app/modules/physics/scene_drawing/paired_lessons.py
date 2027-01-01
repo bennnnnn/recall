@@ -4,6 +4,7 @@ import math
 from collections.abc import Sequence
 
 from app.modules.math.schemas import GraphBlockSpec
+from app.modules.physics.extractors.circuit_patterns import resistor_values
 from app.modules.physics.graph_labels import TIME, axis_label, graph_title
 from app.modules.physics.scene_drawing.role_bindings import measurements
 from app.modules.physics.scene_drawing.schematics.applied import concave, solved_scene
@@ -32,9 +33,21 @@ Example structure: {"kind":"setup","system":"mirrors","roles":["d_obj","focal"]}
 """
 
 
-def _network(givens: list[Given]) -> list[Diagram]:
+def _network(text: str, givens: list[Given]) -> list[Diagram]:
     supplies = [g.si for g in givens if g.dimension == dimension_of("V")]
-    loads = [g.si for g in givens if g.dimension == dimension_of("Ω")]
+    components = [g for g in givens if g.dimension != dimension_of("V")]
+    loads = [g.si for g in components if g.dimension == dimension_of("Ω")]
+    if len(components) != len(loads):
+        # Share the circuit solver's list grammar. Every unnamed value must
+        # occupy its own exact position in the recognized resistance list.
+        listed = resistor_values(text)
+        if len(listed) != len(components) or any(
+            (g.unit and (g.dimension != dimension_of("Ω") or g.si != value))
+            or (not g.unit and g.value != value)
+            for g, value in zip(components, listed, strict=True)
+        ):
+            return []
+        loads = [*listed]
     if len(supplies) != 1 or not 2 <= len(loads) <= 4 or len(loads) + 1 != len(givens):
         return []
     params = {}
@@ -95,11 +108,13 @@ def _trip(roles: list[str], givens: list[Given]) -> list[Diagram]:
     ]
 
 
-def paired_lesson(system: str, roles: list[str], givens: list[Given]) -> Sequence[Diagram]:
+def paired_lesson(
+    system: str, roles: list[str], givens: list[Given], text: str
+) -> Sequence[Diagram]:
     if system == "networks":
         if roles and sorted(roles) != ["parallel", "series"]:
             return []
-        network = _network(givens)
+        network = _network(text, givens)
         return network[::-1] if roles and roles[0] == "parallel" else network
     if system == "round_trip":
         return _trip(roles, givens)

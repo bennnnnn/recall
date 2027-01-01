@@ -36,6 +36,34 @@ class _Fit(BaseModel):
     y_unit: str = Field(min_length=1, max_length=12)
 
 
+def compact_readings(text: str) -> str | None:
+    """Retry only paired lists whose comma delimiters failed scalar parsing."""
+    if len(text) > 4000 or text.count(",") < 4:
+        return None
+    return normalize_physics_numbers(re.sub(r"(?<=\d),(?=\d)", ", ", text))
+
+
+def _after(text: str, reading: Given) -> int:
+    # The scan ends at the last digit. A propagated unit has no written suffix.
+    end = reading.end
+    if reading.unit:
+        tail = text[end:].lstrip()
+        if tail.startswith(reading.unit):
+            return len(text) - len(tail) + len(reading.unit)
+    return end
+
+
+def paired_lists(text: str, values: list[Given]) -> bool:
+    if not 6 <= len(values) <= 24 or len(values) % 2:
+        return False
+    half = len(values) // 2
+    return all(
+        re.fullmatch(r"[\s,;]+", text[_after(text, left) : right.start])
+        for col in (values[:half], values[half:])
+        for left, right in pairwise(col)
+    )
+
+
 def _axis(source: str, column: list[Given], name: str, unit: str) -> str | None:
     if not re.fullmatch(r"[\w -]+", name) or name.casefold() not in source.casefold():
         return None
@@ -46,7 +74,9 @@ def _axis(source: str, column: list[Given], name: str, unit: str) -> str | None:
     if len(sample) != 1 or not sample[0].unit or normalized[1:].strip() != sample[0].unit:
         return None
     unit = sample[0].unit
-    if not re.search(rf"(?<![^\W\d]){re.escape(unit)}(?!\w)", source):
+    if not any(g.unit for g in column) and not re.search(
+        rf"(?<!\w){re.escape(unit)}(?!\w)", source
+    ):
         return None
     if any((g.unit and g.unit != sample[0].unit) or not math.isfinite(g.value) for g in column):
         return None
@@ -54,7 +84,7 @@ def _axis(source: str, column: list[Given], name: str, unit: str) -> str | None:
 
 
 def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | None:
-    if not 6 <= len(values) <= 24 or len(values) % 2:
+    if not paired_lists(text, values):
         return None
     try:
         fit = _Fit.model_validate_json(raw)
@@ -62,20 +92,15 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | 
         return None
     half = len(values) // 2
     a, b = values[:half], values[half:]
-    for col in (a, b):
-        if any(
-            not re.fullmatch(r"[\s,;]+", text[left.end : right.start])
-            for left, right in pairwise(col)
-        ):
-            return None
-    # A unit can identify a whole column. Use the same validation for either
-    # orientation, and never assume the horizontal variable was listed first.
+    # Each axis must belong to its own list, including any header unit.
+    headers = (text[: a[0].start], text[_after(text, a[-1]) : b[0].start])
     matches = []
     for order, x, y in (("xy", a, b), ("yx", b, a)):
         if fit.order is not None and fit.order != order:
             continue
-        x_label = _axis(text, x, fit.x, fit.x_unit)
-        y_label = _axis(text, y, fit.y, fit.y_unit)
+        x_head, y_head = headers if order == "xy" else headers[::-1]
+        x_label = _axis(x_head, x, fit.x, fit.x_unit)
+        y_label = _axis(y_head, y, fit.y, fit.y_unit)
         if x_label and y_label and x_label != y_label:
             matches.append((x, y, x_label, y_label))
     if len(matches) != 1:
@@ -92,6 +117,9 @@ def _plot(x: list[float], y: list[float], xlabel: str, ylabel: str) -> Simulatio
     lo, hi = min(x), max(x)
     first, last = lo * slope + intercept, hi * slope + intercept
     bottom, top = min(*y, first, last), max(*y, first, last)
+    if top == bottom:
+        padding = abs(top) * 0.05 or 1.0
+        bottom, top = bottom - padding, top + padding
     if (
         not all(math.isfinite(v) for v in (first, last, hi - lo, top - bottom))
         or top == bottom

@@ -172,9 +172,10 @@ def plain_arithmetic(tex: str) -> str | None:
     text = re.sub(r"\{,\}(?=\d{3}(?!\d))", "", text)
     text = text.replace("{,}", ".")
     text = text.replace("^", "**").replace("{", "(").replace("}", ")")
-    text = re.sub(r"\s+", "", text)
-    # 1,500 is a number; a comma anywhere else is a list.
+    # Remove thousands separators before whitespace. In a measurement list
+    # the three digits after a spaced comma are another observation.
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"\s+", "", text)
     letters = re.sub(rf"{_FUNCTIONS}|(?<=\d)e(?=[-+]?\d)", "", text)
     if not text or re.search(r"[A-Za-z\\%°',#]", letters):
         return None
