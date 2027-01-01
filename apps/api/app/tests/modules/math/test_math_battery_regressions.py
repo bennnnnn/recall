@@ -411,8 +411,8 @@ async def test_battery_two_gaps_are_verified(text: str, answer: str) -> None:
 @pytest.mark.parametrize(
     ("text", "working"),
     [
-        ("5C2", r"${}^{5}C_{2} = \frac{5!}{2!\,3!} = \frac{5 \times 4}{2 \times 1}$"),
-        ("7P3", r"${}^{7}P_{3} = \frac{7!}{4!} = 7 \times 6 \times 5$"),
+        ("5C2", r"\binom{5}{2} = \frac{5!}{2!\,3!}"),
+        ("7P3", r"P(7,3) = \frac{7!}{4!}"),
         ("magnitude of the vector (3, 4)", r"$|\vec{v}| = \sqrt{3^2 + 4^2} = \sqrt{25}$"),
         (
             "(2 + 3i)(1 - i)",
@@ -761,3 +761,55 @@ async def test_triangle_laws_working(text: str, row: str) -> None:
 async def test_triangle_laws_decline_impossible_sides() -> None:
     canonical, _ = await _reply("a triangle has sides 1, 1 and 10, find the largest angle")
     assert canonical is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "n", "r", "product", "ratio", "answer"),
+    [
+        (r"$\binom{8}{3}$", 8, 3, r"8 \times 7 \times 6", r"\frac{336}{6}", "56"),
+        ("9 choose 7", 9, 7, r"9 \times 8", r"\frac{72}{2}", "36"),
+    ],
+)
+async def test_combinations_teach_the_calculation_in_order(
+    question: str, n: int, r: int, product: str, ratio: str, answer: str
+) -> None:
+    canonical, reply = await _reply(question)
+    assert canonical == answer and reply
+    steps = [
+        r"\binom{n}{r} = \frac{n!}{r!(n-r)!}",
+        f"Substitute $n = {n}$ and $r = {r}$",
+        rf"\binom{{{n}}}{{{r}}} = \frac{{{n}!}}{{{r}!\,{n - r}!}}",
+        "Simplify",
+        product,
+        ratio,
+        f"$$= {answer}$$",
+        f"```answer\n{answer}\n```",
+        f"choose {r} items from {n} items when order does not matter",
+    ]
+    indices = [reply.index(step) for step in steps]
+    assert indices == sorted(indices)
+    assert reply.count("```answer") == 1
+    assert "**Final answer" not in reply and "**Answer" not in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "answer", "detail"),
+    [
+        ("7P3", "210", r"7 \times 6 \times 5"),
+        ("8 choose 0", "1", "1 way"),
+        ("6 choose 6", "1", "0! = 1"),
+        ("20 choose 10", "184756", r"\cdots"),
+    ],
+)
+async def test_counting_steps_match_the_operation(question: str, answer: str, detail: str) -> None:
+    canonical, reply = await _reply(question)
+    assert canonical == answer and reply
+    assert detail in reply
+    assert f"$$= {answer}$$" in reply.split("```answer")[0]
+    assert reply.count("```answer") == 1
+    assert "**Final answer" not in reply and "**Answer" not in reply
+    if question == "7P3":
+        assert r"P(n,r) = \frac{n!}{(n-r)!}" in reply
+        assert "order matters" in reply
