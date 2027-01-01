@@ -378,8 +378,13 @@
   "id": "p17-west-velocity-unsigned-frame",
   "area": "momentum",
   "prompt": "A 1500 kg truck moving west at 20 m/s hits the back of a 1000 kg car moving west at 10 m/s and they stick together. What is their final velocity?",
-  "expect": "decline",
-  "note": "16 m/s west: never a bare −16 with no positive direction named"
+  "expect": "answer",
+  "answer": [
+   -16,
+   "m/s"
+  ],
+  "signed": true,
+  "note": "The sweep measures east-positive. The card must explicitly say 16 m/s west."
  },
  {
   "id": "p17-at-rest-then-westward",
