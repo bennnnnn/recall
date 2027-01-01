@@ -41,8 +41,7 @@ its lane or a regenerate's pace; with none in time the word rules stand (``note_
 from __future__ import annotations
 
 import asyncio
-import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.core.config import Settings
@@ -56,6 +55,7 @@ from app.modules.chat.decision.decider_read import (
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
+from app.modules.chat.decision.reply_question import answered_question
 from app.modules.chat.decision.self_answer import answer_a_self_question
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.decision.turn_lane import fast_by_the_rules, move_the_lane, routed_by
@@ -95,7 +95,6 @@ from app.modules.chat.prompt_constants.conversation import (
     draft_change_note,
 )
 from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
-from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
@@ -118,33 +117,9 @@ from app.modules.turn_reading.lesson_flow import (
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE, PENDING_PICTURE_NOTE
 from app.services.text.draft_fences import draft_langs
-from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
-
-# The question an answer answers: the last one the reply asked, read from its end. "To eat"
-# after "Here's a random one: **Why do cats purr?** … Take a guess" got restaurants on 2 of
-# 3 tries told only that it answered the last reply (2026-11-15).
-_QUESTION = re.compile(r"[^\n.!?:]*\?")
-_MARKUP = re.compile(r"[*_`]+")
-# An emoji or a mark before the question's first word.
-_LEAD = re.compile(r"^[^\w\"'(]+")
-_QUESTION_TAIL = 800
-_QUESTION_CHARS = 200
-
-
-def _asked_question(reply: str) -> str | None:
-    """The last question ``reply`` asked outside its fences (a sources card comes after it)."""
-    prose = "\n".join(
-        line
-        for line, owner in zip(reply.split("\n"), line_fences(reply), strict=False)
-        if owner is None
-    )
-    tail = _MARKUP.sub("", prose.rstrip()[-_QUESTION_TAIL:])
-    found = [_LEAD.sub("", m.group(0)).strip() for m in _QUESTION.finditer(tail)]
-    found = [q for q in found if len(q.split()) >= 2 and len(q) <= _QUESTION_CHARS]
-    return found[-1] if found else None
 
 
 async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
@@ -659,7 +634,9 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # color is green" on 2 of 3 (2026-11-15), a word rule having read food in it. Named the
     # question it answers, it was the cat guess on 5 of 5, the recommendation hint kept for
     # an answer that does ask for one ("Italian" to "What cuisine?").
-    if read.follow in _ANSWERS_THE_REPLY and (question := _answered_question(ctx, messages)):
+    if read.follow in _ANSWERS_THE_REPLY and (
+        question := answered_question(ctx.recent_messages, messages)
+    ):
         note = f'{note} Your question it answers: "{question}"'
     if ctx.practising and (named := practised_problem_note(answered_window(ctx))):
         note = f"{note} {named}"
@@ -679,20 +656,3 @@ def _last_reply_draft(ctx: StreamContext) -> str | None:
     """The fence of the last draft in the reply before the message, when it holds one."""
     fences = draft_langs(last_reply(answered_window(ctx)))
     return fences[-1] if fences else None
-
-
-def _answered_question(ctx: StreamContext, messages: list[dict[str, Any]]) -> str | None:
-    """The question the last reply asked, unless a pick note names another: "Is it A or B?"
-    after the reply that graded it is about the lettered question before, whose note says so,
-    and the last reply's "Want another round?" would point the other way."""
-    last = next(
-        (
-            getattr(m, "content", "")
-            for m in reversed(ctx.recent_messages or [])
-            if getattr(m, "role", None) == "assistant"
-        ),
-        "",
-    )
-    question = _asked_question(last) if isinstance(last, str) else None
-    picks = [str(m.get("content")) for m in messages if OPTION_PICK_MARK in str(m.get("content"))]
-    return question if question and all(question in pick for pick in picks) else None
