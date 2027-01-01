@@ -19,6 +19,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
+from app.modules.math.solve.graph_sampling import sample_places
 from app.modules.math.text_plot import strip_text_plots
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.sketches import asks_for_a_diagram
@@ -181,6 +182,10 @@ def _drawn_segments(text: str) -> list[list[list[tuple[float, float]]]]:
     return found
 
 
+def _axes(points: list[Any]) -> tuple[list[float], list[float]]:
+    return [float(p[0]) for p in points], [float(p[1]) for p in points]
+
+
 def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> bool:
     """Every point of ``points`` that a segment spans lies on it (between the samples beside
     it, give or take a fiftieth of the curve's height), and enough of them to tell."""
@@ -188,6 +193,10 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
     if not ys:
         return False
     slack = 0.02 * (max(ys) - min(ys) + 1e-9)
+    # How far rounding alone moves a sample, by the places its own span is written to, and a
+    # drawn line's end, a ten-thousandth of its height: a fixed 0.0001 took y = 2x/100000
+    # for y = x/100000.
+    x_off, y_off = (10.0 ** -sample_places(max(v) - min(v)) for v in _axes(points))
     compared = 0
     for point in points[:: max(1, len(points) // 40)]:
         x, y = float(point[0]), float(point[1])
@@ -203,8 +212,7 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
                 # Its bounding box alone would also admit unrelated curves.
                 slope = (y1 - y0) / (x1 - x0)
                 expected = y0 + slope * (x - x0)
-                # Each fence rounds both coordinates to four decimal places.
-                if abs(y - expected) > 0.0001 * (1 + abs(slope)) + 1e-9:
+                if abs(y - expected) > y_off + x_off * abs(slope) + 2e-4 * abs(y1 - y0) + 1e-12:
                     return False
             else:
                 if not min(ys) <= y <= max(ys):
@@ -222,10 +230,28 @@ def _replaced(spec: dict[str, Any], drawn: list[list[list[tuple[float, float]]]]
     if spec.get("type", "function") != "function":
         return False
     # Its points, as the maths fence pass sampled them before the picture comes.
-    curves = [points for key in ("points", "points2") if (points := spec.get(key))]
-    return bool(curves) and all(
-        any(_on_curve(points, segments) for segments in drawn) for points in curves
-    )
+    # Each series has its own input coordinate. Older paired graphs
+    # omit variable2 when both curves use the same independent variable.
+    found = False
+    for suffix in ("", "2"):
+        points = spec.get("points" + suffix)
+        if not points:
+            continue
+        found = True
+        variable = spec.get("variable" + suffix) or spec.get("variable")
+        if not any(
+            _on_curve(points, [_along_y(seg) for seg in segments] if variable == "y" else segments)
+            for segments in drawn
+        ):
+            return False
+    return found
+
+
+def _along_y(seg: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    pairs = [(y, x) for x, y in seg]
+    if pairs and pairs[0][0] > pairs[-1][0]:
+        pairs.reverse()
+    return pairs
 
 
 def _without_replaced_graphs(text: str) -> str:
