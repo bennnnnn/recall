@@ -268,6 +268,15 @@ def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     return not hangs_from_a_spring(text) or _SPRINGS.search(text) is not None
 
 
+_SQUEEZED = re.compile(r"\b(?:compress\w*|squash\w*|squeez\w*)\b", re.I)
+_PULLED_OUT = re.compile(r"\b(?:stretch\w*|pull\w*|extend\w*)\b", re.I)
+
+
+def released_compressed(text: str) -> bool:
+    """The mass is let go with its spring squeezed, so it starts at its nearest to the wall."""
+    return _SQUEEZED.search(text) is not None and _PULLED_OUT.search(text) is None
+
+
 def _horizontal_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Only a single mass and ideal spring moving along a level surface."""
     text = stated.text

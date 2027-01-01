@@ -7,7 +7,11 @@ import re
 from app.modules.physics.motion import read_motion
 from app.modules.physics.page_sense import Running, Turning, running, turning
 from app.modules.physics.release import is_vertical_release
-from app.modules.physics.scene_drawing.guards import hangs_from_a_spring, names_concave_mirror
+from app.modules.physics.scene_drawing.guards import (
+    hangs_from_a_spring,
+    names_concave_mirror,
+    released_compressed,
+)
 from app.modules.physics.schemas import PhysicsIntent
 
 # A graph asked is the motion's graph, never its scene in place of it.
@@ -75,4 +79,6 @@ def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     # (``solvers/oscillations``); the law's values are the same either way.
     if intent.physics_op in _SPRING_OPS and hangs_from_a_spring(text):
         return intent.model_copy(update={"scene_setup": "hanging_spring"})
+    if intent.physics_op in _SPRING_OPS and released_compressed(text):
+        return intent.model_copy(update={"scene_setup": "compressed_spring"})
     return intent
