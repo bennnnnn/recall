@@ -106,8 +106,11 @@ def held_to_chains(
     reading = read_chains(text, question)
     steps = Steps.of(question, text)
     fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision, steps))]
+    sources = {card.start: card.chain for card in reading.cards}
     for fix in reversed(fixes):
         text = _applied(text, fix)
+        if fix.kind == SLIP and (chain := sources.get(fix.start)):
+            text = _aligned_rows(text, chain, fix)
     notes = ChainNotes(
         _corrected_note(fixes, text),
         _slip_note(reading.chains),
@@ -235,6 +238,39 @@ def _slip_before(chains: list[Chain], chain: Chain, since: int) -> str:
         return f"{chain.label or chain.name} = {chain.slip}"
     earlier = [c for c in chains if since <= c.start and c.end <= chain.start and c.slip]
     return f"{earlier[-1].label or earlier[-1].name} = {earlier[-1].slip}" if earlier else ""
+
+
+def _aligned_rows(text: str, chain: Chain, fix: Corrected) -> str:
+    """Keep the valid substitution, replacing only its own faulty arithmetic rows.
+
+    A later card can inherit an earlier mistake. Require the slip and method
+    inside this chain, and a complete sequence of standalone same-symbol rows.
+    Prose, mixed symbols, conversions, and unrecognized layouts keep the note.
+    """
+    if not chain.slip or chain.broken or not chain.unit or not chain.label:
+        return text
+    if chain.end >= fix.start or text[chain.end : chain.end + 1] != "$":
+        return text
+    span = text[chain.start : chain.end]
+    if not span.startswith(chain.method) or chain.slip not in span[len(chain.method) :]:
+        return text
+    head = text[: chain.start].rsplit("\n", 1)[-1].strip()
+    if head != f"${chain.label} =":
+        return text
+    rows = span.splitlines()
+    if not rows or rows[0].rstrip() != chain.method + "$":
+        return text
+    prefix = f"${chain.label} = "
+    for row in (span + "$").splitlines()[1:]:
+        row = row.strip()
+        if not row:
+            continue
+        if not row.startswith(prefix) or not row.endswith("$") or row.count("$") != 2:
+            return text
+        if plain_arithmetic(row[len(prefix) : -1].removesuffix(fix.unit_tex)) is None:
+            return text
+    value = rf"{chain.method} \approx {fix.shown}{fix.unit_tex}"
+    return text[: chain.start] + value + text[chain.end :]
 
 
 def _applied(text: str, fix: Corrected) -> str:

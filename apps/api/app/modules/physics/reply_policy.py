@@ -15,9 +15,9 @@ PHYSICS_NO_SKETCH = (
 )
 
 _CONCEPTS = (
-    "Check claims against the law. Separate defining properties from typical examples "
-    "and extra assumptions. Distinguish an instant from a change over time. "
-    "Identify the frame and interacting bodies."
+    "Answer the exact quantity now asked. Keep its reference point. "
+    "Contrast related quantities on the same data. Check conclusions against the law. "
+    "Separate definitions, examples, assumptions, states and changes. Name interacting bodies."
 )
 
 PHYSICS_INTENT_HINT = (
@@ -30,7 +30,8 @@ PHYSICS_INTENT_HINT = (
     "  - Never mention a system block, SymPy, or that a diagram will be attached.\n"
     f"  - For a concrete calculation: {PHYSICS_WORKOUT_PROMPT_SHORT} Equations in inline `$...$`.\n"
     "  - Do NOT emit ```answer, ```graph, ```simulation, or ```geometry.\n"
-    "  - Explain concepts. State assumptions behind examples. Calculate only what was asked.\n"
+    "  - Use the latest question's quantity and frame. Explain assumptions. "
+    "Calculate only what was asked.\n"
     "  - If no verified block is present, still put the result under Answer "
     "in inline `$...$` with units. Never end on that heading. If there is no "
     "unique result, say what is missing "
@@ -69,7 +70,7 @@ PHYSICS_REPLY_POLICY = (
     "the governing law's name. Compare like quantities, new over old. "
     "Copy verified values and units. Honor style and withhold solutions for hints or practice. "
     "For each part state the result once, on the Answer line. Never end on the heading. "
-    f"Explain reasons and directions. Clarify any ambiguous setup. {_CONCEPTS}"
+    f"Explain signs. Clarify ambiguities. {_CONCEPTS}"
 )
 
 

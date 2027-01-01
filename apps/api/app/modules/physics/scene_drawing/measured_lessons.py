@@ -22,6 +22,9 @@ LESSON_CONTRACT = """
 * horizontal_launch: ideal horizontal departure from a height under uniform
   gravity, even when only the landing position or time is asked. height (drop),
   speed (initial), g (only if given). No drag, other forces or sloping ground.
+* angled_launch: free projectile fired above the horizontal, landing at launch
+  level or a stated height below it. speed, angle above horizontal, optional
+  height (initial elevation), g only if given. No drag, bounce, wind or slope.
 * string_mode: one standing wave on a string fixed at both ends. length, loops
   (number of half waves or harmonic number), optional frequency, ends (only if counted explicitly).
   Do not use a count of nodes or an overtone number as loops.
@@ -71,14 +74,25 @@ def launch_gravity(text: str, supplied: float | None) -> float | None:
     return gravity
 
 
+def angled_launch(data: dict[str, float]) -> SimulationBlockSpec | None:
+    if not 0 < data["angle"] < math.pi / 2:
+        return None
+    return _launch(data, math.degrees(data["angle"]))
+
+
 def horizontal_launch(data: dict[str, float]) -> SimulationBlockSpec | None:
-    if min(data.values()) <= 0:
+    return _launch(data, 0.0)
+
+
+def _launch(data: dict[str, float], angle: float) -> SimulationBlockSpec | None:
+    height = data.get("height", 0.0)
+    if height < 0 or (not height and not angle) or min(data["speed"], data["g"]) <= 0:
         return None
     return solved_scene(
         PhysicsIntent(
             kind="projectile",
             physics_op="range",
-            physics_params={"v0": data["speed"], "h0": data["height"], "angle": 0, "g": data["g"]},
+            physics_params={"v0": data["speed"], "h0": height, "angle": angle, "g": data["g"]},
             physics_units={"angle": "deg"},
         )
     )

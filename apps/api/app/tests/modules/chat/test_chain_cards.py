@@ -573,3 +573,19 @@ def test_two_measurements_and_non_equivalent_comments_stay_intact() -> None:
     assert held_to_chains(verified)[0] == verified
     right = text.replace("24/4", "32/4")
     assert held_to_chains(right)[0] == right
+
+
+def test_corrected_substitution_and_card_stay_in_agreement() -> None:
+    reply = _HEAT + _card("2.41 \\times 10^{-4}\\,\\mathrm{W}")
+    text, notes = held_to_chains(reply)
+    assert notes.changed and text.startswith(_HEAT.split("}$")[0])
+    assert "50000 + 240000" not in text
+    assert text.count(r"0.24\,\mathrm{W}") == 2
+    assert "verified: false" in text
+    assert held_to_chains(text)[0] == text
+
+
+def test_dont_consume_an_explanation_between_equalities() -> None:
+    reply = _HEAT.replace("$H = 2.4138", "Keep the units consistent.\n\n$H = 2.4138")
+    text, _ = held_to_chains(reply + _card("2.41 \\times 10^{-4}\\,\\mathrm{W}"))
+    assert "Keep the units consistent." in text

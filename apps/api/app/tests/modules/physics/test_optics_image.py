@@ -170,32 +170,33 @@ def test_lookalikes_are_not_read_as_place_and_size(question: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("question", "drawn"),
+    ("question", "element"),
     [
         (
             "An object 3.0 cm tall is placed 40 cm in front of a concave mirror of focal length "
             "10 cm. Find the position and height of the image.",
-            True,
+            "concave_mirror",
         ),
         (
             "An object 2 cm tall is placed 30 cm from a converging lens of focal length 10 cm. "
             "Find the position and size of the image.",
-            True,
+            "converging_lens",
         ),
         (
             "An object 2.0 cm tall is placed 10 cm in front of a convex mirror of focal length "
             "15 cm. Where is the image and how tall is it?",
-            False,
+            "convex_mirror",
         ),
         (
             # A diverging lens has its ray diagram too (physics round, 2026-12-17, T10 #7).
             "An object is placed 30 cm from a concave lens of focal length 10 cm. Find the "
             "image distance and the magnification.",
-            True,
+            "diverging_lens",
         ),
     ],
 )
-def test_a_lens_s_image_is_drawn_a_convex_mirror_s_not(question: str, drawn: bool) -> None:
+def test_image_is_drawn_with_the_correct_element(question: str, element: str) -> None:
     intent = extract_physics_intent(question)
     assert intent is not None and intent.physics_op == "image_place_and_size"
-    assert bool(solve_physics(intent).simulation_specs) is drawn
+    (scene,) = solve_physics(intent).simulation_specs
+    assert scene.optics is not None and scene.optics.element == element

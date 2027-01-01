@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
@@ -10,19 +11,23 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.bodies import WATER_DENSITY, names_only_water
 from app.modules.physics.extractors.launch_direction import moving_sense
+from app.modules.physics.extractors.surface_gravity import gravity_at
 from app.modules.physics.force_pictures import supported_body
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.numbers import normalize_physics_numbers
 from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
+from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT, lab_plot
 from app.modules.physics.scene_drawing.lamp_network import lamp_network
 from app.modules.physics.scene_drawing.measured_lessons import (
     LESSON_CONTRACT,
     PROJECTIONS,
+    angled_launch,
     horizontal_launch,
     launch_gravity,
     resolve,
     string_mode,
 )
+from app.modules.physics.scene_drawing.paired_lessons import PAIR_CONTRACT, Diagram, paired_lesson
 from app.modules.physics.scene_drawing.role_bindings import measurements, role_orders
 from app.modules.physics.scene_drawing.schematics.applied import (
     concave,
@@ -122,6 +127,10 @@ class Setup(_System):
     roles: list[str] = Field(max_length=24)
 
 
+class _Comparison(Setup):
+    reverse: bool = False
+
+
 class _Choice(_System):
     choice: int = Field(ge=1)
 
@@ -139,6 +148,14 @@ _MODE = {"length": "m", "loops": ""}
 _COUNT = re.compile(rf"\b(?:{count_word_pattern()})\b", re.I)
 _LAYOUTS: dict[str, tuple[Render, tuple[dict[str, str], ...]]] = {
     "resolve": (resolve, PROJECTIONS),
+    "angled_launch": (
+        angled_launch,
+        tuple(
+            {"speed": "m/s", "angle": "degree"} | height | gravity
+            for height in ({}, {"height": "m"})
+            for gravity in ({}, {"g": "m/s²"})
+        ),
+    ),
     "horizontal_launch": (horizontal_launch, (_LAUNCH, _LAUNCH | {"g": "m/s²"})),
     "string_mode": (
         string_mode,
@@ -177,7 +194,9 @@ def _inputs(text: str) -> list[Given]:
     """A homework label has no physical role. Keep every measurement and assigned value."""
     text = _indices(text)
     return [
-        g
+        replace(g, unit="m/s²", dimension=dimension_of("m/s²"), si=g.value)
+        if not g.unit and gravity_at(text, g.start, g.end)
+        else g
         for g in scan_givens(text)
         if g.unit
         or not (
@@ -205,6 +224,8 @@ def setup_prompt(question: str) -> str | None:
         return SETUP_CONTRACT
     if len(givens) > 24:
         return None
+    if len(givens) >= 6 and len(givens) % 2 == 0 and sum(not g.unit for g in givens) >= 2:
+        return FIT_CONTRACT + "\n" + SETUP_CONTRACT
     dims = sorted("" if g.dimension == "dimensionless" else g.dimension or "" for g in givens)
     if dimension_of("s") in dims and set(dims) <= {
         dimension_of("s"),
@@ -221,8 +242,14 @@ def setup_prompt(question: str) -> str | None:
             '{"draw":{"kind":"setup","system":"echo","roles":["speed","round_trip"]}} '
             'with the roles ordered as stated. Otherwise return {"draw":null}.'
         )
+    if (
+        dims == [dimension_of("m")] * 2
+        or (len(dims) == 3 and dimension_of("m") in dims and dimension_of("s") in dims)
+        or (dimension_of("V") in dims and dimension_of("Ω") in dims)
+    ):
+        return _prompt_for(givens) + PAIR_CONTRACT
     if dimension_of("V") in dims:
-        return SETUP_CONTRACT if dimension_of("Ω") in dims else None
+        return None
     if set(dims) == {dimension_of("m"), dimension_of("s")}:
         return _prompt_for(givens)
     return _compatible_setups(text, givens)
@@ -258,6 +285,21 @@ def _compatible_setups(text: str, givens: list[Given]) -> str | None:
         "Respect every constraint. Do not infer a configuration from units alone.\n"
         + "\n".join(choices)
     )
+
+
+def comparison(descriptions: Sequence[str], question: str) -> Sequence[Diagram]:
+    if len(descriptions) != 1 or len(question) > 4000:
+        return []
+    text = normalize_physics_numbers(plain_text(question))
+    if not text:
+        return []
+    try:
+        setup = _Comparison.model_validate_json(descriptions[0])
+    except ValidationError:
+        plot = lab_plot(descriptions[0], text, _inputs(text))
+        return [plot] if plot else []
+    pair = paired_lesson(setup.system, setup.roles, _inputs(text))
+    return pair[::-1] if setup.reverse else pair
 
 
 def setup_scene(
@@ -299,7 +341,7 @@ def setup_scene(
         render, layouts = _LAYOUTS[system]
         for units in layouts:
             if data := measurements(roles, givens, units):
-                if system == "horizontal_launch":
+                if system in {"horizontal_launch", "angled_launch"}:
                     gravity = launch_gravity(text, data.get("g"))
                     if gravity is None:
                         return None

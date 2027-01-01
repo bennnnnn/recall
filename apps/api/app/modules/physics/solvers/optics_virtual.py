@@ -76,45 +76,48 @@ def virtual_lens_scene(u: float, f: float, v: float, unit: str) -> list[Simulati
 
 
 def virtual_mirror_scene(u: float, f: float, v: float, unit: str) -> list[SimulationBlockSpec]:
-    """A concave mirror (facing left) with its object inside F: the ray parallel to the
-    axis reflects through F, the ray at the vertex reflects at the mirrored angle, and both
-    are traced back behind the mirror to the upright, magnified image."""
-    far = _virtual_distance(u, f, v)
-    if far is None:
+    """Signed focal length places F in front of (+) or behind (-) the mirror."""
+    if u <= 0 or f == 0 or (f > 0 and u >= f):
         return []
-    h = 0.35 * u
+    far = u * f / (f - u)
+    if not math.isclose(abs(v), far, rel_tol=1e-3):
+        return []
+    convex = f < 0
+    h = 0.35 * min(u, abs(f))
     hi = h * far / u
-    back = max(u, f) * 1.4
+    back = max(u, abs(f)) * 1.4
+    reflected = h * (1 - back / f)
     rays = [
-        # Parallel to the axis, back through F and on.
-        OpticsRay(points=[[-u, h], [0.0, h], [-back, h * (1 - back / f)]]),
+        # The reflected ray or its extension passes through the focus.
+        OpticsRay(points=[[-u, h], [0.0, h], [-back, reflected]]),
         OpticsRay(points=[[0.0, h], [far, hi]], virtual=True),
         # At the vertex, back at the mirrored angle.
         OpticsRay(points=[[-u, h], [0.0, 0.0], [-back, -h * back / u]]),
         OpticsRay(points=[[0.0, 0.0], [far, hi]], virtual=True),
     ]
     shown_u, shown_v = _labels(u, far, unit)
-    reach = max(hi, h * back / u) * 1.15
+    reach = max(hi, abs(reflected), h * back / u) * 1.15
+    shape, size = ("convex", "smaller") if convex else ("concave", "magnified")
     return [
         SimulationBlockSpec(
             type="rays",
             title="Ray Diagram",
             title_key="mirror",
             optics=OpticsSpec(
-                element="concave_mirror",
-                focal=f,
+                element="convex_mirror" if convex else "concave_mirror",
+                focal=abs(f),
                 object=OpticsArrow(x=-u, height=h, label=f"dₒ = {shown_u}"),
                 image=OpticsArrow(x=far, height=hi, label=f"dᵢ = {shown_v}", virtual=True),
                 rays=rays,
             ),
             x_min=-back,
-            x_max=far * 1.15,
+            x_max=max(far, -f) * 1.15,
             y_min=-reach,
             y_max=reach,
             alt=(
-                f"An object {shown_u} in front of a concave mirror of focal length "
-                f"{plain_number(f, GIVEN_FIGURES)} {unit}, inside its focal length, makes a "
-                f"virtual, upright, magnified image {shown_v} behind it."
+                f"An object {shown_u} in front of a {shape} mirror of focal length "
+                f"{plain_number(abs(f), GIVEN_FIGURES)} {unit} makes a "
+                f"virtual, upright, {size} image {shown_v} behind it."
             ),
         )
     ]

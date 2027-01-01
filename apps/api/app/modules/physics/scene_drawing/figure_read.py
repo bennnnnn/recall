@@ -137,7 +137,7 @@ async def read_physics_picture(
             instruction = _prompt(asked) + "\n" + prompt
         elif prompt:
             blocks = await _read_blocks(settings, question, earlier, prompt)
-            if len(blocks) == 1 and blocks[0].get("kind") in {"setup", "motion"}:
+            if len(blocks) == 1 and blocks[0].get("kind") in {"setup", "motion", "fit"}:
                 return blocks
     return await _read_blocks(settings, question, earlier, instruction or _prompt(asked))
 
@@ -205,12 +205,14 @@ def problem_fences(
     of #2782)."""
     from app.modules.physics.fence import scene_fence
     from app.modules.physics.scene_drawing.build import physics_fences
-    from app.modules.physics.scene_drawing.quantity_roles import setup_scene
+    from app.modules.physics.scene_drawing.quantity_roles import comparison, setup_scene
     from app.modules.physics.scene_drawing.schematics.read import schematic_for
 
     # Each named picture owns one block. Only a single explicit request may
     # use the standalone fallback without a matching model description.
     problem = problem_text(question, earlier)
+    if scenes := comparison(descriptions, problem):
+        return [scene_fence(scene.model_dump(mode="json", exclude_none=True)) for scene in scenes]
     drawings = []
     multi = len(descriptions) > 1
     groups = [[raw] for raw in descriptions[:_MOST_BLOCKS]] if multi else [descriptions]
