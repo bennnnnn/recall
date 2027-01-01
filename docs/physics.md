@@ -734,7 +734,10 @@ one body, a bar's moments, a motion's graph and, asked for, a field. The server 
 question exactly as it holds a reply's block (`scene_drawing/build.py`), and `chat/figure_turn.py`
 adds it once the reply is done, under the empty heading the reply gave its kind ("### Diagram"
 over "---", `chat/picture_section.py`) or else under the reply, waiting at most `figure_wait_seconds`, so a
-picture never delays the first word. A solve that drew its own picture keeps it, and a reply
+picture never delays the first word. For a requested picture with no usable description,
+`scene_drawing/known_setup.py` checks a self-contained problem for a powered resistive load,
+a vertical release from rest, or the relative angle between force and displacement.
+The last drawing uses displacement as its reference axis, with no assumed ground or body. A solve that drew its own picture keeps it, and a reply
 gets no second picture of a kind it already holds (a solve's scene still gets the motion
 graphs asked for). A picture whose labels contradict the values this reply states (judged at
 the reply's rounding, `chat/figure_values.py`) is left out, and a follow-up that changes the

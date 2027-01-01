@@ -113,6 +113,14 @@ def charge_sign(text: str) -> int | None:
     return 1 if charges else None
 
 
+def stated_turns(text: str) -> set[Turning]:
+    """Explicit senses of rotation, independent of the law being solved."""
+    return {
+        "turns_anticlockwise" if m.group(1) else "turns_clockwise"
+        for m in _STATED_TURN.finditer(text)
+    }
+
+
 def turning(text: str) -> Turning | None:
     """Which way a charge goes round in a field, as the page sees it. A positive charge in a
     field into the page turns anticlockwise (F = qv cross B); a negative one, or a field out of
@@ -120,10 +128,7 @@ def turning(text: str) -> Turning | None:
     charge contradict gives none. With no direction of the field stated, any sense is some
     field's and the picture turns anticlockwise; a direction it does not read, or a stated one
     with a charge of no known sign, has none."""
-    stated: set[Turning] = {
-        "turns_anticlockwise" if m.group(1) else "turns_clockwise"
-        for m in _STATED_TURN.finditer(text)
-    }
+    stated = stated_turns(text)
     if len(stated) > 1:
         return None
     said = stated.pop() if stated else None

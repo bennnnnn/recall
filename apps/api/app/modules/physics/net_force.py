@@ -10,6 +10,7 @@ a lift's floor, friction that acts, a slope, a spring or a pull up against gravi
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from itertools import pairwise
 
 from app.modules.physics.ask_words import quantity_names_for_unit
@@ -135,6 +136,36 @@ _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
 _CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
 
 
+def _setups(lower: str) -> Iterator[str]:
+    """What each sentence states, before its question or as a condition on it, and never a
+    request to draw."""
+    for statement in _STATEMENT.split(lower):
+        ask = ASK_VERBS.search(statement)
+        condition = _CONDITION.search(statement, ask.end()) if ask else None
+        setup = statement[: ask.start()] if ask else statement
+        setup += statement[condition.start() :] if condition else ""
+        if _FORCE_VALUE.search(setup) or not (asks_to_see(setup) or asks_to_see_moving(setup)):
+            yield setup
+
+
+_ANY_FORCE = re.compile(
+    rf"\b(?:{'|'.join(map(re.escape, _KINDS))}|forces?)\b{NOT_PULLING}(?:[ -]+forces?\b)?"
+)
+_GRAVITY_ALONE = re.compile(r"weight\b|forces?\s+of\s+gravity\b")
+_FIELD = re.compile(r"\b(?:electric|magnetic)\s+field\b")
+
+
+def more_than_gravity(lower: str) -> bool:
+    """The setup names a force or a field beside gravity, with or without its size. A field
+    is the setting wherever it stands ("animate its fall in an electric field"); a force in
+    the request to draw may be only an arrow to label."""
+    return _FIELD.search(lower) is not None or any(
+        not _GRAVITY_ALONE.match(setup, name.start()) and not force_set_aside(setup, name)
+        for setup in _setups(lower)
+        for name in _ANY_FORCE.finditer(setup)
+    )
+
+
 def _an_unsized_other(clause: str, sizes: int, named: int) -> bool:
     """``clause`` calls a force another and gives it no size: it names more forces than it
     sizes, and the size is not beside that one."""
@@ -157,13 +188,7 @@ def _another_force(lower: str) -> bool:
         return False
     measured: set[str] = set()
     unsized: list[tuple[str, bool]] = []
-    for statement in _STATEMENT.split(lower):
-        ask = ASK_VERBS.search(statement)
-        condition = _CONDITION.search(statement, ask.end()) if ask else None
-        setup = statement[: ask.start()] if ask else statement
-        setup += statement[condition.start() :] if condition else ""
-        if not _FORCE_VALUE.search(setup) and (asks_to_see(setup) or asks_to_see_moving(setup)):
-            continue
+    for setup in _setups(lower):
         named = [
             m
             for m in _FORCE_KIND.finditer(setup)

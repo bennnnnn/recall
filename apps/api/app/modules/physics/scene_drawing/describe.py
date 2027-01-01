@@ -198,8 +198,13 @@ _CONDITION_OR_COMPARISON = re.compile(
 _CLAUSE = re.compile(r"\b(?:with|without|while|after|before|once|but|except)\b", re.IGNORECASE)
 
 
+def conditional_setup(text: str) -> bool:
+    """A condition or comparison can change even a numerically complete setup."""
+    return _CONDITION_OR_COMPARISON.search(text) is not None
+
+
 def _changes_the_setup(sentence: str) -> bool:
-    if _CONDITION_OR_COMPARISON.search(sentence) is not None:
+    if conditional_setup(sentence):
         return True
     return not _asks_for_the_picture(sentence) and _CLAUSE.search(sentence) is not None
 

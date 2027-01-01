@@ -20,6 +20,7 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
+from app.modules.physics.page_sense import stated_turns
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.text.text_match import has_equation
 
@@ -303,10 +304,14 @@ def _extract_circular_intent(cleaned: str) -> PhysicsIntent | None:
     if mass is not None and op == "centripetal_force":
         params["m"] = mass[0]
         units["m"] = mass[1] or "kg"
+    directions = stated_turns(cleaned)
+    if len(directions) > 1:
+        return None
     return PhysicsIntent(
         kind="circular",
         physics_op=op,
         physics_params=params,
         physics_units=units,
         operation="solve",
+        scene_setup=next(iter(directions), None),
     )

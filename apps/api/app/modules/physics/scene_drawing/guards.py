@@ -103,10 +103,25 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
 
+# A change of height can also describe motion constrained to a track,
+# an elastic connection, or a swing. Its height does not set a flight path.
+_CONSTRAINED = re.compile(
+    r"\b(?:pendulums?|swings?|swinging|springs?|tethers?|tracks?|rails?|guides?|"
+    r"hinges?|pivots?|attached|tied|suspended)\b",
+    re.I,
+)
+
+
+def free_release(text: str, accelerations: tuple[float, ...] = ()) -> bool:
+    return not (_CONNECTED.search(text) or _CONSTRAINED.search(text)) and is_vertical_release(
+        text, accelerations
+    )
+
+
 def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
     g = held.get("g")
     taken = () if g is None or g.si is None else (g.si,)
-    return not is_vertical_release(stated.text, taken)
+    return not free_release(stated.text, taken)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
