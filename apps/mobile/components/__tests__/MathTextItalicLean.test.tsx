@@ -176,19 +176,28 @@ describe("a formula that is a box of its own", () => {
       expect(edges.filter((edge) => edge.margin < 0)).toEqual([]);
     },
   );
+});
+
+describe("a formula nested in a sentence's Text", () => {
+  it.each([
+    ["P", "P"], ["V", "V"], ["{P}", "P"], ["τ", "τ"], [String.raw`\tau`, "τ"],
+  ])("gives a heading ending in %s room on the sentence itself", async (letter, glyph) => {
+    const reply = `**Given**  \n$m$\n\n**Solution**\n\n**Solve for $${letter}$**\n$${letter} = 3$`;
+    const edges = await edgesOf(<MarkdownContent content={reply} />);
+    const heading = edgeOf(edges, `Solve for ${glyph}`);
+    expect(heading.padding).toBeGreaterThan(0);
+    expect(heading.margin).toBeCloseTo(-heading.padding, 5);
+  });
 
   it("keeps the P of a worked reply's where-line whole (2026-11-12)", async () => {
     const reply = "**Given**  \n$P = 400\\,\\mathrm{Birr}$  \n$r_d = 0.15$  \nwhere $P$ = original price, $r_d$ = discount rate";
     const edges = await edgesOf(<MarkdownContent content={reply} />);
-    const noteSize = Type.secondary.fontSize;
-    const named = edges.filter((edge) => edge.text.replace(/​/g, "") === "P" && edge.padding > 0);
-    expect(named).toHaveLength(1);
-    expect(named[0]!.padding).toBeCloseTo(leanAt("P", noteSize), 5);
-    expect(named[0]!.padding + named[0]!.margin).toBeCloseTo(0, 5);
+    // One native run lets P lean into the following space. A separate
+    // box here would need padding and would wrap independently again.
+    expect(edgeOf(edges, "where P = original price,")).toMatchObject({ padding: 0, margin: 0 });
+    expect(edges.filter((edge) => edge.text === "P" && edge.padding > 0)).toEqual([]);
   });
-});
 
-describe("a formula nested in a sentence's Text", () => {
   it.each(["P", "V", String.raw`x + Y`])("draws %s with no edge: the words after it are its room", async (latex) => {
     const edges = await edgesOf(<Text>where <MathText latex={latex} /> is the power</Text>);
     expect(edges.filter((edge) => edge.padding > 0 || edge.margin !== 0)).toEqual([]);

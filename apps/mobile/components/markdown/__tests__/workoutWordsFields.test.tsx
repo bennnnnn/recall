@@ -24,6 +24,23 @@ const REQUIRED = [
 ].join("\n");
 
 describe("a worked reply's words fields", () => {
+  it.each([
+    ["The steepness $m$ of the straight line closest to all four points.", "The steepness m of the straight line closest to all four points."],
+    ["The values of $x$ and $y$ that satisfy both equations at once.", "The values of x and y that satisfy both equations at once."],
+  ])("wraps one run of words and glyphs in reading order: %s", async (line, expected) => {
+    const view = await render(<MarkdownContent content={`**Required**  \n${line}`} />);
+    // One native text layout owns the entire sentence, including its variables.
+    expect(view.getByText(expected)).toBeOnTheScreen();
+  });
+
+  it("wraps prose around a stacked fraction without splitting the part label", async () => {
+    const line = String.raw`(b) Find $\frac{a}{b}$ and $v_0$ from the measurements below.`;
+    const view = await render(<MarkdownContent content={`**Required**  \n${line}`} />);
+    expect(view.getByTestId("workout-part-label")).toHaveTextContent("(b)");
+    expect(view.getByTestId("math-text-scroll")).toBeOnTheScreen();
+    expect(view.getByText("measurements")).toBeOnTheScreen();
+  });
+
   it("keeps a part's letter whole before what the part asks", async () => {
     const view = await render(<MarkdownContent content={REQUIRED} />);
     const labels = view.getAllByTestId("workout-part-label");

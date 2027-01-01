@@ -73,7 +73,7 @@ describe("inline maths reads at the size and on the line of its words", () => {
       <MarkdownContent content={["**Required**  ", String.raw`$h_{max}$ — maximum height`].join("\n")} />,
     );
     const asked = view.getByTestId("workout-asked");
-    expect(asked).toHaveTextContent(/maximum height/);
+    expect(within(asked).getByLabelText(/maximum height/)).toBeOnTheScreen();
     expect(flat(asked)).toMatchObject({ alignItems: "baseline" });
     expect(formulaSizes(view)).toEqual([Type.reading.fontSize]);
   });

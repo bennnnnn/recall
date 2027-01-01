@@ -1,7 +1,11 @@
 import { ReactNode } from "react";
-import { Text, View, type StyleProp, type TextStyle } from "react-native";
+import { Text, View, useWindowDimensions, type StyleProp, type TextStyle } from "react-native";
 
-import { MathText } from "@/components/rich/MathText";
+import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
+import { formulaMayScroll } from "@/components/rich/mathColumn";
+import { latexHasNestedMathView } from "@/lib/math/text";
+import { italicEdge } from "@/components/rich/mathText/runs";
+import { MathText, mathLeanEm } from "@/components/rich/MathText";
 import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWithMath";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
@@ -16,10 +20,12 @@ export function workoutInline(
   textStyle: StyleProp<TextStyle>,
   color: string,
   tickColor?: string,
-): ReactNode[] {
+  insideFlow = false,
+): ReactNode {
   const size = mathSizeOf(textStyle);
   // A power or a limit written in the words ("as x → 5^+") is drawn as one.
-  return splitInlineMath(typedScriptsAsMath(text)).map((part, i) =>
+  const parts = splitInlineMath(typedScriptsAsMath(text));
+  const children = parts.map((part, i) =>
     part.type === "math" ? (
       <MathText
         scrollOverflow
@@ -36,6 +42,38 @@ export function workoutInline(
       </Text>
     ),
   );
+  // An existing InlineFlow needs the original pieces to keep punctuation
+  // attached and build a single VoiceOver label for the whole sentence.
+  if (insideFlow || parts.length < 2) return children;
+
+  // Sibling Text boxes can wrap independently into columns. Give the whole
+  // sentence one line breaker. View-based formulas need the word flow instead.
+  const needsFlow = parts.some(
+    (part) => part.type === "math" &&
+      (latexHasNestedMathView(part.value) || formulaMayScroll(part.value, size)),
+  );
+  const last = parts.at(-1);
+  return needsFlow ? (
+    <InlineFlow style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", flexShrink: 1 }}>
+      {children}
+    </InlineFlow>
+  ) : (
+    <WorkedSentence style={textStyle} ending={last?.type === "math" ? last.value : ""}>
+      {children}
+    </WorkedSentence>
+  );
+}
+
+/** A nested formula has no box. Its last letter can lean into the next
+ * word's space, or into the sentence's own padding at the end of a line. */
+function WorkedSentence({ style, ending, children }: {
+  style: StyleProp<TextStyle>;
+  ending: string;
+  children: ReactNode;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const edge = italicEdge(mathLeanEm(ending), mathSizeOf(style), fontScale, true);
+  return <Text style={[style, { flexShrink: 1 }, edge]} selectable>{children}</Text>;
 }
 
 /**

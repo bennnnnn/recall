@@ -146,6 +146,16 @@ function InlineMathScroll({
 /** The segments `MathText` draws for `latex`. */
 const mathSegments = (latex: string) => parseSimpleLatex(fixImplicitExponents(latex.trim()));
 
+function trailingLean(segments: ReturnType<typeof mathSegments>): number {
+  const last = segments.at(-1);
+  return last?.type === "text" ? italicLeanEm(last.value) : 0;
+}
+
+/** A sentence ending in math needs the same clearance as a standalone formula. */
+export function mathLeanEm(latex: string): number {
+  return latex ? trailingLean(mathSegments(latex)) : 0;
+}
+
 /** How tall `MathText` lays `latex` out at `fontSize`, before the system text size scales it. */
 export function mathHeight(latex: string, fontSize: number): number {
   return layoutMath(mathSegments(latex), fontSize).height;
@@ -196,9 +206,8 @@ export const MathText = memo(function MathText({
   const runs = renderSegments(segments, layout.children, "m", tall ? { ...ctx, leanLast: room } : { ...ctx, inText: true });
   // A Text of its own is the box its last letter leans out of (`P` in "where $P$ = …" drew
   // as `F`); nested in a sentence's Text, the words after it are the room.
-  const last = segments.at(-1);
-  const leanPad = !tall && !inText && last?.type === "text"
-    ? italicEdge(italicLeanEm(last.value), fontSize, fontScale, !room)
+  const leanPad = !tall && !inText
+    ? italicEdge(trailingLean(segments), fontSize, fontScale, !room)
     : null;
 
   // Stacked structures are a View root. Text > Text > View is what iOS lays
