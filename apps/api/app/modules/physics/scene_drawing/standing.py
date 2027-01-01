@@ -76,6 +76,12 @@ _COUNTS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 # An overtone counts allowed modes above the fundamental, not harmonics.
 _NAMED_OVERTONE = re.compile(rf"\b((?!0){_ORDINAL})\s+overtone\b", re.I)
 _OVERTONE = re.compile(r"\bovertones?\b", re.IGNORECASE)
+# "A fundamental frequency of 100 Hz": a mode given with its frequency, not one to draw.
+_GIVEN_MODE = re.compile(
+    rf"\b(?:fundamental|{_ORDINAL}\s+(?:harmonic|overtone))(?:\s+(?:frequency|mode|note))?"
+    r"\s*(?:is|of|at|=|has|:)\s*(?:(?:a\s+)?frequency\s+of\s+)?(?:about\s+)?\d[\d.,]*\s*k?hz\b",
+    re.IGNORECASE,
+)
 # A harmonic's ordinal: "the 2nd and 3rd harmonics" states no value (review of #2782).
 _ORDINAL_NUMBER = re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE)
 # The illustration's own length, when the words give none.
@@ -128,7 +134,12 @@ def _ordinal(word: str) -> int:
 
 
 def _named_harmonics(words: str, holder: Holder) -> set[int]:
-    """The harmonics the words name; empty when they name none."""
+    """The harmonics the words ask for, else the ones they give; empty when they name none."""
+    others = _GIVEN_MODE.sub(" ", words)
+    return _harmonics_in(others, holder) or _harmonics_in(words, holder)
+
+
+def _harmonics_in(words: str, holder: Holder) -> set[int]:
     named = {1} if _FUNDAMENTAL.search(words) else set()
     for counted in _COUNTED.finditer(words):
         word = counted.group(1).lower()
