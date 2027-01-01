@@ -69,6 +69,8 @@ _FORMAT_REQUEST = (
 )
 _FORMAT_LEAD = re.compile(rf"{_FORMAT_REQUEST}\s*$", re.I)
 _FORMAT_PREFIX = re.compile(rf"^{_FORMAT_REQUEST}\s+", re.I)
+# "1. Find …", "2) …", "(a) …": the label a worksheet gives the whole question.
+_ITEM_LABEL = re.compile(r"\s*(?:\((?:\d{1,2}|[a-z])\)|(?:\d{1,2}|[a-z])[.)])\s+(?=\S)", re.I)
 _LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
 _JOIN = re.compile(r"\band\s*$", re.I)
 # Coordinated clauses and independent statements assign the same roles.
@@ -419,11 +421,16 @@ def _without_presentation(text: str, units: list[str]) -> str:
     return _without_output_unit(_without_working_request(text), units)
 
 
+def _without_label(text: str) -> str:
+    label = _ITEM_LABEL.match(text)
+    return text[label.end() :] if label else text
+
+
 def _calculation(text: str) -> tuple[str, list[str]]:
     """Treat a parenthesized request as a unit. Keep the entire group if it
     includes a sample, a condition or anything other than presentation.
     """
-    text = re.sub(r"[^\S\n]+", " ", text.strip())
+    text = re.sub(r"[^\S\n]+", " ", _without_label(text).strip())
     # A named nearest also asks for the result in that unit. Let the target
     # reader check it against any other requested units and dimensions.
     _, _, precision = asked_rounding(text)

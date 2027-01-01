@@ -706,3 +706,20 @@ def test_output_unit_and_inputs_bind_independently(order: tuple[int, ...]) -> No
     intent = extract_chemistry_intent(prompt)
     assert intent is not None and intent.units["answer"] == "kg", prompt
     assert solve_chemistry(intent).answer_value == "0.0400 kg"
+
+
+@pytest.mark.parametrize("label", ["1.", "2)", "(3)", "(a)", "b)", "A."])
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Find the mass of 2 mol of H2O.", "36 g"),
+        ("How many moles are in 36 g of water?", "2.0 mol"),
+        ("36 g of water is how many moles?", "2.0 mol"),
+    ],
+)
+def test_a_worksheet_label_is_no_part_of_the_question(
+    label: str, question: str, answer: str
+) -> None:
+    intent = extract_chemistry_intent(f"{label} {question}")
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
