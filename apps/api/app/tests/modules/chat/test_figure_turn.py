@@ -10,6 +10,7 @@ adds it under the reply, unless the reply already holds the server's picture.
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid4
@@ -1277,7 +1278,16 @@ async def test_a_requested_plot_uses_only_resolved_history(
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     assert ctx.figure is not None
     picture = await ctx.figure
+    rows = [{"t": t, "f": t * 2} for t in range(1, 5)]
+    encoding = {"x": {"field": "t"}, "y": {"field": "f"}}
+    spec = {"data": {"values": rows}, "layer": [{"mark": "point", "encoding": encoding}]}
+    chart = f"```chart\n{json.dumps(spec)}\n```"
+    other = chart.replace('"f": 8', '"f": 9')
+    body = f"{chart}\n\nTwo charts.\n\n{other}"
+    text = await figure_turn.attach_figure(_state(ctx, body))
     if resolved:
         assert picture and "Slope 2," in picture
+        assert chart not in text and other in text and "Slope 2," in text
     else:
         assert picture is None
+        assert text == body

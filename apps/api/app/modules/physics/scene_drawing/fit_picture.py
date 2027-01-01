@@ -1,5 +1,6 @@
 """Choose the precomputed regression consistent with the final answer's units."""
 
+import json
 import re
 
 from app.modules.physics.givens import unit_expression, unit_factors_at
@@ -12,7 +13,7 @@ from app.services.stem.answer_fence import (
     stated_answers,
 )
 from app.services.stem.figure_choice import FigureChoice
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
 # Consume the complete number even when the typeset unit touches it.
 _NUMBER = re.compile(r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
@@ -39,6 +40,15 @@ class FitPicture(FigureChoice):
     x_unit: str
     y_unit: str
     swapped: str | None
+    points: list[tuple[float, float]]
+
+    def without_duplicates(self, text: str) -> str:
+        def keep(fence: Fence, body: str) -> str:
+            if _plots_same_points(body, self.points):
+                return ""
+            return text[fence.start : block_end(text, fence)]
+
+        return map_fence_blocks(text, keep, lang="chart").strip()
 
     def for_reply(self, text: str) -> str | None:
         x, y = unit_expression(self.x_unit), unit_expression(self.y_unit)
@@ -65,3 +75,40 @@ class FitPicture(FigureChoice):
                     if dimension in (forward, reverse):
                         directions.add(dimension == reverse)
         return self.swapped if directions == {True} else self
+
+
+def _plots_same_points(body: str, points: list[tuple[float, float]]) -> bool:
+    """Only replace an untransformed x/y plot of the same two columns."""
+    try:
+        chart = json.loads(body)
+        rows = chart["data"]["values"]
+        if not isinstance(rows, list) or len(rows) != len(points) or "transform" in chart:
+            return False
+        layers = chart.get("layer", [chart])
+        if not isinstance(layers, list) or not layers:
+            return False
+        for layer in layers:
+            if (
+                not isinstance(layer, dict)
+                or "transform" in layer
+                or ("data" in layer and layer is not chart)
+            ):
+                return False
+            encoding = layer.get("encoding", chart.get("encoding"))
+            if not isinstance(encoding, dict) or "mark" not in layer:
+                return False
+            mark = layer["mark"]
+            kind = mark.get("type") if isinstance(mark, dict) else mark
+            if kind not in ("point", "line", "circle") or set(encoding) - {"x", "y", "tooltip"}:
+                return False
+            x, y = encoding["x"], encoding["y"]
+            if any(key in axis for axis in (x, y) for key in ("aggregate", "bin", "timeUnit")):
+                return False
+            pairs = [(row[x["field"]], row[y["field"]]) for row in rows]
+            if any(type(v) not in (int, float) for pair in pairs for v in pair):
+                return False
+            if sorted(pairs) != sorted(points):
+                return False
+        return True
+    except (ValueError, RecursionError, TypeError, KeyError):
+        return False

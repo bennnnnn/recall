@@ -1521,7 +1521,8 @@ async def test_regression_facts_follow_measured_lists_across_subjects() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("thread_sympy_executor")
-async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
+@pytest.mark.parametrize("gradient", ["its gradient", "a gradient of 1.4"])
+async def test_fit_for_the_experiment_resolved_by_the_conversation(gradient: str) -> None:
     from unittest.mock import AsyncMock, patch
 
     from app.core import readings
@@ -1532,7 +1533,7 @@ async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
     readings.begin_turn()
     source = "Force (N): 1,2,3,4. Extension (cm): 1,4,3,6."
     question = (
-        "I am still confused about my first experiment. Can you explain how you got its gradient?"
+        f"I am still confused about my first experiment. Can you explain how you got {gradient}?"
     )
     recent = [
         SimpleNamespace(role=role, content=text, completion=None)
@@ -1557,7 +1558,8 @@ async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
         patch.object(figure_read, "read_physics_picture", AsyncMock(return_value=[axes])),
     ):
         posed_read.start_posed_read(_SETTINGS, question, recent)
-        assert posed_read.posed_started(question) is None
+        if gradient == "its gradient":
+            assert posed_read.posed_started(question) is None
         ctx.figure = figure_turn.start_figure(settings, ctx)
         assert ctx.figure is not None
         await decide_from_the_read(ctx, settings)

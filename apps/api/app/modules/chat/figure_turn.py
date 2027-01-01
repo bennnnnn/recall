@@ -629,9 +629,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if task.cancelled() or task.exception() is not None:
         logger.info("figure task failed: %r", None if task.cancelled() else task.exception())
         return state.text
-    result = task.result()
-    if isinstance(result, FigureChoice):
-        result = result.for_reply(state.text)
+    choice = task.result()
+    result = choice.for_reply(state.text) if isinstance(choice, FigureChoice) else choice
     if not result:
         return state.text
     reply, kept = state.text, []
@@ -655,6 +654,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if not kept:
         return state.text
     fence = "\n\n".join(kept)
+    if isinstance(choice, FigureChoice):
+        reply = choice.without_duplicates(reply)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
     # Under the empty heading the reply gave its picture, when its sketch there went; else a
     # physics setup's scene goes above the graphs of its motion the reply drew itself.

@@ -157,6 +157,7 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> str | None:
     if not plot:
         return None
     picture = FitPicture(scene_fence(plot.model_dump(mode="json", exclude_none=True)))
+    picture.points = list(zip(xs, ys, strict=True))
     picture.x_unit = plain_text(fit.x_unit).strip()
     picture.y_unit = plain_text(fit.y_unit).strip()
     reverse = _plot(ys, xs, ylabel, xlabel)

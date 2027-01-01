@@ -196,6 +196,18 @@ def problem_text(question: str, earlier: Sequence[str]) -> str:
     return "\n".join([*lines, question]) if lines else question
 
 
+def _fit_source(question: str, earlier: Sequence[str]) -> str | None:
+    """The reader sees the latest request. A quoted result is not a new observation."""
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+    from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
+
+    if len(earlier) == 1 and setup_prompt(earlier[0]) == FIT_CONTRACT:
+        if setup_prompt(question) == FIT_CONTRACT:
+            return question
+        return earlier[0]
+    return None
+
+
 def problem_fences(
     descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
 ) -> list[str]:
@@ -275,7 +287,17 @@ async def draw_physics_figure(
         return None
     if not asked and not settings.teaching_figures_enabled:
         return None
-    blocks = await read_physics_picture(settings, question, earlier, asked=asked)
+    if source := _fit_source(question, earlier):
+        from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+
+        blocks = await read_physics_picture(
+            settings, question, earlier, asked=asked, instruction=FIT_CONTRACT
+        )
+        if len(blocks) != 1 or blocks[0].get("kind") != "fit":
+            return None
+        question, earlier = source, []
+    else:
+        blocks = await read_physics_picture(settings, question, earlier, asked=asked)
     if not blocks and (not asked or earlier):
         return None
     try:
