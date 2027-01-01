@@ -108,7 +108,8 @@ _EXPLAINS = re.compile(r"\b(?:explain|describe|tell|discuss|say)\b", re.IGNORECA
 
 
 def _only_presents(before: str, after: str) -> bool:
-    prose = _EXPLAINS.split(f"{before} {after}", maxsplit=1)[0]
+    # Each side on its own: "explain" before the comparison frees no condition after it.
+    prose = " ".join(_EXPLAINS.split(side, maxsplit=1)[0] for side in (before, after))
     return all(word in _GRAPH_WORDS for word in re.findall(r"[a-z]+", prose.lower()))
 
 

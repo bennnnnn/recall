@@ -233,7 +233,7 @@ def test_graph_with_prose_preserves_the_complete_relation(
         "y > 2x. Shade only the points with integer coordinates",
     ],
 )
-@pytest.mark.parametrize("prefix", ["Graph ", "Graph the set satisfying "])
+@pytest.mark.parametrize("prefix", ["Graph ", "Graph the set satisfying ", "Graph and explain "])
 def test_never_draw_a_partial_half_plane_from_prose(expr: str, prefix: str) -> None:
     intent = extract_math_intent(f"{prefix}{expr}. Explain the drawing.")
     if intent and intent.kind == "graph":
@@ -247,6 +247,7 @@ def test_never_draw_a_partial_half_plane_from_prose(expr: str, prefix: str) -> N
         "Graph y > 2x + 1 from -4 to 6 please",
         "Graph y > 2x + 1 from -4 to 6 and explain what a student should notice",
         "Graph y > 2x + 1 and shade the region",
+        "Graph and explain y > 2x + 1 please",
     ],
 )
 def test_a_range_or_an_explanation_keeps_the_half_plane(question: str) -> None:
