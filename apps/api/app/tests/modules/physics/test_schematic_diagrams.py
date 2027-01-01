@@ -248,3 +248,26 @@ def test_ideal_diode_only_drop_can_be_zero() -> None:
     desc = block("diode", supply="5 V", drop="0 V", resistance="1000 ohms")
     assert "5 mA" in {x.text for x in picture(q, desc).captions}
     assert not schematic_for([desc.replace("1000", "0")], q.replace("1000", "0"))
+
+
+@pytest.mark.parametrize("motion", ["toward", "away from"])
+def test_source_setup_needs_no_calculation_request(motion: str) -> None:
+    q = f"A 600 Hz source moves {motion} a stationary listener at 20 m/s."
+    assert picture(q + " Animate it.", block("doppler")) == picture(
+        q + " Find the observed frequency.", block("doppler")
+    )
+
+
+@pytest.mark.parametrize("first,second", [("primary", "secondary"), ("secondary", "primary")])
+def test_turns_before_winding_labels(first: str, second: str) -> None:
+    q = f"An ideal transformer has 1200 turns on the {first} coil and 60 turns on the {second} coil. Draw it."
+    direct = {first + "_turns": "1200", second + "_turns": "60"}
+    swapped = {first + "_turns": "60", second + "_turns": "1200"}
+    assert picture(q, block("transformer", **direct))
+    assert not schematic_for([block("transformer", **swapped)], q)
+
+
+def test_pipe_sections_have_distinct_identifiers() -> None:
+    assert {"r₁ = 4 cm", "r₂ = 2 cm"} <= {
+        c.text for c in picture(PIPE, block("pipe", **FLOW)).captions
+    }

@@ -59,6 +59,14 @@ _WAVE_CUE_RES: tuple[re.Pattern[str], ...] = (
 )
 
 
+def stated_wave(text: str) -> PhysicsIntent | None:
+    """Read the physical configuration for a figure independently of any requested calculation."""
+    from app.modules.physics.numbers import normalize_physics_numbers
+
+    cleaned = normalize_physics_numbers(text)
+    return _extract_waves_intent(cleaned) if cleaned else None
+
+
 def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _WAVE_CUES, _WAVE_CUE_RES):

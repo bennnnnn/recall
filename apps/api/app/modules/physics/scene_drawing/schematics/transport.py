@@ -4,7 +4,7 @@ import math
 from bisect import bisect_left
 from itertools import accumulate
 
-from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.extractors.waves import stated_wave
 from app.modules.physics.scene_drawing.schematics.drawing import FRAMES, Drawing
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solver import solve_physics
@@ -42,8 +42,8 @@ def flow(data: dict[str, float]) -> SimulationBlockSpec | None:
             index = bisect_left(clock, volume)
             samples.append((20.0 + index, 100 + (j % 3 - 1) * 0.57 * radii[index], 2.8))
         d.walk(samples, "secondary" if j % 3 else "primary")
-    for x, r, v in ((66, left, speed), (254, right, speed * ratio)):
-        d.label(x, 21, f"r = {r * 100:.4g} cm")
+    for x, r, v, name in ((66, left, speed, "r₁"), (254, right, speed * ratio, "r₂")):
+        d.label(x, 21, f"{name} = {r * 100:.4g} cm")
         d.arrow((x - 23, 37), (x + 23, 37))
         d.label(x, 167, f"{v:.4g} m/s", "primary")
     d.label(160, 192, "A₁ v₁ = A₂ v₂", "muted")
@@ -55,7 +55,7 @@ def flow(data: dict[str, float]) -> SimulationBlockSpec | None:
 
 
 def sound(question: str) -> SimulationBlockSpec | None:
-    intent = extract_physics_intent(question)
+    intent = stated_wave(question)
     if not intent or intent.physics_op != "doppler_frequency" or not intent.physics_params:
         return None
     p = params_in_si(intent)

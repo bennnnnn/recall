@@ -149,6 +149,13 @@ def _consistent_role(text: str, g: Given, role: str, system: str) -> bool:
         ) or re.match(r"(primary|secondary)\b", after)
         if owner and not role.startswith(owner[1]):
             return False
+        if not owner and role.endswith("_turns"):
+            # A trailing winding label can modify the count rather than
+            # immediately precede it. Stop at the next number or clause.
+            segment = re.split(r"[\d.;?!,\n]", after, maxsplit=1)[0]
+            labels = set(re.findall(r"\b(primary|secondary)\b", segment))
+            if labels and labels != {role.partition("_")[0]}:
+                return False
     return True
 
 
