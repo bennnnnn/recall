@@ -135,6 +135,10 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
     return None if chain is None else _followed(query, chain[0])
 
 
+# "What if the acceleration is +3 m/s^2?": a plus written out points it along the motion.
+_GAINS_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}\+\s*\.?\d", re.IGNORECASE)
+
+
 def _changes_motion(problem: str, line: str) -> bool:
     """A substitution can change a number but cannot add a condition on the motion.
     Apply the same test to a typed change and to values selected by the model.
@@ -150,10 +154,12 @@ def _changes_motion(problem: str, line: str) -> bool:
         (after.changes_speed and not before.changes_speed)
         or (after.starts_at_rest and not before.starts_at_rest)
         or (after.ends_at_rest and not before.ends_at_rest)
-        or (after.brakes and not before.brakes)
+        # A body brought to rest is braking already: "what about the deceleration?" adds nothing.
+        or (after.brakes and not (before.brakes or before.ends_at_rest))
         # A braking body now speeding up: "decelerates at 2" would take the new number, and so
         # it would from "accelerates at 3 instead of braking".
         or (before.brakes and not before.speeds_up and after.speeds_up)
+        or (before.brakes and _GAINS_SPEED.search(line) is not None)
     )
 
 

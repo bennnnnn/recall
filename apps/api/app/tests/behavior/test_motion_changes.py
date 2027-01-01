@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.modules.physics.motion import read_motion
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
 
@@ -66,6 +67,7 @@ _BRAKING = "A car moving at 20 m/s decelerates at 2 m/s^2 for 5 s. How far does 
         # 20 * 5 + 3 * 25 / 2 = 137.5 m; swapped into "decelerates", it was checked as 62.5 m.
         ("What if it accelerates at 3 m/s^2 instead?", "3 m/s^2", None),
         ("What if it accelerates at 3 m/s^2 instead of braking?", "3 m/s^2", None),
+        ("What if the acceleration is +3 m/s^2?", "3 m/s^2", None),
         ("What if it decelerates at 3 m/s^2 instead?", "3 m/s^2", "62.5"),
     ],
 )
@@ -101,6 +103,11 @@ async def test_a_braking_problem_never_takes_a_speeding_up_number(
             "what about the acceleration?",
             "-5",
         ),
+        (
+            "A train moving at 25 m/s comes to a stop in 10 s. How far does it travel?",
+            "what about the deceleration?",
+            "2.5",
+        ),
     ],
 )
 async def test_naming_the_acceleration_is_no_speeding_up(
@@ -116,3 +123,8 @@ async def test_naming_the_acceleration_is_no_speeding_up(
     )
     route = await route_case(case)
     assert answer in str(route.verified_answer).replace("\u2212", "-")
+
+
+@pytest.mark.parametrize("line", ["it is speeding up for 10 s", "it sped up for 10 s"])
+def test_speeding_up_is_a_change_of_speed(line: str) -> None:
+    assert read_motion(line).changes_speed

@@ -147,11 +147,12 @@ def read_motion(text: str) -> Motion:
     speed is changing speed, whatever verb carries it ("stops after 5 s")."""
     starts = _STARTS_AT_REST.search(text) is not None
     ends = _stops(text) or _ENDS_AT_REST.search(text) is not None
+    speeds_up = _SPEEDS_UP.search(text) is not None
     return Motion(
         starts_at_rest=starts,
         ends_at_rest=ends,
-        changes_speed=starts or ends or _CHANGES_SPEED.search(text) is not None,
-        speeds_up=_SPEEDS_UP.search(text) is not None,
+        changes_speed=starts or ends or speeds_up or _CHANGES_SPEED.search(text) is not None,
+        speeds_up=speeds_up,
         brakes=(brakes := _BRAKES.search(text) is not None),
         halts=brakes and _TURNS_BACK.search(text) is None and _G_SIZED.search(text) is None,
         turns_round=_TURNS_ROUND.search(text) is not None,
