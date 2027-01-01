@@ -34,6 +34,7 @@ import { usePlayback } from "@/components/rich/usePlayback";
 import { measureRuns } from "@/components/rich/skia/fontRuns";
 import { pointsPath } from "@/components/rich/skia/paths";
 import { LABEL_FONT_SIZE } from "@/components/rich/simulation/labels";
+import { sceneLoops } from "@/components/rich/simulation/sceneLoops";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
 
@@ -42,9 +43,6 @@ const FALLBACK_FONT_SIZE = 13;
 
 /** A circuit, rays and a wave reach `PhysicsDiagram`; any other type is no kind this build draws. */
 const SCENE_BODY = { json: true, kinds: { field: "type", known: [...SCENE_KINDS, ...DIAGRAM_KINDS] } };
-
-/** Periodic motion goes round again while playing; the rest hold their end. */
-const PERIODIC: readonly SimulationSpec["type"][] = ["orbit", "spring", "pendulum"];
 
 export function useSimulationScene(content: string) {
   const theme = useTheme();
@@ -105,7 +103,7 @@ export function useSimulationScene(content: string) {
     duration: stages ? stagedDuration(stages.count) : Motion.duration.simulation,
     animated,
     autoplay: true,
-    loop: stages === null && spec !== null && PERIODIC.includes(spec.type),
+    loop: stages === null && spec !== null && layout !== null && sceneLoops(spec, layout),
     resetKey: content,
     // Under Reduce Motion, a built scene is the finished diagram.
     restAtEnd: stages !== null,

@@ -45,12 +45,24 @@ _STILL_SOURCE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "A listener hears 600 Hz from a siren", "the observed frequency is 600 Hz": the frequency
+# stated is the one received, and the law here takes the source's. "Hears a 600 Hz siren" and
+# "the observed frequency of a 400 Hz siren" state the source's own.
+_RECEIVED_RE = re.compile(
+    r"\b(?:(?:hears?|heard|detects?|detected|measures?|measured|perceives?|perceived|receives?"
+    r"|received|observes?|observed)"
+    r"(?:\s+(?:it|its|an?|the|sound|note|pitch|tone|frequency|siren|horn|whistle|of|at|as|to|be))*"
+    r"|(?:observed|heard|apparent|detected|perceived|received)\s+frequency\s*(?:is|was|of|=)(?:\s+an?)?)"
+    rf"\s*{NUMBER}\s*k?Hz\b(?!\s+(?:\w+\s+)?(?:{SOUND_SOURCE}))",
+    re.IGNORECASE,
+)
+
 _Speed = tuple[float, str]
 
 
 def doppler_intent(cleaned: str, freq: _Speed | None) -> PhysicsIntent | None:
     """The source and observer speeds this question states, signed, or None."""
-    if freq is None:
+    if freq is None or _RECEIVED_RE.search(cleaned) is not None:
         return None
     stated = _without_stated_sound(cleaned)
     if stated is None:
