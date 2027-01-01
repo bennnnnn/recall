@@ -88,6 +88,7 @@ def test_the_body_s_own_new_value_replaces_its_given(line: str) -> None:
     assert "A 3 kg box on a cart" in (kept.physics or "")
 
 
+@pytest.mark.wall_clock
 def test_a_long_run_of_leads_is_read_at_once() -> None:
     line = ("and" + " " * 8) * 8 + "choose 2 kg"
     started = time.perf_counter()
