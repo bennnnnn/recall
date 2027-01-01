@@ -11,6 +11,7 @@
  */
 import type { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
 
+import { flattenStretchGlyphs } from "@/lib/math/svgStretch";
 import { rewriteLatexDialects } from "@/lib/math/latexDialects";
 import { uprightNotation } from "@/lib/math/latexUpright";
 
@@ -34,7 +35,7 @@ export type SvgMathResult = {
 };
 
 /** Renders latex to the container HTML (`<mjx-container><svg…/></mjx-container>`). */
-type SvgMathRenderer = (latex: string, display: boolean) => string;
+type SvgMathRenderer = (latex: string, display: boolean, native?: boolean) => string;
 
 const cache = new Map<string, SvgMathResult | null>();
 /**
@@ -142,9 +143,10 @@ async function loadRenderer(): Promise<SvgMathRenderer> {
     InputJax: tex,
     OutputJax: svgJax,
   });
-  return (latex: string, display: boolean) => {
+  return (latex: string, display: boolean, native = false) => {
     // With the lite adaptor, a converted formula is a lite DOM element.
     const node = doc.convert(latex, { display }) as LiteElement;
+    if (native) flattenStretchGlyphs(adaptor, node);
     return adaptor.innerHTML(node);
   };
 }
@@ -214,7 +216,7 @@ export async function latexToSvgMath(
   if (hit !== undefined) return hit;
 
   let result: SvgMathResult | null = null;
-  const drawn = await drawnSvg(trimmed, display);
+  const drawn = await drawnSvg(trimmed, display, true);
   const svg = drawn ? extractSvgElement(drawn) : null;
   if (svg) {
     const widthEx = parseExDimension(svg, "width");
@@ -232,11 +234,11 @@ export async function latexToSvgMath(
  * offset in a style), or null: empty or pathological input, a parse failure, or an error
  * box with no glyphs.
  */
-async function drawnSvg(trimmed: string, display: boolean): Promise<string | null> {
+async function drawnSvg(trimmed: string, display: boolean, native = false): Promise<string | null> {
   if (!trimmed || trimmed.length > MAX_LATEX_CHARS) return null;
   try {
     const render = await getRenderer();
-    const html = render(uprightNotation(rewriteLatexDialects(trimmed)), display);
+    const html = render(uprightNotation(rewriteLatexDialects(trimmed)), display, native);
     const start = html.indexOf("<svg");
     const end = html.lastIndexOf("</svg>");
     if (start < 0 || end < start) return null;
