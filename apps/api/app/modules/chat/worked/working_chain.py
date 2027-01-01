@@ -55,12 +55,12 @@ from app.modules.chat.worked.working_claims import (
 from app.modules.chat.worked.working_exact import standard_values
 from app.modules.chat.worked.working_numbers import ROUNDING_EDGE, shown_number
 from app.modules.chat.worked.working_units import (
-    converted,
     in_base_units,
     quantity_unit,
     read_for_certain,
     ten_fold,
     unit_after,
+    written_in,
 )
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 
@@ -497,7 +497,7 @@ def _named_inputs(
                 si is not None
                 and math.isclose(si, abs(value))
                 and ten_fold(si, float(number))
-                and not converted(
+                and not written_in(
                     float(number), si, {written, *(c.unit for c in env.chains.values())}
                 )
             ):

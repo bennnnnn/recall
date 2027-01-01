@@ -221,7 +221,7 @@ def _operated(op: ast.operator, left: Any, right: Any) -> Any:
     return None
 
 
-def converted(number: float, value: float, units: set[str]) -> bool:
+def written_in(number: float, value: float, units: set[str]) -> bool:
     """``number`` is the SI ``value`` in one of ``units``, those the working writes: 235 for
     2.35 m where the other length is "80 cm" and the line ends in cm."""
     return any(
