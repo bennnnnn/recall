@@ -570,3 +570,20 @@ def test_a_converted_given_is_not_a_power_of_ten_slip(
     assert corrected == reply
     assert not notes.changed
     assert notes.slip is None
+
+
+@pytest.mark.parametrize(
+    ("source", "cut", "line", "left"),
+    [
+        (r"2.35\,\mathrm{m}", r"80\,\mathrm{cm}", "235 - 80", r"155\,\mathrm{cm}"),
+        (r"1.25\,\mathrm{kg}", r"340\,\mathrm{g}", "1250 - 340", r"910\,\mathrm{g}"),
+    ],
+)
+def test_a_value_converted_inside_the_substitution_is_no_slip(
+    source: str, cut: str, line: str, left: str
+) -> None:
+    working = f"$L_0 = {source}$\n$c = {cut}$\n$L = L_0 - c = {line} = {left}$"
+    reply = working + _card(f"L = {left}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None

@@ -443,7 +443,7 @@ def _reach(plain: str, env: _Env, placed: set[str]) -> float:
 
 def _start(name: str, part: str, unit: str, at: int, env: _Env, formula: str) -> Chain | None:
     """A new chain from its first form of numbers; None while the part holds a name."""
-    named, misput = _named_inputs(formula, part, env)
+    named, misput = _named_inputs(formula, part, env, unit)
     sides = _resolved(part, env, named)
     if sides is None:
         alias = env.known_name(_name_of(part))
@@ -477,7 +477,21 @@ def _worked(plain: str) -> bool:
     return OPERATOR.search(plain.lstrip("-+").replace("e-", "e")) is not None
 
 
-def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float], bool]:
+def _converted(number: float, value: float, written: str, env: _Env) -> bool:
+    """``number`` is ``value`` in a unit of its kind the working writes: 235 for 2.35 m where
+    the other length is "80 cm" and the line ends in cm."""
+    units = {written, *(chain.unit for chain in env.chains.values())}
+    return any(
+        unit
+        and (base := in_base_units(number, unit)) is not None
+        and math.isclose(base, value, rel_tol=1e-9)
+        for unit in units
+    )
+
+
+def _named_inputs(
+    formula: str, method: str, env: _Env, written: str
+) -> tuple[dict[str, float], bool]:
     """Each number the method puts in for a name of its formula that rounds the name's
     value: that value ("\\frac{2\\pi}{1.087 \\times 10^{-3}}" for "\\frac{2\\pi}{\\omega}"); and
     whether one was put in a power of ten off it ("6.245 \\times 10^7" for sigma = 6.245e6),
@@ -501,7 +515,12 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
         else:
             # 632.8 nm put in as 632.8 × 10⁻⁹ is the value in metres; a power of ten off is a
             # slip only where the value's own unit is its SI one (6.245e7 for 6.245e6 Pa).
-            if si is not None and math.isclose(si, abs(value)) and _ten_fold(si, float(number)):
+            if (
+                si is not None
+                and math.isclose(si, abs(value))
+                and _ten_fold(si, float(number))
+                and not _converted(float(number), si, written, env)
+            ):
                 found[key_of(number)] = si
                 misput = True
     return found, misput
