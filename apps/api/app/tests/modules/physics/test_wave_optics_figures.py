@@ -128,3 +128,50 @@ def test_lengths_with_different_physical_meanings_are_not_substituted(
     assert intent
     expected = 0.02 if kind == "single" else 0.01
     assert solve_physics(intent).quantities[0].value == pytest.approx(expected)
+
+
+_SLITS = (
+    "In a double slit experiment the wavelength is 500 nm, the slit separation is 0.1 mm and "
+    "the screen distance is 2 m. "
+)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Find the fringe spacing and sketch the pattern.",
+        "Find the fringe spacing in millimetres.",
+        r"Find the fringe spacing in \(\mathrm{mm}\).",
+    ],
+)
+def test_a_slit_result_is_asked_in_other_words(ask: str) -> None:
+    intent = extract_physics_intent(_SLITS + ask)
+    assert intent and solve_physics(intent).quantities[0].value == pytest.approx(0.01)
+    assert extract_physics_intent(_SLITS + "Find the fringe spacing in degrees.") is None
+
+
+def test_a_slits_width_is_no_separation() -> None:
+    q = (
+        "In a double slit experiment, the slits are 0.2 mm wide. The wavelength is 500 nm and "
+        "the screen distance is 2 m. Find the fringe spacing."
+    )
+    assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Question 3: Find Brewster's angle for n1 = 1 and n2 = 1.5.",
+        "3) Find Brewster's angle for n₁ = 1 and n₂ = 1.5.",
+        "Light in air (n = 1.00) hits glass (n = 1.50). Find Brewster's angle.",
+    ],
+)
+def test_brewster_reads_past_the_exercise_number(q: str) -> None:
+    intent = extract_physics_intent(q)
+    assert intent and solve_physics(intent).quantities[0].value == pytest.approx(56.31, abs=0.01)
+
+
+@pytest.mark.parametrize("ask", ["the angle of refraction", "the angle between the two rays"])
+def test_another_angle_at_brewster_incidence_is_not_brewsters(ask: str) -> None:
+    q = f"Light goes from air (n1 = 1.00) into glass (n2 = 1.50) at Brewster incidence. Find {ask}."
+    assert extract_physics_intent(q) is None

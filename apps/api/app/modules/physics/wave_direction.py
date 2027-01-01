@@ -12,8 +12,9 @@ Direction = Literal["left", "right", "ambiguous"]
 # A point at the left end is a location. Motion to the left and motion
 # from right to left have the same destination. A signed x-axis is equivalent.
 _TRAVEL = re.compile(
-    r"\b(?:(?:to|towards?)\s+(?:the\s+)?|(?:moving|moves?|travell?ing|travels?|propagat\w*|going|goes)\s+)"
-    r"(?P<side>left|right)(?:wards?)?\b(?!\s+(?:now|angle|side|to)\b)"
+    r"\b(?:left|right)-to-(?P<hyphened>left|right)\b"
+    r"|\b(?:(?:to|towards?)\s+(?:the\s+)?|(?:moving|moves?|travell?ing|travels?|propagat\w*|going|goes)\s+)"
+    r"(?P<side>left|right)(?:wards?)?\b(?![\s-]+(?:now|angle|side|to)\b)"
     r"|\b(?P<direct>left|right)(?:wards?|[- ](?:moving|travell?ing|propagating))\b"
     r"|\b(?:in|along|towards?|to)\s+(?:the\s+)?(?P<axis>negative|positive|[-+\u2212])\s*[- ]?x\b",
     re.I,
@@ -25,7 +26,7 @@ def wave_direction(text: str) -> Direction | None:
     senses = set()
     for match in _TRAVEL.finditer(text.lower()):
         senses.add(
-            (match["side"] or match["direct"] or match["axis"])
+            (match["hyphened"] or match["side"] or match["direct"] or match["axis"])
             in {"negative", "-", "\u2212", "left"}
         )
     if len(senses) > 1:

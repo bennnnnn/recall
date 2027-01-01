@@ -308,7 +308,11 @@ def vector_magnitude(vec: list[float]) -> str:
 def vector_dot(a: list[float], b: list[float]) -> str:
     if len(a) != len(b):
         raise SolveServiceError("dot product needs matching dimension")
-    return f"{sum(x * y for x, y in zip(a, b, strict=True)):g}"
+    # The written decimals, not their floats: products that nearly cancel keep their sum,
+    # and 1234502 is never 1.2345e+06.
+    exact = sum(Decimal(str(x)) * Decimal(str(y)) for x, y in zip(a, b, strict=True))
+    total = Decimal(exact).normalize()
+    return format(total, "f") if len(total.as_tuple().digits) <= 12 else f"{float(total):g}"
 
 
 def vector_cross(a: list[float], b: list[float]) -> str:
@@ -373,13 +377,14 @@ def evaluate_complex(expr: str, *, expanded: bool = False) -> str:
     """The value in complex numbers; an odd root of a negative number has two readings there
     (-2 or the principal 1 + √3 i), so it is declined."""
     from app.modules.math.solve.complex_form import a_plus_bi
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
     from app.modules.math.solve.real_reading import (
         odd_root_of_a_negative_number,
         real_odd_roots,
     )
 
     sympy_text = _imaginary_unit_to_sympy(expr)
-    written = parse_expression(sympy_text, ["x"])
+    written = parse_with_exact_decimals(sympy_text, ["x"])
     if odd_root_of_a_negative_number(parse_expression(sympy_text, ["x"], evaluate=False)):
         # ∛(-8) asked in complex numbers is -2 or the principal 1 + √3 i: no one value.
         raise SolveServiceError(

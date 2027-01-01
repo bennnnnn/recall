@@ -175,7 +175,7 @@ def _line_for(above: str, label: str | None, *, alone: bool) -> tuple[str, str, 
         # can supply a bare card. Never attach it to a different named quantity.
         if label is not None or not alone or _ROUNDED.search(statement):
             return None
-        if any(sign in statement for sign in "<>!"):
+        if any(sign in statement for sign in ("<", ">", "!=")):
             return None
         return "", statement.rsplit("=", 1)[1], last.end()
     following = _next_maths(above, last.end())

@@ -48,3 +48,38 @@ def test_duplicate_letter_with_two_distinct_requests_still_opens_a_part() -> Non
     )
     text = _reply(block, 5)
     assert "**(a) Speed**" in text and "**(b) Duration**" in text
+
+
+@pytest.mark.parametrize(
+    ("block", "first", "second"),
+    [
+        (
+            "required: v | speed\nrequired: t | duration\n"
+            "part: a\nanswer: v | 3 | m/s\npart: a | duration\nanswer: t | 9 | s",
+            "3",
+            "**(b) Duration**",
+        ),
+        (
+            "required: | curve type\nrequired: A | area\npart: a | curve type\n"
+            "say: The equation describes a circle.\npart: a | area\nanswer: A | 25\\pi",
+            "circle",
+            "**(b) Area**",
+        ),
+    ],
+)
+def test_a_reused_letter_opens_the_part_its_title_asks_for(
+    block: str, first: str, second: str
+) -> None:
+    above, heading, below = _reply(block, 4096).partition(second)
+    assert heading and first in above.partition("**Solution**")[2]
+    assert "**Answer (b)**" in below
+
+
+def test_a_letter_said_again_with_its_own_title_resumes_its_part() -> None:
+    block = (
+        "required: v | speed\nrequired: t | duration\n"
+        "part: a\nanswer: v | 3 | m/s\npart: a | speed\nstep: v = 3\n"
+        "part: b | duration\nanswer: t | 9 | s"
+    )
+    text = _reply(block, 4096)
+    assert "**(b) Duration**" in text and "(c)" not in text

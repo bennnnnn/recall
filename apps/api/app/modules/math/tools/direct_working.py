@@ -64,6 +64,13 @@ def typeset_working(working: str, user_text: str) -> str:
 def completed_calculation(
     expression: str, result: str, note: str | None = None, *, approximate: bool = False
 ) -> str:
+    """Render a completed calculation outside a structured workout."""
+    return "  \n".join(calculation_rows(expression, result, note, approximate=approximate))
+
+
+def calculation_rows(
+    expression: str, result: str, note: str | None = None, *, approximate: bool = False
+) -> tuple[str, ...]:
     """Finish a solver's equality on a short line before the answer card.
 
     Call only for two expressions for the same quantity. The last operand may
@@ -72,10 +79,12 @@ def completed_calculation(
     shown = math_line(expression, note)
     last = expression.rsplit(" = ", 1)[-1]
     if result == last:
-        return shown
-    if result.startswith((last + " = ", last + r" \approx ")):
+        return (shown,)
+    if result.startswith(r"\approx "):
+        continuation = result
+    elif result.startswith((last + " = ", last + r" \approx ")):
         continuation = result[len(last) :].strip()
     else:
         relation = r"\approx" if approximate else "="
         continuation = f"{relation} {result}"
-    return f"{shown}  \n{math_line(continuation)}"
+    return shown, math_line(continuation)
