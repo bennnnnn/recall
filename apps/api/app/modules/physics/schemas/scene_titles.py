@@ -31,6 +31,7 @@ TitleKey = Literal[
     "lens",
     "mirror",
     "refraction",
+    "internal_reflection",
     "wave",
     "standing_wave",
     "buoyancy",
