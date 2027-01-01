@@ -15,7 +15,7 @@ from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.relation_graph import described_relation
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
 from app.modules.physics.scene_drawing.standing import described_standing
-from app.modules.physics.scene_drawing.vectors import described_vectors
+from app.modules.physics.scene_drawing.vectors import described_vectors, stated_displacements
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.stem.question_parts import statement_before_parts
 
@@ -117,5 +117,8 @@ def physics_fences(
     # drawn from school defaults, titled an illustration (``illustration``).
     if fences or not (asked if asked_to_see is None else asked_to_see):
         return fences
+    if asked and scene_texts and len(set(scene_texts)) == 1:
+        if chain := stated_displacements(scene_texts[0]):
+            return [scene_fence(chain.model_dump(mode="json", exclude_none=True))]
     drawn = illustrated(descriptions, scene_texts)
     return [scene_fence(spec.model_dump(mode="json", exclude_none=True)) for spec in drawn]

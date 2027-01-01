@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -44,6 +45,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
 from app.modules.physics.scene_drawing.components import component_arrow, left_out
+from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.headings import (
     Mention,
     Relative,
@@ -51,6 +53,12 @@ from app.modules.physics.scene_drawing.headings import (
     stated_headings,
     states_angle,
     writes_a_direction,
+)
+from app.modules.physics.scene_drawing.journey import (
+    asks_about_trip,
+    displacement_legs,
+    requested_leg,
+    to_origin,
 )
 from app.modules.physics.scene_drawing.ties import (
     label_before,
@@ -181,6 +189,56 @@ class _Read:
         return plain_quantity(given.value, given.unit, GIVEN_FIGURES)
 
 
+def stated_displacements(question: str) -> SimulationBlockSpec | None:
+    """A single ordered journey. Each leg must supply its own length and heading."""
+    legs = displacement_legs(question)
+    if not legs or conditional_setup(question):
+        return None
+    arrows = [
+        Arrow(
+            given=given,
+            label=plain_quantity(given.value, given.unit, GIVEN_FIGURES),
+            angle=heading.angle,
+            compass=heading.compass,
+            name=None,
+            mass=None,
+            mass_label=None,
+            direction=direction,
+        )
+        for given, heading, direction in legs
+    ]
+    try:
+        whole = requested_leg(question) is None
+        return laid_out(arrows, "chain", "displacement", whole, question)[0]
+    except ValueError as exc:
+        logger.info("displacements not drawn: %s", exc)
+        return None
+
+
+def displacement_direction(question: str, scene: SimulationBlockSpec) -> str:
+    """Use the same vector and reference axis in the working and the picture."""
+    if not scene.axes or scene.axes.y_label != "N":
+        return ""
+    target = requested_leg(question)
+    result = scene.vectors[-1 if target is None else target]
+    bearing = round(math.degrees(math.atan2(result.dx, result.dy)), 2) % 360
+    if target is not None:
+        number = len(scene.vectors) if target == -1 else target + 1
+        return (
+            f"\n\nThe requested displacement is leg {number} alone, {result.label}, "
+            f"bearing {bearing:06.2f}° clockwise from north. Use this leg's direction "
+            "independently of the overall journey."
+        )
+    if not scene.angles:
+        return ""
+    return (
+        f"\n\nDisplacement direction from the signed components: {scene.angles[0].label}, "
+        f"equivalently bearing {bearing:06.2f}° clockwise from north. "
+        "When explaining the direction use the same reference axis as the arc. "
+        "In quadrant notation put that axis first, then the acute angle, then the side."
+    )
+
+
 def stated_force_motion(question: str) -> SimulationBlockSpec | None:
     """Read a single force and its own mass even when the figure model omitted them."""
     read = _Read.of(question, SI_UNITS["force"])
@@ -225,6 +283,13 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
         logger.info("described vectors not read: %s", exc.errors()[0].get("loc"))
         return []
     question = texts[0] if texts else ""
+    if described.quantity == "displacement" and (
+        to_origin(question) or requested_leg(question) is not None
+    ):
+        # A model's outgoing sum would answer the opposite question.
+        scene = stated_displacements(question)
+        if scene or to_origin(question):
+            return [scene] if scene else []
     arrows = _checked(described, question)
     if arrows is None:
         return []
@@ -246,6 +311,11 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
     # both bodies are arrows of the picture: a boat's velocity "relative to the water" with
     # the current beside it sums to the very answer, relative to the ground (review).
     resultant = described.resultant and not _asks_a_difference(question, arrows)
+    if described.quantity == "displacement" and arrows:
+        first = min(a.given.start for a in arrows)
+        resultant = (
+            resultant and requested_leg(question) is None and asks_about_trip(question[:first])
+        )
     try:
         return laid_out(arrows, described.layout, described.quantity, resultant, question, after)
     except ValueError as exc:  # a layout the scene schema refuses is no picture

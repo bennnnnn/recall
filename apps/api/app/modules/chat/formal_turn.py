@@ -94,7 +94,7 @@ from app.modules.turn_reading.answer_form import orders_the_answer
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.formal.readers import first_reader, tiebreak_reader
-from app.services.solving import SubjectName
+from app.services.solving import SubjectName, answered_by_solver
 from app.services.stem.question_form import asks_answer_only, asks_for_hint
 from app.services.stem.question_parts import part_labels
 from app.services.stem.rounding_rule import asked_precision, data_precision
@@ -222,7 +222,7 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     if (
         not settings.formal_reader_enabled
         or (ctx.live_read is None and fallback is None)
-        or ctx.verified_subject is not None
+        or answered_by_solver(ctx.verified_subject)
         or ctx.instant_reply is not None
         or not line.strip()
         or asks_for_hint(line)
