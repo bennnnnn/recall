@@ -140,14 +140,13 @@ _FIELD = re.compile(r"\b(?:electric|magnetic)\s+field\b")
 
 
 def more_than_gravity(lower: str) -> bool:
-    """The setup names a force or a field beside gravity, with or without its size."""
-    return any(
-        _FIELD.search(setup) is not None
-        or any(
-            not _GRAVITY_ALONE.match(setup, name.start()) and not force_set_aside(setup, name)
-            for name in _FORCE_NAME.finditer(setup)
-        )
+    """The setup names a force or a field beside gravity, with or without its size. A field
+    is the setting wherever it stands ("animate its fall in an electric field"); a force in
+    the request to draw may be only an arrow to label."""
+    return _FIELD.search(lower) is not None or any(
+        not _GRAVITY_ALONE.match(setup, name.start()) and not force_set_aside(setup, name)
         for setup in _setups(lower)
+        for name in _FORCE_NAME.finditer(setup)
     )
 
 
