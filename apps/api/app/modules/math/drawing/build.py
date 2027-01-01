@@ -34,6 +34,7 @@ from app.modules.math.figure.request import FigureRequest, Measure
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.schemas.figure import FigureSpec
 from app.services.stem.graph_facts import GraphFactReader
+from app.services.stem.stated_pi import stated_pi
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +207,8 @@ def _found_readings(
         {kind: (value, unit)}
         for kind, value, unit in amounts
         # A square's side or a circle's radius is its one size: the measure settles it alone.
-        if (lengths or len(form.sizes) == 1)
+        # With a π of its own ("taking π = 3.14") the card and this reading would differ.
+        if (lengths or (len(form.sizes) == 1 and stated_pi(question.words) is None))
         and _ASKED[kind].search(question.words)
         and not (kind == "perimeter" and value in lengths)
     ]

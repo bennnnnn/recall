@@ -48,3 +48,10 @@ def test_a_one_size_shape_is_labelled_with_the_size_its_measure_settles(
     assert fence and shown in fence
     wrong = drawn_fence(block, [question], f"{letter} = 9 cm")
     assert wrong is None or "9 cm" not in wrong.splitlines()[1]
+
+
+def test_a_stated_pi_leaves_the_radius_to_the_working() -> None:
+    question = "A circle has circumference 94.2 cm. Taking π = 3.14, find its radius r and draw it."
+    block = json.dumps({"kind": "shape", "items": [{"item": "circle", "radius": "r"}]})
+    fence = drawn_fence(block, [question], "r = 15 cm")
+    assert fence and "14.99" not in fence
