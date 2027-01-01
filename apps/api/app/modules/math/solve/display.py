@@ -54,6 +54,7 @@ def derivative_latex(expr: Any) -> str:
 def format_verified_latex(expr: Any) -> str:
     """Exact latex when short; decimal via evalf when the exact form is a wall."""
     from sympy import latex, simplify
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
     val = simplify(expr)
     if getattr(val, "is_Float", False) and float(val).is_integer() and abs(float(val)) < 1e15:
@@ -67,14 +68,29 @@ def format_verified_latex(expr: Any) -> str:
     # A derivative or antiderivative stays exact: ``0.434294 x`` is not ``x / ln 10``.
     if len(tex) <= _EXACT_LATEX_DECIMAL_THRESHOLD or getattr(val, "free_symbols", None):
         return tex
-    whole = _exact_integer(val)
+    # An unevaluated trig call at a rational multiple of pi can have a
+    # minimal polynomial of enormous degree. Never try to construct it.
+    trig = val.has(TrigonometricFunction)
+    whole = None if trig else _exact_integer(val)
     if whole is not None:
         return str(whole)  # ∛(√5 + 2) - ∛(√5 - 2) is 1, not the decimal 1.0
-    approximate = str(latex(val.evalf(6)))
+    approximate = str(latex(_trig_decimal(val) if trig else val.evalf(6)))
     # ``evalf`` also converts harmless exact integer coefficients inside a
     # symbolic expression (``3`` -> ``3.0``).  Only use the approximation when
     # it actually makes a long exact result easier to read.
     return approximate if len(approximate) < len(tex) else tex
+
+
+def _trig_decimal(value: Any) -> Any:
+    """A trig function can lose the entire distance to a pole at display precision."""
+    from sympy import Rational
+
+    # Allow for leading zeros in the angular distance. Avoid an unbounded
+    # precision request for a huge denominator, keeping the exact form instead.
+    digits = max((int(r.q).bit_length() for r in value.atoms(Rational)), default=1) // 3 + 1
+    if digits > 100:
+        return value
+    return value.evalf(digits + 30).evalf(12)
 
 
 def _exact_integer(value: Any) -> int | None:

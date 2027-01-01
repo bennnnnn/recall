@@ -15,7 +15,9 @@ another name (``arcsin 0.5``) or a bare radian call whose argument nothing ends
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
+from app.core.config import get_settings
 from app.modules.math.function_names import MATH_FUNCTION_NAMES, TRIG, function_name_alternation
 from app.modules.math.schemas import MathIntent, declined_reading
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
@@ -43,10 +45,21 @@ _UNREAD_MATHS = re.compile(
 _BETWEEN_CALLS = re.compile("[\\d\\s.+\\-\u2212*/\u00d7\u00b7\u00f7^()]*")
 
 
+def degree_call(function: str, angle: str) -> str:
+    """Write decimal degrees as an exact quotient before the radian conversion."""
+    if (
+        "." in angle
+        and len(angle) <= get_settings().math_max_expr_length
+        and re.fullmatch(SIGNED_DECIMAL, angle)
+    ):
+        angle = str(Fraction(angle))
+    return f"{function}(({angle})*pi/180)"
+
+
 def _call(match: re.Match[str]) -> str:
     power = match["caret"] or {"²": "2", "³": "3"}.get(match["raised"] or "")
     angle = match["bracketed"] or match["bare"]
-    call = f"{match['name'].lower()}(({angle})*pi/180)"
+    call = degree_call(match["name"].lower(), angle)
     return f"{call}**{power}" if power else call
 
 

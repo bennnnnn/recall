@@ -54,7 +54,7 @@ def worked_out(latex: str) -> CalculatorAnswer | None:
     if value in (sp.oo, -sp.oo):
         return CalculatorAnswer("value", f"= {_tex(value)}")
     if value.is_number:
-        text = _number(value)
+        text = number_line(value)
         return CalculatorAnswer("value", text) if text else None
     for form in _forms(value):
         text = _tex(in_decimals(form) if "." in latex else form)
@@ -85,7 +85,7 @@ def _readable(value: Any) -> bool:
     return all(type(call).__name__ in _ELEMENTARY for call in value.atoms(sp.Function))
 
 
-def _number(value: Any) -> str | None:
+def number_line(value: Any) -> str | None:
     """``= 4``, ``= \\frac{7}{3} \\approx 2.333333333``, ``\\approx 1.7``, ``= 2 + 3 i``."""
     if value.has(sp.nan, sp.zoo, sp.oo) or not _readable(value):
         return None

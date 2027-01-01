@@ -272,10 +272,6 @@ const TAP_PAIRS: Record<string, (text: string) => SlotPair[]> = {
   binom: bracePairs("\\binom"),
 };
 
-function pairsForTap(specId: string): ((text: string) => SlotPair[]) | null {
-  return TAP_PAIRS[specId] ?? null;
-}
-
 /** The innermost pair whose first box holds the caret: in `\frac{\frac{1}{}}{}`, the inner one. */
 function pairAtCaret(text: string, caret: number, findPairs: (text: string) => SlotPair[]): SlotPair | null {
   for (const pair of findPairs(text)) {
@@ -296,10 +292,16 @@ function shifted(group: LatexGroup, by: number): LatexGroup {
 function tapAdvancesPair(
   text: string,
   caret: number,
-  findPairs: (text: string) => SlotPair[],
+  specId: string,
 ): number | null {
-  const pair = pairAtCaret(text, caret, findPairs);
+  // C(□,□) draws its own separator. Only skip it at the end of the
+  // first argument so commas in nested lists still insert normally.
+  const separator = specId === "comma";
+  const find = TAP_PAIRS[separator ? "binom" : specId];
+  if (!find) return null;
+  const pair = pairAtCaret(text, caret, find);
   if (!pair || !slotFilled(pair.first) || !slotEmpty(pair.second)) return null;
+  if (separator && caret !== pair.first.close) return null;
   // With no value typed yet, in an empty `√▯`, after a sign (`3+`) or under "∫", the key types.
   const waits = endsOnWaitingSign(text.slice(pair.first.open + 1, pair.first.close));
   return endsOnWholeValue(text, caret) && !waits ? pair.second.close : null;
@@ -320,9 +322,7 @@ export function tapAdvancesToNextSlot(text: string, caret: number, specId: strin
     const arrow = REST_TO_ARROW.exec(text.slice(caret));
     return arrow ? caret + arrow[0].length : null;
   }
-  const find = pairsForTap(specId);
-  if (!find) return null;
-  return tapAdvancesPair(text, caret, find);
+  return tapAdvancesPair(text, caret, specId);
 }
 
 /** `−` alone in a box: the π after it fills the box, as π alone does. */

@@ -255,3 +255,20 @@ async def test_a_closing_bang_in_words_is_still_punctuation() -> None:
 async def test_mod_inside_a_longer_sum_is_not_verified_as_the_mod_alone(typed: str) -> None:
     # ``10 mod 3 + 1`` was verified as 1: the reader took ``10 mod 3`` and dropped the rest.
     assert await _answer(typed) is None
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        (r"$\frac{6}{8}$", r"\frac{3}{4}"),
+        (r"$\frac{19}{0}$", r"\text{undefined}"),
+        (r"$\frac{0}{0}$", r"\text{undefined}"),
+        ("9/7", None),
+        ("9/7/2026", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_typed_fraction_is_division_even_when_the_numbers_could_be_a_date(
+    typed: str, expected: str | None
+) -> None:
+    assert await _answer(typed) == expected

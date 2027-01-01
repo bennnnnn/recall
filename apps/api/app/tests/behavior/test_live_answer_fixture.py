@@ -97,7 +97,7 @@ def _agrees(verified: complex | None, want: float | None) -> bool:
 def _turn_value(answer: str) -> complex | None:
     """The number the turn verified: the last side of ``3 + 1 * 2 = 5``, read by SymPy;
     ``None`` when it says undefined."""
-    tail = answer.rsplit("=", 1)[-1].strip()
+    tail = answer.rsplit("=", 1)[-1].rsplit(r"\approx", 1)[-1].strip()
     if "undefined" in tail:
         return None
     tail = _BRACED_CALL.sub(r"\1\2", _SIZING.sub("", tail))
@@ -118,6 +118,8 @@ def _turn_param(case: dict[str, Any]) -> object:
 @pytest.mark.parametrize(
     "answer, values",
     [
+        (r"\approx 0.213797690292", [0.213797690292]),
+        (r"\sin(1 \mathrm{rad}) \approx 0.8414709848", [0.8414709848]),
         ("2 \\pm 3 = -1, 5", [-1, 5]),
         ("x = 1 \\text{ or } x = 3", [1, 3]),
         ("-1 \\text{ and } 5", [-1, 5]),

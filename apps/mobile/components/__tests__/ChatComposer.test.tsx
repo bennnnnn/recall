@@ -812,6 +812,22 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-picker-close")).toHaveStyle({ minWidth: 44, minHeight: 44 });
     expect(getByTestId("math-converter-cat-length")).toHaveStyle({ minHeight: 44 });
   });
+  it.each(["light", "dark"] as const)("keeps the converter result green and actions on the %s theme", async (scheme) => {
+    mockScheme = scheme;
+    try {
+      const { getByTestId } = await render(<ChatComposer {...baseProps} />);
+      await openMathKeyboard();
+      await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+      const theme = scheme === "dark" ? darkTheme : lightTheme;
+      expect(getByTestId("math-converter-to-value")).toHaveStyle({ color: ACCENTS.green[scheme].primary });
+      expect(getByTestId("math-converter-from-value")).toHaveStyle({ color: theme.text });
+      expect(getByTestId("math-converter-ask")).toHaveStyle({ backgroundColor: theme.primary });
+      expect(getByTestId("math-converter-back-icon").props.color).toBe(theme.danger);
+    } finally {
+      mockScheme = null;
+    }
+  });
+
   it("draws the operations and the editing keys grey on the light theme and the rest white, delete in red", async () => {
     const { getByTestId } = await render(<ChatComposer {...baseProps} />);
     await openMathKeyboard();

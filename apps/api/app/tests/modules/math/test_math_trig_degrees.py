@@ -76,3 +76,24 @@ async def test_each_degree_call_is_its_own_angle(question: str, answer: str) -> 
 )
 async def test_a_degree_call_beside_what_cannot_be_split_gets_no_card(question: str) -> None:
     assert await _verified(question) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        (r"$\tan(90.0000000001)$", -5.72957795130823e11),
+        ("sec(89.9999999999°)", 5.72957795130823e11),
+        ("cot(179.9999999999°)", -5.72957795130823e11),
+        ("tan(89.99999999999999999°)", 5.72957795130823e18),
+        ("tan(89.9999999999°) + cos(60°)", 5.72957795131323e11),
+    ],
+)
+async def test_degree_calls_keep_precision_near_a_pole(question: str, expected: float) -> None:
+    from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
+    from app.modules.math.solve.parse import parse_expression
+
+    answer = await _verified(question)
+    assert answer
+    value = parse_expression(normalize_latex_to_sympy(answer), [])
+    assert float(value) == pytest.approx(expected, rel=1e-9)

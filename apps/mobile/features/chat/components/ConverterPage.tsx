@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { calculatorTones } from "@/features/chat/components/calculatorTones";
 import { MathConverterUnitSheet } from "@/features/chat/components/MathConverterUnitSheet";
 import { KEY_FONT_SCALE_MAX } from "@/features/chat/components/MathKey";
 import type { UnitConverter } from "@/features/chat/hooks/useUnitConverter";
-import { ACCENTS } from "@/lib/theme/accent";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
@@ -110,7 +110,7 @@ const makeStyles = (theme: Theme) =>
     content: { flexGrow: 1, justifyContent: "center", paddingHorizontal: Space.xxs, gap: Space.xxs },
     side: { flexDirection: "row", alignItems: "center", gap: Space.sm },
     value: { flex: 1, ...Type.title, fontSize: VALUE_SIZE, lineHeight: VALUE_SIZE * 1.25, color: theme.text },
-    result: { color: ACCENTS.green[theme.scheme].primary },
+    result: { color: calculatorTones(theme).primary },
     unit: {
       flexDirection: "row",
       alignItems: "center",

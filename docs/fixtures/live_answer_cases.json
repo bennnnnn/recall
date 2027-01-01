@@ -881,8 +881,7 @@
       "id": "fraction-zero-denominator",
       "draft": "$\\frac{1}{0}$",
       "sympy": "1/0",
-      "value": "undefined",
-      "server_gap": "the turn does not verify a fraction over 0: the model answers it"
+      "value": "undefined"
     },
     {
       "id": "mod-zero",
@@ -1242,8 +1241,7 @@
       "id": "tan-ten-nines",
       "draft": "$\\tan(89.9999999999)$",
       "sympy": "tan(89.9999999999*pi/180)",
-      "value": "572957795131.872",
-      "server_gap": "the turn verifies 5.75005e11 (SymPy gives 5.72958e11): it loses digits near the pole"
+      "value": "572957795131.872"
     },
     {
       "id": "tan-near-pole",

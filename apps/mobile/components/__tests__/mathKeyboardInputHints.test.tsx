@@ -161,3 +161,14 @@ describe("the boxes in turn", () => {
     expect((await drawn({ text: "$\\int $", caret: 0 }, true)).boxes).toBe(0);
   });
 });
+
+test("a displayed argument separator advances the caret without duplicating the comma", () => {
+  expect(typed(["binom", "digit-5", "comma", "digit-2"]).text).toBe("$\\binom{5}{2}$");
+  expect(typed(["binom", "binom", "digit-6", "comma", "digit-3"]).text).toBe("$\\binom{\\binom{6}{3}}{}$");
+});
+
+test("commas inside values, lists and occupied pairs stay editable", () => {
+  for (const draft of ["\\binom{5|0}{}", "\\binom{mean(2|)}{}", "mean(2|)", "\\binom{5|}{2}", "\\binom{5+|}{}"]) {
+    expect(tapAdvancesToNextSlot(draft.replace("|", ""), draft.indexOf("|"), "comma")).toBeNull();
+  }
+});

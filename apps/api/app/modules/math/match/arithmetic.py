@@ -65,7 +65,7 @@ _NUMERIC_FUNCTIONS = (
 )  # fmt: skip
 # ``\\arcsin(…)`` normalizes to ``asin (…)``: a call with a space.
 _SPACED_CALL = re.compile(rf"(?<![A-Za-z])({'|'.join(_NUMERIC_FUNCTIONS)})\s+\(")
-_LATEX_ARITH_OPS = ("\\div", "\\times", "\\cdot")
+_LATEX_ARITH_OPS = ("\\div", "\\times", "\\cdot", "\\frac")
 # Constants the keypad types: e, π, and the upright i (read as ``I``). A word
 # such as ``pie`` or ``I am`` is not one; ``5e3`` keeps its number.
 _NUMERIC_CONSTANT = re.compile(r"(?<![A-Za-z])(?:pi|e|I)(?![A-Za-z0-9])|π")
@@ -321,7 +321,7 @@ def bare_arithmetic_expr(text: str) -> str | None:
         return None
     unambiguous = has_root or any(ch in stripped for ch in _UNAMBIGUOUS_ARITH)
     unambiguous = unambiguous or "**" in normalized or "!" in compact
-    # The keypad's divide and times keys type \div and \times: never a date.
+    # An explicit arithmetic operator, including a stacked fraction, rules out a date.
     unambiguous = unambiguous or any(cmd in stripped for cmd in _LATEX_ARITH_OPS)
     unambiguous = unambiguous or _unambiguous_single_slash(compact)
     subtraction = ops == 1 and "-" in compact and not any(ch in "+*/^" for ch in compact)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from decimal import Decimal
 from fractions import Fraction
 from math import gcd
 from typing import Any
@@ -52,7 +53,7 @@ logger = logging.getLogger(__name__)
 UNDEFINED_LATEX = r"\text{undefined}"
 
 
-def _defined_value_latex(value: Any) -> str:
+def defined_value_latex(value: Any) -> str:
     """The value, or ``\\text{undefined}`` for ``5/0``, ``0/0``, ``log 0`` and ``tan 90°``.
 
     SymPy writes those as complex infinity or NaN; neither is an answer a
@@ -91,7 +92,7 @@ def evaluate_arithmetic(expr: str) -> str:
     if value.is_real and not value.is_Float and value.atoms(Float):
         # "log(17.91)" is 1.2531, not 2.88536 over ln 10.
         value = value.evalf(12)
-    return _defined_value_latex(value)
+    return defined_value_latex(value)
 
 
 def percent_of(rate: float, base: float) -> str:
@@ -257,16 +258,20 @@ def simplify_ratio(a: float, b: float) -> str:
     return f"{numerator // divisor}:{denominator // divisor}"
 
 
-def evaluate_trig_degrees(func: str, degrees: float) -> str:
+def evaluate_trig_degrees(func: str, degrees: float | Decimal) -> str:
+    return defined_value_latex(trig_degree_value(func, degrees))
+
+
+def trig_degree_value(func: str, degrees: float | Decimal) -> Any:
     table = {"sin": sin, "cos": cos, "tan": tan, "sec": sec, "csc": csc, "cot": cot}
     if func not in table:
         raise SolveServiceError(f"unsupported trig function {func}")
-    return _defined_value_latex(simplify(table[func](nsimplify(degrees) * pi / 180)))
+    return simplify(table[func](Rational(str(degrees)) * pi / 180))
 
 
 def coord_distance(x1: float, y1: float, x2: float, y2: float) -> str:
     """``5``, or ``2 \\sqrt{2} \\approx 2.83``: a root shown to places is said to be one."""
-    from sympy import latex, nsimplify, sqrt
+    from sympy import latex, sqrt
 
     d = sqrt((nsimplify(x2) - nsimplify(x1)) ** 2 + (nsimplify(y2) - nsimplify(y1)) ** 2)
     if d.is_Rational:
@@ -288,7 +293,7 @@ def coord_midpoint(x1: float, y1: float, x2: float, y2: float) -> str:
 def coord_slope(x1: float, y1: float, x2: float, y2: float) -> str:
     if x2 == x1:
         return r"\text{undefined}"
-    from sympy import latex, nsimplify
+    from sympy import latex
 
     # 1/3 is \frac{1}{3}, not a rounded 0.333333.
     slope = (nsimplify(y2) - nsimplify(y1)) / (nsimplify(x2) - nsimplify(x1))
@@ -382,7 +387,7 @@ def evaluate_complex(expr: str, *, expanded: bool = False) -> str:
         )
     parsed = real_odd_roots(written)
     value = expand(parsed) if expanded else simplify(parsed)
-    if not getattr(value, "free_symbols", None) and _defined_value_latex(value) == UNDEFINED_LATEX:
+    if not getattr(value, "free_symbols", None) and defined_value_latex(value) == UNDEFINED_LATEX:
         return UNDEFINED_LATEX
     return a_plus_bi(value) or str(latex(value))
 
@@ -461,8 +466,8 @@ def critical_points(expr: str, variable: str = "x") -> MathExprResult:
     return MathExprResult(result=str(sols), latex=tex, solved=True)
 
 
-def evaluate_trig_expr(expr: str) -> str:
+def trig_expr_value(expr: str) -> Any:
     parsed = parse_expression(expr.replace("\u00b0", "*pi/180"), ["x"])
     if parsed.free_symbols:
         raise SolveServiceError("trig evaluation still has variables")
-    return _defined_value_latex(simplify(parsed))
+    return simplify(parsed)
