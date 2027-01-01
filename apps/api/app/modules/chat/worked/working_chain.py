@@ -60,6 +60,7 @@ from app.modules.chat.worked.working_units import (
     read_for_certain,
     ten_fold,
     unit_after,
+    units_put_in,
     written_in,
 )
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
@@ -476,8 +477,9 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
     whether one was put in a power of ten off it ("6.245 \\times 10^7" for sigma = 6.245e6),
     a slip the method's value is worked without."""
     found: dict[str, float] = {}
-    misput = False
-    for name, number in (aligned_names(formula, method) or {}).items():
+    misput, names = False, aligned_names(formula, method) or {}
+    beside = units_put_in(names, env.chains)
+    for name, number in names.items():
         value = env.known_name(name)
         if value is None or not _carried(number) or key_of(number) in env.question:
             continue
@@ -498,9 +500,7 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
                 si is not None
                 and math.isclose(si, abs(value))
                 and ten_fold(si, float(number))
-                and not written_in(
-                    number, si, unit, env.line_units | {c.unit for c in env.chains.values()}
-                )
+                and not written_in(number, si, unit, env.line_units | beside)
             ):
                 found[key_of(number)] = si
                 misput = True

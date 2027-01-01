@@ -611,3 +611,12 @@ def test_a_slip_is_no_conversion_into_another_kind_s_unit() -> None:
     )
     corrected, _ = held_to_chains(working + _card(r"a = 62.5\,\mathrm{m/s^2}"), "")
     assert "0.625" in corrected or "0.63" in corrected
+
+
+def test_a_slip_on_a_line_in_metres_is_no_conversion() -> None:
+    working = (
+        "$L = 2.35\\,\\mathrm{m}$\n$c = 80\\,\\mathrm{cm} = 0.8\\,\\mathrm{m}$\n$P = 2L + 2c$\n"
+        "$P = 2 \\times 235 + 2 \\times 0.8 = 471.6\\,\\mathrm{m}$"
+    )
+    corrected, _ = held_to_chains(working + _card(r"P = 471.6\,\mathrm{m}"), "")
+    assert "6.3" in corrected

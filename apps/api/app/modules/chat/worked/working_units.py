@@ -22,9 +22,10 @@ from __future__ import annotations
 import ast
 import math
 import re
+from collections.abc import Mapping
 from functools import lru_cache
 from tokenize import TokenError
-from typing import Any
+from typing import Any, Protocol
 
 from pint import Unit
 from pint.errors import PintError
@@ -223,9 +224,27 @@ def _operated(op: ast.operator, left: Any, right: Any) -> Any:
     return None
 
 
+class Stated(Protocol):
+    """A name's value as the working states it (``working_chain.Chain``)."""
+
+    value: float
+    unit: str
+
+
+def units_put_in(names: Mapping[str, str], stated: Mapping[str, Stated]) -> set[str]:
+    """The units a line works in, by the numbers it puts in as their names state them: cm for
+    "235 - 80" with c = 80 cm, none for "235 + 0.8" with that same c."""
+    return {
+        stated[name].unit
+        for name, number in names.items()
+        if name in stated
+        and abs(abs(stated[name].value) - float(number)) <= half_place(number) * ROUNDING_EDGE
+    }
+
+
 def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
     """``number`` is the SI ``value``, kept in ``unit``, in another unit of that kind among
-    those ``written`` in the working, its own line or an earlier one: 235 for 2.35 m where the other length is
+    those ``written`` on its line: 235 for 2.35 m where the other length is
     "80 cm" or the line ends in cm, 66.67 for 2/3 m. 125 for 1.25 N is none beside a "10 cm"."""
     kind = quantity_unit(unit)
     for other in written:
