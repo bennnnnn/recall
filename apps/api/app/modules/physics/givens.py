@@ -118,28 +118,22 @@ _SUPERSCRIPTS = str.maketrans("⁻¹²³", "-123")
 _MAX_READINGS = 8
 
 
-def unit_ratio_at(text: str, start: int) -> tuple[str, str] | None:
-    """Read two unit factors of opposite powers using the physics unit grammar."""
-    first = _FACTOR.match(text, start)
-    if first is None:
-        return None
-    second = _FACTOR.match(text, first.end())
-    if second is None:
-        return None
-
-    def exponent(part: re.Match[str]) -> str:
+def unit_factors_at(text: str, start: int) -> list[tuple[str, int]]:
+    """Read a bounded product of known units. Never pass free-form answer text to Pint."""
+    factors: list[tuple[str, int]] = []
+    while part := _FACTOR.match(text, start):
+        unit = unit_expression(part["letters"])
+        if not unit:
+            if part["op"] in {"/", "·", "*"}:
+                return []
+            break
         power = (part["power"] or "1").removeprefix("^").translate(_SUPERSCRIPTS)
-        if (part["op"] or "").strip() in {"/", "per"}:
-            return "-1" if power == "1" else ""
-        return power
-
-    a, b = first["letters"], second["letters"]
-    match exponent(first), exponent(second):
-        case "1", "-1":
-            return a, b
-        case "-1", "1":
-            return b, a
-    return None
+        if len(factors) >= 6 or len(power.lstrip("-")) > 2 or abs(int(power)) > 12:
+            return []
+        sign = -1 if (part["op"] or "").strip() in {"/", "per"} else 1
+        factors.append((unit, sign * int(power)))
+        start = part.end()
+    return factors
 
 
 def _factor_readings(letters: str, powered: bool) -> list[tuple[str, ...]]:

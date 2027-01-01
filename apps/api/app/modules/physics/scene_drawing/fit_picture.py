@@ -2,8 +2,9 @@
 
 import re
 
-from app.modules.physics.givens import unit_expression, unit_ratio_at
-from app.modules.physics.scene_drawing.values import dimension_of, plain_text
+from app.modules.physics.givens import unit_expression, unit_factors_at
+from app.modules.physics.scene_drawing.values import plain_text
+from app.services.law_binding.units import dimension_of
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     answer_fence_value,
@@ -40,28 +41,27 @@ class FitPicture(FigureChoice):
     swapped: str | None
 
     def for_reply(self, text: str) -> str | None:
+        x, y = unit_expression(self.x_unit), unit_expression(self.y_unit)
+        if not x or not y:
+            return self
+        forward = dimension_of(f"({y}) / ({x})")
+        reverse = dimension_of(f"({x}) / ({y})")
         directions: set[bool] = set()
         for value in _values(text):
             line = plain_text(value)
             for number in _NUMBER.finditer(line):
-                if not (pair := unit_ratio_at(line, number.end())):
+                factors = unit_factors_at(line, number.end())
+                if not factors:
                     continue
-                top, bottom = pair
-                if not unit_expression(top) or not unit_expression(bottom):
+                # Equal dimensions cancel. Only the exact written units can
+                # distinguish those axes (e.g. centimetres per metre).
+                if forward == reverse:
+                    for swap, top, bottom in ((False, y, x), (True, x, y)):
+                        if sorted(factors) == sorted([(top, 1), (bottom, -1)]):
+                            directions.add(swap)
                     continue
-                if self._compatible(top, self.x_unit) and self._compatible(bottom, self.y_unit):
-                    directions.add(True)
-                if self._compatible(top, self.y_unit) and self._compatible(bottom, self.x_unit):
-                    directions.add(False)
+                product = " * ".join(f"({unit}) ** {power}" for unit, power in factors)
+                if (dimension := dimension_of(product)) is not None:
+                    if dimension in (forward, reverse):
+                        directions.add(dimension == reverse)
         return self.swapped if directions == {True} else self
-
-    def _compatible(self, written: str, axis: str) -> bool:
-        if unit_expression(written) == unit_expression(axis):
-            return True
-        # Conversion is useful evidence only if it distinguishes the axes.
-        dimension = dimension_of(written)
-        return (
-            dimension is not None
-            and dimension_of(self.x_unit) != dimension_of(self.y_unit)
-            and dimension == dimension_of(axis)
-        )

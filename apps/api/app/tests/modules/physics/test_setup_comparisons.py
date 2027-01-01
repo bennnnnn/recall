@@ -195,3 +195,29 @@ def test_partly_shared_units_preserve_the_complete_network(components: str) -> N
     series, parallel = _draw(question, **setup)
     assert "11 Ω" in series["alt"] and "12 A" in parallel["alt"]
     assert not _draw(question + " What is the voltage across the 2 Ω resistor?", **setup)
+
+
+def test_prefixed_components_allow_conversion_roundoff() -> None:
+    text = "Compare an 8.2 MΩ resistor and a 10 MΩ resistor in series and parallel across 12 V."
+    assert len(_draw(text, kind="setup", system="networks", roles=[])) == 2
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "slope"),
+    [
+        ("2", "m/s^2", "2"),
+        ("200", "cm·s⁻²", "2"),
+        ("2", "m s^-2", "2"),
+        ("0.5", "s²/m", "0.5"),
+        ("2", "m/s²/kg", "0.5"),
+    ],
+)
+def test_velocity_fit_uses_the_complete_answer_dimension(value: str, unit: str, slope: str) -> None:
+    from app.modules.physics.scene_drawing.fit_picture import FitPicture
+
+    source = "Velocity (m/s): 2,4,6,8. Time (s): 1,2,3,4."
+    choice = dict(kind="fit", x="Velocity", x_unit="m/s", y="Time", y_unit="s")
+    (plot,) = problem_fences([json.dumps(choice)], source, [], False)
+    assert isinstance(plot, FitPicture)
+    body = f"```answer\nverified: false\nm = {value}\\,\\mathrm{{{unit}}}\n```"
+    assert f"Slope {slope}," in (plot.for_reply(body) or "")

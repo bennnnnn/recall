@@ -40,8 +40,9 @@ def _network(text: str, givens: list[Given]) -> list[Diagram]:
     # circuit reader establish identity, even when every number carries a unit.
     loads = resistor_values(text)
     if len(loads) != len(components) or any(
-        (g.unit and (g.dimension != dimension_of("Ω") or g.si != value))
-        or (not g.unit and g.value != value)
+        (g.unit and g.dimension != dimension_of("Ω"))
+        or (reading := g.si if g.unit else g.value) is None
+        or not math.isclose(reading, value, rel_tol=1e-12)
         for g, value in zip(components, loads, strict=True)
     ):
         return []
