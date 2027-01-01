@@ -330,3 +330,64 @@ def test_each_solver_curve_has_its_own_sampling_variable() -> None:
     drawing = f"```graph\n{graph.model_dump_json()}\n```"
     solver = f"```graph\n{json.dumps(spec)}\n```"
     assert solver not in without_drawn_substitutes(f"{solver}\n\n{drawing}")
+
+
+def test_a_line_of_another_slope_is_no_drawn_line_at_any_scale() -> None:
+    import json
+
+    from app.modules.math.figure.substitutes import without_drawn_substitutes
+
+    for scale in (1, 100_000):
+        graph = _plot(
+            f"Graph y=x^2/{scale}, y=x/{scale} and y=2x/{scale}.",
+            _curve("f", f"x^2/{scale}"),
+            {"item": "line", "name": "g", "y": f"x/{scale}"},
+        )
+        assert graph
+        drawing = f"```graph\n{graph.model_dump_json()}\n```"
+        xs = [i / 40 for i in range(41)]
+        for slope in (1, 2):
+            spec = {
+                "type": "function",
+                "points": [[x, round(x * x / scale, 9)] for x in xs],
+                "points2": [[x, round(slope * x / scale, 9)] for x in xs],
+            }
+            solver = f"```graph\n{json.dumps(spec)}\n```"
+            out = without_drawn_substitutes(f"{solver}\n\n{drawing}")
+            assert (solver in out) == (slope == 2)
+
+
+@pytest.mark.parametrize(
+    "opening, marked",
+    [
+        ("Without using a calculator, graph", True),
+        ("Without marking the intersections, graph", False),
+    ],
+)
+def test_an_opening_exclusion_ends_at_its_comma(opening: str, marked: bool) -> None:
+    graph = _plot(
+        f"{opening} y=x and y=2-x" + (" and label their intersection." if marked else "."),
+        _curve("f", "x"),
+        _curve("g", "2-x"),
+    )
+    assert graph and [(p.x, p.y) for p in graph.points] == ([(1, 1)] if marked else [])
+
+
+def test_a_separate_exclusion_leaves_the_shading() -> None:
+    graph = _plot(
+        "Graph y=2-x and y=x-4. Shade the triangle enclosed by these lines and the x-axis. "
+        "Do not label intersections.",
+        _curve("f", "2-x"),
+        _curve("g", "x-4"),
+    )
+    assert graph and graph.regions
+
+
+@pytest.mark.parametrize("swap", [False, True])
+def test_a_curve_with_a_hole_is_marked_where_it_meets_another(swap: bool) -> None:
+    items = [_curve("f", "x+1"), _curve("g", "5-x")]
+    graph = _plot(
+        "Graph y=(x^2-1)/(x-1) and y=5-x. Label their intersection.",
+        *(reversed(items) if swap else items),
+    )
+    assert graph and {(p.x, p.y) for p in graph.points if p.label} == {(2, 3)}

@@ -240,9 +240,16 @@ _EXCLUDED = re.compile(r"\b(?:not|no|without|except|omit|exclude)\b|n['\u2019]t\
 _CLAUSE_BREAK = re.compile(r"[.;?!]|\b(?:but|then)\b")
 
 
+# "Without using a calculator, graph ... and label ...": the exclusion ends at its comma.
+_OPENING_EXCLUSION = re.compile(r"^\s*without\b[^,]*,")
+
+
 def _requested(words: str) -> list[str]:
     """Only infer marks from the affirmative part of each instruction."""
-    return [_EXCLUDED.split(clause, maxsplit=1)[0] for clause in _CLAUSE_BREAK.split(words)]
+    return [
+        _EXCLUDED.split(_OPENING_EXCLUSION.sub("", clause), maxsplit=1)[0]
+        for clause in _CLAUSE_BREAK.split(words)
+    ]
 
 
 def asks_pair_crossing(question: PlotQuestion) -> bool:

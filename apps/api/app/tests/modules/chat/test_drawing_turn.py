@@ -368,6 +368,23 @@ async def test_a_sideways_solver_pair_draws_with_cartesian_axes_once() -> None:
         assert all(0 <= y <= 1 for segment in curve["segments"] for _, y in segment)
 
 
+async def test_a_pair_with_one_sideways_curve_draws_on_one_pair_of_axes() -> None:
+    question = "Graph x=2-y and y=2x+1."
+    ctx = _ctx(question, live_read=_read(subject="maths", picture="graph"))
+    ctx.drawing = ReplyDrawing("read", descriptions=[])
+    samples = [i / 20 for i in range(101)]
+    graph = {
+        "type": "function",
+        "variable": "y",
+        "variable2": "x",
+        "points": [[y, 2 - y] for y in samples],
+        "points2": [[x, 2 * x + 1] for x in samples],
+    }
+    out = await attach_drawing(_state(ctx, f"```graph\n{json.dumps(graph)}\n```"))
+    (plot,) = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    assert plot["type"] == "plot" and len(plot["curves"]) == 2
+
+
 async def test_a_drawn_graph_takes_the_place_of_a_graph_of_its_curve_alone() -> None:
     """Round 3's c009 showed a solve's plot of the curve beside the drawn graph; a solver's
     number line and a chart are no graph of that curve, and stay (2026-11-15 review)."""

@@ -526,7 +526,8 @@ def _sideways_pair(text: str) -> bool:
         if not (
             isinstance(spec, dict)
             and spec.get("type") == "function"
-            and spec.get("variable") == spec.get("variable2") == "y"
+            # Either curve of the pair: the phone draws both on one pair of axes.
+            and "y" in {spec.get("variable"), spec.get("variable2")}
             and spec.get("points")
             and spec.get("points2")
         ):

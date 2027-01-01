@@ -25,6 +25,7 @@ from app.modules.math.drawing.real_curve import RealFunction, X
 
 _SAMPLES = 120
 _MOST_CORNERS = 3
+_SHADE = re.compile(r"\b(?:shade|shading|fill)\b")
 
 
 def _part(
@@ -60,17 +61,21 @@ def complete_enclosure(words: str, scene: Scene) -> None:
     determine it uniquely. The ordinary corner and domain checks still apply."""
     if scene.regions or len(scene.curves) + len(scene.lines) != 2:
         return
-    # Require one positive instruction naming both a bounded region
-    # and its axis. An unrelated axis elsewhere is no third edge.
-    if re.search(r"\b(?:not|without|except|outside|y[ -]axis)\b|n['\u2019]t\b", words):
+    # Require one positive instruction naming both a bounded region and its axis. An
+    # unrelated axis elsewhere is no third edge, and another instruction's "do not" (label
+    # the intersections) is not about the shading.
+    told = next((c for c in re.split(r"[.;?!]", words) if _SHADE.search(c)), None)
+    if told is None or re.search(
+        r"\b(?:not|without|except|outside|y[ -]axis)\b|n['\u2019]t\b", told
+    ):
         return
-    request = re.search(r"\b(?:shade|shading|fill)\b([^.;?!]*)", words)
-    if not request or not re.search(r"\b(?:enclosed|bounded|triangle)\b", request[1]):
+    region = _SHADE.split(told, maxsplit=1)[1]
+    if not re.search(r"\b(?:enclosed|bounded|triangle)\b", region):
         return
     # Infer an edge only from the boundary list. Later tasks can name
     # another axis, and an explicit equation is not an omitted boundary.
-    if "=" in request[1] or not re.search(
-        r"\b(?:and|with|by|against)\s+(?:the\s+)?x[ -]axis\b(?!\s+intercepts?\b)", request[1]
+    if "=" in region or not re.search(
+        r"\b(?:and|with|by|against)\s+(?:the\s+)?x[ -]axis\b(?!\s+intercepts?\b)", region
     ):
         return
     names = [*scene.curves, *scene.lines]

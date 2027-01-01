@@ -103,7 +103,10 @@ def plot_spec(
             isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
             for item in read
         ):
-            target = next(iter(scene.curves))
+            # A curve with a hole has two spans; its crossings are looked for from the other.
+            target = next(
+                (n for n, c in scene.curves.items() if c.single), next(iter(scene.curves))
+            )
             read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):

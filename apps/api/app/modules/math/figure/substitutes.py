@@ -19,6 +19,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
+from app.modules.math.solve.graph_sampling import sample_places
 from app.modules.math.text_plot import strip_text_plots
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.sketches import asks_for_a_diagram
@@ -181,6 +182,10 @@ def _drawn_segments(text: str) -> list[list[list[tuple[float, float]]]]:
     return found
 
 
+def _axes(points: list[Any]) -> tuple[list[float], list[float]]:
+    return [float(p[0]) for p in points], [float(p[1]) for p in points]
+
+
 def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> bool:
     """Every point of ``points`` that a segment spans lies on it (between the samples beside
     it, give or take a fiftieth of the curve's height), and enough of them to tell."""
@@ -188,6 +193,10 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
     if not ys:
         return False
     slack = 0.02 * (max(ys) - min(ys) + 1e-9)
+    # How far rounding alone moves a sample, by the places its own span is written to, and a
+    # drawn line's end, a ten-thousandth of its height: a fixed 0.0001 took y = 2x/100000
+    # for y = x/100000.
+    x_off, y_off = (10.0 ** -sample_places(max(v) - min(v)) for v in _axes(points))
     compared = 0
     for point in points[:: max(1, len(points) // 40)]:
         x, y = float(point[0]), float(point[1])
@@ -203,8 +212,7 @@ def _on_curve(points: list[Any], segments: list[list[tuple[float, float]]]) -> b
                 # Its bounding box alone would also admit unrelated curves.
                 slope = (y1 - y0) / (x1 - x0)
                 expected = y0 + slope * (x - x0)
-                # Each fence rounds both coordinates to four decimal places.
-                if abs(y - expected) > 0.0001 * (1 + abs(slope)) + 1e-9:
+                if abs(y - expected) > y_off + x_off * abs(slope) + 2e-4 * abs(y1 - y0) + 1e-12:
                     return False
             else:
                 if not min(ys) <= y <= max(ys):
