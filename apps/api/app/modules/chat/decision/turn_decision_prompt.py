@@ -39,6 +39,9 @@ READ_INSTRUCTIONS = (
     "explaining something again, a shorter version\n\n"
     "Earlier turns, when given, show what the last message refers to; decide for the last "
     "message.\n\n"
+    "hint_only is true if the learner explicitly wants just a clue or the next step "
+    "so they can try it themselves. False for a worked explanation, a lesson, a practice "
+    "problem or checking a final answer.\n"
     "subject is what the message is about, a follow-up taking the subject of what it "
     'follows ("draw it" after a circuit is physics, "can u show me a picture" after a '
     "percentage problem is maths):\n"
@@ -120,7 +123,7 @@ READ_INSTRUCTIONS = (
     "place, how many), a quiz answer, or the user's own answer to check\n"
     "- react: a reaction, not a request, to a reply that asked and offered nothing "
     '("ok", "cool", "lol", "thanks", "wow", "makes sense")\n\n'
-    "Reply with JSON only, nine keys in this order: asked is true when the user's last "
+    "Reply with JSON only, ten keys in this order: asked is true when the user's last "
     "message asks you to search the web or look up something about the world (a fact, a "
     "person, a place, a thing), google it or check online, whatever the topic. A request to consult a named "
     "public website or a specific online document counts too. Include the source name in "
@@ -136,7 +139,7 @@ READ_INSTRUCTIONS = (
     '("saturday" for this weekend); '
     "null for a day already past (last night, yesterday), a day past the coming week or a "
     "date the message names, and otherwise; "
-    'live; subject; think; hard; picture; follow. Example: {{"asked": false, "query": "", '
+    'live; subject; think; hard; picture; follow; hint_only. Example: {{"asked": false, "query": "", '
     '"day": null, "live": false, "subject": "physics", "think": false, "hard": false, '
-    '"picture": "diagram", "follow": "draw"}}.'
+    '"picture": "diagram", "follow": "draw", "hint_only": false}}.'
 )

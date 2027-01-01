@@ -250,7 +250,7 @@ def _figure_wanted(
     # wrong (stem-math-a#18, 2026-12-03). A value the last reply asked for ("5 kg") keeps its
     # problem's figure.
     practice = decision is not None and decision.follow == "practice" and not own
-    if decision is None or subject is None or practice or decision.answers:
+    if decision is None or subject is None or practice or decision.answers or decision.hint_only:
         return None
     # A maths line about the last reply, or the student's answer to it, is no problem to
     # teach with a picture: maths draws the line's own values, here the student's. "wait so

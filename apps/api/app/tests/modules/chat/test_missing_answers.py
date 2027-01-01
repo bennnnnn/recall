@@ -314,3 +314,19 @@ async def test_a_stop_ends_the_extra_call_while_the_model_is_silent(
     state = await _state(_reply("1", "2"), _Model("", hangs=True), should_cancel=stopped.is_set)
     async with asyncio.timeout(5):  # the model would hold it a minute
         assert await answer_missing_questions(state) == _reply("1", "2")
+
+
+async def test_numbered_hint_leaves_the_remaining_questions_to_the_student(
+    thread_sympy_executor: None,
+) -> None:
+    model = _Model(_reply("2"))
+    clue = "1. Which operation would undo the +3?"
+    state = await _state(
+        clue, model, message="1. What is x if 2x + 3 = 11?\n2. What is y if 3y - 4 = 8?"
+    )
+    state.ctx.guided_hint = True
+    assert await answer_missing_questions(state) == clue
+    assert model.asked == [] and state.open_questions == ()
+    state.ctx.guided_hint = False
+    await answer_missing_questions(state)
+    assert model.asked

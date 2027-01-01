@@ -53,6 +53,8 @@ class _Section:
 
 def worksheet_plan(state: FinalizeState) -> TurnPlan | None:
     """The turn's plan when its message is a worksheet, as the turn read it."""
+    if getattr(state.ctx, "guided_hint", False):
+        return None
     reading = current_turn_reading()
     if reading is None or reading.text != getattr(state.ctx, "user_message_content", None):
         return None

@@ -54,6 +54,7 @@ from app.modules.chat.decision.decider_read import (
     READ_SUBJECTS,
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
+from app.modules.chat.decision.instant_by_read import withhold_hint_results
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.self_answer import answer_a_self_question
@@ -167,6 +168,11 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     open_with_the_photo(ctx, settings, read)
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
+    if read is not None and read.hint_only:
+        _without_worked_layout(ctx)
+        withhold_hint_results(ctx)
+        note_prompt_rule("read.guided_hint")
+        return
     note_their_answer(ctx, read)  # the student's own answer beside a calculation laid out
     note_what_it_points_at(ctx)
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
@@ -187,8 +193,9 @@ async def _apply_the_read(
 ) -> None:
     """The read's picture, follow-up, lane, thinking, lesson, card and worked layout."""
     # A maths picture the message asks to see: the reply describes it (``drawing_turn``).
-    await ask_for_a_drawing(ctx, settings, read, deadline)
-    _leave_the_picture(ctx, settings, read)
+    if read is None or not read.hint_only:
+        await ask_for_a_drawing(ctx, settings, read, deadline)
+        _leave_the_picture(ctx, settings, read)
     # "explain step 2", "and b?": which message, and which part, the line follows.
     await note_the_follow_up(ctx, settings, deadline)
     if read is None or read.effort is None:
@@ -214,6 +221,8 @@ async def _apply_the_read(
     parts = "parts." if subject != read.subject else ""
     _follow_the_lane(ctx, settings, subject, effort, note=f"read.{parts}{subject}.{effort}")
     pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off
+    if read.hint_only:
+        return
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings, subject=read.subject)
     # One answer the read places on several cards ("B" after three): which is it for?
@@ -324,6 +333,7 @@ async def _the_read(ctx: StreamContext, settings: Settings) -> TurnDecision | No
         or _steps_at_stake(ctx)
         or _writing_at_stake(ctx, settings)
         or _reads_the_cards(ctx)
+        or ctx.chart is not None
         or _picture_at_stake(ctx, settings)
         or _photo_at_stake(ctx)
     ):

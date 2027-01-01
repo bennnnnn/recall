@@ -45,6 +45,7 @@ import re
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
+from app.modules.chat.lesson.lesson_layout import without_lesson
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_shown import shows_the_practice
@@ -53,6 +54,7 @@ from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
+from app.services.solving import VerifiedMathBlock
 
 
 def _solved_its_own_words(ctx: StreamContext) -> bool:
@@ -100,7 +102,7 @@ def _exchange(ctx: StreamContext) -> list[object]:
     return [row for row in rows if getattr(row, "id", None) != redone or redone is None]
 
 
-def _without_the_solve(ctx: StreamContext, rule: str) -> None:
+def set_aside_solve(ctx: StreamContext, rule: str) -> None:
     """The line's solve goes: no card, no picture, and no result told to the reply. The
     subject's reply policy the block carried stays (the rules message gave its copy up for
     it), the scan-layout note the solve took away comes back, and the tool loop is not offered
@@ -131,6 +133,40 @@ def _without_the_solve(ctx: StreamContext, rule: str) -> None:
     note_prompt_rule(rule)
 
 
+def _is_a_hint_already(block: object) -> bool:
+    """The server's own reply is the hint: the work checker's ("which operation would undo it?"),
+    or the next move of a problem whose words ask for one, its result withheld."""
+    if not isinstance(block, VerifiedMathBlock) or block.canonical_answer:
+        return False
+    intent = block.response_intent
+    return block.grades_work or (intent is not None and not intent.reveal_answer)
+
+
+def withhold_hint_results(ctx: StreamContext) -> None:
+    """A hint ends before any parallel answer, whether ready or still being computed."""
+    ctx.guided_hint = True
+    ctx.solve_set_aside = True
+    # A calculation can already be in the prompt when the decision arrives.
+    # Remove the same server block inserted by with_money_block, never user text.
+    if ctx.money is not None:
+        block = ctx.money.block
+        ctx.prompt_messages = [
+            m
+            for m in ctx.prompt_messages
+            if not (m.get("role") == "system" and m.get("content") == block)
+        ]
+        ctx.money = None
+    if ctx.verified_subject is not None:
+        set_aside_solve(ctx, "read.hint_only")
+    ctx.prompt_messages = without_lesson(ctx.prompt_messages, ctx.user_message_content or "")
+    for task in (ctx.figure, ctx.chart, ctx.formal):
+        if task is not None and not task.done():
+            task.cancel()
+    # Cancellation cannot discard completed work. Remove it from the inputs
+    # to finalization too, so saved and streamed replies agree.
+    ctx.figure = ctx.chart = ctx.formal = None
+
+
 async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     """Drop an instant reply or a solve the read says the message did not ask for (module
     docstring)."""
@@ -147,7 +183,16 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     # solve, its numbers the reply's (review of #2896).
     carded = bool(practice_cards(last))
     answered = own and (said_back or carded or poses_a_question(last))
-    if not location_ask and not answered and not (reply and ctx.verified_subject is not None):
+    # Waited for only where the words leave a doubt: no other turn starts later for it. A hint
+    # asked for is heeded when the read is in; a late one still holds the result back in
+    # ``decided_turn``.
+    waits = location_ask or answered or (bool(reply) and ctx.verified_subject is not None)
+    if not waits and not task.done():
+        return
+    if not waits and not ctx.server_worked:
+        read = settled_result(task)
+        if not reply and read is not None and read.hint_only:
+            ctx.solve_set_aside = True  # no result from the tool loop either
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
@@ -162,10 +207,18 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             ctx.instant_reply = None
             note_prompt_rule("read.place_named")
         return
+    if read.hint_only:
+        if reply and _is_a_hint_already(ctx.verified_subject):
+            return
+        ctx.instant_reply = None
+        withhold_hint_results(ctx)
+        return
+    if not answered and not reply:
+        return
     if read.follow in ANSWERS_IT and (carded if read.follow == "pick" else answered):
         # The student's answer to the reply's card or question: graded, never solved.
         ctx.instant_reply = None
-        _without_the_solve(ctx, "read.answer_not_solved")
+        set_aside_solve(ctx, "read.answer_not_solved")
         return
     # A practice problem's working asked for keeps the server's own layout, as the chat's
     # first working had it (``practice_shown``).
@@ -181,4 +234,4 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         ctx.instant_reply = None
         note_prompt_rule("read.explain_not_instant")
     if said_back:
-        _without_the_solve(ctx, "read.explain_not_solved")
+        set_aside_solve(ctx, "read.explain_not_solved")

@@ -133,6 +133,7 @@ def test_the_instructions_ask_for_every_field_in_order() -> None:
         "hard",
         "picture",
         "follow",
+        "hint_only",
     ]
     assert set(example) <= set(TurnDecision.model_fields)
     assert TurnDecision.model_validate(example).effort == "none"

@@ -137,6 +137,8 @@ class TurnDecision(BaseModel):
     # Whether the reply works a result out, laid out as working (``decided_turn``): the
     # Decider's alone; None from the text read, and the rules decide.
     work: bool | None = None
+    # The student wants to attempt the problem before seeing its result.
+    hint_only: bool = False
     # How many separate results the message asks for, four standing for four or more
     # (``decider_read.ASKS_QUESTION``). The Decider's alone: None from the text read, and the
     # word rules count them (``chat.asks_turn``).

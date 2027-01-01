@@ -49,6 +49,8 @@ _ASKED_AT = 0.5
 # lesson's pick, a quiz answer) it laid out 35 of 35 calculations and none of the 34 others,
 # where a number and a subject laid out 77% (``tests/behavior/work_need_eval.py``).
 _WORK_AT = 0.5
+# Withhold an answer only on a clear request to work it out independently.
+_HINT_ONLY_AT = 0.8
 # Going on to the next lesson, or with a reply cut off before its end: a plain yes or no.
 _GOES_ON_AT = 0.5
 _RESUMES_AT = 0.5
@@ -220,6 +222,16 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "1990s), settled history even when the span reaches today, the last of "
             "something that has ended for good (the last tsar), or the time or date now in a "
             "place the app shows the time of."
+        ),
+    },
+    "hint_only": {
+        "type": "noul",
+        "instructions": (
+            "Does the learner want to try the problem themselves, explicitly limiting this "
+            "reply to a clue, the next step, or coaching without revealing the solution? "
+            "Judge the current request, in any language. No for a worked solution, a full "
+            "step-by-step explanation, asking to check a final answer, a new practice "
+            "problem, or a lesson without this limit."
         ),
     },
     "asked": {
@@ -486,6 +498,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,
+        "hint_only": _yes(get("hint_only", "noul"), _HINT_ONLY_AT) is True,
         "work": None if work is None else work >= _WORK_AT,  # None: the rules lay it out
         # None (unanswered): the word rules count the asks.
         "asks": ASKS_COUNTS.get(str(get_choice(answers, "asks"))),

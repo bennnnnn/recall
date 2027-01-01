@@ -1500,3 +1500,101 @@ async def test_a_wrong_practice_pick_is_worked_as_the_answer_before_it(
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.grading is True
     assert (WORK_AS_BEFORE in _note(ctx)) is reworked
+
+
+async def test_a_guided_attempt_keeps_one_question_instead_of_a_lesson_or_working() -> None:
+    from app.modules.chat.decision.decider_read import decision_fields
+    from app.modules.chat.figure_turn import start_figure
+    from app.modules.chat.prompt_constants.teaching import TEACH_CONTRACT
+
+    fields = decision_fields(
+        {
+            "subject": {"choice": "maths"},
+            "think": {"noul": 0.1},
+            "hard": {"noul": 0.1},
+            "live": {"noul": 0.0},
+            "asked": {"noul": 0.0},
+            "work": {"noul": 1.0},
+            "hint_only": {"noul": 0.99},
+            "picture": {"choice": "none"},
+        },
+        has_earlier=False,
+    )
+    assert fields
+    read = TurnDecision(**fields)
+    line = "Teach me how to solve 3(x+4)=27. Let me try it one step at a time."
+    ctx = _turn(line, read)
+    ctx.prompt_messages.insert(0, dict(role="system", content=TEACH_CONTRACT))
+    settings = _SETTINGS
+    await decide_from_the_read(ctx, settings)
+    assert ctx.worked is None
+    assert TEACH_CONTRACT not in str(ctx.prompt_messages)
+    assert ctx.guided_hint
+    assert ctx.prompt_messages[-1]["content"] == line
+    task = start_figure(settings, ctx)
+    assert task is None or await task is None
+
+
+@pytest.mark.parametrize("guide", [True, False])
+async def test_guidance_is_scoped_to_the_model_call(guide: bool) -> None:
+    from collections.abc import AsyncIterator
+    from types import SimpleNamespace
+
+    from app.modules.chat.prompt_constants.teaching import GUIDED_HINT
+    from app.modules.chat.transport.stream_accum import StreamAccum
+    from app.modules.chat.transport.stream_paths import run_llm_token_stream
+    from app.tests.fakes import redis_mock
+    from app.tests.modules.chat.chat_test_support import turn_deps
+
+    line = "How can I get started?"
+    read = _read("maths", False).model_copy(update={"hint_only": guide})
+    ctx = _turn(line, read)
+    await decide_from_the_read(ctx, _SETTINGS)
+    sent = []
+
+    async def stream(**kwargs: Any) -> AsyncIterator[str]:
+        sent.append(kwargs["messages"][-1]["content"])
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+        yield "ok"
+
+    deps = turn_deps(llm=SimpleNamespace(stream_chat_completion=stream))
+    tokens = [
+        token
+        async for token in run_llm_token_stream(
+            deps,
+            redis_mock(exists=0),
+            _SETTINGS,
+            ctx,
+            usage={},
+            outcome=None,
+            on_reasoning=None,
+            accum=StreamAccum(),
+            should_cancel=None,
+        )
+    ]
+    assert tokens == ["ok"]
+    assert sent == [f"{line}\n\n[{GUIDED_HINT}]" if guide else line]
+    assert ctx.prompt_messages[-1]["content"] == line
+
+
+@pytest.mark.parametrize("guide", [True, False])
+async def test_hint_without_an_initial_solve_gates_tools_and_drops_late_results(
+    guide: bool,
+) -> None:
+    from app.modules.chat.decision.instant_by_read import instant_reply_by_read
+    from app.modules.chat.transport.stream_paths import _LoopGate
+    from app.services.solving import VerifiedMathBlock
+
+    line = "Graph y=2x+5 and solve 2x+5=17. Let me do the calculations."
+    read = _read("maths", False).model_copy(update={"hint_only": guide})
+    ctx = _turn(line, read)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ("sympy" in _LoopGate.of(ctx).skip_tools) is guide
+
+    # The decision can also first become available after the tool loop.
+    block = VerifiedMathBlock(text="Checked solution: x=6", canonical_answer="x=6")
+    late = _turn(line, read, verified_subject=block)
+    late.prompt_messages.insert(0, dict(role="system", content=block.text))
+    await decide_from_the_read(late, _SETTINGS)
+    assert (late.verified_subject is None) is guide
+    assert (block.text in str(late.prompt_messages)) is not guide
