@@ -383,6 +383,15 @@ class PhysicsFigure:
             return None
         return await draw_physics_figure(question, earlier, settings, asked=asked)
 
+    async def changed_figure(self, line: str, prior: str, settings: Settings) -> str | None:
+        from app.modules.physics.fence import scene_fence
+        from app.modules.physics.scene_drawing.figure_read import changed_network
+
+        if not self_enabled(settings) or not settings.figure_read_enabled:
+            return None
+        spec = await changed_network(line, prior, settings)
+        return scene_fence(spec.model_dump(mode="json", exclude_none=True)) if spec else None
+
     def shown(self, verified: VerifiedSolveBlock | None) -> bool:
         # A solve that drew its picture holds it, which no read adds to; a solve that drew
         # none (a work done, a moment) leaves the read's picture to be drawn.

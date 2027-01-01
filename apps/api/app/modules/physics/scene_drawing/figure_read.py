@@ -41,6 +41,7 @@ from app.modules.physics.scene_drawing.contract import (
     WAVE_VOCABULARY,
 )
 from app.modules.physics.scene_drawing.schematics.contract import SCHEMATIC_CONTRACT
+from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.services.stem.figure_read_message import figure_read_message
 
@@ -129,9 +130,27 @@ def _prompt(asked: bool) -> str:
 
 
 async def read_physics_picture(
-    settings: Settings, question: str, earlier: Sequence[str], *, asked: bool
+    settings: Settings,
+    question: str,
+    earlier: Sequence[str],
+    *,
+    asked: bool,
+    instruction: str | None = None,
 ) -> list[dict[str, Any]]:
     """The blocks the question's pictures are, as the figure read says them; none for none."""
+    if asked and not earlier and instruction is None:
+        from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
+
+        if prompt := setup_prompt(question):
+            blocks = await _read_blocks(settings, question, earlier, prompt)
+            if len(blocks) == 1 and blocks[0].get("kind") == "setup":
+                return blocks
+    return await _read_blocks(settings, question, earlier, instruction or _prompt(asked))
+
+
+async def _read_blocks(
+    settings: Settings, question: str, earlier: Sequence[str], instruction: str
+) -> list[dict[str, Any]]:
     from app.core.redis import get_redis_client
     from app.gateways.structured_completion import complete_structured
     from app.services import quota as quota_service
@@ -145,7 +164,7 @@ async def read_physics_picture(
             # the maths figure read's model left the forces on a box on a ramp undrawn.
             model_alias=ROUTING.physics_setup,
             messages=[
-                {"role": "system", "content": _prompt(asked)},
+                {"role": "system", "content": instruction},
                 {
                     "role": "user",
                     "content": figure_read_message(question, earlier, question_chars=_MAX_CHARS),
@@ -192,7 +211,11 @@ def problem_fences(
     of #2782)."""
     from app.modules.physics.fence import scene_fence
     from app.modules.physics.scene_drawing.build import physics_fences
+    from app.modules.physics.scene_drawing.quantity_roles import setup_scene
     from app.modules.physics.scene_drawing.schematics.read import schematic_for
+
+    if asked and not earlier and (setup := setup_scene(descriptions, question)):
+        return [scene_fence(setup.model_dump(mode="json", exclude_none=True))]
 
     drawings = []
     if asked:
@@ -267,3 +290,28 @@ async def draw_physics_figure(
     way = "asked" if asked else "teach"
     logger.info("physics figure %s: %s -> %d drawn", way, kinds, len(fences))
     return "\n\n".join(fences) if fences else None
+
+
+_CHANGE = """
+Determine whether the new request ONLY changes the wiring of the same components.
+Return {"draw":{"kind":"rewire","arrangement":"parallel"}} or use arrangement "series".
+The new arrangement must be unambiguous. Keep the same supply, polarity, component
+identities, ratings and count. Subsequent questions about the effects of removing
+a component do not change the requested drawing of the intact network. For any
+other edit, negation, ambiguity or unrelated turn return {"draw":null}.
+"""
+
+
+async def changed_network(line: str, prior: str, settings: Settings) -> SimulationBlockSpec | None:
+    from app.modules.physics.givens import scan_givens
+    from app.modules.physics.scene_drawing.lamp_network import lamp_network
+
+    if len(line) > 1200 or scan_givens(line) or not (original := lamp_network(prior)):
+        return None
+    blocks = await read_physics_picture(settings, line, [prior], asked=True, instruction=_CHANGE)
+    if len(blocks) != 1 or not original.circuit:
+        return None
+    mode = "parallel" if original.circuit.load.series else "series"
+    if blocks[0] != {"kind": "rewire", "arrangement": mode}:
+        return None
+    return lamp_network(prior, rewire=mode)

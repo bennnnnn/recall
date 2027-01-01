@@ -35,6 +35,8 @@ import re
 from collections.abc import Iterator, Sequence
 from typing import Any
 
+from app.services.law_binding.units import SI_PREFIXES
+from app.services.stem.latex_markup import GREEK_LETTERS
 from app.services.text.md_fence_scan import iter_fences
 
 # The keys whose strings label a picture (``figure_turn`` reads them too).
@@ -59,6 +61,7 @@ _CHAIN_END = re.compile(r"[\n$]")
 # 5 N" is still R's chain).
 _OPERATORS = frozenset("-+−×*/^·√=([{")
 # TeX made plain: "\mathrm{cm}" is "cm", "\," a space, "\times" a times; "$" dropped.
+_TEX_LETTER = re.compile(r"\\([A-Za-z]+)")
 _TEX_WORD = re.compile(r"\\(?:mathrm|text|operatorname|textrm)\s*\{([^{}]*)\}")
 _TEX_SPACE = re.compile(r"\\[,;:! ]|~")
 # A unit spelled out is its symbol: "20 metres" is "20 m".
@@ -85,6 +88,22 @@ _SUBSCRIPTS = str.maketrans(
 Value = tuple[float, float, str]  # the value, half its last place, its unit
 
 
+# Keep the written precision when comparing the same dimension at different
+# scales. A closed set avoids interpreting arbitrary prose as unit symbols.
+_SCALED = {
+    prefix + symbol + suffix: (symbol + suffix, 10.0 ** (power * exponent))
+    for prefix, (_, power) in SI_PREFIXES.items()
+    for symbol in ("m", "s", "g", "L", "A", "V", "Ω", "W", "J", "N", "C", "F", "Hz", "Pa", "T")
+    for suffix, exponent in (("", 1), ("²", 2), ("³", 3))
+    if not suffix or symbol == "m"
+}
+
+
+def _scaled(value: float, place: float, unit: str) -> Value:
+    symbol, scale = _SCALED.get(unit, (unit, 1.0))
+    return value * scale, place * scale, symbol
+
+
 def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     """The figure ``fence`` labels values the reply works without (the module docstring)."""
     labels = [
@@ -95,6 +114,14 @@ def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     said = _plain(_words(reply))
     stated, own = _values(said), _values(_plain(line))
     named = {(name, unit): (value, place) for name, value, place, unit in _statements(said)}
+    labels = [(name, *_scaled(value, place, unit)) for name, value, place, unit in labels]
+    stated = [_scaled(*v) for v in stated]
+    own = [_scaled(*v) for v in own]
+    named = {
+        (name, symbol): (v, p)
+        for (name, unit), pair in named.items()
+        for v, p, symbol in [_scaled(*pair, unit)]
+    }
     for unit in {unit for _name, _value, _place, unit in labels}:
         drawn = [(value, place) for _name, value, place, kind in labels if kind == unit]
         others = [value for value in stated if value[2] == unit]
@@ -184,6 +211,7 @@ def _key(name: str) -> str:
 
 
 def _plain(text: str) -> str:
+    text = _TEX_LETTER.sub(lambda m: GREEK_LETTERS.get(m[1], m[0]), text).replace("μ", "µ")
     text = _TEX_WORD.sub(r"\1", text)
     text = _TEX_SPACE.sub(" ", text).replace("$", " ").replace("\\times", "×")
     return _UNIT_WORD.sub(lambda m: _UNIT_WORDS[m[1].lower()], text)

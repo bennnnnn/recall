@@ -75,6 +75,7 @@ from app.services.formal.answer import FormalAnswer
 from app.services.solving import PhotoReading as PhotoReading
 from app.services.solving import SubjectName as SubjectName
 from app.services.stem.graph_facts import GraphFactReader
+from app.services.subjects.guard import ChangedFigure as ChangedFigure
 from app.services.subjects.guard import GuardedMoney, GuardedSubject
 
 if TYPE_CHECKING:

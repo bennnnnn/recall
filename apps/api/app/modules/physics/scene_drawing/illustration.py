@@ -211,13 +211,18 @@ def _circuit(asked: _Asked) -> list[SimulationBlockSpec]:
         )
         for n in range(1, count + 1)
     ]
-    load = (
-        CircuitNode(series=parts) if asked.arrangement == "series" else CircuitNode(parallel=parts)
-    )
+    spec = battery_circuit(parts, series=asked.arrangement == "series")
     noun = "bulbs" if bulbs else "resistors"
-    spec = CircuitSpec(source=CircuitSource(kind="battery"), load=load)
     alt = f"A battery with {count} {noun} in {asked.arrangement}."
     return [SimulationBlockSpec(type="circuit", circuit=spec, alt=alt)]
+
+
+def battery_circuit(
+    parts: list[CircuitNode], *, series: bool, voltage: str | None = None
+) -> CircuitSpec:
+    """Single battery with one series chain or one parallel bank."""
+    load = CircuitNode(series=parts) if series else CircuitNode(parallel=parts)
+    return CircuitSpec(source=CircuitSource(kind="battery", label=voltage), load=load)
 
 
 def _wave(asked: _Asked) -> list[SimulationBlockSpec]:

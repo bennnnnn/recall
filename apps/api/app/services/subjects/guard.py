@@ -28,7 +28,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from typing import TYPE_CHECKING, Any, TypeGuard
+from typing import TYPE_CHECKING, Any, Protocol, TypeGuard, runtime_checkable
 
 from app.services.solving import PhotoReading, SubjectAugmentation
 from app.services.stem.graph_facts import GraphFactReader
@@ -275,6 +275,15 @@ class GuardedTool:
         )
 
 
+@runtime_checkable
+class ChangedFigure(Protocol):
+    """A subject that can validate a change to a picture independently of a solve."""
+
+    async def changed_figure(self, line: str, prior: str, settings: Settings) -> str | None:
+        """A newly checked picture, or None if any part of the change is unsupported."""
+        ...
+
+
 class GuardedFigure:
     """A subject's question figure; a failing member draws nothing."""
 
@@ -290,6 +299,17 @@ class GuardedFigure:
             "figure.draw",
             None,
             lambda: self._inner.draw(question, earlier, settings, asked=asked),
+        )
+
+    async def changed_figure(self, line: str, prior: str, settings: Settings) -> str | None:
+        reader = self._inner
+        if not isinstance(reader, ChangedFigure):
+            return None
+        return await _neutral_async(
+            self._subject,
+            "figure.change",
+            None,
+            lambda: reader.changed_figure(line, prior, settings),
         )
 
     def shown(self, verified: VerifiedSolveBlock | None) -> bool:
