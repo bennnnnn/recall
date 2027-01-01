@@ -24,8 +24,11 @@ EVERY_FORCE = re.compile(
     r"\b(?:free[ -]body|FBD|forces? diagrams?|(?:all|every|each)(?: (?:of )?the)? forces?)\b",
     re.I,
 )
-# "Pulling the free end up": the drawn effort always points down.
-_PULLED_UP = re.compile(r"\b(?:pull\w*|effort)\b[^.?!]*\bup(?:wards?)?\b", re.I)
+# "Pulling the free end up", "to the right": the drawn effort always points down.
+_PULLED_ELSEWHERE = re.compile(
+    r"\b(?:pull\w*|effort)\b[^.?!]*\b(?:up(?:wards?)?|sideways|left(?:wards?)?|right(?:wards?)?)\b",
+    re.I,
+)
 _SUPPORTS = re.compile(
     rf"(?<![.\w+-])(?P<n>[0-9]|{count_word_pattern()})\s+supporting\s+"
     r"(?:rope\s+)?(?:strands|sections|segments|ropes|strings)\b",
@@ -61,7 +64,7 @@ def tackle_scene(question: str) -> SimulationBlockSpec | None:
         re.I,
     ):
         return None
-    if EVERY_FORCE.search(question) or _PULLED_UP.search(question):
+    if EVERY_FORCE.search(question) or _PULLED_ELSEWHERE.search(question):
         return None
     matches = list(_SUPPORTS.finditer(question))
     if len(matches) != 1:

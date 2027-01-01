@@ -174,3 +174,26 @@ async def test_a_trailing_drawing_request_gets_the_signed_moments() -> None:
 )
 def test_no_arrangement_or_force_the_question_did_not_get(q: str) -> None:
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "Draw a first-class lever with effort arm 0.8 m and load arm 0.2 m. The effort is 100 N and the lever's weight is 320 N.",
+            False,
+        ),
+        (
+            "Draw a first-class lever with effort arm 0.8 m and load arm 0.2 m. The effort is 100 N and the load is 320 N.",
+            True,
+        ),
+        (
+            "Draw a first-class lever with effort arm 0.8 m and load arm 0.2 m. The effort is 100 N and the weight is 320 N.",
+            True,
+        ),
+    ],
+)
+def test_a_lever_with_its_own_weight_is_not_drawn(question: str, drawn: bool) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert bool(problem_fences([], question, [], True)) is drawn

@@ -50,6 +50,14 @@ _OTHER = re.compile(
 )
 
 
+# A lever with a weight of its own has a third force, at its middle and never at the load.
+_HEAVY_LEVER = re.compile(
+    r"\b(?:uniform|(?:lever|bar|beam|rod|plank)(?:['\u2019]?s)?\s+(?:own\s+)?(?:weigh\w*|mass)"
+    r"|(?:weight|mass)\s+of\s+(?:the|a|its)\s+(?:lever|bar|beam|rod|plank)|own\s+weight)\b",
+    re.I,
+)
+
+
 @dataclass(frozen=True)
 class _Machine:
     effort: float
@@ -131,6 +139,7 @@ def machine_scene(question: str) -> SimulationBlockSpec | None:
         or _OTHER.search(question)
         or EVERY_FORCE.search(question)
         or conditional_setup(question)
+        or (lever and _HEAVY_LEVER.search(question))
     ):
         return None
     m = _read(question, lever)

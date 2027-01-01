@@ -68,3 +68,22 @@ def test_the_rope_path_is_no_free_body_diagram(asked: str) -> None:
     setup = "An ideal pulley system has four supporting strands and a load of 840 N. "
     assert problem_fences([], f"{setup}Draw the rope path.", [], True)
     assert not problem_fences([], f"{setup}Draw {asked}.", [], True)
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "Draw an ideal pulley system with four supporting strands and a load of 840 N, pulling the free end to the right.",
+            False,
+        ),
+        (
+            "Draw an ideal pulley system with four supporting strands and a load of 840 N, pulling the free end down.",
+            True,
+        ),
+    ],
+)
+def test_a_tackle_pulled_sideways_is_not_drawn(question: str, drawn: bool) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert bool(problem_fences([], question, [], True)) is drawn
