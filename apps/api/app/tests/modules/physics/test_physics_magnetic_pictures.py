@@ -467,3 +467,49 @@ def test_the_direction_a_question_asks_for_states_none(ask: str) -> None:
 
 def test_a_current_towards_the_top_of_the_page_is_not_seen_end_on() -> None:
     assert running("A wire carries 5 A towards the top of the page. Find B 4 cm away.") is None
+
+
+def test_a_field_along_an_unsigned_z_axis_has_no_picture() -> None:
+    """It was drawn to the right, against the axis the question states."""
+    text = "A 0.4 m wire carries 5 A perpendicular to a uniform 0.3 T field {}. Find the force."
+    for way in ("along the z-axis", "along z", "parallel to z"):
+        assert wire_projection(text.format(way)) is None
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"),
+    [("pointing due north", "+y"), ("directed horizontally to the right", "+x")],
+)
+def test_a_qualified_direction_is_that_direction(way: str, axis: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
+    assert wire_projection(text) == ("current_out_of_page", axis)
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"), [("vertically upwards", "+y"), ("horizontally to the right", "+x")]
+)
+def test_a_qualified_current_direction_still_signs_its_axis(way: str, axis: str) -> None:
+    text = (
+        f"A 0.5 m wire carries 4 A {way} in a 0.2 T magnetic field into the page. Find the force."
+    )
+    assert wire_projection(text) == ("field_into_page", axis)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "that goes from top to bottom",
+        "that runs from left to right",
+        "between the poles of a magnet, north pole at the top",
+    ],
+)
+def test_a_field_placed_by_sides_or_poles_draws_no_picture(field: str) -> None:
+    """ "North pole at the top" was the heading north: its force arrow pointed backwards."""
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {field}. Find the force."
+    assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(("way", "axis"), [("north to south", "-y"), ("west to east", "+x")])
+def test_a_field_from_one_heading_to_its_opposite_points_at_the_second(way: str, axis: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field from {way}. Find the force."
+    assert wire_projection(text) == ("current_out_of_page", axis)

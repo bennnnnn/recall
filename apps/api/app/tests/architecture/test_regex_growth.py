@@ -300,7 +300,7 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a value's separators", "services.stem.answer_check:VALUE_SEPARATORS", "split", _RUN),
     ("a list's joins", "services.stem.answer_check:_LIST_JOIN", "split", _LONG_RUN),
     ("the next value", "services.stem.answer_check:_NEXT_VALUE", "split", _LONG_RUN),
-    ("a scripted name", "chat.worked.worked_render:_SCRIPTED_NAME", "sub", "a" * _N),
+    ("a scripted name", "chat.worked.worked_prose:_SCRIPTED_NAME", "sub", "a" * _N),
     ("a working's clause", "chat.worked.worked_lines:_CLAUSE", "split", _RUN + "1"),
     ("a quiz option's breaks", "chat.lesson.lesson_calls:_LINE_BREAKS", "sub", "1 " + _RUN + "!"),
     ("an interval's or", "chat.worked.card_intervals:_OR", "split", _RUN + "\n"),

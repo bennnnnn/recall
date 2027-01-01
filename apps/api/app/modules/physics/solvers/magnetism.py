@@ -238,6 +238,12 @@ def _charges(intent: PhysicsIntent, force: float) -> SimulationBlockSpec:
 
 _IN_PLANE = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
 _DIRECTION = {(1, 0): "to the right", (-1, 0): "to the left", (0, 1): "up", (0, -1): "down"}
+# On the card, away from the picture, "down" reads as toward the ground.
+_ON_THE_PAGE = {
+    **_DIRECTION,
+    (0, 1): "toward the top of the page",
+    (0, -1): "toward the bottom of the page",
+}
 
 
 def _magnetic_force_scene(
@@ -363,7 +369,7 @@ def _magnetic_force_charge(intent: PhysicsIntent, p: dict[str, float]) -> Physic
     scenes = _magnetic_force_scene(intent, p, value)
     if scenes:
         arrow = scenes[0].vectors[-1]
-        detail = _DIRECTION[int(arrow.dx), int(arrow.dy)]
+        detail = _ON_THE_PAGE[int(arrow.dx), int(arrow.dy)]
     return PhysicsResult(
         answer=rf"{formula} = {product} \approx {value:.4g} \text{{ N}}",
         formulas=(formula,),

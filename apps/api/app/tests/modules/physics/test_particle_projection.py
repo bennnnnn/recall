@@ -156,3 +156,16 @@ def test_a_heading_is_no_angle_to_the_field(carrier: str, heading: str) -> None:
 def test_a_heading_no_reader_takes_draws_no_axes(way: str) -> None:
     text = f"A proton moves at 2e5 m/s {way} in a 0.5 T field directed into the page. Find F."
     assert particle_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    ("way", "said"),
+    [("east", "toward the bottom of the page"), ("west", "toward the top of the page")],
+)
+def test_the_card_says_the_direction_on_the_page(way: str, said: str) -> None:
+    """An electron going east with the field into the page is pushed south: a bare "down" on
+    the card reads as toward the ground (review of #3438)."""
+    q = f"An electron moves {way} at 500 m/s in a 0.4 T magnetic field into the page. Find F."
+    intent = extract_physics_intent(q)
+    assert intent
+    assert solve_physics(intent).quantities[0].detail == said

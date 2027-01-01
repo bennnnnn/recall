@@ -58,7 +58,18 @@ _UNREAD_WAY = re.compile(
     r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
     rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
     r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
+    # From one side to the other, or between a magnet's poles: no heading of its own.
+    r"|\bfrom\s+(?:the\s+)?(?:top|bottom|left|right|above|below|north|south|east|west)\b"
+    r"|\bto\s+(?:the\s+)?(?:top|bottom)\b|\bpoles?\b"
+    # Along z with no sign is neither into the page nor out of it.
+    r"|\bz\s*-?\s*(?:axis|direction)\b|\b(?:along|parallel\s+to)\s+(?:the\s+)?z\b"
     r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
+    re.IGNORECASE,
+)
+# "Due north" and "vertically upwards" are north and upwards.
+_QUALIFIED = re.compile(
+    r"\b(?:due|directly|straight|vertically|horizontally)\s+"
+    r"(?=(?:to(?:wards?)?\s+(?:the\s+)?)?(?:up|down|left|right|north|south|east|west))",
     re.IGNORECASE,
 )
 # A sentence ends at a stop followed by a space or the end: never a decimal point.
@@ -244,6 +255,7 @@ def _plane_direction(text: str, owner: str) -> Axis | None:
 
 def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
     """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
+    text = _QUALIFIED.sub("", text)
     if _PAGE_NORMAL.search(text) or _PAGE_ALTERNATIVES.search(text):
         return None
     # The plane is free to rotate only when no direction is said, and a diagonal one
