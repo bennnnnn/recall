@@ -26,6 +26,18 @@ _SERIES = "Capacitors of 3 μF and 6 μF are connected in series across 12 V. Fi
             "12 V",
         ),
         (
+            "Two capacitors, each of capacitance 2 µF, are in series across 12 V. Draw the circuit.",
+            "series",
+            ["2 µF"] * 2,
+            "12 V",
+        ),
+        (
+            "A 3 µF capacitor is connected in series with a 6 µF capacitor across 12 V. Draw it.",
+            "series",
+            ["3 µF", "6 µF"],
+            "12 V",
+        ),
+        (
             "Three 2 µF capacitors are in series across 12 V. Draw the circuit.",
             "series",
             ["2 µF"] * 3,
@@ -69,6 +81,9 @@ def test_bank(question: str, wiring: str, labels: list[str], supply: str) -> Non
         "Capacitors of 3 μF and 0 μF in parallel across 5 V",
         "A 2 μF capacitor and a 4 μF capacitor and a capacitor in parallel across 5 V",
         "Five 2 μF capacitors in parallel across 5 V",
+        "Capacitors of 1, 2 and 3 μF in series across 12 V",
+        "Capacitors of 3 μF and 6 μF in series across 12 V. The second is shorted",
+        "Capacitors of 3 μF and 6 μF in series across 12 V. The first is removed",
         "Seven 2 μF capacitors in series across 5 V",
     ],
 )

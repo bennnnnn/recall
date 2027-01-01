@@ -11,20 +11,29 @@ from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solvers.circuit_scenes import capacitor_scene
 
 _CAP = re.compile(r"\bcapacitors?\b", re.I)
+_CAPACITY = re.compile(r"\bcapacit(?:ors?|ances?)\b", re.I)
 _WIRING = re.compile(r"\b(series|parallel)\b", re.I)
 _SOURCE = re.compile(r"\s*(?:dc\s+)?(?:battery|source|supply|cell)\b", re.I)
 _FEED = re.compile(r"\b(?:across|(?:supply|battery|source)(?: voltage)?(?: of| is| =)?)\s*$", re.I)
-_LINK = re.compile(r"\s*(?:capacitor\s*)?(?:,\s*(?:and\s+)?|and\s+)(?:a\s+)?", re.I)
+_LINK = re.compile(
+    r"\s*(?:capacitor\s*)?(?:,\s*(?:and\s+)?|and\s+"
+    r"|(?:(?:is|are)\s+)?(?:(?:connected|wired|placed|joined)\s+)?in\s+(?:series|parallel)\s+with\s+)"
+    r"(?:a\s+)?",
+    re.I,
+)
+# "1, 2 and 3 µF": a size in the list that carries no unit was not read.
+_UNREAD_SIZE = re.compile(r"(?<![\w.])\d[\d.]*\s*(?:,|and\b)", re.I)
 _OTHER = re.compile(
     r"\b(?:resist\w*|induct\w*|coil\w*|ac|rms|alternating|batteries|cells|sources|supplies|"
-    r"or|not|instead|then|another|extra|additional|equivalent of)\b",
+    r"or|not|instead|then|another|extra|additional|equivalent of|"
+    r"short(?:s|ed|ing)?|short[- ]circuit\w*|bypass\w*|remov\w*|replac\w*|insert\w*|dielectric)\b",
     re.I,
 )
 
 
 def capacitor_network(stated: Stated) -> SimulationBlockSpec | None:
     text = stated.text
-    if not _CAP.search(text) or _OTHER.search(text) or names_another_part(_CAP.sub("", text)):
+    if not _CAP.search(text) or _OTHER.search(text) or names_another_part(_CAPACITY.sub("", text)):
         return None
     wiring = _WIRING.findall(text.lower())
     if len(wiring) != 1:
@@ -33,6 +42,11 @@ def capacitor_network(stated: Stated) -> SimulationBlockSpec | None:
     caps = [g for g in stated.left if g.dimension == dimension_of("F")]
     volts = [g for g in stated.left if g.dimension == dimension_of("V")]
     if len(volts) != 1 or len(caps) + 1 != len(stated.left):
+        return None
+    unread = list(text)
+    for given in stated.left:
+        unread[given.start : stated.after_at(given)] = " " * (stated.after_at(given) - given.start)
+    if _UNREAD_SIZE.search("".join(unread)):
         return None
     supply = volts[0]
     if not _SOURCE.match(text[stated.after_at(supply) :]) and not _FEED.search(
