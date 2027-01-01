@@ -20,7 +20,7 @@ from app.modules.chat.related.related_prompts import (
     schedule_related_prompts,
     validated_questions,
 )
-from app.modules.chat.related.related_questions import _digit_skeleton, accepted_questions
+from app.modules.chat.related.related_questions import accepted_questions
 from app.modules.chat.service import list_messages_page
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import DoneEvent, take_related_prompts_event
@@ -28,14 +28,14 @@ from app.modules.chat.turn_outcome import TurnOutcome
 
 PHYSICS = "what is the force on a 10 kg object accelerating at 3 m/s^2"
 PHYSICS_FOLLOWUPS = [
-    "Why is the force the product of mass and acceleration?",
-    "What changes if this object is already moving?",
-    "How do you find the acceleration from the force and the mass?",
+    "A 4 kg cart is pushed with 20 N. What is its acceleration?",
+    "A net force of 60 N gives a box 5 m/s². What is its mass?",
+    "Find the weight of a 12 kg bag on Earth",
 ]
 CHEMISTRY = "Calculate the molar mass of glucose"
 CHEMISTRY_FOLLOWUPS = [
-    "Why do we add the atomic masses?",
-    "What if it were sucrose instead?",
+    "Calculate the molar mass of sucrose",
+    "What is the percent by mass of carbon in glucose?",
     "How many moles are in 90 g of glucose?",
 ]
 
@@ -52,30 +52,26 @@ async def test_subject_question_returns_the_models_questions(
     answer: str,
     followups: list[str],
 ) -> None:
-    result = RelatedQuestions(practice=False, questions=followups)
+    result = RelatedQuestions(questions=followups)
     prompts = await validated_questions(Settings(), question, answer, result=result)
 
     assert prompts == followups
-    for prompt in prompts:
-        assert _digit_skeleton(prompt) != _digit_skeleton(question)
-        assert prompt != question
+    assert question not in prompts
 
 
 async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
-    spaced = "Why does a force of $x=5$ give a different value?"
+    spaced = "Find the force when $x=5$ on this spring"
     glued_radical = r"Why does $^5\sqrt{x} = 0^5$ equal zero?"
     glued_variable = "What is the value of $x5$ here?"
-    result = RelatedQuestions(
-        practice=False, questions=[spaced, glued_radical, "How", *PHYSICS_FOLLOWUPS[:2]]
-    )
+    result = RelatedQuestions(questions=[spaced, glued_radical, "How", *PHYSICS_FOLLOWUPS[:2]])
     prompts = await validated_questions(
         Settings(), PHYSICS, "The force is 30 newtons.", result=result
     )
     assert prompts == [
-        "Why does a force of x = 5 give a different value?",
+        "Find the force when x = 5 on this spring",
         *PHYSICS_FOLLOWUPS[:2],
     ]
-    result = RelatedQuestions(practice=False, questions=[glued_variable, *PHYSICS_FOLLOWUPS])
+    result = RelatedQuestions(questions=[glued_variable, *PHYSICS_FOLLOWUPS])
     prompts = await validated_questions(
         Settings(), PHYSICS, "The force is 30 newtons.", result=result
     )
@@ -84,29 +80,95 @@ async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
     assert prompts == PHYSICS_FOLLOWUPS
 
 
-async def test_a_digit_change_is_dropped_outside_practice() -> None:
-    tweaked = "what is the force on a 11 kg object accelerating at 3 m/s^2"
-    result = RelatedQuestions(practice=False, questions=[tweaked, *PHYSICS_FOLLOWUPS])
-    prompts = await validated_questions(
-        Settings(), PHYSICS, "The force is 30 newtons.", result=result
-    )
-
-    assert tweaked not in prompts
-    assert prompts == PHYSICS_FOLLOWUPS
-
-
-async def test_a_sum_follow_up_that_drops_both_numbers_is_rejected() -> None:
-    drifted = (
-        "Why does adding two positive numbers always result in a larger number "
-        "than either of the original numbers?"
-    )
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
-    kept = ["What is 3 + 5?", "Why does 3 + 4 equal 7?", "How can 4 + 3 also make 7?"]
-    result = RelatedQuestions(practice=False, questions=[drifted, *kept])
+async def test_why_and_what_if_about_the_problem_are_no_similar_problems() -> None:
+    """Owner, 2027-01-01: close problems, never a what-if or a why on the same answer."""
+    digging = [
+        "Why does adding two positive numbers always result in a larger number?",
+        "What if 3 was 5 instead?",
+        "And if you add 7 more?",
+    ]
+    close = ["What is 13 + 58?", "Solve x + 4 = 7", "How can 4 + 3 also make 7?"]
+    result = RelatedQuestions(questions=[*digging, *close])
     prompts = await validated_questions(Settings(), "3+4", "3 + 4 = 7", result=result)
 
-    assert drifted not in prompts
-    assert prompts == kept
+    assert prompts == close
+
+
+@pytest.mark.parametrize(
+    ("question", "similar"),
+    [
+        ("x^2 = 4", "Solve x² = x + 1"),
+        ("differentiate cos x", "Find the derivative of sin x"),
+        ("how to become smart", "Effective ways of reading"),
+    ],
+)
+async def test_the_owners_similar_questions_are_kept(question: str, similar: str) -> None:
+    """None ends in "?", and none has to share a word with what was asked."""
+    result = RelatedQuestions(questions=[similar])
+    answer = "Sleep well, practise a little every day and ask why things work. " * 6
+    assert await validated_questions(Settings(), question, answer, result=result) == [similar]
+
+
+@pytest.mark.parametrize(
+    ("candidate", "kept"),
+    [
+        ("Solve 2x = 9", True),
+        ("Solve √x = 5", True),
+        ("Ways to read faster", True),
+        ("x² = x + 1", False),
+        ("Reading", False),
+        ("Ways to read", False),
+        # The maths just asked, in other words.
+        ("Solve x² = 4", False),
+        ("What is x if x^2=4?", False),
+    ],
+)
+def test_four_words_or_one_beside_maths_make_a_question(candidate: str, kept: bool) -> None:
+    assert bool(accepted_questions("x^2 = 4", [candidate], practice=True)) is kept
+
+
+async def _solved_reply(answered: Any, fake_redis: Any, **kwargs: Any) -> tuple[Any, Any]:
+    with patch.object(related_prompts, "complete_structured", AsyncMock(**answered)) as ask:
+        task = schedule_related_prompts(
+            fake_redis,
+            Settings(),
+            message_id="m1",
+            result=None,
+            allow_general=False,
+            **kwargs,
+        )
+        return await take_related_prompts_event(task), ask
+
+
+async def test_a_directly_solved_problem_asks_for_similar_ones_after_done(fake_redis) -> None:
+    """ "Solve x+1=2" is answered by the server with no model: one small call names them."""
+    similar = ["Solve 2x + 1 = 7", "Solve x/3 = 4"]
+    event, ask = await _solved_reply(
+        {"return_value": RelatedQuestions(questions=similar)},
+        fake_redis,
+        question="Solve x+1=2",
+        answer="x + 1 = 2\n\n**x = 1**",
+    )
+    assert event is not None and event["prompts"] == similar
+    ask.assert_awaited_once()
+    assert await load_related_prompts(fake_redis, "m1") == similar
+
+
+async def test_a_failed_call_after_done_leaves_the_reply_without_questions(fake_redis) -> None:
+    event, _ = await _solved_reply(
+        {"side_effect": RuntimeError("down")},
+        fake_redis,
+        question="Solve x+1=2",
+        answer="**x = 1**",
+    )
+    assert event is None
+
+
+@pytest.mark.parametrize("question", ["hi", "remind me to call mom at 5"])
+async def test_a_server_line_about_no_problem_asks_no_model(question: str, fake_redis) -> None:
+    event, ask = await _solved_reply({}, fake_redis, question=question, answer="Hey! What's up?")
+    assert event is None
+    ask.assert_not_awaited()
 
 
 def test_an_arithmetic_follow_up_still_asks_for_more() -> None:
@@ -116,7 +178,7 @@ def test_an_arithmetic_follow_up_still_asks_for_more() -> None:
 
 @pytest.mark.parametrize("text", ["how's your day", "hi"])
 async def test_chitchat_drops_questions_from_the_reply(text: str, fake_redis) -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis, Settings(), message_id="m1", question=text, answer="Pretty good.", result=result
     )
@@ -152,7 +214,7 @@ async def test_done_payload_does_not_wait_for_the_follow_up() -> None:
 
 
 async def test_schedule_caches_questions_for_reopen(fake_redis) -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -173,7 +235,7 @@ async def test_a_chats_reply_keeps_its_first_question_for_the_follow_up_nudge(fa
     from app.modules.notifications.engagement_state import latest_follow_up
 
     user_id, chat_id, message_id = uuid4(), uuid4(), uuid4()
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     event = await related_prompts._related_prompts_event(
         fake_redis,
         Settings(),
@@ -216,7 +278,7 @@ async def test_a_line_the_turn_did_not_read_as_asked_is_read_in_the_pool(
         return fn(*args)
 
     monkeypatch.setattr(related_prompts, "follow_up_topic", recording)
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     monkeypatch.setattr("app.core.sympy_executor.run_sympy", inline)
     task = schedule_related_prompts(
         fake_redis,
@@ -244,7 +306,7 @@ async def test_follow_ups_stop_at_the_global_spend_cap(
     from app.services.quota import record_global_spend
 
     await record_global_spend(fake_redis, spent_usd)
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis,
         Settings(daily_global_spend_usd=cap_usd),
@@ -262,7 +324,7 @@ async def test_follow_ups_stop_at_the_global_spend_cap(
 async def test_a_stopped_or_cut_off_reply_gets_no_follow_ups(
     completion: Completion, fake_redis
 ) -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -321,7 +383,7 @@ def _page_rows(assistant_id):
 async def test_reopen_reads_the_cache_and_does_not_call_the_model(fake_redis) -> None:
     assistant_id = uuid4()
     # Cached by the write the turn makes after done.
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -843,11 +905,11 @@ async def test_a_tapped_follow_up_with_a_short_reply_still_gets_its_chips(fake_r
         "13.4 cm. The area problem only needs length × width."
     )
     chips = [
-        "Why is area length times width?",
-        "What if the perimeter was 40 cm?",
-        "How does doubling width change area?",
+        "A square has a perimeter of 36 cm. What is its area?",
+        "Find the perimeter of a 5 cm by 9 cm rectangle",
+        "A rectangle has an area of 50 cm² and is twice as long as wide. How wide is it?",
     ]
-    result = RelatedQuestions(practice=False, questions=chips)
+    result = RelatedQuestions(questions=chips)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -869,11 +931,11 @@ async def test_a_tapped_chip_on_a_topic_of_its_own_gets_its_chips(fake_redis) ->
     reply = "Right angles make walls, rooms and bricks fit together without gaps."
     await fake_redis.set("related_prompts:shown:u1:c1", json.dumps([chip]))
     chips = [
-        "Why is area length times width?",
-        "What if the perimeter was 40 cm?",
-        "How does doubling width change area?",
+        "A square has a perimeter of 36 cm. What is its area?",
+        "Find the perimeter of a 5 cm by 9 cm rectangle",
+        "A rectangle has an area of 50 cm² and is twice as long as wide. How wide is it?",
     ]
-    result = RelatedQuestions(practice=False, questions=chips)
+    result = RelatedQuestions(questions=chips)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -891,9 +953,7 @@ async def test_a_tapped_chip_on_a_topic_of_its_own_gets_its_chips(fake_redis) ->
 
 async def test_a_new_topic_two_lines_after_a_problem_gets_its_own_follow_ups() -> None:
     result = RelatedQuestions(
-        practice=False,
         questions=[
-            "Why set length to 2w?",
             "Is the Lisbon Card worth buying?",
             "How do I get from the airport to Alfama?",
             "Is Sintra worth a day trip from Lisbon?",
@@ -902,7 +962,6 @@ async def test_a_new_topic_two_lines_after_a_problem_gets_its_own_follow_ups() -
     prompts = await validated_questions(
         Settings(), _LISBON, _LISBON_REPLY, RECT_WINDOW, result=result
     )
-    # The rectangle's step left the topic.
     assert prompts == [
         "Is the Lisbon Card worth buying?",
         "How do I get from the airport to Alfama?",
@@ -983,14 +1042,11 @@ def test_a_question_about_lists_is_not_a_read_of_the_todo_list(question: str) ->
 async def test_a_tapped_why_keeps_the_follow_ups_coming() -> None:
     why = "Why do we divide distance by time to get speed?"
     followups = [
-        "Why is average speed not the mean of two speeds?",
         "A car travels 120 km in 2 hours. What is its average speed?",
-        "What if the bike stopped for 30 minutes?",
-        "How long would 90 km take at that speed?",
+        "A train covers 90 km at 60 km/h. How long does it take?",
+        "How far does a runner go in 20 minutes at 12 km/h?",
     ]
-    result = RelatedQuestions(
-        practice=False, questions=[followups[0], BIKE, followups[2], followups[3]]
-    )
+    result = RelatedQuestions(questions=[followups[0], BIKE, *followups[1:]])
     prompts = await validated_questions(
         Settings(),
         why,
@@ -999,24 +1055,23 @@ async def test_a_tapped_why_keeps_the_follow_ups_coming() -> None:
         result=result,
     )
 
-    assert prompts == [followups[0], followups[2], followups[3]]
+    assert prompts == followups
 
 
 AVERAGE = "A car goes from rest to 75 km/h in 5 s. What is its average acceleration?"
 
 
-async def test_a_non_practice_follow_up_is_one_short_line() -> None:
-    restated = "A car goes from rest to 90 km/h in 6 s. What is its average acceleration?"
-    too_long = "How would the acceleration change if the car took twice as long to reach 75 km/h?"
-    short = [
-        "Why convert km/h to m/s first?",
-        "What if it took 10 s instead?",
-        "How far does the car go in 5 s?",
-    ]
-    result = RelatedQuestions(practice=False, questions=[restated, too_long, *short])
+async def test_a_similar_problem_may_be_long_but_never_a_page() -> None:
+    similar = "A car goes from rest to 90 km/h in 6 s. What is its average acceleration?"
+    too_long = (
+        "A car starts from rest at a red light and speeds up evenly along a straight, level "
+        "road until it reaches 90 km/h after 6 s, then holds that speed for a further 30 s "
+        "before it brakes. What is its average acceleration?"
+    )
+    result = RelatedQuestions(questions=[too_long, similar])
     prompts = await validated_questions(Settings(), AVERAGE, "a = 4.17 m/s^2", result=result)
 
-    assert prompts == short
+    assert prompts == [similar]
 
 
 def test_math_counts_as_what_the_phone_shows() -> None:
@@ -1039,18 +1094,17 @@ SOURDOUGH_REPLY = (
 )
 
 
-async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
-    followups = [
-        "How do I know it's ready?",
-        "Can I use whole wheat flour?",
+async def test_an_everyday_question_gets_nearby_topics_to_learn() -> None:
+    nearby = [
+        "Best flours for baking bread",
         "What is the capital of France?",
-        "Why does my starter smell like acetone?",
+        "How do you bake bread in a Dutch oven?",
     ]
-    result = RelatedQuestions(practice=False, questions=followups)
+    result = RelatedQuestions(questions=["What if I skip a feeding?", *nearby])
     prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
 
-    # The capital of France left the topic.
-    assert prompts == [followups[0], followups[1], followups[3]]
+    # The answering model wrote them beside its reply: no word of it has to come back.
+    assert prompts == nearby
 
 
 @pytest.mark.parametrize(
@@ -1067,7 +1121,7 @@ async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
 async def test_drafts_reminders_updates_and_small_talk_get_no_follow_ups(
     question: str, fake_redis
 ) -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -1119,7 +1173,7 @@ def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str)
 
 
 async def test_a_short_reply_or_a_greeting_turn_gets_no_everyday_follow_ups(fake_redis) -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     short = await validated_questions(Settings(), SOURDOUGH, "Flour and water.", result=result)
     small_talk = await validated_questions(
         Settings(),
@@ -1147,7 +1201,7 @@ async def test_a_short_reply_or_a_greeting_turn_gets_no_everyday_follow_ups(fake
 
 
 async def test_a_subject_problem_ignores_the_everyday_switch() -> None:
-    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    result = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
     prompts = await validated_questions(
         Settings(), PHYSICS, "The force is 30 newtons.", allow_general=False, result=result
     )
@@ -1156,7 +1210,7 @@ async def test_a_subject_problem_ignores_the_everyday_switch() -> None:
 
 
 async def test_the_model_may_return_no_follow_ups() -> None:
-    result = RelatedQuestions(practice=False, questions=[])
+    result = RelatedQuestions(questions=[])
     prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
 
     assert prompts == []
@@ -1191,20 +1245,6 @@ def test_a_reminder_or_memory_command_gets_no_follow_ups(command: str) -> None:
     assert not general_question(command, SOURDOUGH_REPLY)
 
 
-async def test_a_vague_what_if_is_dropped_for_one_that_names_the_change() -> None:
-    vague = "What if it was 5?"
-    named = [
-        "What if $3x + 3 = 5$?",
-        "Why subtract 3 from both sides first?",
-        "Could 3x + 3 = 3 have a negative x?",
-    ]
-    result = RelatedQuestions(practice=False, questions=[vague, *named])
-    prompts = await validated_questions(Settings(), "3x+3=3", "x = 0", result=result)
-
-    assert vague not in prompts
-    assert len(prompts) == 3
-
-
 @pytest.mark.parametrize("count", range(5))
 async def test_practice_keeps_zero_to_three_without_refilling(count: int) -> None:
     exercises = [
@@ -1213,14 +1253,14 @@ async def test_practice_keeps_zero_to_three_without_refilling(count: int) -> Non
         "What is x if 4x = 10?",
         "What is x if 2x = 18?",
     ][:count]
-    result = RelatedQuestions(practice=True, questions=exercises)
+    result = RelatedQuestions(questions=exercises)
     prompts = await validated_questions(Settings(), "3x = 3", "Divide by 3. x = 1.", result=result)
     assert prompts == exercises[:3]
 
 
 async def test_practice_can_change_the_scenario_and_use_two_sentences() -> None:
     exercise = "Mohammed drove 60 miles in 30 minutes. What was his average speed in mph?"
-    result = RelatedQuestions(practice=True, questions=[exercise, exercise])
+    result = RelatedQuestions(questions=[exercise, exercise])
     prompts = await validated_questions(
         Settings(), BIKE, "The average speed is 15 km/h.", result=result
     )
@@ -1235,9 +1275,9 @@ def test_practice_reuses_a_method_without_repeating_the_problem() -> None:
     ) == [new]
 
 
-async def test_general_keeps_one_related_question_after_filtering() -> None:
+async def test_one_question_is_shown_when_only_one_is_near() -> None:
     related = "How do I store my sourdough starter?"
-    result = RelatedQuestions(practice=False, questions=[related, "What is the capital of France?"])
+    result = RelatedQuestions(questions=[related, "What if it was 5?"])
     prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
     assert prompts == [related]
 
@@ -1357,12 +1397,12 @@ def test_a_reply_that_names_the_users_day_and_the_subject_does_not_work_the_prob
 @pytest.mark.parametrize(
     ("candidate", "shown"),
     [
-        ("Why is v_{0} zero for this car?", "Why is v₀ zero for this car?"),
-        ("Why is v_i lower than 20 m/s?", "Why is vᵢ lower than 20 m/s?"),
+        ("Find v_{0} for a car that stops in 4 s", "Find v₀ for a car that stops in 4 s"),
+        ("When is v_i lower than 20 m/s?", "When is vᵢ lower than 20 m/s?"),
         # No character lowers an f or a word: the prompt names such a quantity in words.
-        ("What if v_f was 30 m/s?", None),
-        ("What if v_max was 30 m/s?", None),
-        ("Why is $v_f = 20$ m/s here?", None),
+        ("How long until v_f is 30 m/s?", None),
+        ("How long until v_max is 30 m/s?", None),
+        ("When is $v_f = 20$ m/s here?", None),
         # A name in code is no symbol.
         ("What does x_train hold in this code?", "What does x_train hold in this code?"),
     ],

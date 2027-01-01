@@ -1,10 +1,11 @@
-"""Which turns get follow-up questions, and which of the model's candidates are kept.
+"""Which turns get similar questions, and which of the model's candidates are kept.
 
 ``related_prompts`` asks the model and caches the result; this module holds the
 rules on either side of that call, with no model and no Redis: whether a turn
 continues a subject problem (``follow_up_thread``) or is a real general question
-(``follow_up_topic``), and which candidate questions are short, on topic and new
-(``accepted_questions``).
+(``follow_up_topic``), and which candidates stand alone, are short enough to tap and are new
+(``accepted_questions``). A similar question is a nearby problem or topic, so it need not
+share a word with the question ("how to become smart": "Effective ways of reading").
 """
 
 from __future__ import annotations
@@ -17,13 +18,8 @@ from typing import Any, NamedTuple
 from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
 from app.modules.chat.follow_up_units import SYMBOLS
-from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topic_words
 from app.modules.chat.related.latex import MATH_SPAN, chip_text
-from app.modules.chat.related.repeats import (
-    changes_a_kept_symbol,
-    changes_a_kept_unit,
-    repeats_earlier,
-)
+from app.modules.chat.related.repeats import repeats_earlier
 from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
@@ -36,11 +32,6 @@ from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 MAX_QUESTIONS = 3
 _ANSWER_CHARS = 800
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-# "What if it was 5?" does not say what is 5: the 3, the right side, or x.
-_VAGUE_WHAT_IF = re.compile(
-    r"^what\s+if\s+(?:it|that|this|they)\s+(?:was|were|is|are)\s+[-+]?\d[\d.,]*\s*\??$",
-    re.IGNORECASE,
-)
 # A word in any script: "Какой", "ዶሮ" and "pâte" count as words, not only ASCII.
 # The marks written on a letter are part of its word, though a pattern takes none for a letter:
 # without them "क्या" and "উত্তর" were cut into pieces too short to count.
@@ -50,24 +41,20 @@ _WORD = re.compile(rf"[^\W\d_](?:[^\W\d_]|[{_MARKS}])+")
 _GLUED_RADICAL = re.compile(r"\^\s*\d+\s*\\sqrt")
 _GLUED_VARIABLE = re.compile(r"(?<![A-Za-z\\^_{])[A-Za-z]\d+")
 _MIN_QUESTION_WORDS = 4
-# One line on a phone, two at most: a follow-up is a tap, not a problem set.
-_MAX_QUESTION_CHARS = 64
-_MAX_QUESTION_WORDS = 12
-_MAX_PRACTICE_CHARS = 160
-_MAX_PRACTICE_WORDS = 28
+# A problem with its setup, or a topic in a natural line: the phone shows one line of it.
+_MAX_QUESTION_CHARS = 160
+_MAX_QUESTION_WORDS = 28
+# A digit or a maths sign: "Solve x² = x + 1" is a whole question in one word.
+_MATHS_SIGN = re.compile(r"[\d=+*/^√∛∫∑π²³⁰¹⁴-⁹<>≤≥±÷\u00d7\u2212]")
+# "x²" is a symbol with its power, no word.
+_POWERS = re.compile(r"[²³¹⁰-₟]")
 # A general answer this short is a quick reply or a question back to the user.
 _GENERAL_MIN_ANSWER_CHARS = 280
 _GENERAL_MIN_QUESTION_WORDS = 3
-_CONTENT_WORD = re.compile(rf"[{LATIN}]{{5,}}")
-_UNIT_TOKEN = re.compile(r"[a-z]+/[a-z]+")
-
-
-def _digit_skeleton(text: str) -> str:
-    return _NUMBER.sub("#", collapse_ws(text).casefold())
 
 
 def _folded_question(text: str) -> str:
-    return collapse_ws(text).casefold().rstrip("?").strip()
+    return collapse_ws(text).casefold().rstrip("?. ")
 
 
 def _prev_significant(text: str) -> str:
@@ -127,16 +114,21 @@ def _symbols_stay_apart(text: str) -> bool:
     return True
 
 
-def _fits_question(visible: str, practice: bool) -> bool:
-    """A practice exercise may include a setup sentence before the question."""
-    chars = _MAX_PRACTICE_CHARS if practice else _MAX_QUESTION_CHARS
-    words = _MAX_PRACTICE_WORDS if practice else _MAX_QUESTION_WORDS
-    if len(visible) > chars or len(visible.split()) > words:
+def _fits_question(visible: str) -> bool:
+    """One line to tap: an exercise may hold a setup sentence before what it asks."""
+    if len(visible) > _MAX_QUESTION_CHARS or len(visible.split()) > _MAX_QUESTION_WORDS:
         return False
-    body = visible[:-1]
-    if re.search(r"[!?:;]\s+\S", body):
+    body = visible.rstrip("?")
+    return not re.search(r"[!?:;]\s+\S", body) and len(re.findall(r"\.\s+\S", body)) <= 1
+
+
+def _says_enough(visible: str) -> bool:
+    """Four words, or one beside a digit or a maths sign ("What is 3 + 5?"): the phone's rule
+    too. "How" and "x + 1" name nothing."""
+    if not _WORD.search(_POWERS.sub(" ", visible)):
         return False
-    return len(re.findall(r"\.\s+\S", body)) <= (1 if practice else 0)
+    words = [word for word in visible.split() if any(char.isalpha() for char in word)]
+    return len(words) >= _MIN_QUESTION_WORDS or _MATHS_SIGN.search(visible) is not None
 
 
 # A symbol with a subscript written bare: "v_f", "v_0", "x_{1}", read as maths so the chip
@@ -195,12 +187,15 @@ class _Prepared(NamedTuple):
     shown: str
 
 
-def _prepare_question(candidate: str, *, practice: bool = False) -> _Prepared | None:
-    """A short full question with a variable and a number kept apart, or none."""
+def _prepare_question(candidate: str) -> _Prepared | None:
+    """A whole question or topic, with a variable and a number kept apart, or none. It need
+    not end in "?": "Find the derivative of sin x" and "Effective ways of reading" do not."""
     cleaned = sentence_case(_typeset_symbols(collapse_ws(candidate).strip("\"'“”")))
     if not cleaned.endswith("?") and _QUESTION_OPENER.match(cleaned):
         # The model left off the mark ("why does everest grow taller"): the question is whole.
         cleaned = cleaned.rstrip(".") + "?"
+    if ". " not in cleaned:
+        cleaned = cleaned.rstrip(".")
     if not _symbols_stay_apart(cleaned):
         return None
     compared = MATH_SPAN.sub(lambda span: f"${_space_math_span(span.group(1))}$", cleaned)
@@ -209,149 +204,65 @@ def _prepare_question(candidate: str, *, practice: bool = False) -> _Prepared | 
     shown = chip_text(compared)
     if shown is None:
         return None
-    letter_words = _WORD.findall(shown)
-    # A sum such as "What is 3 + 5?" is short, and it still names the problem.
-    # "How" does not.
-    short_with_number = _NUMBER.search(shown) is not None and len(letter_words) >= 2
-    long_enough = len(letter_words) >= _MIN_QUESTION_WORDS or short_with_number
-    if not shown.endswith("?") or not long_enough or not _fits_question(shown, practice):
+    if not _says_enough(shown) or not _fits_question(shown):
         return None
     return _Prepared(compared, shown)
 
 
-# "What if it took 10 s?" and "Why does that work?" point back at the
-# problem instead of naming it; a short follow-up is allowed to.
-_BACK_REFERENCE = re.compile(
-    r"^(?:what|and) if\b|\b(?:it|its|it's|this|that|these|those|they|same|instead)\b",
-    re.IGNORECASE,
-)
+# A question about the answer just given is no similar one (owner, 2027-01-01). Only the
+# opener says so: "Why is the sky blue?" is a topic of its own, so a why goes only under a
+# problem, where it asks about the working.
+_WHAT_IF = re.compile(r"^(?:what|and) if\b", re.IGNORECASE)
+_WHY = re.compile(r"^why\b", re.IGNORECASE)
 
 
-def _keep_question(
-    question: str,
-    candidate: str,
-    problem: str | None,
-    anchors: set[str],
-    practice: bool,
-) -> bool:
+def _keep_question(question: str, candidate: str, problem: str | None, practice: bool) -> bool:
     cleaned = collapse_ws(candidate)
-    if practice and re.match(r"^(?:why|what if)\b", cleaned, re.IGNORECASE):
+    if _WHAT_IF.match(cleaned) or (practice and _WHY.match(cleaned)):
         return False
-    if _VAGUE_WHAT_IF.match(cleaned):
+    if "suggestion" in cleaned.casefold():
         return False
-    if not cleaned:
+    return not any(
+        _folded_question(cleaned) == _folded_question(asked) or _same_maths(cleaned, asked)
+        for asked in (question, problem)
+        if asked
+    )
+
+
+_WORDS = re.compile(r"[^\W\d_]{2,}|[\s$?.,]+")
+
+
+def _same_maths(candidate: str, asked: str) -> bool:
+    """The maths just asked under other words: "Solve x² = 4" after "x^2 = 4"."""
+    one, other = (_WORDS.sub("", t.casefold().translate(SYMBOLS)) for t in (candidate, asked))
+    if not re.search(r"[=+*/^√]", other):
         return False
-    folded = cleaned.casefold()
-    if _folded_question(cleaned) == _folded_question(question):
-        return False
-    if "suggestion" in folded:
-        return False
-    if not practice and _digit_skeleton(cleaned) == _digit_skeleton(question):
-        return False
-    if (
-        problem is not None
-        and problem != question
-        and _folded_question(cleaned) == _folded_question(problem)
-    ):
-        return False
-    # A new exercise may replace every original value, including both operands.
-    if practice and _NUMBER.search(cleaned):
-        source = (problem or question).translate(SYMBOLS)
-        operators = set(source).intersection("=+-*/√^")
-        if operators.intersection(cleaned.translate(SYMBOLS)):
-            return True
-    if anchors and not (_mentions_anchor(cleaned, anchors) or _BACK_REFERENCE.search(cleaned)):
-        return False
-    return True
-
-
-def _problem_anchors(question: str) -> set[str]:
-    folded = collapse_ws(question).casefold()
-    numbers = set(_NUMBER.findall(folded))
-    if not numbers:
-        return set()
-    # "Why convert km/h to m/s first?" names the problem by its unit.
-    return numbers | set(_CONTENT_WORD.findall(folded)) | set(_UNIT_TOKEN.findall(folded))
-
-
-def topic_anchors(question: str, reply: str) -> set[str]:
-    """Words that keep a general follow-up on the user's topic.
-
-    The question's words, and the topic words of the whole reply's prose: "Can I use
-    whole wheat flour?" stays with a sourdough answer that mentions flour. The reply's
-    first 800 characters and its five-letter words were too few: under a flat-tire answer
-    "How do I jack up the car?" and "Do I need to torque the nuts?" were dropped
-    (2026-10-29). Fillers ("good", "sure"), links and code are no topic. A question in a
-    script without Latin letters has none, and the check stays off.
-    """
-    asked = {
-        word
-        for word in TOPIC_WORD.findall(collapse_ws(question).casefold())
-        if word not in STOP_WORDS
-    }
-    if not asked:
-        return set()
-    return asked | topic_words(straighten_apostrophes(_reply_prose(reply)))
-
-
-_LINK = re.compile(r"https?://\S+")
-
-
-def _reply_prose(reply: str) -> str:
-    """The reply without its fenced blocks and links."""
-    kept, last = [], 0
-    for fence in iter_fences(reply):
-        kept.append(reply[last : fence.start])
-        last = fence.end
-    kept.append(reply[last:])
-    return _LINK.sub(" ", "".join(kept))
-
-
-def _mentions_anchor(follow_up: str, anchors: set[str]) -> bool:
-    folded = collapse_ws(follow_up).casefold()
-    # A reply's topic words are singular: "nut" anchors "the nuts".
-    return any(re.search(rf"\b{re.escape(anchor)}s?\b", folded) for anchor in anchors)
+    return one.endswith(other) and not re.search(r"[\d.]$", one[: -len(other)])
 
 
 def accepted_questions(
     question: str,
     raw: list[str],
     problem: str | None = None,
-    anchors: set[str] | None = None,
     earlier: Sequence[str] = (),
     *,
     practice: bool = False,
 ) -> list[str]:
-    """The candidates to show: short, on topic, and new to the chat. ``earlier`` is what
-    it already asked: the user's earlier lines and the questions shown before."""
-    if anchors is None:
-        anchors = _problem_anchors(question)
-        if problem is not None and problem != question:
-            anchors |= _problem_anchors(problem)
+    """The candidates to show: whole, and new to the chat. ``earlier`` is what it already
+    asked: the user's earlier lines and the questions shown before. ``practice``: the reply
+    worked a problem, so they are problems too."""
     kept: list[_Prepared] = []
     for item in raw:
-        prepared = _prepare_question(item, practice=practice)
+        prepared = _prepare_question(item)
         # Held to the user's words as written: their x^2, never the chip's x².
-        if prepared is None or not _keep_question(
-            question, prepared.compared, problem, anchors, practice
-        ):
+        if prepared is None or not _keep_question(question, prepared.compared, problem, practice):
             continue
-        if _repeats(prepared, earlier, kept) or (
-            not practice and _changes_a_kept_quantity(prepared, kept)
-        ):
+        if _repeats(prepared, earlier, kept):
             continue
         kept.append(prepared)
         if len(kept) == MAX_QUESTIONS:
             break
     return [line.shown for line in kept]
-
-
-def _changes_a_kept_quantity(prepared: _Prepared, kept: Sequence[_Prepared]) -> bool:
-    """A second what-if in one set on a symbol, or in a unit, one before it changes."""
-    for form in ("compared", "shown"):  # $v_0$ as the model wrote it, v₀ as it shows
-        if changes_a_kept_symbol(getattr(prepared, form), [getattr(line, form) for line in kept]):
-            return True
-    return changes_a_kept_unit(prepared.shown, [line.shown for line in kept])
 
 
 def _repeats(prepared: _Prepared, earlier: Sequence[str], kept: Sequence[_Prepared]) -> bool:

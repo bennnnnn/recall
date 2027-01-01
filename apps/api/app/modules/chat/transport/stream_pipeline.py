@@ -118,10 +118,12 @@ async def register_and_enqueue_finalize(
         outcome.memory_hints = list(ctx.memory_hints)
         outcome.context_summarized = ctx.context_summarized
         outcome.title_wait = await _title_wait(redis, ctx, assistant_text)
-        # The last answer round is the only source of questions.
+        # The last answer round names the questions. A reply the server wrote had none: its
+        # similar problems are asked for after ``done`` (never for a call's spoken turn).
+        server_wrote = ctx.instant_reply is not None and not settings.spoken_turn
         outcome.related_task = (
             None
-            if not ctx.wants_follow_ups or ctx.related_questions is None
+            if not ctx.wants_follow_ups or (ctx.related_questions is None and not server_wrote)
             else schedule_related_prompts(
                 redis,
                 settings,
@@ -134,6 +136,7 @@ async def register_and_enqueue_finalize(
                 chat=(str(ctx.user_id), str(ctx.chat_id)),
                 followed=followed_for_questions(ctx),
                 result=ctx.related_questions,
+                locale=ctx.user.locale if ctx.user is not None else None,
             )
         )
     await mark_pending_finalize(redis, ctx.chat_id)

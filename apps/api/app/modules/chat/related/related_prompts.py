@@ -1,6 +1,8 @@
-"""Follow-up questions under an answer, about what the user just asked.
+"""Similar questions under an answer, close to what the user just asked.
 
-The reply stream supplies the candidates. Only local checks and caching run here.
+The reply stream supplies the candidates; only local checks and caching run here. A reply
+the server solved and wrote itself has no answering model, so its candidates come from one
+small call after ``done``, best-effort and never in the stream's way.
 The strings are cached in Redis under the assistant message id so reopening the
 chat does not call the model again.
 """
@@ -19,15 +21,16 @@ from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.core.turn_spend import outside_turn
+from app.gateways.litellm_gateway import complete_structured
+from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.self_read import asks_about_self
 from app.modules.chat.follow_up_thread import Followed
-from app.modules.chat.related.model_prompts import RelatedQuestions
+from app.modules.chat.related.model_prompts import SOLVED_SYSTEM, RelatedQuestions
 from app.modules.chat.related.related_questions import (
     MAX_QUESTIONS,
     accepted_questions,
     answer_excerpt,
     follow_up_topic,
-    topic_anchors,
 )
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import build_related_prompts_event
@@ -35,6 +38,7 @@ from app.modules.chat.turn_prep.followups import role_content_dicts
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.quota import global_spend_exceeded
 from app.services.stem.problem_followup import follow_up_lines, message_role_content
+from app.services.text.locale import locale_display_name
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -42,6 +46,10 @@ logger = logging.getLogger(__name__)
 RELATED_PROMPTS_TTL_SECONDS = 7 * 24 * 60 * 60
 _KEY = "related_prompts:{message_id}"
 _FORGET_BATCH = 500
+# The one call after ``done``, for a reply the server wrote: three short lines of JSON.
+_AFTER_DONE_SECONDS = 6.0
+_AFTER_DONE_TOKENS = 320
+_PROBLEM_CHARS = 500
 # The questions shown in one chat, newest first. It names the user, so the account purge
 # (``purge_user_redis_keys``) drops it; a deleted chat's expires like its replies' cache.
 _SHOWN_KEY = "related_prompts:shown:{user_id}:{chat_id}"
@@ -60,15 +68,16 @@ async def validated_questions(
     allow_general: bool = True,
     shown: Sequence[str] = (),
     followed: Followed | None = None,
-    result: RelatedQuestions,
+    result: RelatedQuestions | None,
+    locale: str | None = None,
 ) -> list[str]:
-    """Up to three short follow-up questions about what the user asked.
+    """Up to three questions similar to what the user asked.
 
     None repeats what the chat already asked: the user's earlier lines, or the questions
     ``shown`` under earlier replies. A tapped one of those stays on its problem.
     ``followed``: what the turn's reads say the line follows (``chat.follow_up_read``).
     """
-    if not result.asks or not result.questions:
+    if result is not None and (not result.asks or not result.questions):
         return []
     # The subject readers parse with SymPy: read them in the pool, never on the loop.
     topic = await read_off_loop(
@@ -84,21 +93,53 @@ async def validated_questions(
     if topic is None:
         return []
     kind, problem = topic
-    if not answer_excerpt(answer):
+    said = answer_excerpt(answer)
+    if not said:
         return []
-    anchors = None if kind == "subject" else topic_anchors(question, answer)
     earlier = [*_earlier_user_lines(question, problem, prior), *shown]
+    if result is None:
+        result = await _ask_after_done(settings, problem or question, said, earlier, locale)
+        if result is None:
+            return []
     kept = await read_off_loop(
         accepted_questions,
         question,
         result.questions,
         problem,
-        anchors,
         earlier,
-        practice=result.practice,
+        practice=kind == "subject",
         timeout=settings.subject_read_timeout_seconds,
     )
     return kept or []
+
+
+async def _ask_after_done(
+    settings: Settings, problem: str, answer: str, earlier: Sequence[str], locale: str | None
+) -> RelatedQuestions | None:
+    """The questions for a reply no model wrote ("Solve x+1=2"); None when the call fails."""
+    lines = [f"Problem:\n{collapse_ws(problem)[:_PROBLEM_CHARS]}", f"Answer:\n{answer}"]
+    if earlier:
+        lines.append("Already asked in this chat (never again):\n" + "\n".join(earlier))
+    lines.append(
+        "Write in the language of the problem, or when it is only maths in "
+        f"{locale_display_name(locale)}."
+    )
+    try:
+        return await complete_structured(
+            settings=settings,
+            model_alias=ROUTING.background,
+            messages=[
+                {"role": "system", "content": SOLVED_SYSTEM},
+                {"role": "user", "content": "\n\n".join(lines)},
+            ],
+            schema=RelatedQuestions,
+            max_tokens=_AFTER_DONE_TOKENS,
+            timeout_seconds=_AFTER_DONE_SECONDS,
+            allow_fallback=False,
+        )
+    except Exception:
+        logger.warning("Similar questions failed", exc_info=True)
+        return None
 
 
 def _earlier_user_lines(
@@ -174,7 +215,8 @@ async def _related_prompts_event(
     allow_general: bool = True,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
-    result: RelatedQuestions,
+    result: RelatedQuestions | None,
+    locale: str | None = None,
 ) -> dict[str, Any] | None:
     if await global_spend_exceeded(redis, settings):
         return None
@@ -192,6 +234,7 @@ async def _related_prompts_event(
         shown=shown,
         followed=followed,
         result=result,
+        locale=locale,
     )
     if not prompts:
         return None
@@ -248,9 +291,11 @@ def schedule_related_prompts(
     completion: Completion | None = None,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
-    result: RelatedQuestions,
+    result: RelatedQuestions | None,
+    locale: str | None = None,
 ) -> asyncio.Task[dict[str, Any] | None] | None:
     """Validate and cache the streamed candidates. The transport sends the event after done.
+    ``result`` None asks for them then: the server wrote the reply, so no model named any.
 
     ``prior`` is the turn's recent window, which ties a "why?" to its problem.
     ``chat`` (user id, chat id) keeps the questions shown in it, so none comes back.
@@ -270,7 +315,8 @@ def schedule_related_prompts(
         is None
     ):
         return None
-    # The answer call already accounted for the metadata tokens.
+    # The answer call already accounted for the metadata tokens; a call made here counts on
+    # the Redis spend counter.
     return create_background_task(
         outside_turn(
             _related_prompts_event(
@@ -284,6 +330,7 @@ def schedule_related_prompts(
                 chat=chat,
                 followed=followed,
                 result=result,
+                locale=locale,
             )
         ),
         name="related_prompts",

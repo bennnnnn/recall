@@ -11,9 +11,11 @@ import pytest
 from app.gateways.prompt_cache import EPHEMERAL, with_cache_breakpoint
 from app.models import model_catalog
 from app.models.orm import User
+from app.modules.chat.related import related_prompts
 from app.modules.chat.related.model_prompts import (
     QUESTION_NOTE,
     QuestionStream,
+    RelatedQuestions,
     with_question_prefix,
 )
 from app.modules.chat.related.related_prompts import load_related_prompts
@@ -27,7 +29,7 @@ from app.tests.fakes import isolated_settings
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _ANSWER = "Divide both sides by 3. The result is x = 1."
-_METADATA = '<raylem-questions>{"practice":true,"questions":["What is x if 5x = 20?"]}'
+_METADATA = '<raylem-questions>{"questions":["What is x if 5x = 20?"]}'
 
 
 def test_shared_instructions_precede_each_users_preferences() -> None:
@@ -65,7 +67,7 @@ async def test_metadata_is_hidden_at_every_chunk_boundary() -> None:
         _METADATA[:-2],
         "<raylem-questions>[]",
         _METADATA + " " * 5000,
-        '<raylem-questions>{"practice":"false","questions":[7]}',
+        '<raylem-questions>{"questions":[7]}',
     ],
 )
 async def test_absent_partial_or_invalid_metadata_keeps_the_answer(suffix: str) -> None:
@@ -179,7 +181,7 @@ async def test_provider_disconnect_preserves_only_a_finished_worked_answer(
         yield BLOCK
         if trailer:
             yield "\n<raylem-"
-            yield 'questions>{"practice":'
+            yield 'questions>{"questions":'
         raise ModelUnavailableError("connection lost")
 
     ctx = StreamContext(
@@ -213,3 +215,56 @@ async def test_provider_disconnect_preserves_only_a_finished_worked_answer(
     assert ctx.related_questions is None and "<raylem-" not in text
     if trailer:
         assert ctx.worked_layouts and "0.78" in text
+
+
+@pytest.mark.parametrize(
+    ("solved", "enabled", "spoken", "asked"),
+    [
+        (True, True, False, True),
+        (True, False, False, False),
+        (True, True, True, False),
+        # The answering model named none: nothing near, so no second call.
+        (False, True, False, False),
+    ],
+    ids=["solved", "switched-off", "live-talk", "model-named-none"],
+)
+async def test_only_a_reply_the_server_wrote_asks_after_done(
+    fake_redis: Any, solved: bool, enabled: bool, spoken: bool, asked: bool
+) -> None:
+    answer = "x + 1 = 2\n\n**x = 1**"
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[{"role": "user", "content": "Solve x+1=2"}],
+        run_title=False,
+        user_message_content="Solve x+1=2",
+        reserved_tokens=200,
+        max_output_tokens=200,
+        instant_reply=answer if solved else None,
+        user=User(follow_up_suggestions_enabled=enabled, locale="en"),
+    )
+    outcome = TurnOutcome()
+    similar = RelatedQuestions(questions=["Solve 2x + 1 = 7"])
+    with (
+        patch.object(
+            related_prompts, "complete_structured", AsyncMock(return_value=similar)
+        ) as ask,
+        patch.object(stream_pipeline, "finalize_stream_turn_db", new_callable=AsyncMock),
+        patch.object(stream_pipeline, "enqueue_post_turn_jobs", new_callable=AsyncMock),
+        patch.object(stream_pipeline, "detect_quality_issues"),
+    ):
+        await stream_pipeline.register_and_enqueue_finalize(
+            turn_deps(),
+            fake_redis,
+            isolated_settings(spoken_turn=spoken),
+            ctx,
+            assistant_text=answer,
+            usage={},
+            outcome=outcome,
+        )
+        assert outcome.finalize_task and outcome.message_id
+        await outcome.finalize_task
+        event = await follow_ups_event(outcome.message_id, outcome.related_task)
+    assert ask.await_count == int(asked)
+    assert event["prompts"] == (similar.questions if asked else [])

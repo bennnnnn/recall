@@ -93,7 +93,8 @@ puts the fixed instructions at the start of the first system message, inside the
 provider cache breakpoint. Replies and suggestions remain specific to each message.
 `related/model_prompts.py` separates questions from
 streamed text before display or storage. `related_prompts.py` validates and caches them
-using the rules in `related_questions.py`. No separate inference request is made.
+using the rules in `related_questions.py`. No separate inference request is made, but for a
+reply the server solved and wrote itself: one small call after `done`.
 
 ### Per-machine state on the chat path
 

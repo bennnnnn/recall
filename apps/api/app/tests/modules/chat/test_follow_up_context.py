@@ -28,11 +28,10 @@ async def test_a_loan_follow_up_keeps_related_questions() -> None:
         "$10,124.11 in all, which is the loan paid back plus the down payment. " * 3
     )
     result = RelatedQuestions(
-        practice=False,
         asks=True,
         questions=[
             "Can I pay off the loan early?",
-            "What if I put $3,000 down?",
+            "How does a car loan term change what you pay?",
             "Does a bigger down payment lower the interest?",
         ],
     )
@@ -40,7 +39,7 @@ async def test_a_loan_follow_up_keeps_related_questions() -> None:
 
     assert prompts == [
         "Can I pay off the loan early?",
-        "What if I put $3,000 down?",
+        "How does a car loan term change what you pay?",
         "Does a bigger down payment lower the interest?",
     ]
 
@@ -49,7 +48,7 @@ async def test_a_line_asking_what_recall_knows_about_the_user_gets_no_chips(fake
     """Kebede #29: under "what do u know about me" the chips asked "Who are my best
     friends?". The turn's self read says the line asks about the user; no phrase does."""
     reply = "You're in grade 11 in Bahir Dar, and you're 17. You're an Arsenal fan. " * 6
-    result = RelatedQuestions(practice=False, questions=["Who are my best friends?"])
+    result = RelatedQuestions(questions=["Who are my best friends?"])
     with (
         patch.object(related_prompts, "asks_about_self", new=AsyncMock(return_value=True)),
     ):

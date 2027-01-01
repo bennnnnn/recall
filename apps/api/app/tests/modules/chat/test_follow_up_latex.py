@@ -112,13 +112,13 @@ def test_a_chip_with_no_plain_form_is_left_out(written: str) -> None:
     "chip",
     [
         # Round 2, jordan #74 and #75: "$150 \text{instead} of$100", "instead of1200".
-        "What if the monthly payment was $150 instead of $100?",
-        "What if the balance was $600 instead of $1200?",
-        "What if I paid $50 each month instead of $100?",
+        "Is a monthly payment of $150 better than $100?",
+        "Is a balance of $600 instead of $1200?",
+        "Should I pay $50 each month instead of $100?",
         "How much total interest is paid with $100 payments?",
         # Review round 2: a dollar after a digit, or a padded one before a digit, opens no maths.
-        "What if it costs 20$/month and 5$/day?",
-        "What if I pay $ 5 and $ 6 a week?",
+        "Which costs less, 20$/month or 5$/day?",
+        "Can I pay $ 5 and $ 6 a week?",
     ],
 )
 def test_a_sum_of_money_keeps_its_dollars(chip: str) -> None:
@@ -134,11 +134,11 @@ def test_a_follow_up_chip_never_shows_latex_source() -> None:
     kept = accepted_questions(
         _INCLINE,
         [
-            r"What if $\theta$ was $45^\text{\textdegree}$ instead?",
+            r"How fast is it when $\theta$ is $45^\text{\textdegree}$?",
             "How far does it slide in 2 s?",
         ],
     )
-    assert kept[0] == "What if θ was 45° instead?"
+    assert kept[0] == "How fast is it when θ is 45°?"
     assert not any("\\" in question or "$" in question for question in kept)
 
 
@@ -172,11 +172,14 @@ def test_a_chip_gets_the_reply_body_s_treatment() -> None:
         [
             r"What if $discount_{rate} = 30\text{\textbackslash}\text%$?",
             "How does tax apply to the discounted price?",
-            r"What if $price = 50\text{\textbackslash}\text USD$?",
+            r"Find the sale tax when $price = 50\text{\textbackslash}\text USD$",
             r"What if $\frac{1}{2$ of the price was taken off?",
         ],
     )
-    assert kept == ["How does tax apply to the discounted price?", "What if price = 50 USD?"]
+    assert kept == [
+        "How does tax apply to the discounted price?",
+        "Find the sale tax when price = 50 USD",
+    ]
 
 
 def test_a_chip_is_held_to_the_user_s_words_as_written() -> None:
@@ -200,11 +203,11 @@ def test_a_chip_is_held_to_the_user_s_words_as_written() -> None:
         [
             "How do you factor $x^2 + 5x$?",
             "Why does $x^2$ have two roots here?",
-            "What if the constant was 8 instead of 6?",
+            "Solve x² - 5x + 6 = 0 by factoring",
         ],
     )
     assert kept == [
         "How do you factor x² + 5x?",
         "Why does x² have two roots here?",
-        "What if the constant was 8 instead of 6?",
+        "Solve x² - 5x + 6 = 0 by factoring",
     ]

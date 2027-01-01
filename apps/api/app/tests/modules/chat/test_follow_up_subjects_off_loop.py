@@ -66,7 +66,7 @@ async def test_a_named_problem_is_never_read_on_the_loop(
     window = [SimpleNamespace(**message) for message in prior] + own
     begin_turn()
     await read_turn_message(_QUESTION, window, isolated_settings())
-    result = RelatedQuestions(practice=False, questions=["What is the distance travelled?"])
+    result = RelatedQuestions(questions=["What is the distance travelled?"])
     task = schedule_related_prompts(
         fake_redis,
         Settings(),

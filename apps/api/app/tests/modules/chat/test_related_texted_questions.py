@@ -57,7 +57,7 @@ def test_news_with_no_question_in_it_is_ineligible(line: str) -> None:
 
 
 async def _chips(line: str, chips: list[str], *, asks: bool) -> list[str]:
-    result = RelatedQuestions(practice=False, asks=asks, questions=chips)
+    result = RelatedQuestions(asks=asks, questions=chips)
     return await validated_questions(Settings(), line, _REPLY, result=result)
 
 
@@ -87,7 +87,7 @@ _ON_TOPIC = {
     "my landlord said, can you pay early this month, and I said yes": [
         "Can my landlord ask me to pay early?",
         "Should I pay my landlord early every month?",
-        "What if my landlord asks again next month?",
+        "How much notice does a landlord have to give?",
     ],
 }
 

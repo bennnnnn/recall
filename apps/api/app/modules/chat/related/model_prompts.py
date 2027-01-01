@@ -1,4 +1,10 @@
-"""Separate the answering model's optional question list from its streamed reply."""
+"""Similar questions for under a reply: what the answering model is asked for, and its
+optional list taken off the streamed text.
+
+Owner, 2027-01-01: questions like a search page's related searches or a homework site's close
+problems ("x² = 4" gives "Solve x² = x + 1", "how to become smart" gives "Effective ways of
+reading"), never a what-if or a why about the answer just given; none to three of them.
+"""
 
 from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Any
@@ -8,18 +14,30 @@ from pydantic import BaseModel, Field, ValidationError
 _MARKER = "<raylem-questions>"
 _MAX_TRAILER = 4096
 
+_SIMILAR = (
+    "zero to three similar questions, like a search page's related searches. "
+    "After a maths, physics or chemistry problem: other problems close to it, by the same or a "
+    "neighbouring method, changed in form and not only in numbers (after x² = 4: Solve "
+    "x² = x + 1), each with every given and unit it needs and a real answer, never the answer "
+    "itself. After any other genuine question: nearby topics useful to learn next (after how "
+    "to become smart: Effective ways of reading), never a follow-up on the answer given. "
+    "No what-if, and no why about that answer. Each stands alone, clear to someone who never "
+    "saw this chat. Natural plain text, no LaTeX (x², √x, θ), 4 to 28 words, at most 160 "
+    "characters, a ? only on a question. "
+    "No repeats. Fewer, or none, when nothing useful is near. "
+)
+
 QUESTION_NOTE = (
-    "Optional metadata only after the complete final answer, outside all fences. "
-    "For a solved problem write one to three new self-contained practice questions using the "
-    "same method and difficulty with changed values or scenarios. Include all givens "
-    "and units, no answers or commentary. Up to 28 words and 160 characters each. "
-    "For other genuine questions use closely related, unanswered questions (up to "
-    "12 words and 64 characters). Match the answer's language, plain text, no LaTeX, "
-    "end each with ?. Skip repeats. Omit metadata if none useful, for small talk, "
-    "drafts, personal updates, tool calls or questions awaiting the user. "
-    "Otherwise append one final line in this format (practice is false for other topics):\n"
-    + _MARKER
-    + '{"practice":true,"questions":["..."]}'
+    "Optional metadata only after the complete final answer, outside all fences: "
+    f"{_SIMILAR}"
+    "Match the answer's language. Omit metadata for small talk, drafts, personal updates, tool "
+    "calls or questions awaiting the user. "
+    "Otherwise append one final line in this format:\n" + _MARKER + '{"questions":["..."]}'
+)
+
+# A reply the server wrote whole (a directly solved "Solve x+1=2") has no answering model.
+SOLVED_SYSTEM = (
+    f'Read a problem and its answer, then write {_SIMILAR}Return JSON {{"questions": ["..."]}}.'
 )
 
 
@@ -39,7 +57,6 @@ def with_question_prefix(messages: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 class RelatedQuestions(BaseModel):
     asks: bool = True
-    practice: bool
     questions: list[str] = Field(max_length=6)
 
 

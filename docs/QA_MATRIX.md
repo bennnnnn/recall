@@ -173,7 +173,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 |---|------|-----|---------|-------|
 | 11.1 | "Switch to dark mode", "turn off notifications" | ☐ | ☐ | One line naming the place in Settings and that chat can't change it; no card. |
 | 11.2 | Appearance change via chat (dark/light/system incl. "default") | ☐ | ☐ | "default" → system; no "could not update" error |
-| 11.3 | Follow-up questions appear under a real question's answer | ☐ | ☐ | Up to three one-line questions on the same topic; none after small talk, a draft or a reminder; tap sends it |
+| 11.3 | Similar questions appear under a real question's answer, a directly solved "Solve x+1=2" included | ☐ | ☐ | None to three close problems or nearby topics, never a what-if; none after small talk, a draft or a reminder; tap sends it |
 | 11.4 | Custom instructions in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
 
 ---
