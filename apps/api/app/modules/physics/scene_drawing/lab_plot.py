@@ -17,9 +17,10 @@ from app.services.law_binding.givens import Given
 
 FIT_CONTRACT = """
 For a straight-line fit of two measured lists, use
-{"draw":{"kind":"fit","order":"xy","x":"...","y":"...","x_unit":"...","y_unit":"..."}}.
+{"draw":{"kind":"fit","x":"...","y":"...","x_unit":"...","y_unit":"..."}}.
 Copy each axis name (a short noun, up to 16 characters) and unit VERBATIM from the
-question. Use xy if the independent variable's list appears first, yx otherwise.
+question. Choose x for the variable set by the experimenter, y for the response.
+Only if units alone cannot distinguish the lists add order xy (x first) or yx (y first).
 Only two complete, ordered lists of equal length, same units within each list.
 Never use for alternating pairs, unrelated numbers, nonlinear or constrained fits.
 """
@@ -28,7 +29,7 @@ Never use for alternating pairs, unrelated numbers, nonlinear or constrained fit
 class _Fit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     kind: Literal["fit"]
-    order: Literal["xy", "yx"]
+    order: Literal["xy", "yx"] | None = None
     x: str = Field(min_length=1, max_length=16)
     y: str = Field(min_length=1, max_length=16)
     x_unit: str = Field(min_length=1, max_length=12)
@@ -67,12 +68,20 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | 
             for left, right in pairwise(col)
         ):
             return None
-    x, y = (a, b) if fit.order == "xy" else (b, a)
-    x_label = _axis(text, x, fit.x, fit.x_unit)
-    y_label = _axis(text, y, fit.y, fit.y_unit)
-    if not x_label or not y_label or x_label == y_label:
+    # A unit can identify a whole column. Use the same validation for either
+    # orientation, and never assume the horizontal variable was listed first.
+    matches = []
+    for order, x, y in (("xy", a, b), ("yx", b, a)):
+        if fit.order is not None and fit.order != order:
+            continue
+        x_label = _axis(text, x, fit.x, fit.x_unit)
+        y_label = _axis(text, y, fit.y, fit.y_unit)
+        if x_label and y_label and x_label != y_label:
+            matches.append((x, y, x_label, y_label))
+    if len(matches) != 1:
         return None
-    return _plot([g.value for g in x], [g.value for g in y], x_label, y_label)
+    x, y, xlabel, ylabel = matches[0]
+    return _plot([g.value for g in x], [g.value for g in y], xlabel, ylabel)
 
 
 def _plot(x: list[float], y: list[float], xlabel: str, ylabel: str) -> SimulationBlockSpec | None:

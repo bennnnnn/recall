@@ -299,6 +299,8 @@ def comparison(descriptions: Sequence[str], question: str) -> Sequence[Diagram]:
         plot = lab_plot(descriptions[0], text, _inputs(text))
         return [plot] if plot else []
     pair = paired_lesson(setup.system, setup.roles, _inputs(text))
+    if setup.system == "networks" and setup.roles:
+        return pair
     return pair[::-1] if setup.reverse else pair
 
 

@@ -20,12 +20,14 @@ return ONE setup block for the pair. No additional components, forces, or stages
   magnitude and object distance. Roles d_obj, focal in written order.
 * networks: the same 2 to 4 individual resistors ALL in series AND ALL in parallel
   on the same ideal voltage supply. Never a mixed circuit or repeated unit load.
-  Use empty roles. A single connection instead uses the usual circuit block.
+  Roles are the two connections IN THE ORDER ASKED.
+  Use ["parallel","series"] for parallel first or ["series","parallel"] for
+  series first. A single connection instead uses the usual circuit block.
 * round_trip: uniform motion directly out then all the way back without a pause.
   Compare distance and displacement against time. Choose outward positive.
   Roles length, outward, return in written order. A shared duration unit may
   be omitted once. Do not assume a return from two arbitrary legs.
-Set reverse=true only when the first case asked is convex, parallel or displacement.
+Set reverse=true only when the first case asked is convex or displacement.
 Example structure: {"kind":"setup","system":"mirrors","roles":["d_obj","focal"]}.
 """
 
@@ -94,8 +96,11 @@ def _trip(roles: list[str], givens: list[Given]) -> list[Diagram]:
 
 
 def paired_lesson(system: str, roles: list[str], givens: list[Given]) -> Sequence[Diagram]:
-    if system == "networks" and not roles:
-        return _network(givens)
+    if system == "networks":
+        if roles and sorted(roles) != ["parallel", "series"]:
+            return []
+        network = _network(givens)
+        return network[::-1] if roles and roles[0] == "parallel" else network
     if system == "round_trip":
         return _trip(roles, givens)
     if system == "mirrors":

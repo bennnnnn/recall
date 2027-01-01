@@ -77,7 +77,17 @@ def test_fitted_line_keeps_column_order_and_computes_coefficients() -> None:
     assert '"fit"' in (setup_prompt(text) or "")
     (plot,) = _draw(text, **block)
     assert "Slope 0.48, intercept 0.15" in plot["alt"]
+    automatic = {key: value for key, value in block.items() if key != "order"}
+    assert _draw(text, **automatic) == [plot]
     for altered in [dict(x_unit="kg"), dict(order="xy"), dict(y="temperature"), dict(slope="5")]:
         assert not _draw(text, **(block | altered))
     assert not _draw(text.replace("2, 4, 6, 8", "2, 2, 2, 2"), **block)
     assert not _draw(text.replace("2, 4, 6, 8", "2, 4, 6"), **block)
+
+
+def test_network_order_is_independent_of_component_order() -> None:
+    q = "I have a 9 V battery and 3 and 6 ohm resistors, first in parallel then in series."
+    parallel, series = _draw(q, kind="setup", system="networks", roles=["parallel", "series"])
+    assert "parallel" in parallel["alt"] and "4.50 A" in parallel["alt"]
+    assert "series" in series["alt"] and "1 A" in series["alt"]
+    assert not _draw(q, kind="setup", system="networks", roles=["series", "series"])
