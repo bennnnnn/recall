@@ -24,7 +24,7 @@ _ONLY_UNIT = re.compile(
 )
 
 # A parenthesized measurement after a card, outside any inline math delimiters.
-_REPEAT = re.compile(r"[ \t]*+\((?P<measure>[^()\n]{1,120})\)\s*\Z")
+_REPEAT = re.compile(r"\((?P<measure>[^()\n]{1,120})\)\Z")
 _PLAIN_UNIT = re.compile(r"[a-zA-ZµμΩ]+(?:/[a-zA-ZµμΩ]+)?")
 
 
@@ -70,7 +70,8 @@ def numeric_card(body: str) -> NumericCard | None:
     # Locate only a possible suffix, so a parenthesis within a formula is untouched.
     end = len(body.rstrip())
     suffix = _REPEAT.search(body, max(0, end - 160), end)
-    start = suffix.start() if suffix else end
+    # Locate the opening delimiter first, then trim its padding just once.
+    start = len(body[: suffix.start()].rstrip(" \t")) if suffix else end
     primary = body[:start]
     if suffix and primary.endswith(("\n", "\r")):
         return None
