@@ -151,8 +151,9 @@ def _changes_motion(problem: str, line: str) -> bool:
         or (after.starts_at_rest and not before.starts_at_rest)
         or (after.ends_at_rest and not before.ends_at_rest)
         or (after.brakes and not before.brakes)
-        # A braking body now speeding up: "decelerates at 2" would take the new number.
-        or (before.brakes and after.changes_speed and not (after.brakes or after.ends_at_rest))
+        # A braking body now speeding up: "decelerates at 2" would take the new number, and so
+        # it would from "accelerates at 3 instead of braking".
+        or (before.brakes and not before.speeds_up and after.speeds_up)
     )
 
 

@@ -65,6 +65,7 @@ _BRAKING = "A car moving at 20 m/s decelerates at 2 m/s^2 for 5 s. How far does 
     [
         # 20 * 5 + 3 * 25 / 2 = 137.5 m; swapped into "decelerates", it was checked as 62.5 m.
         ("What if it accelerates at 3 m/s^2 instead?", "3 m/s^2", None),
+        ("What if it accelerates at 3 m/s^2 instead of braking?", "3 m/s^2", None),
         ("What if it decelerates at 3 m/s^2 instead?", "3 m/s^2", "62.5"),
     ],
 )
@@ -87,3 +88,31 @@ async def test_a_braking_problem_never_takes_a_speeding_up_number(
         assert not route.verified_answer
     else:
         assert answer in str(route.verified_answer)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("problem", "line", "answer"),
+    [
+        # 20 * 5 - 4 * 25 / 2 = 50 m. The noun names what a braking body has too.
+        (_BRAKING, "What if the acceleration doubled?", "50"),
+        (
+            "A car traveling at 25 m/s brakes and stops in 5 s. How far does it travel?",
+            "what about the acceleration?",
+            "-5",
+        ),
+    ],
+)
+async def test_naming_the_acceleration_is_no_speeding_up(
+    problem: str, line: str, answer: str, thread_sympy_executor: None
+) -> None:
+    case = Case(
+        "braking-acceleration",
+        "physics",
+        line,
+        Expect(),
+        "",
+        history=(("user", problem), ("assistant", "**Answer** 75 m")),
+    )
+    route = await route_case(case)
+    assert answer in str(route.verified_answer).replace("\u2212", "-")
