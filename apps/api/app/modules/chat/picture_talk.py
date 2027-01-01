@@ -42,6 +42,7 @@ from collections.abc import Set as AbstractSet
 from typing import Literal
 
 from app.modules.turn_reading.coding import is_programming_turn
+from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.modules.turn_reading.see_request import asks_to_see_it, asks_to_see_moving
 from app.services.text.md_fence_scan import iter_fences, line_fences
 from app.services.text.text_normalize import REPLY_SENTENCE_BREAK
@@ -296,6 +297,11 @@ _SHORT_LEAD = 240
 
 
 _NAMES_CODE = re.compile(r"\b(?:code|script|program|programs)\b", re.IGNORECASE)
+
+
+def reply_draws_it(text: str) -> bool:
+    """The picture asked for is the reply's own: code that draws it, or a flowchart."""
+    return asks_for_code(text) or is_mermaid_question(text)
 
 
 def asks_for_code(line: str) -> bool:

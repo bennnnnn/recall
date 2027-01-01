@@ -301,3 +301,17 @@ async def test_fraction_read_selects_only_the_task(
     assert '"type":"fraction_bar"' in reply
     for filled, slots in cells:
         assert f'"filled":{filled},"slots":{slots}' in reply
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Show synthetic division of (x+1)^10000 by x-1", "show me the unit circle at 30 degrees"],
+)
+def test_a_line_without_a_small_fact_reads_no_lesson(
+    line: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked on the event loop for every message: the lesson reader expanded the power there."""
+    from app.modules.math.tools.extractors import teaching
+
+    monkeypatch.setattr(teaching, "extract_teaching_intent", lambda text: pytest.fail(text))
+    assert counting_problem([], line) is None
