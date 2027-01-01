@@ -40,6 +40,7 @@ from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import (
     VerifiedPhysicsBlock,
     VerifiedSolveBlock,
+    answered_by_solver,
     strip_verified_solve_markers,
 )
 from app.services.stem.answer_check import (
@@ -570,7 +571,7 @@ async def check_working(state: FinalizeState) -> str:
     rather than hold the reply's finish behind another user's solve."""
     ctx = state.ctx
     text = state.text
-    if state.server_text or ctx.verified_subject is not None or state.was_cancelled:
+    if state.server_text or answered_by_solver(ctx.verified_subject) or state.was_cancelled:
         return text
     school = school_question(ctx)
     worked = is_worked_solution(text, school=school)

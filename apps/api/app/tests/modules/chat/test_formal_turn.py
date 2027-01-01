@@ -337,6 +337,16 @@ async def test_a_turn_a_solver_answered_never_asks(answer: list[str]) -> None:
     assert formal_turn.start_formal(_settings(), ctx) is None
 
 
+async def test_a_picture_alone_leaves_the_answer_to_be_checked(answer: list[str]) -> None:
+    picture = VerifiedPhysicsBlock(text="", allow_direct=False, picture_only=True)
+    ctx = _ctx(live_read=_read(), verified_subject=picture)
+    ctx.lane_chosen.set()  # as the turn's read does before the reply streams
+    task = formal_turn.start_formal(_settings(), ctx)
+    assert task is not None
+    await task
+    assert answer
+
+
 @pytest.mark.parametrize(
     "fields",
     [

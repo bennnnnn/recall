@@ -138,6 +138,9 @@ class VerifiedSolveBlock:
     # A requested diagram may only be partly determined. Keep the solver's
     # explanation in the reply language even beside a picture of the known part.
     diagram_note: dict[str, str] | None = None
+    # Only the picture is the server's: the question's answer is the model's own, and every
+    # check of an unanswered turn still runs on it.
+    picture_only: bool = False
     # The solver writes its card's numbers to the precision the subject grades, and the card
     # pass leaves them so unless the user asks another (``chat.worked.card_numbers``): chemistry's
     # significant figures of the data. False: the card is shown by the one rule.
@@ -157,6 +160,11 @@ class VerifiedSolveBlock:
         if not all(block.figures_graded for block in blocks):
             return 0
         return min((block.data_figures for block in blocks if block.data_figures), default=0)
+
+
+def answered_by_solver(block: VerifiedSolveBlock | None) -> bool:
+    """A solver worked the question out, not only drew its picture."""
+    return block is not None and not getattr(block, "picture_only", False)
 
 
 @dataclass(frozen=True)
