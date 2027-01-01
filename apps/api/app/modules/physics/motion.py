@@ -10,6 +10,7 @@ stationary") reached a reader that missed it and was answered d = vt, verified.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -45,11 +46,14 @@ _STARTS_AT_REST = re.compile(
     re.IGNORECASE,
 )
 
+# An increase of speed follows the direction of travel, even on a negative axis.
+_SPEED_UP = r"\b(?:speeds?|speeding|sped)\s+up\b|\bpicks?\s+up\s+speed\b"
+
 # Its speed changes: it speeds up, slows down, brakes or decelerates.
 _CHANGES_SPEED = re.compile(
     r"\b(?:accelerat\w*|decelerat\w*|brak(?:e|es|ed|ing)|retard\w*)\b"
     r"|\bslow(?:s|ed|ing)?\s+down\b|\bslows\b"
-    r"|\bspeeds?\s+up\b|\bsped\s+up\b|\bpicks?\s+up\s+speed\b",
+    rf"|{_SPEED_UP}",
     re.IGNORECASE,
 )
 
@@ -110,11 +114,18 @@ class Motion:
     starts_at_rest: bool
     ends_at_rest: bool
     changes_speed: bool
+    speeds_up: bool
     brakes: bool
     # Brought to rest and kept there: brakes or friction, never gravity.
     halts: bool
     # Turned round on the way ("turns around", "reverses", "makes a U-turn").
     turns_round: bool
+
+    def acceleration(self, value: float, initial: float, *, signed: bool) -> float:
+        """A stated sign sets the axis. A magnitude follows or opposes the initial velocity."""
+        if signed or self.brakes == self.speeds_up:
+            return value
+        return math.copysign(value, -initial if self.brakes else initial)
 
 
 def _stops(text: str) -> bool:
@@ -133,6 +144,16 @@ def constant_speed_laws_hold(text: str) -> bool:
     return not read_motion(text).changes_speed or _AVERAGE_SPEED.search(text) is not None
 
 
+# A rate can precede its qualifier, and conditions such as a slope can follow
+# the duration. Stop at the next clause, not at the last number in this one.
+_INTERVAL_END = re.compile(r"[;!?\n]|\.(?!\d)|\bthen\b|,\s*(?:and\s+)?(?=\w)", re.I)
+
+
+def interval_motion(text: str, start: int, end: int) -> Motion:
+    boundary = _INTERVAL_END.search(text, end)
+    return read_motion(text[start : boundary.start() if boundary else None])
+
+
 def read_motion(text: str) -> Motion:
     """How ``text`` says a body's speed behaves. A body at rest at either end of a stated
     speed is changing speed, whatever verb carries it ("stops after 5 s")."""
@@ -142,6 +163,7 @@ def read_motion(text: str) -> Motion:
         starts_at_rest=starts,
         ends_at_rest=ends,
         changes_speed=starts or ends or _CHANGES_SPEED.search(text) is not None,
+        speeds_up=re.search(_SPEED_UP, text, re.IGNORECASE) is not None,
         brakes=(brakes := _BRAKES.search(text) is not None),
         halts=brakes and _TURNS_BACK.search(text) is None and _G_SIZED.search(text) is None,
         turns_round=_TURNS_ROUND.search(text) is not None,

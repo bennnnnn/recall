@@ -168,7 +168,7 @@ def test_a_wave_value_the_question_does_not_state_draws_nothing() -> None:
     assert _specs(body, "Draw a wave of wavelength 2 m.") == []
 
 
-def test_only_a_picture_asked_for_offers_waves_and_illustrations() -> None:
+def test_teaching_and_requested_reads_offer_waves_and_illustrations() -> None:
     from app.modules.physics.scene_drawing.contract import (
         ILLUSTRATION_VOCABULARY,
         WAVE_VOCABULARY,
@@ -176,8 +176,7 @@ def test_only_a_picture_asked_for_offers_waves_and_illustrations() -> None:
     from app.modules.physics.scene_drawing.figure_read import _prompt
 
     assert ILLUSTRATION_VOCABULARY in _prompt(True) and WAVE_VOCABULARY in _prompt(True)
-    assert ILLUSTRATION_VOCABULARY not in _prompt(False)
-    assert WAVE_VOCABULARY not in _prompt(False)
+    assert ILLUSTRATION_VOCABULARY in _prompt(False) and WAVE_VOCABULARY in _prompt(False)
 
 
 def test_a_circuit_block_s_resistors_are_the_question_s_bulbs() -> None:

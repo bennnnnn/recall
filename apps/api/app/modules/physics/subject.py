@@ -532,7 +532,12 @@ class PhysicsSubject:
                 # A second reading that differs: the model answers, unchecked (``cross_check``).
                 verdict = await cross_check(physics_verified, text, settings, under_way=early)
                 if verdict == "disagree":
+                    from app.modules.physics.solvers.suvat import motion_condition
+
+                    condition = motion_condition(physics_verified.physics_intent)
                     block, physics_verified = unverified_physics_note(), None
+                    if condition:
+                        block += f"\nCheck this interpretation against the question. {condition}"
         finally:
             drop_reading(early)
         return SubjectAugmentation(

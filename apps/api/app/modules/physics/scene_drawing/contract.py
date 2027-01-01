@@ -141,12 +141,17 @@ VECTORS_DRAW_CONTRACT = (
 # the server checks and draws (``motion_graph``).
 MOTION_DRAW_CONTRACT = (
     "Graph of a motion in stages (speed, velocity, acceleration or distance against time, "
-    "when no single formula the question writes gives it): one ```draw block, "
+    "including one constant over an interval): prefer this over a generic plot. "
+    "List all requested quantities in graphs in one ```draw block, "
     '{"kind":"motion","graphs":["speed" and/or "acceleration", "velocity", "distance"],'
     '"stages":[{"speed":"<a steady speed>","time":"<how long>"}, {"from":"<speed at its '
     'start>","to":"<speed at its end>","time":"<how long>"}]}, every value as the question '
     'states it with its unit; "0" for a stage at rest; a minus sign on a speed the other '
-    "way. Every stage needs its time. The app works out every point and every "
+    'way. For uniform acceleration use {"from":"<initial speed>","acceleration":'
+    '"<signed acceleration>","time":"<duration>"}. Omit "from" when continuing or '
+    "when only acceleration is plotted and the initial speed is unknown. Use "
+    '{"time":"<duration>"} to continue at the speed just reached. Never copy a '
+    "calculated speed. Every stage needs its time. The app works out every point and every "
     "acceleration and draws each graph asked; one it cannot draw is said under your reply. "
     "The motion of a block sliding down a slope with friction or of an Atwood machine's "
     "masses, from rest, is one block naming the scene instead of stages: "

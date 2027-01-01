@@ -450,3 +450,48 @@ def test_maths_typed_as_text_is_written_as_maths(tex: str, tidy: str) -> None:
     from app.modules.chat.worked.worked_text import tidy_tex
 
     assert tidy_tex(tex) == tidy
+
+
+@pytest.mark.parametrize("verbal_first", [True, False])
+@pytest.mark.parametrize("explicit_answer", [True, False])
+def test_a_verbal_request_has_its_own_slot_and_never_takes_the_next_answer(
+    verbal_first: bool, explicit_answer: bool
+) -> None:
+    verbal = ("| direction seen from above", "Direction", "say: The motion is clockwise.")
+    if explicit_answer:
+        verbal = (*verbal[:2], verbal[2] + "\nanswer: | Clockwise | |")
+    number = ("v | average speed", "Average speed", "substitution: v = 12/3\nanswer: v | 4 | m/s")
+    first, second = (verbal, number) if verbal_first else (number, verbal)
+    block = f"""required: {first[0]}
+required: {second[0]}
+part: a | {first[1]}
+{first[2]}
+part: b | {second[1]}
+{second[2]}"""
+    text = _saved(f"(a) {first[1]}? (b) {second[1]}?", block)
+    left, right = _part(text, "a"), _part(text, "b")
+    words, calculation = (left, right) if verbal_first else (right, left)
+    assert "direction seen from above" in text.lower().split("**solution**")[0]
+    if explicit_answer:
+        assert r"\text{Clockwise}" in words
+    assert "clockwise" in words.lower() and "12/3" not in words
+    assert "12/3" in calculation and "clockwise" not in calculation.lower()
+    assert read_record("required: |") is None
+
+
+def test_explanation_does_not_hide_the_next_calculation_until_close() -> None:
+    question = "(a) Which way? (b) How fast?"
+    accum = StreamAccum()
+    stream = ReplyFilter(accum, _layout(question))
+    block = """```worked
+required: | direction of motion
+required: v | speed
+part: a | Direction
+say: The motion is clockwise.
+part: b | Speed
+substitution: v = 12/3
+answer: v | 4 | m/s
+"""
+    for character in block:
+        accum.shown.append(stream.feed(character))
+    assert "12/3" in "".join(accum.shown)

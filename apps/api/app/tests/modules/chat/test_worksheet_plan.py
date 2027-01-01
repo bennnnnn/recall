@@ -1237,7 +1237,8 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
         (
             "A car moving at 20 m/s brakes at 4 m/s^2.\n1. How far does it go before it stops?\n"
             "2. How far has it travelled when it comes to rest?",
-            {1: "50 m"},
+            # Both parts refer to the same stop. The distance is 20**2 / (2 * 4).
+            {0: "50 m", 1: "50 m"},
         ),
         # Another case than the facts', which a solver would answer with the facts' own value.
         (f"{_ROLLS}\n1. Find its momentum.\n2. What is its momentum when it stops?", {0: "6 kg"}),

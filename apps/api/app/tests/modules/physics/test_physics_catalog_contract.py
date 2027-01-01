@@ -264,7 +264,7 @@ _ALTERNATE_FAMILIES: tuple[tuple[str, str, dict[str, float], str, str, tuple[str
     (
         "suvat",
         "suvat_velocity",
-        {"u": 4.0, "a": 3.0, "d": 6.0},
+        {"u": 4.0, "a": 3.0, "d": 6.0, "distance_path": 0.0},
         r"v = \sqrt{u^2 + 2as}",
         "v = u + at",
         (),

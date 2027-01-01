@@ -2,7 +2,7 @@
 
 A teach-me ("teach me Python") gets ``TEACHING_HINT``: a lesson, a whole subject's starting
 at its most useful first piece. A walkthrough ("I don't understand recursion") gets ``WALKTHROUGH_HINT``:
-a lesson. The style hints decide it (``prompt_format``); this module only reads their choice,
+a lesson. Here we reconcile the initial style hints with the turn read,
 so the contract beside the message and the finalize pass that holds the reply to it
 (``lesson_shape``) never disagree with the layout the prompt gave. The next lesson's contract
 goes beside a message the turn's read calls an answer to a lesson (``decided_turn``), and is
@@ -15,6 +15,7 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
+from app.modules.chat.decision.follow_kinds import TALKED_THROUGH
 from app.modules.chat.prompt_constants.format import STEPS_CONTRACT, STEPS_FORMAT_HINT
 from app.modules.chat.prompt_constants.lesson_flow import (
     LESSON_NEXT_OPENING,
@@ -84,19 +85,26 @@ _LESSON_TEXTS = (TEACHING_HINT, WALKTHROUGH_HINT, TEACH_CONTRACT, LESSON_CONTRAC
 _STAND_INS = frozenset({"photo", "image"})
 
 
-def no_lesson_for_a_picture(ctx: StreamContext, read: TurnDecision | None) -> None:
-    """A message whose only teach verb also means "show", which the read says asks for a
-    photo or a painting and nothing else, is no lesson: "enséñame una foto de la plaza mayor
-    de chinchón" got "### Lesson 1" and a quiz in place of the photo (sofia#37, 2026-12-06).
-    "Teach me about volcanoes with pictures" keeps its lesson; with no read, the words
-    stand."""
-    if read is None or read.picture not in _STAND_INS:
+def reconcile_lesson_layout(ctx: StreamContext, read: TurnDecision | None) -> None:
+    """Drop an inferred lesson for a picture alone or a clarification of a previous reply.
+
+    A request to teach a subject keeps its lesson even when it refers to earlier work.
+    Only a walkthrough can be displaced by a follow-up.
+    """
+    if read is None or (read.picture not in _STAND_INS and read.follow not in TALKED_THROUGH):
         return
-    if prompt_lesson_layout(ctx.prompt_messages) not in ("teaching", "walkthrough"):
+    layout = prompt_lesson_layout(ctx.prompt_messages)
+    if layout not in ("teaching", "walkthrough"):
         return
     text = ctx.user_message_content or ""
-    if not teaches_only_by_showing(text):
-        return  # "teach me about Rome and show me the Colosseum": a lesson is asked for too
+    picture_only = read.picture in _STAND_INS and teaches_only_by_showing(text)
+    clarification = (
+        layout == "walkthrough"
+        and read.follow in TALKED_THROUGH
+        and any(m.get("role") == "assistant" for m in ctx.prompt_messages)
+    )
+    if not (picture_only or clarification):
+        return
     note_prompt_rule("read.no_lesson")
     ctx.prompt_messages = without_lesson(ctx.prompt_messages, text)
 

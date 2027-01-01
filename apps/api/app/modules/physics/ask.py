@@ -16,7 +16,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.physics.ask_numbers import PURE_NUMBER, STATE_ASK, last_state_ask, pure_number_ask
-from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES, _UNKNOWN
+from app.modules.physics.ask_words import (
+    _DIMENSIONLESS,
+    _MONEY,
+    _QUANTITIES,
+    _UNKNOWN,
+    SIGNED_QUANTITIES,
+)
 from app.modules.physics.givens import ANGLE, scan_givens, unit_at, unit_dimension, unit_readings
 from app.modules.physics.unit_runs import whole_unit
 from app.modules.turn_reading.see_request import asks_to_see
@@ -484,7 +490,10 @@ def asks(text: str) -> tuple[Ask, ...]:
             separator = _SEPARATOR.search(tail)
             suffix = tail[: separator.start()] if separator else tail
             phrase_words = clause[start : noun.end()] + suffix
-            found.append(Ask(clause[start:end], dimension, names_magnitude(phrase_words)))
+            # Speed is a magnitude even when the request doesn't say "magnitude".
+            # Classify the asked noun, never a speed or velocity among the givens.
+            speed = _QUANTITIES.get(phrase) == "meter / second" and phrase not in SIGNED_QUANTITIES
+            found.append(Ask(clause[start:end], dimension, speed or names_magnitude(phrase_words)))
             start = noun.end() + (separator.end() if separator else 0)
     return tuple(found)
 

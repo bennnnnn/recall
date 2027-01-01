@@ -434,7 +434,7 @@ def _ended(sentence: str) -> str:
 
 
 def _find_rows(solution: WorkedSolution) -> tuple[str, ...]:
-    concluded = _concluded(solution) | _letters_as_symbols(solution)
+    concluded = _concluded(solution) | _letters_as_symbols(solution) | {""}
     return tuple(
         text_line(prose_maths(item.meaning))
         if item.meaning and (_symbol_key(item.symbol) in concluded or is_word_symbol(item.symbol))
@@ -621,7 +621,7 @@ def _render_in_parts(
     if streaming:
         # A part waits for the answer above it: one written later, with the others at the
         # end, would land above what was drawn after it.
-        unanswered = next((at for at, part in enumerate(shown) if not part.answers), None)
+        unanswered = next((at for at, part in enumerate(shown) if not part.complete), None)
         shown = shown if unanswered is None else shown[: unanswered + 1]
         # Each given stays where it was written: the whole question's in the one Given, one
         # written after a part's label at that part for now. A lettered one keeps its letter

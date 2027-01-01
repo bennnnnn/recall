@@ -298,7 +298,7 @@ def _law_rows(reply: str) -> list[str]:
         (
             "A train travelling at 30 m/s decelerates at 1.5 m/s². What is its displacement "
             "after 30 s?",
-            [r"$s = \frac{v_i^2}{2|a|}$"],
+            [r"$s = -\frac{v_i^2}{2a}$"],
         ),
         (
             "A 100 W bulb is on for 5 hours a day. How much energy does it use in 30 days?",

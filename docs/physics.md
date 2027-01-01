@@ -323,7 +323,12 @@ flowchart LR
    braking begins, a car moving at 20 m/s ..."), and "now" or "then" marks the end only
    once the change is said ("is now travelling at 15 m/s. It accelerates ..." starts at 15). SUVAT retains distance versus displacement. A reversal's travelled distance sums both
    portions of the path; a displacement remains signed. Its distance graph is cumulative
-   and cannot decrease. Inconsistent givens and a negative elapsed time decline.
+   and cannot decrease. A speed request uses the magnitude of the signed velocity for
+   both the result and the graph. For a final velocity from a length and acceleration,
+   the working labels path length as d and signed displacement as s. A position visited
+   twice has two velocities, shown with their times. Braking ends at rest, while a
+   continuing acceleration can reverse the motion. Inconsistent givens and a negative
+   elapsed time decline.
 6. **Block** (`block.py`). The block refuses a result unless every asked dimension is among
    the results: a time is never the answer to "what is its speed". It converts results to
    the asked unit, then writes two spellings of the answer:
@@ -337,7 +342,9 @@ flowchart LR
    question: a model writes it down as maths and the server solves it
    (docs/FORMAL_READER.md). A reading that contradicts them drops the block, and the turn
    is the model's own, unchecked; one that agrees, or none within `cross_check_wait_seconds`,
-   keeps it. Casual wording the readers misbind ("slowing down at 3 m/s^2" as +3, "ends up
+   keeps it. For a disputed motion calculation the model receives the physical
+   constraint to reconsider, without either numerical result. Casual wording the readers
+   misbind ("slowing down at 3 m/s^2" as +3, "ends up
    going 15 m/s" as the start) no longer reaches a checked card.
 7. **Respond** (`direct.py`). A complete verified request returns Given / Required / Formula /
    Substitution / Answer without waiting for the model. The law's heading holds its base
@@ -649,12 +656,35 @@ The binder reads these laws, beside the extractors' own:
 
 ## Pictures
 
-The figure reader can recover a single requested picture directly from the
-measurements when the model supplies no description. For timed straight trips,
-The existing physics picture read assigns a system and ordered quantity roles
-under the `setup` contract. The renderer checks the complete input count, roles,
-dimensions and ranges, using only measured values from the question. A missing
-or invalid setup cannot supply a drawing through this contract.
+A motion block can request distance, speed, velocity and acceleration together.
+Each stage has a duration. It can supply one steady speed, two endpoint
+velocities or a signed acceleration. A duration alone continues the velocity
+just reached. Without an initial speed only acceleration can be plotted.
+The server samples the common timeline and counts distance across reversals.
+
+With teaching figures enabled, a physics question can get a visual without
+a calculation or a drawing request. The same figure reader selects the setup
+for homework and conceptual questions. It can return several distinct blocks
+for a comparison. Each setup is checked separately against the whole question
+and duplicate drawings are removed. A missing picture on a teaching turn
+leaves the explanation intact.
+
+`scene_drawing/quantity_roles.py` assigns roles in input order, excluding
+exercise labels, then checks each dimension and range. The press, orbit,
+mirror, refraction and echo renderers use the same physics solvers as the
+worked answers. An echo takes two of the one-way distance, round-trip time
+and speed. Buoyancy can use the usual freshwater density when the medium
+is unambiguous and the student gives no density.
+
+A motor uses orientation roles in place of measurements. The end view in
+`schematics/motor.py` derives the field, currents, forces and rotation together
+and refuses incompatible constraints. When the orientation is free, it
+prefers north on the left and anticlockwise rotation. Particle, prism and
+unmeasured hydraulic illustrations use qualitative labels.
+
+A verbal requirement may omit its symbol. A separate explanation can finish
+a part without a numeric answer so the next calculation streams immediately.
+
 `scene_drawing/timed_path.py` connects successive positions, retaining pauses
 and signed returns to the start. East or north is positive. It assumes uniform
 travel on each leg and does not infer a path for mixed axes or acceleration.
@@ -882,17 +912,17 @@ straight over the next. A reply with no picture keeps its words, its denials and
 aside, and gets the line that says none was drawn; a picture nobody asked for that a pass
 took out takes its lead with it and gets no line (chemistry round, 2026-12-02).
 
-A picture asked for of a setup that states no value at all ("animate two carts colliding and
+An illustration of a setup without measurements ("animate two carts colliding and
 sticking together", "a ray diagram for an object between F and 2F of a convex lens", "a
 transverse wave with its wavelength and amplitude", "a battery with two bulbs in parallel")
 is drawn from school defaults and titled "Illustration (no values given)" (`title_key`
-`illustration`; `scene_drawing/illustration.py`). The asked read names it
+`illustration`; `scene_drawing/illustration.py`). The figure reader names it
 (`{"kind":"illustration","of":"lens","object":"between F and 2F"}`) with only what the words
 say: a collision's type, a horizontal launch, a frictionless slope, where a lens's or a
 concave mirror's object is, a circuit's wiring, parts and count, a transverse wave; a scene
 block with no values, or a circuit block whose values are not the question's, is read the
-same way, its wiring and never its values. It is drawn only on the student's own request and
-only when the question states no quantity (a lens's "2F" mark aside): a value stated has its
+same way, its wiring and never its values. An explicit request or a standalone teaching turn can use it
+when the question states no quantity (a lens's "2F" mark aside): a value stated has its
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
 inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
 and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).

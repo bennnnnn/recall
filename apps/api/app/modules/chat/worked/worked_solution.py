@@ -125,7 +125,8 @@ class Given(_Record):
 
 
 class Required(_Record):
-    symbol: Symbol
+    # A request for a conclusion in words occupies a slot just like a quantity.
+    symbol: OptionalSymbol = ""
     meaning: Words = ""
 
 
@@ -169,6 +170,15 @@ class Part(_Record):
     # part's one heading before its one answer: parts the question asks as one
     # (``worked_asks``: "b) both legs", worked one leg at a time).
     then: tuple[Part, ...] = ()
+
+    @property
+    def complete(self) -> bool:
+        """A standalone explanation can finish without a numerical answer record."""
+        return bool(self.answers) or (
+            self.formula is None
+            and bool(self.working)
+            and all(step.kind == "say" for step in self.working)
+        )
 
 
 class WorkedSolution(_Record):
@@ -387,6 +397,8 @@ def read_record(line: str) -> RecordModel | None:
             fields = _untitled(fields, "title")
         elif key == "required":
             fields = _untitled(fields, "meaning")
+            if not fields.get("symbol") and not fields.get("meaning"):
+                return None
         return _validated(key, fields)
     except ValidationError:
         return None

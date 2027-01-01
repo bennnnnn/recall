@@ -68,15 +68,13 @@ _ASKED = (
 )
 # Not asked: the picture a textbook draws beside the problem (owner, 2026-11-25).
 _TEACH = (
-    "The user did not ask for a picture, but a textbook draws one beside nearly every "
-    "problem about a physical situation, and so do you: whenever the question describes "
-    "a body and the forces on it, a body on a slope or pulled along a floor, displacements, "
-    "velocities or forces with their directions (a journey in legs, bodies heading for a "
-    "junction, forces on one point), a projectile, a collision, a pendulum, a resistor network, "
-    "a bar with forces along it or a motion in stages, give the block that shows it. draw is null "
-    "only for a question with no physical situation (a definition, a law or an idea in "
-    "words, a unit conversion, a formula to rearrange) or one no block below can show (a "
-    "wave, heat flowing, a fluid in a pipe).\n"
+    "Choose a textbook visual that helps explain the physical situation even if no "
+    "calculation or drawing was requested. Show the mechanism, relationship or change "
+    "behind the student's confusion. Treat their guesses as claims to check, never as "
+    "givens. For comparisons give one block per distinct setup. For word-only requests, "
+    "mere definitions, conversions, insufficient information or unsupported situations "
+    "return null. Never choose a particular arrangement the user leaves ambiguous. "
+    "An illustration can show a qualitative concept without invented measurements.\n"
 )
 _RULES = (
     'Answer only JSON: {"draw": <one block>}, {"draw": [<a block for each picture asked, '
@@ -117,15 +115,8 @@ def _prompt(asked: bool) -> str:
         MOTION_DRAW_CONTRACT,
     ]
     if asked:
-        # Asked to see: a law's curve, a field's lines, a wave, and a setup with no values
-        # as an illustration.
-        blocks += [
-            SCHEMATIC_CONTRACT,
-            RELATION_VOCABULARY,
-            FIELD_DRAW_CONTRACT,
-            WAVE_VOCABULARY,
-            ILLUSTRATION_VOCABULARY,
-        ]
+        blocks += [RELATION_VOCABULARY, FIELD_DRAW_CONTRACT]
+    blocks += [SCHEMATIC_CONTRACT, WAVE_VOCABULARY, ILLUSTRATION_VOCABULARY]
     return (_ASKED if asked else _TEACH) + _RULES + "\n\n".join(blocks)
 
 
@@ -138,12 +129,15 @@ async def read_physics_picture(
     instruction: str | None = None,
 ) -> list[dict[str, Any]]:
     """The blocks the question's pictures are, as the figure read says them; none for none."""
-    if asked and not earlier and instruction is None:
-        from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
+    if instruction is None:
+        from app.modules.physics.scene_drawing.quantity_roles import SETUP_CONTRACT, setup_prompt
 
-        if prompt := setup_prompt(question):
+        prompt = setup_prompt(problem_text(question, earlier))
+        if prompt == SETUP_CONTRACT or (prompt and not asked):
+            instruction = _prompt(asked) + "\n" + prompt
+        elif prompt:
             blocks = await _read_blocks(settings, question, earlier, prompt)
-            if len(blocks) == 1 and blocks[0].get("kind") == "setup":
+            if len(blocks) == 1 and blocks[0].get("kind") in {"setup", "motion"}:
                 return blocks
     return await _read_blocks(settings, question, earlier, instruction or _prompt(asked))
 
@@ -214,31 +208,36 @@ def problem_fences(
     from app.modules.physics.scene_drawing.quantity_roles import setup_scene
     from app.modules.physics.scene_drawing.schematics.read import schematic_for
 
-    if asked and not earlier and (setup := setup_scene(descriptions, question)):
-        return [scene_fence(setup.model_dump(mode="json", exclude_none=True))]
-
+    # Each named picture owns one block. Only a single explicit request may
+    # use the standalone fallback without a matching model description.
+    problem = problem_text(question, earlier)
     drawings = []
-    if asked:
-        # Hold each block to its own system in a multi-picture turn. Only a
-        # single request can use the standalone fallback without a matching read.
-        multi = len(descriptions) > 1
-        for group in [[raw] for raw in descriptions[:_MOST_BLOCKS]] if multi else [descriptions]:
-            drawing = schematic_for(
-                group, problem_text(question, earlier), followup=bool(earlier) or multi
-            )
-            if drawing:
-                drawings.append(scene_fence(drawing.model_dump(mode="json", exclude_none=True)))
-        if drawings and not multi:
-            return drawings
+    multi = len(descriptions) > 1
+    groups = [[raw] for raw in descriptions[:_MOST_BLOCKS]] if multi else [descriptions]
+    for group in groups:
+        drawing = setup_scene(group, problem)
+        if drawing is None:
+            drawing = schematic_for(group, problem, followup=bool(earlier) or multi or not asked)
+        if drawing:
+            drawings.append(scene_fence(drawing.model_dump(mode="json", exclude_none=True)))
+    if drawings and not multi:
+        return drawings
 
     fences = physics_fences(
         descriptions,
-        [problem_text(question, earlier), question],
+        [problem, question],
         None,
         True,  # the read's block was asked under every contract
         asked,  # but only the student's own request reads a setup with its question
     )
 
+    if not asked and not earlier and not drawings and not fences:
+        from app.modules.physics.scene_drawing.illustration import illustrated
+
+        # Only an explicit qualitative illustration, never a fallback from
+        # a rejected numerical setup or a request about an earlier problem.
+        for spec in illustrated(descriptions[:_MOST_BLOCKS], [question]):
+            drawings.append(scene_fence(spec.model_dump(mode="json", exclude_none=True)))
     if drawings:
         return list(dict.fromkeys([*drawings, *fences]))[:_MOST_BLOCKS]
     if fences or not asked or earlier:

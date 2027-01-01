@@ -34,6 +34,7 @@ from app.modules.physics.notation import shown
 from app.modules.physics.parts import asks_more_than_answered
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
+from app.modules.physics.solvers.suvat import motion_condition
 from app.modules.physics.working import result_symbol_for
 from app.modules.physics.working_steps import (
     carried_to_answer,
@@ -193,10 +194,18 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
         variable = variable_for(given_spec, name) if given_spec is not None else None
         if variable is not None and not variable.visible:
             continue
-        symbol = _parameter_symbol(name, operation)
+        path_given = (
+            name == "d"
+            and operation == "suvat_velocity"
+            and "t" not in params
+            and params.get("distance_path", 1.0)
+        )
+        symbol = "d" if path_given else _parameter_symbol(name, operation)
         shown = given_value(name, value, units.get(name, ""), arithmetic)
         given_rows.append(f"${symbol} = {shown}$")
         meaning = given_meaning(operation, given_spec.kind if given_spec else "", name)
+        if path_given:
+            meaning = "distance"
         if meaning:
             definitions.append((symbol, meaning))
     # Each given on its own line, then what each symbol stands for.
@@ -204,12 +213,17 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
     if naming:
         given_rows.append(naming)
 
+    if condition := motion_condition(intent):
+        given_rows.append(condition)
+
     if len(verified.physics_parts) > 1:
         return _format_parts(verified, intent, given_rows)
     formulas = list(verified.physics_formulas)
     substitutions = list(verified.physics_substitutions)
     result_symbol = result_symbol_for(intent)
     find_symbol = result_symbol or formulas[0].split(" = ", 1)[0]
+    if operation == "suvat_velocity" and intent.answer_magnitude:
+        find_symbol = f"|{find_symbol}|"
     rows: list[str] = formula_rows(intent, formulas, find_symbol)
     heading: str | None = ""
     spec = formula_spec(intent.physics_op or "")
@@ -277,6 +291,8 @@ def _required(
     is "distance" when the question asks the path's length (``distance_path``, which the
     solve itself works to: "how far does it travel"), never "displacement" under a part
     titled Distance (physics round, 2026-12-02)."""
+    if operation == "suvat_velocity" and symbol.startswith("|"):
+        return "final speed"
     meaning = asked_meaning(operation, symbol, _answer_unit(answer))
     if (
         meaning == "displacement"

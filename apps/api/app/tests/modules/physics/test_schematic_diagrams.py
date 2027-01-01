@@ -146,7 +146,9 @@ def test_energy_direction(a: int, b: int, action: str) -> None:
 
 
 def test_no_scene_leaks_to_other_requests() -> None:
-    assert not problem_fences([block("pipe", **FLOW)], PIPE, [], False)
+    assert not problem_fences([], PIPE, [], False)
+    blocks = [block("pipe", **FLOW)]
+    assert problem_fences(blocks, PIPE, [], False) == problem_fences(blocks, PIPE, [], True)
     assert schematic_for(['{"kind":"schematic","system":[]}', "bad"], PIPE) is None
     assert schematic_for([block("pipe", **FLOW)], PIPE + " Now change the radius to 6 cm.") is None
 

@@ -257,7 +257,7 @@ def _answered_only(parts: Sequence[Part], want: int) -> list[Part]:
     waiting: list[Part] = []
     for index, part in enumerate(parts):
         rest = len(parts) - index - 1
-        if not part.answers and rest and len(out) + len(waiting) + rest >= max(want, 1):
+        if not part.complete and rest and len(out) + len(waiting) + rest >= max(want, 1):
             waiting.append(part)
             continue
         out.append(_joined([*waiting, part]) if waiting else part)

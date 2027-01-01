@@ -8,35 +8,61 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.math.schemas import GraphBlockSpec
+from app.modules.physics.bodies import WATER_DENSITY, names_only_water
+from app.modules.physics.extractors.launch_direction import moving_sense
 from app.modules.physics.force_pictures import supported_body
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.numbers import normalize_physics_numbers
+from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
 from app.modules.physics.scene_drawing.lamp_network import lamp_network
+from app.modules.physics.scene_drawing.schematics.applied import (
+    concave,
+    interface,
+    longitudinal,
+    orbit,
+    press,
+)
 from app.modules.physics.scene_drawing.schematics.concepts import coil, convection, split_magnet
 from app.modules.physics.scene_drawing.schematics.instruments import levels, vernier
 from app.modules.physics.scene_drawing.schematics.media import buoyancy, echo, shadow
+from app.modules.physics.scene_drawing.schematics.models import matter, prism
+from app.modules.physics.scene_drawing.schematics.motor import MOTOR_CONTRACT, motor
 from app.modules.physics.scene_drawing.timed_path import timed_path
 from app.modules.physics.scene_drawing.values import dimension_of, plain_text
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
+from app.services.stem.problem_followup import item_number
 
-SETUP_CONTRACT = """
-Return only JSON {"draw": {"kind":"setup","system":"...","roles":[]}} or {"draw":null}.
+SETUP_CONTRACT = (
+    """
 Classify the physical configuration, not the words used.
 Prefer this block whenever the requested setup fits, in any language:
 {"kind":"setup","system":"...","roles":["..."]}
-Give one role per numeric input in the exact order it occurs in the user's text.
+Give a role per measurement in input order. Exclude exercise numbers and part labels.
 Use the role names below. No numeric outputs or coordinates. Do not silently drop
 constraints, choose between alternatives or substitute a different system.
+* orbit: uniform motion on a horizontal circle, mass, radius, speed.
+  Show only the stated initial case, never a hypothetical change of speed.
+  Use only for free choice of orientation and constant speed around one lap.
+* press: hydraulic force transfer between level pistons. For a qualitative
+  explanation without measurements use roles=[]. Otherwise A1 (input area), A2
+  (output area), F1 (input force). Identify input by where the force acts.
+* concave: one concave mirror, real object distance d_obj and focal length focal.
+* interface: single refracting boundary, indices n1 (incident) and n2 (transmitted),
+  angle (incidence measured from the normal, never from the surface).
+* longitudinal: travelling compression wave. wavelength (compression spacing),
+  cycles (count of oscillations), duration (elapsed time for those oscillations).
 * vernier: direct scale with 1 mm main divisions. main (main reading), division
   (coincident index including ordinal), step (least count), optional error (signed
   zero error, not a correction).
 * cylinder: fluid displacement readings before, after.
-* echo: single stationary round trip only. speed, round_trip (total elapsed time).
+* echo: single stationary round trip. Give two of speed, round_trip (elapsed
+  time for the return), distance (one way to the reflecting surface).
 * shadow: point source, upright obstacle, screen. distance (source to obstacle),
   height (object), and either gap (object to screen) or screen (source to screen).
 * buoyancy: homogeneous object in separate fluids. mass, volume, fluid (first
-  liquid density), optional second (second liquid density).
+  liquid density), optional second (second liquid density). Omit fluid only for
+  ordinary water if no density is stated.
 * position: position/displacement vs time from one origin, uniform travel along
   one axis. Repeat east/west/north/south for each leg's length followed by
   duration for its time. Use pause for each rest duration. East or north positive.
@@ -46,13 +72,25 @@ The following systems use roles=[]:
 * convection_left / convection_right: single bottom heater on the specified side.
 * split_magnet: bar magnet cut across its length in two. coil: solenoid showing
   conventional current and poles. Both require a free choice of orientation.
+  A solenoid is stationary and creates a field. Never substitute it for a
+  device with a moving conductor, an external field or changing flux.
+* matter: any qualitative physical transition or comparison between solid,
+  liquid and gas. Includes named substances and sequences of transitions.
+  Use one particle model to show all the states, regardless of the order
+  in the story. Exclude molecular structures, reactions or lattice geometry.
+* prism: ordinary dispersion of white light by a triangular glass prism.
+Use these illustrations only when their orientation is free.
 * lamps: single battery and bank of identical resistive lamps in series or
   parallel. The server reads the network itself. Show the initial circuit before
   any hypothetical removal.
+"""
+    + MOTOR_CONTRACT
+    + """
 Only use ROLE NAMES in roles. For example
 {"draw":{"kind":"setup","system":"position","roles":["north","duration","pause","south","duration"]}}
 Never put values or units into roles.
 """
+)
 
 
 class Setup(BaseModel):
@@ -65,13 +103,26 @@ class Setup(BaseModel):
 Render = Callable[[dict[str, float]], SimulationBlockSpec | None]
 _VERNIER = {"main": "m", "division": "", "step": "m"}
 _SHADOW = {"distance": "m", "height": "m"}
-_FLOAT = {"mass": "kg", "volume": "m³", "fluid": "kg/m³"}
+_BODY = {"mass": "kg", "volume": "m³"}
+_FLOAT = _BODY | {"fluid": "kg/m³"}
 _LAYOUTS: dict[str, tuple[Render, tuple[dict[str, str], ...]]] = {
+    "orbit": (orbit, ({"mass": "kg", "radius": "m", "speed": "m/s"},)),
+    "press": (press, ({"A1": "m²", "A2": "m²", "F1": "N"},)),
+    "concave": (concave, ({"d_obj": "m", "focal": "m"},)),
+    "interface": (interface, ({"n1": "", "n2": "", "angle": "degree"},)),
+    "longitudinal": (longitudinal, ({"wavelength": "m", "cycles": "", "duration": "s"},)),
     "vernier": (vernier, (_VERNIER, _VERNIER | {"error": "m"})),
     "cylinder": (levels, ({"before": "m³", "after": "m³"},)),
-    "echo": (echo, ({"speed": "m/s", "round_trip": "s"},)),
+    "echo": (
+        echo,
+        (
+            {"speed": "m/s", "round_trip": "s"},
+            {"distance": "m", "round_trip": "s"},
+            {"distance": "m", "speed": "m/s"},
+        ),
+    ),
     "shadow": (shadow, (_SHADOW | {"gap": "m"}, _SHADOW | {"screen": "m"})),
-    "buoyancy": (buoyancy, (_FLOAT, _FLOAT | {"second": "kg/m³"})),
+    "buoyancy": (buoyancy, (_BODY, _FLOAT, _FLOAT | {"second": "kg/m³"})),
 }
 
 
@@ -80,22 +131,51 @@ def _indices(text: str) -> str:
     return re.sub(r"\b(\d+)(?:st|nd|rd|th|[ºª])\b", r"\1", text, flags=re.I)
 
 
+def _inputs(text: str) -> list[Given]:
+    """A homework label has no physical role. Keep every measurement and assigned value."""
+    text = _indices(text)
+    return [
+        g
+        for g in scan_givens(text)
+        if g.unit
+        or not (
+            item_number(text, g.start, g.end)
+            or (text[: g.start].rstrip().endswith("#") and text[g.end : g.end + 1] in "?.):,")
+        )
+    ]
+
+
 def setup_prompt(question: str) -> str | None:
     """Only attempt a specialized read for dimensions an available layout could use."""
     text = normalize_physics_numbers(plain_text(question))
     if not text or len(text) > 4000:
         return None
-    text = _indices(text)
-    givens = scan_givens(text)
+    givens = _inputs(text)
     if not givens:
         return SETUP_CONTRACT
     if len(givens) > 24:
         return None
-    dims = sorted(g.dimension or "" for g in givens)
+    dims = sorted("" if g.dimension == "dimensionless" else g.dimension or "" for g in givens)
+    if dimension_of("s") in dims and set(dims) <= {
+        dimension_of("s"),
+        dimension_of("m/s"),
+        dimension_of("m/s²"),
+    }:
+        return (
+            "Identify whether this is a time graph or a sound echo. For a motion graph, "
+            'use {"draw":{"kind":"motion","graphs":["distance"],'
+            '"stages":[{"speed":"<speed>","time":"<duration>"}]}} '
+            "with the actual requested graph types and stages. "
+            + MOTION_DRAW_CONTRACT
+            + "\nOnly for sound travelling out and back, use "
+            '{"draw":{"kind":"setup","system":"echo","roles":["speed","round_trip"]}} '
+            'with the roles ordered as stated. Otherwise return {"draw":null}.'
+        )
     if dimension_of("V") in dims:
         return SETUP_CONTRACT if dimension_of("Ω") in dims else None
     inputs = ", ".join(f"{g.value:g} {g.unit}".strip() for g in givens)
-    prompt = SETUP_CONTRACT + f"\nInput order for roles (do not reorder): [{inputs}]."
+    prefix = 'Return JSON {"draw": <block or null>}.'
+    prompt = f"{prefix}\n{SETUP_CONTRACT}\nInput order for roles (do not reorder): [{inputs}]."
     if set(dims) == {dimension_of("m"), dimension_of("s")}:
         return prompt
     for _, layouts in _LAYOUTS.values():
@@ -125,7 +205,7 @@ def _measurements(
             if g.dimension != dimension_of(unit) or g.si is None:
                 return None
             value = g.si
-        elif not g.unit:
+        elif not g.unit or (name == "cycles" and g.dimension == "dimensionless"):
             value = g.value
         else:
             return None
@@ -150,7 +230,11 @@ def setup_scene(
     system, roles = setup.system, setup.roles
     if system == "lamps" and not roles:
         return lamp_network(text)
-    givens = scan_givens(_indices(text))
+    givens = _inputs(text)
+    if not givens and system == "motor":
+        return motor(text, roles)
+    if not roles and not givens and system == "press":
+        return press({})
     if len(roles) != len(givens):
         return None
     if system == "position":
@@ -159,6 +243,17 @@ def setup_scene(
         render, layouts = _LAYOUTS[system]
         for units in layouts:
             if data := _measurements(roles, givens, units):
+                if system == "buoyancy" and "fluid" not in data:
+                    if not names_only_water(text.lower(), separate_solid=True):
+                        return None
+                    data["fluid"] = WATER_DENSITY
+                if system == "longitudinal":
+                    sense = moving_sense(text, 0, len(text))
+                    if sense is not None:
+                        axis, sign = sense
+                        if axis not in ("x", "left-right", "east-west"):
+                            return None
+                        data["direction"] = sign
                 return render(data)
         return None
     if roles:
@@ -167,8 +262,10 @@ def setup_scene(
         return convection(system == "convection_left")
     if system == "supported":
         return supported_body(text)
-    if system == "coil":
-        return coil()
-    if system == "split_magnet":
-        return split_magnet()
-    return None
+    model = {
+        "coil": coil,
+        "split_magnet": split_magnet,
+        "matter": matter,
+        "prism": prism,
+    }.get(system)
+    return model() if model else None

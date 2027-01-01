@@ -20,8 +20,10 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
-from app.modules.physics.motion import read_motion
+from app.modules.physics.givens import scan_givens
+from app.modules.physics.motion import interval_motion, read_motion
 from app.modules.physics.schemas import PhysicsIntent
+from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import word_pattern
 from app.services.text.text_match import has_equation
 
@@ -217,7 +219,11 @@ def _rest_at_an_end(cleaned: str) -> bool:
 
 def _extract_suvat_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
-    if not (_rest_at_an_end(cleaned) or has_cue(lower, _SUVAT_CUES, _SUVAT_CUE_RES)):
+    if not (
+        _rest_at_an_end(cleaned)
+        or has_cue(lower, _SUVAT_CUES, _SUVAT_CUE_RES)
+        or (read_motion(cleaned).changes_speed and re.search(r"\d\s*m/s\^?2", lower))
+    ):
         return None
     if _not_one_interval(lower):
         return None
@@ -336,8 +342,15 @@ def _suvat_givens(cleaned: str) -> tuple[dict[str, float], dict[str, str]] | Non
     )
     if accel is not None:
         value, unit = accel
-        if _DECELERATION_RE.search(cleaned) and value > 0:
-            value = -value
+        rates = [g for g in scan_givens(cleaned) if g.dimension == dimension_of("m/s^2")]
+        if len(rates) == 1:
+            rate = rates[0]
+            # A later action cannot reverse an earlier acceleration.
+            change = interval_motion(cleaned, 0, rate.end)
+            signed = cleaned[rate.start : rate.end].startswith(("+", "-", "\u2212"))
+            value = change.acceleration(value, params.get("u", 0.0), signed=signed)
+            if not signed and not change.brakes and _DECELERATION_RE.search(cleaned[: rate.start]):
+                value = -abs(value)
         params["a"], units["a"] = value, unit or "m/s^2"
 
     # --- time and distance --------------------------------------------------

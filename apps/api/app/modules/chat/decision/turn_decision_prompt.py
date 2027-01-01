@@ -3,6 +3,11 @@ handles a message. ``{today}`` is the user's own calendar day (``decision_messag
 
 from __future__ import annotations
 
+PHYSICAL_CHANGE = (
+    "Particle motion, heat transfer and phase changes of a substance belong to physics, "
+    "even for a named compound. Molecular structure and chemical reactions belong to chemistry."
+)
+
 READ_INSTRUCTIONS = (
     "Today is {today}. Read the user's last message and say how an assistant app should "
     "handle it.\n\n"
@@ -18,7 +23,7 @@ READ_INSTRUCTIONS = (
     "live is false for everything else, even when the conversation before it was about "
     "something live:\n"
     "- greetings, small talk and thanks; the user's own life, plans and feelings\n"
-    "- advice and choices: whether to repair, replace or buy something, what to do, which "
+    "- advice and choices: whether to repair something or buy a replacement, what to do, which "
     "to pick\n"
     "- how things work and how to do something: steps, settings and checks on a phone, "
     "computer or app (unless it names a model or version that may be newer than you "
@@ -43,7 +48,7 @@ READ_INSTRUCTIONS = (
     'follows ("draw it" after a circuit is physics, "can u show me a picture" after a '
     "percentage problem is maths):\n"
     "- maths, physics or chemistry: that school subject: a problem to work out, a concept, "
-    "a practice question, a molecule to draw; gas laws, heat and a body's density are physics; a "
+    f"a practice question, a molecule to draw. Gas laws and density are physics. {PHYSICAL_CHANGE} A "
     "nursing exercise's drug volume, pump or drip rate is maths, even called a dilution\n"
     "- money: the user's own money worked out with amounts: a loan, mortgage or card "
     "payment, savings or investment growth, a savings goal (a sum to have by a time)\n"

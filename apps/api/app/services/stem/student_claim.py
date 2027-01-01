@@ -153,3 +153,11 @@ def _asks_something(text: str) -> bool:
 def has_stated_result(text: str) -> bool:
     """The text states a result for checking."""
     return bool(_claim_sentences(text))
+
+
+# A yes/no question about a proposed answer, at the start of its sentence.
+YES_NO = re.compile(
+    r"^\s*(?:so\s+|and\s+|then\s+)?(?:does|did|will|would|is|was|can|could)\s+"
+    r"(?:it|he|she|they|this|that|(?:the|its|his|her|their)\s+[a-z]+(?:\s+[a-z]+)?)\b",
+    re.IGNORECASE,
+)

@@ -13,6 +13,7 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
 from app.modules.physics.givens import ANGLE, unit_at, unit_dimension
+from app.services.law_binding.units import dimension_of
 from app.services.stem.symbolic_text import _MAX_PHYSICS_REQUEST
 from app.services.text.number_text import LITERAL_START, NUMERIC_LITERAL
 from app.services.text.text_match import after_spaces
@@ -382,6 +383,12 @@ def normalize_physics_numbers(text: str) -> str | None:
             decimal = "0"
         if len(decimal) > _MAX_LITERAL_CHARS:
             decimal = format(value.normalize(), "e")
+        # Keep signed acceleration distinct from the size of a speed change.
+        # Other quantities still use the canonical decimal spelling.
+        if token.startswith("+") and not value.is_zero():
+            unit = quantity_unit_at(text, match.end())
+            if unit and dimension_of(unit[1]) == dimension_of("m/s^2"):
+                decimal = "+" + decimal
         if len(decimal) > _MAX_LITERAL_CHARS:
             return None
         pieces.extend((text[end : start.start()], decimal))

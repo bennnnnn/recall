@@ -55,7 +55,9 @@ PHYSICS_FOLLOWUP_HINT = (
     "changed given under Given, and never compare it with or comment on the earlier "
     "answer. When it asks why or how, explain the verified result: why the formula "
     "applies and how the numbers produce it. Do not start a new problem. Copy the "
-    "verified numbers; do not recompute them."
+    "verified numbers; do not recompute them. Keep the original physical constraints "
+    "throughout the explanation. Braking alone ends at rest. A reversal requires "
+    "acceleration that continues through zero velocity."
 )
 
 _ABOUT = re.compile(

@@ -1,8 +1,8 @@
-"""Apply an explicit scalar magnitude request after the signed calculation."""
+"""Apply a scalar magnitude request after the signed calculation."""
 
 from dataclasses import replace
 
-from app.modules.physics.ask import ask_clause, names_magnitude, result_reading
+from app.modules.physics.ask import ask_clause, asks, names_magnitude, result_reading
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.results import PhysicsResult
@@ -10,6 +10,9 @@ from app.services.solving import SolveServiceError
 
 
 def asks_magnitude(text: str) -> bool:
+    quantities = asks(text)
+    if len(quantities) == 1 and quantities[0].magnitude:
+        return True
     clause = ask_clause(text)
     return clause is not None and names_magnitude(clause)
 

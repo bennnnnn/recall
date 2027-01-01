@@ -31,15 +31,10 @@ from app.services.stem.student_claim import OWN as _OWN
 from app.services.stem.student_claim import QUESTION_WORD as _QUESTION_WORD
 from app.services.stem.student_claim import STATED as _STATED
 from app.services.stem.student_claim import TRAILING_CHECK as _TRAILING_CHECK
+from app.services.stem.student_claim import YES_NO
 
 # The claimed value follows its lead-in closely: "I got a range of 35.3 m".
 _CLAIM_REACH = 48
-# A yes/no question about a value, at the start of its sentence.
-_YES_NO = re.compile(
-    r"^\s*(?:so\s+|and\s+|then\s+)?(?:does|did|will|would|is|was|can|could)\s+"
-    r"(?:it|he|she|they|this|that|(?:the|its|his|her|their)\s+[a-z]+(?:\s+[a-z]+)?)\b",
-    re.IGNORECASE,
-)
 # "more than 10 m/s", "before 3 s": a threshold, not a value to match.
 _THRESHOLD = re.compile(
     r"\b(?:more|less|greater|smaller|faster|slower|higher|lower|longer|shorter|further|"
@@ -114,7 +109,7 @@ def read_claims(text: str) -> list[Claim]:
         body = sentence.group()
         start, end = sentence.span()
         yes_no = (
-            _YES_NO.match(body) is not None
+            YES_NO.match(body) is not None
             and body.rstrip().endswith("?")
             and _NOT_A_CHECK.search(body) is None
         )

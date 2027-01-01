@@ -74,12 +74,12 @@ def coil() -> SimulationBlockSpec:
         d.arrow((x, 142), (x, 56), "primary")
         if i < 6:
             d.line((x, 56), (x + 27, 142), ink="muted", width=1)
-    d.arrow((210, 36), (110, 36), "secondary")
-    d.label(67, 40, "Field", "secondary")
+    d.arrow((110, 36), (210, 36), "secondary")
+    d.label(61, 40, "Outside", "secondary")
     d.label(160, 164, "Front of coil · current upwards", "primary")
     d.label(160, 186, "Reverse current to swap poles")
     return d.scene(
         "Electromagnet",
         "Example side view. Current flows up the front of the turns and down the back. "
-        "The field inside points left, making the left end north and the right end south.",
+        "The field inside points left. Outside it returns from north to south.",
     )

@@ -75,7 +75,7 @@ def test_position_reversal_and_pause() -> None:
     graph = GraphBlockSpec.model_validate_json(fence.splitlines()[1])
     assert graph.points == [[0, 0], [30, 60], [40, 60], [60, 0]]
     assert graph.quantity == "displacement"
-    assert not problem_fences([description], q, [], False)
+    assert problem_fences([description], q, [], False) == [fence]
 
 
 @pytest.mark.parametrize(

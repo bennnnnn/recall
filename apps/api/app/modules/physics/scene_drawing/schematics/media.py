@@ -7,17 +7,47 @@ from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solver import solve_physics
 
 
+def _echo_path(data: dict[str, float]) -> tuple[float, float, float]:
+    # The given distance is to the reflecting surface. The rate laws
+    # operate on the full path out and back.
+    if "distance" not in data:
+        v, t = data["speed"], data["round_trip"]
+        intent = PhysicsIntent(
+            kind="waves",
+            physics_op="echo_distance",
+            physics_params={"v": v, "t": t},
+            physics_units={"v": "m/s", "t": "s"},
+        )
+        length = solve_physics(intent).quantities[0].value
+    else:
+        length = data["distance"]
+        if "speed" in data:
+            v = data["speed"]
+            intent = PhysicsIntent(
+                kind="kinematics",
+                physics_op="rate_time",
+                physics_params={"d": 2 * length, "v": v},
+                physics_units={"d": "m", "v": "m/s"},
+            )
+            t = solve_physics(intent).quantities[0].value
+        else:
+            t = data["round_trip"]
+            intent = PhysicsIntent(
+                kind="kinematics",
+                physics_op="rate_speed",
+                physics_params={"d": 2 * length, "t": t},
+                physics_units={"d": "m", "t": "s"},
+            )
+            v = solve_physics(intent).quantities[0].value
+    return length, v, t
+
+
 def echo(data: dict[str, float]) -> SimulationBlockSpec | None:
-    v, t = data["speed"], data["round_trip"]
-    if not v or not t or not 0 < v < 1e6 or not 0 < t < 1e6:
+    if not all(0 < value < 1e6 for value in data.values()):
         return None
-    intent = PhysicsIntent(
-        kind="waves",
-        physics_op="echo_distance",
-        physics_params={"v": v, "t": t},
-        physics_units={"v": "m/s", "t": "s"},
-    )
-    length = solve_physics(intent).quantities[0].value
+    length, v, t = _echo_path(data)
+    if not 0 < v < 1e6 or not 0 < t < 1e6:
+        return None
     d = Drawing()
     d.line((40, 65), (40, 134), width=6)
     d.line((280, 53), (280, 146), width=6)
