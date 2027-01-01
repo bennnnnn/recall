@@ -7,6 +7,7 @@ import re
 
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.counted_parts import counted_items
+from app.modules.physics.extractors.energy import uniform_field
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.extractors.wave_optics import brewster
 from app.modules.physics.net_force import more_than_gravity
@@ -90,6 +91,8 @@ def _release(stated: Stated, window: float | None) -> SimulationBlockSpec | None
     height = length.si
     if not height or not mass or not _DROP.search(stated.text[: length.start]):
         return None
+    if not uniform_field(stated.text.lower(), (height, "m")):
+        return None  # g changes over the drop
     g = detect_gravity(stated.text)
     if g <= 0 or not math.isfinite(mass * g * height):
         return None
