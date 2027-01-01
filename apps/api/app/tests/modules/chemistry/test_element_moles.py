@@ -15,6 +15,8 @@ from app.services.subjects.dispatch import detect_subject
         ("Calculate the moles in 112.0 grams of Fe.", "2.006 mol"),
         ("How many moles in 128.0g Cu?", "2.014 mol"),
         ("Find moles from 26.0 g of C", "2.16 mol"),
+        ("Calculate the number of moles in 48.0 g of Mg.", "1.97 mol"),
+        ("What is the number of moles in 48.0 g of Mg?", "1.97 mol"),
     ],
 )
 def test_element_mass_reaches_the_solver(question: str, answer: str) -> None:

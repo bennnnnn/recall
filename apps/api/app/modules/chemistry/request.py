@@ -128,7 +128,8 @@ _DECAY_CONTEXT = re.compile(
 # A lone symbol like "He" is also a word. Only take the whole question about a
 # mass in grams, so a second sample cannot be dropped from the calculation.
 _ELEMENT_MOLES = re.compile(
-    r"(?i:(?:(?:how many|calculate|find|determine)\s+)?(?:the\s+)?moles\s+"
+    r"(?i:(?:(?:how many|what\s+is|calculate|find|determine)\s+)?(?:the\s+)?"
+    r"(?:number\s+of\s+)?moles\s+"
     rf"(?:are\s+)?(?:in|from|of)\s+{bounded_decimal(24, exponent_digits=2)}"
     r"\s*g(?:rams?)?\s+(?:of\s+)?)"
     r"([A-Z][a-z]?)\s*[?.]?"
