@@ -56,16 +56,14 @@ PHYSICS_SIGNS = (
 )
 
 PHYSICS_REPLY_POLICY = (
-    "Physics reply policy for this request: For a concrete calculation: "
-    f"{PHYSICS_WORKOUT_PROMPT_SHORT} Put each value "
-    "or equation on its own short line. One reasoning state per row; do not "
-    "chain several equals signs. Head the formulas with the governing law's "
-    "name before substituting. Do not add a math lesson, tutorial bullets, or Note/Tip "
-    "cards. Copy verified numbers and units; do "
-    "not recompute them. Honor SHORT by giving less, and DETAILED by showing "
-    "the working. For a hint or practice, give a focused hint without the full "
-    "solution unless the user asked for it. State the result once, on the "
-    "Answer line, and never end on the heading."
+    "Physics reply policy for this request: "
+    f"{PHYSICS_WORKOUT_PROMPT_SHORT} Put each value or equation on its own short line. "
+    "No chained equalities. Give the governing law's name before substitution. "
+    "For a factor, divide new by original in matching units. Compare totals with totals "
+    "and parts with parts. Skip unasked comparisons, math lessons and tip cards. "
+    "Copy verified values and units without recomputing. Honor SHORT and DETAILED. "
+    "For hints or practice, withhold the solution unless requested. "
+    "State the result once, on the Answer line. Never end on the heading."
 )
 
 

@@ -649,6 +649,20 @@ The binder reads these laws, beside the extractors' own:
 
 ## Pictures
 
+The figure reader can recover a single requested picture directly from the
+measurements when the model supplies no description. For timed straight trips,
+The existing physics picture read assigns a system and ordered quantity roles
+under the `setup` contract. The renderer checks the complete input count, roles,
+dimensions and ranges, using only measured values from the question. A missing
+or invalid setup cannot supply a drawing through this contract.
+`scene_drawing/timed_path.py` connects successive positions, retaining pauses
+and signed returns to the start. East or north is positive. It assumes uniform
+travel on each leg and does not infer a path for mixed axes or acceleration.
+A battery with two to four identical lamps of stated resistance uses the native
+circuit layout. A follow-up changing only the series or parallel connection
+keeps the same lamps and source. The drawing shows the connected circuit
+before any hypothetical disconnection.
+
 A verified answer carries its picture (a question in parts, one per part), a `simulation` fence (schema v2,
 `schemas/simulation.py`). The server samples every position and every frame. The phone walks
 the samples and never re-derives motion. Two kinds of picture exist:
@@ -687,6 +701,12 @@ the samples and never re-derives motion. Two kinds of picture exist:
     Parallax requires a role read distinguishing the angle for one AU from the full
     shift across opposite orbital positions. The phone checks bounds and frame counts. The diagram
     does not confer a verification badge on the answer.
+    The same drawing format also handles direct verniers with 1 mm main divisions,
+    paired cylinder levels in mL, the displacement fraction of a homogeneous block,
+    point-source shadows, round-trip echoes and bottom-heated convection. A split
+    bar magnet and a coil use example orientations only when none is specified.
+    The coil view shows the current on the front turns. The two drawings of
+    convection use opposite directions when the heater moves to the other side.
   - `circuit`: a source and a load of parts, series or parallel groups. A network is drawn
     as the question states it: every resistor, its group's total as the group's label and,
     when the current is asked, the battery and the current it drives. It is never one

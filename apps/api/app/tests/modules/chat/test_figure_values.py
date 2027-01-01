@@ -148,3 +148,24 @@ def test_multiple_of_a_variable_is_not_an_assignment(symbol: str, unit: str, fac
     assert contradicts_the_reply(
         _fence(single, multiple), f"{symbol} = {factor} {unit}", "Draw it."
     )
+
+
+@pytest.mark.parametrize(
+    ("label", "same", "wrong"),
+    [
+        ("0.90 m", "90 cm", "91 cm"),
+        ("1.25 kΩ", "1250 Ω", "1250 MΩ"),
+        ("10.0 cm²", "1000 mm²", "100 mm²"),
+        ("3.00 mA", "3000 µA", "3 A"),
+        ("2.00 m³", "2000000 cm³", "2000 cm³"),
+    ],
+)
+def test_compare_the_same_quantity_across_prefixes(label: str, same: str, wrong: str) -> None:
+    assert not contradicts_the_reply(_fence(f"x = {label}"), f"x = {same}", "")
+    assert contradicts_the_reply(_fence(f"x = {label}"), f"x = {wrong}", "")
+
+
+def test_mixed_units_in_one_drawing() -> None:
+    assert not contradicts_the_reply(
+        _fence("0.3 m", "0.9 m"), "At 1.2 m and 3.6 m the height is 90 cm.", "30 cm high"
+    )

@@ -40,7 +40,7 @@ from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.stem.question_form import asks_answer_only
-from app.services.subjects.registry import SubjectFigure, subject_adapter
+from app.services.subjects.registry import ChangedFigure, SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import collapse_ws
 
@@ -337,12 +337,13 @@ async def _draw(
         and not own
         and not adds_to_problem(line)
     ):
-        # The line changes the problem ("double the speed"), poses none of its own and asks
-        # no more of its measures ("find the diagonal"): the earlier lines hold the old values, so only the
-        # server's rewrite of the changed problem is drawn, or nothing (QA, 2026-12-17: a
-        # range doubled to 6 m drew the old 3 m landing).
         if not rewritten:
-            return None
+            if solved_by or wanted[1] != "asked" or not isinstance(figure, ChangedFigure):
+                return None
+            prior = earlier_user_lines(recent, line, 1)
+            if drawn_from is not None:
+                drawn_from[:] = [line, *prior]
+            return await figure.changed_figure(line, prior[0], settings) if prior else None
         line, recent = rewritten, []
     topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:

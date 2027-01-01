@@ -303,6 +303,10 @@ def force_picture(text: str, *, asked: bool = True, ladders: bool = True) -> For
         )
         if _ROLLS.search(_subject(text)) is not None and moving:
             return None
+        # Multiple actions may belong to different bodies. A single-body
+        # drive cannot be inferred until the picture read identifies its forces.
+        if len(_PUSHED.findall(text)) + len(_PULLED.findall(text)) > 1:
+            return None
         return _on_surface(text, rubs)
     return None
 
@@ -485,11 +489,16 @@ def _in_the_air(text: str) -> ForcePicture:
     return ForcePicture(spec[0], "a body in the air with " + listed(forces))
 
 
-def _on_surface(text: str, friction: bool) -> ForcePicture:
+def supported_body(text: str) -> SimulationBlockSpec:
+    """Only gravity and the normal act on the selected body."""
+    return _on_surface(text, friction=False, supported=True).spec
+
+
+def _on_surface(text: str, friction: bool, *, supported: bool = False) -> ForcePicture:
     """A box on a level floor: weight and normal, then the pull or push, then friction."""
     size = 0.5
-    pulled = _PULLED.search(text) is not None
-    pushed = not pulled and _PUSHED.search(text) is not None
+    pulled = not supported and _PULLED.search(text) is not None
+    pushed = not supported and not pulled and _PUSHED.search(text) is not None
     deg = _angle(text) if pulled or pushed else None
     lift = math.sin(math.radians(deg)) * 0.7 if deg else 0.0
     vectors = [
