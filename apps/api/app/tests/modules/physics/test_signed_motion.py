@@ -126,3 +126,18 @@ def test_turn_changes_the_law_and_the_label_in_the_working() -> None:
     reply = maybe_direct_physics_reply(block, q)
     assert reply and "distance" in reply and "displacement" not in reply
     assert r"\sqrt{2|a|d - v_i^2}" in reply and r"\sqrt{v_i^2 + 2as}" not in reply
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "Find the velocity after a distance of 30 m.",
+        "Find the velocity after a displacement of -30 m.",
+        "Find its speed after 30 m.",
+    ],
+)
+def test_no_second_reading_answers_what_braking_never_reaches(asked: str) -> None:
+    from app.modules.physics.prompt import solve_physics_request
+
+    _, block = solve_physics_request(_BRAKING + asked, Settings(physics_enabled=True), True)
+    assert block is None
