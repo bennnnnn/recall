@@ -57,7 +57,15 @@ _UNREAD_WAY = re.compile(
     r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
     rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
     r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
+    # Along z with no sign is neither into the page nor out of it.
+    r"|\bz\s*-?\s*(?:axis|direction)\b|\b(?:along|parallel\s+to)\s+(?:the\s+)?z\b"
     r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
+    re.IGNORECASE,
+)
+# "Due north" and "vertically upwards" are north and upwards.
+_QUALIFIED = re.compile(
+    r"\b(?:due|directly|straight|vertically|horizontally)\s+"
+    r"(?=(?:to(?:wards?)?\s+(?:the\s+)?)?(?:up|down|left|right|north|south|east|west))",
     re.IGNORECASE,
 )
 # A sentence ends at a stop followed by a space or the end: never a decimal point.
@@ -200,6 +208,7 @@ def _field_axis(match: re.Match[str]) -> Axis | None:
 def wire_projection(text: str) -> tuple[Running, Axis] | None:
     """An end-on wire and a perpendicular field in the page. Choose a
     convenient rightward field only when the plane is free to rotate."""
+    text = _QUALIFIED.sub("", text)
     current = running(text)
     if current is None or _PAGE_NORMAL.search(text):
         return None
