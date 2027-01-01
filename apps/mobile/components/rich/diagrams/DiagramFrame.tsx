@@ -78,8 +78,9 @@ export function FigureFrame({
   const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
   // A static picture can be recorded before iOS attaches the native canvas
   // in a chat row. Give Skia fresh children once after layout so it submits
-  // the scene again. A redraw alone replays an empty recording. Animated
-  // figures already publish frames through playback.
+  // the scene again. A redraw alone replays an empty recording. Every figure
+  // does it: one with a place for playback can still be still (a free-body
+  // picture, a wave under Reduce Motion) and then publishes no frame.
   const [laidOut, setLaidOut] = useState(false);
   return (
     <View ref={placeRef} collapsable={false} style={styles.wrap}>
@@ -88,7 +89,7 @@ export function FigureFrame({
         accessible
         accessibilityRole="image"
         accessibilityLabel={description}
-        onLayout={placeRef || laidOut ? undefined : () => setLaidOut(true)}
+        onLayout={laidOut ? undefined : () => setLaidOut(true)}
         style={{ width, height }}
       >
         <Canvas testID={testID} style={{ width, height }}>
