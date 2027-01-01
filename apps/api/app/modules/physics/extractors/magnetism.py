@@ -112,8 +112,24 @@ def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
 # Anchor the full quantity so algebra, an expression on the right and a
 # second assigned charge cannot enter the single-carrier force reader.
 _CHARGE_LABEL = re.compile(
-    rf"(?<![\w+*/^=-])[eqQ]\s*=\s*(?={NUMBER}\s*(?:{_COULOMB_PATTERN})\b(?!\s*[+*/^=-]))"
+    rf"(?<![\w+*/^=-])(?<![\d+*/^=-]\s)[eqQ]\s*=\s*(?={NUMBER}\s*(?:{_COULOMB_PATTERN})\b(?!\s*[+*/^=-]))"
 )
+
+
+# "e = 1.6e-19 C" is the charge of a proton or an electron, never of an alpha particle or
+# a charge of 3e.
+_ONE_E = re.compile(r"\b(?:proton|electron|positron)s?\b", re.IGNORECASE)
+_MORE_E = re.compile(r"\balpha\b|\bions?\b|\bnucle(?:us|i)\b|\d\s*e\b", re.IGNORECASE)
+
+
+def _without_charge_label(cleaned: str) -> str:
+    label = _CHARGE_LABEL.search(cleaned)
+    if label is None:
+        return cleaned
+    rest = cleaned[: label.start()] + cleaned[label.end() :]
+    if label[0].startswith("e") and (not _ONE_E.search(rest) or _MORE_E.search(rest)):
+        return cleaned
+    return rest
 
 
 def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
@@ -127,7 +143,7 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     if blocks_field(cleaned):
         return None
-    if has_equation(strip_param_assignments(_CHARGE_LABEL.sub("", cleaned, count=1))):
+    if has_equation(strip_param_assignments(_without_charge_label(cleaned))):
         return None
 
     lower = cleaned.lower()

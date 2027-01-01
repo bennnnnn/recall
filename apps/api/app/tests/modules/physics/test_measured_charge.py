@@ -26,3 +26,19 @@ def test_measured_charge_is_a_force_input(particle: str, label: str, field: str,
 def test_algebra_and_conflicting_assignments_still_decline(term: str) -> None:
     q = f"An electron moves right at 4 m/s in a field of 0.2 T out of the page. Given {term}. Find the magnetic force."
     assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "A particle has 2 * q = 4 C and moves right at 3 m/s in a 0.2 T magnetic field out of the"
+        " page. Find the magnetic force.",
+        "An alpha particle moves right at 3e6 m/s in a 0.2 T magnetic field out of the page."
+        " Use e = 1.6e-19 C. Find the magnetic force.",
+        "A particle of charge 3 e moves right at 3e6 m/s in a 0.2 T magnetic field out of the page."
+        " Use e = 1.6e-19 C. Find the magnetic force.",
+    ],
+)
+def test_a_label_that_is_not_the_carrier_s_charge_declines(q: str) -> None:
+    """An alpha particle carries 2e: its force is 1.92e-13 N, never 9.6e-14 N."""
+    assert extract_physics_intent(q) is None
