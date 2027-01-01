@@ -91,6 +91,16 @@ _VERTICAL_VALUE = re.compile(
 # Blanks from where their run opens (quadratic from each of a long run, the regex scan of
 # 2026-12-14).
 _TRAILING_CONNECTOR = re.compile(r"(?<!\s)\s+(?:for|when|where|with)\s*$", re.IGNORECASE)
+# What bounds a region further, written after its interval: a relation, or a word that says
+# on which side of something it lies. The readers hold two curves and one interval.
+_ANOTHER_EDGE = re.compile(
+    r"[=<>≤≥]|\b(?:above|below|under|beneath|over|outside|inside|within|left|right|"
+    r"quadrant|axis|line|except|excluding|without)\b",
+    re.IGNORECASE,
+)
+_QUADRANT = re.compile(r"\bquadrant\b", re.IGNORECASE)
+# "… from x = 0 to x = 2 and above the x-axis": the area under a curve ends there anyway.
+_ON_THE_AXIS = re.compile(r"\b(?:above\s+)?the\s+x[- ]axis\b", re.IGNORECASE)
 # Where one edge of a region ends and the next starts: a comma, "and", or both.
 # Blanks read from where their run opens (quadratic from each blank of a long run, the regex
 # scan of 2026-12-14).
@@ -106,9 +116,8 @@ def _clean(raw: str) -> str | None:
     return math_expr_or_none(_normalize_latex_expr(text))
 
 
-def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[str, str, int] | None:
-    """The first interval stated at or after ``after`` (and ending by ``before``): its bounds
-    and where it starts.
+def _interval(cleaned: str, after: int = 0, before: int | None = None) -> re.Match[str] | None:
+    """The first interval stated at or after ``after`` (and ending by ``before``).
 
     A minus typed as the minus sign (U+2212) or a dash is a minus: "from x = -4 to x = 3"
     is [-4, 3] in any of them (2026-11-16: the sign's form left the question unread, and
@@ -128,9 +137,14 @@ def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[st
         if (match := pattern.search(folded, after, len(folded) if before is None else before))
         is not None
     ]
-    if not found:
+    return min(found, key=lambda match: match.start(), default=None)
+
+
+def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[str, str, int] | None:
+    """That interval's bounds, and where it starts."""
+    match = _interval(cleaned, after, before)
+    if match is None:
         return None
-    match = min(found, key=lambda match: match.start())
     return (
         match.group(1).replace("π", "pi"),
         match.group(2).replace("π", "pi"),
@@ -232,6 +246,19 @@ class _Region:
     unread_line: bool = False
 
 
+def _bounded_further(text: str, start: int, lead_end: int, stop: int, axis: bool = False) -> bool:
+    """The sentence cuts the region down after its interval ("… for 0 <= x <= 2 and above
+    y = 1"), or to a quadrant: a smaller region than its curves and interval say. ``axis``:
+    the region stands on the x-axis, so naming that again cuts nothing."""
+    if _QUADRANT.search(text, start, stop) is not None:
+        return True
+    interval = _interval(text, lead_end, stop)
+    if interval is None:
+        return False
+    rest = text[interval.end() : stop]
+    return _ANOTHER_EDGE.search(_ON_THE_AXIS.sub("", rest) if axis else rest) is not None
+
+
 def _states_interval(text: str, start: int, stop: int, lead: re.Match[str]) -> bool:
     """The sentence states an interval outside the area's own "area between"."""
     folded = fold_operator_glyphs(text)
@@ -251,6 +278,8 @@ def _area_between(cleaned: str) -> _Region | None:
         return None
     start, stop = _lead_sentence(cleaned, lead)
     after = _bounds(cleaned, lead.end(), stop)
+    if _bounded_further(cleaned, start, lead.end(), stop):
+        return None
     # An interval the sentence states before the area ("From 0 to 1, find the area …") is
     # the area's too (Gemini on #2481: 32/3 from the meeting points for 11/3).
     interval = after or _bounds(cleaned, start, lead.start())
@@ -433,6 +462,8 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
     after = _bounds(cleaned, lead.end(), stop)
     if lead.group("first") and (after is not None or _bounds(cleaned, start, lead.start())):
         return None  # two intervals ("From 0 to 1, … between x=2 and x=3 under"): no one region
+    if _bounded_further(cleaned, start, lead.end(), stop, axis=True):
+        return None
     # An interval before the area ("From 0 to 1, find the area under …") or inside its
     # lead ("the area between x = 1 and x = 4 under …").
     interval = after or _bounds(cleaned, start, lead.end())
