@@ -403,7 +403,7 @@ _WORKOUT_UNITS = (
 # nothing (owner, 2026-12-14); one that opened on the expression alone, the same.
 _WORKOUT_ONE_EXPRESSION = (
     "Trivial one-step arithmetic is one line with no headings. Write an expression once: "
-    "`$\\frac{6!}{4!} = \\frac{720}{24}$`, then the result alone as the answer, never "
+    "`$\\frac{6!}{4!} = \\frac{720}{24}$`, then `$= 30$` before **Answer**, never "
     "a second row that repeats the left side (`$\\frac{6!}{4!} = 30$`). Under each new "
     "heading the working's first row writes its left side again (`$\\int_{1}^{3} (2x + 1)"
     "\\,dx = (3^2 + 3) - (1^2 + 1)$`), never a bare `=` or an expression with no `=`; only "

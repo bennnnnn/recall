@@ -5,7 +5,7 @@ expression first: ``evaluate 2x^2 - 3 when x = 4``. Read as an equation, the
 definition ``f(x) = ...`` used to be solved for ``f``.
 
 The working writes the call once with the value substituted beside it
-(``f(4) = 2(4)^{2} - 3 = 32 - 3``) and leaves the result to the answer.
+(``f(4) = 2(4)^{2} - 3 = 32 - 3``), then simplifies the last expression.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from typing import Any
 from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school._parse import request_body
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
@@ -207,11 +208,11 @@ def _parse(expression: str, variable: str) -> Any | None:
 
 
 def _parse_in(expression: str, variables: list[str]) -> Any | None:
-    from app.modules.math import solve as math_solve
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
     from app.services.solving import SolveServiceError
 
     try:
-        parsed = math_solve.parse_expression(expression, variables)
+        parsed = parse_with_exact_decimals(expression, variables)
     except (SolveServiceError, SyntaxError, TypeError, ValueError):
         return None
     if isinstance(parsed, tuple):
@@ -319,7 +320,7 @@ def _call_tex(call: _Call) -> str:
     if isinstance(inner, _Call):
         return f"{call.name}({_call_tex(inner)})"
     if "/" in inner:
-        return rf"{call.name}\left({latex(sympify(inner))}\right)"
+        return rf"{call.name}\left({latex(sympify(inner, rational=True))}\right)"
     return f"{call.name}({inner})"
 
 
@@ -329,7 +330,7 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
     from app.modules.math.solve.display import format_verified_latex
 
     if intent.school_op == "expression_value" and intent.system_equations:
-        given = {name: sympify(number) for name, number in intent.system_equations}
+        given = {name: sympify(number, rational=True) for name, number in intent.system_equations}
         expression = _parse_in(intent.expr or "", list(given))
         if expression is None:
             return None
@@ -340,7 +341,7 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
         expression = _parse(intent.expr or "", intent.variable)
         if expression is None or intent.evaluation_point is None:
             return None
-        point = sympify(intent.evaluation_point)
+        point = sympify(intent.evaluation_point, rational=True)
         working, value = _value_line(str(latex(expression)), expression, {intent.variable: point})
         rows = [working]
     else:
@@ -356,12 +357,14 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
         rows, value = _worked_call(call, functions)
     if value is None or not value.is_number or not value.is_finite:
         return None
-    answer = format_verified_latex(value)
+    answer = format_verified_latex(value, mark_approximation=True)
     lines.extend(f"Working: ${row}$" for row in rows)
     lines.append(f"Result: {answer}")
     block = finish_with_answer(lines, answer)
 
-    shown = "  \n".join(math_line(row) for row in rows)
+    shown_rows = [math_line(row) for row in rows[:-1]]
+    shown_rows.append(completed_calculation(rows[-1], answer))
+    shown = "  \n".join(shown_rows)
     return replace(block, worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n")
 
 
@@ -379,7 +382,7 @@ def _worked_call(call: _Call, functions: dict[str, tuple[str, Any]]) -> tuple[li
         left = f"{_call_tex(call)} = {call.name}({latex(inner_value)})"
     else:
         rows = []
-        argument = sympify(inner)
+        argument = sympify(inner, rational=True)
         left = _call_tex(call)
     row, value = _value_line(left, expression, {variable: argument})
     return [*rows, row], value

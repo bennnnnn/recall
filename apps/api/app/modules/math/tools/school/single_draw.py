@@ -14,6 +14,7 @@ from fractions import Fraction
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import fraction_tex
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school.single_draw_events import (
     DrawEvent,
     card_event,
@@ -134,8 +135,11 @@ def single_draw_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock
     probability = Fraction(favourable, total)
     answer = probability_answer(probability)
     rows = _event_rows(intent, favourable, total)
-    # The simplified value is the answer's, on its own line.
-    rows.append(math_line(rf"P = \frac{{{favourable}}}{{{total}}}", "favourable over all outcomes"))
+    rows.append(
+        completed_calculation(
+            rf"P = \frac{{{favourable}}}{{{total}}}", answer, "favourable over all outcomes"
+        )
+    )
     lines.append(f"P = {favourable}/{total} = {probability}")
     block = finish_with_answer(lines, answer)
     shown = "  \n".join(rows)

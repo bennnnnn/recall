@@ -22,20 +22,46 @@ _LARGEST = 10**9
 
 
 def _written_fraction(value: Any) -> Any:
-    digits = str(value).split("e")[0].replace(".", "").strip("-0")
-    return Rational(str(value)) if len(digits) <= _WRITTEN_DIGITS else value
+    literal = str(value)
+    mantissa, _, exponent = literal.partition("e")
+    if exponent and abs(int(exponent)) > _MAX_POWER:
+        return value
+    digits = mantissa.replace(".", "").strip("-0")
+    return Rational(literal) if len(digits) <= _WRITTEN_DIGITS else value
 
 
 def _as_fractions(written: Any) -> Any:
     """The unevaluated expression with each decimal a fraction, read over the real numbers
     (the cube root of -0.125 is -0.5)."""
+    return read_written(_fraction_operands(written)).doit()
+
+
+def _fraction_operands(written: Any) -> Any:
+    """Replace decimal literals only. Preserve symbolic roots until substitution."""
     powers = (power.exp for power in written.atoms(Pow))
     if any(exp.is_number and exp.is_real and abs(float(exp)) > _MAX_POWER for exp in powers):
-        return read_written(written).doit()
+        return written
     with evaluate(False):
         fractions = {value: _written_fraction(value) for value in written.atoms(Float)}
-        written = written.xreplace(fractions)
-    return read_written(written).doit()
+        return written.xreplace(fractions)
+
+
+def parse_with_exact_decimals(expression: str, variables: list[str], *, real: bool = False) -> Any:
+    """Keep written decimal coefficients exact before products and quotients combine.
+
+    Run the normal parser and its size checks first. Only reread decimal input,
+    preserving individual operands so a rounded quotient never becomes a premise.
+    """
+    from app.modules.math.solve.parse import parse_expression
+    from app.modules.math.solve.work_lines import evaluated
+
+    value = parse_expression(expression, variables, real=real)
+    if "." not in expression or isinstance(value, tuple):
+        return value
+    written = parse_expression(expression, variables, real=real, evaluate=False)
+    if not written.has(Float):
+        return value
+    return evaluated(_fraction_operands(written))
 
 
 def _rational(value: Any) -> Any:

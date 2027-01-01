@@ -194,7 +194,7 @@ async def test_factorial_arithmetic_writes_the_expression_once(
 ) -> None:
     canonical, reply = await _reply(text)
     assert canonical == answer
-    assert reply == f"{working}\n\n```answer\n{answer}\n```\n"
+    assert reply == f"{working}  \n$= {answer}$\n\n```answer\n{answer}\n```\n"
 
 
 @pytest.mark.parametrize(
@@ -285,7 +285,7 @@ async def test_battery_two_writes_the_working_once_then_the_answer(
 ) -> None:
     canonical, reply = await _reply(text)
     assert canonical == answer
-    assert reply == f"{working}\n\n```answer\n{answer}\n```\n"
+    assert reply == f"{working}  \n$= {answer}$\n\n```answer\n{answer}\n```\n"
 
 
 @pytest.mark.asyncio
@@ -813,3 +813,23 @@ async def test_counting_steps_match_the_operation(question: str, answer: str, de
     if question == "7P3":
         assert r"P(n,r) = \frac{n!}{(n-r)!}" in reply
         assert "order matters" in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "last"),
+    [
+        ("magnitude of the vector (3, 4)", "= 5"),
+        ("magnitude of vector (1,1)", r"\approx 1.41421"),
+        ("probability of rolling a sum of 7 with two dice", r"= \frac{1}{6} \approx 0.1667"),
+        ("square root of 50", r"= 5\sqrt{2} \approx 7.071"),
+        ("square root of 3", r"\approx 1.732"),
+        ("sum of the first 20 natural numbers", "= 210"),
+        ("find each interior angle of a regular octagon", r"= 135^\circ"),
+    ],
+)
+async def test_last_simplification_precedes_the_single_card(question: str, last: str) -> None:
+    answer, reply = await _reply(question)
+    assert answer and reply
+    assert reply.count("```answer") == 1
+    assert reply.endswith(f"${last}$\n\n```answer\n{answer}\n```\n")

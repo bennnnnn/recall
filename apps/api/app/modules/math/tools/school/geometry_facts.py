@@ -14,6 +14,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import calculation_rows, completed_calculation
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL
@@ -142,7 +143,9 @@ def geometry_fact_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlo
         note = "the exterior angles add to 360 degrees"
     lines.append(f"Working: ${working}$ ({note})")
     block = finish_with_answer(lines, answer)
-    return replace(block, worked_reply=f"{math_line(working, note)}\n\n```answer\n{answer}\n```\n")
+    rounded = intent.school_op != "polygon_angle_sum" and 36000 % n != 0
+    shown = completed_calculation(working, answer, note, approximate=rounded)
+    return replace(block, worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n")
 
 
 def _missing_leg(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
@@ -167,9 +170,10 @@ def _missing_leg(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | No
             find=(math_line("b", "the other leg"),),
             formula=(math_line("a^2 + b^2 = c^2", "Pythagorean theorem"),),
             substitution=(
-                math_line(
+                *calculation_rows(
                     rf"b = \sqrt{{{_number(c)}^2 - {_number(a)}^2}} = "
-                    rf"\sqrt{{{_number(c * c)} - {_number(a * a)}}} = \sqrt{{{_number(square)}}}"
+                    rf"\sqrt{{{_number(c * c)} - {_number(a * a)}}} = \sqrt{{{_number(square)}}}",
+                    answer,
                 ),
             ),
         ),

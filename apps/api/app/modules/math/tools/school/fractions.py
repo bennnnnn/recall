@@ -7,9 +7,9 @@ from dataclasses import replace
 
 from app.modules.math.schemas import FractionWorkSpec, MathIntent
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.services.solving import VerifiedMathBlock
-from app.services.stem.workout import math_line
 
 # ``2 1/2 + 1 3/4`` as the extractor writes it back.
 _WRITTEN_BINARY = re.compile(r"(?P<a>(?:\d+ )?\d+/\d+) \S+(?: by)? (?P<b>(?:\d+ )?\d+/\d+)")
@@ -60,4 +60,7 @@ def _mixed_number_block(
         answer = f"{work.answer} = {mixed_number_tex(numerator, denominator)}"
     lines.append(f"Working: ${working}$")
     block = finish_with_answer(lines, answer)
-    return replace(block, worked_reply=f"{math_line(working)}\n\n```answer\n{answer}\n```\n")
+    return replace(
+        block,
+        worked_reply=f"{completed_calculation(working, answer)}\n\n```answer\n{answer}\n```\n",
+    )

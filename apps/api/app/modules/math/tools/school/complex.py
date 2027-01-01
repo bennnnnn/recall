@@ -187,13 +187,14 @@ def _verified_block_complex(
     if working is None:
         return finish_with_answer(lines, answer)
 
-    from app.services.stem.workout import math_line
+    from app.modules.math.tools.direct_working import completed_calculation
 
     lines.append(f"Working: ${working}$ (i^2 = -1)")
     note = "using $i^2 = -1$" if "i^{2}" in working else None
+    shown = completed_calculation(working, answer, note)
     return replace(
         finish_with_answer(lines, answer),
-        worked_reply=f"{math_line(working, note)}\n\n```answer\n{answer}\n```\n",
+        worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n",
     )
 
 
@@ -208,20 +209,22 @@ def _complex_tex(real: str, sign: str, imaginary: str | None) -> str:
 def _binomial_working(expr: str) -> str | None:
     """``(2 + 3i)(1 - i) = 2 - 2i + 3i - 3i^{2}``; a quotient times the conjugate over itself.
 
-    The answer line then reads the result with ``i^2 = -1`` applied.
+    The working ends with ``i^2 = -1`` applied.
     """
+    from sympy import Rational, latex
+
     match = _PRODUCT.fullmatch(expr.strip())
     if match is None:
         return None
     a, sign_b, b_text, operator, c, sign_d, d_text = match.groups()
-    b = float(b_text or 1) * (1 if sign_b == "+" else -1)
-    d = float(d_text or 1) * (1 if sign_d == "+" else -1)
-    real_a, real_c = float(a), float(c)
+    b = Rational(b_text or 1) * (1 if sign_b == "+" else -1)
+    d = Rational(d_text or 1) * (1 if sign_d == "+" else -1)
+    real_a, real_c = Rational(a), Rational(c)
     left = _complex_tex(a, sign_b, b_text)
     right = _complex_tex(c, sign_d, d_text)
 
-    def term(value: float, suffix: str) -> str:
-        coefficient = f"{abs(value):g}"
+    def term(value: Rational, suffix: str) -> str:
+        coefficient = latex(abs(value))
         if suffix and coefficient == "1":
             coefficient = ""
         return f"{'-' if value < 0 else '+'} {coefficient}{suffix}"
@@ -230,14 +233,16 @@ def _binomial_working(expr: str) -> str | None:
         conjugate = _complex_tex(c, "-" if sign_d == "+" else "+", d_text)
         top_real, top_imaginary = real_a * real_c + b * d, b * real_c - real_a * d
         bottom = real_c**2 + d**2
-        top = f"{top_real:g} {term(top_imaginary, 'i')}"
+        base = f"({c})" if c.startswith("-") else c
+        top = f"{latex(top_real)} {term(top_imaginary, 'i')}"
         return (
             rf"\frac{{{left}}}{{{right}}} \times \frac{{{conjugate}}}{{{conjugate}}} = "
-            rf"\frac{{{top}}}{{{real_c:g}^{{2}} + {abs(d):g}^{{2}}}} = \frac{{{top}}}{{{bottom:g}}}"
+            rf"\frac{{{top}}}{{{base}^{{2}} + {d_text or 1}^{{2}}}} = "
+            rf"\frac{{{top}}}{{{latex(bottom)}}}"
         )
     expanded = (
-        f"{real_a * real_c:g} {term(real_a * d, 'i')} {term(b * real_c, 'i')} "
+        f"{latex(real_a * real_c)} {term(real_a * d, 'i')} {term(b * real_c, 'i')} "
         f"{term(b * d, 'i^{2}')}"
     )
-    collected = f"{real_a * real_c:g} {term(real_a * d + b * real_c, 'i')} {term(-b * d, '')}"
+    collected = f"{latex(real_a * real_c)} {term(real_a * d + b * real_c, 'i')} {term(-b * d, '')}"
     return f"({left})({right}) = {expanded} = {collected}"

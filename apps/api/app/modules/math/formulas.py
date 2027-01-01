@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from fractions import Fraction
+from typing import Any
 
 from sympy import (
     Abs,
@@ -240,12 +242,31 @@ def sas_triangle_area(side_a: float, side_b: float, angle_deg: float) -> str:
     return _format_school_number(0.5 * side_a * side_b * math.sin(math.radians(angle_deg)))
 
 
-def average_value(expr: str, variable: str, lower: str, upper: str) -> str:
-    parsed = parse_expression(expr, [variable])
+@dataclass(frozen=True)
+class AverageValue:
+    """The worked integral and the answer use the same checked total."""
+
+    integrand: Any
+    lower: Any
+    upper: Any
+    total: Any
+    width: Any
+    answer: str
+
+
+def average_value(expr: str, variable: str, lower: str, upper: str) -> AverageValue:
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
+
+    parsed = parse_with_exact_decimals(expr, [variable])
+
     # "infinity" is oo, not the letters i, n, f, t and y; and an average needs
     # a finite interval (sin over [0, oo) was <0, 2> / oo = 0).
-    lo = _parse_infinity_aware_point(lower)
-    hi = _parse_infinity_aware_point(upper)
+    def bound(text: str) -> Any:
+        if "." in text:
+            return parse_with_exact_decimals(text, [])
+        return _parse_infinity_aware_point(text)
+
+    lo, hi = bound(lower), bound(upper)
     if lo.is_finite is False or hi.is_finite is False:
         raise SolveServiceError("average value needs a finite interval")
     width = simplify(hi - lo)
@@ -256,7 +277,8 @@ def average_value(expr: str, variable: str, lower: str, upper: str) -> str:
     unsettled = total.has(AccumBounds, Integral, Limit, nan, zoo, oo, -oo)
     if unsettled or total.is_extended_real is False:
         raise SolveServiceError("average value needs an integral with a finite value")
-    return format_verified_latex(simplify(total / width))
+    answer = format_verified_latex(simplify(total / width), mark_approximation=True)
+    return AverageValue(parsed, lo, hi, total, width, answer)
 
 
 def linear_approximation(expr: str, variable: str, point: str) -> str:

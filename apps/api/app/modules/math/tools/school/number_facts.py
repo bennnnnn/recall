@@ -1,8 +1,7 @@
 """Closed number facts asked in words.
 
 Roots (``cube root of 27``), a fraction or decimal as a percentage, standard
-form, and the sum of the first n natural, odd or even numbers. Each writes one
-working line and leaves the result to the answer.
+form, and the sum of the first n natural, whole, odd or even numbers.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from math import isqrt
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import has_terminating_decimal
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.direct_working import completed_calculation
 from app.modules.math.tools.school._parse import request_body
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
@@ -127,7 +127,7 @@ def extract_number_fact_intent(cleaned: str) -> MathIntent | None:
             kind="arithmetic",
             school_op="first_n_sum",
             combo_n=int(first.group(1)),
-            trial_outcome=kind if kind in {"odd", "even"} else "natural",
+            trial_outcome=kind if kind in {"odd", "even", "whole"} else "natural",
             operation="solve",
         )
     return None
@@ -265,15 +265,23 @@ def _first_n(intent: MathIntent) -> tuple[str, str] | None:
     n = intent.combo_n
     if n is None or n < 1:
         return None
-    kind = intent.trial_outcome
+    kind = intent.trial_outcome or "natural"
+    first, step = {"whole": (0, 1), "odd": (1, 2), "even": (2, 2)}.get(kind, (1, 1))
+    last = first + (n - 1) * step
+    if n <= 3:
+        series = " + ".join(str(first + i * step) for i in range(n))
+    else:
+        series = rf"{first} + {first + step} + \cdots + {last}"
+    if n == 1:
+        return series, str(first)
     if kind == "odd":
-        return rf"1 + 3 + \cdots + {2 * n - 1} = {n}^{{2}}", str(n * n)
-    if kind == "even":
-        return rf"2 + 4 + \cdots + {2 * n} = {n}({n} + 1)", str(n * (n + 1))
-    return (
-        rf"1 + 2 + \cdots + {n} = \frac{{{n}({n} + 1)}}{{2}} = \frac{{{n} \times {n + 1}}}{{2}}",
-        str(n * (n + 1) // 2),
-    )
+        rule = rf"{n}^{{2}}"
+    elif kind == "even":
+        rule = f"{n}({n} + 1)"
+    else:
+        sign = "-" if first == 0 else "+"
+        rule = rf"\frac{{{n}({n} {sign} 1)}}{{2}} = \frac{{{n} \times {first + last}}}{{2}}"
+    return f"{series} = {rule}", str(n * (first + last) // 2)
 
 
 def number_fact_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
@@ -291,5 +299,15 @@ def number_fact_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock
     working, _, note = working.partition("|")
     lines.append(f"Working: ${working}$")
     block = finish_with_answer(lines, answer)
-    shown = math_line(working, note or None)
+    if intent.school_op == "factor_count":
+        # The product is the integer, not its number of factors.
+        count = math_line(rf"\text{{Number of factors}} = {answer}")
+        shown = f"{math_line(working, note)}  \n{count}"
+    else:
+        rounded = (
+            intent.school_op == "root_words"
+            and "." in (intent.expr or "")
+            and Fraction(answer) ** (intent.combo_n or 2) != Fraction(intent.expr or "0")
+        )
+        shown = completed_calculation(working, answer, note or None, approximate=rounded)
     return replace(block, worked_reply=f"{shown}\n\n```answer\n{answer}\n```\n")

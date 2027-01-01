@@ -140,3 +140,24 @@ def test_a_display_line_that_works_it_out_counts() -> None:
         "verified: false\nv = 28\\,\\mathrm{m/s}\n```\n"
     )
     assert evaluated_ends(text) == text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [r"\det(A) = 18 - 12", r"f(4) = 2 + 4", r"= \frac{36}{6}", r"\frac{3!}{1!} = \frac{6}{1}"],
+)
+def test_a_calculation_can_end_without_a_simple_variable(line: str) -> None:
+    reply = _reply(line, "6")
+    finished = evaluated_ends(reply, exact_forms_end=True)
+    assert f"${line}$  \n$= 6$\n\n**Answer**" in finished
+    assert evaluated_ends(finished, exact_forms_end=True) == finished
+    assert evaluated_ends(_reply(line, "7"), exact_forms_end=True) == _reply(line, "7")
+    assert evaluated_ends(_reply(line, "x = 6"), exact_forms_end=True) == _reply(line, "x = 6")
+
+
+def test_factorial_working_can_finish_but_inequalities_cannot() -> None:
+    line = r"\frac{6!}{4!} = \frac{720}{24}"
+    text = evaluated_ends(_reply(line, "30"), exact_forms_end=True)
+    assert "$= 30$" in text
+    different = _reply(r"f(x) != \frac{720}{24}", "30")
+    assert evaluated_ends(different, exact_forms_end=True) == different
