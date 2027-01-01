@@ -164,13 +164,22 @@ def _from_the_surface(sentence: str) -> bool:
 
 def angle_role(stated: Stated, angle: Given) -> str | None:
     """Bind only the given's clause. A later question can name the opposite angle."""
-    before = re.split(r"[;?!,\n]|\.(?!\d)", stated.text[: angle.start])[-1]
-    return ray_angle_role(before)
+    sentence = re.split(r"[;?!\n]|\.(?!\d)", stated.text[: angle.start])[-1]
+    role = ray_angle_role(sentence.rsplit(",", 1)[-1])
+    if role is None and (rays := list(_NAMED_RAY.finditer(sentence))):
+        # "The transmitted ray makes an angle, measured from the normal, of 60°".
+        return ray_angle_role(rays[-1].group())
+    return role
+
+
+_NAMED_RAY = re.compile(
+    r"\b(?:\w+\s+)?(?:ray|beam)\b|\bangle\s+of\s+(?:incidence|reflection|refraction)\b", re.I
+)
 
 
 def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
     angle = held.get("angle")
-    if angle is not None and angle_role(stated, angle) == "refraction":
+    if angle is not None and angle_role(stated, angle) not in {None, "incidence"}:
         return True
     return invalid_interface(stated, held)
 
@@ -283,6 +292,20 @@ def hangs_from_a_spring(text: str) -> bool:
     return (
         _HUNG.search(text) is not None or _VERTICAL_SPRING.search(text) is not None
     ) and _NOT_HUNG.search(text) is None
+
+
+_UNLOADED_LENGTH = re.compile(
+    r"\b(?:natural|unstretched|un-stretched|unloaded|relaxed|original|free)\s+length\b",
+    re.IGNORECASE,
+)
+
+
+def swings_from_unloaded_length(text: str) -> bool:
+    """A hanging mass let go at a stretch counted from the spring's own length. It swings about
+    where its weight already holds it, mg/k lower, so that stretch is not its amplitude: 0.5 kg
+    on 200 N/m let go 5 cm past the natural length reaches 0.51 m/s, not the 1 m/s of a 5 cm
+    swing."""
+    return hangs_from_a_spring(text) and _UNLOADED_LENGTH.search(text) is not None
 
 
 def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
