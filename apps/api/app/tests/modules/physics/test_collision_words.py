@@ -265,3 +265,18 @@ def test_a_converted_row_keeps_the_sign_of_its_working(way: str, row: str) -> No
     assert block is not None and block.canonical_answer == f"57.60 km/h {way}"
     shown = block.physics_substitutions[-1]
     assert row in shown and ("-57.60" in shown) is (way == "west")
+
+
+@pytest.mark.parametrize(("way", "step"), [("west", True), ("east", False)])
+def test_a_speed_asked_of_a_signed_working_gets_its_last_step(way: str, step: bool) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    _, block = solve_physics_request(
+        f"A 2 kg cart moving {way} at 6 m/s sticks to a 4 kg cart at rest. Find their final speed.",
+        get_settings(),
+        True,
+    )
+    assert block is not None and block.canonical_answer == "2 m/s"
+    assert ("|v_f| = 2" in block.physics_substitutions[-1]) is step
+    assert ("= -2\\,\\mathrm{m/s}$" in block.physics_working) is step

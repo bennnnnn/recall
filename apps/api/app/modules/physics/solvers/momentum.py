@@ -7,6 +7,7 @@ Elastic: v1' = ((m1 - m2) v1 + 2 m2 v2) / (m1 + m2), and v2' by symmetry.
 from __future__ import annotations
 
 import math
+import re
 
 from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
@@ -208,6 +209,14 @@ def solve_momentum(intent: PhysicsIntent) -> PhysicsResult:
             )
             quantities = (QuantityResult("", abs(u1) if p.get("speeds") else u1, "m/s"),)
             substitutions = _collision_substitutions(intent, elastic=False)
+            # A speed asked of a velocity the working gets negative: the step between them.
+            if p.get("speeds") and u1 < 0:
+                reached = rf"\frac{{{latex_number(m1 * v1 + m2 * v2)}}}{{{latex_number(total)}}}"
+                row = re.sub(r"(?<=\\cdot )(-[\d.]+)", r"(\1)", substitutions[0])
+                substitutions = (
+                    rf"{row} = {reached} = {latex_number(u1)}\,\mathrm{{m/s}}",
+                    rf"|v_f| = {latex_number(abs(u1))}\,\mathrm{{m/s}}",
+                )
             formulas = (r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}",)
         if intent.collision_axis and not p.get("speeds"):
             quantities = tuple(_directed(item, intent.collision_axis) for item in quantities)

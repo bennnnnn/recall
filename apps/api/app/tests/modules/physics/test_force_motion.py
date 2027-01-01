@@ -49,7 +49,8 @@ def test_bob_has_a_length_measure_and_tension_toward_its_pivot() -> None:
     (scene,) = solve_physics(reading).simulation_specs
     (string,) = scene.tethers
     assert scene.centre == string.anchor
-    assert scene.arrow_labels["centripetal"] == "T"
+    # "T" is the period in the working beside the picture.
+    assert scene.arrow_labels["centripetal"] == "tension"
     (length,) = scene.vectors
     assert length.role == "measure" and length.label == "L = 0.8 m"
     assert math.hypot(length.dx, length.dy) == pytest.approx(0.8)
@@ -351,6 +352,12 @@ _FROM_REST = "A 12 N force pulls a 3 kg cart from rest for 3 s along a level tra
         (_FROM_REST + "Find its final speed if friction acts.", True),
         (_FROM_REST + "Find its final speed if friction is negligible.", False),
         (_FROM_REST + "Find its final speed if there is no friction.", False),
+        (_FROM_REST + "Frictional forces can be ignored. Find its final speed.", False),
+        (_FROM_REST + "Ignore frictional forces. Find its final speed.", False),
+        (_FROM_REST + "Frictional forces cannot be ignored. Find its final speed.", True),
+        (_FROM_REST + "A frictional force acts. Find its final speed.", True),
+        (_FROM_REST + "Find its speed. How would air resistance change the answer?", False),
+        (_FROM_REST + "Find its speed. How would friction affect it?", False),
         ("A 12 N force pulls a 3 kg cart along a smooth track against an opposing force.", True),
         ("A 12 N force pulls a 3 kg cart against a 5 N opposing force.", False),
         ("A 12 N force pulls a 3 kg cart against an opposing force of 5 N.", False),
@@ -362,3 +369,36 @@ def test_a_force_said_in_the_ask_or_beside_a_size_is_another(question: str, shar
     from app.modules.physics.net_force import others_share_the_force
 
     assert others_share_the_force(question.lower()) is shared
+
+
+def test_a_worked_out_length_is_labelled_as_its_card_writes_it() -> None:
+    reading = extract_physics_intent("What length pendulum has a period of 2 s?")
+    assert reading is not None
+    solved = solve_physics(reading)
+    (scene,) = solved.simulation_specs
+    assert solved.answer_value == "0.99 m"
+    assert scene.vectors[0].label == "L = 0.99 m" and scene.alt.startswith("A 0.99 m ")
+
+
+@pytest.mark.parametrize(
+    ("ask", "parts"),
+    [
+        (
+            "Draw the free-body diagram with the weight resolved along and perpendicular to "
+            "the slope.",
+            ["mg sin 15° = 7.62 N", "mg cos 15° = 28.43 N"],
+        ),
+        ("Draw the free-body diagram.", []),
+    ],
+)
+def test_a_solved_slope_shows_the_weight_components_it_is_asked_for(
+    ask: str, parts: list[str]
+) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    slope = "A 3 kg block sits on a 15° slope with coefficient of static friction 0.5. "
+    _, block = solve_physics_request(slope + "Will it slide? " + ask, get_settings(), True)
+    assert block is not None
+    (scene,) = [fence for fence in block.canonical_fences if fence["type"] == "incline"]
+    assert [vector["label"] for vector in scene["vectors"]] == parts
