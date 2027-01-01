@@ -54,6 +54,8 @@ _ANGULAR = "angular "
 # "from 0 to 27 m/s": a bare number shares the unit of the value it runs to.
 _RANGE_LINK = re.compile(r"\d\s*(?:to|-|\u2013|and|or)\s*", re.IGNORECASE)
 # Only a conjunction between two values: they share the words before the first.
+# Where a size's own noun phrase ends: "a wheel ... rotating about an axle of ...".
+_OWNER_ENDS = re.compile(r"\b(?:with|mounted|fixed|attached|on|about|around)\b")
 _LIST_LINK = re.compile(r"\s*(?:,|and|,\s*and)\s*", re.IGNORECASE)
 
 
@@ -318,7 +320,7 @@ def fit(
         # radius axle" gives each input a separate noun phrase.
         local_owner = bool(owners) and all(option.words in owners for option in options)
         if local_owner:
-            after = re.split(r"\b(?:with|mounted|fixed|attached|on)\b", after, maxsplit=1)[0]
+            after = _OWNER_ENDS.split(after, maxsplit=1)[0]
         described = given.end + len(after)
         if _labels_the_result(binding, given, produced, before, lower, following):
             # "A total power of 3 D; one lens is 2 D": the sum stated is no lens.
