@@ -144,7 +144,7 @@ _BOUNDARY = r"(?:between|enclosed\s+(?:by|between)|bounded\s+by)"
 _REGION_LEAD = re.compile(rf"\bregion\s+(?P<relation>{_BOUNDARY})\s+", re.I)
 _MEASURE = re.compile(r"\b(?:area|volume|arc\s+length)\b", re.I)
 _AREA_REQUEST = re.compile(
-    r"(?:[.;?!,]\s*|\s+)(?:(?:and|then|and then)\s+)?"
+    r"(?:[.;?!,]\s*|(?<!\s)\s+)(?:(?:and|then|and then)\s+)?"
     r"(?:find|calculate|compute|determine|what\s+is|give|work\s+out)\s+"
     r"(?:(?:its|the|this|that|the\s+shaded)\s+)?area"
     r"(?:\s+of\s+(?:the\s+)?(?:shaded\s+)?region)?[.?!]*\s*$",
