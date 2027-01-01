@@ -574,6 +574,9 @@ async def attach_drawing(state: FinalizeState) -> str:
         text = parted[0]
         for fence, labelled in zip(fences, found, strict=True):
             text = text.replace(fence, labelled)
+        # The later pass that puts each under its part's card looks for it as it now is.
+        now = dict(zip(fences, found, strict=True))
+        drawing.placed = [(key, now.get(fence, fence)) for key, fence in drawing.placed]
     fences = drawing.fences = found
     if parted is None:
         text = text.rstrip()
