@@ -1234,6 +1234,7 @@
    "au-avg-speed-given",
    "au-avg-velocity-accelerating",
    "au-becomes-stationary",
+   "au-brake-past-d",
    "au-brake-past-train",
    "au-brake-past-v",
    "au-brakes-stay-stopped",
