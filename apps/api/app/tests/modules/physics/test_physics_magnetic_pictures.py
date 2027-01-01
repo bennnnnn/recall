@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.physics.extract import extract_physics_intent
-from app.modules.physics.page_sense import running, turning
+from app.modules.physics.page_sense import running, turning, wire_projection
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solver import solve_physics
 
@@ -432,3 +432,37 @@ def test_normal_field_requires_one_signed_current(direction: str) -> None:
         f"A 0.5 m wire carries 4 A {direction} in a uniform 0.2 T magnetic field into the page. "
         "Find the force magnitude and direction. Draw and label it."
     )
+
+
+@pytest.mark.parametrize(
+    "way",
+    [
+        "pointing towards the top of the page",
+        "toward the bottom of the page",
+        "in the +ĵ direction",
+        "in the j-hat direction",
+        "to the right, towards the top of the page",
+    ],
+)
+def test_a_field_direction_no_reader_takes_draws_no_axes(way: str) -> None:
+    """The force is right at 0.60 N, but its picture showed the field to the right, so the
+    force up, for a field towards the top of the page (the force points left)."""
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
+    assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Find the magnitude and direction of the force.",
+        "What is the direction of the magnetic force?",
+        "Find the force. In which direction does it act?",
+    ],
+)
+def test_the_direction_a_question_asks_for_states_none(ask: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page, perpendicular to a 0.3 T field. {ask}"
+    assert wire_projection(text) == ("current_out_of_page", "+x")
+
+
+def test_a_current_towards_the_top_of_the_page_is_not_seen_end_on() -> None:
+    assert running("A wire carries 5 A towards the top of the page. Find B 4 cm away.") is None
