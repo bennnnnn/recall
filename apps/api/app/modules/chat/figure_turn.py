@@ -657,6 +657,7 @@ async def attach_figure(state: FinalizeState) -> str:
         kept.append(fence)
     if not kept:
         return state.text
+    ctx.figure_fences = kept  # the values the reply finds are written on them last
     fence = "\n\n".join(kept)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
     # Under the empty heading the reply gave its picture, when its sketch there went; else a

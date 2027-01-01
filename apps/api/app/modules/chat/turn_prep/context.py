@@ -201,6 +201,8 @@ class StreamContext:
     # The question's lines the figure was drawn from (the line and its topic, or the rewrite):
     # its labels are judged against these with the reply's (``figure_values``).
     figure_lines: list[str] = field(default_factory=list)
+    # The pictures the figure put in the reply, as drawn (``finalize_parts``).
+    figure_fences: list[str] = field(default_factory=list)
     chart: asyncio.Task[str | None] | None = None
     drawing: ReplyDrawing | None = None
     formal: asyncio.Task[Any] | None = None

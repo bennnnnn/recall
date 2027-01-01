@@ -568,7 +568,7 @@ async def attach_drawing(state: FinalizeState) -> str:
         fences = [fence for fence in fences if not names_nothing(fence, shown)]
     if not fences:
         return text
-    drawing.fences = list(fences)
+    drawing.fences = fences
     if parted is not None:
         text = parted[0]
     else:

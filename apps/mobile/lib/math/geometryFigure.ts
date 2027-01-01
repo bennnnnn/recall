@@ -20,6 +20,7 @@ import {
   LABEL_DESCENT,
   labelStart,
   placeLabels,
+  strokesCross,
   strokesOf,
   type FigureLabel,
   type Px,
@@ -340,15 +341,40 @@ function segmentMarks(from: Px, to: Px, segment: FigureSegment): [Px, Px][] {
   return marks;
 }
 
-/** Where a side's label may go, best first: beside its middle, outside the face that holds
- * it (else away from the figure's middle), then inside, then along the side, then further out. */
+/** A line's label's places, those on its own side of every other line of `lines` first: past
+ * one, it reads as that line's value (a cone's height beside its slant). Where only the
+ * value fits, it goes without the letter it opens on. */
+function ownPlaces(
+  segment: FigureSegment,
+  ends: { from: Px; to: Px; middle: Px },
+  lines: FigureLayout["lines"],
+): FigureLabel[] {
+  const text = segment.label ?? "";
+  const value = text.slice(text.lastIndexOf("= ") + 1).trim();
+  const others = lines.filter(
+    (line) => line.from !== ends.from || line.to !== ends.to,
+  );
+  const places = [...new Set([text, value])].flatMap((words) =>
+    segmentPlaces(ends.from, ends.to, ends.middle, words, segment.label_at),
+  );
+  const past = ({ label, on }: { label: FigureLabel; on: Px }) =>
+    others.some((line) => strokesCross([on, label], [line.from, line.to]));
+  return [
+    ...places.filter((place) => !past(place)),
+    ...places.filter(past),
+  ].map(({ label }) => label);
+}
+
+/** Where a side's label may go, best first, each with the point of the side it is beside:
+ * its middle, outside the face that holds it (else away from the figure's middle), then
+ * inside, then along the side, then further out. */
 function segmentPlaces(
   from: Px,
   to: Px,
   middle: Px,
   text: string,
   share = 0.5,
-): FigureLabel[] {
+): { label: FigureLabel; on: Px }[] {
   const along = unit(to.x - from.x, to.y - from.y);
   let normal = { x: -along.y, y: along.x };
   const centre = {
@@ -359,7 +385,7 @@ function segmentPlaces(
     normal.x * (centre.x - middle.x) + normal.y * (centre.y - middle.y);
   if (away < -1e-6 || (Math.abs(away) <= 1e-6 && normal.y > 0))
     normal = { x: -normal.x, y: -normal.y };
-  const places: FigureLabel[] = [];
+  const places: { label: FigureLabel; on: Px }[] = [];
   for (const gap of [0, 1, 2, 3].map((step) => LABEL_GAP + step * GAP_STEP)) {
     for (const shift of ALONG_SHIFTS) {
       const t = Math.min(0.9, Math.max(0.1, share + shift));
@@ -368,8 +394,11 @@ function segmentPlaces(
         y: from.y + (to.y - from.y) * t,
       };
       places.push(
-        placed(at, normal, gap, text),
-        placed(at, { x: -normal.x, y: -normal.y }, gap, text),
+        { on: at, label: placed(at, normal, gap, text) },
+        {
+          on: at,
+          label: placed(at, { x: -normal.x, y: -normal.y }, gap, text),
+        },
       );
     }
   }
@@ -531,14 +560,15 @@ function build(spec: FigureSpec, width: number, pads: Pads): FigureLayout {
     const to = at(segment.b);
     layout.lines.push({ from, to, dashed: segment.dashed === true });
     layout.marks.push(...segmentMarks(from, to, segment));
+  }
+  for (const segment of spec.segments) {
     if (!segment.label) continue;
     const face = spec.faces.find(
       (names) => names.includes(segment.a) && names.includes(segment.b),
     );
     const outside = face ? centroid(face.map(at)) : middle;
-    options.push(
-      segmentPlaces(from, to, outside, segment.label, segment.label_at),
-    );
+    const ends = { from: at(segment.a), to: at(segment.b), middle: outside };
+    options.push(ownPlaces(segment, ends, layout.lines));
   }
   for (const arc of spec.arcs) {
     const center = byName.get(arc.center);

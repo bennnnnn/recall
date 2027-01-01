@@ -9,7 +9,8 @@ side or an angle the question names by its letters carries its value there (or, 
 an equal mark matching one that does), and a stated perimeter is the outline's. A builder
 that met the question passes; one that fell back on a shape the question did not describe
 ("AB = 13" on a leg, a 40° apex drawn as a base angle, a diameter written on a radius)
-draws nothing.
+draws nothing. The value the question asks for is written on its part later, once the reply
+has found it (``chat.figure_answers``).
 
 A solid drawn in oblique projection has edges going back drawn short, so it is held to its
 labels alone; its builder places each size on its own edge, and so does a scene in space
