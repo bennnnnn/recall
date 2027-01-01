@@ -323,3 +323,13 @@ export function markLabelW(
   if (y - textHeight < pad) y = py + gap + textHeight;
   return { x, y: Math.min(y, height - pad) };
 }
+
+/** The runs of a sampled curve to draw and shade, each on its own: never joined over a gap. */
+export function drawnRuns(row: {
+  points: [number, number][];
+  segments?: [number, number][][];
+}): [number, number][][] {
+  "worklet";
+  const runs = row.segments?.length ? row.segments : [row.points];
+  return runs.filter((run) => run.length >= 2);
+}

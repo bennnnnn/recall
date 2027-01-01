@@ -16,6 +16,7 @@ import { type GraphSpec, graphAxisNames } from "@/lib/math/graphSpec";
 import { type GraphLayers } from "@/lib/math/plotGraph";
 import { inequalityFillPoints, type GraphCmp } from "@/lib/math/graphExpr";
 import { type GraphView } from "@/lib/math/graphViewport";
+import { drawnRuns } from "@/lib/math/graphWorklets";
 import { Theme } from "@/lib/theme/colors";
 
 export const GRAPH_AXIS_PAD = 16;
@@ -144,8 +145,7 @@ function SeriesPolylines({
   height: number;
   bounds: GraphView;
 }) {
-  const segs = row.segments?.filter((seg) => seg.length >= 2);
-  const curves = segs && segs.length > 1 ? segs : row.points.length >= 2 ? [row.points] : [];
+  const curves = drawnRuns(row);
   if (curves.length === 0) return null;
   const dashed = isStrictInequality(row.cmp);
   return (

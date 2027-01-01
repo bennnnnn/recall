@@ -9,6 +9,7 @@ import { Skia, type SkFont, type SkPath } from "@shopify/react-native-skia";
 import type { DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import { GRAPH_TICK_FONT_SIZE } from "@/components/rich/graphPaint";
 import {
+  drawnRuns,
   axisTicksW,
   dockAxisW,
   formatPiTickW,
@@ -47,9 +48,7 @@ export function buildSeriesPath(
   "worklet";
   const path = Skia.PathBuilder.Make();
   if (!row || !row.visible) return path.detach();
-  const segs = row.segments?.filter((seg) => seg.length >= 2);
-  const curves = segs && segs.length > 1 ? segs : row.points.length >= 2 ? [row.points] : [];
-  for (const seg of curves) {
+  for (const seg of drawnRuns(row)) {
     let started = false;
     for (const [x, y] of seg) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
@@ -77,30 +76,29 @@ export function buildFillPath(
   "worklet";
   const path = Skia.PathBuilder.Make();
   if (!row || !row.visible || row.cmp === "=") return path.detach();
-  const segs = row.segments?.filter((seg) => seg.length >= 2);
-  const curve = segs && segs.length > 1 ? segs[0] : row.points.length >= 2 ? row.points : null;
-  if (!curve) return path.detach();
   const below = row.cmp === "<" || row.cmp === "<=";
   const edgePy = below ? height - pad : pad;
-  let started = false;
-  let firstPx = 0;
-  let lastPx = 0;
-  for (const [x, y] of curve) {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    const { px, py } = mapPointW(x, y, b, width, height, pad);
-    if (!started) {
-      path.moveTo(px, py);
-      firstPx = px;
-      started = true;
-    } else {
-      path.lineTo(px, py);
+  for (const run of drawnRuns(row)) {
+    let started = false;
+    let firstPx = 0;
+    let lastPx = 0;
+    for (const [x, y] of run) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const { px, py } = mapPointW(x, y, b, width, height, pad);
+      if (!started) {
+        path.moveTo(px, py);
+        firstPx = px;
+        started = true;
+      } else {
+        path.lineTo(px, py);
+      }
+      lastPx = px;
     }
-    lastPx = px;
-  }
-  if (started) {
-    path.lineTo(lastPx, edgePy);
-    path.lineTo(firstPx, edgePy);
-    path.close();
+    if (started) {
+      path.lineTo(lastPx, edgePy);
+      path.lineTo(firstPx, edgePy);
+      path.close();
+    }
   }
   return path.detach();
 }
