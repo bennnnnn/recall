@@ -27,6 +27,10 @@ _OTHER = re.compile(
 )
 
 
+# The mesh every pair drawn here has: "without slipping" rules nothing out.
+_NO_SLIP = re.compile(r"\b(?:without(?:\s+any)?|with\s+no|no|non)[-\s]+slip(?:ping|page)?\b")
+
+
 def _counts(text: str, at: int) -> tuple[int, int] | None:
     pair = _PAIR.search(text)
     each = list(_TEETH.finditer(text))
@@ -80,7 +84,7 @@ def _wants_mesh(question: str) -> bool:
 
 
 def gear_scene(question: str) -> SimulationBlockSpec | None:
-    text = question.lower()
+    text = _NO_SLIP.sub("", question.lower())
     if not re.search(r"\bgears?\b", text) or _OTHER.search(text) or not _wants_mesh(question):
         return None
     speed = _SPEED.search(text)
