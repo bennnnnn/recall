@@ -219,3 +219,26 @@ def _operated(op: ast.operator, left: Any, right: Any) -> Any:
     except (PintError, TypeError, ValueError, ArithmeticError):
         return None
     return None
+
+
+def converted(number: float, value: float, units: set[str]) -> bool:
+    """``number`` is the SI ``value`` in one of ``units``, those the working writes: 235 for
+    2.35 m where the other length is "80 cm" and the line ends in cm."""
+    return any(
+        unit
+        and (base := in_base_units(number, unit)) is not None
+        and math.isclose(base, value, rel_tol=1e-9)
+        for unit in units
+    )
+
+
+# How near a whole power of ten two values must be (log10): 0.5% either way.
+_TEN_FOLD_SLACK = 0.002
+
+
+def ten_fold(first: float, second: float) -> bool:
+    """The two are ten, a hundred, … times apart, within a rounding's slack."""
+    if first == 0 or second == 0:
+        return False
+    power = math.log10(abs(first / second))
+    return round(power) != 0 and abs(power - round(power)) < _TEN_FOLD_SLACK

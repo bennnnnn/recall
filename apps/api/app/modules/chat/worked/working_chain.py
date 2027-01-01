@@ -55,9 +55,11 @@ from app.modules.chat.worked.working_claims import (
 from app.modules.chat.worked.working_exact import standard_values
 from app.modules.chat.worked.working_numbers import ROUNDING_EDGE, shown_number
 from app.modules.chat.worked.working_units import (
+    converted,
     in_base_units,
     quantity_unit,
     read_for_certain,
+    ten_fold,
     unit_after,
 )
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
@@ -368,7 +370,7 @@ def _void_stated(chain: Chain, chains: list[Chain], env: _Env) -> None:
             continue
         if chain.unit not in ("", earlier.unit):
             continue
-        if not _ten_fold(earlier.value, chain.value):
+        if not ten_fold(earlier.value, chain.value):
             continue
         env.numbers[key] = (chain.value, figures(written))
         env.clashed.discard(key)
@@ -377,18 +379,6 @@ def _void_stated(chain: Chain, chains: list[Chain], env: _Env) -> None:
         values = env.names.get(chain.name, [])
         env.names[chain.name] = [v for v in values if not math.isclose(v, earlier.value)]
         earlier.value = chain.value
-
-
-def _ten_fold(first: float, second: float) -> bool:
-    """The two are ten, a hundred, … times apart, within a rounding's slack."""
-    if first == 0 or second == 0:
-        return False
-    power = math.log10(abs(first / second))
-    return round(power) != 0 and abs(power - round(power)) < _TEN_FOLD_SLACK
-
-
-# How near a whole power of ten two values must be (log10): 0.5% either way.
-_TEN_FOLD_SLACK = 0.002
 
 
 def _name_of(head: str) -> str:
@@ -477,18 +467,6 @@ def _worked(plain: str) -> bool:
     return OPERATOR.search(plain.lstrip("-+").replace("e-", "e")) is not None
 
 
-def _converted(number: float, value: float, written: str, env: _Env) -> bool:
-    """``number`` is ``value`` in a unit of its kind the working writes: 235 for 2.35 m where
-    the other length is "80 cm" and the line ends in cm."""
-    units = {written, *(chain.unit for chain in env.chains.values())}
-    return any(
-        unit
-        and (base := in_base_units(number, unit)) is not None
-        and math.isclose(base, value, rel_tol=1e-9)
-        for unit in units
-    )
-
-
 def _named_inputs(
     formula: str, method: str, env: _Env, written: str
 ) -> tuple[dict[str, float], bool]:
@@ -518,8 +496,10 @@ def _named_inputs(
             if (
                 si is not None
                 and math.isclose(si, abs(value))
-                and _ten_fold(si, float(number))
-                and not _converted(float(number), si, written, env)
+                and ten_fold(si, float(number))
+                and not converted(
+                    float(number), si, {written, *(c.unit for c in env.chains.values())}
+                )
             ):
                 found[key_of(number)] = si
                 misput = True
