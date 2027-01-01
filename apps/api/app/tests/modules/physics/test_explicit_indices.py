@@ -99,7 +99,7 @@ def test_transition_after_source(verb: str, boundary: str) -> None:
     assert solve_physics(intent).quantities[0].value == pytest.approx(19.47, abs=0.005)
 
 
-@pytest.mark.parametrize("boundary", ["on", "onto", "into", "through"])
+@pytest.mark.parametrize("boundary", ["on", "onto", "upon", "into", "through"])
 def test_same_transition_binds_solver_and_diagram(boundary: str) -> None:
     text = (
         f"Light is incident from air (n = 1.0003) {boundary} a glass block (n = 1.5) "
@@ -240,3 +240,55 @@ def test_only_a_medium_the_light_comes_from_stops_the_picture(words: str, drawn:
     text = words + " Draw the ray on a diagram and find the angle of refraction."
     block = {"kind": "scene", "scene": "refraction", "values": {"angle": "30°", "index": "1.5"}}
     assert bool(problem_fences([json.dumps(block)], text, [], True)) is drawn
+
+
+@pytest.mark.parametrize("air", ["n1 = 1", "n1 = 1.0003"])
+def test_a_stated_air_index_leaves_the_speed_reading_alone(air: str) -> None:
+    text = (
+        f"Light passes from air ({air}) into glass, where its speed is 200000000 m/s. "
+        "Find the refractive index of the glass."
+    )
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_params == {"v_wave": 2e8}
+    assert solve_physics(intent).quantities[0].value == pytest.approx(1.5, abs=0.002)
+
+
+def test_a_count_of_polarizers_is_no_index() -> None:
+    """Three polarizers 30° apart pass 56.25 W/m², never one's 75 W/m²."""
+    text = (
+        "Using Malus's law, linearly polarized light of intensity 100 W/m² passes through n = 3 "
+        "ideal polarizers. The first axis is aligned with the incident polarization, and "
+        "successive axes differ by 30 degrees. Find the transmitted intensity."
+    )
+    assert extract_physics_intent(text) is None
+
+
+@pytest.mark.parametrize("medium", ["immersed in water (n = 1.33)", "placed in oil (n = 1.6)"])
+def test_a_lens_in_a_liquid_never_keeps_its_focal_length_in_air(medium: str) -> None:
+    text = (
+        "A glass convex lens (n = 1.5) has focal length 20 cm in air. When it is "
+        f"{medium}, an object is placed 30 cm from it. Where is the image formed?"
+    )
+    assert extract_physics_intent(text) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "scene", "values"),
+    [
+        (
+            "A ball is thrown at 20 m/s at 30° above the horizontal. Where is it at t = 1?",
+            "projectile",
+            {"speed": "20 m/s", "angle": "30°"},
+        ),
+        (
+            "A stone is dropped from a height of 20 m. Given h = 20, find the time to land.",
+            "free_fall",
+            {"height": "20 m"},
+        ),
+    ],
+)
+def test_a_letter_s_whole_value_without_a_unit_keeps_the_scene(
+    question: str, scene: str, values: dict[str, str]
+) -> None:
+    block = {"kind": "scene", "scene": scene, "values": values}
+    assert problem_fences([json.dumps(block)], question, [], True)

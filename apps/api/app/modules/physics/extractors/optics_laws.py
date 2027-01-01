@@ -241,7 +241,9 @@ def _refractive_index(cleaned: str) -> PhysicsIntent | None:
         VELOCITY_UNIT_PATTERN,
         ("travels", "speed", "in glass", "in water", "in the medium"),
     )
-    if medium_speed is not None and not index_values:
+    # Air's own index is no answer to what the light's speed in the medium asks.
+    of_air = incident_air_index(cleaned.lower())
+    if medium_speed is not None and all(value == of_air for value in index_values):
         return PhysicsIntent(
             kind="optics",
             physics_op="refractive_index",

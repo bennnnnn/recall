@@ -143,15 +143,20 @@ def _reflection_intent(cleaned: str) -> PhysicsIntent | None:
 
 
 _NUMBERED_INDEX = re.compile(r"\bn[12]\s*=\s*" + NUMBER, re.IGNORECASE)
-_FRINGES = re.compile(r"\b(?:fringes?|slits?|gratings?|maxim\w+|minim\w+|interference|orders?)\b")
+_NO_BARE_INDEX = re.compile(
+    r"\b(?:fringes?|slits?|gratings?|maxim\w+|minim\w+|interference|orders?|polari[sz]ers?"
+    r"|lens(?:es)?|mirrors?)\b"
+)
 
 
 def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _OPTICS_CUES):
         return None
-    # Beside fringes a bare n is the order ("the bright fringe n = 3"), never an index.
-    indices = _NUMBERED_INDEX if _FRINGES.search(lower) else REFRACTIVE_INDEX
+    # Beside fringes a bare n is the order ("the bright fringe n = 3"), and beside polarizers
+    # how many there are ("n = 3 ideal polarizers"), never an index. A lens whose medium's
+    # index is given ("immersed in water (n = 1.33)") has no focal length of its own there.
+    indices = _NUMBERED_INDEX if _NO_BARE_INDEX.search(lower) else REFRACTIVE_INDEX
     without_index_assignments = indices.sub("", cleaned)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None

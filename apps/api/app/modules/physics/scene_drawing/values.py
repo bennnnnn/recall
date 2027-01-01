@@ -6,8 +6,8 @@ used once. Every other quantity the question states must be one the scene can le
 (a slope's length beside the block on it), or the question is another situation than the
 scene draws: a pushing force, a pulley's moment of inertia, a time the scene would contradict.
 A quantity is a number with a unit, or a decimal a pure number may be (a coefficient, an
-index) or a number explicitly assigned to a variable. A bare whole number is no quantity
-("Question 3", "2 significant figures").
+index), or a whole number assigned to g, an index or a starting speed. Any other bare whole
+number is no quantity ("Question 3", "2 significant figures", "at t = 1").
 """
 
 from __future__ import annotations
@@ -156,7 +156,7 @@ class Stated:
             or given.start in indices
             or given.start in gravity
             or "." in plain[given.start : given.end]
-            or plain[max(0, given.start - 32) : given.start].rstrip().endswith("=")
+            or _INITIAL_VELOCITY.search(plain, max(0, given.start - 32), given.start)
         ]
         return cls(plain, quantities)
 

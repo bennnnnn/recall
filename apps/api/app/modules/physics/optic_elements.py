@@ -37,7 +37,7 @@ _BESIDE_AIR = re.compile(
 )
 MEDIUM_TRANSITION = re.compile(
     # A comparison with a value ("index equal to 1") stays in its medium.
-    r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b",
+    r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|(?:up)?on(?:to)?)\b",
     re.IGNORECASE,
 )
 
