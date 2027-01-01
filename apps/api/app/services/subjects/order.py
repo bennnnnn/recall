@@ -29,6 +29,7 @@ SubjectReason = Literal[
     "chemistry_closed",
     "physics",
     "curve_to_math",
+    "conversion_to_math",
     "physics_givens",
     "chemistry_shaped",
     "math",
@@ -112,7 +113,12 @@ def _ordered(
         closed_calculation,
         is_chemistry_question,
     )
-    from app.modules.math.subject import curve_request, names_chart_not_curve, needs_symbolic_math
+    from app.modules.math.subject import (
+        conversion_request,
+        curve_request,
+        names_chart_not_curve,
+        needs_symbolic_math,
+    )
     from app.modules.turn_reading.coding import has_code_syntax
 
     # Pasted code is not a problem to solve: `for (int i = 1; i <= 3; i++)` is a
@@ -143,6 +149,10 @@ def _ordered(
     if chemistry_enabled and _step("chemistry", "closed", lambda: closed_calculation(text), off):
         return SubjectReading("chemistry", "chemistry_closed")
     if _step("physics", "needs", lambda: needs_physics(text), off):
+        # Compound units can name a physical quantity, but a closed conversion
+        # already has its complete dimensional check in the maths converter.
+        if _step("math", "conversion", lambda: conversion_request(text), off):
+            return SubjectReading("math", "conversion_to_math")
         # "h = 20t - 5t^2, find the maximum height" cues physics, but it states the
         # function and asks its maximum: physics extracts nothing, calculus does.
         if _step("math", "curve", lambda: curve_request(text), off) and not _step(

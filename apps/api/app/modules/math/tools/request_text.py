@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.math.match.scan import CALC_OP_SPELLINGS, ddx_cue_at, ddx_expr_after
+from app.modules.math.response_intent import strip_math_response_wrappers
 from app.services.stem.stated_pi import stated_pi
 from app.services.text.text_normalize import collapse_ws
 
@@ -97,7 +98,7 @@ _RESPONSE_SENTENCE_STARTS = (
 )
 
 
-def _split_response_instruction_sentence(s: str) -> str:
+def without_response_instruction(s: str) -> str:
     """Peel a trailing presentation instruction from a captured expression.
 
     Requests such as ``... = 7. Show every step`` used to feed the second
@@ -117,6 +118,12 @@ def _split_response_instruction_sentence(s: str) -> str:
     return s
 
 
+def conversion_text(text: str) -> str:
+    """A unit conversion without the words that only say how to show it: "Show steps:
+    convert …", "… and show your working", "…? Explain why"."""
+    return strip_math_response_wrappers(without_response_instruction(text))
+
+
 def strip_trailing_filler(expr: str) -> str:
     """`_GRAPH_EXPR`/the calculus expr-match are greedy captures of everything
     after the trigger word, so natural phrasing like "graph x^2 please" or
@@ -127,7 +134,7 @@ def strip_trailing_filler(expr: str) -> str:
     # Const length compare must sit in this function for CodeQL's ReDoS barrier.
     if len(s) > _MAX_MATH_INPUT:
         return s[:_MAX_MATH_INPUT]
-    s = _split_response_instruction_sentence(s)
+    s = without_response_instruction(s)
     # A conjunction essentially never appears inside a math expression
     # itself — anything from " and "/" then " onward is a new clause of
     # natural language (e.g. "sin(x) and explain it"), not part of the expr.

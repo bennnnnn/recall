@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.stem.unit_text import LENGTH_UNITS, unit_after_quantity
+from app.services.stem.unit_text import LENGTH_UNITS, alternation, unit_after_quantity
 from app.services.text.number_text import DECIMAL_LITERAL
 
 
@@ -103,14 +103,38 @@ def strip_geometry_length_units(cleaned: str) -> str:
     return "".join(chunks)
 
 
+# School questions often type the exponent as a digit right on the unit.
+# Only a whole length unit may own a compact digit. Preserve case (Mm vs mm).
+_LENGTH = alternation(LENGTH_UNITS)
+_POWER = re.compile(
+    rf"(?<![a-zA-Zµμ_])(?:(?P<word>square|cubic)\s+(?P<name>{_LENGTH})"
+    rf"|(?P<unit>{_LENGTH})(?:\^|\*\*)?(?P<power>[23²³]))(?![\w^])"
+)
+
+
+def length_powers(text: str) -> str:
+    """Use the same exponent form in both directions and in the displayed answer."""
+
+    def replace(match: re.Match[str]) -> str:
+        unit = LENGTH_UNITS[match["name"] or match["unit"]]
+        if unit == "in":
+            unit = "inch"
+        power = match["power"] or ("2" if match["word"] == "square" else "3")
+        return unit + "^" + power.replace("²", "2").replace("³", "3")
+
+    return _POWER.sub(replace, text)
+
+
 # "72 fahrenheit in celsius", "what is 72°F in °C", "how much is 5 km in miles": the
 # whole message is one quantity and the unit to show it in. Only "convert … to" was
 # read, and "whats 72 fahrenheit in celsius" went to the model unchecked.
 _UNIT_WORD = r"[A-Za-zµμ°][A-Za-z0-9µμ°*/^._-]{0,63}"
 _ASKED_CONVERSION = re.compile(
-    r"(?:(?:what(?:'s|s|\s+is)|how\s+much\s+is|convert|change)\s+)?"
+    r"(?:(?:what(?:'s|s|\s+is)|how\s+much\s+is|"
+    r"(?:(?:can|could|would)\s+you\s+|how\s+(?:do|can|would)\s+(?:i|you|we)\s+)?"
+    r"(?:please\s+)?convert|change)\s+)?"
     rf"(?P<n>-?{DECIMAL_LITERAL.pattern})\s*(?P<src>{_UNIT_WORD})\s+(?:to|in|into|as)\s+"
-    rf"(?P<dest>{_UNIT_WORD})\s*[?.!]*",
+    rf"(?P<dest>{_UNIT_WORD})(?:,?\s+please)?\s*[?.!]*",
     re.IGNORECASE,
 )
 _DEGREE_MARK = re.compile(r"\^\{?\\circ\}?")
@@ -122,7 +146,7 @@ def asked_conversion(cleaned: str) -> tuple[float, str, str] | None:
     from app.modules.math.solve import SolveServiceError
     from app.modules.math.unit_conversion import convert_unit
 
-    match = _ASKED_CONVERSION.fullmatch(" ".join(cleaned.split()))
+    match = _ASKED_CONVERSION.fullmatch(length_powers(" ".join(cleaned.split())))
     if match is None:
         return None
     src = _DEGREE_MARK.sub("°", match.group("src"))

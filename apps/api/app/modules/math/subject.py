@@ -425,6 +425,15 @@ class MathFormal:
         )
 
 
+def conversion_request(text: str) -> bool:
+    """One complete unit conversion, even if its units cue another subject."""
+    from app.modules.math.match import prepare
+    from app.modules.math.tools.needs import conversion_in_request
+
+    cleaned = prepare(text)
+    return bool(cleaned and conversion_in_request(cleaned, closed=True))
+
+
 def curve_request(text: str) -> bool:
     """A point of a stated curve asked ("h = 20t - 5t^2, find the maximum height"): maths'
     calculus reads it, though physics' cue may claim the line."""

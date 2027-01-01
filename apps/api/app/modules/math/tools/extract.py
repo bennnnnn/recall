@@ -50,7 +50,7 @@ from app.modules.math.tools.left_out import (
     more_than_the_remainder,
     stacked_row_lost,
 )
-from app.modules.math.tools.request_text import _split_response_instruction_sentence
+from app.modules.math.tools.request_text import without_response_instruction
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
 from app.services.text.glyphs import fold_primes
@@ -469,7 +469,7 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
     # without changing the mathematical input: ``cos(75°). Use an angle-sum
     # identity``. Give every extractor one shared retry at that sentence
     # boundary instead of teaching each subject a growing list of phrasings.
-    presentation_free = _split_response_instruction_sentence(normalized).strip()
+    presentation_free = without_response_instruction(normalized).strip()
     if presentation_free and presentation_free != normalized.strip():
         if found := tried(presentation_free):
             return found

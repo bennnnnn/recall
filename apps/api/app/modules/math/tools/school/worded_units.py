@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.match.units import length_powers
 from app.modules.math.schemas import MathIntent
 
 # "25 degrees Celsius": one unit, written in words.
@@ -35,6 +36,12 @@ _UNIT = r"(?:°\s?[CFK]\b|[A-Za-zµμ°][A-Za-z0-9µμ°/^²³]*)"
 _QUANTITY = rf"(?P<n>-?\d+(?:\.\d+)?)\s*(?P<src>{_UNIT})"
 _SCALE = rf"(?:the\s+)?(?P<to>{_UNIT})(?:\s+scale)?"
 _MEASURE = r"temperature|reading|length|distance|mass|weight|height|time|speed|volume|value"
+# Asks a thing's own measure, so a statement before it may have changed it since.
+_MEASURE_ASK = re.compile(
+    rf"what(?:'s|\s+is|\s+was|\s+will\s+be)\s+(?:(?:this|that|it)(?:\s+(?:{_MEASURE}))?|"
+    rf"(?:the|its)\s+(?:{_MEASURE}))\s+(?:in|on)\s+{_SCALE}",
+    re.IGNORECASE,
+)
 _ASKS = (
     re.compile(
         rf"how\s+many\s+(?P<to>{_UNIT})\s+(?:are\s+there\s+in|is\s+there\s+in|are\s+in|"
@@ -47,11 +54,7 @@ _ASKS = (
         rf"(?:the\s+)?{_UNIT}(?:\s+scale)?)?\s+is\s+{_QUANTITY}",
         re.IGNORECASE,
     ),
-    re.compile(
-        rf"what(?:'s|\s+is|\s+was|\s+will\s+be)\s+(?:(?:this|that|it)(?:\s+(?:{_MEASURE}))?|"
-        rf"(?:the|its)\s+(?:{_MEASURE}))\s+(?:in|on)\s+{_SCALE}",
-        re.IGNORECASE,
-    ),
+    _MEASURE_ASK,
     re.compile(rf"(?:express|write)\s+{_QUANTITY}\s+(?:in|as)\s+{_SCALE}", re.IGNORECASE),
 )
 # A change, a rate, a share or a reminder: the quantity is not simply the one written.
@@ -68,6 +71,10 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _UNSURE_UNITS = frozenset({"cal", "calorie", "calories", "ton", "tons"})
 _CLAUSES = re.compile(r"(?<=[.?!])\s+|,\s+(?=(?:how|what|express|write)\b)", re.IGNORECASE)
 _STATED = re.compile(rf"(?<![\w.]){_QUANTITY}\b")
+# "How many litres are in it?" asks what a thing holds now, so the statement before it may
+# only say what it holds ("A tank holds 1 m³ of water."), nothing that happened since.
+_WHAT_IT_HOLDS = re.compile(r"\bin\s+(?:that|this|it)$", re.IGNORECASE)
+_HELD = re.compile(r"(?:\s+of(?:\s+[a-z]+){1,2})?", re.IGNORECASE)
 
 
 def _converts(value: float, src: str, dest: str) -> float | None:
@@ -93,17 +100,21 @@ def _ask(clause: str) -> re.Match[str] | None:
     return None
 
 
-def extract_worded_conversion(cleaned: str) -> MathIntent | None:
-    """The one quantity in ``cleaned`` and the one other unit its ask names."""
+def extract_worded_conversion(cleaned: str, *, closed: bool = False) -> MathIntent | None:
+    """The one quantity in ``cleaned`` and the one other unit its ask names. ``closed``: the
+    ask is of that quantity itself, never of a measure something may have changed ("A bullet
+    at 300 m/s passes through a block and slows. What is its speed in km/h?")."""
     text = " ".join(_TEMPERATURE_WORDS.sub(r"\1", cleaned).split())
-    numbers = _NUMBER.findall(text)
+    text = length_powers(text)
+    # Only exclude exponents inside a unit, never a second measured value.
+    numbers = _NUMBER.findall(re.sub(r"(?<=[a-zA-Z])\^[23]\b", "", text))
     if len(numbers) != 1 or "," in numbers[0] or _NOT_A_READING.search(text):
         return None
     clauses = [clause.strip(" ?.!") for clause in _CLAUSES.split(text) if clause.strip(" ?.!")]
     if not 1 <= len(clauses) <= 2:
         return None
     ask = _ask(clauses[-1])
-    if ask is None:
+    if ask is None or (closed and ask.re is _MEASURE_ASK):
         return None
     stated: re.Match[str] | None
     if ask.groupdict().get("n"):
@@ -113,6 +124,8 @@ def extract_worded_conversion(cleaned: str) -> MathIntent | None:
     else:
         return None
     if stated is None:
+        return None
+    if _WHAT_IT_HOLDS.search(ask[0]) and not _HELD.fullmatch(clauses[0], stated.end()):
         return None
     src, dest = stated.group("src"), ask.group("to")
     if {src.lower(), dest.lower()} & _UNSURE_UNITS:
@@ -152,7 +165,7 @@ _TERM_PARTS = re.compile(rf"(?<!\d)(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT})")
 def extract_quantity_sum(cleaned: str) -> MathIntent | None:
     """The sum of amounts of one kind, in the unit its ask names: every amount is put in
     the last one's unit and added, "2 hr + 20 min + 60 sec" is 8460 sec."""
-    text = " ".join(cleaned.split()).strip(" ?.!")
+    text = length_powers(" ".join(cleaned.split()).strip(" ?.!"))
     asked = next((m for pattern in _SUM_ASKS if (m := pattern.fullmatch(text))), None)
     if asked is None:
         return None

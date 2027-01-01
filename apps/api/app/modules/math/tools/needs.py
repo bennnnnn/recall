@@ -61,4 +61,19 @@ def needs_symbolic(text: str, *, has_image_attachment: bool = False) -> bool:
     if any(signal(cleaned, lower) for signal in NEED_SIGNALS):
         return True
     # Last, the requests only a grammar can read. Extraction reuses these reads.
-    return an_extractor_reads(cleaned, lower)
+    if an_extractor_reads(cleaned, lower):
+        return True
+    return conversion_in_request(cleaned, retry=True)
+
+
+def conversion_in_request(cleaned: str, *, retry: bool = False, closed: bool = False) -> bool:
+    """The gate and subject dispatcher must recognize the same two conversion grammars;
+    the dispatcher takes from physics only a ``closed`` one."""
+    from app.modules.math.match.units import asked_conversion
+    from app.modules.math.tools.request_text import conversion_text
+    from app.modules.math.tools.school.worded_units import extract_worded_conversion
+
+    request = conversion_text(cleaned)
+    if not request or (retry and request == cleaned):
+        return False
+    return bool(asked_conversion(request) or extract_worded_conversion(request, closed=closed))
