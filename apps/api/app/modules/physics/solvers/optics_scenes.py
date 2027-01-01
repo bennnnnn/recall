@@ -167,8 +167,8 @@ def interface_scene(
     return [
         SimulationBlockSpec(
             type="rays",
-            title="Total internal reflection" if reflected else "Refraction",
-            title_key=None if reflected else "refraction",
+            title="Total Internal Reflection" if reflected else "Refraction",
+            title_key="internal_reflection" if reflected else "refraction",
             optics=OpticsSpec(
                 element="interface",
                 media=list(media),

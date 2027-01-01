@@ -149,9 +149,28 @@ def constant_speed_laws_hold(text: str) -> bool:
 _INTERVAL_END = re.compile(r"[;!?\n]|\.(?!\d)|\bthen\b|,\s*(?:and\s+)?(?=\w)", re.I)
 
 
+# The verb a rate belongs to: "after braking, it accelerates at 2 m/s²" speeds up again.
+_ACCELERATES_AT = re.compile(
+    r"\baccelerat(?:es?|ed|ing)\b(?:\s+[a-z]+ly)?(?:\s+(?:at|with|by))?"
+    r"(?:\s+an?)?(?:\s+(?:constant|uniform|steady))?(?:\s+(?:rate|acceleration)\s+of)?\s*$",
+    re.IGNORECASE,
+)
+
+
+def rate_action(text: str, start: int, rate: int) -> int:
+    """Where the action of the rate at ``rate`` begins: its own verb when that says it speeds
+    up, so a braking finished before it gives the rate no sign, else ``start``."""
+    verb = _ACCELERATES_AT.search(text[start:rate])
+    return start + verb.start() if verb else start
+
+
 def interval_motion(text: str, start: int, end: int) -> Motion:
+    return read_motion(text[start : clause_end(text, end)])
+
+
+def clause_end(text: str, end: int) -> int:
     boundary = _INTERVAL_END.search(text, end)
-    return read_motion(text[start : boundary.start() if boundary else None])
+    return boundary.start() if boundary else len(text)
 
 
 def read_motion(text: str) -> Motion:

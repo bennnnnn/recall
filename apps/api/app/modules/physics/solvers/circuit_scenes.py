@@ -99,6 +99,8 @@ def circuit_scene(op: str, p: dict[str, float], answer: float) -> list[Simulatio
             role="result",
         )
         current = f"I = {plain_number(p['I'], GIVEN_FIGURES)} A" if "I" in p else None
+        if current is None and p.get("R") and "V" in p:
+            current = f"I = {plain_number(p['V'] / p['R'])} A"
         return _scene(
             CircuitSpec(source=battery, load=part, current=current),
             f"The part takes {plain_number(answer)} W.",
