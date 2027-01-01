@@ -22,7 +22,8 @@ FIT_CONTRACT = """
 When a straight-line fit helps answer a question about paired data, return JSON
 {"draw":{"kind":"fit","x":"...","y":"...","x_unit":"...","y_unit":"..."}}.
 Copy each axis name (a short noun, up to 16 characters) and unit VERBATIM from the
-question. Use the axes of the latest request. Otherwise put the controlled variable
+headings of the data, even when the question gives the same quantity another name.
+Use the axes of the latest request. Otherwise put the controlled variable
 on x and the response on y. Respect the order of the original observations.
 Only if units alone cannot distinguish the lists add order xy (x first) or yx (y first).
 Only two complete, ordered lists of equal length, same units within each list.
@@ -91,8 +92,12 @@ def paired_lists(text: str, values: list[Given]) -> bool:
     )
 
 
-def _axis(source: str, column: list[Given], name: str, unit: str) -> str | None:
-    if not re.fullmatch(r"[\w -]+", name) or name.casefold() not in source.casefold():
+def _axis(source: str, column: list[Given], name: str, unit: str, alternate: str) -> str | None:
+    if not re.fullmatch(r"[\w -]+", name):
+        return None
+    if name.casefold() not in source.casefold() and not re.search(
+        rf"(?<!\w){re.escape(name)}(?!\w)", alternate, re.I
+    ):
         return None
     expression = unit_expression(plain_text(unit).strip())
     if not expression:
@@ -136,7 +141,10 @@ class _FitPicture(FigureChoice):
         directions: set[bool] = set()
         for answer in answers:
             for line in plain_text(answer).splitlines():
-                ratio = re.search(r"(?<=\d)\s*([^\s/]+)\s*/\s*([^\s/]+)$", line.strip(" $."))
+                ratio = re.search(
+                    r"(?<![\d.])(?:\d+(?:\.\d*)?|\.\d+)\s*([^\d.\s/][^\s/]*)\s*/\s*([^\s/]+)$",
+                    line.strip(" $."),
+                )
                 if not ratio:
                     continue
                 units = tuple(unit_expression(part) for part in ratio.groups())
@@ -160,13 +168,22 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> str | None:
     a, b = values[:half], values[half:]
     # Each axis must belong to its own list, including any header unit.
     headers = (text[: a[0].start], text[_after(text, a[-1]) : b[0].start])
+    # The question may rename a measured quantity after the table. Only a
+    # distinct unit can bind this alternate label, never a conflicting heading.
+    tail = text[_after(text, b[-1]) :]
+    if unit_expression(fit.x_unit) == unit_expression(fit.y_unit):
+        tail = ""
+
+    def alternate(name: str) -> str:
+        return "" if any(name.casefold() in h.casefold() for h in headers) else tail
+
     matches = []
     for order, x, y in (("xy", a, b), ("yx", b, a)):
         if fit.order is not None and fit.order != order:
             continue
         x_head, y_head = headers if order == "xy" else headers[::-1]
-        x_label = _axis(x_head, x, fit.x, fit.x_unit)
-        y_label = _axis(y_head, y, fit.y, fit.y_unit)
+        x_label = _axis(x_head, x, fit.x, fit.x_unit, alternate(fit.x))
+        y_label = _axis(y_head, y, fit.y, fit.y_unit, alternate(fit.y))
         if x_label and y_label and x_label != y_label:
             matches.append((x, y, x_label, y_label))
     if len(matches) != 1:
@@ -208,15 +225,24 @@ def fit_note(text: str, values: list[Given]) -> str | None:
     def coefficients(fit: tuple[float, float] | None) -> str:
         return f"slope {fit[0]:.10g}, intercept {fit[1]:.10g}" if fit else "undefined"
 
-    relation = "A perfect nonhorizontal straight line has reciprocal slopes at ANY intercept."
+    relation = "A constant column cannot be the independent variable."
 
     if forward and reverse:
         product = forward[0] * reverse[0]
-        if math.isfinite(product) and not math.isclose(product, 1.0, rel_tol=1e-12):
-            relation += (
-                f" These are DIFFERENT fitted lines. The slope product is {product:.12g}, "
-                "so a reciprocal would give a different answer. Explain this if comparing axes."
+        if math.isclose(product, 1.0, rel_tol=1e-12):
+            relation = (
+                "A perfect nonhorizontal straight line has reciprocal slopes at ANY intercept."
             )
+        elif math.isfinite(product):
+            relation = (
+                f"These are DIFFERENT fitted lines. The slope product is {product:.12g}, "
+                "so never describe these slopes as reciprocals. Refit when swapping axes."
+            )
+            if forward[0] and reverse[0]:
+                relation += (
+                    f" Inverting the first slope gives {1 / forward[0]:.10g}, "
+                    f"whereas refitting gives {reverse[0]:.10g}."
+                )
     return (
         f"If fitting these paired measurements with an intercept, A is the FIRST list {x}, "
         f"B is the SECOND {y}, in the original units. B against A (x=A, y=B): "

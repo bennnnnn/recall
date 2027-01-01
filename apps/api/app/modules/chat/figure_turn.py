@@ -34,10 +34,10 @@ from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.measurement_turn import measurement_for_turn
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
-from app.modules.chat.prompt.prompt_subjects import measurement_hint
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
@@ -199,6 +199,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         asked_back=_asked_back(ctx),
         rewritten=getattr(ctx, "followup_problem", None),
         drawn_from=ctx.figure_lines,
+        ctx=ctx,
     )
     return asyncio.create_task(task)
 
@@ -309,6 +310,7 @@ async def _draw(
     asked_back: bool = False,
     rewritten: str | None = None,
     drawn_from: list[str] | None = None,
+    ctx: StreamContext | None = None,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -322,9 +324,7 @@ async def _draw(
         after_card=after_card,
     )
     figure = subject_figure(wanted[0]) if wanted is not None else None
-    # A solved turn gets only its own subject's figure, never another's over its solve; one
-    # whose solve drew its picture, only a picture asked for (``attach_figure`` adds the kinds
-    # it lacks).
+    # Keep solved turns with their own subject, including supplemental pictures.
     if wanted is None or figure is None or solved_by not in (None, wanted[0]):
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
@@ -344,12 +344,19 @@ async def _draw(
                 drawn_from[:] = [line, *prior]
             return await figure.changed_figure(line, prior[0], settings) if prior else None
         line, recent = rewritten, []
-    topic = await _topic(settings, read, line, recent)
+    data = None
+    if ctx and line == ctx.user_message_content:
+        history = earlier_user_lines(recent, line, 2)
+        data = await measurement_for_turn(settings, ctx, decision, history)
+    if data:
+        topic = [] if line == data.source else [data.source]
+    else:
+        topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     unasked = wanted[1] != "asked"
     fence = None
-    if wanted[0] == "math" and not solved_by and await measurement_hint(settings, line):
+    if wanted[0] == "math" and data:
         if plots := subject_figure("physics"):
             fence = await plots.draw(line, topic, settings, asked=not unasked)
     if not fence:
@@ -450,15 +457,8 @@ async def _topic(
     line: str,
     recent: Sequence[Any],
 ) -> list[str]:
-    """The earlier messages the figure reads with the line: the conversation's current
-    problem, from the message that set it to the follow-ups since, oldest first.
-
-    A message that stands alone (follow none) gets none: a rectangle's area after a
-    question about vectors drew nothing, read beside the vectors (owner, 2026-11-20). One
-    that follows on gets the problem it follows, named by the chat's referent read ("draw
-    it") or continuation read ("find the diagonal"): "Draw it" after "If a rectangle is 4 by
-    5 …" and "Find the diagonal" read the three last messages, vectors among them, and drew
-    nothing. With neither read, the last few user messages, as before."""
+    """Read the named problem and its follow-ups, oldest first. A standalone
+    message gets no history. Otherwise fall back to the recent window."""
     from app.modules.chat.decision.referent_read import (
         asks_for_a_referent,
         continuation_for_turn,

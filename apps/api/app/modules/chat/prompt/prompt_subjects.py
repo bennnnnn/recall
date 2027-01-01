@@ -7,8 +7,6 @@ stays in ``prompt_constants/format.py`` until a module owns it.
 
 from __future__ import annotations
 
-from app.core.config import Settings
-from app.core.readings import read_off_loop
 from app.modules.chat.prompt_constants import (
     MATH_FENCE_SAFETY_HINT,
     STATISTICS_PRESENTATION_HINT,
@@ -38,18 +36,3 @@ def subject_closing_hints(subject: str | None) -> tuple[str, ...]:
     """A subject's reply policy. It comes late, so the detail it allows wins."""
     hints = SUBJECT_HINTS.get(subject or "")
     return hints.closing if hints else ()
-
-
-async def measurement_hint(
-    settings: Settings, line: str, previous: str | None = None
-) -> str | None:
-    """Data on this line take precedence. A replacement set must never borrow an older fit."""
-    measure = SUBJECT_HINTS["physics"].measurement_note
-    if not measure:
-        return None
-    for source in (line, previous):
-        if source and len(source) <= 4000 and source.count(",") + source.count(";") >= 4:
-            return await read_off_loop(
-                measure, source, timeout=settings.subject_read_timeout_seconds
-            )
-    return None

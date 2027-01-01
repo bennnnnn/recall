@@ -63,11 +63,12 @@ from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
 from app.modules.chat.emoji_repeat import drop_on_school_turn
 from app.modules.chat.figure_turn import earlier_user_lines, shows_it
-from app.modules.chat.follow_up_read import followed_for_questions, note_the_follow_up
+from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.lesson.lesson_layout import reconcile_lesson_layout
+from app.modules.chat.measurement_turn import measurement_for_turn
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_level,
@@ -86,7 +87,6 @@ from app.modules.chat.practice_shown import work_the_practice
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
-from app.modules.chat.prompt.prompt_subjects import measurement_hint
 from app.modules.chat.prompt_constants.conversation import (
     SHOW_IT_CARD_NOTE,
     SHOW_IT_DRAW_NOTE,
@@ -211,15 +211,9 @@ async def _apply_the_read(
     _follow_note(ctx, read)
     if read.subject in {"physics", "maths"} and ctx.verified_subject is None:
         line = ctx.user_message_content or ""
-        prior = read.follow in {"explain", "answer", "solve"}
-        previous = earlier_user_lines(ctx.recent_messages, line, most=2) if prior else []
-        if prior and (resolved := followed_for_questions(ctx)) is not None:
-            previous = [resolved.problem] if resolved.problem else []
-        elif prior and ctx.followup_problem:
-            previous = [ctx.followup_problem]
-        source = previous[0] if len(previous) == 1 else None
-        if note := await measurement_hint(settings, line, source):
-            ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
+        previous = earlier_user_lines(ctx.recent_messages, line, most=2)
+        if data := await measurement_for_turn(settings, ctx, read, previous):
+            ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, data.note)
 
 
 def _take_the_ordinary_prompt(

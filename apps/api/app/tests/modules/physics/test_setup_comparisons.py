@@ -164,3 +164,34 @@ def test_one_list_cannot_be_split_into_two_measurements() -> None:
     for question in ("Distances in cm: 1,2,3,4,5,6", "Time: 1s, 2s, 3s. Length: 2cm, 4m, 6cm"):
         assert setup_prompt(question) != FIT_CONTRACT
         assert not measurement_note(question)
+
+
+def test_new_axis_terms_are_bound_by_unique_units_only() -> None:
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    data = "Stretch (cm): 1.1,2.0,3.2,3.9. Loads (N): 2,4,6,8."
+    question = data + " Find force against extension."
+    block = dict(kind="fit", x="extension", y="force", x_unit="cm", y_unit="N")
+    (plot,) = _draw(question, **block)
+    assert "force (N) against extension (cm)" in plot["alt"]
+    assert "Slope 2.0645" in plot["alt"]
+    assert not _draw(data, **block)
+    assert not _draw(question, **(block | dict(y_unit="kg")))
+    assert not _draw(question.replace("(N)", "(cm)"), **(block | dict(y_unit="cm")))
+    assert not _draw(
+        data + " Find loads against stretch.", **(block | dict(x="Loads", y="Stretch"))
+    )
+    note = measurement_note(question) or ""
+    assert "0.484375" in note and "0.48." in note
+
+
+@pytest.mark.parametrize("components", ["2 Ω, 3 and 6 Ω", "2, 3 Ω and 6 Ω", "2 Ω, 3, 6 Ω"])
+def test_partly_shared_units_preserve_the_complete_network(components: str) -> None:
+    from app.modules.physics.extractors.circuit_patterns import resistor_values
+
+    question = f"Compare {components} resistors in series and parallel across 12 V."
+    assert resistor_values(question) == [2, 3, 6]
+    setup = dict(kind="setup", system="networks", roles=["series", "parallel"])
+    series, parallel = _draw(question, **setup)
+    assert "11 Ω" in series["alt"] and "12 A" in parallel["alt"]
+    assert not _draw(question + " What is the voltage across the 2 Ω resistor?", **setup)

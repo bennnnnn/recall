@@ -1520,11 +1520,14 @@ async def test_regression_facts_follow_measured_lists_across_subjects() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("thread_sympy_executor")
 async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
     from unittest.mock import AsyncMock, patch
 
     from app.core import readings
+    from app.modules.chat import figure_turn
     from app.modules.chat.decision import posed_read
+    from app.modules.physics.scene_drawing import figure_read
 
     readings.begin_turn()
     source = "Force (N): 1,2,3,4. Extension (cm): 1,4,3,6."
@@ -1536,14 +1539,28 @@ async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
             ("assistant", "That slope is 1.4."),
             ("user", source.replace("1,4,3,6", "2,4,6,8")),
             ("assistant", "That slope is 2."),
+            ("user", "OK"),
+            ("assistant", "Good."),
+            ("user", "Thanks"),
+            ("assistant", "Anytime."),
         ]
     ]
     decision = _read("physics", False, work=False).model_copy(update={"follow": "explain"})
     ctx = _turn(question, decision, recent_messages=recent)
     pick = posed_read.PosedPick(kind="explain", message=1)
-    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+    axes = dict(kind="fit", x="Force", y="Extension", x_unit="N", y_unit="cm")
+    settings = _SETTINGS.model_copy(update={"teaching_figures_enabled": True})
+    with (
+        patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)),
+        patch.object(figure_read, "_read_blocks", AsyncMock(return_value=[axes])),
+    ):
         posed_read.start_posed_read(_SETTINGS, question, recent)
-        await decide_from_the_read(ctx, _SETTINGS)
+        ctx.figure = figure_turn.start_figure(settings, ctx)
+        assert ctx.figure is not None
+        await decide_from_the_read(ctx, settings)
+        plot = await ctx.figure
+        assert plot and "Slope 1.4," in plot
+        assert ctx.figure_lines == [question, source]
     content = [m["content"] for m in ctx.prompt_messages]
     assert any(source in m for m in content)
     assert any("slope 1.4," in m for m in content)

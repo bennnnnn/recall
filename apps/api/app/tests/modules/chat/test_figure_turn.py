@@ -1215,6 +1215,8 @@ async def test_non_fit_math_picture_still_gets_its_own_reader(
     ("answer", "expected"),
     [
         (r"0.48\,\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"0.48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r".48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r"2.06\ \text{N/cm}", "Loads (N) against Extensions (cm), 4 observations. Slope 2.0645"),
     ],
 )
