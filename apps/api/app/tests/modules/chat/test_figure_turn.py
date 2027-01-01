@@ -1140,8 +1140,8 @@ async def test_a_figure_is_held_to_the_lines_it_was_drawn_from(
         '[{"a":"A","b":"B","label":"4 cm"},{"a":"B","b":"C","label":"5 cm"}]}\n```'
     )
 
-    async def topic(*_: Any) -> list[str]:
-        return ["A rectangle is 4 cm by 5 cm."]
+    async def topic(*_: Any) -> tuple[list[str], bool]:
+        return ["A rectangle is 4 cm by 5 cm."], True
 
     monkeypatch.setattr(figure_turn, "_topic", topic)
     ctx = _ctx("Find the diagonal", live_read=_read(subject="maths", picture="diagram"))
@@ -1215,6 +1215,11 @@ async def test_non_fit_math_picture_still_gets_its_own_reader(
     ("answer", "expected"),
     [
         (r"0.48\,\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (
+            r"0.48\,\mathrm{cm}\,\mathrm{N}^{-1}",
+            "Extensions (cm) against Loads (N), 4 observations. Slope 0.48",
+        ),
+        (r"0.48\,\mathrm{cm·N⁻¹}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r"0.0048\,\mathrm{m/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r"0.48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r".48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
@@ -1242,3 +1247,36 @@ async def test_plot_uses_the_answer_card_axes(
         body = f"**Answer**\n\n$m = {answer}$\n$c = 0.15\\,\\mathrm{{cm}}$\n\nThe other direction is different."
     text = await figure_turn.attach_figure(_state(ctx, body, settings))
     assert expected in text
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize("resolved", [True, False])
+async def test_a_requested_plot_uses_only_resolved_history(
+    monkeypatch: pytest.MonkeyPatch, resolved: bool
+) -> None:
+    from app.modules.chat.decision import referent_read
+    from app.modules.physics.scene_drawing import figure_read
+
+    source = "Time (s): 1,2,3,4. Force (N): 2,4,6,8."
+    line = "Plot that data"
+
+    async def named(*args: Any, **kwargs: Any) -> referent_read.Referent | None:
+        return referent_read.Referent(source) if resolved else None
+
+    async def select_axes(*args: Any, **kwargs: Any) -> list[dict[str, str]]:
+        return [dict(kind="fit", x="Time", y="Force", x_unit="s", y_unit="N")]
+
+    monkeypatch.setattr(referent_read, "referent_for_turn", named)
+    monkeypatch.setattr(figure_read, "read_physics_picture", select_axes)
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="graph", follow="draw"),
+        recent_messages=_chat(source, line),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert ctx.figure is not None
+    picture = await ctx.figure
+    if resolved:
+        assert picture and "Slope 2," in picture
+    else:
+        assert picture is None

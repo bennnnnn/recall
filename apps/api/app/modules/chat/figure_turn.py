@@ -344,6 +344,7 @@ async def _draw(
                 drawn_from[:] = [line, *prior]
             return await figure.changed_figure(line, prior[0], settings) if prior else None
         line, recent = rewritten, []
+    resolved = True
     data = None
     if ctx and line == ctx.user_message_content:
         history = earlier_user_lines(recent, line, 2)
@@ -351,7 +352,7 @@ async def _draw(
     if data:
         topic = [] if line == data.source else [data.source]
     else:
-        topic = await _topic(settings, read, line, recent)
+        topic, resolved = await _topic(settings, read, line, recent)
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     unasked = wanted[1] != "asked"
@@ -361,7 +362,7 @@ async def _draw(
             fence = await plots.draw(line, topic, settings, asked=not unasked)
     if not fence:
         fence = await figure.draw(line, topic, settings, asked=not unasked)
-    if topic and not data and isinstance(fence, FigureChoice):
+    if topic and not resolved and isinstance(fence, FigureChoice):
         return None  # An unresolved history window cannot identify a dataset.
     held_to = None if unasked else [line, *topic]
     if fence and (unasked or shows_it(read.result())) and names_nothing(fence, held_to):
@@ -457,7 +458,7 @@ async def _topic(
     read: asyncio.Task[TurnDecision | None],
     line: str,
     recent: Sequence[Any],
-) -> list[str]:
+) -> tuple[list[str], bool]:
     """Read the named problem and its follow-ups, oldest first. A standalone
     message gets no history. Otherwise fall back to the recent window."""
     from app.modules.chat.decision.referent_read import (
@@ -468,7 +469,7 @@ async def _topic(
 
     decision = read.result() if read.done() and not read.cancelled() else None
     if decision is not None and decision.follow == "none":
-        return []
+        return [], True
     problem: str | None = None
     last: str | None = None
     if shows_it(decision) or asks_for_a_referent(line):
@@ -477,11 +478,9 @@ async def _topic(
         last = referent.last if referent is not None else None
     elif adds_to_problem(line):
         problem = await continuation_for_turn(settings, line, recent)
-    # A named problem is looked for further back than the plain window: "Draw it" after the
-    # problem and three follow-ups found no start in the last three and lost the follow-ups
-    # (a review, 2026-11-21); ``topic_lines`` keeps the problem and at most ``_TOPIC`` lines.
+    # A named problem can reach beyond the recent window.
     users = list(reversed(earlier_user_lines(recent, line, _TOPIC if problem else _EARLIER)))
-    return topic_lines(users, problem, last) if problem else users
+    return (topic_lines(users, problem, last), True) if problem else (users, False)
 
 
 def topic_lines(users: Sequence[str], problem: str, last: str | None = None) -> list[str]:

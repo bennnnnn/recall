@@ -2,7 +2,7 @@
 
 import re
 
-from app.modules.physics.givens import unit_expression
+from app.modules.physics.givens import unit_expression, unit_ratio_at
 from app.modules.physics.scene_drawing.values import dimension_of, plain_text
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -14,10 +14,7 @@ from app.services.stem.figure_choice import FigureChoice
 from app.services.text.md_fence_scan import iter_fences
 
 # Consume the complete number even when the typeset unit touches it.
-_RATIO = re.compile(
-    r"(?<![\d.,])(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
-    r"([^\W\d][\w°%]*)\s*/\s*([^\W\d][\w°%]*)"
-)
+_NUMBER = re.compile(r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
 
 
 def _values(text: str) -> list[str]:
@@ -45,7 +42,11 @@ class FitPicture(FigureChoice):
     def for_reply(self, text: str) -> str | None:
         directions: set[bool] = set()
         for value in _values(text):
-            for top, bottom in _RATIO.findall(plain_text(value)):
+            line = plain_text(value)
+            for number in _NUMBER.finditer(line):
+                if not (pair := unit_ratio_at(line, number.end())):
+                    continue
+                top, bottom = pair
                 if not unit_expression(top) or not unit_expression(bottom):
                     continue
                 if self._compatible(top, self.x_unit) and self._compatible(bottom, self.y_unit):

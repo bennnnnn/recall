@@ -8,6 +8,8 @@ two independent equations, becomes separate rows, unless its sentence goes on af
 
 from __future__ import annotations
 
+import re
+
 from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.inline_code import (
     code_span_opens_within,
@@ -212,6 +214,10 @@ def _equals_chain(expr: str) -> list[str] | None:
 
 def _segment_blocks_chain(segment: str) -> bool:
     """True when this gap introduces another equation instead of the next value."""
+    # An unspaced coefficient after a comma can begin another equation.
+    # Leave ambiguous input intact instead of inventing a common left side.
+    if re.search(r"[0-9],[0-9]+\s*[^\W\d_]", segment):
+        return True
     index = 0
     length = len(segment)
     while index < length:

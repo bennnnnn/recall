@@ -1269,6 +1269,12 @@
       "expected": "$v = u + at$  \n$v = 0 + 2(3)$  \n$v = 6$"
     },
     {
+      "id": "ambiguous-compact-equations",
+      "area": "calculation",
+      "input": "$x+y=10,2x-y=5$",
+      "expected": "$x+y=10,2x-y=5$"
+    },
+    {
       "id": "decimal-comma-conversion",
       "area": "calculation",
       "input": "$d_1 = 2,5\\,\\mathrm{m} = 2.5\\,\\mathrm{m}$",

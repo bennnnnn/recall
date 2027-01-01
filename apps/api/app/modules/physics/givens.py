@@ -118,6 +118,30 @@ _SUPERSCRIPTS = str.maketrans("⁻¹²³", "-123")
 _MAX_READINGS = 8
 
 
+def unit_ratio_at(text: str, start: int) -> tuple[str, str] | None:
+    """Read two unit factors of opposite powers using the physics unit grammar."""
+    first = _FACTOR.match(text, start)
+    if first is None:
+        return None
+    second = _FACTOR.match(text, first.end())
+    if second is None:
+        return None
+
+    def exponent(part: re.Match[str]) -> str:
+        power = (part["power"] or "1").removeprefix("^").translate(_SUPERSCRIPTS)
+        if (part["op"] or "").strip() in {"/", "per"}:
+            return "-1" if power == "1" else ""
+        return power
+
+    a, b = first["letters"], second["letters"]
+    match exponent(first), exponent(second):
+        case "1", "-1":
+            return a, b
+        case "-1", "1":
+            return b, a
+    return None
+
+
 def _factor_readings(letters: str, powered: bool) -> list[tuple[str, ...]]:
     """The table's readings of letters written together, each a tuple of Pint names.
 

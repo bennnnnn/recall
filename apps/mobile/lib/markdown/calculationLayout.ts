@@ -136,6 +136,9 @@ function independentPieces(expr: string, only = ""): string[] | null {
 }
 
 function segmentBlocksChain(segment: string): boolean {
+  // An unspaced coefficient after a comma can begin another equation.
+  // Keep ambiguous input intact instead of inventing a common left side.
+  if (/[0-9],[0-9]+\s*\p{L}/u.test(segment)) return true;
   let index = 0;
   while (index < segment.length) {
     if (segment[index] === "\\") {
