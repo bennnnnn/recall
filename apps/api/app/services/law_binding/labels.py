@@ -97,6 +97,14 @@ def _before(word: str) -> re.Pattern[str]:
 
 @lru_cache(maxsize=64)
 def _after(word: str) -> re.Pattern[str]:
+    owner = ""
+    if word == "diameter":
+        # "A 40 cm wheel diameter": the owner may stand between. "A 40 cm pipe of diameter
+        # 2 cm" and "a 40 cm wire diameter 2 mm" label the next value.
+        noun = r"(?!(?:of|in|and|or|but|with|by|on|at|has|is|its|whose|radius)\b)[a-z]+(?:-[a-z]+)*"
+        owner = rf"(?:{noun}\s+){{0,2}}"
+        word_end = rf"(?![\w])(?!{_LINK[:-1]}\d)"
+        return re.compile(rf"\s*(?:a\s+|the\s+)?{owner}{word}{word_end}")
     return re.compile(rf"\s*(?:a\s+|the\s+)?{re.escape(word)}(?![\w])")
 
 

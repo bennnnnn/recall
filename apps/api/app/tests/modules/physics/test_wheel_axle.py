@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
+from app.services.law_binding.labels import value_label
 
 
 @pytest.mark.parametrize("wheel", ["radius 20 cm", "diameter 0.40 m"])
@@ -128,3 +129,28 @@ def test_each_measurement_belongs_to_its_local_part(
     assert intent
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block and block.canonical_answer == "200 N"
+
+
+@pytest.mark.parametrize(
+    "arms",
+    [
+        "a 40 cm wheel diameter and a 5 cm axle radius",
+        "a 40 cm wheel diameter and a 10 cm axle diameter",
+        "a wheel of radius 20 cm mounted on an axle of radius 5 cm",
+        "a wheel of diameter 40 cm fixed on an axle of radius 5 cm",
+    ],
+)
+def test_an_arm_named_after_its_size(arms: str) -> None:
+    intent = extract_physics_intent(
+        f"A wheel and axle has {arms}. What effort lifts a load of 800 N?"
+    )
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "200 N"
+
+
+@pytest.mark.parametrize(
+    "after", [" pipe of diameter 2 cm", " wire diameter 2 mm", " rod, diameter 2 cm"]
+)
+def test_the_next_values_diameter_is_not_this_ones(after: str) -> None:
+    assert value_label("a ", after) is None

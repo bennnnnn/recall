@@ -318,7 +318,7 @@ def fit(
         # radius axle" gives each input a separate noun phrase.
         local_owner = bool(owners) and all(option.words in owners for option in options)
         if local_owner:
-            after = re.split(r"\bwith\b", after, maxsplit=1)[0]
+            after = re.split(r"\b(?:with|mounted|fixed|attached|on)\b", after, maxsplit=1)[0]
         described = given.end + len(after)
         if _labels_the_result(binding, given, produced, before, lower, following):
             # "A total power of 3 D; one lens is 2 D": the sum stated is no lens.
