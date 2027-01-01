@@ -40,11 +40,11 @@ from app.services.stem.problem_followup import (
     new_value,
     remove_given,
     replace_given,
-    replacement_value,
     same_quantities,
     with_sentences,
     written_value,
 )
+from app.services.stem.replacement import replacement_value
 from app.services.stem.scaled_followup import scaled_given
 
 PHYSICS_FOLLOWUP_HINT = (
@@ -326,7 +326,7 @@ def _restated(prior: str, written: str) -> str | None:
     earlier = [g for g in read_givens(prior, PHYSICS_UNITS) if g.dimension]
     pairs = []
     for given in changed:
-        if not replacement_value(written, given.start):
+        if not replacement_value(written, given.start, given.end, given.unit):
             return None
         # Matched against the earlier problem's givens, never the text already edited.
         same_kind = [g for g in earlier if g.dimension == given.dimension]

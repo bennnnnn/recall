@@ -21,6 +21,7 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
+from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, replacement_value
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,
@@ -61,18 +62,12 @@ _IN_UNIT = re.compile(
     re.IGNORECASE,
 )
 
-# Only a measurement context can introduce an absolute value on its own.
-# Complements of a noun or comparison ("a mass of ...", "equal to ...")
-# describe that phrase, which can itself be a delta or another object.
-_MEASURE_LINK = r"(?:in|after|for|within|over|at|from|with)"
-_CHANGE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
-
 # "and after 10 s", "what if it's dropped from 80 m", "and 0.001 M": one new value.
 _NEW_VALUE = re.compile(
     _LEAD + r"(?:(?:what about|how about|what if|try|with|instead)[ ,]+)?"
     r"(?:(?:it|she|he|they)(?:'s|'re| is| was| were| are)? )?"
     r"(?:[a-z]+ )?"
-    rf"(?:{_MEASURE_LINK} )?"
+    rf"(?:{MEASURE_LINK} )?"
     r"(?P<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?) ?"
     r"(?P<unit>[a-zμµ°/][a-zμµ°/^0-9.]{0,11})"
     r"(?: instead)?",
@@ -157,26 +152,13 @@ def asked_unit(line: str) -> str | None:
 _CLOCK_UNITS = frozenset({"am", "pm", "a.m", "p.m", "a.m.", "p.m.", "oclock", "o'clock"})
 
 
-# A standalone value, assignment, measurement or an item in a list of replacements.
-# The preceding verb cannot simply be discarded: a quantity acted on (a load
-# acquired or removed, fuel consumed) need not be the resulting total.
-_REPLACEMENT = re.compile(
-    rf"(?:\A|[=:,]|\b(?:is|was|were|are|be|as|{_MEASURE_LINK}"
-    r"|if|about|try|instead|and|now|then|but|so|takes?|took|going)\b"
-    r"|(?:it|she|he)'s|they're)\s*(?:a\s+|an\s+)?\Z",
-    re.IGNORECASE,
-)
+# "$2 kg$" and "$2$ kg": the dollars round inline maths, never a price's ("$5 and $6").
+_INLINE_MATHS = re.compile(r"(?<![\w$])\$(?!\s)([^$\n]*[^$\s])\$(?![\w$])")
 
 
 def _plain_values(text: str) -> str:
     """Fold scientific notation before stripping markup so positions and exponents agree."""
-    return without_markup(fold_scientific(text))
-
-
-def replacement_value(line: str, start: int) -> bool:
-    """The value at this position has an absolute binding in the follow-up."""
-    prefix = line[:start]
-    return _CHANGE.search(prefix) is None and _REPLACEMENT.search(prefix) is not None
+    return _INLINE_MATHS.sub(r"\1", without_markup(fold_scientific(text)))
 
 
 def new_value(line: str) -> tuple[str, str] | None:
@@ -185,7 +167,7 @@ def new_value(line: str) -> tuple[str, str] | None:
     if (
         match is None
         or match.group("unit").lower() in _CLOCK_UNITS
-        or not replacement_value(line, match.start("value"))
+        or not replacement_value(line, match.start("value"), match.end("unit"))
     ):
         return None
     return match.group("value"), match.group("unit")
@@ -290,7 +272,7 @@ def changes_relatively(line: str) -> bool:
 
 
 # A word that only introduces a value ("stops in 4 s"), left behind when the value goes.
-_INTRODUCER = re.compile(rf"(?:{_MEASURE_LINK}|of|to|by)[ \t]+$")
+_INTRODUCER = re.compile(rf"(?:{MEASURE_LINK}|of|to|by)[ \t]+$")
 
 
 def same_quantities(line: str, names: Mapping[str, object]) -> list[str]:
@@ -551,10 +533,11 @@ class GivenRewriter:
         # rewrite of the old one solves. A pure number counts as a decimal one: "diamond
         # (n = 2.42)" is a change the rewrite must take, never one it drops.
         kinds = {given.dimension for given in self._values(_plain_values(prior))}
-        plain = _plain_values(line)
-        stated_all = self._values(plain)
+        line = _plain_values(line)
+        stated_all = self._values(line)
         if any(
-            given.dimension not in kinds or not replacement_value(plain, given.start)
+            given.dimension not in kinds
+            or not replacement_value(line, given.start, given.end, given.unit)
             for given in stated_all
         ):
             return False
@@ -674,4 +657,4 @@ def _scales(prior: str, given: Given) -> bool:
     Kelvin scales, and so does a change ("raised by 10 °C")."""
     if "temperature" not in (given.dimension or "") or given.unit.lower() in _KELVIN:
         return True
-    return _CHANGE.search(prior[: given.start]) is not None
+    return CHANGE_BEFORE.search(prior[: given.start]) is not None
