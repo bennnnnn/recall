@@ -43,6 +43,8 @@ async def test_list_key_uses_the_same_display_lesson_as_counting(call: str, valu
     assert text.index("Substitute") < text.index("**Simplify**") < text.index("```answer")
     assert f"$$= {value}$$\n\n```answer\nverified: true\n{value}\n```" in text
     assert "Final answer" not in text
+    if fn in {"min", "max"}:
+        assert rf"\{fn}({args}=x_" in text.replace(" ", "")
     if call == "mean(4,9)":
         assert r"\frac{\sum" in text
         assert text.count(r"\frac{4 + 9}{2}") == 1
@@ -76,7 +78,9 @@ def test_no_partial_verification_for_unreadable_or_incomplete_calls(question: st
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question", [r"$\sin(30)$", r"$\sqrt{81}$", r"$\frac{d}{dx}x^{3}$"])
+@pytest.mark.parametrize(
+    "question", [r"$\sin(30)$", r"$\sqrt{81}$", "$8!+2!$", r"$\frac{d}{dx}x^{3}$"]
+)
 async def test_keyboard_teaches_around_the_solver_when_a_card_needs_work(question: str) -> None:
     from app.modules.math.reply_policy import CALCULATION_LESSON_HINT
     from app.modules.math.tools.prompt import build_math_augmentation
@@ -112,3 +116,16 @@ async def test_scientific_list_literals_keep_the_checked_lesson(call: str, value
     assert verified.canonical_answer == value
     reply = maybe_direct_subject_reply(verified, call)
     assert reply and f"$$= {value}$$" in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("n", "value"), [(0, "1"), (1, "1"), (5, "120"), (11, "39916800")])
+async def test_keyboard_factorial_shares_the_counting_lesson(n: int, value: str) -> None:
+    question = f"${n}!$"
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    block = (await build_subject_augmentation(question, settings)).verified
+    assert isinstance(block, VerifiedMathBlock)
+    reply = maybe_direct_subject_reply(block, question)
+    assert reply and "Substitute" in reply and f"${n}! = " in reply
+    assert reply.count("```answer") == 1
+    assert f"= {value}$$\n\n```answer\n{value}\n```" in reply

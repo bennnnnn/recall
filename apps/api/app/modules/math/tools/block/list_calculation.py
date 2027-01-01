@@ -107,8 +107,11 @@ def _lesson(fn: str, data: list[Fraction]) -> tuple[str, str]:
     n = len(data)
     name, rule, description = _RULES[fn]
     steps: list[str] = []
+    left = rule.split(" = ")[0]
     given = rf"$x = ({', '.join(map(fraction_tex, data))})$ and $n = {n}$"
     if fn in {"min", "max", "median"}:
+        if fn in {"min", "max"}:
+            left = rf"\{fn}({', '.join(map(fraction_tex, data))})"
         data = sorted(data)
         given = rf"the sorted values ${', '.join(map(fraction_tex, data))}$ with $n = {n}$"
     if fn in {"sum", "count"}:
@@ -151,7 +154,7 @@ def _lesson(fn: str, data: list[Fraction]) -> tuple[str, str]:
         name=name,
         rule=rule,
         substitute=given,
-        substituted=rule.split(" = ")[0] + " = " + row,
+        substituted=f"{left} = {row}",
         steps=steps,
         answer=answer,
         meaning=meaning,

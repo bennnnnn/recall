@@ -488,15 +488,17 @@ def maybe_direct_math_reply(
 
 
 def _with_calculation(reply: str, user_text: str, solve: bool) -> str | None:
-    """The keyboard already showed the value. Teach around a bare card or its
-    accompanying picture when the solver supplied no working of its own."""
+    """Teach around a bare result or equation chain. Keep complete lessons,
+    checks, and other structured replies supplied by the solver."""
     from app.modules.math.tools.keyboard_notation import standalone_formula
     from app.services.text.md_fence_scan import iter_closed_fences
 
     shown = working_above_card(reply, user_text)
     if solve and standalone_formula(user_text):
         card = next(iter_closed_fences(shown, "answer"), None)
-        if card and not shown[: card[0]].strip():
+        if card and all(
+            standalone_formula(line) for line in shown[: card[0]].splitlines() if line.strip()
+        ):
             tail = shown[card[1] :].strip()
             picture = next(iter_closed_fences(tail, "arithmetic"), None)
             if not tail or (picture and picture[:2] == (0, len(tail))):

@@ -16,6 +16,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.tools.calculation_lesson import calculation_lesson
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.keyboard_notation import standalone_formula
 from app.services.solving import VerifiedMathBlock
 
 
@@ -69,6 +70,18 @@ def _verified_block_combinatorics(
     lines.append(f"Result: {result.result}")
     answer = str(result.result)
     n = intent.combo_n
+    if intent.combo_op == "factorial" and standalone_formula(intent._request_text or ""):
+        product_tex = _descending(n, n) if n else "1"
+        lesson = calculation_lesson(
+            name="factorial",
+            rule=r"n! = n \times (n-1)! \quad (n \ge 1), \quad 0! = 1",
+            substitute=f"$n = {n}$",
+            substituted=rf"{n}! = {product_tex}",
+            steps=[],
+            answer=answer,
+            meaning="A factorial counts the arrangements of distinct items in a row.",
+        )
+        return replace(finish_with_answer(lines, answer), worked_reply=lesson)
     if intent.combo_op == "factorial" and 2 <= n <= 10:
         # One checked line, like ``17 * 23 = 391``: ``5! = 5 * 4 * 3 * 2 * 1 = 120``.
         product = " \u00d7 ".join(str(factor) for factor in range(n, 0, -1))
