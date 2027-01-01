@@ -308,7 +308,11 @@ def vector_magnitude(vec: list[float]) -> str:
 def vector_dot(a: list[float], b: list[float]) -> str:
     if len(a) != len(b):
         raise SolveServiceError("dot product needs matching dimension")
-    return f"{sum(x * y for x, y in zip(a, b, strict=True)):g}"
+    # The written decimals, not their floats: products that nearly cancel keep their sum,
+    # and 1234502 is never 1.2345e+06.
+    exact = sum(Decimal(str(x)) * Decimal(str(y)) for x, y in zip(a, b, strict=True))
+    total = Decimal(exact).normalize()
+    return format(total, "f") if len(total.as_tuple().digits) <= 12 else f"{float(total):g}"
 
 
 def vector_cross(a: list[float], b: list[float]) -> str:
