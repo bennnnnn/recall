@@ -71,6 +71,10 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _UNSURE_UNITS = frozenset({"cal", "calorie", "calories", "ton", "tons"})
 _CLAUSES = re.compile(r"(?<=[.?!])\s+|,\s+(?=(?:how|what|express|write)\b)", re.IGNORECASE)
 _STATED = re.compile(rf"(?<![\w.]){_QUANTITY}\b")
+# "How many litres are in it?" asks what a thing holds now, so the statement before it may
+# only say what it holds ("A tank holds 1 m³ of water."), nothing that happened since.
+_WHAT_IT_HOLDS = re.compile(r"\bin\s+(?:that|this|it)$", re.IGNORECASE)
+_HELD = re.compile(r"(?:\s+of(?:\s+[a-z]+){1,2})?", re.IGNORECASE)
 
 
 def _converts(value: float, src: str, dest: str) -> float | None:
@@ -120,6 +124,8 @@ def extract_worded_conversion(cleaned: str, *, closed: bool = False) -> MathInte
     else:
         return None
     if stated is None:
+        return None
+    if _WHAT_IT_HOLDS.search(ask[0]) and not _HELD.fullmatch(clauses[0], stated.end()):
         return None
     src, dest = stated.group("src"), ask.group("to")
     if {src.lower(), dest.lower()} & _UNSURE_UNITS:

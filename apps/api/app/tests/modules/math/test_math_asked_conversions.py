@@ -91,7 +91,17 @@ async def test_chat_with_no_closed_question_after_it_is_not_read(text: str) -> N
     [
         ("How many cm3 are there in 0.8m3?", r"800000\ \mathrm{cm}^3"),
         ("How many cm² are in 0.08 square metres?", r"800\ \mathrm{cm}^2"),
-        ("Express 3 cubic feet in cubic inches", r"5184\ \mathrm{inch}^3"),
+        ("Convert 3 ft2 to in2", r"432\ \mathrm{in}^2"),
+        ("How many square inches are in 1 square foot?", r"144\ \mathrm{in}^2"),
+        ("Convert 1 g/cm3 to kg/m3 please", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        ("Can you convert 1 g/cm3 to kg/m3?", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        ("How do I convert 1 g/cm3 to kg/m3?", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        (
+            "Show steps: How many kg/m3 are there in 1 g/cm3?",
+            r"1000\ \mathrm{kg}/\mathrm{m}^3",
+        ),
+        ("A tank holds 1 m3 of water. How many litres are in it?", r"1000\ \mathrm{litres}"),
+        ("Express 3 cubic feet in cubic inches", r"5184\ \mathrm{in}^3"),
         ("How many cm3 are in 1,000 m3?", r"1000000000\ \mathrm{cm}^3"),
         (
             "How many cm3 are there in 0.8 m3? Explain why the conversion factor changes.",
@@ -141,6 +151,9 @@ async def test_power_syntax_does_not_hide_other_values(text: str) -> None:
     [
         "A bullet of speed 300 m/s passes through a block and slows. What is its speed in km/h?",
         "A car brakes to rest from 20 m/s. What is the speed in km/h?",
+        "A tank initially holds 1 m3 of water and is drained completely. "
+        "How many litres are in it?",
+        "A jug holds 2 L of water but leaks. How many ml are in it?",
         "Show steps: a car brakes to rest from 20 m/s. What is the speed in km/h?",
     ],
 )

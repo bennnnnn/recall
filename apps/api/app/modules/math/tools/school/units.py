@@ -231,7 +231,11 @@ def _extract_unit_intent(cleaned: str) -> MathIntent | None:
     asked = read(extract_asked_conversion, cleaned)
     if asked is not None:
         return asked
-    worded = read(extract_worded_conversion, cleaned) or read(extract_quantity_sum, cleaned)
+    worded = (
+        read(extract_worded_conversion, cleaned)
+        or read(extract_worded_conversion, conversion_text(cleaned))
+        or read(extract_quantity_sum, cleaned)
+    )
     if worded is not None:
         return worded
     cleaned = length_powers(cleaned)
@@ -351,4 +355,6 @@ def _verified_block_unit(
             )
         ).removesuffix("\n\n**Answer**")
         return VerifiedMathBlock(text="\n".join(lines), direct_reply=direct)
-    return finish_with_answer(lines, format_quantity(_shown(answer), intent.unit_to))
+    # The converter reads "inch^2", as "in" is also a word. People write in².
+    shown_unit = intent.unit_to.replace("inch^", "in^")
+    return finish_with_answer(lines, format_quantity(_shown(answer), shown_unit))

@@ -131,9 +131,10 @@ def length_powers(text: str) -> str:
 _UNIT_WORD = r"[A-Za-zµμ°][A-Za-z0-9µμ°*/^._-]{0,63}"
 _ASKED_CONVERSION = re.compile(
     r"(?:(?:what(?:'s|s|\s+is)|how\s+much\s+is|"
-    r"(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?convert|change)\s+)?"
+    r"(?:(?:can|could|would)\s+you\s+|how\s+(?:do|can|would)\s+(?:i|you|we)\s+)?"
+    r"(?:please\s+)?convert|change)\s+)?"
     rf"(?P<n>-?{DECIMAL_LITERAL.pattern})\s*(?P<src>{_UNIT_WORD})\s+(?:to|in|into|as)\s+"
-    rf"(?P<dest>{_UNIT_WORD})\s*[?.!]*",
+    rf"(?P<dest>{_UNIT_WORD})(?:,?\s+please)?\s*[?.!]*",
     re.IGNORECASE,
 )
 _DEGREE_MARK = re.compile(r"\^\{?\\circ\}?")
