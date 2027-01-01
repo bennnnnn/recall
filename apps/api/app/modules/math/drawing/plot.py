@@ -19,6 +19,7 @@ from app.modules.math.drawing.plot_check import asked_places, asks_pair_crossing
 from app.modules.math.drawing.plot_comparisons import comparison_curves
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
+from app.modules.math.drawing.plot_enclosed import complete_enclosure
 from app.modules.math.drawing.plot_items import (
     Asymptotes,
     Average,
@@ -85,7 +86,7 @@ def plot_spec(
     # are neither written working nor evidence for an answer label.
     working = _both_signs(strip_closed_fences(reply, "graph"))
     scene = Scene(
-        reply_values=tuple(written_values(working)),
+        reply_values=tuple(written_values(without_emphasis(working))),
         reply_lines=written_lines(working),
         asked=tuple(asked_places(question)),
     )
@@ -116,7 +117,10 @@ def plot_spec(
             isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
             for item in read
         ):
-            target = next(iter(scene.curves))
+            # A curve with a hole has two spans; its crossings are looked for from the other.
+            target = next(
+                (n for n, c in scene.curves.items() if c.single), next(iter(scene.curves))
+            )
             read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
@@ -124,6 +128,8 @@ def plot_spec(
             _add(item, question, scene)
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
+    if not question.x_intervals:
+        complete_enclosure(question.words, scene)
     return draw_plot(scene)
 
 

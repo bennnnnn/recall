@@ -403,7 +403,7 @@ def drawn_fences(
             drawn[kind] = fence
     if not bodies and texts and facts is None:
         from app.modules.math.drawing.plot_equations import affine_functions
-        from app.modules.math.drawing.plot_items import Curve, KeyPoints
+        from app.modules.math.drawing.plot_items import Curve
         from app.modules.math.drawing.plot_reading import plain
 
         source = plain(texts[0])
@@ -420,8 +420,7 @@ def drawn_fences(
                 ("curve", Curve(item="curve", name=name, y=str(line)))
                 for name, line in zip(("f", "g"), lines, strict=True)
             ]
-            items.append(("points", KeyPoints(item="points", of="f", show=["crossings"])))
-            graph = _graph_fence(items, texts[:1], reply, facts)
+            graph = _graph_fence(items, texts, reply, facts)
             if graph:
                 drawn["graph"] = graph
     return list(drawn.values())

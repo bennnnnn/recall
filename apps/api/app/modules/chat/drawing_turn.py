@@ -512,6 +512,30 @@ def _what_the_reply_taught(ctx: StreamContext, texts: Sequence[str]) -> str | No
     return "\n\n".join(reversed(replies)) or None
 
 
+def _sideways_pair(text: str) -> bool:
+    """A sampled y-input pair still needs a Cartesian plot. Its samples
+    are in (y, x) order. A checked plot already has its axes in order."""
+    seen = False
+    for fence in iter_fences(text):
+        if not fence.closed or fence.lang != "graph":
+            continue
+        try:
+            spec = json.loads(text[fence.body_start : fence.body_end])
+        except ValueError:
+            return False
+        if not (
+            isinstance(spec, dict)
+            and spec.get("type") == "function"
+            # Either curve of the pair: the phone draws both on one pair of axes.
+            and "y" in {spec.get("variable"), spec.get("variable2")}
+            and spec.get("points")
+            and spec.get("points2")
+        ):
+            return False
+        seen = True
+    return seen
+
+
 async def attach_drawing(state: FinalizeState) -> str:
     """The reply's described picture under the empty heading the reply gave its kind, else
     under the reply, what stood in for it taken out; in a reply in parts, each part's
@@ -540,7 +564,7 @@ async def attach_drawing(state: FinalizeState) -> str:
             and decision.subject == "maths"
             and decision.picture == "graph"
             and not has_closed_fence(text, "graph")
-        ):
+        ) and not (drawing.subject == "math" and _sideways_pair(text)):
             return text
     users = [line, *earlier_user_lines(ctx.recent_messages, line)]
     texts = list(users)

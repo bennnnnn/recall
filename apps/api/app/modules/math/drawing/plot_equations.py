@@ -35,7 +35,7 @@ def affine_functions(text: str) -> list[Expr]:
     x, y = Symbol("x"), Symbol("y")
     functions: list[Expr] = []
     for lhs, op, rhs in written_relations(text, evaluate=False):
-        if op != "=" or lhs.free_symbols | rhs.free_symbols != {x, y}:
+        if op != "=" or not {y} <= (lhs.free_symbols | rhs.free_symbols) <= {x, y}:
             continue
         try:
             coefficients, values = linear_eq_to_matrix([lhs, rhs], x, y)
