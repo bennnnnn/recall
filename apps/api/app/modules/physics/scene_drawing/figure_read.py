@@ -211,7 +211,7 @@ def problem_fences(
 
     if (path := pressure_volume_path(question)) is not None:
         return [scene_fence(path.model_dump(mode="json", exclude_none=True))]
-    scene = stated_scene(question)
+    scene = stated_scene(question, infer_launch=not descriptions)
     if scene is None:
         if not SEES_MOTION.search(question):
             return []

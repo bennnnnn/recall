@@ -522,6 +522,14 @@ def quantity_questions(text: str, limit: int) -> list[str]:
     clause = ask_clause(text)
     if not clause or text.count(clause) != 1:
         return []
+    # A modifier may belong to the law itself. Splitting only the recognized
+    # heads left the last compound request attached to every other question.
+    items = re.split(r",\s*(?:and\s+)?|(?<!\s)\s+and\s+", clause.strip(), flags=re.I)
+    if 2 <= len(items) <= limit:
+        names = [re.sub(r"^(?:the|its|their)\s+", "", item.strip().casefold()) for item in items]
+        if all(n in _QUANTITIES or n in _COMPOUND_ASKS for n in names):
+            before, _, after = text.partition(clause)
+            return [f"{before} {item.strip()}{after}" for item in items]
     nouns = _one_per_quantity(clause, _asked_nouns(clause, text))
     if not 2 <= len(nouns) <= limit:
         return []

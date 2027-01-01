@@ -24,9 +24,9 @@ from app.modules.physics.solvers.motion_scenes import vertical_scene
 from app.modules.physics.solvers.si import params_in_si
 
 
-def stated_scene(question: str) -> SimulationBlockSpec | None:
+def stated_scene(question: str, *, infer_launch: bool = False) -> SimulationBlockSpec | None:
     """Use every quantity once. No second body, alternative value or viewing window."""
-    from app.modules.physics.scene_drawing.describe import conditional_setup
+    from app.modules.physics.scene_drawing.describe import conditional_setup, stated_launch
 
     if conditional_setup(question):
         return None
@@ -54,7 +54,7 @@ def stated_scene(question: str) -> SimulationBlockSpec | None:
         specs = powered_load(question)
         return specs[0] if len(specs) == 1 else None
     if dimension_of("m/s") in values or dimension_of("rad/s²") in values:
-        return round_motion(stated)
+        return round_motion(stated) or (stated_launch(stated) if infer_launch else None)
     stated.take_gravity()
     dimensions = {g.dimension for g in stated.left}
     window = fall_window_seconds(question)
