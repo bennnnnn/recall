@@ -123,6 +123,8 @@ class GraphBlockSpec(BaseModel):
     x_label: str | None = Field(default=None, max_length=64)
     y_label: str | None = Field(default=None, max_length=64)
     trajectory_type: Literal["position_vs_time", "velocity_vs_time", "parametric"] | None = None
+    # Sampled paths where the signed area to y=0 is a physical quantity.
+    shade_to_zero: bool = Field(default=False, exclude_if=lambda value: not value)
     # A motion graph's quantity against time (``physics.graph_labels``): its title and axes
     # are symbols ("|v|-t"), which a screen reader reads out mark by mark, so the phone says
     # the quantity's name in the user's language instead. Left out of every other graph's

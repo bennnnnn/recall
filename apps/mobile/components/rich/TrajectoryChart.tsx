@@ -9,6 +9,8 @@ import { formatGraphExpr, mapGraphPoint } from "@/lib/math/graphBlock";
 import { type GraphSpec } from "@/lib/math/graphSpec";
 import { trajectorySpeech } from "@/lib/math/trajectorySpeech";
 import {
+  areaToAxis,
+  runsOnATimeAxis,
   trajectoryAxisLayout,
   trajectoryAxisCaptionPosition,
   trajectoryBounds,
@@ -16,7 +18,7 @@ import {
   trajectoryPointAt,
 } from "@/lib/math/trajectory";
 import { Motion } from "@/lib/theme/motion";
-import { Theme } from "@/lib/theme/colors";
+import { Theme, withAlpha } from "@/lib/theme/colors";
 import { TRAJECTORY_CHART_HEIGHT } from "@/components/rich/graphPlaceholder";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { usePlayback } from "@/components/rich/usePlayback";
@@ -39,10 +41,8 @@ type Props = {
   theme: Theme;
 };
 
-export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
-  const { t } = useTranslation();
-  const font = useFigureFont(TICK_FONT_SIZE);
-
+/** All paths use the same world bounds and screen projection. */
+function useTrajectoryGeometry(spec: GraphSpec, chartWidth: number) {
   const bounds = useMemo(() => trajectoryBounds(spec.points), [spec.points]);
   const screenPoints = useMemo(
     () =>
@@ -55,6 +55,10 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
   const axes = useMemo(
     () => trajectoryAxisLayout(bounds, chartWidth, TRAJECTORY_CHART_HEIGHT, TRAJECTORY_PAD),
     [bounds, chartWidth],
+  );
+  const areaPath = useMemo(
+    () => spec.shade_to_zero ? pointsPath(areaToAxis(screenPoints, axes.xAxisY)) : null,
+    [spec.shade_to_zero, screenPoints, axes.xAxisY],
   );
   const gridPath = useMemo(() => {
     const path = Skia.PathBuilder.Make();
@@ -88,6 +92,15 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
       ),
     [chartWidth],
   );
+  return { bounds, screenPoints, curvePath, axes, areaPath, gridPath, axesPath, clip };
+}
+
+export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
+  const { t } = useTranslation();
+  const font = useFigureFont(TICK_FONT_SIZE);
+
+  const { bounds, screenPoints, curvePath, axes, areaPath, gridPath, axesPath, clip } =
+    useTrajectoryGeometry(spec, chartWidth);
 
   // Not autoplayed: a projectile or spring reply also carries a scene, which
   // is the one moving picture. The graph plays when asked.
@@ -99,8 +112,9 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
     loop: false,
     resetKey,
   });
+  const timeAxis = useMemo(() => runsOnATimeAxis(spec, screenPoints), [screenPoints, spec]);
   const dot = useDerivedValue(() => {
-    const point = trajectoryPointAt(screenPoints, progress.value);
+    const point = trajectoryPointAt(screenPoints, progress.value, timeAxis);
     return { x: point.px, y: point.py };
   });
 
@@ -137,6 +151,7 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
           <Path path={gridPath} color={theme.border} style="stroke" strokeWidth={1} />
           <Path path={axesPath} color={theme.textSecondary} style="stroke" strokeWidth={1.25} />
           <Group clip={clip}>
+            {areaPath ? <Path path={areaPath} style="fill" color={withAlpha(theme.primary, 0.2)} /> : null}
             <Path
               path={curvePath}
               color={theme.primary}

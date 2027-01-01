@@ -116,6 +116,7 @@ show_diameter  # unused variable (app/modules/math/schemas/geometry.py)
 show_circumference  # unused variable (app/modules/math/schemas/geometry.py)
 show_ticks  # unused variable (app/modules/math/schemas/geometry.py)
 trajectory_type  # unused variable (app/modules/math/schemas/graph.py)
+shade_to_zero  # mobile reads the graph JSON in lib/math/graphSpec.ts and TrajectoryChart.tsx
 synthetic_root  # unused variable (app/modules/math/schemas/teaching.py)
 synthetic_top  # unused variable (app/modules/math/schemas/teaching.py)
 synthetic_multiply  # unused variable (app/modules/math/schemas/teaching.py)

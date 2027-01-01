@@ -12,6 +12,7 @@ from app.modules.physics.block import _build_physics_block
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.chain_solve import solve_chain
 from app.modules.physics.extract import extract_physics_intent, needs_physics
+from app.modules.physics.isobar import pressure_reference_note
 from app.modules.physics.net_force import others_share_the_force
 from app.modules.physics.parts import answers_part_of, asks_count
 from app.modules.physics.place_parts import solve_at_places
@@ -75,7 +76,10 @@ def _motion_note(ops: list[str | None], question: str) -> dict[str, str] | None:
     }
 
 
-def unverified_physics_note() -> str:
+def unverified_physics_note(question: str = "") -> str:
+    instruction = (
+        pressure_reference_note(question) or "Compute the result and write it under Answer. "
+    )
     return (
         "Physics note: a physics request was detected, but no complete verified "
         "solver result is available. Do not claim verification or drop units. "
@@ -85,7 +89,7 @@ def unverified_physics_note() -> str:
         "graph, or simulation fences.\n\n"
         f"{PHYSICS_REPLY_POLICY} {PHYSICS_WORKOUT_PARTS_PROMPT}\n\n"
         "No verified numbers were produced for this request, so the copy-verified "
-        "rule does not apply. Compute the result and write it under Answer. "
+        f"rule does not apply. {instruction}"
         f"{SELF_CHECK_PROMPT_RULE}"
     )
 
@@ -374,20 +378,20 @@ async def build_physics_augmentation(
         logger.warning(
             "physics read and solve timed out after %ss", settings.stem_solve_timeout_seconds
         )
-        return unverified_physics_note(), None, True, False
+        return unverified_physics_note(user_content), None, True, False
     except Exception:
         logger.warning("physics read and solve failed", exc_info=True)
-        return unverified_physics_note(), None, True, False
+        return unverified_physics_note(user_content), None, True, False
     if outcome == "skip":
         return None, None, False, False
     if no_answer is not None:
         return no_answer.note, None, True, no_answer.stated
     if outcome == "note":
-        return unverified_physics_note(), None, False, False
+        return unverified_physics_note(user_content), None, False, False
     if outcome == "picture" and block is not None:
         return block.text, block, False, False
     if block is None:
-        return unverified_physics_note(), None, True, False
+        return unverified_physics_note(user_content), None, True, False
     policy = (
         f"{PHYSICS_REPLY_POLICY}\n\n{PARTIAL_RESULT_NOTE}"
         if block.partial

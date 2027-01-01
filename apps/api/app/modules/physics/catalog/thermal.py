@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.modules.physics.isobar import UNSUPPORTED_ISOBAR
 from app.services.law_binding.shared_laws import IDEAL_GAS_DENSITY
 from app.services.law_binding.spec import (
     Binding,
@@ -171,6 +172,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("joule",),
             inputs=(frozenset({"pres", "vol1", "vol2"}),),
             cues=("constant pressure", "isobaric"),
+            excludes=(UNSUPPORTED_ISOBAR,),
             # "from 0.01 m^3 to 0.03 m^3": the first volume is the start.
             interchangeable=("vol1", "vol2"),
             negative_detail="done on the gas",
