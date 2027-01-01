@@ -167,7 +167,9 @@ def new_value(line: str) -> tuple[str, str] | None:
     if (
         match is None
         or match.group("unit").lower() in _CLOCK_UNITS
-        or not replacement_value(line, match.start("value"), match.end("unit"))
+        or not replacement_value(
+            line, match.start("value"), match.end("value"), match.group("unit")
+        )
     ):
         return None
     return match.group("value"), match.group("unit")
@@ -537,7 +539,7 @@ class GivenRewriter:
         stated_all = self._values(line)
         if any(
             given.dimension not in kinds
-            or not replacement_value(line, given.start, given.end, given.unit)
+            or not replacement_value(line, given.start, given.end, given.unit, prior=prior)
             for given in stated_all
         ):
             return False

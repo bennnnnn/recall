@@ -8,6 +8,9 @@ _TROLLEY = "A 6 kg trolley accelerates at 7 m/s². What is the net force?"
 _SAMPLE = "How many moles are in 36 g of water?"
 _CAR = "A car travels 120 m in 10 s. What is its speed?"
 _DROP = "A ball is dropped from a height of 20 m. How long does it take to reach the ground?"
+_CIRCUIT = "A 12 V battery is connected across a 4 Ω resistor. What is the current?"
+_PULLED = "A 2 kg block is pulled with a force of 10 N. Find its acceleration."
+_THROWN = "A ball is thrown straight up at 10 m/s. How high does it go?"
 
 
 @pytest.mark.parametrize(
@@ -35,6 +38,18 @@ _DROP = "A ball is dropped from a height of 20 m. How long does it take to reach
         (_TROLLEY, "What if there is a 2 kg loss?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it has 2 kg of sand?", "6 kg", "2 kg"),
         (_CAR, "What if it travels 50 m further?", "120 m", "50 m"),
+        # Review of #3387: the change itself as the subject, and an added load.
+        (_TROLLEY, "What if the loss is 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if the mass lost is 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if the added mass is 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if the trolley is 2 kg lighter?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it's loaded with 500 g?", "6 kg", "500 g"),
+        (_TROLLEY, "And with 500 g of cargo?", "6 kg", "500 g"),
+        (_TROLLEY, "What if it's filled with 2 kg of sand?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if the crate weighs 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if the trolley is carrying 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it's tied to a box with a mass of 2 kg?", "6 kg", "2 kg"),
+        (_SAMPLE, "What about 9 g of ethanol?", "36 g", "9 g"),
     ],
 )
 def test_a_delta_never_replaces_a_given(problem: str, line: str, old: str, value: str) -> None:
@@ -58,6 +73,26 @@ def test_a_delta_never_replaces_a_given(problem: str, line: str, old: str, value
         (_DROP, "What if it falls 45 m?", "20 m", "45 m"),
         (_CAR, "What if it travels 200 m?", "120 m", "200 m"),
         (_CAR, "What if it covers 200 m?", "120 m", "200 m"),
+        (_TROLLEY, "What if the mass becomes 10 kg?", "6 kg", "10 kg"),
+        (_TROLLEY, "What about a mass of 10 kg?", "6 kg", "10 kg"),
+        (_TROLLEY, "What if the trolley weighs 10 kg?", "6 kg", "10 kg"),
+        (_CAR, "What if the car travels 200 m?", "120 m", "200 m"),
+        (_CAR, "What if it goes 200 m?", "120 m", "200 m"),
+        (_CAR, "What if it went 200 m?", "120 m", "200 m"),
+        (_DROP, "What if the ball falls 45 m?", "20 m", "45 m"),
+        (_CIRCUIT, "What if the voltage changes to 24 V?", "12 V", "24 V"),
+        (_CIRCUIT, "What if we use an 8 Ω resistor?", "4 Ω", "8 Ω"),
+        (_THROWN, "What if it's thrown with a speed of 20 m/s?", "10 m/s", "20 m/s"),
+        (_THROWN, "What if it's thrown with 20 m/s?", "10 m/s", "20 m/s"),
+        (_TROLLEY, "What if we make the mass 10 kg?", "6 kg", "10 kg"),
+        (_TROLLEY, "Change the mass to 10 kg", "6 kg", "10 kg"),
+        (_CIRCUIT, "Use 9 V", "12 V", "9 V"),
+        (_CIRCUIT, "What if it's connected to a 9 V battery?", "12 V", "9 V"),
+        (_CAR, "What if it needs 20 s?", "10 s", "20 s"),
+        (_DROP, "What if it's dropped from a height of 80 m?", "20 m", "80 m"),
+        (_PULLED, "What if it's pulled with 20 N?", "10 N", "20 N"),
+        (_PULLED, "What if it's pulled with a force of 20 N?", "10 N", "20 N"),
+        (_SAMPLE, "What if we had 18 g?", "36 g", "18 g"),
     ],
 )
 def test_new_absolute_values_still_replace_the_given(
@@ -73,3 +108,17 @@ def test_the_object_of_an_action_is_no_mass_assignment(action: str, object_phras
     line = f"What if it {action} {object_phrase}2 kg?"
     result = resolve_posed_followup(line, _TROLLEY, "42 N", [("6 kg", "2 kg")])
     assert not result.found
+
+
+@pytest.mark.parametrize(
+    ("problem", "line"),
+    [
+        (_DROP, "What if it falls 45 m?"),
+        (_TROLLEY, "What if the mass becomes 10 kg?"),
+        (_CAR, "What if the car covers 200 m in 5 s?"),
+    ],
+)
+def test_a_changed_problem_is_still_solved_without_a_model(problem: str, line: str) -> None:
+    """The typed path reads the new value too, so the whole problem is solved at once."""
+    history = [{"role": "user", "content": problem}, {"role": "assistant", "content": "Done"}]
+    assert resolve_subject_followup(line, history).found
