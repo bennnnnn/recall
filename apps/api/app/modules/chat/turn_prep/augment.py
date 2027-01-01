@@ -6,6 +6,7 @@ its LLM classifier never ran in production and are gone.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from functools import partial
@@ -455,7 +456,31 @@ async def _turn_followup(
     small_talk: bool,
     answered: bool = False,
 ) -> tuple[SubjectFollowup, Referent | None]:
-    """The earlier problem the line follows up, and what "it" is in "draw it"."""
+    """The earlier problem the line follows up, and what "it" is in "draw it". Whether it
+    changes a solved collision is read beside the rest, so no other follow-up waits for that
+    read to end before its own begins."""
+    earlier = _earlier_problem(
+        request, settings, prompt_messages, small_talk=small_talk, answered=answered
+    )
+    if small_talk or answered or request.has_image_attachment or request.holds_attachment:
+        return await earlier
+    beside = asyncio.create_task(changed_motion(settings, request.content, reads_window(request)))
+    try:
+        found = await earlier
+        motion = await beside
+    finally:
+        beside.cancel()
+    return (SubjectFollowup(asked=motion), None) if motion else found
+
+
+async def _earlier_problem(
+    request: TurnRequest,
+    settings: Settings,
+    prompt_messages: list[dict[str, str]],
+    *,
+    small_talk: bool,
+    answered: bool,
+) -> tuple[SubjectFollowup, Referent | None]:
     # What "it" is: the turn's read, kept since the photo intercept asked it. And the
     # problem "3" or "the area" continues, which a model reads too.
     recent = reads_window(request)
@@ -463,12 +488,6 @@ async def _turn_followup(
     # earlier problem a "how" could point back to (``practice_shown``). A "thanks" waits for
     # no read on its account.
     skip_read = small_talk or answered or request.has_image_attachment
-    if (
-        not skip_read
-        and not request.holds_attachment
-        and (motion := await changed_motion(settings, request.content, recent))
-    ):
-        return SubjectFollowup(asked=motion), None
     own_subject = (
         None
         if skip_read or not recent
