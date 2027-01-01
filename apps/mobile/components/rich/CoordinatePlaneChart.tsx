@@ -9,7 +9,12 @@ import { CoordinatePlaneShapes, planeColor } from "@/components/rich/CoordinateP
 import { GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
 import { mapGraphPoint } from "@/lib/math/graphBlock";
 import { pointLabelAt } from "@/lib/math/planeMarks";
-import { pointsChartHeight, quadrantNumerals, type PointsGraph } from "@/lib/math/pointsGraph";
+import {
+  planeHasOneScale,
+  pointsChartHeight,
+  quadrantNumerals,
+  type PointsGraph,
+} from "@/lib/math/pointsGraph";
 import { type Theme } from "@/lib/theme/colors";
 import { Weight } from "@/lib/theme/type";
 
@@ -50,7 +55,7 @@ export function CoordinatePlaneChart({
       bounds: { xMin: graph.xMin, xMax: graph.xMax, yMin: graph.yMin, yMax: graph.yMax },
       heightAt: (measured: number) => pointsChartHeight(graph, measured, GRAPH_AXIS_PAD),
       pad: GRAPH_AXIS_PAD,
-      equal: true,
+      equal: planeHasOneScale(graph),
       usedColors: [theme.primary, planeColor(theme, "image")],
       render: (frame: GraphFrame) => <PlaneCanvas {...frame} graph={graph} theme={theme} />,
     }),

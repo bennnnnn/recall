@@ -155,6 +155,13 @@ export function quadrantNumerals(graph: PointsGraph): { text: string; x: number;
 const MAX_ASPECT = 1.25;
 const MIN_ASPECT = 0.5;
 
+/** One unit is as tall as it is wide: not for points far up one axis ((1, 60) to (3, 180)),
+ * which a shared scale bunches into a line. */
+export function planeHasOneScale(graph: PointsGraph): boolean {
+  const square = (graph.yMax - graph.yMin) / (graph.xMax - graph.xMin);
+  return square >= MIN_ASPECT && square <= MAX_ASPECT;
+}
+
 /**
  * The plane's height for ``width``: one unit as tall as it is wide while that keeps the
  * card a sensible shape; points far up one axis ((1, 60) to (3, 180)) stretch the other

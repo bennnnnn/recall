@@ -115,6 +115,38 @@ describe("a plot fence", () => {
     expect(left + width).toBeLessThanOrEqual(svg.props.width);
   });
 
+  it("keeps every y label on one side of a docked axis", async () => {
+    const fence = {
+      type: "points", points: [{ x: 3, y: 6, label: "A" }],
+      x_min: 0, x_max: 10, y_min: 0, y_max: 12,
+    };
+    await render(<FunctionGraphBlock content={JSON.stringify(fence)} />);
+    const svg = screen.getByTestId("base-graph").queryAll(node => node.type === "RNSVGSvgView")[0];
+    const sides = ["8", "10"].map(tick => {
+      const labels = svg.queryAll(node => node.props.content === tick);
+      // The x axis writes its own 8 and 10, centred under their ticks.
+      return labels.map(node => node.parent!.props.font.textAnchor).find(anchor => anchor !== "middle");
+    });
+    expect(sides).toEqual(["start", "start"]);
+  });
+
+  it.each([
+    [[1, 60], [2, 120], [3, 180], { x_min: -5, x_max: 5, y_min: -181, y_max: 181 }, false],
+    [[1, 1], [2, 3], [3, 2], { x_min: -5, x_max: 5, y_min: -5, y_max: 5 }, true],
+  ] as const)("spreads the points %j, %j, %j in full screen", async (a, b, c, window, oneScale) => {
+    const points = [a, b, c].map(([x, y], i) => ({ x, y, label: "ABC"[i] }));
+    await render(<FunctionGraphBlock content={JSON.stringify({ type: "points", points, ...window })} />);
+    await fireEvent.press(screen.getByTestId("graph-expand"));
+    const page = within(screen.getByTestId("full-screen-modal-page"));
+    const dots = page.getByTestId("base-graph").queryAll(node => node.type === "RNSVGCircle")
+      .map(node => ({ x: Number(node.props.cx), y: Number(node.props.cy) }));
+    expect(dots).toHaveLength(3);
+    expect(dots[1].x - dots[0].x).toBeGreaterThan(15);
+    const perX = dots[1].x - dots[0].x;
+    const perY = (dots[0].y - dots[1].y) / (b[1] - a[1]);
+    if (oneScale) expect(perY).toBeCloseTo(perX, 1);
+  });
+
   it("uses a free series colour before reusing any of the supplied plot colours", async () => {
     const fence = {
       ...body("c029"),

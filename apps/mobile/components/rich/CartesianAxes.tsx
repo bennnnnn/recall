@@ -37,6 +37,13 @@ function tickWidth(label: string) {
   return label.length * TICK_FONT * 0.72;
 }
 
+/** Where the y labels stand from their axis: one side for all of them, the widest's. */
+function yLabelSide(ticks: number[], axisX: number): { dx: number; anchor: "start" | "end" } {
+  const labels = ticks.filter((n) => Math.abs(n) >= 1e-9).map((n) => formatAxisNumber(n, true));
+  const fits = axisX >= Math.max(0, ...labels.map(tickWidth)) + 6;
+  return fits ? { dx: -6, anchor: "end" } : { dx: 6, anchor: "start" };
+}
+
 /** Grid, axes, and even tick labels for a function/trajectory plot. */
 export function CartesianAxes({
   width,
@@ -66,6 +73,7 @@ export function CartesianAxes({
     tickCountW(bounds.yMin, bounds.yMax),
     true,
   );
+  const side = yLabelSide(yTicks, yAxisX);
 
   return (
     <>
@@ -143,19 +151,17 @@ export function CartesianAxes({
         if (Math.abs(n) < 1e-9) return null;
         const { py } = mapGraphPoint(0, n, bounds, width, height, pad);
         if (py < pad + 12) return null;
-        const label = formatAxisNumber(n, true);
-        const right = yAxisX < tickWidth(label) + 6;
         return (
           <SvgText
             key={`ly-${n}`}
-            x={yAxisX + (right ? 6 : -6)}
+            x={yAxisX + side.dx}
             y={py + 4}
             fill={labelColor}
             fontSize={TICK_FONT}
             {...Weight.regular}
-            textAnchor={right ? "start" : "end"}
+            textAnchor={side.anchor}
           >
-            {label}
+            {formatAxisNumber(n, true)}
           </SvgText>
         );
       })}
