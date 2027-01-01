@@ -104,6 +104,8 @@ _TAKEN_BACK = re.compile(
     rf"|\btak(?:e|ing)\s+(?:the\s+)?(?:{_PART_SAID}|it|them)\s+into\s+account\b"
     rf"|\b{_PART_SAID}\s+(?:(?:is|are)\s+)?(?:now\s+)?"
     r"(?:included|considered|acts?|present|added|taken\s+into\s+account)\b"
+    # "Then do not ignore friction and repeat."
+    r"|(?:\bnot|\bnever|n't)\s+(?:ignor|neglect|disregard)(?:e|ing)?\b"
     r"|\bfrictional\s+(?:case|version|answer|result)\b"
     # "Ignoring friction, find the acceleration. Then include it and repeat."
     r"|\b(?:includ(?:e|ing)|add(?:ing)?|account(?:ing)?\s+for)\s+(?:it|them)\b",
@@ -112,15 +114,15 @@ _TAKEN_BACK = re.compile(
 
 
 _ASKS = re.compile(r"\b(?:find|calculate|determine|compute|work\s+out|what|how)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"[?!;]|\.(?!\d)")
 
 
 def takes_back_part(text: str) -> bool:
-    """A part set aside in one place of the question and counted in another, or set aside only
-    for a second ask: "Find its acceleration. Then, ignoring friction, find it again."."""
-    return _TAKEN_BACK.search(text) is not None or any(
-        _ASKS.search(text, 0, found.start()) and _ASKS.search(text, found.end("parts"))
-        for found in _SET_ASIDE_LIST.finditer(text)
-    )
+    """A part set aside in one place of the question and counted in another, or a question
+    with two asks: the second may want the part back in any words ("Now the floor has μ = 0.3;
+    find the new acceleration", "Then, ignoring friction, find it again")."""
+    asks = sum(_ASKS.search(part) is not None for part in _SENTENCE_END.split(text))
+    return asks > 1 or _TAKEN_BACK.search(text) is not None
 
 
 def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
@@ -152,9 +154,10 @@ def excluded_inputs(text: str, *, direct: bool = False) -> set[str]:
 _PART_SYMBOLS = {"mu": r"(?<![^\W\d_])(?:μ|µ|mu)(?:_?[sk])?(?![^\W\d_])"}
 # Between a part and its number, in one clause and with no other thing named: "friction is 2 N",
 # "the coefficient of friction between them = 0.3", "its 0.5 Ω internal resistance". A comma, a
-# full stop or "a" starts something else: "Ignoring friction, a 20 N force"; a colon only
+# full stop or "a" starts something else ("Ignoring friction, a 20 N force"), but "of a cell"
+# names its owner; a colon only
 # labels the number ("internal resistance: 2 ohm").
-_TO_ITS_NUMBER = r"(?:(?!\b(?:an?|and|find)\b)[^\d.,;!?]){0,40}?"
+_TO_ITS_NUMBER = r"(?:(?!(?<!\bof\s)\ban?\b|\b(?:and|find)\b)[^\d.,;!?]){0,40}?"
 _TO_ITS_NAME = r"\s*[^\s\d.,;:!?]{0,8}\s+(?:(?:static|kinetic|constant|force\s+of)\s+)*"
 
 

@@ -75,6 +75,7 @@ async def test_a_symbol_cannot_hide_a_set_aside_input(part: str, unit: str) -> N
         ("A cell has a 0.5 \u03a9 internal resistance. Ignore internal resistance.", "0.5", True),
         ("A cell, internal resistance: 2 ohm. Ignore internal resistance.", "2 ohm", True),
         ("Its internal resistance is 2 ohm. Ignore internal resistance.", "2  OHM", True),
+        ("The internal resistance of a cell is 2 ohm. Ignore internal resistance.", "2 ohm", True),
         # Of the same kind as the part, and not the part: these readings are still a check.
         (
             "A 4 \u03a9 and a 6 \u03a9 resistor in parallel. Ignore internal resistance.",
