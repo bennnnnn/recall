@@ -143,3 +143,19 @@ def test_a_circle_asked_for_its_first_second_draws_no_whole_lap() -> None:
     )
     assert problem_fences([], lap + ".", [], True)
     assert not problem_fences([], lap + " during the first second.", [], True)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A charged 2 kg ball is dropped from 5 m. Animate its fall in an electric field.",
+        "A 2 kg ball is dropped from 5 m. Animate its fall with air resistance acting on it.",
+        "A 2 kg ball is dropped from 1000 km above Earth's surface. Animate its fall.",
+    ],
+)
+def test_a_drop_g_alone_does_not_govern_is_not_drawn(question: str) -> None:
+    assert stated_scene(question) is None
+
+
+def test_force_arrows_asked_for_keep_the_drop() -> None:
+    assert stated_scene("A 2 kg ball is dropped from 5 m. Animate its fall and show the forces.")
