@@ -35,7 +35,7 @@ def reflected_ray(stated: Stated) -> SimulationBlockSpec | None:
     role = angle_role(stated, angles[0])
     if any(angle_role(stated, a) not in (None, role) for a in angles[1:]):
         return None
-    if role is None and not _NORMAL.search(stated.sentence(angles[0])):
+    if role == "outgoing" or (role is None and not _NORMAL.search(stated.sentence(angles[0]))):
         return None
     if any(
         invalid_interface(stated, {"index_from": source, "index": target, "angle": a})
@@ -67,7 +67,7 @@ def reflected_ray(stated: Stated) -> SimulationBlockSpec | None:
         deg,
         None,
         media,
-        asked="reflected",
+        asked="incident" if role == "reflection" else "reflected",
         alt=(
             f"At {shown}° from the normal, light undergoes total internal reflection "
             f"at the boundary from {media[0]} to {media[1]}. The reflected angle is {shown}°."

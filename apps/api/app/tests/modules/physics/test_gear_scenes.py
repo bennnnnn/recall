@@ -91,7 +91,7 @@ async def test_picture_explains_unsigned_speeds() -> None:
     note, block, _, _ = await build_physics_augmentation(
         setup + " Draw the meshing gears.", Settings(), needs_subject=True
     )
-    assert block and block.canonical_fence and not block.allow_direct
+    assert block and block.canonical_fence and block.picture_only and not block.allow_direct
     assert note and "CCW at 30 rpm" in note and "magnitude" in note
     _, plain, _, _ = await build_physics_augmentation(setup, Settings(), needs_subject=True)
     assert plain is None
@@ -120,3 +120,24 @@ def test_rotation_clause_and_requested_object() -> None:
         " at 60 rpm. The larger gear drives a 36-tooth gear.",
     ]:
         assert not problem_fences([], pair + clause + " Animate the gears.", [], True)
+
+
+def test_the_other_wheels_sense_must_fit_the_mesh() -> None:
+    q = (
+        "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear. "
+        "The driven gear rotates {}. Animate the gears."
+    )
+    assert problem_fences([], q.format("counterclockwise"), [], True)
+    assert not problem_fences([], q.format("clockwise"), [], True)
+
+
+def test_a_gear_between_the_two_is_no_single_mesh() -> None:
+    q = "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear{}. Animate the gears."
+    assert problem_fences([], q.format(""), [], True)
+    assert not problem_fences([], q.format(" through an intermediate gear"), [], True)
+
+
+def test_a_diagram_of_the_gears_is_the_gears() -> None:
+    base = "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear. "
+    assert problem_fences([], base + "Draw a diagram of the gears.", [], True)
+    assert not problem_fences([], base + "Draw a diagram of the forces on the gears.", [], True)

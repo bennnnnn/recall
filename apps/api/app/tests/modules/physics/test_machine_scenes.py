@@ -17,6 +17,11 @@ def _scene(q: str) -> SimulationBlockSpec:
     ("kind", "drive", "lift", "side"),
     [
         ("first-class", 80, 20, -1),
+        ("class I", 80, 20, -1),
+        ("class II", 80, 20, 1),
+        ("III-class", 20, 80, 1),
+        ("class 3", 20, 80, 1),
+        ("class III", 20, 80, 1),
         ("class 2", 80, 20, 1),
         ("third class", 20, 80, 1),
     ],
@@ -73,6 +78,10 @@ def test_slope_and_dimensions_follow_the_given_geometry(q: str) -> None:
 @pytest.mark.parametrize(
     "setup",
     [
+        "A class IV lever with effort arm 1 m and load arm 2 m",
+        "A class I or class III lever with effort arm 1 m and load arm 2 m",
+        "A 5 m ramp rising 1 m with a crate sliding down the slope",
+        "A 5 m ramp rising 1 m with a crate pushed up and down",
         "A third-class lever with effort arm 2 m and load arm 1 m",
         "A lever with effort arm 1 m and effort arm 2 m",
         "A lever with effort arm 1 m and load arm 2 m and another arm of three metres",
@@ -84,4 +93,84 @@ def test_slope_and_dimensions_follow_the_given_geometry(q: str) -> None:
 )
 def test_no_incomplete_or_conflicting_machine(setup: str) -> None:
     q = setup + ". The load is 400 N and the effort is 150 N. Draw the machine."
+    assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize("action", ["pushed down", "pulled downhill along", "pushed down along"])
+def test_force_along_negative_slope(action: str) -> None:
+    q = f"A 600 N crate is {action} a 5 m ramp rising 1 m. The effort is 150 N along the ramp. Draw it."
+    s = _scene(q)
+    effort, load, length, rise = s.vectors
+    assert effort.dx < 0 and effort.dy == pytest.approx(-30)
+    assert load.dy == -600 and length.dx > 0 and rise.dy == 1
+    assert s.alt and "down the ramp" in s.alt
+
+
+@pytest.mark.parametrize(
+    ("name", "forces", "effort", "load"),
+    [
+        ("first", "The effort is 100 N upward and the load is 320 N", 100, -320),
+        ("second", "The load is 320 N upwards and the effort is 100 N down", -100, 320),
+        ("first", "The load is 320 N down and the effort is 100 N upward", 100, -320),
+    ],
+)
+def test_lever_force_directions_follow_the_measurements(
+    name: str, forces: str, effort: int, load: int
+) -> None:
+    q = f"Draw a {name}-class lever with effort arm 0.8 m and load arm 0.2 m. {forces}."
+    s = _scene(q)
+    assert [v.dy for v in s.vectors[:2]] == [effort, load]
+
+
+def test_ambiguous_direction_is_not_attached_to_a_lever_force() -> None:
+    q = (
+        "Draw a class II lever with effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 100 N and the load is 320 N. One force points upward."
+    )
+    assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("direction", "moment"), [("upward", -144), ("downward", 16)])
+async def test_lever_drawing_context_uses_signed_moments(direction: str, moment: int) -> None:
+    from app.core.config import Settings
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = (
+        "Draw a first-class lever with effort arm 0.8 m and load arm 0.2 m. "
+        f"The effort is 100 N {direction} and the load is 320 N."
+    )
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block and block.canonical_fence and not block.allow_direct
+    assert note and f"net moment {moment} N" in note
+    assert not block.canonical_answer
+    _, plain, _, _ = await build_physics_augmentation(q[7:], Settings(), needs_subject=True)
+    assert plain is None
+
+
+async def test_a_trailing_drawing_request_gets_the_signed_moments() -> None:
+    from app.core.config import Settings
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = (
+        "A first-class lever has effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 100 N upward and the load is 320 N. Draw it."
+    )
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block and block.canonical_fence and block.picture_only
+    assert note and "net moment -144 N" in note
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Draw a lever with effort arm 0.8 m and load arm 0.2 m. The effort is 100 N and the load "
+        "is 320 N, both on the same side of the fulcrum.",
+        "Draw all the forces on a first-class lever in equilibrium with effort arm 0.8 m and load "
+        "arm 0.2 m. The effort is 80 N and the load is 320 N.",
+        "Draw a force diagram of a first-class lever with effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 80 N and the load is 320 N.",
+    ],
+)
+def test_no_arrangement_or_force_the_question_did_not_get(q: str) -> None:
     assert not problem_fences([], q, [], True)

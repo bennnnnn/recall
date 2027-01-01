@@ -22,6 +22,7 @@ _SUBJECT = re.compile(r"\b(smaller|larger|driving|input|driver)(?: gear)?\s+(?:t
 _DRIVES = re.compile(r"\bdrives\b")
 _OTHER = re.compile(
     r"\b(?:belt|chain|slip\w*|compound|internal\w*|ring|planetary|idler|rack|worm|"
+    r"intermediate|middle|via|through an?|"
     r"not|never|instead|revers\w*|accelerat\w*|decelerat\w*|changes?|initially|then)\b"
 )
 
@@ -69,6 +70,7 @@ def _wants_mesh(question: str) -> bool:
     ]
     return bool(targets) and all(
         re.fullmatch(
+            r"(?:an?\s+(?:\w+\s+)?(?:diagram|picture|sketch|animation)\s+of\s+)?"
             r"(?:(?:the|both|these|two|meshing|rotating|their|this)\s+)*"
             r"(?:gears?|gear pair|rotation|motion|it|them|this|setup)",
             target,
@@ -93,7 +95,13 @@ def gear_scene(question: str) -> SimulationBlockSpec | None:
     if len(rotations) != 1:
         return None
     senses = stated_turns(before + " " + after)
-    if float(speed[1]) <= 0 or len(senses) != 1 or senses != stated_turns(text):
+    if float(speed[1]) <= 0 or len(senses) != 1:
+        return None
+    # A sense stated of the other wheel has to be the one this mesh turns it in.
+    elsewhere = stated_turns(
+        text[: speed.start() - len(before)] + " . " + text[speed.end() + len(after) :]
+    )
+    if senses & elsewhere:
         return None
     counts = _counts(text, speed.start())
     if not counts or min(counts) < 8 or max(counts) > 80:
@@ -158,4 +166,5 @@ def gear_picture_block(question: str) -> VerifiedPhysicsBlock | None:
         ),
         canonical_fence=scene.model_dump(),
         allow_direct=False,
+        picture_only=True,
     )

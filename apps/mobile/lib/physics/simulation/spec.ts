@@ -137,6 +137,7 @@ export const SCENE_TITLE_KEYS = [
   "lens",
   "mirror",
   "refraction",
+  "internal_reflection",
   "wave",
   "standing_wave",
   "buoyancy",
