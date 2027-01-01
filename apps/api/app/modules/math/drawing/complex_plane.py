@@ -96,6 +96,10 @@ def _xy(radius: float, angle: float) -> tuple[float, float]:
     )
 
 
+def _degrees(x: float, y: float) -> str:
+    return f"{math.degrees(math.atan2(y, x)):.4g}°"
+
+
 def complex_plane(text: str) -> PlotGraphSpec | None:
     """One argument in the principal range or a complete orbit of roots."""
     if len(text) > 512:
@@ -103,6 +107,7 @@ def complex_plane(text: str) -> PlotGraphSpec | None:
     line = " ".join(text.lower().split())
     if not _PLANE.search(line):
         return None
+    line = line.replace(r"\mathrm{i}", "i")  # the keypad's imaginary unit
     line = fold_superscripts(strip_inline_math_delimiters(line)).replace("\u2212", "-")
     if not (data := _polar(line)):
         return None
@@ -112,7 +117,10 @@ def complex_plane(text: str) -> PlotGraphSpec | None:
     for k in range(n):
         xy = _xy(radius, theta + math.tau * k / n)
         rays.append([(0.0, 0.0), xy])
-        points.append(PlotPoint(x=xy[0], y=xy[1], label=f"({xy[0]:.4g}, {xy[1]:.4g})"))
+        # Four roots or more stand too close for their coordinates on a phone: each is
+        # labelled with its argument there, and the modulus they share is the ray's label.
+        place = f"({xy[0]:.4g}, {xy[1]:.4g})" if n <= 3 else _degrees(*xy)
+        points.append(PlotPoint(x=xy[0], y=xy[1], label=place))
     label = f"|z| ≈ {radius:.5g}"
     if n == 1 and not theta:
         label += ", arg(z) = 0°"
