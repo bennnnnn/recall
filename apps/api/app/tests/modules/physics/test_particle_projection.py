@@ -150,7 +150,9 @@ def test_a_heading_is_no_angle_to_the_field(carrier: str, heading: str) -> None:
     assert extract_physics_intent(q) is None
 
 
-@pytest.mark.parametrize("way", ["toward the top of the page", "right, towards the top of the page"])
+@pytest.mark.parametrize(
+    "way", ["toward the top of the page", "right, towards the top of the page"]
+)
 def test_a_heading_no_reader_takes_draws_no_axes(way: str) -> None:
     text = f"A proton moves at 2e5 m/s {way} in a 0.5 T field directed into the page. Find F."
     assert particle_projection(text) is None
