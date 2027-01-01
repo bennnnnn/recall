@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.modules.math.match.homework_cues import asks_for_a_series
@@ -14,11 +14,14 @@ from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tools.canonical import finish_with_answer
-from app.modules.math.tools.direct_working import completed_calculation
+from app.modules.math.tools.direct_working import calculation_rows
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, note_from_label, render_workout, text_line
 from app.services.text.number_text import SIGNED_DECIMAL
+
+if TYPE_CHECKING:
+    from app.modules.math.formulas import AverageValue
 
 _ODE_START_RE = re.compile(r"dy\s*/\s*dx|d\^?2\s*y\s*/\s*dx\^?2|[A-Za-z]'")
 _ODE_INITIAL_RE = re.compile(
@@ -258,27 +261,24 @@ def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     return None
 
 
-def _average_value_working(intent: MathIntent, answer: str) -> str | None:
-    """``\\frac{1}{b - a}\\int_a^b f\\,dx``, the integral worked, then the mean."""
+def _average_value_working(variable: str, result: AverageValue) -> str | None:
+    """Show the antiderivative only when its endpoint values reproduce the integral."""
     from sympy import Symbol, integrate, latex, simplify
 
-    from app.modules.math import solve as math_solve
-
-    variable = intent.variable or "x"
-    with sympy_decline() as declined:
-        expr = math_solve.parse_expression(intent.expr or "", [variable])
-        low = math_solve.parse_expression(str(intent.integral_lower), [])
-        high = math_solve.parse_expression(str(intent.integral_upper), [])
-    if declined:
-        return None
+    expr, low, high = result.integrand, result.lower, result.upper
+    total, width, answer = result.total, result.width, result.answer
     x = Symbol(variable)
-    if isinstance(expr, tuple) or expr.free_symbols - {x} or high == low:
+    if expr.free_symbols - {x}:
         return None
-    antiderivative = integrate(expr, x)
-    total = simplify(antiderivative.subs(x, high) - antiderivative.subs(x, low))
-    width = simplify(high - low)
     lo, hi = latex(low), latex(high)
     integral = rf"\int_{{{lo}}}^{{{hi}}} {latex(expr)}\,d{variable}"
+    # Direct substitution need not exist at an improper endpoint.
+    evaluated = ""
+    with sympy_decline():
+        primitive = integrate(expr, x)
+        difference = primitive.subs(x, high) - primitive.subs(x, low)
+        if simplify(difference - total) == 0:
+            evaluated = rf" = \left[{latex(primitive)}\right]_{{{lo}}}^{{{hi}}}"
     return render_workout(
         Workout(
             given=(math_line(f"f({variable}) = {latex(expr)}"), math_line(rf"[{lo}, {hi}]")),
@@ -290,11 +290,8 @@ def _average_value_working(intent: MathIntent, answer: str) -> str | None:
                 ),
             ),
             substitution=(
-                math_line(
-                    rf"{integral} = \left[{latex(antiderivative)}\right]_{{{lo}}}^{{{hi}}}"
-                    rf" = {latex(total)}"
-                ),
-                completed_calculation(
+                math_line(f"{integral}{evaluated} = {latex(total)}"),
+                *calculation_rows(
                     rf"\bar{{f}} = \frac{{{latex(total)}}}{{{latex(width)}}}", answer
                 ),
             ),
@@ -429,10 +426,11 @@ def _average_value_block(
 
     if intent.integral_upper is None:
         return None
-    answer = math_formulas.average_value(expr, intent.variable, lower, intent.integral_upper)
+    result = math_formulas.average_value(expr, intent.variable, lower, intent.integral_upper)
+    answer = result.answer
     lines.append(f"Average value: {answer}")
     block = finish_with_answer(lines, answer)
-    average_working = _average_value_working(intent, answer)
+    average_working = _average_value_working(intent.variable, result)
     return replace(block, worked_reply=average_working) if average_working else block
 
 

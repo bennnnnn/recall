@@ -84,3 +84,25 @@ def test_rounded_symbolic_substitutions_finish_with_an_approximation(question: s
     assert reply and block.canonical_answer.startswith(r"\approx ")
     assert f"${block.canonical_answer}$" in reply
     assert r"= \approx" not in reply
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("average value of ln(x) on [0, 1]", "-1"),
+        ("average value of x^2 from 0 to 3", "3"),
+        ("a right triangle has hypotenuse 13 and one leg 5, find the other leg", "12"),
+    ],
+)
+def test_workout_finishes_on_its_own_row(question: str, answer: str) -> None:
+    from app.core.config import Settings
+    from app.modules.math.tools.block import _build_verified_block
+    from app.modules.math.tools.direct import maybe_direct_math_reply
+    from app.modules.math.tools.extract import extract_math_intent
+
+    intent = extract_math_intent(question)
+    assert intent
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_answer == answer
+    reply = maybe_direct_math_reply(block, question)
+    assert reply and f"  \n$= {answer}$\n\n**Answer**" in reply
