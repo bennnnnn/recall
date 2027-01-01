@@ -106,6 +106,14 @@ def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
     return _MagnetismGivens(field, current, charge, speed, mass, length, area, radius)
 
 
+# A labelled measured charge is a given, just as an unlabelled one is.
+# Anchor the full quantity so algebra, an expression on the right and a
+# second assigned charge cannot enter the single-carrier force reader.
+_CHARGE_LABEL = re.compile(
+    rf"(?<![\w+*/^=-])[eqQ]\s*=\s*(?={NUMBER}\s*(?:{_COULOMB_PATTERN})\b(?!\s*[+*/^=-]))"
+)
+
+
 def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
     # The tesla signature is case-sensitive (a bare lowercase t is a tonne), so
     # this gate reads the original casing the way the pre-filter now does.
@@ -117,7 +125,7 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     if blocks_field(cleaned):
         return None
-    if has_equation(strip_param_assignments(cleaned)):
+    if has_equation(strip_param_assignments(_CHARGE_LABEL.sub("", cleaned, count=1))):
         return None
 
     lower = cleaned.lower()
