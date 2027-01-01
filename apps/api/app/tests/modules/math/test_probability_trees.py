@@ -27,6 +27,8 @@ from app.tests.modules.math.test_math_teaching import _block, _picture
         "Draw a tree diagram for two fair coin flips.",
         "Show a probability tree for two fair coins.",
         "A probability tree for tossing a fair coin twice.",
+        "Can you show me a probability tree for two fair coin flips?",
+        "Could you please draw a tree diagram for two fair coin flips?",
     ],
 )
 def test_coin_path_probabilities(ask: str) -> None:

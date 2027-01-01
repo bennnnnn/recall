@@ -9,6 +9,8 @@ from app.modules.math.solve.teaching import build_teaching
 
 _PREFIXES = (
     "please ",
+    "can you ",
+    "could you ",
     "show me ",
     "show ",
     "explain ",
