@@ -53,9 +53,15 @@ def _other_effects(text: str) -> bool:
 
 def _release(scene: SimulationBlockSpec, text: str) -> SimulationBlockSpec | None:
     """The hanging solver starts below equilibrium. An upper release is half a cycle later."""
-    if scene.type != "spring" or not re.search(r"\b(?:above|upwards?|lifted|raised)\b", text, re.I):
+    if scene.type != "spring":
         return scene
-    if scene.ground or re.search(r"\b(?:below|downwards?)\b", text, re.I):
+    above = re.search(r"\b(?:above|upwards?|lifted|raised)\b", text, re.I)
+    below = re.search(r"\b(?:below|downwards?)\b", text, re.I)
+    if (above or below) and scene.ground:
+        return None  # Released up or down: no mass sliding on a floor.
+    if not above:
+        return scene
+    if below:
         return None
     body = scene.bodies[0]
     ys = [y for _, y in body.path]
@@ -115,6 +121,10 @@ def solved_motion(stated: Stated) -> SimulationBlockSpec | None:
     return _release(scenes[0], text)
 
 
+# The drawn marker starts at the right of its circle; "starts at the top" is another path.
+_STARTS_ELSEWHERE = re.compile(r"\b(?:top|bottom|highest|lowest)\b", re.I)
+
+
 def uniform_rotation(stated: Stated) -> SimulationBlockSpec | None:
     """One fixed radius and either angular speed or a central gravitational parameter."""
     text = stated.text
@@ -123,6 +133,7 @@ def uniform_rotation(stated: Stated) -> SimulationBlockSpec | None:
         len(stated.left) != 2
         or len(senses) > 1
         or not permits_uniform_lap(text)
+        or _STARTS_ELSEWHERE.search(text)
         or _other_effects(text)
         or unread_in_request(text)
     ):
