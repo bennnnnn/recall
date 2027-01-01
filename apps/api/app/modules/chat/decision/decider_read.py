@@ -471,6 +471,10 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
     counting = get_choice(answers, "counting")
     if counting not in ("show", "try", "hint"):
         counting = None
+    fraction_view = get_choice(answers, "fraction_view")
+    if fraction_view not in ("compare", "multiply"):
+        fraction_view = None
+    native = counting or fraction_view
     work = get("work", "noul")
     effort: str
     if subject in _STEM:
@@ -482,14 +486,15 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
             else ("low" if think >= _THINK_AT else "none")
         )
     return {
-        "subject": "maths" if counting else subject,
+        "subject": "maths" if native else subject,
+        "fraction_view": fraction_view,
         "counting": counting,
         "think": effort != "none",
         "hard": effort == "high",
         "hard_odds": hard,
-        "picture": "none" if counting else get("picture", "choice"),
+        "picture": "none" if native else get("picture", "choice"),
         "no_picture_odds": (get("picture", "probabilities") or {}).get("none"),
-        "follow": get("follow", "choice") if has_earlier and not counting else "none",
+        "follow": get("follow", "choice") if has_earlier and not native else "none",
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,

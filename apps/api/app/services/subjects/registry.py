@@ -68,6 +68,7 @@ from app.modules.math.schemas import MathImageExtract as MathImageExtract
 from app.modules.math.subject import MATH_SUBJECT
 from app.modules.math.subject import counting_lesson as counting_lesson
 from app.modules.math.subject import counting_problem as counting_problem
+from app.modules.math.subject import fraction_pair as fraction_pair
 from app.modules.money.subject import MONEY_PEER
 from app.modules.physics.subject import PHYSICS_SUBJECT
 

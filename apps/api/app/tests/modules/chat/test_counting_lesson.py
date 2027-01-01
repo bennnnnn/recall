@@ -12,7 +12,7 @@ from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
 from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.lesson_questions import lesson_questions
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.turn_prep.followups import counting_followup
+from app.modules.chat.turn_prep.followups import arithmetic_lesson
 from app.services.stem.answer_fence import mark_server_answer_fences
 from app.services.subjects.registry import counting_lesson, counting_problem
 
@@ -21,13 +21,13 @@ def _exchange(question: str, result: str) -> list[tuple[str, str]]:
     return [("user", question), ("assistant", f"```answer\nverified: true\n{result}\n```")]
 
 
-def _read(choice: str) -> TurnDecision:
+def _read(choice: str, field: str = "counting") -> TurnDecision:
     fields = decision_fields(
         {
             "subject": {"choice": "everyday"},
             "picture": {"choice": "image"},
             "follow": {"choice": "draw"},
-            "counting": {"choice": choice},
+            field: {"choice": choice},
             **{name: {"noul": 0.0} for name in ("live", "asked", "think", "hard")},
         },
         has_earlier=True,
@@ -68,7 +68,7 @@ async def test_keep_counting_across_saved_replies(
         assert (read.subject, read.picture) == ("maths", "none")
         keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=read)))
         rows.append(SimpleNamespace(role="user", content=line))
-        lesson = await counting_followup(line, rows, settings)
+        lesson = await arithmetic_lesson(line, rows, settings)
         assert lesson
         _, verified, reply = lesson
         assert verified.canonical_answer == result
@@ -202,7 +202,7 @@ async def test_recount_changes_the_inputs_and_verifies_the_new_board(
     for choice in ("other", "try"):
         begin_turn()
         keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read(choice))))
-        result = await counting_followup(line, rows, settings)
+        result = await arithmetic_lesson(line, rows, settings)
         if choice == "other":
             assert result is None
             continue
@@ -272,5 +272,32 @@ async def test_checked_column_work_can_be_reopened_as_a_manual_board() -> None:
         if expected:
             begin_turn()
             keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read("try"))))
-            result = await counting_followup(line, [*chat, ("user", line)], settings)
+            result = await arithmetic_lesson(line, [*chat, ("user", line)], settings)
             assert result and '"manual":true' in result[2] and '"result":5' in result[2]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "choice", "answer", "cells"),
+    [
+        ("Draw 1/3 versus 1/4", "compare", r"\frac{1}{3} > \frac{1}{4}", [(1, 3), (1, 4)]),
+        ("Compare 2/6 and 1/3", "compare", r"\frac{2}{6} = \frac{1}{3}", [(2, 6), (1, 3)]),
+        ("Show 3/4 of 2/3", "multiply", r"\frac{1}{2}", [(8, 12), (6, 12)]),
+    ],
+)
+async def test_fraction_read_selects_only_the_task(
+    line: str, choice: str, answer: str, cells: list[tuple[int, int]]
+) -> None:
+    begin_turn()
+    assert "fraction_view" in (lesson_questions([], line) or {})
+    assert _read("other", "fraction_view").picture == "image"
+    read = _read(choice, "fraction_view")
+    assert (read.subject, read.picture, read.follow) == ("maths", "none", "none")
+    keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=read)))
+    lesson = await arithmetic_lesson(line, [], Settings(math_tools_enabled=True))
+    assert lesson
+    _, verified, reply = lesson
+    assert verified.canonical_answer == answer
+    assert '"type":"fraction_bar"' in reply
+    for filled, slots in cells:
+        assert f'"filled":{filled},"slots":{slots}' in reply

@@ -121,8 +121,15 @@ class NumberLineMoveSpec(BaseModel):
 
 class FractionBarRow(BaseModel):
     label: str
-    filled: int = Field(ge=0, le=24)
-    slots: int = Field(ge=1, le=12)
+    # Each of two partitions has at most twelve parts.
+    filled: int = Field(ge=0, le=144)
+    slots: int = Field(ge=1, le=144)
+
+    @model_validator(mode="after")
+    def fits_one_whole(self) -> FractionBarRow:
+        if self.filled > self.slots:
+            raise ValueError("a bar cannot shade more than one whole")
+        return self
 
 
 class FractionBarSpec(BaseModel):

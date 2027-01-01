@@ -59,6 +59,16 @@ Camera math is a specialization of step 1: an image with the scanner prompt or a
 
 **Display math is MathJax-SVG, not a WebView.** `mathjax-full` (tex → svg) loads behind a dynamic `import()` on the first display-math block, and converted formulas sit in an LRU cache (`lib/math/svgMath.ts`), so chat cold start pays nothing. The old KaTeX/MathJax WebView host (`MathFormulaWebView`, `lib/katexRender.ts`, `lib/math/html*.ts`) is deleted; KaTeX remains only as the native math faces; the PDF export draws its maths with the same MathJax SVG (`latexToHtmlSvg`), so a PDF typesets every command the chat does. Native Skia math canvases are likewise lazy (`React.lazy` + `isSkiaAvailable()`), so Expo Go and non-graph chats never bundle or probe them.
 
+### Drawing two fractions
+
+For a visual comparison or product of two explicit proper fractions of one
+whole, the turn reader selects the task. The math adapter reads both values
+from the question and computes the checked answer. Equal-width bars preserve
+the original partitions for comparison. For a fraction of another fraction,
+both rows use the product of the denominators, first shading the starting
+amount and then showing how much remains. The limit is 12 parts per input
+and 144 cells per row. Other tasks stay on the usual subject path.
+
 ### Counting small whole numbers
 
 A plain calculation gets a short checked answer. For a request to see or understand
