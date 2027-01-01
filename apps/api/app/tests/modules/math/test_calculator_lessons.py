@@ -78,7 +78,7 @@ def test_no_partial_verification_for_unreadable_or_incomplete_calls(question: st
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question", [r"$\sin(30)$", r"$\sqrt{81}$", r"$\frac{d}{dx}x^{3}$"])
+@pytest.mark.parametrize("question", [r"$\sin(30)$", r"$\sqrt{7}$", r"$\frac{d}{dx}x^{3}$"])
 async def test_keyboard_teaches_around_the_solver_when_a_card_needs_work(question: str) -> None:
     from app.modules.math.reply_policy import CALCULATION_LESSON_HINT
     from app.modules.math.tools.prompt import build_math_augmentation

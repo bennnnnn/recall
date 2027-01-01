@@ -43,6 +43,13 @@ def expression_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock 
     if intent.school_op != "eval" or not intent.expr:
         return block
     from app.modules.math.solve.teaching_elementary import number_line_for_expr
+    from app.modules.math.tools.calculation_lesson import power_lesson
+    from app.modules.math.tools.keyboard_notation import standalone_calculation
+
+    if standalone_calculation(intent._request_text or ""):
+        lesson = power_lesson(intent.expr, answer)
+        if lesson:
+            return replace(block, worked_reply=lesson)
 
     move = number_line_for_expr(intent.expr, answer)
     if move is None:
