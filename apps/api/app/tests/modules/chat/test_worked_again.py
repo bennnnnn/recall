@@ -327,6 +327,22 @@ def test_a_check_is_kept_whole_in_any_app_language(words: dict[str, str], headin
     assert drop_recap_tail(drop_restated_tail(reply, "2x = 6"), "2x = 6") == reply
 
 
+@pytest.mark.parametrize(
+    "check",
+    [
+        "```math\n2(3) = 6\n```\n\nFor $x = 3$:\n$2(3) = 6$\n\n$6 = 6$",
+        "$2(3) = 6$\n\n```math\n2(3) = 6\n```\n\n$6 = 6$",
+        "\\[2(3) \\approx 6\\]\n\n$6 \\approx 6$",
+    ],
+)
+def test_a_check_crosses_a_maths_fence_and_may_be_rounded(check: str) -> None:
+    from app.modules.chat.worked.worked_lead import drop_recap_tail, drop_restated_tail
+
+    card = "```answer\nverified: false\nx = 3\n```"
+    reply = f"$2x = 6$\n\n{card}\n\n**Check**\n\n{check}"
+    assert drop_recap_tail(drop_restated_tail(reply, "2x = 6"), "2x = 6") == reply
+
+
 def test_a_new_heading_ends_the_substitutions() -> None:
     from app.modules.chat.worked.worked_lead import recap_pieces
 
