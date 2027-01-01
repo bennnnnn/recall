@@ -241,6 +241,20 @@ def extract_fraction_intent(text: str) -> MathIntent | None:
     return None
 
 
+# What may stand beside an illustrated sum: words that ask for the picture, or say what the
+# student thinks of their answer. A closed list, as any other word may change the sum
+# ("1/2 + 1/4 minus one quarter", "and double it"): with one of those nothing is drawn.
+_ILLUSTRATING = frozenset(
+    "a an the this that it its them and with using as on in by for to of i me my we us our you "
+    "is are was be do does did can could should would will please now then so if but not get got "
+    "draw show illustrate sketch picture pictures drawing diagram diagrams image model visual "
+    "visually fraction fractions bar bars strip strips rectangle rectangles "
+    "explain see understand help tell check how why what where which work works working step "
+    "steps sum answer answers result solution question problem homework think thought say says "
+    "said right wrong correct incorrect true mistake mistakes error went or".split()
+)
+
+
 def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
     """An illustration of the complete written operation, never a guessed solution.
 
@@ -262,9 +276,15 @@ def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
     )
     if source is None or _compact_fraction(source["op"]) != _compact_fraction(expr):
         return None
+    asked = classify_math_response_intent(question)
+    # The bars hold the sum: a request for a hint only is not shown it.
+    if not asked.reveal_answer:
+        return None
     tail = source["tail"]
+    if any(word not in _ILLUSTRATING for word in re.findall(r"[a-z]+", tail.lower())):
+        return None
     if not re.fullmatch(r"[ .?!,;:'a-zA-Z]*", tail):
-        if classify_math_response_intent(question).mode != MathResponseMode.CHECK:
+        if asked.mode != MathResponseMode.CHECK:
             return None
         if not re.fullmatch(rf"(?: *= *| [a-zA-Z]+ ){_F}[ .?!,;:'a-zA-Z]*", tail):
             return None

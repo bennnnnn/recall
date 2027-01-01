@@ -21,7 +21,7 @@ from sympy import Rational, sstr
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 
-_NUMBER = r"[-+]?\d+(?:\.\d+)?(?:\s*/\s*\d+)?"
+_NUMBER = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*/\s*\d+)?"
 _CHANGE = re.compile(
     r"^(?:(?:and|so|ok(?:ay)?|now|then)[ ,]+)*what\s+if\s+(?:the\s+)?"
     r"(?:(?P<coefficient>(?:leading\s+)?coefficient(?:\s+of\s+(?P<of>[a-z]))?|(?P<var>[a-z])\s+coefficient)"

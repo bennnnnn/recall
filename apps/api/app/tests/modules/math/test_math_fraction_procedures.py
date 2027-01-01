@@ -156,6 +156,7 @@ def test_every_fraction_step_changes_something(symbol: str, first: str, second: 
     [
         ("I think 2/3 + 1/4 is 3/7. Explain my mistake with a picture.", "2/3+1/4", [8, 3, 11]),
         ("Draw fraction bars for 5/6 - 1/3.", "5/6 - 1/3", [5, 2, 3]),
+        ("Show me 1/2 + 1/3 with a picture, please.", "1/2 + 1/3", [3, 2, 5]),
     ],
 )
 def test_figure_uses_checked_fraction_rows(question: str, expr: str, shaded: list[int]) -> None:
@@ -183,6 +184,10 @@ def test_figure_uses_checked_fraction_rows(question: str, expr: str, shaded: lis
         ("1/0+1/2", "Draw 1/0 + 1/2"),
         ("4/3-1/3", "Draw 4/3-1/3"),
         ("1/2+1/4", "Draw another one"),
+        # Another operation said in words, and a request that withholds the answer.
+        ("1/2+1/4", "Draw 1/2 + 1/4 minus one quarter."),
+        ("1/2+1/4", "Draw 1/2 + 1/4 and double it."),
+        ("1/2+1/4", "Draw fraction bars for 1/2 + 1/4 but don't reveal the answer."),
     ],
 )
 def test_illustrated_fractions_cannot_borrow_or_drop_terms(expr: str, question: str) -> None:
@@ -190,3 +195,12 @@ def test_illustrated_fractions_cannot_borrow_or_drop_terms(expr: str, question: 
     from app.modules.math.figure.request import FigureRequest
 
     assert figure_fence(FigureRequest(kind="fraction_bar", expr=expr), [question, expr]) is None
+
+
+def test_written_work_leaves_room_for_a_picture_and_bars_do_not() -> None:
+    from app.modules.math.figure.substitutes import adds_to
+
+    line = '```graph\n{"type":"number_line"}\n```'
+    for kind in ("arithmetic", "fraction", "polynomial_division"):
+        assert adds_to(f'Working:\n\n```arithmetic\n{{"type":"{kind}"}}\n```\n', line)
+    assert not adds_to('Bars:\n\n```arithmetic\n{"type":"fraction_bar"}\n```\n', line)

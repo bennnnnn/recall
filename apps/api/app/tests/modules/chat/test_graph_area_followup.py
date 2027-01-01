@@ -165,6 +165,15 @@ def test_a_scalar_change_must_not_remove_a_variable(given: str) -> None:
     change = subject_adapter("math").followups.changed_problem
     assert change("Graph y = 2x + 3", [(given, "-1")]) is None
     assert change("Graph y = 12x + 3", [("2", "6")]) is None
+    assert change("Graph y = 2x + 3", [(given, ".5")]) is None
+
+
+def test_a_decimal_written_without_its_zero_is_a_scalar() -> None:
+    from app.services.subjects.registry import subject_adapter
+
+    change = subject_adapter("math").followups.changed_problem
+    assert change("Graph y = .5x + 3", [(".5", "-1")]) == "Graph y = -1x + 3"
+    assert change("Graph y = 2x + 3", [("2", ".5")]) == "Graph y = .5x + 3"
 
 
 @pytest.mark.asyncio
