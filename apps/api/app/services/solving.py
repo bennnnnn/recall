@@ -209,6 +209,8 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # Its direct reply grades the student's own working (``math.tools.block.work``): the one
     # direct reply a message stating their result may take (``math.tools.direct``).
     grades_work: bool = False
+    # A standalone equation can pack several verified roots into one ± expression.
+    standalone_root_count: int = 0
 
 
 @dataclass(frozen=True)
