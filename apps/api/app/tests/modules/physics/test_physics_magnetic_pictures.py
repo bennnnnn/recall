@@ -451,3 +451,18 @@ def test_a_field_along_an_unsigned_z_axis_has_no_picture() -> None:
 def test_a_qualified_direction_is_that_direction(way: str, axis: str) -> None:
     text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
     assert wire_projection(text) == ("current_out_of_page", axis)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "that goes from top to bottom",
+        "that runs from left to right",
+        "between the poles of a magnet, north pole at the top",
+        "from north to south",
+    ],
+)
+def test_a_field_placed_by_sides_or_poles_draws_no_picture(field: str) -> None:
+    """ "North pole at the top" was the heading north: its force arrow pointed backwards."""
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {field}. Find the force."
+    assert wire_projection(text) is None

@@ -57,6 +57,9 @@ _UNREAD_WAY = re.compile(
     r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
     rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
     r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
+    # From one side to the other, or between a magnet's poles: no heading of its own.
+    r"|\bfrom\s+(?:the\s+)?(?:top|bottom|left|right|above|below|north|south|east|west)\b"
+    r"|\bto\s+(?:the\s+)?(?:top|bottom)\b|\bpoles?\b"
     # Along z with no sign is neither into the page nor out of it.
     r"|\bz\s*-?\s*(?:axis|direction)\b|\b(?:along|parallel\s+to)\s+(?:the\s+)?z\b"
     r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
