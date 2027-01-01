@@ -22,7 +22,7 @@ _STORED = re.compile(
     r"(?:starts?|begins?)\s+(?:charged|with (?:a )?(?:charge|voltage)))\b"
 )
 _EMPTY = re.compile(
-    r"\b(?:uncharged|initially empty|zero initial (?:charge|voltage)"
+    r"\b(?:uncharged|initially empty|(?<!non-)(?<!non )zero initial (?:charge|voltage)"
     r"|initial (?:charge|voltage)(?: across it| on it)?\s*(?:is|was|of|=)\s*(?:zero|0(?:\s*[vc])?)"
     r"(?!\.?\d))\b"
 )

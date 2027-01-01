@@ -9,6 +9,7 @@ from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.catalog.capacitors import starts_empty
 from app.modules.physics.expression import evaluate
+from app.modules.physics.extractors.circuits import names_another_part
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.relation_graph import relation_plot
 from app.modules.physics.scene_drawing.relation_laws import Curve, axis
@@ -40,6 +41,10 @@ _FROM_ZERO = re.compile(
 )
 
 
+# The two parts the law is for; any other is ``names_another_part``'s to find.
+_PARTS = re.compile(r"\bcapacit(?:ors?|ances?)\b", re.I)
+
+
 def _known_origin(stated: Stated, discharge: bool) -> bool:
     """A supply or starting potential sets the scale. A target voltage cannot."""
     voltage = next(g for g in stated.left if g.dimension == dimension_of("V"))
@@ -67,6 +72,9 @@ def capacitor_path(question: str) -> GraphBlockSpec | None:
         return None
     stated = Stated.of(_FROM_ZERO.sub("for ", question))
     text = stated.text.lower()
+    # An LED or a lamp in the loop bends the curve the law gives.
+    if names_another_part(_PARTS.sub("", text)):
+        return None
     if _COMPLEX.search(text) or conditional_setup(text) or unread_in_request(text):
         return None
     discharge = bool(re.search(r"\bdischarg\w*\b", text))
