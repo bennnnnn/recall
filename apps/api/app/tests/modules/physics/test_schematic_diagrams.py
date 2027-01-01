@@ -171,3 +171,34 @@ def test_schematic_cannot_carry_overlays_the_phone_would_refuse(overlay: dict[st
         SimulationBlockSpec.model_validate(
             {"type": "schematic", "schematic": spec, "x_max": 320, "y_max": 200, **overlay}
         )
+
+
+@pytest.mark.parametrize("turns", ["100", "1,200"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equivalent_coils_are_independent_of_key_order(turns: str, reverse: bool) -> None:
+    q = f"An ideal transformer has {turns} primary turns and {turns} secondary turns. Draw it."
+    data = {"primary_turns": turns, "secondary_turns": turns.replace(",", "")}
+    if reverse:
+        data = dict(reversed(list(data.items())))
+    s = picture(q, block("transformer", **data))
+    assert any(c.text.endswith(" = 1") for c in s.captions)
+
+
+def test_partially_labeled_equal_coils() -> None:
+    q = "An ideal transformer has 100 turns on one coil and 100 primary turns. Draw it."
+    assert picture(q, block("transformer", primary_turns="100", secondary_turns="100"))
+
+
+@pytest.mark.parametrize(
+    "atom",
+    [
+        "hydrogen-like ion",
+        "hydrogen with Z=2",
+        "hydrogen with atomic number 2",
+        "hydrogen‑like ion",
+    ],
+)
+def test_nonhydrogen_transition_cannot_draw(atom: str) -> None:
+    q = f"Draw the transition n=3 to n=2 for a {atom}."
+    assert schematic_for([], q) is None
+    assert schematic_for([block("hydrogen")], q) is None

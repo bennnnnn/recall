@@ -6,9 +6,12 @@ import json
 import math
 import re
 from collections.abc import Sequence
+from itertools import product
 
+from app.modules.physics.extractors.quantum import specifies_nuclear_charge
 from app.modules.physics.extractors.wave_optics import double_slit
 from app.modules.physics.givens import scan_givens
+from app.modules.physics.numbers import normalize_physics_numbers
 from app.modules.physics.scene_drawing.schematics.electric import diode, transformer
 from app.modules.physics.scene_drawing.schematics.radiation import hydrogen, parallax, spectrum
 from app.modules.physics.scene_drawing.schematics.transport import flow, slits, sound
@@ -40,32 +43,47 @@ _ARCSECOND = re.compile(r'^\s*(?:arc[\s-]?(?:seconds?|sec)\b|[″"])', re.I)
 def _bind(system: str, data: dict[str, str], question: str) -> dict[str, float] | None:
     """All quantities used once. A model cannot invent a value, prefix or dimension."""
     slots = _ROLES[system]
-    left = list(scan_givens(question))
+    left = scan_givens(question)
     if len(data) != len(left) or not data.keys() <= slots.keys():
         return None
-    values = {}
-    held: dict[str, Given] = {}
-    for role, raw in data.items():
-        amounts = scan_givens(plain_text(raw))
+    candidates: dict[str, list[Given]] = {}
+    for role in sorted(data):
+        raw = normalize_physics_numbers(plain_text(data[role]))
+        if not raw:
+            return None
+        amounts = scan_givens(raw)
         if len(amounts) != 1:
             return None
         item = amounts[0]
-        if item.dimension != dimension_of(slots[role]):
+        if role.endswith("_turns"):
+            # The count is unitless in the contract. A noun following the
+            # number ("100 turns") can also be read as a dimensionless unit.
+            units = {"", "turn", "turns"}
+            if item.unit not in units:
+                return None
+        elif item.dimension != dimension_of(slots[role]):
             return None
-        found = next((g for g in left if g.unit == item.unit and g.value == item.value), None)
-        if found is None:
-            return None
-        left.remove(found)
-        value = found.si if found.si is not None else found.value
-        if not math.isfinite(value) or not 1e-15 <= value <= 1e15:
-            return None
-        if not _consistent_role(question, found, role, system):
-            return None
-        held[role] = found
-        values[role] = value
-    if system == "pipe" and not _sections_match(question, held):
-        return None
-    return values
+        else:
+            units = {item.unit}
+        candidates[role] = [
+            g
+            for g in left
+            if g.unit in units
+            and g.value == item.value
+            and _consistent_role(question, g, role, system)
+        ]
+    # Match the entire setup together. Equal-valued givens can have different
+    # owners, and some may be unlabelled. No system has more than six roles.
+    for assignment in product(*candidates.values()):
+        if len({g.start for g in assignment}) != len(left):
+            continue
+        held = dict(zip(candidates, assignment, strict=True))
+        if system == "pipe" and not _sections_match(question, held):
+            continue
+        values = {role: g.si if g.si is not None else g.value for role, g in held.items()}
+        if all(math.isfinite(v) and 1e-15 <= v <= 1e15 for v in values.values()):
+            return values
+    return None
 
 
 _PIPE_END = re.compile(r"\b(inlet|outlet)(?:\s+(?:radius|diameter|area|speed|of|is))*\s*$", re.I)
@@ -139,7 +157,11 @@ def _levels(text: str) -> SimulationBlockSpec | None:
     # Read the transition direction from the two named states. A description
     # cannot turn absorption into emission or add a third energy level.
     levels = list(_LEVEL.finditer(text))
-    if len(levels) != 2 or not re.search(r"\bhydrogen\b", text, re.I):
+    if (
+        specifies_nuclear_charge(text)
+        or len(levels) != 2
+        or not re.search(r"\bhydrogen\b", text, re.I)
+    ):
         return None
     first, second = levels
     if not _LEVEL_LINK.fullmatch(text[first.end() : second.start()]):
@@ -155,7 +177,8 @@ def _levels(text: str) -> SimulationBlockSpec | None:
 
 def _diagram(system: str, data: dict[str, str], text: str) -> SimulationBlockSpec | None:
     if system in _ROLES:
-        return _measured(system, data, text)
+        normalized = normalize_physics_numbers(text)
+        return _measured(system, data, normalized) if normalized else None
     if (
         system == "spectrum"
         and not data
