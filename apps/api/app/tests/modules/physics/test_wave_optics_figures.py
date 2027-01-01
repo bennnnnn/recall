@@ -175,3 +175,26 @@ def test_brewster_reads_past_the_exercise_number(q: str) -> None:
 def test_another_angle_at_brewster_incidence_is_not_brewsters(ask: str) -> None:
     q = f"Light goes from air (n1 = 1.00) into glass (n2 = 1.50) at Brewster incidence. Find {ask}."
     assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        (
+            "Find the central width in single slit diffraction with wavelength 500 nm, slit "
+            "width 0.1 mm and screen distance 2 m.",
+            "0.02 m",
+        ),
+        (
+            "In single slit diffraction the wavelength is 500 nm, slit width 0.1 mm and screen "
+            "distance 2 m. Find the central width in radians.",
+            None,
+        ),
+    ],
+)
+def test_a_slit_question_may_ask_before_its_setup(question: str, answer: str | None) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    _, block = solve_physics_request(question, get_settings(), True)
+    assert (block and block.canonical_answer) == answer
