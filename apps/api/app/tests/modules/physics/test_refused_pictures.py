@@ -739,3 +739,15 @@ def test_refused_pictures_boyle_s_asked_state_is_on_the_axis() -> None:
     }
     (graph,) = _drawn(question, [], block)
     assert graph["x_min"] <= 0.5 and graph["x_max"] >= 2.0
+
+
+@pytest.mark.parametrize(
+    ("rays", "drawn"),
+    [
+        ("The angle between the incident and reflected rays is 60 degrees.", False),
+        ("The angle between the incident ray and the normal is 60 degrees.", True),
+    ],
+)
+def test_an_angle_between_two_rays_is_neither_rays_own(rays: str, drawn: bool) -> None:
+    text = f"Light goes from glass (n=1.5) into air (n=1). {rays} Draw the rays."
+    assert bool(problem_fences([], text, [], True)) is drawn
