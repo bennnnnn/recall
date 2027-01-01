@@ -112,3 +112,30 @@ def test_the_initial_voltage_says_how_it_starts(initial: str, empty: bool | None
     from app.modules.physics.catalog.capacitors import starts_empty
 
     assert starts_empty(f"a capacitor is charging. {initial}".lower()) is empty
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "A 100 μF capacitor with a non-zero initial voltage is connected through 20 kΩ to a 12 V supply. Plot capacitor voltage against time for 2 seconds.",
+            False,
+        ),
+        (
+            "A 100 μF capacitor with zero initial voltage is connected through 20 kΩ to a 12 V supply. Plot capacitor voltage against time for 2 seconds.",
+            True,
+        ),
+        (
+            "An uncharged 100 μF capacitor is connected through 20 kΩ and an LED in series to a 12 V supply. Plot capacitor voltage against time for 2 seconds.",
+            False,
+        ),
+        (
+            "An uncharged 100 μF capacitor is connected through 20 kΩ to a 12 V supply when the switch is closed. Plot capacitor voltage against time for 2 seconds.",
+            True,
+        ),
+    ],
+)
+def test_only_the_laws_own_circuit_and_start_are_plotted(question: str, drawn: bool) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert bool(problem_fences([], question, [], True)) is drawn

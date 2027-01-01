@@ -41,8 +41,9 @@ _FROM_ZERO = re.compile(
 )
 
 
-# The two parts the law is for; any other is ``names_another_part``'s to find.
-_PARTS = re.compile(r"\bcapacit(?:ors?|ances?)\b", re.I)
+# What the law allows beside its resistor: the capacitor, and the supply and switch that
+# start it. Any other part is ``names_another_part``'s to find.
+_PARTS = re.compile(r"\b(?:capacit(?:ors?|ances?)|switch|e\.?m\.?f)\b", re.I)
 
 
 def _known_origin(stated: Stated, discharge: bool) -> bool:
@@ -73,7 +74,7 @@ def capacitor_path(question: str) -> GraphBlockSpec | None:
     stated = Stated.of(_FROM_ZERO.sub("for ", question))
     text = stated.text.lower()
     # An LED or a lamp in the loop bends the curve the law gives.
-    if names_another_part(_PARTS.sub("", text)):
+    if names_another_part(_PARTS.sub("", stated.text)):
         return None
     if _COMPLEX.search(text) or conditional_setup(text) or unread_in_request(text):
         return None
