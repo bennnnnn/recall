@@ -95,7 +95,9 @@ def asks_for_slit_result(text: str, operation: str) -> bool:
     """The catalogue and the named law must agree on the whole quantity."""
     target = " ".join((ask_clause(without_picture_requests(text)) or "").split())
     match = re.fullmatch(
-        rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})(?: in (?P<unit>[a-zµμ]+))?",
+        rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})(?: in (?P<unit>[a-zµμ]+))?"
+        # The setup may follow its ask: "the central width in single slit diffraction with ...".
+        r"(?:,? (?:in|for|with|when|if) .*)?",
         target.rstrip(" .?!,"),
         re.I,
     )
