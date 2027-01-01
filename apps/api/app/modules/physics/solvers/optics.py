@@ -14,6 +14,7 @@ from app.modules.physics.solvers.optics_image import solve_image_place_and_size
 from app.modules.physics.solvers.optics_scenes import optics_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
+from app.modules.physics.solvers.wave_optics import brewster_scene, slit_pattern
 from app.services.solving import SolveServiceError
 
 _REFLECTION_OPS = frozenset(
@@ -99,6 +100,7 @@ def _double_slit_fringe_spacing(intent: PhysicsIntent, p: dict[str, float]) -> P
         raise SolveServiceError("double-slit spacing needs positive wavelength and distances")
     value = p["wavelength"] * p["L"] / p["d"]
     return PhysicsResult(
+        graph_specs=slit_pattern(value, double=True) if intent.shown else [],
         answer=(
             rf"\Delta y = \frac{{\lambda L}}{{d}} = "
             rf"\frac{{{p['wavelength']:g} \cdot {p['L']:g}}}{{{p['d']:g}}} "
@@ -115,6 +117,7 @@ def _diffraction_central_width(intent: PhysicsIntent, p: dict[str, float]) -> Ph
         raise SolveServiceError("diffraction width needs positive wavelength and distances")
     value = 2 * p["wavelength"] * p["L"] / p["d"]
     return PhysicsResult(
+        graph_specs=slit_pattern(value / 2, double=False) if intent.shown else [],
         answer=(
             rf"w = \frac{{2\lambda L}}{{a}} = "
             rf"\frac{{2 \cdot {p['wavelength']:g} \cdot {p['L']:g}}}{{{p['d']:g}}} "
@@ -149,6 +152,7 @@ def _brewster_angle(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult
         raise SolveServiceError("refractive indexes must be positive")
     value = math.degrees(math.atan(p["n2"] / p["n1"]))
     return PhysicsResult(
+        simulation_specs=brewster_scene(p["n1"], p["n2"], value),
         answer=(
             rf"\tan\theta_B = \frac{{n_2}}{{n_1}} \Rightarrow "
             rf"\theta_B = \tan^{{-1}}\!\left(\frac{{{p['n2']:g}}}{{{p['n1']:g}}}\right) "

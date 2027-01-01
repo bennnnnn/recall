@@ -9,6 +9,7 @@ from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.counted_parts import counted_items
 from app.modules.physics.extractors.energy import uniform_field
 from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.extractors.wave_optics import brewster
 from app.modules.physics.net_force import more_than_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
@@ -21,6 +22,7 @@ from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
 from app.modules.physics.schemas.simulation import SimulationAngle
 from app.modules.physics.solvers.line_scenes import SEES_MOTION
 from app.modules.physics.solvers.motion_scenes import vertical_scene
+from app.modules.physics.solvers.optics import solve_optics
 from app.modules.physics.solvers.si import params_in_si
 
 
@@ -30,6 +32,9 @@ def stated_scene(question: str) -> SimulationBlockSpec | None:
 
     if conditional_setup(question):
         return None
+    if re.search(r"\bbrewster\b", question, re.I) and (intent := brewster(question)):
+        rays = solve_optics(intent).simulation_specs
+        return rays[0] if rays else None
     stated = Stated.of(question)
     if any(g.dimension == dimension_of("degrees") for g in stated.left):
         ray = reflected_ray(stated)

@@ -271,8 +271,27 @@ def _extract_physics_intent(text: str) -> PhysicsIntent | None:
     if intent is None:
         return None
     # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
-    level = SEES_MOTION.search(text) is not None and not travels_vertically(text)
-    seen = {"shown": level, "beside": side_by_side(intent, text, lambda: _folded(text))}
+    if intent.physics_op in {"double_slit_fringe_spacing", "diffraction_central_width"}:
+        from app.modules.physics.extractors.wave_optics import (
+            asks_for_slit_result,
+            separation_is_a_width,
+        )
+        from app.modules.turn_reading.see_request import asks_for_a_drawing
+
+        plain = without_markup(text)
+        if not asks_for_slit_result(plain, intent.physics_op):
+            return None
+        size = (intent.physics_params or {}).get("d")
+        if (
+            intent.physics_op == "double_slit_fringe_spacing"
+            and size
+            and separation_is_a_width(plain, size)
+        ):
+            return None
+        shown = any(asks_for_a_drawing(s.strip()) for s in re.split(r"[.?!;\n]|,\s+|\band\b", text))
+    else:
+        shown = SEES_MOTION.search(text) is not None and not travels_vertically(text)
+    seen = {"shown": shown, "beside": side_by_side(intent, text, lambda: _folded(text))}
     return intent.model_copy(update=seen) if any(seen.values()) else intent
 
 

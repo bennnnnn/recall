@@ -865,6 +865,12 @@ only when the question states no quantity (a lens's "2F" mark aside): a value st
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
 inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
 and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).
+Wave optics binds numbered indices by subscript. At Brewster incidence, the reflected and
+transmitted rays meet at a right angle. Slit patterns use the small-angle approximation,
+with the horizontal axis in millimetres and intensity relative to the central peak.
+The single-slit first minima are half the central width from the centre. The ideal
+double slit has a bright maximum at each integer multiple of the fringe spacing.
+
 An explicitly requested ray at a single boundary can be drawn even when Snell's law
 gives no transmitted ray. With two ordered refractive indices and one incidence angle
 from the normal, the interface shows total internal reflection above the critical angle.

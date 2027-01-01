@@ -19,6 +19,7 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
+from app.modules.physics.extractors.wave_optics import brewster, double_slit, single_slit
 from app.modules.physics.optic_elements import (
     converging_element,
     diverging_lens,
@@ -47,61 +48,6 @@ def _malus(cleaned: str) -> PhysicsIntent | None:
         physics_units={"intensity0": intensity[1] or "W/m^2", "angle": "deg"},
         operation="solve",
     )
-
-
-def _brewster(cleaned: str) -> PhysicsIntent | None:
-    """tan θ_B = n₂ / n₁, from the two indexes written as n1 and n2."""
-    indexes = [
-        float(value) for value in re.findall(rf"\bn[12]\s*(?:=|is)\s*({NUMBER})", cleaned, re.I)
-    ]
-    if len(indexes) != 2:
-        return None
-    return PhysicsIntent(
-        kind="optics",
-        physics_op="brewster_angle",
-        physics_params={"n1": indexes[0], "n2": indexes[1]},
-        physics_units={"n1": "", "n2": ""},
-        operation="solve",
-    )
-
-
-def _slit(cleaned: str, op: str, slit_words: tuple[str, ...]) -> PhysicsIntent | None:
-    """A slit pattern from its wavelength, screen distance and slit size (``d``)."""
-    wavelength = find_value_with_specific_unit(
-        cleaned, LENGTH_UNIT_PATTERN, ("wavelength",), require_keyword=True
-    )
-    screen = find_value_with_specific_unit(
-        cleaned,
-        LENGTH_UNIT_PATTERN,
-        ("screen distance", "to the screen"),
-        require_keyword=True,
-    )
-    slit = find_value_with_specific_unit(
-        cleaned, LENGTH_UNIT_PATTERN, slit_words, require_keyword=True
-    )
-    if wavelength is None or screen is None or slit is None:
-        return None
-    return PhysicsIntent(
-        kind="optics",
-        physics_op=op,
-        physics_params={"wavelength": wavelength[0], "L": screen[0], "d": slit[0]},
-        physics_units={
-            "wavelength": wavelength[1] or "m",
-            "L": screen[1] or "m",
-            "d": slit[1] or "m",
-        },
-        operation="solve",
-    )
-
-
-def _double_slit(cleaned: str) -> PhysicsIntent | None:
-    """The fringe spacing λL/d."""
-    return _slit(cleaned, "double_slit_fringe_spacing", ("slit separation", "slits"))
-
-
-def _single_slit(cleaned: str) -> PhysicsIntent | None:
-    """The width of the central maximum, 2λL/a."""
-    return _slit(cleaned, "diffraction_central_width", ("slit width", "aperture"))
 
 
 def _lens_power(cleaned: str) -> PhysicsIntent | None:
@@ -416,9 +362,9 @@ def diverging_lens_image(cleaned: str) -> PhysicsIntent | None:
 # that names one is answered or declined by that law alone.
 NAMED_OPTICS_LAWS: tuple[tuple[tuple[str, ...], Callable[[str], PhysicsIntent | None]], ...] = (
     (("malus",), _malus),
-    (("brewster",), _brewster),
-    (("double slit", "double-slit", "fringe spacing"), _double_slit),
-    (("single slit", "single-slit"), _single_slit),
+    (("brewster",), brewster),
+    (("double slit", "double-slit", "fringe spacing"), double_slit),
+    (("single slit", "single-slit"), single_slit),
     (("lens power",), _lens_power),
     (("critical angle",), _critical_angle),
     (("refractive index", "index of refraction", "snell"), _refractive_index),
