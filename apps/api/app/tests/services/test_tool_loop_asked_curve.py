@@ -129,6 +129,13 @@ def test_a_new_set_of_coordinates_does_not_inherit_a_previous_curve() -> None:
     assert tool_call_matches_user_text(call, ["Plot y = x and A(1, 1)"])
 
 
+@pytest.mark.parametrize("window", ["Plot it on (-2, 2)", "show it over the interval $(0, 5)$"])
+def test_a_follow_up_interval_keeps_the_earlier_curve(window: str) -> None:
+    call = {"action": "graph", "expr": "x^2"}
+    assert tool_call_matches_user_text(call, [window, "Graph y = x^2"])
+    assert not tool_call_matches_user_text(call, ["Plot the point (-2, 2)", "Graph y = x^2"])
+
+
 def test_a_contraction_is_not_the_follow_ups_formula() -> None:
     args = json.dumps({"action": "graph", "expr": "x**2"})
     assert tool_call_matches_user_text(args, ["let's graph it", "y = x^2"])

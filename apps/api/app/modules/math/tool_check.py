@@ -87,6 +87,31 @@ _SIGNED_INFINITY = re.compile(
 _FORMULA_ARGS = ("expr", "expr2", "lhs", "rhs")
 
 
+# A pair after a word that takes a range: the plot's window, not a point.
+_INTERVAL = re.compile(
+    r"\b(?:on|over|in|for|within|interval|domain|x\s*(?:∈|\\in))\s*\$?\s*\([^(),]*,[^(),]*\)",
+    re.IGNORECASE,
+)
+# The words that only present a comparison's graph. Any other word beside it ("in the first
+# quadrant", "above the x-axis", "with integer coordinates") may narrow the region, so the
+# comparison is then not drawn as if it stood alone. An explanation's own words are free.
+_GRAPH_WORDS = frozenset(
+    "graph plot draw sketch show display shade shading shaded mark label highlight include "
+    "region area half plane side solution solutions set sets boundary line lines dashed "
+    "dotted solid inequality inequalities linear coordinate coordinates cartesian grid axes "
+    "graphing calculator the a an of on in to and its it with that which where satisfying "
+    "satisfied satisfies satisfy represented represents by for me us please now thanks "
+    "thank you can could i need want would like real quick quickly briefly using use also "
+    "then is are xy all points point correct clearly neatly carefully this let s".split()
+)
+_EXPLAINS = re.compile(r"\b(?:explain|describe|tell|discuss|say)\b", re.IGNORECASE)
+
+
+def _only_presents(before: str, after: str) -> bool:
+    prose = _EXPLAINS.split(f"{before} {after}", maxsplit=1)[0]
+    return all(word in _GRAPH_WORDS for word in re.findall(r"[a-z]+", prose.lower()))
+
+
 def _normalize(text: str) -> str:
     out = fold_superscript_runs(text[:_MAX_TEXT])
     for raw, plain in _UNICODE.items():
@@ -192,8 +217,9 @@ class _UserMath:
             # The keypad and a photo's reading type LaTeX: \frac{1}{x}, \int_{1}^{2}, x^{2}.
             runs += [run for run in _math_runs(_latex_as_typed(text)) if run not in runs]
         # Runs keep commas only inside parentheses. A coordinate tuple supplies
-        # its own data even when it cannot be parsed as a scalar expression.
-        self.has_tuple = any("," in run for run in runs)
+        # its own data even when it cannot be parsed as a scalar expression. An
+        # interval ("plot it on (-2, 2)") is a window for the curve already asked for.
+        self.has_tuple = any("," in run for run in _math_runs(_INTERVAL.sub(" ", text)))
         pairs = self._extracted_pairs(text)
         for run in runs[:_MAX_CANDIDATES]:
             relations = _split_relation(run)
@@ -476,7 +502,7 @@ def single_graph_inequality(text: str) -> str | None:
     # Unknown identifiers end a run. Reject a cut inside a product such as
     # "2xy", where the scanner sees "xy" as a word, not two factors.
     before, _, after = plain.partition(formulas[0])
-    if before[-1:].isalnum() or after[:1].isalnum():
+    if before[-1:].isalnum() or after[:1].isalnum() or not _only_presents(before, after):
         return None
     run = formulas[0].removesuffix(".").strip()
     pieces = _split_relation(run)

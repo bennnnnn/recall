@@ -227,6 +227,10 @@ def test_graph_with_prose_preserves_the_complete_relation(
         "y > x + 2xy",
         "y > x + 2ab",
         "y > 2x. Show y = x as well",
+        "y > 2x from -4 to 6 and 3y < 6",
+        "y > 2x in the first quadrant",
+        "y > 2x above the x-axis",
+        "y > 2x. Shade only the points with integer coordinates",
     ],
 )
 @pytest.mark.parametrize("prefix", ["Graph ", "Graph the set satisfying "])
@@ -235,3 +239,20 @@ def test_never_draw_a_partial_half_plane_from_prose(expr: str, prefix: str) -> N
     if intent and intent.kind == "graph":
         block = _build_verified_block(intent, Settings())
         assert block is None or not block.canonical_fence
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Graph y > 2x + 1 from -4 to 6 please",
+        "Graph y > 2x + 1 from -4 to 6 and explain what a student should notice",
+        "Graph y > 2x + 1 and shade the region",
+    ],
+)
+def test_a_range_or_an_explanation_keeps_the_half_plane(question: str) -> None:
+    intent = extract_math_intent(question)
+    assert intent and intent.kind == "graph"
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_fence
+    spec = GraphBlockSpec.model_validate(block.canonical_fence)
+    assert (spec.a, spec.b, spec.c, spec.comparator) == (-2, 1, 1, ">")
