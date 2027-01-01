@@ -17,6 +17,7 @@ from app.services.subjects.dispatch import detect_subject
 
 DATA_CHARTS = (
     "Draw a box plot of x=1, .5, .25",
+    "Draw a box plot of x=1, x=2, x=3",
     "Plot this experiment as a scatter plot with a best-fit line: "
     "x = 1,2,3,4,5 and y = 2.1,3.9,6.2,7.8,10.1",
     "draw a scatter plot of height vs weight: (150,50), (160,55), (170,65)",

@@ -5,20 +5,26 @@ from __future__ import annotations
 import re
 
 from app.core.readings import reading
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.services.stem.symbolic_text import strip_inline_math_delimiters
 
 _GRAPH = r"(?:graph|plot|sketch|draw)"
 _LINE = r"on\s+(?:a|the)\s+number\s+line"
 _TARGET = r"(?:it|(?:the\s+)?(?:answer|solution(?:\s+set)?))"
 _NUMBER_LINE = re.compile(
-    rf"(?:please\s+)?solve\s+(?P<before>and\s+{_GRAPH}\s+)?(?:the\s+inequality\s+)?"
-    r"(?P<math>[-+*/^().\d\s|\u2212a-z²³<>≤≥=]+?)"
+    rf"(?:please\s+)?(?:solve\s+(?P<before>and\s+{_GRAPH}\s+)?)?(?:the\s+inequality\s+)?"
+    r"(?P<math>[-+*/^().\d\s|\u2212a-zπ²³<>≤≥=]+?)"
     rf"(?P<after>(?:\s+and\s+|[.,;]\s*)(?:{_GRAPH}\s+{_TARGET}(?:\s+{_LINE})?"
     rf"|show\s+{_TARGET}\s+{_LINE})|\s+{_LINE})?[.?]*",
     re.I,
 )
 _COMPARISON = re.compile(r"<=|>=|[<>≤≥]")
+# The keypad normalizer emits Abs(...) for bars. Keep function calls
+# distinct from prose, including unsupported function names.
+_ABSOLUTE = re.compile(r"\bAbs(?=\s*\()")
 _WORD = re.compile(r"[a-z]{2,}", re.I)
+# The names an endpoint is written with ("2x < sqrt(2)", "x < pi"). Any other word is prose.
+_MATHS_WORDS = MATH_FUNCTION_NAMES | {"pi"}
 _REGION = re.compile(
     rf"(?:please\s+)?{_GRAPH}\s+(?P<body>.+?)"
     r"(?:(?:[.;,]\s*|\s+and\s+)shade\s+(?:the\s+)?(?:overlap|intersection|common region))?[.?]*",
@@ -27,25 +33,43 @@ _REGION = re.compile(
 _SEPARATOR = re.compile(r"\s*(?:[,;]\s*(?:and\s+)?|\band\b|\n)\s*", re.I)
 
 
+def _notation(text: str) -> str:
+    """Use the same keypad spelling for turn planning, extraction and direct replies."""
+    if "\\" in text or "{" in text:  # the keypad's power is "x^{2}", with no command
+        from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
+
+        text = keyboard_math_to_plain(text)
+    return strip_inline_math_delimiters(text).strip()
+
+
 @reading()
 def number_line_request(text: str) -> str | None:
     """A single inequality or chain with a coordinated graph instruction."""
-    if len(text) > 1000 or not _COMPARISON.search(text):
+    if len(text) > 1000:
         return None
-    match = _NUMBER_LINE.fullmatch(strip_inline_math_delimiters(text).strip())
+    text = _notation(text)
+    if not _COMPARISON.search(text):
+        return None
+    match = _NUMBER_LINE.fullmatch(text)
     if not match or not (match["before"] or match["after"]):
         return None
     core = match["math"].strip().rstrip(".?")
-    if _WORD.search(core) or not 1 <= len(_COMPARISON.findall(core)) <= 2:
+    words = _WORD.findall(_ABSOLUTE.sub("", core))
+    if any(word.lower() not in _MATHS_WORDS for word in words):
+        return None
+    if not 1 <= len(_COMPARISON.findall(core)) <= 2:
         return None
     return core
 
 
 def region_request(text: str) -> tuple[str, ...]:
     """All the written constraints, never just the first boundary."""
-    if len(text) > 1000 or len(_COMPARISON.findall(text)) < 2:
+    if len(text) > 1000:
         return ()
-    match = _REGION.fullmatch(strip_inline_math_delimiters(text).strip())
+    text = _notation(text)
+    if len(_COMPARISON.findall(text)) < 2:
+        return ()
+    match = _REGION.fullmatch(text)
     if not match:
         return ()
     parts = tuple(_SEPARATOR.split(match["body"].strip()))

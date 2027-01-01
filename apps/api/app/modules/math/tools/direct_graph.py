@@ -353,13 +353,14 @@ def can_direct_number_line(
         return False
     if request.lower().startswith("please "):
         request = request[7:].lstrip()
+    presentation = number_line_request(user_text)
     if request.lower().startswith("solve "):
         request = request[6:].strip()
-    elif require_solve:
+    elif require_solve and not presentation:
         return False
     if request.lower().startswith("the inequality "):
         request = request[15:].lstrip()
-    request = number_line_request(user_text) or request
+    request = presentation or request
     # Keep factorials and all remaining prose/domain clauses intact. Only
     # spelling-equivalent operators and whitespace can differ from the exact
     # inequality the solver used; no new symbolic parsing or prose whitelist.
