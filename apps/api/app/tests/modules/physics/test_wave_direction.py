@@ -24,6 +24,7 @@ def _scene(question: str, *blocks: str) -> SimulationBlockSpec:
         "to the left",
         "from right to left",
         "right to left",
+        "right-to-left",
         "leftwards",
         "along the negative x-axis",
         "in the −x direction",
@@ -60,6 +61,7 @@ def test_measured_and_illustrative_waves_obey_direction() -> None:
     drawing = _scene("Show a transverse wave propagating left.", generic)
     assert drawing.wave and drawing.wave.frames[1][0] > 0
     assert not problem_fences([generic], "Show waves moving left and moving right.", [], True)
+    assert wave_direction("A wave travelling left-to-right.") == "right"
     assert wave_direction("The point at the left end moves right now.") is None
 
 
@@ -106,6 +108,9 @@ def test_overtone_block_checked_against_end_conditions() -> None:
     assert draw(3)
     assert not draw(1)
     assert not draw(2)
+    setup[0] = "A 0.85 m pipe closed at one end has a fundamental frequency of 100 Hz."
+    assert draw(3)
+    assert not draw(1)
 
 
 @pytest.mark.parametrize(

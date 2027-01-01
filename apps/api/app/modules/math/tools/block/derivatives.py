@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
@@ -42,8 +43,8 @@ def _derivative_at_point_working(
     from app.modules.math.tools.school.function_value import _substituted_tex
 
     try:
-        parsed = math_solve.parse_expression(expr, [variable])
-        at = sympify(point)
+        parsed = parse_with_exact_decimals(expr, [variable])
+        at = parse_with_exact_decimals(point, [variable], real=True)
         derivative = simplify(diff(parsed, Symbol(variable)))
         if derivative.free_symbols - {Symbol(variable)}:
             return None
@@ -65,16 +66,18 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
     The difference-quotient check covers a first derivative only; read with
     it, "the second derivative of x^4 at x = 2" was answered with the first (32).
     """
-    from sympy import Symbol, diff, latex, simplify, sympify
+    from sympy import Symbol, diff, latex, simplify
 
     from app.modules.math.solve.display import format_verified_latex
     from app.modules.math.tools.school.function_value import _substituted_tex
 
+    if intent.evaluation_point is None:
+        return None
     order = intent.derivative_order
     variable = intent.variable
     try:
-        parsed = math_solve.parse_expression(intent.expr or "", [variable])
-        at = sympify(intent.evaluation_point)
+        parsed = parse_with_exact_decimals(intent.expr or "", [variable])
+        at = parse_with_exact_decimals(intent.evaluation_point, [variable], real=True)
     except (math_solve.SolveServiceError, TypeError, ValueError, SyntaxError):
         return None
     symbol = Symbol(variable)
@@ -84,7 +87,7 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
     value = simplify(derivative.subs(symbol, at))
     if not (value.is_number and value.is_finite):
         return None
-    answer = format_verified_latex(value)
+    answer = format_verified_latex(value, mark_approximation=True)
     d = rf"\frac{{d^{{{order}}}y}}{{d{variable}^{{{order}}}}}"
     working = f"${d} = {latex(derivative)}$  \n" + completed_calculation(
         rf"\left.{d}\right|_{{{variable} = {latex(at)}}} = "

@@ -21,7 +21,7 @@ from app.modules.physics.extractors.unit_patterns import (
     VELOCITY_UNIT_PATTERN,
 )
 from app.modules.physics.givens import scan_givens
-from app.modules.physics.motion import interval_motion, read_motion
+from app.modules.physics.motion import interval_motion, rate_action, read_motion
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.units import dimension_of
 from app.services.law_binding.words import word_pattern
@@ -346,10 +346,17 @@ def _suvat_givens(cleaned: str) -> tuple[dict[str, float], dict[str, str]] | Non
         if len(rates) == 1:
             rate = rates[0]
             # A later action cannot reverse an earlier acceleration.
-            change = interval_motion(cleaned, 0, rate.end)
+            action = rate_action(cleaned, 0, rate.start)
+            change = interval_motion(cleaned, action, rate.end)
             signed = cleaned[rate.start : rate.end].startswith(("+", "-", "\u2212"))
-            value = change.acceleration(value, params.get("u", 0.0), signed=signed)
-            if not signed and not change.brakes and _DECELERATION_RE.search(cleaned[: rate.start]):
+            # Brakes never turn a body round, so a known final velocity gives the direction too.
+            travel = params.get("u") or params.get("v", 0.0)
+            value = change.acceleration(value, travel, signed=signed)
+            if (
+                not signed
+                and not change.brakes
+                and _DECELERATION_RE.search(cleaned[action : rate.start])
+            ):
                 value = -abs(value)
         params["a"], units["a"] = value, unit or "m/s^2"
 
