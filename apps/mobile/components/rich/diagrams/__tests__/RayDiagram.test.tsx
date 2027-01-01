@@ -7,7 +7,7 @@
  * come from the pure helpers in `lib/physics/optics.ts`.
  */
 import { type Box } from "@/lib/physics/boxes";
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { RayDiagram } from "@/components/rich/diagrams/RayDiagram";
 import { parsePhysicsDiagram, type RayDiagramSpec } from "@/components/rich/diagrams/spec";
@@ -177,6 +177,20 @@ const REFRACTION = {
     media: ["air", "glass"],
   },
 };
+
+it("submits the static drawing again once its native canvas has a layout", async () => {
+  const spec = parsePhysicsDiagram(JSON.stringify(REFRACTION), "rays") as RayDiagramSpec;
+  const { getByTestId, getByRole } = await render(<RayDiagram spec={spec} />);
+  const canvas = () => getByTestId("rays-canvas");
+  const initial = canvas().props.children;
+  const event = { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 240 } } };
+  await fireEvent(getByRole("image"), "layout", event);
+  const submitted = canvas().props.children;
+  expect(submitted).not.toBe(initial);
+  expect(submitted.props.children).toBe(initial);
+  await fireEvent(getByRole("image"), "layout", event);
+  expect(canvas().props.children).toBe(submitted);
+});
 
 describe("RayDiagram layout", () => {
   it("draws every ray through its traced points, with a head on each long visible segment", async () => {
