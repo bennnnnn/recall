@@ -30,7 +30,7 @@ from typing import Any, Protocol
 from pint import Unit
 from pint.errors import PintError
 
-from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import evaluate, is_unit_word, plain_arithmetic
 from app.modules.chat.worked.tex_spread import half_place
 from app.modules.chat.worked.working_numbers import ROUNDING_EDGE
 from app.services.units import get_unit_registry
@@ -249,9 +249,11 @@ def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
     kind = quantity_unit(unit)
     for other in written:
         read = quantity_unit(other)
-        if kind is None or read is None or read.dimensionality != kind.dimensionality:
+        if kind is None or read is None:
             continue
-        size = in_base_units(1.0, other)
+        # A length put in for an area in cm² is in cm.
+        power = next((n for n in (1, 2, 3) if (kind**n).dimensionality == read.dimensionality), 0)
+        size = (in_base_units(1.0, other) or 0.0) ** (1 / power) if power else 0.0
         if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
             return True
     return False
@@ -267,3 +269,15 @@ def ten_fold(first: float, second: float) -> bool:
         return False
     power = math.log10(abs(first / second))
     return round(power) != 0 and abs(power - round(power)) < _TEN_FOLD_SLACK
+
+
+_WORD_AFTER = re.compile(r"\$?\s*([A-Za-zΩµ]{1,4})\b")
+
+
+def unit_word(after: str) -> str:
+    """The unit written in words right after the maths ("$ J,"), as Pint text, or ""; a word
+    that is no unit's symbol ("so", "the", "in") is no unit."""
+    word = _WORD_AFTER.match(after)
+    if word is None or not is_unit_word(word[1]) or word[1] == "in":
+        return ""
+    return word[1] if quantity_unit(word[1]) is not None else ""

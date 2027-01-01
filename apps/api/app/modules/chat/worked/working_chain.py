@@ -28,6 +28,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+from itertools import zip_longest
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
@@ -38,7 +39,6 @@ from app.modules.chat.worked.statement_sides import plain_name
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
     evaluate,
-    is_unit_word,
     magnitude,
     math_statement_spans,
     plain_arithmetic,
@@ -60,6 +60,7 @@ from app.modules.chat.worked.working_units import (
     read_for_certain,
     ten_fold,
     unit_after,
+    unit_word,
     units_put_in,
     written_in,
 )
@@ -161,7 +162,7 @@ class _Env:
     exact: set[str] = field(default_factory=set)
     # The last chain of each name, and the unit each name was last written in.
     chains: dict[str, Chain] = field(default_factory=dict)
-    # The units of the statement being read: its result may end in cm.
+    # The units of the statement being read, and of its name's next line: a result may end in cm.
     line_units: set[str] = field(default_factory=set)
 
     def carry(self, written: str, value: float) -> None:
@@ -239,7 +240,8 @@ def _read_chains(reply: str, question: str) -> Reading:
     reading = Reading([], [], [])
     cards = _cards(reply)
     walk = _Walk()
-    for segment, follows, at in math_statement_spans(reply):
+    spans = list(math_statement_spans(reply))
+    for (segment, follows, at), after_it in zip_longest(spans, spans[1:]):
         while cards and cards[0][0] < at:
             reading.cards.append(_card_chain(cards.pop(0), reading.chains, walk, env))
         parts, starts = statement_parts(segment, at)
@@ -257,12 +259,20 @@ def _read_chains(reply: str, question: str) -> Reading:
                 reading.chains.append(walk.current)
                 env.names.setdefault(walk.current.name, []).append(walk.current.value)
             else:
-                after = _unit_word(reply[at + len(segment) : at + len(segment) + _AFTER])
+                after = unit_word(reply[at + len(segment) : at + len(segment) + _AFTER])
                 reading.claims += claims_in(parts, lambda n: _known(env, n, unknowns), after)
         else:
+            env.line_units = _units_of(name, segment) | _units_of(name, after_it and after_it[0])
             _statement(name, parts, starts, follows, env, reading, walk)
     reading.cards += [_card_chain(card, reading.chains, walk, env) for card in cards]
     return reading
+
+
+def _units_of(name: str, segment: str | None) -> set[str]:
+    """The units a statement that works ``name`` out is written in."""
+    parts = statement_parts(segment, 0)[0] if segment else [""]
+    its_own = _name_of(parts[0].strip()) == name
+    return {unit_after(part.strip()) for part in parts} if its_own else set()
 
 
 def _known(env: _Env, name: str, unknowns: set[str]) -> tuple[float, str] | None:
@@ -274,18 +284,7 @@ def _known(env: _Env, name: str, unknowns: set[str]) -> tuple[float, str] | None
     return value, source.unit
 
 
-# How far past the maths a claim's unit may be written: "= 405.5$ J".
-_AFTER = 16
-_WORD_AFTER = re.compile(r"\$?\s*([A-Za-zΩµ]{1,4})\b")
-
-
-def _unit_word(after: str) -> str:
-    """The unit written in words right after the maths ("$ J,"), as Pint text, or ""; a word
-    that is no unit's symbol ("so", "the", "in") is no unit."""
-    word = _WORD_AFTER.match(after)
-    if word is None or not is_unit_word(word[1]) or word[1] == "in":
-        return ""
-    return word[1] if quantity_unit(word[1]) is not None else ""
+_AFTER = 16  # How far past the maths a claim's unit may be written: "= 405.5$ J".
 
 
 def _statement(
@@ -302,7 +301,6 @@ def _statement(
     going_on = current is not None and follows and current.name == name and not current.shown
     chain = current if going_on and current is not None and not current.broken else None
     units = [unit_after(part.strip()) for part in parts]
-    env.line_units = set(units)
     for index in range(1, len(parts)):
         part = parts[index].strip()
         if chain is not None:

@@ -613,6 +613,24 @@ def test_a_slip_is_no_conversion_into_another_kind_s_unit() -> None:
     assert "0.625" in corrected or "0.63" in corrected
 
 
+def test_a_length_put_in_for_an_area_in_square_centimetres_is_in_them() -> None:
+    working = (
+        "$r = 2.35\\,\\mathrm{m}$\n$A = \\pi r^2 = \\pi \\times 235^2 = 173494.45\\,\\mathrm{cm^2}$"
+    )
+    reply = working + _card(r"A = 173494.45\,\mathrm{cm^2}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_the_unit_may_wait_for_the_name_s_next_line() -> None:
+    working = "$m = 1.25\\,\\mathrm{kg}$\n$M = 3m$\n$M = 3 \\times 1250$\n$M = 3750\\,\\mathrm{g}$"
+    reply = working + _card(r"M = 3750\,\mathrm{g}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
 def test_a_slip_on_a_line_in_metres_is_no_conversion() -> None:
     working = (
         "$L = 2.35\\,\\mathrm{m}$\n$c = 80\\,\\mathrm{cm} = 0.8\\,\\mathrm{m}$\n$P = 2L + 2c$\n"
