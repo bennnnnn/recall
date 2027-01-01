@@ -107,3 +107,13 @@ def test_the_inward_arrow_is_the_quantity_asked(ask: str, label: str) -> None:
         "Animate it and show the vectors."
     )
     assert scene is not None and label in json.dumps(scene.model_dump(), ensure_ascii=False)
+
+
+def test_a_time_said_twice_is_one_time() -> None:
+    from app.modules.physics.extract import extract_physics_intent
+
+    wheel = "A wheel accelerates from rest at 3 rad/s^2 for 4 s. What is its angular velocity "
+    intent = extract_physics_intent(wheel + "after 4 s?")
+    assert intent is not None and (intent.physics_params or {}).get("t") == 4
+    later = extract_physics_intent(wheel + "after 9 s?")
+    assert later is None or (later.physics_params or {}).get("t") != 4
