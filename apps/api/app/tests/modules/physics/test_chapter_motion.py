@@ -7,6 +7,9 @@ import pytest
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.scene_drawing.figure_read import problem_fences
 from app.modules.physics.scene_drawing.motion_graph import described_motion
+from app.modules.physics.solver import solve_physics
+from app.modules.physics.solvers.suvat import motion_condition
+from app.tests.modules.physics.support import extract_physics_intent
 
 
 def motion(graphs: str, *stages: dict[str, str]) -> str:
@@ -192,3 +195,76 @@ def test_automatic_graph_uses_the_asked_quantity(
     assert graph.points and graph.points[-1] == [2, expected]
     (explicit,) = described_motion(body, [question + f" Draw the {proposed}-time graph."])
     assert explicit.quantity == proposed
+
+
+_STAGE = {"from": "0", "acceleration": "2 m/s²", "time": "4 s"}
+
+
+@pytest.mark.parametrize(
+    ("q", "stages"),
+    [
+        (
+            "A car moves west at 8 m/s, speeding up at 0.5 m/s² for 4 s. East is positive.",
+            [{"from": "8 m/s", "acceleration": "0.5 m/s²", "time": "4 s"}],
+        ),
+        (
+            "A car travels at 20 m/s and brakes at 2 m/s² for 15 s until it stops.",
+            [{"from": "0", "acceleration": "-2 m/s²", "time": "15 s"}],
+        ),
+        (
+            "From rest, accelerate at 2 m/s² for 4 s, then accelerate at 3 m/s² for 3 s.",
+            [_STAGE, {"time": "3 s"}],
+        ),
+    ],
+)
+def test_a_description_that_drops_or_turns_a_given_draws_nothing(
+    q: str, stages: list[dict[str, str]]
+) -> None:
+    body = json.dumps({"kind": "motion", "graphs": ["velocity"], "stages": stages})
+    assert not described_motion(body, [q + " Draw the velocity-time graph."])
+
+
+def test_rest_before_a_reached_speed_still_draws() -> None:
+    q = "From rest a car accelerates to 8 m/s at 2 m/s² for 4 s. Draw the velocity-time graph."
+    body = json.dumps({"kind": "motion", "graphs": ["velocity"], "stages": [_STAGE]})
+    (graph,) = described_motion(body, [q])
+    assert graph.points[-1] == [4, 8]
+
+
+@pytest.mark.parametrize(
+    ("q", "value"),
+    [
+        # The final velocity alone gives the way it travels: u = -12, a = +3.
+        ("A car brakes at 3 m/s² and reaches -6 m/s after 2 s. Find the distance travelled.", 18),
+        # A braking that is over gives the next rate no sign.
+        (
+            "After braking, a car moves at 6 m/s and accelerates at 2 m/s² for 3 s. "
+            "Find its final velocity.",
+            12,
+        ),
+        ("A car at 20 m/s brakes at 2 m/s² for 3 s. Find its final velocity.", 14),
+    ],
+)
+def test_a_rate_takes_its_sign_from_its_own_action(q: str, value: float) -> None:
+    intent = extract_physics_intent(q)
+    assert intent and solve_physics(intent).quantities[0].value == pytest.approx(value)
+
+
+@pytest.mark.parametrize("leg", ["on the outward leg", "on the way back", "the first time"])
+def test_one_named_crossing_is_not_answered_with_both(leg: str) -> None:
+    q = (
+        "An object has initial velocity 10 m/s and constant acceleration -2 m/s². "
+        "Find its velocity at a displacement of 16 m"
+    )
+    assert extract_physics_intent(f"{q}.")
+    assert extract_physics_intent(f"{q} {leg}.") is None
+
+
+@pytest.mark.parametrize(("distance", "said"), [(18, False), (24, False), (30, True)])
+def test_return_leg_is_named_only_past_the_turn(distance: int, said: bool) -> None:
+    q = (
+        "An object has initial velocity -12 m/s and constant acceleration 3 m/s². "
+        f"Find its velocity after it has travelled {distance} m."
+    )
+    condition = motion_condition(extract_physics_intent(q))
+    assert (condition is not None and "both legs" in condition) is said
