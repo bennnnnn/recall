@@ -266,3 +266,25 @@ def test_side_by_side_labels_each_mass_as_read(text: str, labels: tuple[str, str
     intent = extract_physics_intent(text)
     assert intent is not None
     assert tuple(body.label for body in intent.beside) == labels
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_vectors_measure_the_signed_motion_from_the_actual_start(direction: int) -> None:
+    scene = line_scene([LineBody(0, direction * 2, x0=3)], 5, alt="cart")
+    assert scene
+    vectors = {v.role: v for v in scene.vectors}
+    motion, measure = vectors["motion"], vectors["measure"]
+    assert motion.dx == direction * 2 and motion.label == f"a = {direction * 2} m/s²"
+    assert measure.label == f"Δx = {direction * 25} m"
+    assert measure.anchor[0] == 3
+    assert measure.anchor[0] + measure.dx == scene.bodies[0].path[-1][0]
+    assert scene.y_min < measure.anchor[1] < 0 < motion.anchor[1] < scene.y_max
+
+
+def test_vectors_measure_the_net_change_and_omit_inapplicable_acceleration() -> None:
+    stopped = line_scene([LineBody(10, -2, halts=True)], 9, alt="braking")
+    assert stopped and [v.label for v in stopped.vectors] == ["Δx = 25 m"]
+    back = line_scene([LineBody(10, -2)], 10, alt="returns")
+    assert back and [v.role for v in back.vectors] == ["motion"]
+    chase = line_scene([LineBody(5), LineBody(1, x0=3)], 4, alt="chase")
+    assert chase and not chase.vectors

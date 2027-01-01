@@ -36,7 +36,7 @@ def graded_precision(body: str, above: str, checked: Precision) -> Precision | N
     numbers = [number for number in read.numbers if number.places is not None]
     if not numbers or any(_CELSIUS_UNIT.search(number.unit or "") for number in numbers):
         return None
-    each = unrounded_each(numbers, above)
+    each = unrounded_each(numbers, above, read.label)
     figures = min(
         checked.figures
         if _exact_whole(worked or number)
@@ -64,7 +64,9 @@ def own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
         return None  # several values, each its own (``_listed_precisions``)
     number = read.numbers[0]
     # A bare 11.78 under "pH = 11.778" is a pH (``card_working.log_quantity``).
-    return number_precision(number, unrounded(number, above), own, log_quantity(value, above))
+    return number_precision(
+        number, unrounded(number, above, read.label), own, log_quantity(value, above)
+    )
 
 
 def number_precision(
