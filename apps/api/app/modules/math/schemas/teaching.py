@@ -287,6 +287,7 @@ class ProbabilityBranch(BaseModel):
 class ProbabilityTreeSpec(BaseModel):
     type: Literal["probability_tree"] = "probability_tree"
     branches: list[ProbabilityBranch] = Field(min_length=2, max_length=6)
+    # The asked event's probability; empty when the tree alone was asked.
     answer: str
     speech: str
 

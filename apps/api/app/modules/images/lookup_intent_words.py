@@ -83,6 +83,8 @@ LOOKUP_ONLY_NON_IMAGE_WORDS = frozenset(
         "forces",
         "free-body",
         "fbd",
+        # "Show a probability tree": drawn by the app, never a photo of a tree.
+        "probability",
         "formula",
         "formulas",
         "calculation",

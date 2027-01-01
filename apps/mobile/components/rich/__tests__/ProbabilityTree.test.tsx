@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { ArithmeticWorkBlock } from "@/components/rich/ArithmeticWorkBlock";
 
@@ -24,6 +25,22 @@ it("shows the conditional factor and joint probability passed by the server", as
   expect(screen.getByTestId("probability-tree")).toBeOnTheScreen();
   expect(screen.getByLabelText("red, red, 3/5 × 1/2 = 3/10")).toBeOnTheScreen();
   expect(screen.getByText("2/5 × 1/4 = 1/10")).toBeOnTheScreen();
+});
+
+it("sizes each outcome to its words, so every line reaches its node", async () => {
+  const screen = await draw([
+    { label: "red", probability: "3/5", children: [
+      { label: "red, red", probability: "3/10" }, { label: "red, green", probability: "3/10" },
+    ] },
+    { label: "green", probability: "2/5" },
+  ]);
+  for (const name of ["red, 3/5", "red, red, 3/10", "green, 2/5"]) {
+    const style = StyleSheet.flatten(screen.getByLabelText(name).props.style);
+    expect(style).toMatchObject({ flexShrink: 1 });
+    expect(style.flex ?? style.flexGrow).toBeUndefined();
+    expect(style.alignItems).toBeUndefined();
+  }
+  expect(StyleSheet.flatten(screen.getByTestId("tree-link").props.style)).toMatchObject({ flexGrow: 1 });
 });
 
 it("keeps joint probabilities in older saved trees without inventing factors", async () => {

@@ -4,12 +4,16 @@ from fractions import Fraction
 
 import pytest
 
+from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.schemas.teaching import ProbabilityTreeSpec
 from app.modules.math.tex_numbers import fraction_tex
+from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.needs import needs_symbolic
 from app.modules.math.tools.school.bag_draws import bag_draws_probability
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case
 from app.tests.modules.math.test_math_teaching import _block, _picture
 
 
@@ -33,6 +37,23 @@ def test_coin_path_probabilities(ask: str) -> None:
         for child in node.children:
             assert child.conditional == fraction_tex(Fraction(1, 2))
             assert child.probability == fraction_tex(Fraction(1, 4))
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Draw a probability tree for a fair die.",
+        "Draw a tree diagram for two fair coin flips.",
+        "A bag has 3 red and 2 green balls. Draw twice with replacement. Draw a tree diagram.",
+    ],
+)
+def test_a_tree_with_no_event_asked_has_no_answer_card(ask: str) -> None:
+    _, block = _block(ask)
+    assert block.canonical_answer is None
+    reply = maybe_direct_math_reply(block, ask)
+    assert reply and reply.startswith("```arithmetic\n")
+    assert "```answer" not in reply
+    assert ProbabilityTreeSpec.model_validate(_picture(block)).speech
 
 
 @pytest.mark.parametrize("replaced", [False, True])
@@ -71,3 +92,38 @@ def test_bag_probabilities_match_verified_draws(red: int, green: int, replaced: 
 def test_no_invented_experiment(question: str) -> None:
     intent = extract_math_intent(question)
     assert intent is None or intent.teaching_op != "probability_tree"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A bag has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree and compute P(two red).",
+        "A bag has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree. What is the probability of two red?",
+        "A bag contains 3 red and 2 green marbles. Draw two marbles without replacement. Draw a tree diagram and find the probability that both are red.",
+    ],
+)
+async def test_a_tree_and_its_event_are_one_request(question: str) -> None:
+    """Cut at its sentences, "Draw twice" was a picture to paint and the tree a photo."""
+    assert plan_turn(question).texts() == (question,)
+    route = await route_case(Case("tree", "math", question, Expect(), ""))
+    assert route.instant_text
+    assert route.instant_text.count("```arithmetic") == 1
+    assert route.instant_text.startswith("```answer\n\\frac{3}{10}\n```")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A bag has 3 red and 2 green balls. Draw twice. Show a probability tree.",
+        "Show a probability tree and compute P(two red). A bag has 3 red and 2 green balls. Draw twice without replacement.",
+        "A bag has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree. Also, who wrote Hamlet?",
+    ],
+)
+def test_no_part_of_a_tree_question_is_a_picture_to_paint_or_look_up(question: str) -> None:
+    assert not {part.kind for part in plan_turn(question).parts} & {"image", "photo"}
+
+
+@pytest.mark.parametrize("other", ["Also, who wrote Hamlet?", "Also solve 2x + 3 = 7."])
+def test_a_second_request_beside_a_tree_still_stands(other: str) -> None:
+    tree = "A bag has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree."
+    assert len(plan_turn(f"{tree} {other}").parts) > 1

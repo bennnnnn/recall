@@ -73,7 +73,8 @@ def probability_tree_spec(parts: list[str]) -> ProbabilityTreeSpec | None:
     branches = _branches(counts, twice=twice, replace=replace)
     if not branches:
         return None
-    answer = speech
+    # No event asked: the tree is the whole reply, with no answer card (docs/math.md).
+    answer = ""
     if goal:
         target = next(b for b in branches if b.label == goal)
         leaf = next(c for c in target.children if c.label == f"{goal}, {goal}")

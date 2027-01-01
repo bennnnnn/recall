@@ -425,6 +425,17 @@ class MathFormal:
         )
 
 
+def one_teaching_request(text: str) -> bool:
+    """The whole message is one teaching picture, whatever sentences it is written in: "A bag
+    has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree and
+    compute P(two red)."."""
+    from app.modules.math.match import prepare
+    from app.modules.math.tools.extractors.teaching import extract_teaching_intent
+
+    cleaned = prepare(text)
+    return bool(cleaned) and extract_teaching_intent(cleaned) is not None
+
+
 def curve_request(text: str) -> bool:
     """A point of a stated curve asked ("h = 20t - 5t^2, find the maximum height"): maths'
     calculus reads it, though physics' cue may claim the line."""

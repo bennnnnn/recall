@@ -44,7 +44,8 @@ def attach_teaching(
     body = json.dumps(data, separators=(",", ":"))
     # The answer chip leads so a single-digit fact stays a verified chip.
     # The picture follows and does not change that answer.
-    reply = f"```answer\n{spec.answer}\n```\n\n```arithmetic\n{body}\n```\n"
+    chip = f"```answer\n{spec.answer}\n```\n\n" if spec.answer else ""
+    reply = f"{chip}```arithmetic\n{body}\n```\n"
     return replace(
         block,
         canonical_fences=fences,

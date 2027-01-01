@@ -72,10 +72,12 @@ export function ProbabilityTree({ spec }: { spec: TeachingSpec }) {
       {roots.map((node, i) => (
         <View style={s.row} key={i}>
           <Fork index={i} count={roots.length} />
-          <Outcome node={node} />
           {node.children?.length ? (
             <>
-              <View style={[s.edge, { backgroundColor: theme.textSecondary }]} />
+              <View style={s.first}>
+                <Outcome node={node} />
+                <View style={[s.link, { backgroundColor: theme.textSecondary }]} testID="tree-link" />
+              </View>
               <View style={s.children}>
                 {node.children.map((child, j, children) => (
                   <View style={s.row} key={j}>
@@ -85,7 +87,7 @@ export function ProbabilityTree({ spec }: { spec: TeachingSpec }) {
                 ))}
               </View>
             </>
-          ) : null}
+          ) : <Outcome node={node} />}
         </View>
       ))}
     </View>
@@ -99,8 +101,12 @@ const s = StyleSheet.create({
   below: { bottom: 0 },
   vertical: { position: "absolute", left: 0, height: "50%", width: 1 },
   edge: { width: Space.sm, height: 1 },
-  outcome: { flex: 1, alignItems: "center", padding: Space.xs, borderRadius: Radius.row },
+  // No wider than its words, so the line to it meets them; the line on to its branches
+  // takes up the rest of the first column, and the branches stay lined up.
+  outcome: { flexShrink: 1, padding: Space.xs, borderRadius: Radius.row },
+  first: { flex: 1, flexDirection: "row", alignItems: "center" },
+  link: { flexGrow: 1, minWidth: Space.sm, height: 1 },
   children: { flex: 2 },
-  label: { ...Type.body, ...Weight.semibold, textAlign: "center" },
-  calculation: { ...Type.caption, ...Weight.semibold, textAlign: "center", fontVariant: ["tabular-nums"] },
+  label: { ...Type.body, ...Weight.semibold },
+  calculation: { ...Type.caption, ...Weight.semibold, fontVariant: ["tabular-nums"] },
 });

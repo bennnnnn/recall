@@ -60,7 +60,11 @@ from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
 from app.services.subjects.dispatch import detect_subject
-from app.services.subjects.registry import adapter_named, subject_adapter
+from app.services.subjects.registry import (
+    adapter_named,
+    one_teaching_request,
+    subject_adapter,
+)
 
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
@@ -244,6 +248,10 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     split = request_clauses(text)
     if len(split.clauses) < 2:
         return _asked_in_sentences(split, chemistry_enabled=chemistry_enabled) or single_plan(text)
+    # "Draw twice without replacement. Show a probability tree and compute P(two red).": one
+    # problem, where "draw" asks no picture and the tree no photo.
+    if one_teaching_request(text):
+        return single_plan(text)
     problem = _Problem.of(split.context, split.clauses, chemistry_enabled=chemistry_enabled)
     merged = _merged(split.clauses, problem, chemistry_enabled=chemistry_enabled)
     if len(merged) < 2:
