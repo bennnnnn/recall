@@ -396,3 +396,16 @@ def test_a_prefix_is_raised_to_its_units_power(
 ) -> None:
     converted, base = in_base_unit(value, unit, pattern)
     assert (converted, base) == (pytest.approx(read[0]), read[1])
+
+
+def test_a_falls_speed_is_answered_beside_its_terminal_speed() -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.prompt import solve_physics_request
+
+    _, block = solve_physics_request(
+        "A 2 kg ball falls from rest with linear drag, k = 0.5 kg/s. What is its speed at t = 2 s?",
+        get_settings(),
+        True,
+    )
+    assert block is not None
+    assert block.canonical_answer == "v(t) = 15.44 m/s; v_T = 39.24 m/s"
