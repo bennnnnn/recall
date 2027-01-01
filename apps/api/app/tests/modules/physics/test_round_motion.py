@@ -7,6 +7,7 @@ import pytest
 
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.scene_drawing.known_setup import stated_scene
 from app.modules.physics.solvers.circular import solve_circular
 
 LAP = "A 0.5 kg mass moves in a circle of radius 2 m at 4 m/s. Find centripetal acceleration and force. Animate it and show the velocity and force vectors."
@@ -94,3 +95,15 @@ def test_fractional_acceleration_with_a_duration() -> None:
     (fence,) = problem_fences([], text, [], True)
     assert "12 rad" in json.loads(fence.splitlines()[1])["alt"]
     assert not problem_fences([], text.replace("for 4 s", "for 4 s then coasts for 3 s"), [], True)
+
+
+@pytest.mark.parametrize(
+    ("ask", "label"),
+    [("centripetal acceleration", "a = 8 m/s²"), ("centripetal force", "F = 4 N")],
+)
+def test_the_inward_arrow_is_the_quantity_asked(ask: str, label: str) -> None:
+    scene = stated_scene(
+        f"A 0.5 kg mass moves in a circle of radius 2 m at 4 m/s. Find {ask}. "
+        "Animate it and show the vectors."
+    )
+    assert scene is not None and label in json.dumps(scene.model_dump(), ensure_ascii=False)

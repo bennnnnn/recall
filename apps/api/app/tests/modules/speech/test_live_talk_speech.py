@@ -578,6 +578,7 @@ async def test_the_first_audio_waits_for_one_sentence_and_no_more(
     assert " ".join(said) == first
 
 
+@pytest.mark.wall_clock
 @pytest.mark.parametrize(
     "written",
     [
