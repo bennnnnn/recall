@@ -75,8 +75,12 @@ async def test_absent_partial_or_invalid_metadata_keeps_the_answer(suffix: str) 
     assert parser.result is None
 
 
-@pytest.mark.parametrize("enabled", [True, False])
-async def test_one_answer_request_through_save_and_event(fake_redis: Any, enabled: bool) -> None:
+@pytest.mark.parametrize(
+    ("enabled", "cutoff"), [(True, None), (False, None), (True, "length"), (True, "max_tokens")]
+)
+async def test_one_answer_request_through_save_and_event(
+    fake_redis: Any, enabled: bool, cutoff: str | None
+) -> None:
     calls = []
 
     async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
@@ -84,7 +88,10 @@ async def test_one_answer_request_through_save_and_event(fake_redis: Any, enable
         yield _ANSWER
         if enabled:
             yield "\n<raylem-"
-            yield _METADATA.removeprefix("<raylem-")
+            payload = _METADATA.removeprefix("<raylem-")
+            yield payload[:-5] if cutoff else payload
+            if cutoff:
+                kwargs["stream_meta"]["finish_reason"] = cutoff
         kwargs["usage"]["completion_tokens"] = 44
 
     prompt = [
@@ -130,6 +137,7 @@ async def test_one_answer_request_through_save_and_event(fake_redis: Any, enable
                 accum=accum,
             )
         ]
+        assert accum.completion == "complete"
         assert "".join(drawn).strip() == accum.reply_text().strip() == _ANSWER
         await stream_pipeline.register_and_enqueue_finalize(
             deps,
@@ -155,6 +163,6 @@ async def test_one_answer_request_through_save_and_event(fake_redis: Any, enable
     assert marked[0]["content"] == [{"type": "text", "text": stable, "cache_control": EPHEMERAL}]
     assert marked[3]["content"][0]["cache_control"] == EPHEMERAL
     assert marked[4:] == prompt[4:]
-    expected = ["What is x if 5x = 20?"] if enabled else []
+    expected = ["What is x if 5x = 20?"] if enabled and not cutoff else []
     assert event["prompts"] == expected
     assert await load_related_prompts(fake_redis, outcome.message_id) == expected

@@ -38,6 +38,7 @@ class ReplyRound:
     # This call, or one before it, asked again a reply that quoted the prompt: no call of
     # this reply is asked again for a quotation once more.
     again: bool = False
+    answer_ended: bool = False
     repairing_worked: bool = False
     # A provider's filter cut this call partway, or it recited the prompt: its model, then
     # every other that failed this turn (``_after_a_filter``).

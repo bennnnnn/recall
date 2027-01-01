@@ -475,7 +475,10 @@ async def run_llm_token_stream(
         if tail := _flush_reply(scaffold, accum, repairing_worked=reply_round.repairing_worked):
             yield tail
         finish = reply_round.meta.get("finish_reason")
-        if finish in _INCOMPLETE_FINISH_REASONS and not accum.was_cancelled:
+        # The provider may exhaust its budget inside optional metadata.
+        # Only the final answer round owns this boundary. Filters still apply.
+        trailer_cut = reply_round.answer_ended and finish in {"length", "max_tokens"}
+        if finish in _INCOMPLETE_FINISH_REASONS and not accum.was_cancelled and not trailer_cut:
             accum.mark_truncated()
     except ModelUnavailableError:
         health.failed = True
@@ -615,6 +618,7 @@ async def _stream_round(
                 accum.mark_user_stop()
                 break
         if not accum.was_cancelled and not reply_round.calls:
+            reply_round.answer_ended = questions.answer_ended
             ctx.related_questions = questions.result
     except ModelUnavailableError as exc:
         # Cut partway by a provider's filter: asked again (``_after_a_filter``), once.

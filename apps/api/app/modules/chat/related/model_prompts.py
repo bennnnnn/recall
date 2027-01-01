@@ -48,6 +48,7 @@ class QuestionStream:
 
     def __init__(self) -> None:
         self.result: RelatedQuestions | None = None
+        self.answer_ended = False
 
     async def answer(self, tokens: AsyncIterator[str]) -> AsyncGenerator[str]:
         pending = ""
@@ -63,6 +64,7 @@ class QuestionStream:
             pending = ""
             visible, marker, payload = text.partition(_MARKER)
             if marker:
+                self.answer_ended = True
                 trailer = payload[: _MAX_TRAILER + 1]
             else:
                 # Only a suffix that might start the marker needs one more chunk.
