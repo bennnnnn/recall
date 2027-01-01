@@ -1246,8 +1246,22 @@ async def test_plot_uses_the_answer_card_axes(
     body = f"Both N/cm and cm/N are possible.\n\n```answer\nverified: false\nm = {answer}\n```"
     if not card:
         body = f"**Answer**\n\n$m = {answer}$\n$c = 0.15\\,\\mathrm{{cm}}$\n\nThe other direction is different."
-    text = await figure_turn.attach_figure(_state(ctx, body, settings))
+    axes = ("load", "extension") if expected.startswith("Extensions") else ("extension", "load")
+    rows = [
+        {"load": 2, "extension": 1.1},
+        {"load": 4, "extension": 2.0},
+        {"load": 6, "extension": 3.2},
+        {"load": 8, "extension": 3.9},
+    ]
+    encoding: dict[str, Any] = {"x": {"field": axes[0]}, "y": {"field": axes[1]}}
+    chart = {"mark": "point", "data": {"values": rows}, "encoding": encoding}
+    duplicate = f"```chart\n{json.dumps(chart)}\n```"
+    encoding["x"] = {"field": axes[0], "scale": {"type": "log"}}
+    logarithmic = f"```chart\n{json.dumps(chart)}\n```"
+    reply = f"{body}\n\n{duplicate}\n\n{logarithmic}"
+    text = await figure_turn.attach_figure(_state(ctx, reply, settings))
     assert expected in text
+    assert duplicate not in text and logarithmic in text
 
 
 @pytest.mark.usefixtures("thread_sympy_executor")

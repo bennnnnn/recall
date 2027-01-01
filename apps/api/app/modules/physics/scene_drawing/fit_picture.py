@@ -42,9 +42,11 @@ class FitPicture(FigureChoice):
     swapped: str | None
     points: list[tuple[float, float]]
 
-    def without_duplicates(self, text: str) -> str:
+    def without_duplicates(self, text: str, selected: str) -> str:
+        points = [(y, x) for x, y in self.points] if selected == self.swapped else self.points
+
         def keep(fence: Fence, body: str) -> str:
-            if _plots_same_points(body, self.points):
+            if _plots_same_points(body, points):
                 return ""
             return text[fence.start : block_end(text, fence)]
 
@@ -94,6 +96,9 @@ def _plots_same_points(body: str, points: list[tuple[float, float]]) -> bool:
                 or ("data" in layer and layer is not chart)
             ):
                 return False
+            # A shared encoding can add scales or grouping to a layer.
+            if layer is not chart and "encoding" in layer and "encoding" in chart:
+                return False
             encoding = layer.get("encoding", chart.get("encoding"))
             if not isinstance(encoding, dict) or "mark" not in layer:
                 return False
@@ -102,7 +107,13 @@ def _plots_same_points(body: str, points: list[tuple[float, float]]) -> bool:
             if kind not in ("point", "line", "circle") or set(encoding) - {"x", "y", "tooltip"}:
                 return False
             x, y = encoding["x"], encoding["y"]
-            if any(key in axis for axis in (x, y) for key in ("aggregate", "bin", "timeUnit")):
+            if any(
+                not isinstance(axis, dict)
+                or axis.get("type", "quantitative") != "quantitative"
+                or axis.get("scale", {}) not in ({}, {"type": "linear"})
+                or set(axis) - {"field", "type", "scale", "title", "axis"}
+                for axis in (x, y)
+            ):
                 return False
             pairs = [(row[x["field"]], row[y["field"]]) for row in rows]
             if any(type(v) not in (int, float) for pair in pairs for v in pair):

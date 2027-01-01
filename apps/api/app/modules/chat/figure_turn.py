@@ -655,7 +655,7 @@ async def attach_figure(state: FinalizeState) -> str:
         return state.text
     fence = "\n\n".join(kept)
     if isinstance(choice, FigureChoice):
-        reply = choice.without_duplicates(reply)
+        reply = choice.without_duplicates(reply, result)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
     # Under the empty heading the reply gave its picture, when its sketch there went; else a
     # physics setup's scene goes above the graphs of its motion the reply drew itself.
