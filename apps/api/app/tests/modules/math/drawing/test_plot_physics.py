@@ -33,9 +33,9 @@ def test_a_formula_with_its_unit_after_a_bracket_is_read(question: str, expr: st
 
 @pytest.mark.parametrize("formula", ["(x + 1) k", "(x + 1) x"])
 def test_a_letter_after_a_bracket_that_is_no_unit_stays(formula: str) -> None:
-    from app.modules.math.drawing.plot_question import _without_unit
+    from app.modules.math.drawing.plot_formula_text import without_unit
 
-    assert _without_unit(formula) == formula
+    assert without_unit(formula) == formula
 
 
 def test_a_force_displacement_graph_draws_the_question_s_force() -> None:
@@ -76,9 +76,9 @@ def test_a_unit_is_read_only_where_it_is_one(question: str, y: str, drawn: bool)
 
 @pytest.mark.parametrize("formula", ["2 pi", "(x + 1) pi", "2 sin s", "3 cos t"])
 def test_a_constant_or_a_function_s_argument_is_no_unit(formula: str) -> None:
-    from app.modules.math.drawing.plot_question import _without_unit
+    from app.modules.math.drawing.plot_formula_text import without_unit
 
-    assert _without_unit(formula) == formula
+    assert without_unit(formula) == formula
 
 
 @pytest.mark.parametrize("formula", ["sinx", "cosx", "lnx"])

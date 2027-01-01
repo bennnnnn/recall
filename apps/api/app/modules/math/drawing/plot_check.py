@@ -23,7 +23,7 @@ from app.modules.math.drawing.plot_reading import number as value
 from app.modules.math.drawing.plot_reading import same_number
 from app.modules.math.drawing.plot_scene import DrawnCurve, Place, Scene
 from app.modules.math.drawing.plot_x import Interval
-from app.modules.math.drawing.real_curve import RealFunction, X
+from app.modules.math.drawing.real_curve import RealFunction, X, defined_at
 from app.modules.math.tool_check import same_value
 
 _WRITTEN_X = Symbol("x")
@@ -141,12 +141,38 @@ def stated_end(number: Any, question: PlotQuestion, meet: float) -> Any | None:
     return None
 
 
+def _crossing_x(question: PlotQuestion) -> float | None:
+    # Two straight lines can meet beyond both intercepts. Include their
+    # crossing in the bounded search before sampling or looking for marks.
+    lines = {w.expr for w in question.formulas if w.defines}
+    if len(lines) == 2 and all(
+        f.free_symbols <= {_WRITTEN_X}
+        and f.is_polynomial(_WRITTEN_X)
+        and f.diff(_WRITTEN_X).is_number
+        for f in lines
+    ):
+        first, second = lines
+        delta = first - second
+        slope = delta.diff(_WRITTEN_X)
+        if slope.is_number and slope.is_zero is False:
+            x = -delta.subs(_WRITTEN_X, 0) / slope
+            if x.is_real and x.is_finite:
+                return float(x)
+    return None
+
+
 def reach(question: PlotQuestion) -> float:
     """How far out places are looked for: 10, or three times the farthest value the question
     says of x. A number said of something else ("(12 marks)", "after 100 seconds") moves
     nothing: it drew sin x on [-38.9, 5.9]."""
     far = [abs(float(v)) for v in question.x_values if math.isfinite(float(v))]
-    return min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
+    limit = min(_FARTHEST, max([_REACH, *(3 * v for v in far)]))
+    # Only two affine functions have a known, unique crossing that can
+    # safely extend the window beyond the numerical search.
+    crossing = _crossing_x(question)
+    if crossing is not None and math.isfinite(3 * crossing):
+        return max(limit, 3 * abs(crossing))
+    return limit
 
 
 def edge_function(name: str, scene: Scene) -> RealFunction | None:
@@ -162,6 +188,11 @@ def edge_function(name: str, scene: Scene) -> RealFunction | None:
     return None
 
 
+def contains_point(curve: DrawnCurve, x: Any) -> bool:
+    span = curve.span_holding(float(x))
+    return span is not None and defined_at(span.fn.expr, x)
+
+
 def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
     """Where ``curve`` meets each other curve and line the picture draws."""
     own = curve.single
@@ -174,14 +205,61 @@ def crossings(curve: DrawnCurve, scene: Scene) -> list[Place]:
         edge = edge_function(other, scene)
         if edge is None:
             line = scene.lines.get(other)
-            if line is not None and line.vertical is not None:
+            if (
+                line is not None
+                and line.vertical is not None
+                and contains_point(curve, line.vertical)
+            ):
                 found.append(Place(line.vertical, own.at(float(line.vertical))))
             continue
         difference = RealFunction(own.expr - edge.expr)
-        for x in zeros(difference.values, low, high):
-            exact = snapped(x, [], difference.expr)
-            found.append(Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(x)))
+        delta = difference.expr
+        if delta.is_polynomial(X) and (slope := delta.diff(X)).is_number:
+            if slope.is_zero is not False:
+                continue
+            candidates = [-delta.subs(X, 0) / slope]
+        else:
+            candidates = [snapped(x, [], delta) for x in zeros(difference.values, low, high)]
+        for exact in candidates:
+            if not exact.is_real or not exact.is_finite:
+                continue
+            partner = scene.curves.get(other)
+            if not contains_point(curve, exact) or (partner and not contains_point(partner, exact)):
+                continue
+            found.append(
+                Place(exact, own.exact_at(exact) if exact.is_Rational else own.at(float(exact)))
+            )
     return [p for p in found if math.isfinite(float(p.y))]
+
+
+_CROSSING = re.compile(r"\b(?:meets?|intersect\w*|cross(?:es|ing)?)\b")
+_AXIS_TARGET = re.compile(r"\s+(?:with\s+)?(?:the\s+)?[xy][ -]axis\b")
+
+
+_EXCLUDED = re.compile(r"\b(?:not|no|without|except|omit|exclude)\b|n['\u2019]t\b")
+_CLAUSE_BREAK = re.compile(r"[.;?!]|\b(?:but|then)\b")
+
+
+# "Without using a calculator, graph ... and label ...": the exclusion ends at its comma.
+_OPENING_EXCLUSION = re.compile(r"^\s*without\b[^,]*,")
+
+
+def _requested(words: str) -> list[str]:
+    """Only infer marks from the affirmative part of each instruction."""
+    return [
+        _EXCLUDED.split(_OPENING_EXCLUSION.sub("", clause), maxsplit=1)[0]
+        for clause in _CLAUSE_BREAK.split(words)
+    ]
+
+
+def asks_pair_crossing(question: PlotQuestion) -> bool:
+    """A request can name both kinds of crossings. Bind each occurrence
+    to its own target rather than suppressing all marks on seeing an axis."""
+    return any(
+        not _AXIS_TARGET.match(clause, match.end())
+        for clause in _requested(question.words)
+        for match in _CROSSING.finditer(clause)
+    )
 
 
 # The places a question asks a tangent or a point to stand at, by the words that ask: whole
@@ -197,19 +275,21 @@ _ASKED_PLACES = (
     (re.compile(r"\binflections?\b"), "inflections"),
     (
         re.compile(
-            r"\b(?:x-)?intercepts?\b|(?<!square )(?<!cube )\broots?\b|\bzeros?\b|\bx-axis\b"
+            r"(?<!\by[ -])\b(?:x[ -])?intercepts?\b|"
+            r"(?<!square )(?<!cube )\broots?\b|\bzeros?\b|\bx-axis\b"
         ),
         "roots",
     ),
-    (re.compile(r"\b(?:meets?|intersect\w*|cross(?:es|ing)?)\b"), "crossings"),
-    (re.compile(r"\by-(?:axis|intercepts?)\b|\bintercepts\b"), "y-axis"),
+    (_CROSSING, "crossings"),
+    (re.compile(r"\by[ -](?:axis|intercepts?)\b|(?<!\bx[ -])\bintercepts\b"), "y-axis"),
     (re.compile(r"\borigin\b"), "origin"),
 )
 
 
 def asked_places(question: PlotQuestion) -> list[str]:
     """The kinds of place the question's words ask for: "turns", "roots", "crossings"…"""
-    return [kind for pattern, kind in _ASKED_PLACES if pattern.search(question.words)]
+    clauses = _requested(question.words)
+    return [kind for pattern, kind in _ASKED_PLACES if any(pattern.search(c) for c in clauses)]
 
 
 def places_of(curve: DrawnCurve, scene: Scene, question: PlotQuestion) -> list[Any]:

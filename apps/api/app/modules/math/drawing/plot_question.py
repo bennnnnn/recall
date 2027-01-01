@@ -23,6 +23,8 @@ from typing import Any
 
 from sympy import Expr, Rational, Symbol
 
+from app.modules.math.drawing.plot_equations import affine_functions, compound_left
+from app.modules.math.drawing.plot_formula_text import GIVEN, as_written, maths_word, without_unit
 from app.modules.math.drawing.plot_reading import (
     Condition,
     conditions,
@@ -38,7 +40,6 @@ from app.modules.math.drawing.plot_x import (
     revolution_axis,
 )
 from app.modules.math.figure.grounding import written_numbers, written_pairs
-from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.modules.math.match.numerical_methods import (
     estimates_named,
     interval_counts,
@@ -46,14 +47,12 @@ from app.modules.math.match.numerical_methods import (
     rectangle_sides,
     sums_named,
 )
-from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tool_check import (
     parse_formula,
     same_value,
     written_expressions,
     written_relations,
 )
-from app.services.solving import SolveServiceError
 from app.services.stem.graph_facts import GraphFactReader, GraphFacts
 
 # Where a formula written after "=" ends: a clause's punctuation or a word of English.
@@ -238,17 +237,20 @@ class PlotQuestion:
 
 def _equals_spans(text: str) -> list[tuple[str, str, int]]:
     """Each "name = formula" the text writes, the formula cut at a clause's end, with where
-    the formula ends."""
+    the formula ends. A compound left side has no definition name."""
     found: list[tuple[str, str, int]] = []
     for at in [i for i, ch in enumerate(text) if ch == "="]:
         if text[at - 1 : at] in {"<", ">", "!", "="} or text[at + 1 : at + 2] == "=":
             continue
         head = text[:at].rstrip()
-        name = head[-4:] if head.endswith(")") and head[-4:-3].isalpha() else head[-1:]
+        # Only a complete function name can end in a closing parenthesis.
+        # An expression like 2(x+y) is a compound left side.
+        signature = re.search(r"[A-Za-z]\([A-Za-z]\)$", head)
+        name = signature[0] if signature else head[-1:]
         words: list[str] = []
         for word in text[at + 1 :].split(" "):
             bare = word.strip().lower().rstrip(".,;:")
-            prose = len(bare) >= 3 and bare.isalpha() and not _maths_word(bare)
+            prose = len(bare) >= 3 and bare.isalpha() and not maths_word(bare)
             if bare in _ENDS or prose or any(mark in word for mark in ";\n"):
                 if any(mark in word for mark in ";\n"):
                     words.append(re.split(r"[;\n]", word)[0])
@@ -262,66 +264,10 @@ def _equals_spans(text: str) -> list[tuple[str, str, int]]:
         formula = " ".join(words).strip().rstrip(".,;:")
         if name.strip() and formula:
             end = at + 1 + len(" ".join(words))
-            found.append((name.strip(), formula, end))
+            found.append(
+                ("" if name == ")" or compound_left(head, name) else name.strip(), formula, end)
+            )
     return found
-
-
-# The one-letter units a formula is written with ("(9 - x/2) N", "(3t + 2) m"). Not C, the
-# constant of an antiderivative ("y = (x + 1) C"); the unit registry's other letters (c, e,
-# k, F, R, ...) are constants a question writes too, so it is no list of them.
-_LETTER_UNITS = frozenset({"m", "s", "g", "N", "J", "W", "V", "A", "K", "\u03a9"})
-# A unit's power or rate ("s^-1", "m/s"): a unit, never the letter a question gives a value.
-_POWER_OR_RATE = re.compile(r"/|\^|\*\*|[\u00b2\u00b3]")
-# The words a formula is written with, the parser's own function names: any other word of
-# three letters or more is prose, and ends it ("F = (9 - x/2) N moves a body ...").
-_MATH_WORDS = MATH_FUNCTION_NAMES | frozenset(GREEK_NAMES) | {"pi", "max", "min", "sgn"}
-
-
-def _maths_word(word: str) -> bool:
-    """A function name, or one glued to its argument's letters as the parser reads it
-    ("sinx", "cosx", "lnx", "sinht"); "since" is prose."""
-    return word in _MATH_WORDS or any(
-        word.startswith(name) and _an_argument(word[len(name) :]) for name in MATH_FUNCTION_NAMES
-    )
-
-
-def _an_argument(glued: str) -> bool:
-    """What a function name is glued to: one letter or π ("sinx", "cospi"); "since" is
-    prose."""
-    return len(glued) == 1 or glued == "pi"
-
-
-# A letter the text gives a value ("where m = 3"): a factor, never a unit.
-_GIVEN = re.compile(r"(?<![A-Za-z])([A-Za-z])\s*=\s*[-+]?\d")
-
-
-def _without_unit(formula: str, given: frozenset[str] = frozenset()) -> str:
-    """ "t² - 4t + 3 m/s" without its unit: the last word (or two, "m s") when it is a unit,
-    never a letter the text gives a value (``given``: "y = (x + 1) m, where m = 3") unless
-    written as a unit's power or rate ("m s^-1" beside "s = 0"). After a number: letters
-    and a slash, or two or more letters. After a bracket or the formula's variable ("x =
-    t^2 - 4t m"): those, or a one-letter unit (``_LETTER_UNITS``); and never a letter the
-    formula is written in ("(x + 1) x"). Another lone letter is a factor ("(x + 1) k",
-    "(x + 1) C")."""
-    for _ in range(2):
-        head, _, last = formula.rpartition(" ")
-        head = head.rstrip()
-        bare = re.sub(r"(?:\^|\*\*)?\(?-?[0-9\u00b2\u00b3]+\)?", "", last.replace("/", ""))
-        given_value = bare in given and _POWER_OR_RATE.search(last) is None
-        if not head or not bare.isalpha() or given_value or bare.lower() in _MATH_WORDS:
-            return formula  # "2 pi" and "(x + 1) pi" end in a constant, not a unit
-        if head.rsplit(" ", 1)[-1].lower() in _MATH_WORDS:
-            return formula  # "2 sin s": the last word is the function's argument
-        if head[-1:].isdigit() and (len(bare) > 1 or "/" in last):
-            formula = head
-            continue
-        unit_like = len(bare) > 1 or "/" in last or bare in _LETTER_UNITS
-        written_in = re.search(rf"(?<![A-Za-z]){re.escape(bare)}(?![A-Za-z])", head)
-        after = head[-1:] == ")" or head[-1:].isalpha()
-        if not (after and unit_like and not written_in):
-            return formula
-        formula = head
-    return formula
 
 
 def sideways(name: str, expr: Any) -> bool:
@@ -332,16 +278,16 @@ def sideways(name: str, expr: Any) -> bool:
 
 def _formulas(text: str) -> list[Written]:
     found: list[Written] = []
-    given = frozenset(_GIVEN.findall(text))
+    given = frozenset(GIVEN.findall(text))
     for name, formula, _end in _equals_spans(text):
         if _AT_A_POINT.fullmatch(name) or not (name.isalpha() or _DEFINES_NAME.fullmatch(name)):
             continue  # "f(2) = 4" is a value at a point; "f'(x) =" a derivative, not f
-        bare = _without_unit(formula, given)
+        bare = without_unit(formula, given)
         parsed = parse_formula(bare)
         if isinstance(parsed, Expr):
             defines = name == "y" or _DEFINES_NAME.fullmatch(name) is not None
             unit = formula[len(bare) :].strip()
-            found.append(Written(name[0], parsed, defines, _as_written(bare, parsed), unit))
+            found.append(Written(name[0], parsed, defines, as_written(bare, parsed), unit))
     for lhs, op, rhs in written_relations(text):
         if op == "=" and isinstance(lhs, Symbol):
             found.append(Written(str(lhs), rhs, str(lhs) == "y"))
@@ -351,18 +297,12 @@ def _formulas(text: str) -> list[Written]:
             # An equation in one variable ("x² - 4 = 0", "x² = 4"): solved graphically, its
             # two sides are its curves, and so is their difference, whose roots it asks for.
             found += [Written("", side, side.is_number) for side in (lhs, rhs, lhs - rhs)]
+    if "x" in text and "y" in text and "=" in text:
+        for line in affine_functions(text):
+            if not any(w.name == "y" and w.expr == line for w in found):
+                found.append(Written("y", line, True))
     found += [Written("", expr) for expr in written_expressions(text)]
     return found
-
-
-def _as_written(formula: str, parsed: Any) -> Any | None:
-    """``formula`` read as it is written, SymPy's simplifications left undone."""
-    letters = sorted(str(symbol) for symbol in parsed.free_symbols)
-    try:
-        raw = parse_expression(formula, letters, evaluate=False)
-    except (SolveServiceError, SyntaxError, TypeError, ValueError, AttributeError):
-        return None
-    return raw if isinstance(raw, Expr) else None
 
 
 def _written_with(rest: str, letters: frozenset[str]) -> Domain | None:
@@ -456,9 +396,33 @@ def _domains(part: str, letters: frozenset[str]) -> list[Domain]:
     ("f: [0, 3] → R, f(x) = x²")."""
     found: list[Domain] = []
     mapped = _MAPPED.search(part)
-    given = frozenset(_GIVEN.findall(part))
+    given = frozenset(GIVEN.findall(part))
+    start = 0
     for name, formula, end in _equals_spans(part):
-        parsed = parse_formula(_without_unit(formula, given))
+        equation, start = part[start:end], end
+        if not name or name in {"x", "y"}:
+            restriction = _written_with(part[end:], letters)
+            vertical = (
+                _written_with(part[end:], frozenset("y"))
+                if not restriction or name == "x"
+                else None
+            )
+            # A direct y definition already retains its x restriction below.
+            # Its output bounds need the same inverse as an implicit line.
+            if (vertical or (restriction and name != "y")) and (
+                lines := affine_functions(equation)
+            ):
+                line = lines[-1]
+                slope = line.coeff(Symbol("x"))
+                if vertical and slope.is_zero is False:
+                    offset = line.subs(Symbol("x"), 0)
+                    bounds = tuple(c.on_affine_input(slope, offset) for c in vertical.conditions)
+                    found.append(Domain(line, bounds, vertical.named))
+                elif restriction:
+                    found.append(Domain(line, restriction.conditions, restriction.named))
+            if not name:
+                continue
+        parsed = parse_formula(without_unit(formula, given))
         if not isinstance(parsed, Expr) or sideways(name, parsed):
             continue
         if mapped is not None and name[0] == mapped.group(1):

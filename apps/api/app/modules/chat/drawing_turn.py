@@ -62,7 +62,7 @@ from app.services.solving import (
 )
 from app.services.stem.question_parts import labelled_parts_by_label
 from app.services.subjects.registry import SubjectFigure, subject_adapter
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import has_closed_fence, iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -512,6 +512,30 @@ def _what_the_reply_taught(ctx: StreamContext, texts: Sequence[str]) -> str | No
     return "\n\n".join(reversed(replies)) or None
 
 
+def _sideways_pair(text: str) -> bool:
+    """A sampled y-input pair still needs a Cartesian plot. Its samples
+    are in (y, x) order. A checked plot already has its axes in order."""
+    seen = False
+    for fence in iter_fences(text):
+        if not fence.closed or fence.lang != "graph":
+            continue
+        try:
+            spec = json.loads(text[fence.body_start : fence.body_end])
+        except ValueError:
+            return False
+        if not (
+            isinstance(spec, dict)
+            and spec.get("type") == "function"
+            # Either curve of the pair: the phone draws both on one pair of axes.
+            and "y" in {spec.get("variable"), spec.get("variable2")}
+            and spec.get("points")
+            and spec.get("points2")
+        ):
+            return False
+        seen = True
+    return seen
+
+
 async def attach_drawing(state: FinalizeState) -> str:
     """The reply's described picture under the empty heading the reply gave its kind, else
     under the reply, what stood in for it taken out; in a reply in parts, each part's
@@ -528,9 +552,21 @@ async def attach_drawing(state: FinalizeState) -> str:
     if drawing is None or figure is None or state.was_cancelled:
         return text
     descriptions = list(dict.fromkeys([*drawing.descriptions, *written]))
-    if not descriptions or not _still_wanted(ctx, drawing, state.settings):
+    if not _still_wanted(ctx, drawing, state.settings):
         return text
     line = ctx.user_message_content or ""
+    if not descriptions:
+        # A missing description can still leave two complete equations to plot.
+        decision = settled_result(ctx.live_read)
+        if not (
+            drawing.subject == "math"
+            and decision is not None
+            and decision.subject == "maths"
+            and decision.picture == "graph"
+            and line.count("=") == 2
+            and not has_closed_fence(text, "graph")
+        ) and not (drawing.subject == "math" and _sideways_pair(text)):
+            return text
     users = [line, *earlier_user_lines(ctx.recent_messages, line)]
     texts = list(users)
     # Maths only: a physics illustration is drawn only from text with no value in it, and the

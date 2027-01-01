@@ -15,13 +15,15 @@ from typing import Any
 from sympy import Symbol
 
 from app.modules.math.drawing import plot_marks, plot_regions, plot_solid, plot_volumes
-from app.modules.math.drawing.plot_check import asked_places
+from app.modules.math.drawing.plot_check import asked_places, asks_pair_crossing, reach
 from app.modules.math.drawing.plot_curves import add_curves
 from app.modules.math.drawing.plot_draw import draw_plot
+from app.modules.math.drawing.plot_enclosed import complete_enclosure
 from app.modules.math.drawing.plot_items import (
     Asymptotes,
     Average,
     Axis,
+    AxisNames,
     Curve,
     KeyPoints,
     Line,
@@ -48,6 +50,7 @@ from app.modules.math.tool_check import same_value, written_relations, written_v
 from app.services.stem.card_text import without_emphasis
 from app.services.stem.graph_facts import GraphFactReader
 from app.services.stem.latex_markup import without_markup
+from app.services.text.md_fence_scan import strip_closed_fences
 
 logger = logging.getLogger(__name__)
 _MOST_LINE_CURVES = 4
@@ -68,23 +71,51 @@ def plot_spec(
     question = read_plot_question(texts, facts, onto_earlier=onto)
     if onto:
         read = [*_earlier_curves(read, question), *read]
-    working = _both_signs(reply)
+    # A solver graph may be replaced by this plot. Its sampled coordinates
+    # are neither written working nor evidence for an answer label.
+    working = _both_signs(strip_closed_fences(reply, "graph"))
     scene = Scene(
-        reply_values=tuple(written_values(working)),
+        reply_values=tuple(written_values(without_emphasis(working))),
         reply_lines=written_lines(working),
         asked=tuple(asked_places(question)),
     )
     add_curves(read, question, scene)
     if not scene.curves:
-        _lines_as_curves(scene)
+        _lines_as_curves(scene, reach(question))
     if not scene.curves:
         return None
+    # A two-edge graph can be complete except for the requested marks.
+    # Use the same verified coordinates and label checks as explicit marks.
+    if (
+        "crossings" in scene.asked
+        and len(scene.curves) + len(scene.lines) == 2
+        and all(isinstance(item, AxisNames | Curve | Line | Point | KeyPoints) for item in read)
+    ):
+        if {"roots", "y-axis"}.intersection(scene.asked):
+            _lines_as_curves(scene, reach(question))
+            for name in scene.curves:
+                if not any(
+                    isinstance(i, KeyPoints) and i.of == name and "intercepts" in i.show
+                    for i in read
+                ):
+                    read.append(KeyPoints(item="points", of=name, show=["intercepts"]))
+        if asks_pair_crossing(question) and not any(
+            isinstance(item, KeyPoints) and item.of in scene.curves and "crossings" in item.show
+            for item in read
+        ):
+            # A curve with a hole has two spans; its crossings are looked for from the other.
+            target = next(
+                (n for n, c in scene.curves.items() if c.single), next(iter(scene.curves))
+            )
+            read.insert(0, KeyPoints(item="points", of=target, show=["crossings"]))
     # A slice and a solid are cut from a region and turned about an axis: they come last.
     for item in sorted(read, key=lambda found: isinstance(found, Slice | Solid)):
         try:
             _add(item, question, scene)
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
+    if not question.x_intervals:
+        complete_enclosure(question.words, scene)
     return draw_plot(scene)
 
 
@@ -145,14 +176,16 @@ def _axes_by_name(read: list[Any]) -> list[Any]:
     ]
 
 
-def _lines_as_curves(scene: Scene) -> None:
+def _lines_as_curves(scene: Scene, far: float) -> None:
     """A picture of lines alone (a triangle's three sides) draws its stated lines as its
     curves, so shading between them holds as between any curves."""
     for name, line in list(scene.lines.items()):
         if line.vertical is None and len(scene.curves) < _MOST_LINE_CURVES:
             expr = line.slope * X + line.offset
             shape = formula_shape(expr, None)
-            curve = DrawnCurve(name, line.label, line.color, shape, held=line.held)
+            curve = DrawnCurve(
+                name, line.label, line.color, shape, search=(-far, far), held=line.held
+            )
             scene.curves[name] = curve
             del scene.lines[name]
 

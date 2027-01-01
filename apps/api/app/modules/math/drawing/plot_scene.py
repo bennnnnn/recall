@@ -114,6 +114,15 @@ class DrawnCurve:
         low, high = self.search
         return [(s, *inside) for s in self.shape.spans if (inside := _inside(s, low, high))]
 
+    def covers(self, low: float, high: float) -> bool:
+        """The whole interior of a shaded interval has a drawn edge."""
+        end = low
+        for _, start, stop in sorted(self._each(), key=lambda part: part[1]):
+            if start > end + 1e-9:
+                break
+            end = max(end, stop)
+        return end >= high - 1e-9
+
     def span_at(self, x: float) -> Span | None:
         for span, low, high in self._each():
             if low <= x <= high:
@@ -327,9 +336,18 @@ class Scene:
         return next((c for c in range(PALETTE) if c not in free), NEUTRAL_COLOR)
 
     def add_point(self, point: DrawnPoint) -> None:
+        # Without numerical working the checked crossing supplies its own
+        # coordinates. Keep that evidence if an intercept was marked first.
+        checked = (
+            point.meet and "crossings" in self.asked and not (self.reply_values or self.reply_lines)
+        )
+        if checked:
+            point.held = ()
         for seen in self.points:
             near = 1e-6 * max(1.0, abs(point.x), abs(point.y))
             if abs(seen.x - point.x) < near and abs(seen.y - point.y) < near:
+                if checked:
+                    seen.held = ()
                 seen.label = seen.label or point.label
                 seen.meet = seen.meet and point.meet
                 seen.kinds = seen.kinds | point.kinds

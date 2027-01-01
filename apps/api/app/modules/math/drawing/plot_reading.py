@@ -117,6 +117,10 @@ class Condition:
     op: str
     value: Any
 
+    def on_affine_input(self, slope: Any, offset: Any) -> Condition:
+        """Transfer a bound on y to x in y = slope*x + offset."""
+        return Condition(_FLIPPED[self.op] if slope < 0 else self.op, (self.value - offset) / slope)
+
 
 def conditions(text: str, variables: frozenset[str] = frozenset("x")) -> list[Condition]:
     """The comparisons of the variable ``text`` writes, each with the variable on the left
