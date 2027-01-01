@@ -20,7 +20,7 @@ nothing.
 When in doubt, nothing changes. A card and its chain are compared only when the card writes
 exactly the unit its chain last wrote (the same unit, the same prefix), read for certain, or
 neither writes one: a card in kJ under a chain in J, in °C under one in K, or in rad/s, %
-or rev/min, stands. No unit is ever converted. A card stands too when it states another
+or rev/min, stands. Unit equivalence only identifies a repeated measurement in parentheses. A card stands too when it states another
 value its part worked out (the largest of five accelerations is no slip of the last), its
 size without the sign, a count rounded as asked (4 buses for 3.75), the server's value, or
 its chain's value times or over a number the question states (a day's 10 kWh carded as the
@@ -82,6 +82,7 @@ class Corrected:
     last: bool = False
     # The chain's value: the closing prose writes it in its own notation.
     value: float = 0.0
+    repeat: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -197,6 +198,7 @@ def _fix(card: CardRead, chain: Chain, new: str, kind: str, slip: str) -> Correc
         card.body_end,
         card.last,
         chain.value,
+        card.repeat,
     )
 
 
@@ -240,6 +242,13 @@ def _applied(text: str, fix: Corrected) -> str:
     closing lines after the reply's last card said as the right one, in the prose's own
     notation: only a number of three figures, never one the working wrote before the card
     too (which mention is the card's is unknown)."""
+    # The repeated measurement describes the old value. Drop it only when
+    # correcting the card, leaving every unchanged card as it was written.
+    removed = 0
+    if fix.repeat:
+        start, end = fix.repeat
+        text = text[:start] + text[end:]
+        removed = end - start
     text = f"{text[: fix.start]}{fix.shown}{text[fix.end :]}"
     plain = plain_arithmetic(fix.said.replace("−", "-")) or fix.said
     figures = len(plain.strip("()-").partition("e")[0].replace(".", "").strip("0"))
@@ -249,7 +258,7 @@ def _applied(text: str, fix: Corrected) -> str:
     wrong = repeats({fix.said, plain})
     if wrong.search(text[: fix.start]) is not None:
         return text
-    body_end = fix.body_end + len(fix.shown) - (fix.end - fix.start)
+    body_end = fix.body_end - removed + len(fix.shown) - (fix.end - fix.start)
     closing = closing_end(text, body_end)
     said = shown_like(fix.value, fix.said)
     tail = said_again(text[body_end:closing], wrong, said, dropped=False)

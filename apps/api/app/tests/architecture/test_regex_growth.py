@@ -315,7 +315,7 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a remark's last join", "services.stem.remark_after_answer:_TRAILING_JOIN", "sub", _RUN),
     ("a unit's group at the end", "chat.worked.working_check:_UNIT_TAIL", "sub", "1 " + _RUN + "a"),
     ("a plain power of ten", "chat.worked.working_check:_SCIENTIFIC_PLAIN", "sub", _DIGITS + " "),
-    ("only a unit", "chat.worked.working_chain:_ONLY_UNIT", "match", _RUN + "!"),
+    ("only a unit", "chat.worked.numeric_card:_ONLY_UNIT", "match", _RUN + "!"),
     ("a vector's components", "services.stem.final_value:_COMPONENTS", "sub", _DIGITS),
     ("a table's rule", "services.stem.sketches:_TABLE_RULE", "match", _RUN),
     ("π named", "services.stem.stated_pi:_NAMED", "sub", _RUN),
