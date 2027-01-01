@@ -425,6 +425,7 @@ def test_a_field_direction_no_reader_takes_draws_no_axes(way: str) -> None:
         "Find the magnitude and direction of the force.",
         "What is the direction of the magnetic force?",
         "Find the force. In which direction does it act?",
+        "Find the force and its direction.",
     ],
 )
 def test_the_direction_a_question_asks_for_states_none(ask: str) -> None:
