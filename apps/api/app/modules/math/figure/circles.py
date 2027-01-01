@@ -348,5 +348,9 @@ def _unit_circle(request: FigureRequest) -> FigureSpec | None:
     drawing.line(figure.centre, foot)
     drawing.line(foot, tip, dashed=True)
     drawing.angle(figure.centre, right, tip, angle_label(degrees))
+    # In the second quadrant the triangle meets the negative x-axis. Its
+    # acute angle is distinct from the rotation measured from positive x.
+    if degrees > 90:
+        drawing.angle(figure.centre, tip, left)
     drawing.angle(foot, figure.centre, tip, right=True)
     return drawing.spec()

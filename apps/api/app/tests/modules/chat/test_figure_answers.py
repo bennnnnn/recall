@@ -230,6 +230,21 @@ def test_any_other_picture_is_left_alone(fence: str) -> None:
     assert with_found_values(fence, "$x = 5\\text{ cm}$") == fence
 
 
+@pytest.mark.parametrize("degrees", [15, 60, 105, 120, 135, 150, 165])
+def test_unit_circle_keeps_the_given_rotation_and_marks_the_worked_reference(degrees: int) -> None:
+    fence = _drawn(
+        f"Draw {degrees} degrees on a unit circle with the reference angle.",
+        {"kind": "circle", "shape": "circle", "measures": [_m("angle", degrees)]},
+    )
+    labels = {f"{degrees}°"}
+    assert _labels(fence) == labels
+    assert _labels(with_found_values(fence, "The reference angle is 42°.")) == labels
+    reference = min(degrees, 180 - degrees)
+    worked = with_found_values(fence, f"The reference angle is {reference}°.")
+    assert _labels(worked) == labels | {f"{reference}°"}
+    assert len(_spec(worked)["angles"]) == (3 if degrees > 90 else 2)
+
+
 def test_a_decimal_comma_keeps_the_questions_letter() -> None:
     fence = _figure(
         "right_triangle",
