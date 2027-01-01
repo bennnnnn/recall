@@ -5,14 +5,16 @@ from __future__ import annotations
 import re
 
 from app.core.readings import reading
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.services.stem.symbolic_text import strip_inline_math_delimiters
 
 _GRAPH = r"(?:graph|plot|sketch|draw)"
 _LINE = r"on\s+(?:a|the)\s+number\s+line"
 _TARGET = r"(?:it|(?:the\s+)?(?:answer|solution(?:\s+set)?))"
+# A polite opener says nothing of the inequality: "Can you please solve …".
+_POLITE = r"(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?"
 _NUMBER_LINE = re.compile(
-    rf"(?:please\s+)?(?:solve\s+(?P<before>and\s+{_GRAPH}\s+)?)?(?:the\s+inequality\s+)?"
+    rf"{_POLITE}(?:solve\s+(?P<before>and\s+{_GRAPH}\s+)?)?(?:the\s+inequality\s+)?"
     r"(?P<math>[-+*/^().\d\s|\u2212a-zπ²³<>≤≥=]+?)"
     rf"(?P<after>(?:\s+and\s+|[.,;]\s*)(?:{_GRAPH}\s+{_TARGET}(?:\s+{_LINE})?"
     rf"|show\s+{_TARGET}\s+{_LINE})|\s+{_LINE})?[.?]*",
@@ -23,10 +25,11 @@ _COMPARISON = re.compile(r"<=|>=|[<>≤≥]")
 # distinct from prose, including unsupported function names.
 _ABSOLUTE = re.compile(r"\bAbs(?=\s*\()")
 _WORD = re.compile(r"[a-z]{2,}", re.I)
-# The names an endpoint is written with ("2x < sqrt(2)", "x < pi"). Any other word is prose.
-_MATHS_WORDS = MATH_FUNCTION_NAMES | {"pi"}
+# The names an endpoint is written with ("2x < sqrt(2)", "x < pi") and the Greek keys' ("2theta
+# + 3 < 7"). Any other word is prose.
+_MATHS_WORDS = MATH_FUNCTION_NAMES | {"pi", *GREEK_NAMES}
 _REGION = re.compile(
-    rf"(?:please\s+)?{_GRAPH}\s+(?P<body>.+?)"
+    rf"{_POLITE}{_GRAPH}\s+(?P<body>.+?)"
     r"(?:(?:[.;,]\s*|\s+and\s+)shade\s+(?:the\s+)?(?:overlap|intersection|common region))?[.?]*",
     re.I | re.S,
 )
