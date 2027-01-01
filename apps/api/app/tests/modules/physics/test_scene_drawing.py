@@ -345,3 +345,28 @@ def test_a_pendulum_no_simple_pendulum_law_gives_is_never_drawn_as_one(question:
     no reading holds the picture: a refusal, never a picture of another setup."""
     described = _scene(scene="pendulum", values={"length": "1 m"})
     assert scene_fences([described], [question]) == []
+
+
+@pytest.mark.parametrize(
+    "quantities",
+    [
+        "time of flight, range and maximum height",
+        "the maximum height and the range",
+        "its range, its maximum height, and its time of flight",
+    ],
+)
+def test_listed_quantities_share_one_checked_scene(quantities: str) -> None:
+    question = (
+        "A ball is launched from ground at 20 m/s at 30° above horizontal. Take g = 10 m/s². "
+        f"Work out {quantities}. Animate the flight and label the path, velocity and peak."
+    )
+    block = _scene(scene="projectile", values={"speed": "20 m/s", "angle": "30°", "g": "10 m/s²"})
+    (fence,) = figure_read.problem_fences([block], question, [], True)
+    spec = json.loads(fence.splitlines()[1])
+    assert spec["type"] == "projectile_motion"
+    assert spec["bodies"][0]["path"][-1][0] == pytest.approx(34.641, abs=0.01)
+    assert {v["label"] for v in spec["vectors"]} >= {"H = 5 m", "R = 34.64 m"}
+    wrong = block.replace("20 m/s", "40 m/s")
+    assert not figure_read.problem_fences([wrong], question, [], True)
+    changed = question.replace("above horizontal", "from the vertical")
+    assert not figure_read.problem_fences([block], changed, [], True)

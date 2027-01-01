@@ -59,6 +59,13 @@ def test_the_table_is_the_fixtures_the_phone_reads() -> None:
     assert json.loads(_FIXTURE.read_text(encoding="utf-8")) == WORKED_WORDS
 
 
+def test_the_check_under_the_card_is_in_the_layouts_language() -> None:
+    reply = WORKED + "\n\n**Check**\n\n$0 + 5(5) = 25$\n\n**Check (a):**\n$25 = 25$"
+    shown = localized_working(reply, "es")
+    assert "**Comprobación**" in shown and "**Comprobación (a):**" in shown
+    assert "**Check" not in shown
+
+
 def test_a_spanish_layout_is_written_in_spanish() -> None:
     shown = localized_working(WORKED, "es")
     for line in (

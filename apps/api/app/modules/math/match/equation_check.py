@@ -30,13 +30,18 @@ _GROUP_END = re.compile(
 )
 _SEPARATOR = re.compile(r"(?:[,;]\s*(?:and\s+)?|\s+and\s+|\.\s+|\n+)", re.I)
 _TARGET = re.compile(r"for\s+([a-z])\s*:?", re.I)
+# "Solve 3x = 9 for x and check": the unknown named after the equation stays in the question.
+_FOR_UNKNOWN = re.compile(r"\s*,?\s*for\s+([a-z])(?![\w^²³])", re.I)
+# What may still name something else to check: a number, a symbol or a letter on its own.
+_NAMES_A_VALUE = re.compile(r"(?!a\s)[^\W\d_](?<![^\W_]{2})(?![^\W_])|[^\sA-Za-z,.;:?!'\u2019-]")
 _AFTER = re.compile(
     rf"[\s,.;:]*(?:(?:and\s+)?then\s+|and\s+)?(?:please\s+)?{_ACTION}\b"
     r"(?:\s+(?:it|them|(?:the\s+value\s+of\s+)?(?P<letter>[a-z])"
     r"|(?:(?:your|the|both|each|all|every)\s+)?(?:answers?|solutions?|results?|roots?)))?"
     r"(?:\s+by\s+(?:substitution|(?:plugging|substituting)\s+"
     r"(?:it|them|the\s+answer)\s+back(?:\s+in)?))?"
-    r"(?:\s+in\s+the\s+original\s+equation)?[.?!]*",
+    r"(?:\s+in\s+the\s+original\s+equation)?"
+    r"(?:[\s,]+(?:please|too|as\s+well|for\s+me|thanks|thank\s+you))*[.?!]*",
     re.I,
 )
 
@@ -72,15 +77,24 @@ def _equation_request(text: str, *, require_check: bool) -> str | Literal[False]
     solve_for = _TARGET.fullmatch(prefix.strip())
     if prefix.strip() and not solve_for:
         return None
+    named = _FOR_UNKNOWN.match(suffix)
+    if named:
+        suffix = suffix[named.end() :]
     check = _AFTER.fullmatch(suffix)
     if not check and (suffix.strip(".?") or (require_check and not coordinated)):
         # A short remainder can still be a different calculation (check x²),
-        # even when it has no prose for the ordinary leftover-word guard.
-        return False if _CHECK.search(suffix) else None
+        # even when it has no prose for the ordinary leftover-word guard, which
+        # reads a remainder of words alone.
+        other = _CHECK.search(suffix) and _NAMES_A_VALUE.search(suffix)
+        return False if other else None
     names = guess_variables(equation)
     if len(names) != 1 or names[0] not in equation:
         return None
-    targets = [solve_for[1] if solve_for else None, check["letter"] if check else None]
+    targets = [
+        solve_for[1] if solve_for else None,
+        named[1] if named else None,
+        check["letter"] if check else None,
+    ]
     if any(target is not None and target != names[0] for target in targets):
         return False
     # The walker normalizes notation. Only remove a literal suffix from the

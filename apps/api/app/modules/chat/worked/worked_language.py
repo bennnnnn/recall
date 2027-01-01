@@ -39,6 +39,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Substitution",
         "steps": "Steps",
         "answer": "Answer",
+        "check": "Check",
         "where": "where",
         "solve_for": "Solve for {symbol}",
     },
@@ -49,6 +50,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Sustitución",
         "steps": "Pasos",
         "answer": "Respuesta",
+        "check": "Comprobación",
         "where": "donde",
         "solve_for": "Despejamos {symbol}",
     },
@@ -59,6 +61,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Application numérique",
         "steps": "Étapes",
         "answer": "Réponse",
+        "check": "Vérification",
         "where": "où",
         "solve_for": "On isole {symbol}",
     },
@@ -69,6 +72,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Substituição",
         "steps": "Passos",
         "answer": "Resposta",
+        "check": "Verificação",
         "where": "onde",
         "solve_for": "Isolamos {symbol}",
     },
@@ -79,6 +83,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Подстановка",
         "steps": "Шаги",
         "answer": "Ответ",
+        "check": "Проверка",
         "where": "где",
         "solve_for": "Выразим {symbol}",
     },
@@ -89,6 +94,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "Yerine koyma",
         "steps": "Adımlar",
         "answer": "Yanıt",
+        "check": "Sağlama",
         "where": "burada",
         "solve_for": "{symbol} yalnız bırakılır",
     },
@@ -99,6 +105,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "እሴቶቹን መተካት",
         "steps": "ደረጃዎች",
         "answer": "መልስ",
+        "check": "ማረጋገጫ",
         "where": "እዚህ",
         "solve_for": "{symbol}ን ለብቻው ማውጣት",
     },
@@ -109,6 +116,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
         "substitution": "मान रखने पर",
         "steps": "चरण",
         "answer": "उत्तर",
+        "check": "जाँच",
         "where": "जहाँ",
         "solve_for": "{symbol} को अलग करते हैं",
     },
@@ -116,7 +124,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
 
 # The server's own English, as it writes it (``services/stem/workout``, ``given_names``).
 _HEADING = re.compile(
-    r"^(?P<lead>[ \t]*)\*\*(?P<name>Given|Required|Solution|Substitution|Steps|Answer)"
+    r"^(?P<lead>[ \t]*)\*\*(?P<name>Given|Required|Solution|Substitution|Steps|Answer|Check)"
     r"(?P<part> \([a-h]\))?(?P<colon>:?)\*\*(?P<tail>[ \t]*)$"
 )
 _FORMULA_HEADING = re.compile(
