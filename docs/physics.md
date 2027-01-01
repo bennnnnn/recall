@@ -865,7 +865,9 @@ only when the question states no quantity (a lens's "2F" mark aside): a value st
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
 inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
 and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).
-The asked read also takes a transverse wave
+Travelling wave diagrams preserve the stated propagation direction on both solved and
+model-described paths. The wave speed stays positive. Opposing directions suppress a
+single travelling wave diagram. The asked read also takes a transverse wave
 by the values the question states (`{"kind":"wave","wavelength":"2 m","amplitude":"0.5 m"}`,
 every stated length used, one left out marked by its letter). A description the reply writes
 in another fence than ```draw (```json, ```circuit) is tried as one and never shown, on a turn
@@ -928,7 +930,9 @@ or a closed one (`{"kind":"standing_wave","holder":"string","length":"1.2 m","ha
 reads the same words' ends alike (`catalog/waves.standing_mode_factor`, the narrow table the
 resonance law is checked by, and the law's `pipe`); the length is the one length they state;
 the harmonics are the ones the message names or counts ("the first three"), else the
-problem's, a closed pipe's odd ones only, never an overtone. With no length stated ("the 2nd
+problem's. An explicit overtone counts allowed modes above the fundamental (2n + 1
+for a pipe closed at one end, n + 1 for an open pipe or fixed string). A standalone request
+with a length, wave speed, known ends and a single mode can draw displacement without a model block. With no length stated ("the 2nd
 and 3rd harmonics" state none), each harmonic is drawn on a typical 1 m string titled an
 illustration, only when the words, the parts included, state no value at all. "Open at one
 end" is a pipe closed at the other. A pipe closed at both ends (no ends the picture draws), a

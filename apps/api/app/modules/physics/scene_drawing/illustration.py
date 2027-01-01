@@ -38,6 +38,7 @@ from app.modules.physics.schemas import (
 )
 from app.modules.physics.solvers.optics_scenes import lens_scene, mirror_image_scene
 from app.modules.physics.solvers.wave_scenes import marked_wave
+from app.modules.physics.wave_direction import directed_waves, wave_direction
 from app.services.law_binding.givens import Given
 from app.services.text.glyphs import TO_SUBSCRIPT
 
@@ -112,6 +113,8 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
                 # The question's bulbs, whatever the block named its parts ("R1", "R2").
                 asked = asked.model_copy(update={"parts": "bulb"})
         specs = _drawn(asked)
+        if asked.of == "wave":
+            specs = directed_waves(specs, wave_direction(" ".join(texts)))
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
             return [titled(spec, unmeasured=spec.type == "pendulum") for spec in specs]
@@ -264,7 +267,9 @@ def described_wave(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]
             _label("A", _shown(amp)) if amp is not None else "A",
         )
         alt = f"A transverse wave: wavelength {labels[0]}, amplitude {labels[1]}."
-        return [marked_wave(lam_si, amp_si, labels, alt)]
+        return directed_waves(
+            [marked_wave(lam_si, amp_si, labels, alt)], wave_direction(" ".join(texts))
+        )
     return []
 
 

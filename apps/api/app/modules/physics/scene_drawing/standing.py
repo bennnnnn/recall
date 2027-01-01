@@ -73,9 +73,15 @@ _COUNTED = re.compile(
     r"\bfirst\s+(two|three|four|five|six|[2-6])\s+(?:harmonics|modes)\b", re.IGNORECASE
 )
 _COUNTS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-# An overtone is numbered from the harmonic after the fundamental, and a closed pipe's from
-# its odd ones: not a number the block's harmonics are (review of #2782).
+# An overtone counts allowed modes above the fundamental, not harmonics.
+_NAMED_OVERTONE = re.compile(rf"\b((?!0){_ORDINAL})\s+overtone\b", re.I)
 _OVERTONE = re.compile(r"\bovertones?\b", re.IGNORECASE)
+# "A fundamental frequency of 100 Hz": a mode given with its frequency, not one to draw.
+_GIVEN_MODE = re.compile(
+    rf"\b(?:fundamental|{_ORDINAL}\s+(?:harmonic|overtone))(?:\s+(?:frequency|mode|note))?"
+    r"\s*(?:is|of|at|=|has|:)\s*(?:(?:a\s+)?frequency\s+of\s+)?(?:about\s+)?\d[\d.,]*\s*k?hz\b",
+    re.IGNORECASE,
+)
 # A harmonic's ordinal: "the 2nd and 3rd harmonics" states no value (review of #2782).
 _ORDINAL_NUMBER = re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE)
 # The illustration's own length, when the words give none.
@@ -122,16 +128,29 @@ def _solved_holder(words: str) -> Holder | None:
     return None if quarter else "string"
 
 
-def _named_harmonics(words: str) -> set[int]:
-    """The harmonics the words name; empty when they name none."""
+def _ordinal(word: str) -> int:
+    # No scene draws more than ten loops.
+    return _ORDINAL_WORDS.get(word.lower()) or (int(word[:-2]) if len(word) <= 4 else 0)
+
+
+def _named_harmonics(words: str, holder: Holder) -> set[int]:
+    """The harmonics the words ask for, else the ones they give; empty when they name none."""
+    others = _GIVEN_MODE.sub(" ", words)
+    return _harmonics_in(others, holder) or _harmonics_in(words, holder)
+
+
+def _harmonics_in(words: str, holder: Holder) -> set[int]:
     named = {1} if _FUNDAMENTAL.search(words) else set()
     for counted in _COUNTED.finditer(words):
         word = counted.group(1).lower()
         named |= set(range(1, (_COUNTS.get(word) or int(word)) + 1))
     for found in _NAMED_HARMONICS.finditer(words):
         for ordinal in re.findall(_ORDINAL, found.group(1), re.IGNORECASE):
-            lower = ordinal.lower()
-            named.add(_ORDINAL_WORDS.get(lower) or int(re.sub(r"\D", "", lower)))
+            named.add(_ordinal(ordinal))
+    for match in _NAMED_OVERTONE.finditer(words):
+        n = _ordinal(match[1])
+        if n > 0:
+            named.add(1 + n * (2 if holder == "closed_pipe" else 1))
     return named
 
 
@@ -169,12 +188,12 @@ def described_standing(body: str, texts: Sequence[str]) -> list[SimulationBlockS
     if _holder(words) != described.holder:
         logger.info("described standing wave not drawn: its holder")
         return []
-    if _OVERTONE.search(words):
-        logger.info("described standing wave not drawn: an overtone")
-        return []
     # The harmonics the message names, else the problem's: "can you draw the first three
     # harmonics?" after a question about the 1st and the 3rd (review of #2782).
-    named = _named_harmonics(texts[-1] if texts else "") or _named_harmonics(words)
+    latest = texts[-1] if texts else ""
+    named = _named_harmonics(latest, described.holder) or _named_harmonics(words, described.holder)
+    if _OVERTONE.search(_NAMED_OVERTONE.sub(" ", words)) or re.search(r"\bpressure\b", words, re.I):
+        return []
     if named and not named.issuperset(described.harmonics):
         logger.info("described standing wave not drawn: its harmonics")
         return []
@@ -199,6 +218,31 @@ def described_standing(body: str, texts: Sequence[str]) -> list[SimulationBlockS
             return []  # a pipe closed at one end has odd harmonics only
         specs.append(scene if length else titled(scene, unmeasured=True))
     return specs
+
+
+def stated_standing(stated: Stated) -> SimulationBlockSpec | None:
+    """One displacement mode for a resonator with known length and wave speed."""
+    words = stated.text
+    holder = _holder(words)
+    if holder is None or re.search(r"\b(?:pressure|overtones|harmonics)\b", words, re.I):
+        return None
+    modes = _named_harmonics(words, holder)
+    if len(modes) != 1:
+        return None
+    length = next((g for g in stated.left if g.dimension == _LENGTH), None)
+    if length is None or length.si is None:
+        return None
+    # A diameter, amplitude or distance to a listener is not the resonator's length.
+    before = words[: length.start]
+    after = words[stated.after_at(length) :]
+    if not (
+        re.search(r"\b(?:length|pipe|tube|string|wire)\s*(?:is|of|=)?\s*$", before, re.I)
+        or re.match(r"\s*(?:long|(?:organ )?pipe|tube|string|wire)\b", after, re.I)
+    ):
+        return None
+    return standing_scene(
+        length.si, modes.pop(), 4.0 if holder == "closed_pipe" else 2.0, pipe=holder != "string"
+    )
 
 
 def _length(described: _Standing, stated: Stated) -> float | None:

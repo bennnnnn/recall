@@ -9,6 +9,7 @@ from app.modules.physics.page_sense import Running, Turning, running, turning
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.guards import hangs_from_a_spring, names_concave_mirror
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.wave_direction import wave_direction
 
 # A graph asked is the motion's graph, never its scene in place of it.
 _ASKS_A_GRAPH = re.compile(r"\b(?:graph|plot|chart)\b", re.IGNORECASE)
@@ -56,6 +57,14 @@ def _with_page_sense(intent: PhysicsIntent, text: str) -> PhysicsIntent:
 
 def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     intent = _with_page_sense(_with_suvat_context(intent, text), text)
+    if intent.physics_op in {
+        "wave_speed",
+        "wave_frequency",
+        "wavelength",
+        "wave_frequency_from_travel",
+        "em_wavelength",
+    }:
+        return intent.model_copy(update={"wave_direction": wave_direction(text)})
     params = intent.physics_params or {}
     if (
         intent.physics_op == "mirror_focal_length"

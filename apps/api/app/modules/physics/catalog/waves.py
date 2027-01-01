@@ -22,6 +22,13 @@ _ROD = r"\b(?:rods?|bars?)\b"
 # than the textbook's pipe, and gets no checked answer.
 _BARE = r"(?:^|(?:\b(?:a|an|the|one|this|that|each)|\d(?:\.\d+)?\s*(?:c?m|mm|metres?|meters?)?)\s+)"
 STANDING_ENDS: tuple[tuple[str, str, float], ...] = (
+    # Consume a complete pair before reading either end on its own.
+    (
+        r"\b(?:closed at one end (?:and )?open|open at one end (?:and )?closed)"
+        r" at the other(?: end)?\b",
+        _PIPE,
+        4.0,
+    ),
     # A quarter-wave resonator: odd harmonics only.
     (r"\bclosed at one end\b|\bopen at one end\b", _PIPE, 4.0),
     (r"\bclosed[-\u2013]open\b|\bopen[-\u2013]closed\b|\bstopped (?:pipe|tube)s?\b", _PIPE, 4.0),

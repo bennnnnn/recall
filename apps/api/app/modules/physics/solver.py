@@ -170,6 +170,11 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
         scene = catalog_scene(intent, values, value)
         if scene:
             result = replace(result, simulation_specs=scene)
+    if intent.wave_direction and result.simulation_specs:
+        from app.modules.physics.wave_direction import directed_waves
+
+        scenes = directed_waves(result.simulation_specs, intent.wave_direction)
+        return replace(result, simulation_specs=scenes)
     return result
 
 
