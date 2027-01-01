@@ -202,3 +202,39 @@ def test_nonhydrogen_transition_cannot_draw(atom: str) -> None:
     q = f"Draw the transition n=3 to n=2 for a {atom}."
     assert schematic_for([], q) is None
     assert schematic_for([block("hydrogen")], q) is None
+
+
+def test_suffix_roles_override_order_for_both_sections_and_speed() -> None:
+    q = "A pipe has 2 cm outlet radius and 4 cm inlet radius. The inlet speed is 2 m/s. Animate it."
+    assert "8 m/s" in {x.text for x in picture(q, block("pipe", **FLOW)).captions}
+    swapped = dict(inlet_radius="2 cm", outlet_radius="4 cm", inlet_speed="2 m/s")
+    assert not schematic_for([block("pipe", **swapped)], q)
+    assert picture(
+        q.replace("The inlet speed is 2 m/s", "It has 2 m/s inlet speed"), block("pipe", **FLOW)
+    )
+
+
+def test_full_parallax_baseline() -> None:
+    q = "A star's total angular displacement between opposite points of Earth's orbit is 0.2 arcseconds. Draw the annual parallax geometry."
+    assert {"p = 0.1 arcsec", "10 pc"} <= {x.text for x in picture(q).captions}
+    assert not schematic_for(
+        [], q.replace("between opposite points of Earth's orbit", "over a month")
+    )
+
+
+def test_independent_schematics() -> None:
+    q = "Draw the electromagnetic spectrum and the hydrogen transition n=3 to n=2."
+    requests = [block("spectrum"), block("hydrogen")]
+    fences = problem_fences(requests, q, [], True)
+    assert len(fences) == 2
+    assert [
+        SimulationBlockSpec.model_validate_json(f.splitlines()[1]).schematic for f in fences
+    ] == [picture("Draw the electromagnetic spectrum.", requests[0]), picture(q)]
+    assert problem_fences([*requests, requests[0]], q, [], True) == fences
+
+
+def test_ideal_diode_only_drop_can_be_zero() -> None:
+    q = "A forward biased ideal diode drops 0 V in series with 1000 ohms across 5 V. Draw it."
+    desc = block("diode", supply="5 V", drop="0 V", resistance="1000 ohms")
+    assert "5 mA" in {x.text for x in picture(q, desc).captions}
+    assert not schematic_for([desc.replace("1000", "0")], q.replace("1000", "0"))

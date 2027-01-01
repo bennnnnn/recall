@@ -206,12 +206,16 @@ def fence_spec(fence: str) -> Any:
 
 
 def fence_labels(value: Any, *, inside: bool = False) -> Iterator[str]:
-    """Every label's text: a part's "label", and the strings of a "labels" table."""
+    """Visible text from part labels, label tables and schematic captions."""
     if isinstance(value, str):
         if inside:
             yield value
     elif isinstance(value, dict):
         for key, item in value.items():
+            if key == "captions" and isinstance(item, list):
+                for caption in item:
+                    if isinstance(caption, dict) and isinstance(caption.get("text"), str):
+                        yield caption["text"]
             yield from fence_labels(item, inside=inside or key in _LABEL_KEYS)
     elif isinstance(value, Sequence):
         for item in value:

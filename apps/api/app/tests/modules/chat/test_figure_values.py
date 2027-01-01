@@ -123,3 +123,14 @@ def test_contradicts_the_reply_reads_a_spaced_chain_with_no_unit_once() -> None:
     started = time.perf_counter()
     assert not contradicts_the_reply(_fence("x = 5 m"), chain, "")
     assert time.perf_counter() - started < 0.01
+
+
+def test_caption_text_compares_only_visible_measurements() -> None:
+    data = {
+        "type": "schematic",
+        "schematic": {"captions": [{"text": "5 pc"}]},
+        "metadata": {"text": "10 pc"},
+    }
+    fence = "```simulation\n" + json.dumps(data) + "\n```"
+    assert contradicts_the_reply(fence, "The distance is 10 pc.", "Draw it.")
+    assert not contradicts_the_reply(fence, "The distance is 5 pc.", "Draw it.")

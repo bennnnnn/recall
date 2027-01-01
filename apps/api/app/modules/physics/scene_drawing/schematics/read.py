@@ -81,7 +81,11 @@ def _bind(system: str, data: dict[str, str], question: str) -> dict[str, float] 
         if system == "pipe" and not _sections_match(question, held):
             continue
         values = {role: g.si if g.si is not None else g.value for role, g in held.items()}
-        if all(math.isfinite(v) and 1e-15 <= v <= 1e15 for v in values.values()):
+        if all(
+            (system == "diode" and k == "drop" and v == 0)
+            or (math.isfinite(v) and 1e-15 <= v <= 1e15)
+            for k, v in values.items()
+        ):
             return values
     return None
 
@@ -89,17 +93,30 @@ def _bind(system: str, data: dict[str, str], question: str) -> dict[str, float] 
 _PIPE_END = re.compile(r"\b(inlet|outlet)(?:\s+(?:radius|diameter|area|speed|of|is))*\s*$", re.I)
 
 
+def _suffix(text: str, g: Given) -> str:
+    return text[g.end :].lstrip().removeprefix(g.unit).lower().lstrip()
+
+
+def _endpoint(text: str, g: Given) -> str | None:
+    before = _PIPE_END.search(text[: g.start].lower())
+    after = re.match(r"(inlet|outlet)\b", _suffix(text, g))
+    if before and after and before[1] != after[1]:
+        return "conflicting"
+    owner = before or after
+    return owner[1] if owner else None
+
+
 def _sections_match(text: str, held: dict[str, Given]) -> bool:
     """Hold an unlabelled speed to the only cross-section in its sentence."""
     sizes = {k.split("_")[0]: g for k, g in held.items() if not k.endswith("_speed")}
     if len(held) != 3 or set(sizes) != {"inlet", "outlet"}:
         return False
-    if not any(_PIPE_END.search(text[: g.start]) for g in sizes.values()):
+    if not any(_endpoint(text, g) for g in sizes.values()):
         if sizes["inlet"].start > sizes["outlet"].start:
             return False
     for side in sizes:
         if speed := held.get(side + "_speed"):
-            if _PIPE_END.search(text[: speed.start]):
+            if _endpoint(text, speed):
                 return True
 
             def adjacent(size: Given) -> bool:
@@ -113,11 +130,12 @@ def _sections_match(text: str, held: dict[str, Given]) -> bool:
 def _consistent_role(text: str, g: Given, role: str, system: str) -> bool:
     """Explicit measurement labels take precedence over the independent role read."""
     before = text[: g.start].lower()
-    after = text[g.end :].lstrip().removeprefix(g.unit).lower().lstrip()
+    after = _suffix(text, g)
     if system == "pipe":
-        owner = _PIPE_END.search(before)
-        if owner and not role.startswith(owner[1]):
+        endpoint = _endpoint(text, g)
+        if endpoint and not role.startswith(endpoint):
             return False
+        after = re.sub(r"^(?:inlet|outlet)\s+", "", after)
     if system == "pipe" and not role.endswith("speed"):
         label = re.search(r"\b(radius|diameter|area)(?:\s+of|\s+is|\s*=)*\s*$", before) or re.match(
             r"(?:in\s+)?(radius|diameter|area)\b", after
@@ -192,6 +210,22 @@ def _diagram(system: str, data: dict[str, str], text: str) -> SimulationBlockSpe
     return None
 
 
+def _parallax_angle(text: str, value: float) -> float | None:
+    """An apparent shift spans two sightlines. Only diametrically opposite views imply 2p."""
+    if not re.search(
+        r"\b(?:displacement|shift|excursion|separation|peak[- ]to[- ]peak|2p)\b", text, re.I
+    ):
+        return value
+    if re.search(
+        r"\b(?:opposite (?:points|ends|sides|positions)|"
+        r"(?:six|6)[ -]months? (?:apart|later)|peak[- ]to[- ]peak|2p)\b",
+        text,
+        re.I,
+    ):
+        return value / 2
+    return None
+
+
 def _stated(text: str, system: str | None = None) -> SimulationBlockSpec | None:
     if system in (None, "parallax") and re.search(r"\bparallax\b", text, re.I):
         stated = scan_givens(text)
@@ -201,7 +235,8 @@ def _stated(text: str, system: str | None = None) -> SimulationBlockSpec | None:
             and _ARCSECOND.match(text[stated[0].end :])
             and 1e-10 < stated[0].value < 3600
         ):
-            return parallax(stated[0].value)
+            angle = _parallax_angle(text, stated[0].value)
+            return parallax(angle) if angle else None
     if system in (None, "hydrogen") and (levels := _levels(text)):
         return levels
     if (
