@@ -24,6 +24,7 @@ from app.modules.physics.notation import shown
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult, solve_physics
 from app.modules.physics.solvers.chip import render_quantity, render_quantity_latex
+from app.modules.physics.solvers.momentum import positive_direction
 from app.modules.physics.solvers.results import PartResult, QuantityResult
 from app.modules.physics.working_steps import carried_to_answer, exact_givens, result_units
 from app.services.solving import (
@@ -225,6 +226,8 @@ def _solved_answer(intent: PhysicsIntent) -> PhysicsResult | None:
 def _layout_rules(intent: PhysicsIntent, result: PhysicsResult) -> list[str]:
     """The prompt lines that tell the model how to lay out this verified solution."""
     lines: list[str] = []
+    if frame := positive_direction(intent):
+        lines.append(f"{frame} Say so under Given.")
     if intent.requested_ops and intent.kind == "projectile":
         lines.append("Every requested projectile quantity below was solved for the same givens.")
         lines.append(
