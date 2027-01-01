@@ -134,7 +134,10 @@ def _sized(
     readings = (
         _readings(part, of, form, question)
         if uses
-        else _found_readings(of, form, question, labels if worked_letters and not claims else {})
+        # A number the description worked out is a claim to check, never one of the givens.
+        else _found_readings(
+            of, form, question, {p: each for p, each in labels.items() if each.claimed is None}
+        )
     )
     labels = _named_numbers(labels, _lettered(form, labels, question))
     for fixed, goal in readings:

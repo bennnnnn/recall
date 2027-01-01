@@ -7,9 +7,9 @@ import pytest
 from app.modules.math.drawing.build import drawn_fence
 
 
-def _height(given: str, reply: str) -> float:
+def _height(given: str, reply: str, height: str = "L") -> float:
     question = f"A rectangle has {given} and width 5 cm. Find its length and draw it to scale."
-    item = {"item": "rectangle", "width": "5 cm", "height": "L"}
+    item = {"item": "rectangle", "width": "5 cm", "height": height}
     fence = drawn_fence(json.dumps({"kind": "shape", "items": [item]}), [question], reply)
     assert fence
     spec = json.loads(fence.splitlines()[1])
@@ -19,6 +19,11 @@ def _height(given: str, reply: str) -> float:
 @pytest.mark.parametrize(("given", "length"), [("perimeter 30 cm", 10), ("area 35 cm²", 7)])
 def test_the_size_the_reply_finds_is_drawn_to_scale(given: str, length: int) -> None:
     assert _height(given, f"L = {length} cm") == length
+
+
+def test_a_size_the_description_worked_out_is_drawn_when_the_givens_agree() -> None:
+    assert _height("perimeter 30 cm", "L = 10 cm", height="10 cm") == 10
+    assert _height("perimeter 30 cm", "L = 11 cm", height="11 cm") != 11
 
 
 def test_a_claim_without_agreeing_givens_cannot_set_the_scale() -> None:
