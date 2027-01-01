@@ -25,6 +25,16 @@ def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) 
     ]
     if len(result.quantities) == 1:
         matches = [0]
+    if (
+        len(matches) > 1
+        and not result.parts
+        and all(
+            result.quantities[index].value >= 0 and result.quantities[index].signed_value is None
+            for index in matches
+        )
+    ):
+        # A fall's speed beside its terminal speed: neither has a sign to drop.
+        return result
     if len(matches) != 1 or result.parts:
         raise SolveServiceError("magnitude request must identify one scalar target")
     index = matches[0]
