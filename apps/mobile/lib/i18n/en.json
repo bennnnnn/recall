@@ -842,6 +842,7 @@
   "rich.scene_title_lens": "Lens",
   "rich.scene_title_mirror": "Mirror",
   "rich.scene_title_refraction": "Refraction",
+  "rich.scene_title_internal_reflection": "Total Internal Reflection",
   "rich.scene_title_wave": "Wave",
   "rich.scene_title_illustration": "Illustration (no values given)",
   "rich.scene_title_standing_wave": "Standing Wave",
