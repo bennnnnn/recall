@@ -271,3 +271,34 @@ def test_pipe_sections_have_distinct_identifiers() -> None:
     assert {"r₁ = 4 cm", "r₂ = 2 cm"} <= {
         c.text for c in picture(PIPE, block("pipe", **FLOW)).captions
     }
+
+
+def test_the_picture_named_comes_before_the_setup_stated() -> None:
+    q = (
+        "An electron in hydrogen goes from n=3 to n=2. Draw the electromagnetic spectrum and "
+        "mark the emitted photon band."
+    )
+    assert "Gamma" in {c.text for c in picture(q, block("spectrum")).captions}
+    assert "Emission" in {c.text for c in picture(q).captions}
+
+
+def test_trailing_winding_owns_its_voltage() -> None:
+    q = (
+        "An ideal transformer has 1200 primary turns and 60 secondary turns. There are 240 V "
+        "across the primary coil and 12 V across the secondary coil. Draw it."
+    )
+    turns = {"primary_turns": "1200", "secondary_turns": "60"}
+    held = {"primary_voltage": "240 V", "secondary_voltage": "12 V"}
+    assert picture(q, block("transformer", **turns, **held))
+    swapped = {"primary_voltage": "12 V", "secondary_voltage": "240 V"}
+    assert not schematic_for([block("transformer", **turns, **swapped)], q)
+
+
+def test_the_slit_count_is_no_length() -> None:
+    q = "Light of wavelength 500 nm passes through {} slits 0.25 mm apart. A screen is 2 m away. Show the pattern."
+    assert picture(q.format("2")) == picture(q.format("two"))
+
+
+def test_a_heard_frequency_is_not_the_sources() -> None:
+    q = "A stationary listener hears 600 Hz from a siren approaching at 20 m/s. The speed of sound is 340 m/s."
+    assert not schematic_for([block("doppler")], f"{q} Animate it.")
