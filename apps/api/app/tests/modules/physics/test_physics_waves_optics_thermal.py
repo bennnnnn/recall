@@ -355,3 +355,31 @@ def test_a_mole_count_beside_a_temperature_is_its_own_signature() -> None:
 def test_latent_heat_is_still_a_gap() -> None:
     """Melting is not Q = mc dT, and guessing it with c would be wrong."""
     assert _verified_answer("what is the energy to melt 1 kg of ice") is None
+
+
+@pytest.mark.parametrize(
+    ("heard", "q"),
+    [
+        (
+            True,
+            "A stationary listener hears 600 Hz from a siren approaching at 20 m/s. Find the emitted frequency.",
+        ),
+        (
+            True,
+            "A siren moves toward a stationary observer at 20 m/s. The observed frequency is 600 Hz. What frequency does the siren emit?",
+        ),
+        (
+            True,
+            "A train approaches at 20 m/s and a stationary listener hears its horn at 600 Hz. What is the actual frequency?",
+        ),
+        (
+            False,
+            "A stationary listener hears a 600 Hz siren approaching at 20 m/s. What frequency is heard?",
+        ),
+        (False, "What is the observed frequency of a 600 Hz siren approaching at 20 m/s?"),
+    ],
+)
+def test_the_doppler_law_takes_only_the_sources_frequency(heard: bool, q: str) -> None:
+    """A heard 600 Hz went in as the source's: its checked card read 637 Hz for 565 Hz."""
+    intent = extract_physics_intent(q)
+    assert (intent is None) is heard

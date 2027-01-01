@@ -158,6 +158,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
         or _disturbed_fall(spec, intent, text)
+        or (spec.id == "suvat_velocity" and _names_one_of_two_visits(intent, lower))
         or (spec.kind == "suvat" and holds_its_speed(lower))
         or (spec.kind == "suvat" and _ACCELERATION_IN_DOUBT.search(lower) is not None)
         or (spec.id in _HEIGHT_CHANGE_LAWS and _no_height_change(spec, text))
@@ -168,6 +169,23 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (spec.id in DIVERGING_LENS_LAWS and spec.id not in diverging_lens_asks_of(text))
         or (force_work_law(spec) and _straight_line_misread(intent, text))
         or (spec.id == "work_against_gravity" and vertical_work_unread(text))
+    )
+
+
+_ONE_VISIT = re.compile(
+    r"\b(?:outward|outbound|first|second\s+time|return(?:ing|s)?|way\s+(?:out|up|back|down))\b"
+)
+
+
+def _names_one_of_two_visits(intent: PhysicsIntent, lower: str) -> bool:
+    """A body slowed to a turn is twice at one displacement, and no law here holds which visit
+    is asked: "its velocity at 16 m on the outward leg" was both 6 and -6 m/s."""
+    p = params_in_si(intent)
+    return (
+        not p.get("distance_path", 1.0)
+        and "t" not in p
+        and p.get("u", 0.0) * p.get("a", 0.0) < 0
+        and _ONE_VISIT.search(lower) is not None
     )
 
 

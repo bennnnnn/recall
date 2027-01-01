@@ -8,7 +8,7 @@ import re
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.cues import FROM_REST_RE
 from app.modules.physics.page_sense import stated_turns
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationTether
 from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX, MAX_PATH_POINTS
@@ -35,14 +35,22 @@ def round_motion(stated: Stated) -> SimulationBlockSpec | None:
             if inputs.setdefault(name, value) != value:
                 return None
     ops = {reading.physics_op for reading in readings}
+    window = fall_window_seconds(text)
     if ops <= _CIRCLE:
-        return _uniform(stated, inputs, clockwise)
-    if ops <= _SPIN:
+        # A lap is the whole circle: an asked first second of it is another picture.
+        # "Find the centripetal acceleration and force" reads as its first ask alone.
+        force = ops != {"centripetal_acceleration"} or "force" in text.lower()
+        return _uniform(stated, inputs, clockwise, force=force) if window is None else None
+    if ops <= _SPIN and window in (None, inputs.get("t")):
         return _spin(stated, inputs, clockwise)
     return None
 
 
-def _uniform(stated: Stated, p: dict[str, float], clockwise: bool) -> SimulationBlockSpec | None:
+def _uniform(
+    stated: Stated, p: dict[str, float], clockwise: bool, *, force: bool
+) -> SimulationBlockSpec | None:
+    """The inward arrow is the force when a mass gives it, unless only the acceleration is
+    asked (``force``)."""
     # A vertical loop or a speed at an instant does not determine a whole lap.
     if not re.search(r"\b(?:circle|circular)\b", stated.text, re.I) or re.search(
         r"\b(?:vertical|banked|diameter|changing|slowing|accelerating|instantaneous"
@@ -61,11 +69,12 @@ def _uniform(stated: Stated, p: dict[str, float], clockwise: bool) -> Simulation
     if values or p.get("m", mass) != mass or r <= 0 or v <= 0:
         return None
     inward = v * v / r
-    if mass is not None:
+    force = force and mass is not None
+    if force and mass is not None:
         inward *= mass
     if not math.isfinite(inward) or inward <= 0 or not math.isfinite(r * 1.35):
         return None
-    radial = f"F = {plain_number(inward)} N" if mass else f"a = {plain_number(inward)} m/s²"
+    radial = f"F = {plain_number(inward)} N" if force else f"a = {plain_number(inward)} m/s²"
     if len(radial) > ARROW_LABEL_MAX:
         return None
     return circle_scene(r, v, clockwise, radial)
