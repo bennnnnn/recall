@@ -13,7 +13,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from app.modules.physics.ask import QUANTITY, ask_clause, asked_phrases, asks, has_ask
+from app.modules.physics.ask import QUANTITY, ask_clause, asked_phrases, asks
 from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES
 from app.modules.physics.extract import extract_physics_intent, needs_physics
 from app.modules.physics.givens import ANGLE, PHYSICS_UNITS
@@ -218,9 +218,11 @@ def _with_the_ask(problem: str, line: str) -> str:
     acceleration is the problem with "animate it", which draws it moving, as the same words
     asked together do (live STEM round, 2026-12-17). Only a line that names nothing of its
     own ("draw it", "animate it") is added: its words change no reading of the problem; or
-    one that asks for a quantity too ("animate it and find the deceleration"), which is
-    answered with the problem or not at all, never by the problem's own answer alone."""
-    if not asks_to_see(line) and not has_ask(line):
+    one that asks for a quantity the problem does not ("animate it and find the
+    deceleration"), which is answered with the problem or not at all, never by the
+    problem's own answer alone."""
+    new_ask = {ask.dimension for ask in asks(line)} - _asked_dimensions(problem)
+    if not asks_to_see(line) and not new_ask:
         return problem
     ending = "" if problem.rstrip().endswith((".", "?", "!")) else "."
     return f"{problem.rstrip()}{ending} {line.strip()}"
