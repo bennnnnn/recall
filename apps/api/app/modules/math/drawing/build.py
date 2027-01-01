@@ -170,7 +170,7 @@ _ASKED = {
     "volume": re.compile(r"\bvolume"),
     "surface": re.compile(r"\bsurface"),
     "area": re.compile(r"(?<!surface )\barea"),
-    "perimeter": re.compile(r"\bperimeter"),
+    "perimeter": re.compile(r"\b(?:perimeter|circumference)"),
 }
 Reading = tuple[dict[str, tuple[float, str]], tuple[str, str] | None]
 

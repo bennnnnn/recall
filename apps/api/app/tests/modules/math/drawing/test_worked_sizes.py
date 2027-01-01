@@ -31,6 +31,7 @@ def test_a_claim_without_agreeing_givens_cannot_set_the_scale() -> None:
     [
         ("square", "side", "s", "area 49 cm²", "s = 7 cm", "s = 7 cm"),
         ("circle", "radius", "r", "area 50 cm²", "r = 3.99 cm", "3.99 cm"),
+        ("circle", "radius", "r", "circumference 31.4 cm", "r = 5 cm", "5 cm"),
     ],
 )
 def test_a_one_size_shape_is_labelled_with_the_size_its_measure_settles(
