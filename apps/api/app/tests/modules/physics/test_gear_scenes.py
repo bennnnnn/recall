@@ -141,3 +141,22 @@ def test_a_diagram_of_the_gears_is_the_gears() -> None:
     base = "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear. "
     assert problem_fences([], base + "Draw a diagram of the gears.", [], True)
     assert not problem_fences([], base + "Draw a diagram of the forces on the gears.", [], True)
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear without slipping. Animate the gears.",
+            True,
+        ),
+        (
+            "A 12-tooth gear rotates clockwise at 60 rpm and drives a 24-tooth gear that slips. Animate the gears.",
+            False,
+        ),
+    ],
+)
+def test_gears_without_slipping_are_drawn(question: str, drawn: bool) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert bool(problem_fences([], question, [], True)) is drawn
