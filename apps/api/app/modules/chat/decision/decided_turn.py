@@ -86,6 +86,7 @@ from app.modules.chat.practice_shown import work_the_practice
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
+from app.modules.chat.prompt.prompt_subjects import measurement_hint
 from app.modules.chat.prompt_constants.conversation import (
     SHOW_IT_CARD_NOTE,
     SHOW_IT_DRAW_NOTE,
@@ -208,6 +209,8 @@ async def _apply_the_read(
     else:
         _worked_layout(ctx, settings, read)
     _follow_note(ctx, read)
+    if note := measurement_hint(ctx, read):
+        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
 
 
 def _take_the_ordinary_prompt(

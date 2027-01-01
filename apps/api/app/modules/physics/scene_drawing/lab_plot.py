@@ -109,11 +109,54 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> SimulationBlockSpec | 
     return _plot([g.value for g in x], [g.value for g in y], xlabel, ylabel)
 
 
-def _plot(x: list[float], y: list[float], xlabel: str, ylabel: str) -> SimulationBlockSpec | None:
+def _fit(x: list[float], y: list[float]) -> tuple[float, float] | None:
     try:
-        slope, intercept = linear_regression(x, y)
-    except (StatisticsError, ArithmeticError):
+        fit = linear_regression(x, y)
+    except (StatisticsError, ArithmeticError, ValueError):
         return None
+    return fit if all(map(math.isfinite, fit)) else None
+
+
+def fit_note(text: str, values: list[Given]) -> str | None:
+    """Compute both regressions without passing user prose into a system message."""
+    if not paired_lists(text, values):
+        return None
+    half = len(values) // 2
+    if not any(c.isalpha() for c in text[_after(text, values[half - 1]) : values[half].start]):
+        return None
+    a, b = values[:half], values[half:]
+    if any(len({g.unit for g in col if g.unit}) > 1 for col in (a, b)):
+        return None
+    x, y = [g.value for g in a], [g.value for g in b]
+    forward, reverse = _fit(x, y), _fit(y, x)
+    if not forward and not reverse:
+        return None
+
+    def coefficients(fit: tuple[float, float] | None) -> str:
+        return f"slope {fit[0]:.10g}, intercept {fit[1]:.10g}" if fit else "undefined"
+
+    relation = ""
+    if forward and reverse:
+        product = forward[0] * reverse[0]
+        if math.isfinite(product) and not math.isclose(product, 1.0, rel_tol=1e-12):
+            relation = (
+                f"These are DIFFERENT fitted lines. The slope product is {product:.12g}, "
+                "so a reciprocal would give a different answer. Explain this if comparing axes."
+            )
+    return (
+        f"If fitting these paired measurements with an intercept, A is the FIRST list {x}, "
+        f"B is the SECOND {y}, in the original units. B against A (x=A, y=B): "
+        f"{coefficients(forward)}. A against B (x=B, y=A): {coefficients(reverse)}. "
+        "Use the controlled variable on x unless specified. Slope units are y units per x unit. "
+        f"{relation}"
+    )
+
+
+def _plot(x: list[float], y: list[float], xlabel: str, ylabel: str) -> SimulationBlockSpec | None:
+    fit = _fit(x, y)
+    if not fit:
+        return None
+    slope, intercept = fit
     lo, hi = min(x), max(x)
     first, last = lo * slope + intercept, hi * slope + intercept
     bottom, top = min(*y, first, last), max(*y, first, last)

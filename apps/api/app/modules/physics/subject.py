@@ -73,6 +73,14 @@ def _physics_request_text(user_content: str) -> str:
     return confirmed_scan_reading(user_content) or user_content
 
 
+def _measurement_note(text: str) -> str | None:
+    if not (6 <= len(text) <= 4000) or text.count(",") + text.count(";") < 4:
+        return None
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    return measurement_note(text)
+
+
 _HINTS = SubjectHints(
     physics_prompt_hints,
     (PHYSICS_REPLY_POLICY,),
@@ -80,6 +88,7 @@ _HINTS = SubjectHints(
     followup=(PHYSICS_FOLLOWUP_HINT,),
     # Only where no solver checked the turn: a verified impulse is copied as its solver wrote it.
     worked=(PHYSICS_VECTORS,),
+    measurement_note=_measurement_note,
     # Its words are rules the leak pass knows: the contract a field picture is described by.
     beside_visuals=(
         FIELD_DRAW_CONTRACT,

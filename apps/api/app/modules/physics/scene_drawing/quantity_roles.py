@@ -19,6 +19,7 @@ from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
 from app.modules.physics.scene_drawing.lab_plot import (
     FIT_CONTRACT,
     compact_readings,
+    fit_note,
     lab_plot,
     paired_lists,
 )
@@ -217,6 +218,12 @@ def _with_counts(text: str, givens: list[Given]) -> list[Given]:
         return givens
     expanded = _COUNT.sub(lambda m: str(number_word_value(m[0])), text)
     return _inputs(expanded) if expanded != text else givens
+
+
+def measurement_note(question: str) -> str | None:
+    source = plain_text(question)
+    text = normalize_physics_numbers(source) or compact_readings(source)
+    return fit_note(text, _inputs(text)) if text else None
 
 
 def setup_prompt(question: str) -> str | None:
