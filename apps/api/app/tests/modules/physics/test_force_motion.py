@@ -340,3 +340,25 @@ def test_a_force_clearly_beside_it_still_declines(other: str) -> None:
 
     setup = "A 12 N force pulls a 3 kg cart from rest 6 m along a level track. "
     assert others_share_the_force((setup + other).lower())
+
+
+_FROM_REST = "A 12 N force pulls a 3 kg cart from rest for 3 s along a level track. "
+
+
+@pytest.mark.parametrize(
+    ("question", "shared"),
+    [
+        (_FROM_REST + "Find its final speed if friction acts.", True),
+        (_FROM_REST + "Find its final speed if friction is negligible.", False),
+        (_FROM_REST + "Find its final speed if there is no friction.", False),
+        ("A 12 N force pulls a 3 kg cart along a smooth track against an opposing force.", True),
+        ("A 12 N force pulls a 3 kg cart against a 5 N opposing force.", False),
+        ("A 12 N force pulls a 3 kg cart against an opposing force of 5 N.", False),
+        ("A 12 N force from the engine is the only force on a 3 kg cart.", False),
+        ("The force of the wind on the 3 kg sail cart is 12 N.", False),
+    ],
+)
+def test_a_force_said_in_the_ask_or_beside_a_size_is_another(question: str, shared: bool) -> None:
+    from app.modules.physics.net_force import others_share_the_force
+
+    assert others_share_the_force(question.lower()) is shared
