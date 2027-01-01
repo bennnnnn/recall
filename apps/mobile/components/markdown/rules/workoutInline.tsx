@@ -1,9 +1,11 @@
 import { ReactNode } from "react";
-import { Text, View, type StyleProp, type TextStyle } from "react-native";
+import { Text, View, useWindowDimensions, type StyleProp, type TextStyle } from "react-native";
 
 import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
 import { formulaMayScroll } from "@/components/rich/mathColumn";
 import { latexHasNestedMathView } from "@/lib/math/text";
+import { italicEdge } from "@/components/rich/mathText/runs";
+import { latexLeanEm } from "@/lib/math/glyphs";
 import { MathText } from "@/components/rich/MathText";
 import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWithMath";
@@ -19,6 +21,7 @@ export function workoutInline(
   textStyle: StyleProp<TextStyle>,
   color: string,
   tickColor?: string,
+  insideFlow = false,
 ): ReactNode {
   const size = mathSizeOf(textStyle);
   // A power or a limit written in the words ("as x → 5^+") is drawn as one.
@@ -40,7 +43,9 @@ export function workoutInline(
       </Text>
     ),
   );
-  if (parts.length < 2) return children;
+  // An existing InlineFlow needs the original pieces to keep punctuation
+  // attached and build a single VoiceOver label for the whole sentence.
+  if (insideFlow || parts.length < 2) return children;
 
   // Sibling Text boxes can wrap independently into columns. Give the whole
   // sentence one line breaker. View-based formulas need the word flow instead.
@@ -48,13 +53,28 @@ export function workoutInline(
     (part) => part.type === "math" &&
       (latexHasNestedMathView(part.value) || formulaMayScroll(part.value, size)),
   );
+  const last = parts.at(-1);
   return needsFlow ? (
     <InlineFlow style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", flexShrink: 1 }}>
       {children}
     </InlineFlow>
   ) : (
-    <Text style={[textStyle, { flexShrink: 1 }]} selectable>{children}</Text>
+    <WorkedSentence style={textStyle} ending={last?.type === "math" ? last.value : ""}>
+      {children}
+    </WorkedSentence>
   );
+}
+
+/** A nested formula has no box. Its last letter can lean into the next
+ * word's space, or into the sentence's own padding at the end of a line. */
+function WorkedSentence({ style, ending, children }: {
+  style: StyleProp<TextStyle>;
+  ending: string;
+  children: ReactNode;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const edge = italicEdge(latexLeanEm(ending), mathSizeOf(style), fontScale, true);
+  return <Text style={[style, { flexShrink: 1 }, edge]} selectable>{children}</Text>;
 }
 
 /**

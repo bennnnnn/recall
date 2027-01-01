@@ -179,6 +179,14 @@ describe("a formula that is a box of its own", () => {
 });
 
 describe("a formula nested in a sentence's Text", () => {
+  it.each(["P", "V"])("gives a heading ending in %s room on the sentence itself", async (letter) => {
+    const reply = `**Given**  \n$m$\n\n**Solution**\n\n**Solve for $${letter}$**\n$${letter} = 3$`;
+    const edges = await edgesOf(<MarkdownContent content={reply} />);
+    const heading = edgeOf(edges, `Solve for ${letter}`);
+    expect(heading.padding).toBeGreaterThan(0);
+    expect(heading.margin).toBeCloseTo(-heading.padding, 5);
+  });
+
   it("keeps the P of a worked reply's where-line whole (2026-11-12)", async () => {
     const reply = "**Given**  \n$P = 400\\,\\mathrm{Birr}$  \n$r_d = 0.15$  \nwhere $P$ = original price, $r_d$ = discount rate";
     const edges = await edgesOf(<MarkdownContent content={reply} />);

@@ -263,6 +263,7 @@ function renderWorkoutLine(
             move ? [noteStyle, { flexShrink: 1 }] : [body, { flexShrink: 1 }],
             move ? t.textSecondary : t.assistantText,
             move ? undefined : t.success,
+            Line === InlineFlow,
           )}
         </Line>
       )}
