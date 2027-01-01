@@ -85,11 +85,26 @@ _QUALIFIABLE = frozenset({"amplitude"})
 
 @lru_cache(maxsize=64)
 def _before(word: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<![\w]){re.escape(word)}{_LINK}")
+    # "The diameter of the wheel is 40 cm" carries the same label as
+    # "the wheel diameter is 40 cm". The owner may be a noun phrase.
+    # Never cross a conjunction, another measurement or a clause boundary.
+    owner = ""
+    if word == "diameter":
+        noun = r"(?!and\b|or\b|but\b|with\b|has\b|radius\b|diameter\b)[a-z]+(?:[-'\u2019][a-z]+)*"
+        owner = rf"(?:\s+of(?:\s+{noun}){{1,5}})?"
+    return re.compile(rf"(?<![\w]){re.escape(word)}{owner}{_LINK}")
 
 
 @lru_cache(maxsize=64)
 def _after(word: str) -> re.Pattern[str]:
+    owner = ""
+    if word == "diameter":
+        # "A 40 cm wheel diameter": the owner may stand between. "A 40 cm pipe of diameter
+        # 2 cm" and "a 40 cm wire diameter 2 mm" label the next value.
+        noun = r"(?!(?:of|in|and|or|but|with|by|on|at|has|is|its|whose|radius)\b)[a-z]+(?:-[a-z]+)*"
+        owner = rf"(?:{noun}\s+){{0,2}}"
+        word_end = rf"(?![\w])(?!{_LINK[:-1]}\d)"
+        return re.compile(rf"\s*(?:a\s+|the\s+)?{owner}{word}{word_end}")
     return re.compile(rf"\s*(?:a\s+|the\s+)?{re.escape(word)}(?![\w])")
 
 
@@ -131,6 +146,8 @@ def _qualified(label: str, before_label: str) -> str:
 
 def holds(variable: VariableSpec, label: str | None) -> bool:
     """This input can take a value named as ``label``: any input can take an unnamed one."""
+    if variable.required_label is not None:
+        return label == variable.required_label
     if label is None:
         return True
     if label == QUALIFIED:

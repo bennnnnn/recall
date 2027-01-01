@@ -43,6 +43,7 @@ from app.services.law_binding.words import (
     implied_value,
     labels_as,
     last_said,
+    without_setup,
     word_pattern,
     words_after,
     words_before,
@@ -53,6 +54,8 @@ _ANGULAR = "angular "
 # "from 0 to 27 m/s": a bare number shares the unit of the value it runs to.
 _RANGE_LINK = re.compile(r"\d\s*(?:to|-|\u2013|and|or)\s*", re.IGNORECASE)
 # Only a conjunction between two values: they share the words before the first.
+# Where a size's own noun phrase ends: "a wheel ... rotating about an axle of ...".
+_OWNER_ENDS = re.compile(r"\b(?:with|mounted|fixed|attached|on|about|around)\b")
 _LIST_LINK = re.compile(r"\s*(?:,|and|,\s*and)\s*", re.IGNORECASE)
 
 
@@ -233,6 +236,29 @@ def _in_si(value: float, unit: str, table: UnitTable) -> float:
     return value if reading is None else value * reading[1] + reading[2]
 
 
+def _initial_inputs(
+    spec: FormulaSpec,
+    subject: Subject,
+    lower: str,
+    known: Mapping[str, tuple[float, str]] | None,
+) -> tuple[dict[str, float], dict[str, str], int]:
+    params: dict[str, float] = {}
+    units: dict[str, str] = {}
+    # What the words state comes first: a car that starts "from rest" has u = 0,
+    # so its one stated speed is the final one. Hidden classifier inputs are
+    # words too: "string" sets the mode factor of a resonance.
+    for variable in spec.variables:
+        implied = implied_value(variable, lower)
+        if implied is not None:
+            params[variable.name] = implied
+            units[variable.name] = subject.unit_of(variable)
+    stated = len(params)
+    for variable in spec.variables:
+        if variable.visible and known and variable.name in known and variable.name not in params:
+            params[variable.name], units[variable.name] = known[variable.name]
+    return params, units, stated
+
+
 def fit(
     spec: FormulaSpec,
     strength: int,
@@ -258,22 +284,10 @@ def fit(
         return None
     lower, givens = question.lower, question.givens
     variables = [variable for variable in spec.variables if variable.visible]
-    params: dict[str, float] = {}
-    units: dict[str, str] = {}
-    # What the words state comes first: a car that starts "from rest" has u = 0,
-    # so its one stated speed is the final one. Hidden classifier inputs are
-    # words too: "string" sets the mode factor of a resonance.
-    for variable in spec.variables:
-        implied = implied_value(variable, lower)
-        if implied is not None:
-            params[variable.name] = implied
-            units[variable.name] = subject.unit_of(variable)
-    stated = len(params)
-    for variable in variables:
-        if known and variable.name in known and variable.name not in params:
-            params[variable.name], units[variable.name] = known[variable.name]
+    params, units, stated = _initial_inputs(spec, subject, lower, known)
     listed = word_pattern("respectively").search(lower) is not None
     labels = given_labels(lower, givens)
+    owners = {v.words for v in variables if v.required_label}
     previous = 0
     earlier = ""
     filled: list[VariableSpec] = []
@@ -302,10 +316,17 @@ def fit(
         earlier = before
         following = _next_start(givens, index, lower)
         after = words_after(lower, given.end, following)
+        # A size can lead its owner. "40 cm diameter wheel with a 5 cm
+        # radius axle" gives each input a separate noun phrase.
+        local_owner = bool(owners) and all(option.words in owners for option in options)
+        if local_owner:
+            after = _OWNER_ENDS.split(after, maxsplit=1)[0]
         described = given.end + len(after)
         if _labels_the_result(binding, given, produced, before, lower, following):
             # "A total power of 3 D; one lens is 2 D": the sum stated is no lens.
             return None
+        if local_owner:
+            before = without_setup(own, binding)
         choice = choose(
             options, before, after, binding, _given_dimension(given) in produced, listed=listed
         )

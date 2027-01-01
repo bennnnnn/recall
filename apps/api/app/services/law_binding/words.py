@@ -198,6 +198,13 @@ def _result_kinds(result: tuple[str, ...]) -> frozenset[str]:
     return frozenset(reading[0] for reading in readings if reading is not None)
 
 
+def without_setup(text: str, binding: Binding) -> str:
+    """A compound machine name identifies the law, not the owner of a measurement."""
+    for cue in binding.cues:
+        text = re.sub(rf"\b{re.escape(cue)}\b", "", text)
+    return text
+
+
 def choose(
     options: list[VariableSpec],
     before: str,

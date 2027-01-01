@@ -73,38 +73,6 @@ SPECS: tuple[FormulaSpec, ...] = (
         ),
     ),
     formula(
-        "machine_advantage_wheel_axle",
-        "energy",
-        "Ideal mechanical advantage of a wheel and axle",
-        "MA",
-        base_latex=r"MA = \frac{R}{r}",
-        assumptions=("friction is neglected",),
-        expression="wheel_radius/axle_radius",
-        variables=(
-            var(
-                "wheel_radius",
-                "R",
-                "meter",
-                words=("wheel radius", "wheel"),
-                needs_words=True,
-            ),
-            var(
-                "axle_radius",
-                "r",
-                "meter",
-                words=("axle radius", "axle"),
-                needs_words=True,
-            ),
-        ),
-        binding=Binding(
-            asks=("mechanical advantage",),
-            result=("dimensionless",),
-            inputs=(frozenset({"axle_radius", "wheel_radius"}),),
-            cues=("wheel and axle",),
-            nonnegative=True,
-        ),
-    ),
-    formula(
         "machine_advantage_gears",
         "energy",
         "Ideal mechanical advantage of gears",

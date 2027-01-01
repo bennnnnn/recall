@@ -93,7 +93,7 @@ from app.services.law_binding.inverse import (
 from app.services.law_binding.roles import contradicts, counterparts, variable_role
 from app.services.law_binding.spec import FormulaSpec
 from app.services.law_binding.units import dimension_of
-from app.services.law_binding.words import excluded, implied_value
+from app.services.law_binding.words import excluded, implied_value, last_said, without_setup
 
 # Reading a paste full of numbers would cost every chat turn.
 _MAX_GIVENS = 16
@@ -325,12 +325,20 @@ def _solved_for_the_ask(
     in contact) are one unknown, solved for once: solved for each, "the power of the other
     lens" was two equal readings, and declined.
     """
+    # When two representations share an owner (wheel radius or diameter),
+    # the ask must agree with the owner of the missing input.
+    clause = ask_clause(lower) or ""
+    owners = {v.words for v in spec.variables if v.required_label and variable_kind(v) == asked}
+    if owners and spec.binding:
+        clause = without_setup(clause, spec.binding)
+    named = {words for words in owners if last_said(clause, words) >= 0}
     alike = twins(spec)
     found = []
     twin_solved = False
     for variable in spec.variables:
         if (
             not variable.visible
+            or (named and variable.words in owners and named != {variable.words})
             or variable_kind(variable) != asked
             or implied_value(variable, lower) is not None
             or (end is not None and variable_role(variable) not in (None, end.role))

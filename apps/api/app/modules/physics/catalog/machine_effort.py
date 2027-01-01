@@ -12,6 +12,8 @@ most 100: solved backwards from the effort law, "what is its efficiency?" came o
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.services.law_binding.spec import (
     Binding,
     FormulaSpec,
@@ -137,6 +139,81 @@ def _effort(
     )
 
 
+def _wheel_laws() -> tuple[FormulaSpec, ...]:
+    """Use both lever arms in the same measure, keeping each stated value on the card."""
+    wheel = var("wheel_radius", "R", "meter", words=("wheel",), needs_words=True)
+    axle = var("axle_radius", "r", "meter", words=("axle",), needs_words=True)
+    large = var(
+        "wheel_diameter",
+        "D",
+        "meter",
+        words=("wheel",),
+        needs_words=True,
+        required_label="diameter",
+    )
+    small = var(
+        "axle_diameter", "d", "meter", words=("axle",), needs_words=True, required_label="diameter"
+    )
+    forms = []
+    for a, b, ratio, latex in (
+        (wheel, axle, "wheel_radius/axle_radius", r"\frac{R}{r}"),
+        (large, axle, "wheel_diameter/(2*axle_radius)", r"\frac{D}{2r}"),
+        (wheel, small, "2*wheel_radius/axle_diameter", r"\frac{2R}{d}"),
+        (large, small, "wheel_diameter/axle_diameter", r"\frac{D}{d}"),
+    ):
+        cues = ("wheel and axle",)
+        advantage = formula(
+            "machine_advantage_wheel_axle",
+            "energy",
+            "Ideal mechanical advantage of a wheel and axle",
+            "MA",
+            base_latex=f"MA = {latex}",
+            assumptions=_IDEAL,
+            expression=ratio,
+            variables=(a, b),
+            binding=Binding(
+                asks=("mechanical advantage",),
+                result=("dimensionless",),
+                inputs=(frozenset({a.name, b.name}),),
+                cues=cues,
+                nonnegative=True,
+            ),
+        )
+        forms.append(
+            (advantage, *_laws("wheel_axle", "a wheel and axle", ratio, latex, (a, b), cues))
+        )
+    return tuple(_geometry_variants(group) for group in zip(*forms, strict=True))
+
+
+def _geometry_variants(forms: tuple[FormulaSpec, ...]) -> FormulaSpec:
+    """Select the equation and arithmetic together by the complete set of inputs."""
+    base = forms[0]
+    variables = {v.name: v for form in forms for v in form.variables}
+    inputs: list[frozenset[str]] = []
+    variants: list[FormulaVariant] = []
+    for form in forms:
+        if form.binding is None:
+            raise ValueError(f"Missing geometry for {form.id}")
+        inputs.extend(form.binding.inputs)
+        geometry = form.binding.inputs[0]
+        variants.extend(replace(v, present=v.present | geometry) for v in form.variants)
+        if form is not base:
+            variants.append(
+                FormulaVariant(
+                    present=geometry,
+                    latex=form.base_latex,
+                    expression=form.expression,
+                    assumptions=form.assumptions,
+                )
+            )
+    return replace(
+        base,
+        variables=tuple(variables.values()),
+        variants=tuple(variants),
+        binding=replace(base.binding, inputs=tuple(inputs)) if base.binding else None,
+    )
+
+
 SPECS: tuple[FormulaSpec, ...] = (
     *_laws(
         "screw",
@@ -149,17 +226,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         ),
         ("screw",),
     ),
-    *_laws(
-        "wheel_axle",
-        "a wheel and axle",
-        "wheel_radius/axle_radius",
-        r"\frac{R}{r}",
-        (
-            var("wheel_radius", "R", "meter", words=("wheel",), needs_words=True),
-            var("axle_radius", "r", "meter", words=("axle",), needs_words=True),
-        ),
-        ("wheel and axle",),
-    ),
+    *_wheel_laws(),
     *_laws(
         "pulley",
         "a pulley system",
