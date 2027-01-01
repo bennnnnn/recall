@@ -55,7 +55,8 @@ _OTHER_WAY = re.compile(
 _READ = "\0"  # stands where a direction that was read stood
 _UNREAD_WAY = re.compile(
     r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
-    rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
+    rf"(?!\s+(?:(?:is|in|along|to|of)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
+    r"|\b(?:anti-?parallel|opposite|opposing|against)\b"
     r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
     # From one side to the other, or between a magnet's poles: no heading of its own.
     r"|\bfrom\s+(?:the\s+)?(?:top|bottom|left|right|above|below|north|south|east|west)\b"
