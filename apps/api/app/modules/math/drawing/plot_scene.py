@@ -325,6 +325,8 @@ class Scene:
     # What the axes measure: the question's letters ("t", "v"), with units when it gives them.
     x_label: str = "x"
     y_label: str = "y"
+    # Only the current question can set a cycle count, and explicit bounds win.
+    cycle_window: tuple[float, float] | None = None
 
     def mark_color(self) -> int:
         """The first of the phone's colours no curve, line or mark yet uses, else neutral."""

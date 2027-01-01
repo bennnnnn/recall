@@ -428,3 +428,18 @@ def test_an_acceleration_with_a_direction_is_never_given_a_sign(question: str) -
 )  # fmt: skip
 def test_review_round_nine_cases(question: str, formulas: dict[str, str]) -> None:
     test_the_motion_is_worked_out_from_the_values_it_states(question, formulas)
+
+
+def test_requested_cycles_do_not_use_the_instant_of_evaluation_as_a_window() -> None:
+    import math
+
+    graph = _plot(
+        "For simple harmonic motion x(t) = 0.1 cos(4t) m, where t is in seconds, find x, velocity and acceleration at t = π/8 s. Plot displacement against time for two cycles.",
+        _curve("x", "0.1*cos(4*t)"),
+    )
+    assert graph and graph.x_min == 0
+    assert graph.x_max == pytest.approx(math.pi)
+    (curve,) = graph.curves
+    (segment,) = curve.segments
+    assert segment[0] == pytest.approx([0, 0.1])
+    assert segment[-1] == pytest.approx([math.pi, 0.1], abs=1e-4)
