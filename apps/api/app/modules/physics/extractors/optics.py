@@ -146,7 +146,7 @@ def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _OPTICS_CUES):
         return None
-    without_index_assignments = re.sub(r"\bn[12]\s*=\s*" + NUMBER, "", cleaned, flags=re.I)
+    without_index_assignments = re.sub(r"\bn[12₁₂]?\s*=\s*" + NUMBER, "", cleaned, flags=re.I)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None
     # The image's place and size asked together, any element: signs said in words.

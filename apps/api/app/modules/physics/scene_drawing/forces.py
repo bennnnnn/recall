@@ -29,8 +29,10 @@ from app.modules.physics.force_drawn import sliding
 from app.modules.physics.force_floating import UPTHRUST
 from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
+from app.modules.physics.scene_drawing.vectors import stated_force_motion
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
+from app.modules.physics.solvers.line_scenes import SEES_MOTION
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +132,9 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
         return []
     if described.components:
         return [with_weight_parts(spec) for spec in specs]
-    return specs
+    # A pulled body asked to be seen moving gets its checked run above its forces.
+    motion = stated_force_motion(question) if SEES_MOTION.search(question) else None
+    return [motion, *specs] if motion is not None else specs
 
 
 # Forces every body on a surface has, which a read that names only the ones along the motion

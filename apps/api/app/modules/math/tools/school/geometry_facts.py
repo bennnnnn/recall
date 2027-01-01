@@ -14,7 +14,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.canonical import finish_with_answer
-from app.modules.math.tools.direct_working import completed_calculation
+from app.modules.math.tools.direct_working import calculation_rows, completed_calculation
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL
@@ -170,7 +170,7 @@ def _missing_leg(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | No
             find=(math_line("b", "the other leg"),),
             formula=(math_line("a^2 + b^2 = c^2", "Pythagorean theorem"),),
             substitution=(
-                completed_calculation(
+                *calculation_rows(
                     rf"b = \sqrt{{{_number(c)}^2 - {_number(a)}^2}} = "
                     rf"\sqrt{{{_number(c * c)} - {_number(a * a)}}} = \sqrt{{{_number(square)}}}",
                     answer,
