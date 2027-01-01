@@ -119,6 +119,10 @@ def test_a_cylinder_volume_is_geometry_not_a_region() -> None:
         # Words after the interval that cut nothing off the region.
         ("Find the area between y=x^2 and y=2x from x=0 to x=2, step by step.", r"\frac{4}{3}"),
         ("Find the area under y=x^2 from x=0 to x=2 and above the x-axis.", r"\frac{8}{3}"),
+        (
+            "Find the area between y=x^2 and y=2x from x=0 to x=2 without a calculator.",
+            r"\frac{4}{3}",
+        ),
     ],
 )
 def test_the_area_can_follow_the_region(question: str, expected: str) -> None:
@@ -142,4 +146,16 @@ def test_the_area_can_follow_the_region(question: str, expected: str) -> None:
     ],
 )
 def test_a_declined_measure_after_the_region_never_verifies_just_the_roots(question: str) -> None:
+    assert _verified_answer(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the area under y=x from x=-1 to x=1 and above the x-axis.",
+        "Find the area under y=x and above the x-axis from x=-1 to x=1.",
+    ],
+)
+def test_a_part_under_the_axis_is_no_area_above_it(question: str) -> None:
+    # The whole area is 1, and 1/2 of it is above the axis.
     assert _verified_answer(question) is None

@@ -95,11 +95,12 @@ _TRAILING_CONNECTOR = re.compile(r"(?<!\s)\s+(?:for|when|where|with)\s*$", re.IG
 # on which side of something it lies. The readers hold two curves and one interval.
 _ANOTHER_EDGE = re.compile(
     r"[=<>≤≥]|\b(?:above|below|under|beneath|over|outside|inside|within|left|right|"
-    r"quadrant|axis|line|except|excluding|without)\b",
+    r"quadrant|axis|line|except|excluding|without(?!\s+(?:using\s+)?an?\s+calculator))\b",
     re.IGNORECASE,
 )
 _QUADRANT = re.compile(r"\bquadrant\b", re.IGNORECASE)
-# "… from x = 0 to x = 2 and above the x-axis": the area under a curve ends there anyway.
+# "… from x = 0 to x = 2 and above the x-axis": the area under a curve ends there anyway,
+# while the curve is above it (``_dips_below``).
 _ON_THE_AXIS = re.compile(r"\b(?:above\s+)?the\s+x[- ]axis\b", re.IGNORECASE)
 # Where one edge of a region ends and the next starts: a comma, "and", or both.
 # Blanks read from where their run opens (quadratic from each blank of a long run, the regex
@@ -449,6 +450,25 @@ _AREA_UNDER_RE = re.compile(
 _X_AXIS_RE = re.compile(r",?\s*(?:and\s+)?the\s+x[- ]axis\b,?", re.IGNORECASE)
 
 
+_ABOVE_THE_AXIS = re.compile(r"\babove\s+the\s+x[- ]axis\b", re.IGNORECASE)
+
+
+def _dips_below(curve: str, low: str, high: str) -> bool:
+    """The curve goes under the x-axis between the bounds, or can't be read there: "above the
+    x-axis" then leaves a part of the area out."""
+    from app.modules.math import solve as math_solve
+
+    ends = _values((low, high))
+    if ends is None:
+        return True
+    with sympy_decline() as declined:
+        expr = math_solve.parse_expression(curve, ["x"], real=True)
+        (x,) = expr.free_symbols or (None,)
+        steps = [ends[0] + (ends[1] - ends[0]) * k / 64 for k in range(65)] if x else [0.0]
+        heights = [float(expr.subs(x, at) if x else expr) for at in steps]
+    return bool(declined) or min(heights) < -1e-9
+
+
 def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
     """``area under y = x^2 between x = 1 and x = 2``: the area between the curve and y = 0.
 
@@ -478,6 +498,8 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
         return None  # two curves ("bounded by y = x^2 and y = 4"): the area between them
     curve = _clean(body)
     if curve is None or "=" in curve:
+        return None
+    if _ABOVE_THE_AXIS.search(cleaned, start, stop) and _dips_below(curve, low, high):
         return None
     return MathIntent(
         kind="calculus",
