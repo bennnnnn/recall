@@ -1,8 +1,11 @@
 """A value in a follow-up may be an amount of change rather than a replacement."""
 
+import time
+
 import pytest
 
 from app.modules.chat.turn_prep.followups import resolve_posed_followup, resolve_subject_followup
+from app.services.stem.replacement import replacement_value
 
 _TROLLEY = "A 6 kg trolley accelerates at 7 m/s². What is the net force?"
 _SAMPLE = "How many moles are in 36 g of water?"
@@ -58,9 +61,45 @@ def test_a_delta_never_replaces_a_given(problem: str, line: str, old: str, value
     assert not resolve_posed_followup(line, problem, "Done", [(old, value)]).found
 
 
+_CARRIED = "A 5 kg box on a cart accelerates at 2 m/s². Find the net force on the box."
+_CHARGES = "Two charges of 2 μC and 3 μC are 5 m apart. What is the electric force between them?"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "What if the cart has a mass of 3 kg?",
+        "What if the cart weighs 3 kg?",
+        "What if the mass of the cart is 3 kg?",
+        "What if the cart's mass is 3 kg?",
+        "What if the cart is 3 kg?",
+    ],
+)
+def test_another_body_s_value_never_replaces_the_given(line: str) -> None:
+    """The box still has a mass of 5 kg and a net force of 10 N, never the cart's 6 N."""
+    assert not resolve_posed_followup(line, _CARRIED, "10 N", [("5 kg", "3 kg")]).found
+    history = [{"role": "user", "content": _CARRIED}, {"role": "assistant", "content": "10 N"}]
+    assert not resolve_subject_followup(line, history).found
+
+
+@pytest.mark.parametrize("line", ["What if the box has a mass of 3 kg?", "What if it weighs 3 kg?"])
+def test_the_body_s_own_new_value_replaces_its_given(line: str) -> None:
+    kept = resolve_posed_followup(line, _CARRIED, "10 N", [("5 kg", "3 kg")])
+    assert "A 3 kg box on a cart" in (kept.physics or "")
+
+
+def test_a_long_run_of_leads_is_read_at_once() -> None:
+    line = ("and" + " " * 8) * 8 + "choose 2 kg"
+    started = time.perf_counter()
+    assert not replacement_value(line, line.index("2 kg"), line.index("2 kg") + 1, "kg")
+    assert time.perf_counter() - started < 0.5
+
+
 @pytest.mark.parametrize(
     ("problem", "line", "old", "value"),
     [
+        (_CHARGES, "What if they are 2 m away?", "5 m", "2 m"),
+        (_SAMPLE, "What if we start with 18 g?", "36 g", "18 g"),
         (_TROLLEY, "What if the mass is 500 g?", "6 kg", "500 g"),
         (_TROLLEY, r"What if the mass is $2\,\mathrm{kg}$?", "6 kg", "2 kg"),
         (_TROLLEY, "What if the mass is $2$ kg?", "6 kg", "2 kg"),

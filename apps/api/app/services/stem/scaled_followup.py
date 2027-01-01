@@ -337,6 +337,16 @@ def written_owner(prior: str, given: Given, is_quantity: Callable[[str], bool]) 
     return None
 
 
+def is_anothers(prior: str, given: Given, body: str, is_quantity: Callable[[str], bool]) -> bool:
+    """The problem writes ``given`` as belonging to a body other than ``body``: the cart is
+    not the owner of "a 5 kg box on a cart"."""
+    owner = written_owner(prior, given, is_quantity)
+    if owner is None or is_quantity(body):
+        return False
+    # "A 6 kg steel trolley": the owner's own adjective stands first.
+    return body.lower() not in {owner.lower(), *_after_value(prior, given)[:2]}
+
+
 _SUBJECT_NOUN = re.compile(
     r"\b(?:a|an)\s+(?:[-+]?[\d.]+(?:e[-+]?\d+)?\s*[^\s]+\s+)?"
     r"(?:(?:high|tall|deep|long|wide|heavy)\s+)?(?P<noun>[a-z]+)",
