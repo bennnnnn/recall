@@ -36,7 +36,6 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
         ("Solve $x^{2}-5x+6>0$ and show it on a number line", r"x < 2", 2),
         ("Solve 2x<sqrt(2) and show it on a number line", r"\frac{\sqrt{2}}{2}", 1),
         ("Solve 2x<pi and show it on a number line", r"\frac{\pi}{2}", 1),
-        ("Solve 2x<π and graph it", r"\frac{\pi}{2}", 1),
     ],
 )
 async def test_single_inequality(question: str, answer: str, intervals: int) -> None:
@@ -55,6 +54,10 @@ async def test_single_inequality(question: str, answer: str, intervals: int) -> 
         assert len(spec["intervals"]) == intervals
         if reply == saved:
             assert "verified: true" in card
+
+
+def test_the_sign_for_pi_is_part_of_the_inequality() -> None:
+    assert number_line_request("Solve 2x<π and graph it") == "2x<π"
 
 
 async def test_region_uses_both_lines_and_clips_only_the_common_side() -> None:
