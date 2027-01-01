@@ -151,7 +151,7 @@ def _critical_angle(cleaned: str) -> PhysicsIntent | None:
 # "Refractive index" and "index of refraction" name the asked index, not an angle.
 _RAY_ROLE = re.compile(
     r"\b(?P<incidence>inciden)|\b(?P<reflection>reflected|reflection\b)"
-    r"|(?<!index of )\b(?P<refraction>refract(?!ive)|transmit|transmission|emergent)",
+    r"|(?<!index of )\b(?P<refraction>refract(?!ive)|transmit|transmission|emerg(?:ent|ing|es?)\b)",
     re.I,
 )
 

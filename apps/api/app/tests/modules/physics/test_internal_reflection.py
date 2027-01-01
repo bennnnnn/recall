@@ -44,7 +44,7 @@ def test_internal_reflection_stays_inside(source: float, target: float, degrees:
         assert end == pytest.approx([2 * math.sin(expected), 2 * math.cos(expected)], rel=5e-6)
         assert [a.label for a in scene.angles] == [f"{degrees}°"] * 2
         assert [a.role for a in scene.angles] == ["given", "result"]
-        assert scene.title == "Total internal reflection"
+        assert scene.title_key == "internal_reflection"
     assert not problem_fences([], q, [], False)
     assert not problem_fences([], q, ["Change the medium."], True)
 
@@ -73,6 +73,8 @@ def test_no_reflected_path_for_an_incomplete_or_transmitting_setup(given: str) -
         "The angle of refraction is",
         "The transmitted beam makes an angle of",
         "The outgoing transmitted ray is at",
+        "The transmitted ray makes an angle, measured from the normal, of",
+        "The emerging ray makes an angle of",
     ],
 )
 @pytest.mark.parametrize("degrees", [30, 60])
