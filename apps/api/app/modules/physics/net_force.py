@@ -119,8 +119,27 @@ _ANOTHER_FORCE = re.compile(
 # "The tension acts for 3 s": a kind already measured, never "an engine supplies thrust".
 _THE_SAME = re.compile(r"\b(?:the|this|that|its|the\s+same)\s+$")
 _FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
+# The size beside a force called another: "a 5 N opposing force", "an opposing force of 5 N".
+_SIZE_BEFORE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\s+(?:[a-z]+\s+)?$")
+_SIZE_AFTER = re.compile(r"\s*(?:of|is|equals|=|:)?\s*(?:magnitude\s+)?(?=\d)")
+# What an ask says about the setup: "Find its final speed if friction acts".
+_CONDITION = re.compile(r"\b(?:if|when|while|assuming|given\s+that)\b")
 _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
 _CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
+
+
+def _an_unsized_other(clause: str, sizes: int, named: int) -> bool:
+    """``clause`` calls a force another and gives it no size: it names more forces than it
+    sizes, and the size is not beside that one."""
+    return any(
+        not sizes
+        or (
+            named > sizes
+            and not _SIZE_BEFORE.search(clause, 0, other.start())
+            and not _SIZE_AFTER.match(clause, other.end())
+        )
+        for other in _ANOTHER_FORCE.finditer(clause)
+    )
 
 
 def _another_force(lower: str) -> bool:
@@ -133,7 +152,9 @@ def _another_force(lower: str) -> bool:
     unsized: list[tuple[str, bool]] = []
     for statement in _STATEMENT.split(lower):
         ask = ASK_VERBS.search(statement)
+        condition = _CONDITION.search(statement, ask.end()) if ask else None
         setup = statement[: ask.start()] if ask else statement
+        setup += statement[condition.start() :] if condition else ""
         if not _FORCE_VALUE.search(setup) and (asks_to_see(setup) or asks_to_see_moving(setup)):
             continue
         named = [m for m in _FORCE_KIND.finditer(setup) if not force_set_aside(setup, m)]
@@ -141,11 +162,12 @@ def _another_force(lower: str) -> bool:
         for start, end in pairwise(edges):
             clause = setup[start:end]
             sizes = len(_FORCE_VALUE.findall(clause))
-            if not sizes and _ANOTHER_FORCE.search(clause):
-                return True
             # "A 12 N force against friction": the size is the plain force's.
-            plain = _PLAIN_FORCE.search(_FORCE_KIND.sub("", clause)) is not None
+            plains = len(_PLAIN_FORCE.findall(_FORCE_KIND.sub("", clause)))
+            plain = plains > 0
             kinds = [m for m in named if start <= m.start() < end]
+            if _an_unsized_other(clause, sizes, plains + len(kinds)):
+                return True
             bound = max(0, sizes - plain)
             measured.update(m["kind"] for m in kinds[:bound])
             unsized += [

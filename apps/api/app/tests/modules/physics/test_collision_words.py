@@ -248,3 +248,20 @@ def test_negative_working_names_its_positive_direction(asked: str) -> None:
         working = format_direct_physics_working(block) if block else None
         assert working
         assert ("Taking east as positive." in working) is said
+
+
+@pytest.mark.parametrize(("way", "row"), [("west", "= -16"), ("east", "= 16")])
+def test_a_converted_row_keeps_the_sign_of_its_working(way: str, row: str) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.block import build_verified_physics_block
+    from app.modules.physics.extract import extract_physics_intent
+
+    intent = extract_physics_intent(
+        f"A 1500 kg truck moving {way} at 20 m/s hits the back of a 1000 kg car moving {way} at "
+        "10 m/s and they stick together. What is their final velocity in km/h?"
+    )
+    assert intent is not None
+    block = build_verified_physics_block(intent, get_settings())
+    assert block is not None and block.canonical_answer == f"57.60 km/h {way}"
+    shown = block.physics_substitutions[-1]
+    assert row in shown and ("-57.60" in shown) is (way == "west")
