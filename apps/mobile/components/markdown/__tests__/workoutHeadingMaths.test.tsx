@@ -59,10 +59,9 @@ describe("maths in a worked heading", () => {
     expect(findLatexLeaks(text)).toEqual([]);
     const headings = screen.getAllByTestId("workout-subheading");
     expect(headings.length).toBeGreaterThan(0);
-    // The heading's maths is drawn by the maths renderer, a piece of the heading beside
-    // its words, and no source shows in it.
+    // The words and typeset formula share one wrapping run.
     const heading = headings[0]!;
-    expect(heading.children.length).toBeGreaterThan(1);
+    expect(heading.children).toHaveLength(1);
     expect(seen(heading)).toMatch(/tan\W*t|v/);
     expect(seen(heading)).not.toMatch(/[$\\]/);
   });

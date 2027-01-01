@@ -1,6 +1,9 @@
 import { ReactNode } from "react";
 import { Text, View, type StyleProp, type TextStyle } from "react-native";
 
+import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
+import { formulaMayScroll } from "@/components/rich/mathColumn";
+import { latexHasNestedMathView } from "@/lib/math/text";
 import { MathText } from "@/components/rich/MathText";
 import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWithMath";
@@ -16,10 +19,11 @@ export function workoutInline(
   textStyle: StyleProp<TextStyle>,
   color: string,
   tickColor?: string,
-): ReactNode[] {
+): ReactNode {
   const size = mathSizeOf(textStyle);
   // A power or a limit written in the words ("as x → 5^+") is drawn as one.
-  return splitInlineMath(typedScriptsAsMath(text)).map((part, i) =>
+  const parts = splitInlineMath(typedScriptsAsMath(text));
+  const children = parts.map((part, i) =>
     part.type === "math" ? (
       <MathText
         scrollOverflow
@@ -35,6 +39,21 @@ export function workoutInline(
           : part.value}
       </Text>
     ),
+  );
+  if (parts.length < 2) return children;
+
+  // Sibling Text boxes can wrap independently into columns. Give the whole
+  // sentence one line breaker. View-based formulas need the word flow instead.
+  const needsFlow = parts.some(
+    (part) => part.type === "math" &&
+      (latexHasNestedMathView(part.value) || formulaMayScroll(part.value, size)),
+  );
+  return needsFlow ? (
+    <InlineFlow style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", flexShrink: 1 }}>
+      {children}
+    </InlineFlow>
+  ) : (
+    <Text style={[textStyle, { flexShrink: 1 }]} selectable>{children}</Text>
   );
 }
 
