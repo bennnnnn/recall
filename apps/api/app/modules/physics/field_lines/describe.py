@@ -171,7 +171,10 @@ def _charges(
 
 def _label(charge: Charge) -> str:
     # Keep long unit names out of the space between neighbouring charges.
-    amount = unit_names_as_symbols(charge.written) if charge.kind == "unit" else charge.written
+    amount = charge.written
+    if charge.kind == "unit":
+        # The unit table writes micro as a letter u.
+        amount = re.sub(r"(?<![A-Za-z])u(?=C\b)", "µ", unit_names_as_symbols(amount))
     return ("+" if charge.sign > 0 else "\u2212") + amount
 
 

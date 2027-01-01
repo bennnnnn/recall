@@ -38,9 +38,12 @@ _TWO_CHARGES_RE = re.compile(_PAIR, re.I)
 _AMOUNT = rf"\+?{NUMBER}\s*(?:{_COULOMB_PATTERN})\b"
 # A shared amount must belong to the pair. "Each" in a later question
 # about the force on each charge does not supply a missing second charge.
-_EACH_AMOUNT = rf"each\s+(?:(?:of|carry|carries|have|has|are|is)\s+)?{_AMOUNT}"
+_EACH_AMOUNT = (
+    r"each\s+(?:(?:of|with|carry|carries|carrying|have|has|having|are|is)\s+)?"
+    rf"(?:(?:an?\s+)?(?:charge|magnitude)\s+(?:of\s+)?)?{_AMOUNT}"
+)
 _TWO_EQUAL_CHARGES_RE = re.compile(
-    rf"{_PAIR}(?:\s+of\s+{_AMOUNT}\s+each\b|,?\s+{_EACH_AMOUNT})"
+    rf"{_PAIR}(?:\s+of\s+(?:magnitude\s+)?{_AMOUNT}\s+each\b|[^?]{{0,80}}?\b{_EACH_AMOUNT})"
     rf"|\b(?:two|2)\s+(?:(?:identical|equal|like|similar|positive|negative)\s+){{0,2}}"
     rf"{_AMOUNT}\s+(?:point\s+)?charges\b"
     r"|\b(?:two|2)\s+(?:identical|equal)\s+(?:point\s+)?charges\b",
