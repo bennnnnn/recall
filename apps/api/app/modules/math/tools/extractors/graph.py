@@ -335,7 +335,11 @@ def _extract_graph_intent(cleaned: str) -> MathIntent | None:
         # Only the range itself is taken out of it: "y > 2x from -4 to 6 and 3y < 6" keeps
         # its second condition, and is not drawn as the first alone.
         ranged = mtm.graph_domain(g_expr)
-        guarded = single_graph_inequality(ranged[2] if ranged is not None else g_expr)
+        if ranged is not None:
+            x_min, x_max, whole = ranged
+        else:
+            whole = g_expr
+        guarded = single_graph_inequality(whole)
     if guarded is None:
         return MathIntent(
             kind="graph", expr="", operation="graph", graph_x_min=x_min, graph_x_max=x_max

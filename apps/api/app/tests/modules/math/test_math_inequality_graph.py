@@ -256,3 +256,27 @@ def test_a_range_or_an_explanation_keeps_the_half_plane(question: str) -> None:
     assert block and block.canonical_fence
     spec = GraphBlockSpec.model_validate(block.canonical_fence)
     assert (spec.a, spec.b, spec.c, spec.comparator) == (-2, 1, 1, ">")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Graph the set satisfying y > 2x between -4 and 6.",
+        "Graph y > 2x from -4 to 6, please.",
+    ],
+)
+def test_the_written_range_is_the_drawings_window(question: str) -> None:
+    intent = extract_math_intent(question)
+    assert intent and (intent.graph_x_min, intent.graph_x_max) == (-4, 6)
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_fence
+    assert (block.canonical_fence["x_min"], block.canonical_fence["x_max"]) == (-4, 6)
+
+
+@pytest.mark.parametrize("tail", ["", ".", " please", ". Explain."])
+@pytest.mark.parametrize("interval", ["1 < x <= 3", "-5 < 2x + 1 < 7"])
+def test_an_interval_keeps_its_number_line_before_a_tail(interval: str, tail: str) -> None:
+    intent = extract_math_intent(f"Graph {interval}{tail}")
+    assert intent and intent.kind == "graph"
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_fence and block.canonical_fence["type"] == "number_line"

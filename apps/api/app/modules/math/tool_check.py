@@ -506,9 +506,11 @@ def single_graph_inequality(text: str) -> str | None:
         return None
     run = formulas[0].removesuffix(".").strip()
     pieces = _split_relation(run)
-    if len(pieces) != 1 or pieces[0][1] not in _COMPARATORS:
+    if any(op not in _COMPARATORS for _, op, _ in pieces):
         return None
-    return run
+    # "1 < x <= 3" is one condition on one unknown, an interval. Two half-planes are not.
+    interval = len(pieces) == 2 and len(set(re.findall(r"[a-zA-Z]+", run))) == 1
+    return run if len(pieces) == 1 or interval else None
 
 
 def written_relations(text: str) -> list[tuple[Any, str, Any]]:
