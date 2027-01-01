@@ -253,6 +253,13 @@ _ILLUSTRATING = frozenset(
     "steps sum answer answers result solution question problem homework think thought say says "
     "said right wrong correct incorrect true mistake mistakes error went or".split()
 )
+# The operation named before it is written: "how to add 1/2 + 1/4".
+_OPERATION_WORDS = {
+    "+": frozenset({"add", "adding", "addition"}),
+    "-": frozenset({"subtract", "subtracting", "subtraction"}),
+}
+# The fraction key's brackets, as the phone writes \\frac{1}{2}: "(1/2) + 1/4".
+_BRACKETED_F = re.compile(rf"(?<![\w)])\(\s*({_F})\s*\)(?![\w(^])")
 
 
 def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
@@ -272,7 +279,7 @@ def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
     # Match the two simple fractions as complete tokens, preserving their order.
     source = re.fullmatch(
         rf"(?P<lead>[^\d+*/=\u2212-]*[ :])?(?P<op>{_F}\s*[+-]\s*{_F})(?!\w)(?P<tail>.*)",
-        collapse_ws(question),
+        _BRACKETED_F.sub(r"\1", collapse_ws(question)),
     )
     if source is None or _compact_fraction(source["op"]) != _compact_fraction(expr):
         return None
@@ -280,9 +287,14 @@ def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
     # The bars hold the sum: a request for a hint only is not shown it.
     if not asked.reveal_answer:
         return None
-    tail = source["tail"]
-    beside = f"{source['lead'] or ''} {tail}".lower()
-    if any(word not in _ILLUSTRATING for word in re.findall(r"[a-z]+", beside)):
+    lead, tail = source["lead"] or "", source["tail"]
+    # A "\u00bd" or a "\u221a" before the sum changes it as a word would.
+    if not re.fullmatch(r"[ .?!,;:'\u2019\"a-zA-Z]*", lead):
+        return None
+    named = _OPERATION_WORDS["+" if "+" in source["op"] else "-"]
+    if any(w not in _ILLUSTRATING | named for w in re.findall(r"[a-z]+", lead.lower())):
+        return None
+    if any(w not in _ILLUSTRATING for w in re.findall(r"[a-z]+", tail.lower())):
         return None
     if not re.fullmatch(r"[ .?!,;:'a-zA-Z]*", tail):
         if asked.mode != MathResponseMode.CHECK:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from fractions import Fraction
 
@@ -211,6 +212,10 @@ def test_written_work_leaves_room_for_a_picture_and_bars_do_not() -> None:
     [
         "Show half the sum of 1/2 + 1/4 with fraction bars.",
         "Draw fraction bars for double 1/2 + 1/4.",
+        "Show \u00bd of the sum of 1/2 + 1/4 with fraction bars.",
+        "Show how to subtract 1/2 + 1/4 with fraction bars.",
+        "Show 3(1/2) + 1/4 with fraction bars.",
+        "Show (1/2)^2 + 1/4 with fraction bars.",
     ],
 )
 def test_an_operation_before_the_sum_is_not_drawn_as_the_sum_alone(question: str) -> None:
@@ -228,6 +233,7 @@ def test_an_operation_before_the_sum_is_not_drawn_as_the_sum_alone(question: str
         ("Solve 5-x^2 = 1", "2", "-2", "Solve 5-x^(-2) = 1"),
         ("Solve 2x = 3", "3", "1/2", "Solve 2x = 1/2"),
         ("Solve x/2 = 3", "2", "5", "Solve x/5 = 3"),
+        ("Graph y = 2x + 3", "2", "1e-3", "Graph y = (1e-3)x + 3"),
     ],
 )
 def test_a_fraction_replaces_a_number_as_one_value(
@@ -236,3 +242,26 @@ def test_a_fraction_replaces_a_number_as_one_value(
     from app.modules.math.followup_what_if import replace_expression_part
 
     assert replace_expression_part(problem, given, new) == written
+
+
+@pytest.mark.parametrize(
+    ("expr", "question"),
+    [
+        ("1/2 + 1/4", "Draw fraction bars for $\\frac{1}{2} + \\frac{1}{4}$."),
+        ("1/2 + 1/4", "Show how to add 1/2 + 1/4 with fraction bars."),
+        ("3/4 - 1/4", "Show the subtraction 3/4 - 1/4 with fraction bars."),
+    ],
+)
+def test_bars_are_drawn_from_the_keyboard_and_for_a_named_operation(
+    expr: str, question: str
+) -> None:
+    from app.modules.math.figure.build import build_figure_fence
+
+    fence = build_figure_fence(json.dumps({"kind": "fraction_bar", "expr": expr}), [question])
+    assert fence and '"fraction_bar"' in fence
+
+
+def test_a_whole_term_is_not_exchanged_for_a_number_in_scientific_notation() -> None:
+    from app.modules.math.followup_what_if import replace_expression_part
+
+    assert replace_expression_part("Graph y = 2x + 3", "2x", "1e-3") is None

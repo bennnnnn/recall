@@ -21,7 +21,7 @@ from sympy import Rational, sstr
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 
-_NUMBER = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*/\s*\d+)?"
+_NUMBER = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+|\s*/\s*\d+)?"
 _CHANGE = re.compile(
     r"^(?:(?:and|so|ok(?:ay)?|now|then)[ ,]+)*what\s+if\s+(?:the\s+)?"
     r"(?:(?P<coefficient>(?:leading\s+)?coefficient(?:\s+of\s+(?P<of>[a-z]))?|(?P<var>[a-z])\s+coefficient)"
@@ -50,7 +50,7 @@ def replace_expression_part(problem: str, given: str, new: str) -> str | None:
             return None
         # x/2 with 1/2 for the 2 is x/(1/2), never x/1/2: one number gives way to one value.
         joined = re.search(r"[-+*/^\w)]\s*$", before) or re.match(r"\s*[\^!]", after)
-        multiplies = "/" in new and re.match(r"\s*[*/(a-zA-Z]", after)
+        multiplies = re.search(r"[/eE]", new) and re.match(r"\s*[*/(a-zA-Z]", after)
         if (joined and re.search(r"[-+/]", new)) or multiplies:
             new = f"({new.strip()})"
     return problem.replace(given, new)
