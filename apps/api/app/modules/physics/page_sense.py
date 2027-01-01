@@ -50,16 +50,11 @@ _OTHER_WAY = re.compile(
     rf"\b(?:directions?|directed|pointing|points?)\b|{_IN_PAGE_WAY}", re.IGNORECASE
 )
 # A direction said in words none of the above read: "towards the top of the page", "pointing
-# in the +ĵ direction". The one a question asks for, or one only said to be at right angles,
-# states none.
-_ASKED_WAY = re.compile(
-    r"\bmagnitudes?\s+and\s+(?:the\s+)?directions?\b|\b(?:what|which)\s+directions?\b"
-    r"|\bdirections?\s+of\s+(?:the\s+|this\s+)?(?:[a-z]+\s+){0,2}(?:force|field)\b",
-    re.IGNORECASE,
-)
+# in the +ĵ direction". One the question asks for ("and its direction", "in which direction"),
+# or only said to be at right angles, states none.
 _READ = "\0"  # stands where a direction that was read stood
 _UNREAD_WAY = re.compile(
-    r"\b(?:directions?|directed|pointing|points|towards?)\b"
+    r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
     rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
     r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
     r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
@@ -270,7 +265,7 @@ def running(text: str) -> Running | None:
 def _unread_ways(text: str) -> Iterator[str]:
     """The words before each direction said in words no reader here takes."""
     for sentence in _sentences(text):
-        for pattern in (_INTO, _OUT_OF, _IN_PAGE, _ASKED_WAY):
+        for pattern in (_INTO, _OUT_OF, _IN_PAGE):
             sentence = re.sub(
                 rf"(?:{pattern.pattern})(?:[\s-]*directions?\b)?", _READ, sentence, flags=re.I
             )
