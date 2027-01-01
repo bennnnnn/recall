@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from app.core.config import Settings
 from app.modules.chat.prompt_constants.solving import VERIFIED_SOLVE_SAFETY_HINT
 from app.modules.math.reply_policy import MATH_SOLVER_HINT
-from app.modules.physics.prompt import unverified_physics_note
+from app.modules.physics.prompt import solve_physics_request, unverified_physics_note
 from app.modules.physics.reply_policy import (
     PHYSICS_INTENT_HINT,
     PHYSICS_REPLY_POLICY,
     PHYSICS_SHORT_HINT,
 )
 from app.services.solving import VERIFIED_MATH_BEGIN
-from app.services.stem.workout import PHYSICS_WORKOUT_PROMPT_SHORT, SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import (
+    PHYSICS_WORKOUT_PARTS_PROMPT,
+    PHYSICS_WORKOUT_PROMPT_SHORT,
+    SELF_CHECK_PROMPT_RULE,
+)
 
 
 def test_physics_prompt_names_its_subject_and_not_math() -> None:
@@ -76,3 +81,17 @@ def test_universal_verification_rule_lives_in_neutral_prompt_layer() -> None:
 def test_subject_prompt_budgets_remain_small() -> None:
     assert len(PHYSICS_INTENT_HINT) <= 1200
     assert len(PHYSICS_REPLY_POLICY) <= 900
+
+
+def test_requested_checks_stay_local_in_both_physics_layouts() -> None:
+    # A checked first calculation can be followed by a model-only quantity.
+    _, block = solve_physics_request(
+        "Water flows through a pipe at 2 m/s in a section of area 12 cm². "
+        "The pipe narrows to 3 cm². Find the new speed, then the volume flow rate "
+        "in L/s. Check each answer.",
+        Settings(),
+        True,
+    )
+    assert block is not None
+    for prompt in (block.text, unverified_physics_note()):
+        assert PHYSICS_WORKOUT_PARTS_PROMPT in prompt

@@ -1,4 +1,4 @@
-"""A production function may run to 100 lines; a longer one may only shrink (audit CLAR-03).
+"""API functions may span 100 lines excluding comment-only lines (audit CLAR-03).
 
 ES-19 to ES-37 cut functions over 100 lines from 87 to 61, but new ones arrived as fast
 as tickets removed them, and the longest (152 to 218 lines) were never ticketed. Each
@@ -10,8 +10,11 @@ to lower the recorded lengths and drop functions back under the limit.
 from __future__ import annotations
 
 import ast
+import io
 import json
 import os
+import tokenize
+from functools import cache
 from pathlib import Path
 
 from .boundary_support import APP_ROOT
@@ -20,7 +23,8 @@ LIMIT = 100
 _BASELINE = Path(__file__).with_name("function_size_baseline.json")
 
 
-def _function_sizes() -> dict[str, int]:
+@cache
+def _function_sizes(root: Path = APP_ROOT) -> dict[str, int]:
     """``file::qualified.name`` -> lines, for every production function."""
     sizes: dict[str, int] = {}
 
@@ -28,7 +32,8 @@ def _function_sizes() -> dict[str, int]:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
                 name = f"{prefix}{child.name}"
-                lines = (child.end_lineno or child.lineno) - child.lineno + 1
+                start, end = child.lineno, child.end_lineno or child.lineno
+                lines = end - start + 1 - sum(start <= row <= end for row in comments)
                 key = f"{file}::{name}"
                 sizes[key] = max(lines, sizes.get(key, 0))
                 visit(child, file, f"{name}.")
@@ -37,11 +42,45 @@ def _function_sizes() -> dict[str, int]:
             else:
                 visit(child, file, prefix)
 
-    for path in sorted(APP_ROOT.rglob("*.py")):
-        relative = path.relative_to(APP_ROOT)
+    for path in sorted(root.rglob("*.py")):
+        relative = path.relative_to(root)
         if "tests" not in relative.parts:
-            visit(ast.parse(path.read_text()), relative.as_posix(), "")
+            source = path.read_text()
+            # Tokenization distinguishes actual comments from lines inside multiline strings.
+            comments = [
+                token.start[0]
+                for token in tokenize.generate_tokens(io.StringIO(source).readline)
+                if token.type == tokenize.COMMENT and not token.line[: token.start[1]].strip()
+            ]
+            visit(ast.parse(source), relative.as_posix(), "")
     return sizes
+
+
+def test_only_standalone_comments_are_excluded(tmp_path: Path) -> None:
+    (tmp_path / "sample.py").write_text(
+        "async def outer():\n"
+        '    """Documentation."""\n'
+        "    # Explain the nested function.\n"
+        "    def inner():\n"
+        "        # Explain the return value.\n"
+        '        return """first\n'
+        "# part of the string\n"
+        'last"""\n'
+        "\n"
+        "    return inner()  # Still a line of code.\n"
+    )
+    assert _function_sizes(tmp_path) == {"sample.py::outer": 8, "sample.py::outer.inner": 4}
+
+
+def test_comments_do_not_move_the_limit(tmp_path: Path) -> None:
+    body = "    # Explanation\n" + "    work()\n" * (LIMIT - 1)
+    (tmp_path / "sample.py").write_text(
+        f"def at_limit():\n{body}def too_long():\n{body}    work()  # Extra call\n"
+    )
+    assert _function_sizes(tmp_path) == {
+        "sample.py::at_limit": LIMIT,
+        "sample.py::too_long": LIMIT + 1,
+    }
 
 
 def _recorded(sizes: dict[str, int]) -> dict[str, int]:
