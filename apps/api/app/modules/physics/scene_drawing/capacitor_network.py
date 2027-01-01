@@ -24,9 +24,17 @@ _LINK = re.compile(
 # "1, 2 and 3 µF": a size in the list that carries no unit was not read.
 _UNREAD_SIZE = re.compile(r"(?<![\w.])\d[\d.]*\s*(?:,|and\b)", re.I)
 _OTHER = re.compile(
-    r"\b(?:resist\w*|induct\w*|coil\w*|ac|rms|alternating|batteries|cells|sources|supplies|"
+    r"\b(?:resist\w*|induct\w*|coil\w*|ac|rms|alternating|sinusoidal|batteries|cells|sources|supplies|"
     r"or|not|instead|then|another|extra|additional|equivalent of|"
     r"short(?:s|ed|ing)?|short[- ]circuit\w*|bypass\w*|remov\w*|replac\w*|insert\w*|dielectric)\b",
+    re.I,
+)
+
+
+# "Across the first capacitor", "across the 3 µF capacitor": a supply on part of the bank.
+_ACROSS_ONE = re.compile(
+    r"\bacross\s+(?:only\s+)?(?:the\s+)?(?:first|second|third|fourth|last|one|either|single"
+    r"|smaller|larger|\d[\d.]*\s*[a-z\u00b5\u03bc]*f\s+capacitor)\b",
     re.I,
 )
 
@@ -34,6 +42,8 @@ _OTHER = re.compile(
 def capacitor_network(stated: Stated) -> SimulationBlockSpec | None:
     text = stated.text
     if not _CAP.search(text) or _OTHER.search(text) or names_another_part(_CAPACITY.sub("", text)):
+        return None
+    if _ACROSS_ONE.search(text):
         return None
     wiring = _WIRING.findall(text.lower())
     if len(wiring) != 1:
