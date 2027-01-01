@@ -90,8 +90,8 @@ def _angle_vectors(text: str) -> list[list[float]]:
 
 def _number(value: Fraction) -> str:
     """Components are terminating decimals. Allow every place of a product or sum."""
-    with localcontext() as context:
-        context.prec = len(str(abs(value.numerator))) + value.denominator.bit_length()
+    precision = len(str(abs(value.numerator))) + value.denominator.bit_length()
+    with localcontext(prec=precision):
         return format(Decimal(value.numerator) / Decimal(value.denominator), "f")
 
 
