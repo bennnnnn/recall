@@ -1089,6 +1089,12 @@
       "expected": "Benzaldehyde is `O=Cc1ccccc1`, and aspirin is `CC(=O)OC1=CC=CC=C1C(=O)O`."
     },
     {
+      "id": "numeric-arguments-are-not-chemical-branches",
+      "area": "notation",
+      "input": "Plot B(-2.5, -3.5), C(1234, 1) and P(+0.5, 2). Check N(100).",
+      "expected": "Plot B(-2.5, -3.5), C(1234, 1) and P(+0.5, 2). Check N(100)."
+    },
+    {
       "id": "equations-links-and-code-are-not-notation",
       "area": "notation",
       "input": "F=ma, f(x)=2x+1, print(total), https://x.com/a#b and `CC(=O)O` stay.",

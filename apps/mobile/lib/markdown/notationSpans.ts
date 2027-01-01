@@ -32,7 +32,8 @@ function isNotation(token: string): boolean {
     token.includes("](")
   )
     return false;
-  if (!CHARSET.test(token)) return false;
+  // A SMILES branch cannot start with a bare number, as in a coordinate or call.
+  if (!CHARSET.test(token) || /\([+-]?\.?[0-9]/.test(token)) return false;
   const runs = token.match(LETTERS) ?? [];
   // "2(1.008)" has no atom at all; "F=ma" has a run that is not one.
   if (runs.length === 0 || runs.some((run) => !ATOMS.test(run))) return false;

@@ -53,8 +53,8 @@ DRAW_CONTRACT = (
     '{"item":"line","name":"L","y":"7"} or "x":"-3" (a line the question writes); '
     '{"item":"tangent","to":"f","at":"2"} and {"item":"normal","to":"f","at":"2"}; '
     '{"item":"asymptotes","of":"f"}; {"item":"points","of":"f","show":["extrema",'
-    '"inflections","intercepts","ends","crossings"]}; {"item":"point","at":["2","1"]} (a '
-    'point the question writes); {"item":"nearest","on":"f","to":["2","1"]}; {"item":'
+    '"inflections","intercepts","ends","crossings","symmetry"]}; {"item":"point","at":["2","1"]} '
+    '(a stated point); {"item":"nearest","on":"f","to":["2","1"]}; {"item":'
     '"shade","between":["f","g"],"from":"-4","to":"1"} ("x-axis" as an edge; "wrt":"y" '
     "along y; no from and to for the region the edges enclose; three names for the region "
     'three edges enclose); {"item":"rectangles","under":"f","from":"1","to":"2","n":5,'
@@ -64,8 +64,10 @@ DRAW_CONTRACT = (
     'region turns about, or "y = -1"); {"item":"slice","method":"washer"} (disc, washer or '
     'shell: one strip of the region and its turn about the axis); {"item":"solid"} (the '
     "solid the shaded region sweeps about the axis, when the question asks to see it). The app "
-    "finds every crossing, turning point and asymptote itself and labels them; where a "
-    "tangent touches or a bound may be a value your working finds, which the app checks.\n"
+    "checks the features you request. For requested labels, state the coordinates and line "
+    "equations in your answer before the drawing so the app can check and label them. "
+    "For a vertex and symmetry axis, give (h, k) and x = h and include a points item with "
+    '"show":["extrema","symmetry"]. A tangent location or bound may come from your working.\n'
     'Example: "Find the angle between a = (1, 2, 2) and b = (2, 0, 1) and draw them." -> '
     '```draw\n{"kind":"space","items":[{"item":"axes"},{"item":"vector","name":"a",'
     '"to":[1,2,2]},{"item":"vector","name":"b","to":[2,0,1]},{"item":"angle","at":"O",'

@@ -87,6 +87,32 @@ _SIGNED_INFINITY = re.compile(
 _FORMULA_ARGS = ("expr", "expr2", "lhs", "rhs")
 
 
+# A pair after a word that takes a range: the plot's window, not a point.
+_INTERVAL = re.compile(
+    r"\b(?:on|over|in|for|within|interval|domain|x\s*(?:∈|\\in))\s*\$?\s*\([^(),]*,[^(),]*\)",
+    re.IGNORECASE,
+)
+# The words that only present a comparison's graph. Any other word beside it ("in the first
+# quadrant", "above the x-axis", "with integer coordinates") may narrow the region, so the
+# comparison is then not drawn as if it stood alone. An explanation's own words are free.
+_GRAPH_WORDS = frozenset(
+    "graph plot draw sketch show display shade shading shaded mark label highlight include "
+    "region area half plane side solution solutions set sets boundary line lines dashed "
+    "dotted solid inequality inequalities linear coordinate coordinates cartesian grid axes "
+    "graphing calculator the a an of on in to and its it with that which where satisfying "
+    "satisfied satisfies satisfy represented represents by for me us please now thanks "
+    "thank you can could i need want would like real quick quickly briefly using use also "
+    "then is are xy all points point correct clearly neatly carefully this let s".split()
+)
+_EXPLAINS = re.compile(r"\b(?:explain|describe|tell|discuss|say)\b", re.IGNORECASE)
+
+
+def _only_presents(before: str, after: str) -> bool:
+    # Each side on its own: "explain" before the comparison frees no condition after it.
+    prose = " ".join(_EXPLAINS.split(side, maxsplit=1)[0] for side in (before, after))
+    return all(word in _GRAPH_WORDS for word in re.findall(r"[a-z]+", prose.lower()))
+
+
 def _normalize(text: str) -> str:
     out = fold_superscript_runs(text[:_MAX_TEXT])
     for raw, plain in _UNICODE.items():
@@ -191,6 +217,10 @@ class _UserMath:
         if "\\" in text:
             # The keypad and a photo's reading type LaTeX: \frac{1}{x}, \int_{1}^{2}, x^{2}.
             runs += [run for run in _math_runs(_latex_as_typed(text)) if run not in runs]
+        # Runs keep commas only inside parentheses. A coordinate tuple supplies
+        # its own data even when it cannot be parsed as a scalar expression. An
+        # interval ("plot it on (-2, 2)") is a window for the curve already asked for.
+        self.has_tuple = any("," in run for run in _math_runs(_INTERVAL.sub(" ", text)))
         pairs = self._extracted_pairs(text)
         for run in runs[:_MAX_CANDIDATES]:
             relations = _split_relation(run)
@@ -242,7 +272,7 @@ class _UserMath:
 
     @property
     def empty(self) -> bool:
-        return not (self.expressions or self.equations or self.inequalities)
+        return not (self.expressions or self.equations or self.inequalities or self.has_tuple)
 
 
 def _zero(expr: Any) -> bool:
@@ -453,6 +483,35 @@ def _matches(args: dict[str, Any], user: _UserMath) -> bool:
 def holds_no_formula(text: str) -> bool:
     """``text`` has no formula this check could match a call against."""
     return _UserMath(text).empty
+
+
+def single_graph_inequality(text: str) -> str | None:
+    """The sole written comparison in a graph request, without evaluating either side.
+
+    Leaving the original operations intact matters for domain restrictions. Only
+    prose may surround the relation. A second formula or an unsupported operator
+    must not be silently stripped by the more permissive tool-call matcher.
+    """
+    if len(text) > _MAX_TEXT:
+        return None
+    plain = _normalize(text)
+    if not any(op in plain for op in "<>") or re.search(r"[^a-zA-Z0-9\s.,?:'()+*/^=<>-]", plain):
+        return None
+    formulas = [s for s in _math_runs(plain) if len(s) > 1 or s.isdigit()]
+    if len(formulas) != 1:
+        return None
+    # Unknown identifiers end a run. Reject a cut inside a product such as
+    # "2xy", where the scanner sees "xy" as a word, not two factors.
+    before, _, after = plain.partition(formulas[0])
+    if before[-1:].isalnum() or after[:1].isalnum() or not _only_presents(before, after):
+        return None
+    run = formulas[0].removesuffix(".").strip()
+    pieces = _split_relation(run)
+    if any(op not in _COMPARATORS for _, op, _ in pieces):
+        return None
+    # "1 < x <= 3" is one condition on one unknown, an interval. Two half-planes are not.
+    interval = len(pieces) == 2 and len(set(re.findall(r"[a-zA-Z]+", run))) == 1
+    return run if len(pieces) == 1 or interval else None
 
 
 def written_relations(text: str) -> list[tuple[Any, str, Any]]:

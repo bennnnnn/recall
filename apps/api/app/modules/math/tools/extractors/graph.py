@@ -327,6 +327,19 @@ def _extract_graph_intent(cleaned: str) -> MathIntent | None:
     # solver. Empty expr skips the verified fence; the honesty note still
     # fires because needs_symbolic saw the graph cue.
     guarded = math_expr_or_none(stripped)
+    if any(sign in stripped for sign in "<>≤≥") and (guarded is None or stripped != g_expr):
+        from app.modules.math.tool_check import single_graph_inequality
+
+        # A generic filler trim may also have removed a second condition. Read the
+        # comparison from the complete input. The graph builder checks affinity.
+        # Only the range itself is taken out of it: "y > 2x from -4 to 6 and 3y < 6" keeps
+        # its second condition, and is not drawn as the first alone.
+        ranged = mtm.graph_domain(g_expr)
+        if ranged is not None:
+            x_min, x_max, whole = ranged
+        else:
+            whole = g_expr
+        guarded = single_graph_inequality(whole)
     if guarded is None:
         return MathIntent(
             kind="graph", expr="", operation="graph", graph_x_min=x_min, graph_x_max=x_max

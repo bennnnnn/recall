@@ -17,7 +17,7 @@ from typing import Any
 from sympy import Expr, Float, oo, radsimp, sqrt
 
 from app.modules.math.drawing.curve_breaks import FAR, end_lines
-from app.modules.math.drawing.curve_features import snapped, turning_points
+from app.modules.math.drawing.curve_features import snapped, symmetry_axis, turning_points
 from app.modules.math.drawing.plot_check import crossings, named_place
 from app.modules.math.drawing.plot_items import Asymptotes, KeyPoints, Nearest, Point, Touching
 from app.modules.math.drawing.plot_labels import equation_text, line_text, number_text, point_text
@@ -175,6 +175,21 @@ def _ends(curve: DrawnCurve) -> list[Place]:
     return places
 
 
+def _mark_symmetry(curve: DrawnCurve, scene: Scene) -> None:
+    if curve.stated_domain or curve.shape is None or curve.single is None:
+        return
+    span = curve.shape.spans[0]
+    if span.low != -oo or span.high != oo:
+        return
+    h = symmetry_axis(span.fn.expr)
+    if h is not None:
+        scene.marks.append(
+            DrawnLine(
+                vertical=h, label=equation_text("x", h), color=scene.mark_color(), held=(float(h),)
+            )
+        )
+
+
 def key_points(item: KeyPoints, scene: Scene) -> None:
     curve = scene.curves.get(item.of)
     if curve is None or curve.shape is None:
@@ -183,6 +198,8 @@ def key_points(item: KeyPoints, scene: Scene) -> None:
     if "extrema" in item.show:
         places += [(p, "turns") for p in curve.turns]
         curve.marked.add("turns")
+    if "symmetry" in item.show:
+        _mark_symmetry(curve, scene)
     if "inflections" in item.show:
         places += [(p, "inflections") for p in curve.inflections]
         curve.marked.add("inflections")

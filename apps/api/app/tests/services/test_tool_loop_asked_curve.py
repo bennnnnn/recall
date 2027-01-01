@@ -86,6 +86,10 @@ async def test_an_asked_curve_draws_without_a_verified_answer(sympy_registered: 
         (_ASK, {"type": "answer", "content": "V = 2.34 L"}),
         # The user's own formula, mistyped by the model: the wrong curve never draws.
         ("graph y = x^2 + 1", _CURVE),
+        (
+            "Plot the points A(-3, -3), B(-2.5, -3.5) and C(-2, -2) on the coordinate plane. Label the points.",
+            _CURVE,
+        ),
     ],
 )
 async def test_other_unmatched_results_stay_dropped(
@@ -117,6 +121,19 @@ async def test_an_unmatched_curve_never_replaces_a_matched_one(sympy_registered:
 )
 def test_an_earlier_curve_is_asked_for_by_words_alone(text: str, asks: bool) -> None:
     assert asks_for_an_earlier_curve(text) is asks
+
+
+def test_a_new_set_of_coordinates_does_not_inherit_a_previous_curve() -> None:
+    call = {"action": "graph", "expr": "x"}
+    assert not tool_call_matches_user_text(call, ["Plot A(1, 1) and B(2, 5)", "Graph y = x"])
+    assert tool_call_matches_user_text(call, ["Plot y = x and A(1, 1)"])
+
+
+@pytest.mark.parametrize("window", ["Plot it on (-2, 2)", "show it over the interval $(0, 5)$"])
+def test_a_follow_up_interval_keeps_the_earlier_curve(window: str) -> None:
+    call = {"action": "graph", "expr": "x^2"}
+    assert tool_call_matches_user_text(call, [window, "Graph y = x^2"])
+    assert not tool_call_matches_user_text(call, ["Plot the point (-2, 2)", "Graph y = x^2"])
 
 
 def test_a_contraction_is_not_the_follow_ups_formula() -> None:

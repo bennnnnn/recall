@@ -91,13 +91,14 @@ class Asymptotes(_Item):
     of: Ref
 
 
-Feature = Literal["extrema", "inflections", "intercepts", "ends", "crossings"]
+Feature = Literal["extrema", "inflections", "intercepts", "ends", "crossings", "symmetry"]
 
 
 class KeyPoints(_Item):
     """A curve's points of the kinds named, found by the server and labelled with their
     coordinates: turning points (cusps and corners too), inflection points, where it meets
-    the axes, the ends of its stated interval, where it crosses the other curves."""
+    the axes, the ends of its stated interval, where it crosses the other curves.
+    The symmetry feature marks a polynomial's vertical line of symmetry."""
 
     item: Literal["points"]
     of: Ref

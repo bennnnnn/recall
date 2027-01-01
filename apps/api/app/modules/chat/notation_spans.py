@@ -39,7 +39,9 @@ def is_notation(token: str) -> bool:
     """True for a SMILES string such as ``CC(=O)O`` or ``O=Cc1ccccc1``."""
     if len(token) < _MIN_LENGTH or "://" in token or "](" in token:
         return False
-    if not _CHARSET.fullmatch(token):
+    # A branch starts with an atom (possibly after a bond), never a bare
+    # number. Don't turn part of a coordinate or numeric function call into code.
+    if not _CHARSET.fullmatch(token) or re.search(r"\([+-]?\.?[0-9]", token):
         return False
     runs = _LETTERS.findall(token)
     # "2(1.008)" has no atom at all; "F=ma" has a run that is not one.
