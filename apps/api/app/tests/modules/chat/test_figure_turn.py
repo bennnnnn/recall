@@ -10,6 +10,7 @@ adds it under the reply, unless the reply already holds the server's picture.
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid4
@@ -1140,8 +1141,8 @@ async def test_a_figure_is_held_to_the_lines_it_was_drawn_from(
         '[{"a":"A","b":"B","label":"4 cm"},{"a":"B","b":"C","label":"5 cm"}]}\n```'
     )
 
-    async def topic(*_: Any) -> list[str]:
-        return ["A rectangle is 4 cm by 5 cm."]
+    async def topic(*_: Any) -> tuple[list[str], bool]:
+        return ["A rectangle is 4 cm by 5 cm."], True
 
     monkeypatch.setattr(figure_turn, "_topic", topic)
     ctx = _ctx("Find the diagonal", live_read=_read(subject="maths", picture="diagram"))
@@ -1169,3 +1170,138 @@ async def test_physics_can_teach_a_concept_without_a_calculation(figure: _Figure
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert text.endswith(_FENCE + "\n") and figure.modes == [False]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+async def test_measured_lists_can_teach_with_a_plot_on_a_maths_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.physics.scene_drawing import figure_read
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+
+    async def select_axes(
+        settings: Settings, question: str, earlier: Any, instruction: str
+    ) -> list[dict[str, str]]:
+        assert instruction == FIT_CONTRACT
+        return [dict(kind="fit", x="Time", y="Position", x_unit="s", y_unit="m")]
+
+    monkeypatch.setattr(figure_read, "_read_blocks", select_axes)
+    line = "Time (s): 1,2,3,4. Position (metres): 5,7,9,11. What's the gradient?"
+    ctx = _ctx(line, live_read=_read(subject="maths", work=True, picture="none"))
+    settings = _settings(teaching_figures_enabled=True)
+    ctx.figure = figure_turn.start_figure(settings, ctx)
+    assert ctx.figure is not None
+    await asyncio.wait([ctx.figure], timeout=5)
+    text = await figure_turn.attach_figure(_state(ctx, "It is 2 m/s.", settings))
+    assert "Position (m) against Time (s), 4 observations. Slope 2, intercept 3" in text
+
+
+async def test_non_fit_math_picture_still_gets_its_own_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    maths, plots = _Figure(), _Figure(None)
+    monkeypatch.setattr(
+        figure_turn, "subject_figure", lambda subject="math": maths if subject == "math" else plots
+    )
+    line = "x: 1,2,3. y: 1,4,9. Graph the quadratic through my points."
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="graph"))
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert ctx.figure is not None
+    assert await ctx.figure == _FENCE
+    assert plots.asked == maths.asked == [(line, [])]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (r"0.48\,\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (
+            r"0.48\,\mathrm{cm}\,\mathrm{N}^{-1}",
+            "Extensions (cm) against Loads (N), 4 observations. Slope 0.48",
+        ),
+        (r"0.48\,\mathrm{cm·N⁻¹}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"0.0048\,\mathrm{m/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"0.48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r".48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"2.06\ \text{N/cm}", "Loads (N) against Extensions (cm), 4 observations. Slope 2.0645"),
+    ],
+)
+@pytest.mark.parametrize("card", [True, False])
+async def test_plot_uses_the_answer_card_axes(
+    monkeypatch: pytest.MonkeyPatch, answer: str, expected: str, card: bool
+) -> None:
+    from app.modules.physics.scene_drawing import figure_read
+
+    async def select_axes(*args: Any, **kwargs: Any) -> list[dict[str, str]]:
+        return [dict(kind="fit", x="Extensions", y="Loads", x_unit="cm", y_unit="N")]
+
+    monkeypatch.setattr(figure_read, "_read_blocks", select_axes)
+    line = "Extensions (cm): 1.1,2.0,3.2,3.9. Loads (N): 2,4,6,8. What's my gradient?"
+    ctx = _ctx(line, live_read=_read(subject="physics", work=True, picture="none"))
+    settings = _settings(teaching_figures_enabled=True)
+    ctx.figure = figure_turn.start_figure(settings, ctx)
+    assert ctx.figure is not None
+    await asyncio.wait([ctx.figure], timeout=5)
+    body = f"Both N/cm and cm/N are possible.\n\n```answer\nverified: false\nm = {answer}\n```"
+    if not card:
+        body = f"**Answer**\n\n$m = {answer}$\n$c = 0.15\\,\\mathrm{{cm}}$\n\nThe other direction is different."
+    axes = ("load", "extension") if expected.startswith("Extensions") else ("extension", "load")
+    rows = [
+        {"load": 2, "extension": 1.1},
+        {"load": 4, "extension": 2.0},
+        {"load": 6, "extension": 3.2},
+        {"load": 8, "extension": 3.9},
+    ]
+    encoding: dict[str, Any] = {"x": {"field": axes[0]}, "y": {"field": axes[1]}}
+    chart = {"mark": "point", "data": {"values": rows}, "encoding": encoding}
+    duplicate = f"```chart\n{json.dumps(chart)}\n```"
+    encoding["x"] = {"field": axes[0], "scale": {"type": "log"}}
+    logarithmic = f"```chart\n{json.dumps(chart)}\n```"
+    reply = f"{body}\n\n{duplicate}\n\n{logarithmic}"
+    text = await figure_turn.attach_figure(_state(ctx, reply, settings))
+    assert expected in text
+    assert duplicate not in text and logarithmic in text
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize("subject", ["maths", "physics"])
+@pytest.mark.parametrize("resolved", [True, False])
+async def test_a_requested_plot_uses_only_resolved_history(
+    monkeypatch: pytest.MonkeyPatch, resolved: bool, subject: str
+) -> None:
+    from app.modules.chat.decision import referent_read
+    from app.modules.physics.scene_drawing import figure_read
+
+    source = "Time (s): 1,2,3,4. Force (N): 2,4,6,8."
+    line = "Plot that data"
+
+    async def named(*args: Any, **kwargs: Any) -> referent_read.Referent | None:
+        return referent_read.Referent(source) if resolved else None
+
+    async def select_axes(*args: Any, **kwargs: Any) -> list[dict[str, str]]:
+        return [dict(kind="fit", x="Time", y="Force", x_unit="s", y_unit="N")]
+
+    monkeypatch.setattr(referent_read, "referent_for_turn", named)
+    monkeypatch.setattr(figure_read, "read_physics_picture", select_axes)
+    ctx = _ctx(
+        line,
+        live_read=_read(subject=subject, picture="graph", follow="draw"),
+        recent_messages=_chat("Earlier exercise", source, line),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert ctx.figure is not None
+    picture = await ctx.figure
+    rows = [{"t": t, "f": t * 2} for t in range(1, 5)]
+    encoding = {"x": {"field": "t"}, "y": {"field": "f"}}
+    spec = {"data": {"values": rows}, "layer": [{"mark": "point", "encoding": encoding}]}
+    chart = f"```chart\n{json.dumps(spec)}\n```"
+    other = chart.replace('"f": 8', '"f": 9')
+    body = f"{chart}\n\nTwo charts.\n\n{other}"
+    text = await figure_turn.attach_figure(_state(ctx, body))
+    if resolved:
+        assert picture and "Slope 2," in picture
+        assert chart not in text and other in text and "Slope 2," in text
+    else:
+        assert picture is None
+        assert text == body

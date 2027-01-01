@@ -130,6 +130,10 @@ def network_asks(lower: str) -> tuple[bool, bool]:
     return asks_current, re.search(r"\bresistances?\b", unstated) is not None
 
 
+def _labelled_values(match: re.Match[str]) -> str:
+    return re.sub(r"\d+(?:\.\d+)?", r"\g<0> Ω", match[1])
+
+
 def resistor_values(text: str) -> list[float]:
     """Every resistance in a network, however the units are distributed.
 
@@ -143,9 +147,9 @@ def resistor_values(text: str) -> list[float]:
             # Other resistors beside the counted ones: a network this does not read.
             return []
         return [value] * count
-    listed = _RESISTOR_LIST_RE.search(text)
-    if listed is not None:
-        return [float(n) for n in re.findall(r"\d+(?:\.\d+)?", listed.group(1))]
+    # Expand each shared suffix in place. Other explicitly labelled
+    # components and later references must still pass the same identity checks.
+    text = _RESISTOR_LIST_RE.sub(_labelled_values, text)
     if _UNKNOWN_RESISTOR_RE.search(text) and not _VALUED_R_RE.search(text):
         # "a 3 Ω resistor and a resistor R": the network's total is not the known ones'.
         return []

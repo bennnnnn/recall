@@ -7,8 +7,6 @@ stays in ``prompt_constants/format.py`` until a module owns it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from app.modules.chat.prompt_constants import (
     MATH_FENCE_SAFETY_HINT,
     STATISTICS_PRESENTATION_HINT,
@@ -38,11 +36,3 @@ def subject_closing_hints(subject: str | None) -> tuple[str, ...]:
     """A subject's reply policy. It comes late, so the detail it allows wins."""
     hints = SUBJECT_HINTS.get(subject or "")
     return hints.closing if hints else ()
-
-
-def measurement_hint(line: str, previous: Sequence[str]) -> str | None:
-    """A question about the same readings may be classified as maths or physics."""
-    measure = SUBJECT_HINTS["physics"].measurement_note
-    if not measure:
-        return None
-    return measure(line) or (measure(previous[0]) if previous else None)

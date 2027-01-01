@@ -6,6 +6,7 @@ import math
 import pytest
 
 from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.scene_drawing.fit_picture import FitPicture
 from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
 
 
@@ -121,3 +122,127 @@ def test_network_comparison_uses_the_whole_resistance_list() -> None:
     series, parallel = _draw(question, **setup)
     assert "1.09 A" in series["alt"] and "12 A" in parallel["alt"]
     assert not _draw(question + " with 5 A", **setup)
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"), [("newtons", "N"), ("grams", "g"), ("centimetres", "cm")]
+)
+def test_header_and_measurement_units_have_the_same_identity(name: str, symbol: str) -> None:
+    text = f"Time (s): 1, 2, 3. Reading ({name}): 2, 4, 6."
+    block = dict(kind="fit", x="Time", y="Reading", x_unit="s", y_unit=symbol)
+    (plot,) = _draw(text, **block)
+    assert "Slope 2," in plot["alt"]
+    assert _draw(text, **(block | dict(y_unit=name))) == [plot]
+    assert not _draw(text, **(block | dict(y_unit="kW")))
+
+
+@pytest.mark.parametrize("sep", ["; ", ";"])
+def test_decimal_commas_survive_list_scanning(sep: str) -> None:
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    question = "Time (s): 1,5; 2,5; 3,5. Force (N): 2,5; 4,5; 6,5.".replace("; ", sep)
+    block = dict(kind="fit", x="Time", x_unit="s", y="Force", y_unit="N")
+    assert '"fit"' in (setup_prompt(question) or "")
+    (plot,) = _draw(question, **block)
+    assert "3 observations. Slope 2, intercept -0.5" in plot["alt"]
+    assert "slope 2, intercept -0.5" in (measurement_note(question) or "")
+    assert _draw(question.replace(",", "."), **block) == [plot]
+
+
+def test_resistor_identity_distinguishes_reference_from_count() -> None:
+    desc = dict(kind="setup", system="networks", roles=[])
+    text = "Compare a 4 Ω resistor and a 6 Ω resistor in series and parallel across 12 V."
+    assert not _draw(text + " Find the voltage across the 4 Ω resistor in each case.", **desc)
+    first, second = _draw("4 Ω, 4 Ω and 6 Ω across 12 V", **desc)
+    assert "14 Ω" in first["alt"] and "8 A" in second["alt"]
+    assert len(_draw("A 2 kΩ resistor and a 3 kΩ resistor across 12 V", **desc)) == 2
+
+
+def test_one_list_cannot_be_split_into_two_measurements() -> None:
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    for question in ("Distances in cm: 1,2,3,4,5,6", "Time: 1s, 2s, 3s. Length: 2cm, 4m, 6cm"):
+        assert setup_prompt(question) != FIT_CONTRACT
+        assert not measurement_note(question)
+
+
+def test_new_axis_terms_are_bound_by_unique_units_only() -> None:
+    from app.modules.physics.scene_drawing.quantity_roles import measurement_note
+
+    data = "Stretch (cm): 1.1,2.0,3.2,3.9. Loads (N): 2,4,6,8."
+    question = data + " Find force against extension."
+    block = dict(kind="fit", x="extension", y="force", x_unit="cm", y_unit="N")
+    (plot,) = _draw(question, **block)
+    assert "force (N) against extension (cm)" in plot["alt"]
+    assert "Slope 2.0645" in plot["alt"]
+    assert not _draw(data, **block)
+    assert not _draw(question, **(block | dict(y_unit="kg")))
+    assert not _draw(question.replace("(N)", "(cm)"), **(block | dict(y_unit="cm")))
+    assert not _draw(
+        data + " Find loads against stretch.", **(block | dict(x="Loads", y="Stretch"))
+    )
+    note = measurement_note(question) or ""
+    assert "0.484375" in note and "0.48." in note
+
+
+@pytest.mark.parametrize("components", ["2 Ω, 3 and 6 Ω", "2, 3 Ω and 6 Ω", "2 Ω, 3, 6 Ω"])
+def test_partly_shared_units_preserve_the_complete_network(components: str) -> None:
+    from app.modules.physics.extractors.circuit_patterns import resistor_values
+
+    question = f"Compare {components} resistors in series and parallel across 12 V."
+    assert resistor_values(question) == [2, 3, 6]
+    setup = dict(kind="setup", system="networks", roles=["series", "parallel"])
+    series, parallel = _draw(question, **setup)
+    assert "11 Ω" in series["alt"] and "12 A" in parallel["alt"]
+    assert not _draw(question + " What is the voltage across the 2 Ω resistor?", **setup)
+
+
+def test_prefixed_components_allow_conversion_roundoff() -> None:
+    text = "Compare an 8.2 MΩ resistor and a 10 MΩ resistor in series and parallel across 12 V."
+    assert len(_draw(text, kind="setup", system="networks", roles=[])) == 2
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "slope"),
+    [
+        ("2", "m/s^2", "2"),
+        ("200", "cm·s⁻²", "2"),
+        ("2", "m s^-2", "2"),
+        ("0.5", "s²/m", "0.5"),
+        ("2", "m/s²/kg", "0.5"),
+    ],
+)
+def test_velocity_fit_uses_the_complete_answer_dimension(value: str, unit: str, slope: str) -> None:
+    source = "Velocity (m/s): 2,4,6,8. Time (s): 1,2,3,4."
+    choice = dict(kind="fit", x="Velocity", x_unit="m/s", y="Time", y_unit="s")
+    (plot,) = problem_fences([json.dumps(choice)], source, [], False)
+    assert isinstance(plot, FitPicture)
+    body = f"```answer\nverified: false\nm = {value}\\,\\mathrm{{{unit}}}\n```"
+    assert f"Slope {slope}," in (plot.for_reply(body) or "")
+
+
+def _spring_fit() -> FitPicture:
+    source = "Extensions in cm: 1.1, 2.0, 3.2, 3.9. Loads in N: 2, 4, 6, 8."
+    choice = dict(kind="fit", x="Extensions", x_unit="cm", y="Loads", y_unit="N")
+    (plot,) = problem_fences([json.dumps(choice)], source, [], False)
+    assert isinstance(plot, FitPicture)
+    return plot
+
+
+@pytest.mark.parametrize("unit", ["cm/N", "cm\\,N^{-1}"])
+def test_a_slope_with_its_uncertainty_chooses_its_axes(unit: str) -> None:
+    plot = _spring_fit()
+    answer = f"**Answer**\n$m = (0.48 \\pm 0.02)\\,\\mathrm{{{unit}}}$"
+    assert plot.swapped and plot.for_reply(answer) == plot.swapped
+
+
+@pytest.mark.parametrize(("mark", "kept"), [("line", False), ("step-after", True)])
+def test_a_stepped_curve_is_no_copy_of_the_fit(mark: str, kept: bool) -> None:
+    plot = _spring_fit()
+    axes = {a: {"field": a, "type": "quantitative"} for a in ("x", "y")}
+    shape = {"type": "line"} | ({"interpolate": mark} if kept else {})
+    rows = [{"x": x, "y": y} for x, y in plot.points]
+    chart = json.dumps({"data": {"values": rows}, "mark": shape, "encoding": axes})
+    text = f"Here.\n\n```chart\n{chart}\n```"
+    assert ("```chart" in plot.without_duplicates(text, plot)) is kept

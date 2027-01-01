@@ -22,7 +22,11 @@ _VALUE_NOTE = re.compile(r"(?<!\s)\s+\((?=[A-Za-z])[^()]*\)\s*$")
 # A point or an interval (a comma inside) is one value, not a difference: "(1,-2,3)",
 # "(-\infty,-3) \cup (1,\infty)"; "-(-2)" is arithmetic still to do.
 _GROUPED = re.compile(r"[(\[][^()\[\],]*,[^()\[\]]*[)\]]|\\cup")
-_UNIT_TEXT = re.compile(r"\\(?:text|mathrm)\{[^}]*\}")
+# A signed integral exponent attached to a typeset unit belongs to the
+# quantity. Keep powers on the numerical value as unevaluated arithmetic.
+_UNIT_TEXT = re.compile(
+    r"\\(?:text|mathrm)\{(?:[^\W\d_][^}]*\}\^(?:\{[+-]?\d+\}|[+-]?\d+)|[^}]*\})"
+)
 # A degree sign after a number is its unit ("45^\\circ"); after a trig function's angle it is
 # working still to evaluate ("\\sin 30^\\circ", Claude on #2509).
 _DEGREES = re.compile(r"(?<=\d)[ \t]*\^[ \t]*\{?[ \t]*\\circ[ \t]*\}?")

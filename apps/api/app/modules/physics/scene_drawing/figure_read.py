@@ -130,9 +130,12 @@ async def read_physics_picture(
 ) -> list[dict[str, Any]]:
     """The blocks the question's pictures are, as the figure read says them; none for none."""
     if instruction is None:
+        from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
         from app.modules.physics.scene_drawing.quantity_roles import SETUP_CONTRACT, setup_prompt
 
         prompt = setup_prompt(problem_text(question, earlier))
+        if prompt == FIT_CONTRACT:
+            return await _read_blocks(settings, question, earlier, prompt)
         if prompt == SETUP_CONTRACT or (prompt and not asked):
             instruction = _prompt(asked) + "\n" + prompt
         elif prompt:
@@ -193,6 +196,18 @@ def problem_text(question: str, earlier: Sequence[str]) -> str:
     return "\n".join([*lines, question]) if lines else question
 
 
+def _fit_source(question: str, earlier: Sequence[str]) -> str | None:
+    """The reader sees the latest request. A quoted result is not a new observation."""
+    from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+    from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
+
+    if len(earlier) == 1 and setup_prompt(earlier[0]) == FIT_CONTRACT:
+        if setup_prompt(question) == FIT_CONTRACT:
+            return question
+        return earlier[0]
+    return None
+
+
 def problem_fences(
     descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
 ) -> list[str]:
@@ -205,14 +220,14 @@ def problem_fences(
     of #2782)."""
     from app.modules.physics.fence import scene_fence
     from app.modules.physics.scene_drawing.build import physics_fences
-    from app.modules.physics.scene_drawing.quantity_roles import comparison, setup_scene
+    from app.modules.physics.scene_drawing.quantity_roles import comparison_fences, setup_scene
     from app.modules.physics.scene_drawing.schematics.read import schematic_for
 
     # Each named picture owns one block. Only a single explicit request may
     # use the standalone fallback without a matching model description.
     problem = problem_text(question, earlier)
-    if scenes := comparison(descriptions, problem):
-        return [scene_fence(scene.model_dump(mode="json", exclude_none=True)) for scene in scenes]
+    if pictures := comparison_fences(descriptions, problem):
+        return pictures
     drawings = []
     multi = len(descriptions) > 1
     groups = [[raw] for raw in descriptions[:_MOST_BLOCKS]] if multi else [descriptions]
@@ -272,7 +287,17 @@ async def draw_physics_figure(
         return None
     if not asked and not settings.teaching_figures_enabled:
         return None
-    blocks = await read_physics_picture(settings, question, earlier, asked=asked)
+    if source := _fit_source(question, earlier):
+        from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT
+
+        blocks = await read_physics_picture(
+            settings, question, earlier, asked=asked, instruction=FIT_CONTRACT
+        )
+        if len(blocks) != 1 or blocks[0].get("kind") != "fit":
+            return None
+        question, earlier = source, []
+    else:
+        blocks = await read_physics_picture(settings, question, earlier, asked=asked)
     if not blocks and (not asked or earlier):
         return None
     try:
@@ -290,6 +315,8 @@ async def draw_physics_figure(
     kinds = ",".join(str(b.get("of") or b.get("scene") or b["kind"]) for b in blocks)
     way = "asked" if asked else "teach"
     logger.info("physics figure %s: %s -> %d drawn", way, kinds, len(fences))
+    if len(fences) == 1:
+        return fences[0]
     return "\n\n".join(fences) if fences else None
 
 

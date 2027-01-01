@@ -1,16 +1,8 @@
-"""A maths question's picture: started beside the reply, added under it.
+"""Build a verified or teaching picture alongside the reply.
 
-The turn's read (``chat.decision.turn_decision``) says what the message asks to see. When it is a
-maths question asking for a graph or a diagram, and no solve drew the whole picture already
-(a graph), maths reads what to draw and draws it from the question's own values
-(``SubjectFigure``), while the reply streams. A maths question that asks to see nothing is
-read too, told to draw only a figure that helps teach it (a shape it measures, angles,
-points, a number line), so a student need not ask (``teaching_figures_enabled``); a
-chemistry question likewise gets the structure of the one compound it is about. Finalize waits a little for it once the reply
-is done, and adds it when it shows what the reply's own pictures do not, under the empty
-heading the reply gave it (``picture_section``) or else under the reply, taking the model's
-own sketch of it out. No read, a read that says no picture, or a picture
-that does not hold: the reply is saved as it is. Nothing here raises into a turn.
+The read selects a subject. Measured data may use a physics plot even on a
+maths turn. Finalization keeps only pictures the reply still needs, under the
+matching heading or at the end. A failed drawing leaves the reply intact.
 """
 
 from __future__ import annotations
@@ -34,12 +26,14 @@ from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.measurement_turn import measurement_for_turn, measurement_from
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
+from app.services.stem.figure_choice import FigureChoice
 from app.services.stem.question_form import asks_answer_only
 from app.services.subjects.registry import ChangedFigure, SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
@@ -197,6 +191,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         asked_back=_asked_back(ctx),
         rewritten=getattr(ctx, "followup_problem", None),
         drawn_from=ctx.figure_lines,
+        ctx=ctx,
     )
     return asyncio.create_task(task)
 
@@ -307,6 +302,7 @@ async def _draw(
     asked_back: bool = False,
     rewritten: str | None = None,
     drawn_from: list[str] | None = None,
+    ctx: StreamContext | None = None,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -320,9 +316,7 @@ async def _draw(
         after_card=after_card,
     )
     figure = subject_figure(wanted[0]) if wanted is not None else None
-    # A solved turn gets only its own subject's figure, never another's over its solve; one
-    # whose solve drew its picture, only a picture asked for (``attach_figure`` adds the kinds
-    # it lacks).
+    # Keep solved turns with their own subject, including supplemental pictures.
     if wanted is None or figure is None or solved_by not in (None, wanted[0]):
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
@@ -342,15 +336,30 @@ async def _draw(
                 drawn_from[:] = [line, *prior]
             return await figure.changed_figure(line, prior[0], settings) if prior else None
         line, recent = rewritten, []
-    topic = await _topic(settings, read, line, recent)
+    resolved = True
+    data = None
+    if ctx and line == ctx.user_message_content:
+        history = earlier_user_lines(recent, line, 2)
+        data = await measurement_for_turn(settings, ctx, decision, history)
+    if data:
+        topic = [] if line == data.source else [data.source]
+    else:
+        topic, resolved = await _topic(settings, read, line, recent)
+        if topic and not solved_by and decision and decision.follow == "draw":
+            if resolved or len(topic) == 1:
+                data = await measurement_from(settings, "\n".join(topic))
+                resolved = resolved or data is not None
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
-    fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
-    # A picture no one asked for teaches only what it names: "What is the formula for the
-    # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
-    # the problem the chat worked on: "can u show me a picture" after 7 notebooks at $2 each
-    # got a bare rectangle (QA round, 2026-11-22).
     unasked = wanted[1] != "asked"
+    fence = None
+    if wanted[0] == "math" and data:
+        if plots := subject_figure("physics"):
+            fence = await plots.draw(line, topic, settings, asked=not unasked)
+    if not fence:
+        fence = await figure.draw(line, topic, settings, asked=not unasked)
+    if topic and not resolved and isinstance(fence, FigureChoice):
+        return None  # An unresolved history window cannot identify a dataset.
     held_to = None if unasked else [line, *topic]
     if fence and (unasked or shows_it(read.result())) and names_nothing(fence, held_to):
         logger.info("figure left out: it names nothing")
@@ -445,16 +454,9 @@ async def _topic(
     read: asyncio.Task[TurnDecision | None],
     line: str,
     recent: Sequence[Any],
-) -> list[str]:
-    """The earlier messages the figure reads with the line: the conversation's current
-    problem, from the message that set it to the follow-ups since, oldest first.
-
-    A message that stands alone (follow none) gets none: a rectangle's area after a
-    question about vectors drew nothing, read beside the vectors (owner, 2026-11-20). One
-    that follows on gets the problem it follows, named by the chat's referent read ("draw
-    it") or continuation read ("find the diagonal"): "Draw it" after "If a rectangle is 4 by
-    5 …" and "Find the diagonal" read the three last messages, vectors among them, and drew
-    nothing. With neither read, the last few user messages, as before."""
+) -> tuple[list[str], bool]:
+    """Read the named problem and its follow-ups, oldest first. A standalone
+    message gets no history. Otherwise fall back to the recent window."""
     from app.modules.chat.decision.referent_read import (
         asks_for_a_referent,
         continuation_for_turn,
@@ -463,7 +465,7 @@ async def _topic(
 
     decision = read.result() if read.done() and not read.cancelled() else None
     if decision is not None and decision.follow == "none":
-        return []
+        return [], True
     problem: str | None = None
     last: str | None = None
     if shows_it(decision) or asks_for_a_referent(line):
@@ -472,11 +474,9 @@ async def _topic(
         last = referent.last if referent is not None else None
     elif adds_to_problem(line):
         problem = await continuation_for_turn(settings, line, recent)
-    # A named problem is looked for further back than the plain window: "Draw it" after the
-    # problem and three follow-ups found no start in the last three and lost the follow-ups
-    # (a review, 2026-11-21); ``topic_lines`` keeps the problem and at most ``_TOPIC`` lines.
+    # A named problem can reach beyond the recent window.
     users = list(reversed(earlier_user_lines(recent, line, _TOPIC if problem else _EARLIER)))
-    return topic_lines(users, problem, last) if problem else users
+    return (topic_lines(users, problem, last), True) if problem else (users, False)
 
 
 def topic_lines(users: Sequence[str], problem: str, last: str | None = None) -> list[str]:
@@ -615,11 +615,8 @@ async def attach_figure(state: FinalizeState) -> str:
         if read is not None
         else None
     )
-    # No read, or one that has not said the message is a maths or chemistry question (or
-    # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
     figure = subject_figure(wanted[0]) if wanted is not None else None
-    # The reply's own described pictures, checked and drawn (``drawing_turn``), are no reply
-    # picture this one is judged against: only what they stand for is (below).
+    # Judge duplicate pictures against what the reply's drawings actually depict.
     drawn = ctx.drawing.fences if ctx.drawing is not None else []
     if state.was_cancelled or figure is None or figure.whole(_without(state.text, drawn)):
         stop_figure(ctx)
@@ -632,7 +629,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if task.cancelled() or task.exception() is not None:
         logger.info("figure task failed: %r", None if task.cancelled() else task.exception())
         return state.text
-    result = task.result()
+    choice = task.result()
+    result = choice.for_reply(state.text) if isinstance(choice, FigureChoice) else choice
     if not result:
         return state.text
     reply, kept = state.text, []
@@ -656,6 +654,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if not kept:
         return state.text
     fence = "\n\n".join(kept)
+    if isinstance(choice, FigureChoice):
+        reply = choice.without_duplicates(reply, result)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
     # Under the empty heading the reply gave its picture, when its sketch there went; else a
     # physics setup's scene goes above the graphs of its motion the reply drew itself.

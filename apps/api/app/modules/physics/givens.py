@@ -118,6 +118,24 @@ _SUPERSCRIPTS = str.maketrans("⁻¹²³", "-123")
 _MAX_READINGS = 8
 
 
+def unit_factors_at(text: str, start: int) -> list[tuple[str, int]]:
+    """Read a bounded product of known units. Never pass free-form answer text to Pint."""
+    factors: list[tuple[str, int]] = []
+    while part := _FACTOR.match(text, start):
+        unit = unit_expression(part["letters"])
+        if not unit:
+            if part["op"] in {"/", "·", "*"}:
+                return []
+            break
+        power = (part["power"] or "1").removeprefix("^").translate(_SUPERSCRIPTS)
+        if len(factors) >= 6 or len(power.lstrip("-")) > 2 or abs(int(power)) > 12:
+            return []
+        sign = -1 if (part["op"] or "").strip() in {"/", "per"} else 1
+        factors.append((unit, sign * int(power)))
+        start = part.end()
+    return factors
+
+
 def _factor_readings(letters: str, powered: bool) -> list[tuple[str, ...]]:
     """The table's readings of letters written together, each a tuple of Pint names.
 

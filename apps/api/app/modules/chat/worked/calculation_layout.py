@@ -125,7 +125,7 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
         elif char == ";" and top:
             # "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
             out.append(("break", index, index + 1, True))
-        elif char == "," and top and not _thousands_separator(expr, index):
+        elif char == "," and top and not _numeric_comma(expr, index):
             end = _break_end(expr, index)
             out.append(("break", index, end, True))
             index = end
@@ -134,13 +134,12 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
     return out
 
 
-# ``1,500``: a digit, the comma, then exactly three digits (ASCII, as on the phone). ``10, 2x``
-# is two equations: read as one number, ``x + y = 10, 2x - y = 5`` got a row ``x + y = 5``.
-_GROUPED_DIGITS = re.compile(r"(?<=[0-9]),[0-9]{3}(?![0-9])")
-
-
-def _thousands_separator(expr: str, index: int) -> bool:
-    return _GROUPED_DIGITS.match(expr, index) is not None
+# Grouping and decimal commas belong to the number. A spaced comma
+# (x + y = 10, 2x - y = 5) still separates two equations.
+def _numeric_comma(expr: str, index: int) -> bool:
+    return 0 < index < len(expr) - 1 and all(
+        "0" <= c <= "9" for c in (expr[index - 1], expr[index + 1])
+    )
 
 
 def _break_end(expr: str, index: int) -> int:
@@ -215,6 +214,10 @@ def _equals_chain(expr: str) -> list[str] | None:
 
 def _segment_blocks_chain(segment: str) -> bool:
     """True when this gap introduces another equation instead of the next value."""
+    # An unspaced coefficient after a comma can begin another equation.
+    # Leave ambiguous input intact instead of inventing a common left side.
+    if re.search(r"[0-9],[0-9]+\s*[^\W\d_]", segment):
+        return True
     index = 0
     length = len(segment)
     while index < length:
