@@ -13,6 +13,19 @@ from app.modules.physics.givens import unit_dimension, unit_expression, unit_rea
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult
 from app.modules.physics.solvers.results import QuantityResult
+from app.services.law_binding.inverse import stated_result
+from app.services.law_binding.spec import FormulaSpec
+
+
+def _finds_a_change(intent: PhysicsIntent, spec: FormulaSpec) -> bool:
+    """The solve finds a change: the law's own result, or, on a law solved backwards from a
+    stated result (``binding.bind_solved_for``), the input it was solved for."""
+    given = intent.physics_params or {}
+    result = stated_result(spec)
+    if result is None or result.name not in given:
+        return spec.result_symbol.startswith(r"\Delta")
+    found = [v.symbol for v in spec.variables if v.visible and v.name not in given]
+    return bool(found) and all(symbol.startswith(r"\Delta") for symbol in found)
 
 
 def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsResult:
@@ -24,7 +37,7 @@ def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsR
     # A rise of 10 K is a rise of 10 °C: a law for a change moves no zero, and the offset
     # made it -263.15 °C.
     spec = formula_spec(intent.physics_op) if intent.physics_op else None
-    change = spec is not None and spec.result_symbol.startswith(r"\Delta")
+    change = spec is not None and _finds_a_change(intent, spec)
     quantities: list[QuantityResult] = []
     # The unit each kept result was solved in, to tell a restatement from a twin.
     solved_in: list[str] = []
