@@ -474,11 +474,7 @@ async def run_llm_token_stream(
             reply_round = answering
         if tail := _flush_reply(scaffold, accum, repairing_worked=reply_round.repairing_worked):
             yield tail
-        finish = reply_round.meta.get("finish_reason")
-        # The provider may exhaust its budget inside optional metadata.
-        # Only the final answer round owns this boundary. Filters still apply.
-        trailer_cut = reply_round.answer_ended and finish in {"length", "max_tokens"}
-        if finish in _INCOMPLETE_FINISH_REASONS and not accum.was_cancelled and not trailer_cut:
+        if not accum.was_cancelled and _answer_truncated(reply_round):
             accum.mark_truncated()
     except ModelUnavailableError:
         health.failed = True
@@ -493,6 +489,15 @@ async def run_llm_token_stream(
         await health.record(redis, model, stopped=accum.was_cancelled)
     if outcome is not None and ctx.model != requested_model:
         outcome.fallback_used = True
+
+
+def _answer_truncated(reply_round: ReplyRound) -> bool:
+    """Only the final answer round owns this boundary. Filters still apply."""
+    finish = reply_round.meta.get("finish_reason")
+    if reply_round.answer_ended and finish in {"length", "max_tokens"}:
+        # The provider exhausted its budget inside optional metadata.
+        return False
+    return finish in _INCOMPLETE_FINISH_REASONS
 
 
 def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum, *, repairing_worked: bool) -> str:
