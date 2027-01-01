@@ -24,18 +24,16 @@ from app.modules.physics.ask import (
     ask_clause,
     asked_dimensions,
     asked_unit,
-    result_dimension,
     result_reading,
 )
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import names_a_gravity, stated_gravity
-from app.modules.physics.set_aside import excluded_inputs
+from app.modules.physics.set_aside import excluded_inputs, states_excluded_part
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
 from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
-from app.services.law_binding.units import dimension_of
 from app.services.stem.question_parts import part_named, statement_before_parts
 
 _MAX_TOKENS = 1400
@@ -216,28 +214,31 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
 
 
 def _uses_excluded_input(setup: FormalProblem, question: str) -> bool:
-    """Formal symbols have no catalog identity. If a nonzero given could be a
-    parameter the question excludes, the setup is not an independent check.
-    Compare dimensions so a renamed or rescaled coefficient cannot evade it.
+    """A nonzero given is a part the question sets aside, so the setup is no check. A formal
+    symbol has no catalog identity and its unit does not tell (every resistor is in ohms, as an
+    internal resistance is; ignored friction may be 2 N), so the question's own words around
+    the number it quotes do.
     """
-    from app.modules.physics.catalog import CATALOG
+    from app.modules.physics.net_force import friction_coefficients
 
     excluded = excluded_inputs(question)
     if not excluded:
         return False
-    dimensions = {
-        dimension_of(variable.dimension or "dimensionless")
-        for law in CATALOG.values()
-        for variable in law.variables
-        if variable.name in excluded
-    }
+    coefficients = (
+        {value for _start, value in friction_coefficients(question)} if "mu" in excluded else set()
+    )
     for given in setup.givens:
-        if given.constant or result_dimension(given.unit) not in dimensions:
+        if given.constant:
             continue
         try:
-            if float(given.value) != 0:
-                return True
+            value = float(given.value)
         except ValueError:
+            value = None
+        if value == 0:
+            continue
+        if states_excluded_part(question, given.quote or given.value) or (
+            value in coefficients and not given.unit
+        ):
             return True
     return False
 

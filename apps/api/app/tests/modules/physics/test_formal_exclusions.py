@@ -6,6 +6,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics import formal_read
+from app.modules.physics.set_aside import states_excluded_part
 from app.services.formal.problem import FormalProblem
 
 _PUSH = "A 5 kg block is pushed by 20 N on a floor with μ = 0.2. What is its acceleration?"
@@ -63,3 +64,26 @@ async def test_a_symbol_cannot_hide_a_set_aside_input(part: str, unit: str) -> N
     ):
         await formal_read.formal_reading(f"The {part} is 2 {unit}. Ignore {part}.", Settings())
     solve.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("question", "quote", "named"),
+    [
+        ("A 5 kg block is pushed by 20 N. Friction is 2 N. Ignore friction.", "2 N", True),
+        ("A 5 kg block feels a 2 N friction force. Ignore friction.", "2 N", True),
+        ("The coefficient of friction between them is 0.3. Ignore friction.", "0.3", True),
+        ("A cell has a 0.5 \u03a9 internal resistance. Ignore internal resistance.", "0.5", True),
+        # Of the same kind as the part, and not the part: these readings are still a check.
+        (
+            "A 4 \u03a9 and a 6 \u03a9 resistor in parallel. Ignore internal resistance.",
+            "4 \u03a9",
+            False,
+        ),
+        ("Two identical 2 kg carts collide. Ignore friction.", "2 kg", False),
+        ("Ignoring friction, a 20 N force pushes a 5 kg block.", "20 N", False),
+        ("Ignore friction and find the speed after 3 s.", "3 s", False),
+        ("Friction is 2 N on a 5 kg block.", "2 N", False),
+    ],
+)
+def test_only_the_excluded_part_refuses_the_reading(question: str, quote: str, named: bool) -> None:
+    assert states_excluded_part(question, quote) is named
