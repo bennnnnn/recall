@@ -6,7 +6,9 @@ import math
 import re
 
 from app.modules.physics.display import given_number, plain_number
+from app.modules.physics.extractors.counted_parts import counted_items
 from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.net_force import more_than_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
 from app.modules.physics.scene_drawing.round_motion import round_motion
@@ -66,7 +68,12 @@ _DROP = re.compile(
 
 
 def _release(stated: Stated, window: float | None) -> SimulationBlockSpec | None:
-    if not free_release(stated.text):
+    # One body, and gravity alone: two balls or an electric force are another fall.
+    if (
+        not free_release(stated.text)
+        or counted_items(stated.text)
+        or more_than_gravity(stated.text.lower())
+    ):
         return None
     length = next(g for g in stated.left if g.dimension == dimension_of("m"))
     mass = next(g.si for g in stated.left if g.dimension == dimension_of("kg"))

@@ -24,6 +24,7 @@ import {
 } from "@/lib/physics/simulation";
 import { DIAGRAM_KINDS } from "@/lib/physics/diagramKind";
 import { SCENE_KINDS } from "@/lib/physics/simulation/parse";
+import { isClosedPath } from "@/lib/physics/simulation/paths";
 import { supportGeometry } from "@/lib/physics/simulation/parts";
 import { Motion } from "@/lib/theme/motion";
 import { useTheme } from "@/lib/theme/colors";
@@ -43,8 +44,13 @@ const FALLBACK_FONT_SIZE = 13;
 /** A circuit, rays and a wave reach `PhysicsDiagram`; any other type is no kind this build draws. */
 const SCENE_BODY = { json: true, kinds: { field: "type", known: [...SCENE_KINDS, ...DIAGRAM_KINDS] } };
 
-/** Periodic motion goes round again while playing; the rest hold their end. */
 const PERIODIC: readonly SimulationSpec["type"][] = ["orbit", "spring", "pendulum"];
+
+/** Periodic motion goes round again while playing; the rest hold their end. An orbit that
+ * does not close (a wheel speeding up for 4 s) holds its end too. */
+export function sceneLoops(spec: SimulationSpec, layout: Pick<SceneLayout, "tracks">): boolean {
+  return PERIODIC.includes(spec.type) && (spec.type !== "orbit" || layout.tracks.some(isClosedPath));
+}
 
 export function useSimulationScene(content: string) {
   const theme = useTheme();
@@ -105,7 +111,7 @@ export function useSimulationScene(content: string) {
     duration: stages ? stagedDuration(stages.count) : Motion.duration.simulation,
     animated,
     autoplay: true,
-    loop: stages === null && spec !== null && PERIODIC.includes(spec.type),
+    loop: stages === null && spec !== null && layout !== null && sceneLoops(spec, layout),
     resetKey: content,
     // Under Reduce Motion, a built scene is the finished diagram.
     restAtEnd: stages !== null,
