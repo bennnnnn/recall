@@ -1,0 +1,83 @@
+"""Semantic choices select a setup. Original measurements supply every coordinate."""
+
+import json
+import math
+
+import pytest
+
+from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
+
+
+def _draw(text: str, **block: object) -> list[dict]:
+    fences = problem_fences([json.dumps(block)], text, [], False)
+    return [json.loads(fence.splitlines()[1]) for fence in fences]
+
+
+@pytest.mark.parametrize("unit", ["", " m/s²"])
+def test_flight_is_computed_from_the_stated_gravity(unit: str) -> None:
+    q = f"A ball leaves level ground at 20 m/s, 30 degrees to horizontal. Use g=10{unit}."
+    assert "angled_launch" in (setup_prompt(q) or "")
+    (scene,) = _draw(q, kind="setup", system="angled_launch", choice=1)
+    assert scene["type"] == "projectile_motion"
+    path = scene["bodies"][0]["path"]
+    assert path[-1][0] == pytest.approx(20 * math.sqrt(3), rel=1e-4)
+    assert max(p[1] for p in path) - path[0][1] == pytest.approx(5, abs=0.01)
+
+
+def test_same_measurements_two_mirror_geometries() -> None:
+    q = "A 100 mm focal length mirror has an object 30 cm away. Compare concave and convex."
+    a, b = _draw(q, kind="setup", system="mirrors", roles=["focal", "d_obj"])
+    assert a["optics"]["element"] == "concave_mirror"
+    assert b["optics"]["element"] == "convex_mirror"
+    assert a["optics"]["image"]["x"] == pytest.approx(-0.15)
+    virtual = b["optics"]["image"]
+    assert virtual["virtual"] and virtual["x"] == pytest.approx(0.075)
+    assert 0 < virtual["height"] < b["optics"]["object"]["height"]
+    extensions = [ray for ray in b["optics"]["rays"] if ray.get("virtual")]
+    assert len(extensions) == 2
+    assert all(ray["points"][-1] == [virtual["x"], virtual["height"]] for ray in extensions)
+
+
+def test_same_resistors_in_both_networks() -> None:
+    question = "4 ohms and 6 ohms, supply 12 V, series and parallel."
+    a, b = _draw(question, kind="setup", system="networks", roles=[])
+    assert "1.20 A" in a["alt"] and "10 Ω" in a["alt"]
+    assert "5 A" in b["alt"] and "2.4 Ω" in b["alt"]
+    other = question.replace("series and parallel", "parallel and series")
+    assert _draw(other, kind="setup", system="networks", roles=[], reverse=True) == [b, a]
+
+
+def test_return_changes_displacement_but_adds_to_distance() -> None:
+    text = "I walked out 12 m in 4 seconds, then back in 2."
+    d, x = _draw(text, kind="setup", system="round_trip", roles=["length", "outward", "return"])
+    assert d["points"] == [[0, 0], [4, 12], [6, 24]]
+    assert x["points"] == [[0, 0], [4, 12], [6, 0]]
+
+
+@pytest.mark.parametrize(
+    ("text", "system", "roles"),
+    [
+        ("20 m/s at 30 degrees and 10", "angled_launch", ["speed", "angle", "g"]),
+        ("4 m/s at 25 degrees with air resistance", "angled_launch", ["speed", "angle"]),
+        ("5 m/s at 110 degrees", "angled_launch", ["speed", "angle"]),
+        ("10 cm, 30 cm and 45 cm", "mirrors", ["focal", "d_obj"]),
+        ("4 V, 3 ohms and 4 ohms with 1 A", "networks", []),
+        ("4 V, 0 ohms and 4 ohms", "networks", []),
+        ("12 m then 4 and 3", "round_trip", ["length", "outward", "return"]),
+    ],
+)
+def test_incompatible_or_unaccounted_facts(text: str, system: str, roles: list[str]) -> None:
+    assert not _draw(text, kind="setup", system=system, roles=roles)
+
+
+def test_fitted_line_keeps_column_order_and_computes_coefficients() -> None:
+    text = "Extensions in cm were 1.1, 2.0, 3.2, 3.9. Loads were 2, 4, 6, 8 newtons."
+    block = dict(kind="fit", order="yx", x="Loads", y="Extensions", x_unit="newtons", y_unit="cm")
+    assert '"fit"' in (setup_prompt(text) or "")
+    (plot,) = _draw(text, **block)
+    assert "Slope 0.48, intercept 0.15" in plot["alt"]
+    for altered in [dict(x_unit="kg"), dict(order="xy"), dict(y="temperature"), dict(slope="5")]:
+        assert not _draw(text, **(block | altered))
+    assert not _draw(text.replace("2, 4, 6, 8", "2, 2, 2, 2"), **block)
+    assert not _draw(text.replace("2, 4, 6, 8", "2, 4, 6"), **block)

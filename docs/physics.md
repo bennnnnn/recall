@@ -677,10 +677,22 @@ The renderer regenerates the choices from the question and checks the index.
 It also accepts explicit roles. Distinct dimensions identify measurements
 uniquely. Repeated dimensions require the original order, with counts and
 measured quantities each kept in sequence.
-For a single vector resolved along the axes, a horizontal launch or a
+For a single vector resolved along the axes, an ideal horizontal or angled launch or a
 standing mode on a fixed string, `measured_lessons.py` sends the original
 measurements to the existing solver or wave renderer. A mode can use a
 count written in words. An explicit number of fixed ends must be two.
+
+For a comparison, the reader identifies both arrangements and their order.
+`paired_lessons.py` uses one set of givens for both. A pair of mirrors shares
+the object distance and focal length magnitude. Virtual rays extend behind
+the mirror to an upright image. Resistor networks share the supply and each
+individual load. On a uniform return trip, displacement ends at zero and total
+distance reaches twice the outward length.
+
+For an unconstrained straight-line fit to two ordered measurement lists,
+`lab_plot.py` checks the selected names and units against the source, pairs
+the readings by index and computes the line by least squares. The model
+supplies no coordinates or coefficients.
 
 The press, orbit, mirror, refraction and echo renderers use the same physics
 solvers as the
@@ -936,8 +948,8 @@ block with no values, or a circuit block whose values are not the question's, is
 same way, its wiring and never its values. An explicit request or a standalone teaching turn can use it
 when the question states no quantity (a lens's "2F" mark aside): a value stated has its
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
-inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
-and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).
+inside F or put nowhere, a longitudinal wave, refraction, a diverging lens and a throw straight up
+draw nothing in this fallback (a standing wave's harmonics are their own block, below).
 Wave optics binds numbered indices by subscript. At Brewster incidence, the reflected and
 transmitted rays meet at a right angle. Slit patterns use the small-angle approximation,
 with the horizontal axis in millimetres and intensity relative to the central peak.

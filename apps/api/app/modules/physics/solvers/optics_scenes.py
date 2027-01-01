@@ -300,9 +300,11 @@ def _diverging(
     """A diverging lens's image, from its distances as the question writes them."""
     if op not in ("image_distance", "image_place_and_size", "diverging_lens_image_distance"):
         return []
-    if given.get("mirror") == 1.0 or "focal" not in p or "d_obj" not in p:
+    if "focal" not in p or "d_obj" not in p:
         return []
     shown = unit if unit in ("cm", "mm") else "m"
     written = shown != "m" and "focal" in given and "d_obj" in given
     u, f = (given["d_obj"], given["focal"]) if written else (p["d_obj"], p["focal"])
+    if given.get("mirror") == 1.0:
+        return virtual_mirror_scene(u, -abs(f), value, shown)
     return diverging_lens_scene(u, abs(f), value, shown)
