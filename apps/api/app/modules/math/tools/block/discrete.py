@@ -14,6 +14,7 @@ from app.modules.math.schemas import (
     NumberTheoryInput,
     NumberTheoryResult,
 )
+from app.modules.math.tools.calculation_lesson import calculation_lesson
 from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 
@@ -87,21 +88,20 @@ def _descending(first: int, count: int) -> str:
     return r" \times ".join(str(i) for i in range(first, last - 1, -1))
 
 
-def _counting_steps(n: int, r: int, choose: bool, answer: int) -> list[str]:
+def _counting_steps(n: int, r: int, choose: bool) -> list[str]:
     """Cancel the larger factorial and carry the arithmetic through to the checked value."""
     count = min(r, n - r) if choose else r
-    final = f"= {answer}"
     if count == 0:
-        return [r"0! = 1", rf"= \frac{{{n}!}}{{{n}!}}", final]
+        return [r"0! = 1", rf"= \frac{{{n}!}}{{{n}!}}"]
 
     top = _descending(n, count)
     if not choose:
-        return [f"= {top}", final] if count > 1 else [final]
+        return [f"= {top}"] if count > 1 else []
     bottom = _descending(count, count)
     steps = [rf"= \frac{{{top}}}{{{bottom}}}"]
     if 1 < count <= 6:
         steps.append(rf"= \frac{{{math.perm(n, count)}}}{{{math.factorial(count)}}}")
-    return [*steps, final]
+    return steps
 
 
 def _counting_working(result: CombinatoricsResult) -> str | None:
@@ -119,7 +119,7 @@ def _counting_working(result: CombinatoricsResult) -> str | None:
         rule = r"P(n,r) = \frac{n!}{(n-r)!}"
         substituted = rf"P({n},{r}) = \frac{{{n}!}}{{{n - r}!}}"
 
-    steps = _counting_steps(n, r, choose, result.result)
+    steps = _counting_steps(n, r, choose)
     ways = "is **1 way**" if result.result == 1 else f"are **{result.result} different ways**"
     action = "choose" if choose else "arrange"
     order = "does not matter" if choose else "matters"
@@ -127,17 +127,14 @@ def _counting_working(result: CombinatoricsResult) -> str | None:
     meaning = f"There {ways} to {action} {selection} when order {order}."
     if len(str(result.result)) > 20:
         meaning = f"This counts the ways to {action} {selection} when order {order}."
-    return "\n\n".join(
-        [
-            f"**Using the {name} formula**",
-            f"$${rule}$$",
-            f"Substitute $n = {n}$ and $r = {r}$.",
-            f"$${substituted}$$",
-            "**Simplify**",
-            *(f"$${step}$$" for step in steps),
-            f"```answer\n{result.result}\n```",
-            meaning,
-        ]
+    return calculation_lesson(
+        name=name,
+        rule=rule,
+        substitute=f"$n = {n}$ and $r = {r}$",
+        substituted=substituted,
+        steps=steps,
+        answer=str(result.result),
+        meaning=meaning,
     )
 
 

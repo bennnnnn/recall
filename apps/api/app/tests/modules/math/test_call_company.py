@@ -67,6 +67,12 @@ def test_the_whole_sum_is_answered_or_nothing_is(call: str, message: str) -> Non
 @pytest.mark.parametrize(
     "message, value",
     [
+        # The list reader now evaluates each complete calculator entry before combining it.
+        ("mean(2,4!)", 13),
+        (r"$\operatorname{mean}(\frac{1}{2},3)$", 1.75),
+        (r"$\operatorname{mean}(\sqrt{9},5)$", 4),
+        (r"$\operatorname{median}(\sqrt{9},5,1)$", 3),
+        (r"$\operatorname{mean}(2^{2},8)$", 6),
         ("$mean(1,3)$", 2),
         ("Find the gcd(4,6).", 2),
         ("What is 4C2!", 6),
@@ -283,7 +289,6 @@ def test_company_in_words_is_company(call: str) -> None:
         "Find the prime factorization of 12 x 5.",
         "Find the totient of $5!$.",
         r"Find the totient of \(5!\).",
-        "mean(2,4!)",
         "gcd(4!, 18)",
         "Find 5C2 with the result doubled",
         "Find 5C2 using the formula and double it",
@@ -295,12 +300,8 @@ def test_company_in_words_is_company(call: str) -> None:
         "Find the mean of 2, 4. Use their squares in the formula.",
         "Find the mean of 2, 4 using doubled numbers in the formula",
         r"Find the mean of $\frac{1}{2}, 3$.",
-        r"$\operatorname{mean}(\frac{1}{2},3)$",
-        r"$\operatorname{mean}(\sqrt{9},5)$",
-        r"$\operatorname{median}(\sqrt{9},5,1)$",
         r"$\binom{\binom{4}{2}}{2}$",
         r"$\operatorname{mean}(2,\gcd(4,6))$",
-        r"$\operatorname{mean}(2^{2},8)$",
         "What is (2+3)!",
         "What is the geometric mean of 4 and 9?",
         "Find the harmonic mean of 2 and 6",

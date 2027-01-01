@@ -45,6 +45,10 @@ def _summary_value(result: Any, op: str) -> str:
 def _verified_block_statistics(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
+    if intent.school_op == "calculator_list":
+        from app.modules.math.tools.block.list_calculation import list_block
+
+        return list_block(intent, lines)
     if not intent.stats_numbers or len(intent.stats_numbers) < 2:
         return None
     if intent.stats_op in _BIVARIATE_STATS_OPS:

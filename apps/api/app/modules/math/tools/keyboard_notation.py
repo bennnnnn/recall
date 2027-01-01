@@ -207,3 +207,8 @@ def keyboard_math_to_plain(text: str) -> str:
         return normalize_latex_to_sympy(words).strip()
 
     return _SPAN_RE.sub(plain, text)
+
+
+def standalone_formula(text: str) -> bool:
+    """One complete math-keyboard entry, with no prose or second request."""
+    return _SPAN_RE.fullmatch(text.strip()) is not None

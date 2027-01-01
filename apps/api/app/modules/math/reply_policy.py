@@ -51,7 +51,8 @@ GRAPH_NO_SUBSTITUTE_CLAUSE = (
 MATH_INTENT_HINT = (
     "Math / algebra / numeric answers:\n"
     f"  - {MATH_NOTATION_CLARIFICATION_HINT}\n"
-    "  - Working lines are INLINE `$...$` (`$x^2 + 2 = 6$`), never wrapped in backticks and "
+    "  - Except for the compact formula layout, "
+    "working lines are INLINE `$...$` (`$x^2 + 2 = 6$`), never wrapped in backticks and "
     "never step formulas in a ```math fence; a ```math fence only for a standalone display "
     "equation, its opener alone on its own line (never `…both sides by r: ```math`). NEVER "
     "```latex, ```tex, ```copy or an untagged fence for maths. Do NOT emit ```answer, "
@@ -140,3 +141,23 @@ def math_prompt_hints(short: bool) -> tuple[str, ...]:
     if short:
         return (SHORT_MATH_SAFETY_HINT, MATH_SHORT_RESPONSE_HINT)
     return (MATH_INTENT_HINT, MATH_SOLVER_HINT, MATH_TUTORING_HINT)
+
+
+# A standalone entry already had an instant preview. Send asks for the calculation.
+CALCULATION_LESSON_HINT = (
+    "For this standalone calculator entry, teach how to obtain the value, even if the "
+    "calculation is short. Use this layout in place of the usual worked headings:\n"
+    "**Using the [name] formula** (name the applicable formula, rule or definition)\n"
+    "$$the general formula in TeX$$\n"
+    "Substitute the actual inputs, naming their symbols.\n"
+    "$$the formula with the values substituted$$\n"
+    "**Simplify**\n"
+    "$$= the next expression$$\n"
+    "$$= the fully simplified result$$\n"
+    "**Answer** followed by just the result for the card, then one sentence explaining "
+    "its meaning. Each equation is a separate display with a blank line on each side. "
+    "Omit Simplify when substitution already gives the result. Never repeat a line. "
+    "Use only as many rows as the operation needs. Distinguish "
+    "exact values from approximations and keep every solution. Never invent a formula "
+    "or unjustified intermediate step. Preserve explicit instructions and hints."
+)

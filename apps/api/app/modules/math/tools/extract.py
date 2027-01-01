@@ -255,6 +255,11 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> bool:
 
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
+    from app.modules.math.tools.block.list_calculation import list_intent
+
+    intent = list_intent(text)
+    if intent is not None:
+        return intent
     intent = _extract_math_intent_any(text)
     if is_declined(intent):
         # Recognised and declined: the turn's reading, which nothing else replaces.
