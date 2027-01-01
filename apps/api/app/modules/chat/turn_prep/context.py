@@ -240,7 +240,7 @@ class StreamContext:
 
     @property
     def wants_follow_ups(self) -> bool:
-        return getattr(self.user, "follow_up_suggestions_enabled", True) is not False
+        return self.user is None or self.user.follow_up_suggestions_enabled is not False
 
     @property
     def server_worked(self) -> bool:

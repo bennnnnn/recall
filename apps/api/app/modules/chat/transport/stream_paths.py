@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from redis.asyncio import Redis
@@ -30,17 +30,17 @@ from app.modules.chat.decision.turn_lane import stem_reply
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.flat_refusal import is_flat_refusal
 from app.modules.chat.name_use import name_to_spare
-from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_note_in_user_line
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
 from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
-from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
-from app.modules.chat.related.model_prompts import QuestionStream, with_question_prefix
+from app.modules.chat.related.model_prompts import QuestionStream
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_loop.source_request import read_requested_sources
 from app.modules.chat.tool_verified import with_tool_verified
+from app.modules.chat.transport.answer_stream import ReplyRound, RoundHooks, answer_stream
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import clear_task_cancellation
 from app.modules.chat.transport.stream_health import (
@@ -53,7 +53,6 @@ from app.modules.chat.transport.stream_health import (
 from app.modules.chat.transport.stream_status import (
     StreamReasoningFn,
     StreamStatusFn,
-    thinking_status,
 )
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -247,30 +246,9 @@ async def run_tool_loop_path(
     _apply_tool_rounds(ctx, rounds)
 
 
-@dataclass
-class _ReplyRound:
-    """One model call of the reply: the tools it carries, and what it leaves behind."""
-
-    tools: list[dict[str, Any]]
-    # Goes out before the call's first token: a break after a retracted denial. A retry
-    # that went straight to its search wrote none, and its answer's call takes it on.
-    lead: str = ""
-    # The tool this call must make: the turn's read said its answer is live.
-    require: str | None = None
-    meta: dict[str, str] = field(default_factory=dict)
-    calls: list[dict[str, Any]] = field(default_factory=list)
-    # This call, or one before it, asked again a reply that quoted the prompt: no call of
-    # this reply is asked again for a quotation once more.
-    again: bool = False
-    repairing_worked: bool = False
-    # A provider's filter cut this call partway, or it recited the prompt: its model, then
-    # every other that failed this turn (``_after_a_filter``).
-    filtered: tuple[str, ...] | None = None
-
-
 async def _denial_retry(
     ctx: StreamContext, tools: list[dict[str, Any]], on_status: StreamStatusFn | None
-) -> _ReplyRound:
+) -> ReplyRound:
     """The call after a retracted denial. The phone takes the denial down (``retract``); a
     client that keeps it shows a break before the new answer. The call is told it can look
     public facts up. A read close to live makes it search, so its answer has results to
@@ -283,13 +261,13 @@ async def _denial_retry(
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, DENIAL_RETRY_NOTE)
     read = settled_result(ctx.live_read)
     forced = read is not None and read.nearly_live
-    return _ReplyRound(tools=tools, lead="\n\n", require=reply_calls.REPLY_TOOL if forced else None)
+    return ReplyRound(tools=tools, lead="\n\n", require=reply_calls.REPLY_TOOL if forced else None)
 
 
 async def _asked_again(
     settings: Settings,
     ctx: StreamContext,
-    reply_round: _ReplyRound,
+    reply_round: ReplyRound,
     accum: StreamAccum,
     round_from: tuple[int, int],
     retry_tools: list[dict[str, Any]],
@@ -297,7 +275,7 @@ async def _asked_again(
     should_cancel: Callable[[], bool] | None,
     on_status: StreamStatusFn | None,
     malformed_worked: bool = False,
-) -> tuple[_ReplyRound, list[dict[str, Any]]] | None:
+) -> tuple[ReplyRound, list[dict[str, Any]]] | None:
     """The call to make in place of the one just written, its text taken back: "I can't
     check live scores" with no tool offered (``_denial_retry``), or a reply that quotes the
     prompt's own rules, the model's notes to itself sent as its answer
@@ -325,7 +303,7 @@ async def _asked_again(
             "question's givens and requested quantity. Use the worked record format above. "
             "If the question lacks a necessary value, ask for that value.",
         )
-        return _ReplyRound(tools=[], again=True, repairing_worked=True), []
+        return ReplyRound(tools=[], again=True, repairing_worked=True), []
     reply = "".join(accum.parts[written:])
     if is_flat_refusal(reply) and any(alias != ctx.model for alias in ctx.fallback_models):
         return await _after_a_filter(ctx, reply_round, accum, round_from, on_status), retry_tools
@@ -335,14 +313,14 @@ async def _asked_again(
     accum.retract(written, shown_from)
     if on_status is not None:
         await on_status("retract")
-    retry = _ReplyRound(
+    retry = ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
     return retry, retry_tools
 
 
 async def _in_place_of_the_prompt(
-    ctx: StreamContext, accum: StreamAccum, written: int, shown_from: int, hooks: _RoundHooks
+    ctx: StreamContext, accum: StreamAccum, written: int, shown_from: int, hooks: RoundHooks
 ) -> str:
     """The reply written again recited the prompt's rules too (``prompt_recital``): what it
     wrote is taken down for good, and one line stands in its place. The first time, only the
@@ -362,11 +340,11 @@ async def _in_place_of_the_prompt(
 
 async def _after_a_filter(
     ctx: StreamContext,
-    reply_round: _ReplyRound,
+    reply_round: ReplyRound,
     accum: StreamAccum,
     round_from: tuple[int, int],
     on_status: StreamStatusFn | None,
-) -> _ReplyRound:
+) -> ReplyRound:
     """A provider's filter cut the reply partway: what it streamed is taken back and the
     turn's next model writes the reply, or the same one once more when it has none. Kept as
     it was cut, gpt-6-luna's reply was its own scratch work ("$1,800 + (5 x $309) = $3,345?
@@ -381,7 +359,7 @@ async def _after_a_filter(
     # A model that failed this turn is never asked again (review, #2882).
     ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
     logger.warning("reply cut, refused or reciting the prompt; asking again model=%s", ctx.model)
-    return _ReplyRound(
+    return ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
 
@@ -438,7 +416,7 @@ async def run_llm_token_stream(
         # Reserve top-up and the tool loop have finished. The interval from
         # here includes gateway routing/retries, not only upstream inference.
         ctx.timing.mark_phase("gateway_request_start")
-    reply_round = _ReplyRound(tools=list(ctx.reply_tools), require=ctx.reply_requires)
+    reply_round = ReplyRound(tools=list(ctx.reply_tools), require=ctx.reply_requires)
     retry_tools = list(ctx.denial_retry_tools)
     try:
         while True:
@@ -449,7 +427,7 @@ async def run_llm_token_stream(
                     settings,
                     ctx,
                     reply_round,
-                    _RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts, stem),
+                    RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts, stem),
                     usage=usage,
                     should_cancel=should_cancel,
                     accum=accum,
@@ -528,7 +506,7 @@ def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum, *, repairing_worked:
     return "" if accum.held_for_check else tail
 
 
-def _finish_held_round(scaffold: ReplyFilter, accum: StreamAccum, reply_round: _ReplyRound) -> None:
+def _finish_held_round(scaffold: ReplyFilter, accum: StreamAccum, reply_round: ReplyRound) -> None:
     """Close a held block at EOF before considering a repair, even without a final newline."""
     if accum.held_for_check and not accum.was_cancelled and not reply_round.calls:
         if tail := scaffold.flush():
@@ -539,13 +517,13 @@ async def _run_tool_calls(
     settings: Settings,
     redis: Redis,
     ctx: StreamContext,
-    reply_round: _ReplyRound,
+    reply_round: ReplyRound,
     accum: StreamAccum,
     round_from: tuple[int, int],
     *,
     on_status: StreamStatusFn | None,
     should_cancel: Callable[[], bool] | None,
-) -> _ReplyRound | None:
+) -> ReplyRound | None:
     """Run the call's tool calls and return the next call, which answers from their results;
     None when a Stop came while they ran. What the call wrote before its search had no results to go on
     ("this is a current-events question, so I'll check the latest reporting"): it held the
@@ -574,67 +552,15 @@ async def _run_tool_calls(
         if on_status is not None:
             await on_status("composing")
     # A reply asked again already is asked again no more (review, #2882).
-    return _ReplyRound(tools=[], lead=lead, again=reply_round.again)
-
-
-@dataclass(frozen=True)
-class _RoundHooks:
-    """What every model call of one reply reports to, and asks before it tries a model."""
-
-    health: ReplyHealth
-    may_try: Callable[[str], Awaitable[bool]] | None
-    on_reasoning: StreamReasoningFn | None
-    on_status: StreamStatusFn | None
-    # Whether a STEM reply may still ask a model's cheapest hosts, and their rest once they
-    # fail (``stem_hosts_gate``).
-    stem_hosts: StemHostsGate
-    # A STEM reply (``stem_reply``), read once for all its calls.
-    stem: bool
-
-
-def _answer_stream(
-    deps: ChatTurnDeps,
-    settings: Settings,
-    ctx: StreamContext,
-    reply_round: _ReplyRound,
-    hooks: _RoundHooks,
-    usage: dict[str, int],
-) -> AsyncIterator[str]:
-    """Keep the output instructions local to this request, out of saved history."""
-    # A spoken turn's voice note rides in the user's line of each call (``VOICE_TURN_NOTE``).
-    messages = ctx.prompt_messages
-    if settings.spoken_turn:
-        messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
-    elif ctx.wants_follow_ups:
-        messages = with_question_prefix(messages)
-    return deps.llm.stream_chat_completion(
-        settings=settings,
-        model_alias=ctx.model,
-        messages=messages,
-        max_tokens=ctx.max_output_tokens,
-        usage=usage,
-        fallback_aliases=ctx.fallback_models,
-        stream_meta=reply_round.meta,
-        on_reasoning=hooks.on_reasoning,
-        thinking=ctx.thinking,
-        attempts=hooks.health.attempts,
-        on_thinking=thinking_status(hooks.on_status, hooks.health.started),
-        may_try=hooks.may_try,
-        tools=reply_round.tools or None,
-        tool_calls=reply_round.calls,
-        require_tool=reply_round.require,
-        stem=hooks.stem,
-        stem_hosts_open=hooks.stem_hosts,
-        stem_hosts_rest=hooks.stem_hosts.rest,
-    )
+    return ReplyRound(tools=[], lead=lead, again=reply_round.again)
 
 
 async def _stream_round(
     deps: ChatTurnDeps,
     settings: Settings,
     ctx: StreamContext,
-    reply_round: _ReplyRound,
-    hooks: _RoundHooks,
+    reply_round: ReplyRound,
+    hooks: RoundHooks,
     *,
     usage: dict[str, int],
     should_cancel: Callable[[], bool] | None,
@@ -644,7 +570,7 @@ async def _stream_round(
     """One model call's tokens, added to the reply; its tool calls land on the round."""
     ctx.related_questions = None
     questions = QuestionStream()
-    llm_stream = _answer_stream(deps, settings, ctx, reply_round, hooks, usage)
+    llm_stream = answer_stream(deps, settings, ctx, reply_round, hooks, usage)
     controlled = until_control_run(llm_stream, ctx.user_message_content or "")
     enabled = ctx.wants_follow_ups and not settings.spoken_turn
     guarded = questions.answer(controlled) if enabled else controlled
