@@ -355,11 +355,11 @@ def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
 
 
 def _magnetic_force_charge(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
-    # q's sign changes the vector direction, never its magnitude.
-    charge = abs(p["Q"])
-    value = charge * p["v"] * p["b_field"]
+    # A sign on q or on v changes the vector's direction, never its magnitude.
+    speed = abs(p["v"])
+    value = abs(p["Q"]) * speed * p["b_field"]
     formula = r"F = \lvert q\rvert vB"
-    product = rf"\lvert {latex_given(p['Q'])}\rvert \cdot {p['v']:g} \cdot {p['b_field']:g}"
+    product = rf"\lvert {latex_given(p['Q'])}\rvert \cdot {speed:g} \cdot {p['b_field']:g}"
     detail: str | None = "field perpendicular to the motion"
     if "angle" in p:
         value *= _transverse_fraction(p["angle"])

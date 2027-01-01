@@ -169,3 +169,24 @@ def test_the_card_says_the_direction_on_the_page(way: str, said: str) -> None:
     intent = extract_physics_intent(q)
     assert intent
     assert solve_physics(intent).quantities[0].detail == said
+
+
+def test_a_question_about_the_angle_never_sets_it() -> None:
+    q = (
+        "A charge of 2 C moves east at 10 m/s in a 0.4 T magnetic field into the page."
+        " Is its velocity parallel to the field? Find the magnetic force."
+    )
+    intent = extract_physics_intent(q)
+    assert intent is None or solve_physics(intent).quantities[0].value == pytest.approx(8)
+
+
+def test_a_signed_velocity_gives_a_positive_force() -> None:
+    q = (
+        "An electron of charge -1.6e-19 C has velocity -500 m/s along the x-axis in a 0.4 T"
+        " magnetic field into the page. Find the magnetic force."
+    )
+    intent = extract_physics_intent(q)
+    assert intent
+    result = solve_physics(intent)
+    assert result.quantities[0].value == pytest.approx(3.2e-17)
+    assert "-500" not in result.answer and not result.simulation_specs

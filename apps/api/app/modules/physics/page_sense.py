@@ -374,7 +374,8 @@ def describes_carrier(before: str, *, wire: bool) -> Literal["stated", "supposed
     clause = _SENTENCE.split(before)[-1]
     if _said_of(clause) != ("current" if wire else "motion") and not _CARRIER_NAMED.search(clause):
         return None
-    if re.search(r"\b(?:whether|does|would|could)\b", clause, re.I):
+    # "Is its velocity parallel to the field?" asks; only a setup states.
+    if re.search(r"\b(?:whether|does|would|could)\b|^\s*(?:is|are|was|were)\b", clause, re.I):
         return "supposed"
     if re.search(r"\bif\b(?!.*\d)", clause, re.I):
         return "supposed"
