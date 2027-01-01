@@ -202,7 +202,8 @@ def _found_readings(
     candidates = [
         {kind: (value, unit)}
         for kind, value, unit in amounts
-        if lengths
+        # A square's side or a circle's radius is its one size: the measure settles it alone.
+        if (lengths or len(form.sizes) == 1)
         and _ASKED[kind].search(question.words)
         and not (kind == "perimeter" and value in lengths)
     ]

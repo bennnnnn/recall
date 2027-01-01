@@ -24,3 +24,21 @@ def test_the_size_the_reply_finds_is_drawn_to_scale(given: str, length: int) -> 
 def test_a_claim_without_agreeing_givens_cannot_set_the_scale() -> None:
     assert _height("perimeter 30 cm", "L = 11 cm") != 11
     assert _height("area 35 m²", "L = 7 cm") != 7
+
+
+@pytest.mark.parametrize(
+    ("item", "size", "letter", "given", "reply", "shown"),
+    [
+        ("square", "side", "s", "area 49 cm²", "s = 7 cm", "s = 7 cm"),
+        ("circle", "radius", "r", "area 50 cm²", "r = 3.99 cm", "3.99 cm"),
+    ],
+)
+def test_a_one_size_shape_is_labelled_with_the_size_its_measure_settles(
+    item: str, size: str, letter: str, given: str, reply: str, shown: str
+) -> None:
+    question = f"A {item} has {given}. Find its {size} {letter} and draw it."
+    block = json.dumps({"kind": "shape", "items": [{"item": item, size: letter}]})
+    fence = drawn_fence(block, [question], reply)
+    assert fence and shown in fence
+    wrong = drawn_fence(block, [question], f"{letter} = 9 cm")
+    assert wrong is None or "9 cm" not in wrong.splitlines()[1]
