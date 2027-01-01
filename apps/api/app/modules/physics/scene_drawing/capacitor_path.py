@@ -16,14 +16,26 @@ from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.unread import unread_in_request
 
 _AXES = re.compile(
-    r"\b(?:voltage|potential difference|V_?C)\s*"
+    r"\b(?:voltage|potential difference|V(?:_?C)?)\s*"
     r"(?:[-\u2013]|versus|vs\.?|against|as a function of)\s*(?:time|t)\b",
     re.I,
 )
 _COMPLEX = re.compile(
     r"\b(?:not|never|instead|then|another|parallel|second capacitor|capacitors|resistors|"
-    r"resistor voltage|across (?:the )?resistor|current|alternating|AC|sinusoidal|"
+    r"across (?:the )?resistor|(?:constant|steady) current|current source|alternating|"
+    r"open(?:s|ed)?|disconnect\w*|AC|sinusoidal|"
     r"switches|revers\w*|leak\w*|variable|partially|half[- ]charged)\b",
+    re.I,
+)
+# "Supply voltage against time", "the resistor's voltage": another part's voltage.
+_OTHER_PART = re.compile(
+    r"\b(?:supply|source|battery|resistor)(?:['\u2019]?s)?\s+(?:voltage|potential difference)\s*"
+    r"(?:[-\u2013]|versus|vs\.?|against|as a function of)",
+    re.I,
+)
+# A time axis drawn "from 0 to 2 s" is the curve "for 2 s": its start is the axis's own zero.
+_FROM_ZERO = re.compile(
+    r"\bfrom\s+(?:t\s*=\s*)?(?:0(?:\s*\u03bcs|\s*m?s|\s*seconds?)?|zero)\s+(?:to|until)\s+(?:t\s*=\s*)?(?=\d)",
     re.I,
 )
 
@@ -35,7 +47,11 @@ def _known_origin(stated: Stated, discharge: bool) -> bool:
     after = stated.text[stated.after_at(voltage) :].lower()
     if discharge:
         return bool(
-            re.search(r"\b(?:initially at|charged to|from|initial voltage (?:of|is|=))\s*$", before)
+            re.search(
+                r"\b(?:(?:initially|starts?|starting|begins?) at|charged to|from"
+                r"|initial voltage (?:of|is|=))\s*$",
+                before,
+            )
         )
     return bool(
         re.match(r"\s*(?:dc\s+)?(?:supply|battery|source)\b", after)
@@ -45,9 +61,11 @@ def _known_origin(stated: Stated, discharge: bool) -> bool:
 
 def capacitor_path(question: str) -> GraphBlockSpec | None:
     """One initial condition and one end time. Do not invent a time window."""
-    if not _AXES.search(question) or not re.search(r"\bcapacitor\b", question, re.I):
+    if not _AXES.search(question) or _OTHER_PART.search(question):
         return None
-    stated = Stated.of(question)
+    if not re.search(r"\bcapacitor\b", question, re.I):
+        return None
+    stated = Stated.of(_FROM_ZERO.sub("for ", question))
     text = stated.text.lower()
     if _COMPLEX.search(text) or conditional_setup(text) or unread_in_request(text):
         return None

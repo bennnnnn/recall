@@ -26,6 +26,10 @@ _AXES = re.compile(
     re.I,
 )
 _STEP = re.compile(r"\bthen\b", re.I)
+_CARRIED_ON = re.compile(r"[\s,]*(?:and\s+)?(?:(?:it|F|the force)\s+)?\w+(?:\s+back)?\s*", re.I)
+_SHADING = re.compile(
+    r"\s*,?\s*\band\s+(?:shade|show|mark|highlight)\s+(?:the\s+)?area\b[^.?!;]*", re.I
+)
 _CHANGE = re.compile(
     r"(?<!\S)linearly\s+(?P<start>from\s+@force\s+)?to\s+(?P<end>@force|zero)"
     r"\s+(?P<at>in|over|by|at)\s+@axis\b",
@@ -35,7 +39,7 @@ _CHANGE = re.compile(
 
 def _instruction(text: str) -> bool:
     """Only a request may follow a complete segment without starting another."""
-    rest = text.strip(" \t\r\n,.;:?!")
+    rest = _SHADING.sub("", text).strip(" \t\r\n,.;:?!")
     rest = re.sub(r"^and\s+", "", rest, flags=re.I)
     if not rest:
         return True
@@ -67,6 +71,10 @@ def _segment(
     if re.search(r"\b(?:no[nt]|never|linearly)\b|n['\u2019]t\b", prefix, re.I):
         return None
     if not _instruction(pattern[match.end() :]):
+        return None
+    # A phase that starts where the last one ended says only how the force changes: "then
+    # reverses direction and changes" starts on the other side.
+    if previous is not None and not match["start"] and not _CARRIED_ON.fullmatch(prefix):
         return None
     start = values[0] if match["start"] else previous
     if previous is not None and start is not None:
@@ -141,6 +149,11 @@ def _area(vertices: list[tuple[float, float]]) -> float:
     return sum((x1 - x0) * (y0 + y1) / 2 for (x0, y0), (x1, y1) in pairwise(vertices))
 
 
+_WHOLE_WORK = re.compile(
+    r"\s*(?:the\s+)?(?:magnitude of (?:the )?)?(?:total |net )?work(?: done)?"
+    r"(?:\s+(?:done\s+)?by (?:the|this) force)?\s*[.?!]*",
+    re.I,
+)
 _PROJECTION = {(0.0, "deg"): 1, (90.0, "deg"): 0, (180.0, "deg"): -1}
 
 
@@ -157,16 +170,11 @@ def projected_work(question: str) -> float | None:
     vertices = _vertices(question, "m")
     if not vertices:
         return None
-    # Only compare a multipart total when the request consumes the entire
-    # target. A qualified interval can have a different correct integral.
-    if len(vertices) > 2:
-        target = ask_clause(without_picture_requests(without_asked_rounding(question)))
-        if not target or not re.fullmatch(
-            r"\s*(?:the\s+)?(?:magnitude of (?:the )?)?(?:total |net )?work(?: done)?\s*[.?!]*",
-            target,
-            re.I,
-        ):
-            return None
+    # Compare only when the request is for all of this one force's work. "Over the last
+    # quarter", "against friction" and "two identical forces" have another correct value.
+    target = ask_clause(without_picture_requests(without_asked_rounding(question)))
+    if re.search(r"\bforces\b", setup, re.I) or not target or not _WHOLE_WORK.fullmatch(target):
+        return None
     work = factor * _area(vertices)
     return work if math.isfinite(work) else None
 
@@ -180,7 +188,9 @@ def _elastic_line(text: str) -> list[tuple[float, float]]:
         r"\b(?:within the elastic limit|hooke['\u2019]?s law|linear spring)\b", text, re.I
     ):
         return []
-    if re.search(r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed)\b", text, re.I):
+    if re.search(
+        r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed|signed|restoring)\b", text, re.I
+    ):
         return []
     stated = Stated.of(text)
     if len(stated.left) != 2 or unread_in_request(stated.text):
@@ -189,7 +199,9 @@ def _elastic_line(text: str) -> list[tuple[float, float]]:
     x, f = values.get(dimension_of("m")), values.get(dimension_of("N"))
     if not x or not f or min(x, f) <= 0 or not math.isfinite(x * f):
         return []
-    for reading in setup_readings(text):
+    # Reuse the ordinary extension reader when the only ask is the plot.
+    setup = without_picture_requests(text)
+    for reading in setup_readings(setup + " Find the spring constant.") + setup_readings(text):
         if reading.physics_op == "spring_constant_force" and params_in_si(reading) == {
             "x": x,
             "F": f,

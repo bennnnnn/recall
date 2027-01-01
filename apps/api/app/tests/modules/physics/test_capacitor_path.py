@@ -53,6 +53,9 @@ def test_voltage_curve(
         _CHARGE.replace("capacitor voltage", "resistor voltage"),
         _CHARGE.replace("voltage against time", "current against time"),
         _CHARGE.replace("12 V supply", "12 V target"),
+        _CHARGE.replace("12 V supply", "12 V supply, but the switch stays open"),
+        _CHARGE.replace("capacitor voltage", "supply voltage"),
+        _CHARGE.replace("capacitor voltage", "the resistor's voltage"),
         _FALL.replace("initially at 12 V discharges", "discharges to 12 V"),
         _FALL.replace("discharges", "charges then discharges"),
         _SHORT.replace("500 Ω", "0 Ω"),
@@ -75,3 +78,37 @@ def test_stored_charge_invalidates_the_zero_start_law(state: str) -> None:
     assert not problem_fences([], setup + " Plot voltage vs time for 2 seconds.", [], True)
     empty = extract_physics_intent(question.replace(state, "initially uncharged"))
     assert empty and empty.physics_op == "capacitor_charging_voltage"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        _CHARGE.replace("capacitor voltage against time", "V against t"),
+        _CHARGE.replace("and find the voltage at 2 seconds", "from 0 to 2 seconds"),
+        _CHARGE + " Explain how the stored charge changes.",
+        _CHARGE.replace("find the voltage", "find the current and the voltage"),
+        _CHARGE.replace("An uncharged", "A").replace(
+            "supply.", "supply. Its initial voltage is zero."
+        ),
+    ],
+)
+def test_the_same_charging_curve(question: str) -> None:
+    (fence,) = problem_fences([], question, [], True)
+    points = json.loads(fence.splitlines()[1])["points"]
+    assert points[-1] == pytest.approx([2, 7.58545], rel=1e-5)
+
+
+@pytest.mark.parametrize(
+    ("initial", "empty"),
+    [
+        ("Its initial voltage is zero.", True),
+        ("Its initial voltage is 0 V.", True),
+        ("Its initial voltage is 0.5 V.", False),
+        ("Its initial voltage is 3 V.", False),
+        ("What is the stored charge?", None),
+    ],
+)
+def test_the_initial_voltage_says_how_it_starts(initial: str, empty: bool | None) -> None:
+    from app.modules.physics.catalog.capacitors import starts_empty
+
+    assert starts_empty(f"a capacitor is charging. {initial}".lower()) is empty
