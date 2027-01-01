@@ -44,13 +44,32 @@ _DESCRIBES = re.compile(rf"(?:\s+[^\W\d]+\b)?{_CLAUSE_END}", re.IGNORECASE)
 _ARTICLE = re.compile(r"\ban?\s*\Z", re.IGNORECASE)
 
 
+# "it weighs 10 kg", "it travels 200 m", "it had a mass of 10 kg": the value is the whole of
+# what the verb measures, never an amount acted on. A fall is one only in a length.
+_MEASURES = re.compile(
+    r"\b(?:it|he|she|they)\s+(?:weigh(?:s|ed)?|travel(?:s|l?ed)?|cover(?:s|ed)?|reach(?:es|ed)?"
+    r"|(?P<falls>falls?|fell)|(?:has|had)\s+an?\s+"
+    r"(?:mass|weight|speed|velocity|height|length|radius|volume|charge)\s+of)\s+\Z",
+    re.IGNORECASE,
+)
+_LENGTH = re.compile(r"\s*(?:[cmk]?m|ft|feet|met(?:er|re)s?)\b", re.IGNORECASE)
+# "there is a 2 kg loss" names a thing of that size, which may be the change itself.
+_THERE_IS_A = re.compile(r"\bthere(?:'s|\s+(?:is|was|were|are))\s+an?\s*\Z", re.IGNORECASE)
+_THERE_IS = re.compile(r"\bthere(?:'s|\s+(?:is|was|were|are))\s*\Z", re.IGNORECASE)
+
+
 def replacement_value(line: str, start: int, end: int, unit: str = "") -> bool:
     """The value at this position has an absolute binding in the follow-up; ``end`` is its
     number's, and ``unit`` the unit written after it."""
     prefix = line[:start]
-    if CHANGE_BEFORE.search(prefix) is not None or _REPLACEMENT.search(prefix) is None:
+    if CHANGE_BEFORE.search(prefix) is not None or _THERE_IS_A.search(prefix) is not None:
         return False
-    if _ASSIGNS.search(prefix) is not None:
+    measures = _MEASURES.search(prefix)
+    if measures is None and _REPLACEMENT.search(prefix) is None:
+        return False
+    if measures is not None and measures["falls"] and not _LENGTH.match(line[end:] or unit):
+        return False
+    if measures is None and _ASSIGNS.search(prefix) and not _THERE_IS.search(prefix):
         return True
     rest = line[end:].lstrip(" \t-").removeprefix(unit)
     alone = _DESCRIBES if _ARTICLE.search(prefix) else _STANDS_ALONE

@@ -6,6 +6,8 @@ from app.modules.chat.turn_prep.followups import resolve_posed_followup, resolve
 
 _TROLLEY = "A 6 kg trolley accelerates at 7 m/s². What is the net force?"
 _SAMPLE = "How many moles are in 36 g of water?"
+_CAR = "A car travels 120 m in 10 s. What is its speed?"
+_DROP = "A ball is dropped from a height of 20 m. How long does it take to reach the ground?"
 
 
 @pytest.mark.parametrize(
@@ -30,6 +32,9 @@ _SAMPLE = "How many moles are in 36 g of water?"
         (_TROLLEY, "What if 2 kg of sand falls off?", "6 kg", "2 kg"),
         (_TROLLEY, "And with 2 kg taken off?", "6 kg", "2 kg"),
         (_TROLLEY, "What if someone takes 2 kg off?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if there is a 2 kg loss?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it has 2 kg of sand?", "6 kg", "2 kg"),
+        (_CAR, "What if it travels 50 m further?", "120 m", "50 m"),
     ],
 )
 def test_a_delta_never_replaces_a_given(problem: str, line: str, old: str, value: str) -> None:
@@ -47,6 +52,12 @@ def test_a_delta_never_replaces_a_given(problem: str, line: str, old: str, value
         (_TROLLEY, "And with 2 kg instead?", "6 kg", "2 kg"),
         (_SAMPLE, "What about 9 g?", "36 g", "9 g"),
         (_SAMPLE, "What about 9 g of water?", "36 g", "9 g"),
+        (_SAMPLE, "What if it weighs 18 g?", "36 g", "18 g"),
+        (_TROLLEY, "What if it weighs 10 kg?", "6 kg", "10 kg"),
+        (_TROLLEY, "What if it had a mass of 10 kg?", "6 kg", "10 kg"),
+        (_DROP, "What if it falls 45 m?", "20 m", "45 m"),
+        (_CAR, "What if it travels 200 m?", "120 m", "200 m"),
+        (_CAR, "What if it covers 200 m?", "120 m", "200 m"),
     ],
 )
 def test_new_absolute_values_still_replace_the_given(
