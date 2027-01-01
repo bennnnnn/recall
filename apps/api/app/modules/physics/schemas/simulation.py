@@ -35,6 +35,19 @@ MAX_PATH_POINTS = 500
 ARROW_LABEL_MAX = 24
 
 
+class SimulationGear(BaseModel):
+    """Pitch radius equals the tooth count in the pair's common drawing units."""
+
+    centre: tuple[float, float]
+    teeth: int = Field(strict=True, ge=8, le=80)
+
+    @model_validator(mode="after")
+    def finite_hub(self) -> SimulationGear:
+        if not all(math.isfinite(v) for v in self.centre):
+            raise ValueError("gear centre must be finite")
+        return self
+
+
 class SimulationBody(BaseModel):
     """One moving object, as a sampled path through the scene.
 
@@ -51,17 +64,20 @@ class SimulationBody(BaseModel):
     # A block on a slope or a floor is a box, not a ball. A box is a square of
     # side 2 * radius, turned to lie on the slope when the scene has one.
     shape: Literal["circle", "box"] = "circle"
+    gear: SimulationGear | None = None
 
     @model_validator(mode="after")
     def finite_pairs(self) -> SimulationBody:
         for point in self.path:
             if len(point) != 2 or not all(math.isfinite(value) for value in point):
                 raise ValueError("every path sample must be a finite [x, y] pair")
+            if self.gear is not None and math.dist(point, self.gear.centre) > self.gear.teeth:
+                raise ValueError("gear marker must stay inside its pitch circle")
         return self
 
     @model_serializer(mode="wrap")
     def omit_default_shape(self, handler: Any) -> Any:
-        return _omit(handler(self), shape="circle")
+        return _omit(handler(self), shape="circle", gear=None)
 
 
 class SimulationVector(BaseModel):

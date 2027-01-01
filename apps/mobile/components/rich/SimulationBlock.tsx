@@ -20,6 +20,7 @@ import { pivotPath, polygonPath, wallPath } from "@/components/rich/simulation/p
 import { sceneAnchors, useSimulationScene } from "@/components/rich/simulation/useSimulationScene";
 import { SceneAxes } from "@/components/rich/simulation/axes";
 import { SceneArrows } from "@/components/rich/simulation/sceneArrows";
+import { GearWheel } from "@/components/rich/simulation/GearWheel";
 import { Pulleys } from "@/components/rich/simulation/Pulleys";
 import { StrobeCopies } from "@/components/rich/simulation/strobes";
 import { ARROW_STROKE } from "@/components/rich/simulation/vectors";
@@ -132,17 +133,17 @@ export function SimulationBlock({ content }: Props) {
         </>
       ) : null}
       {wedge ? <Path path={polygonPath(wedge)} color={solidFill} /> : null}
-      {trackPaths.map((path, index) => (
-        <Path
-          key={`track-${index}`}
-          path={path}
-          color={theme.textTertiary}
-          style="stroke"
-          strokeWidth={ARROW_STROKE}
-        >
-          <DashPathEffect intervals={[4, 4]} />
-        </Path>
-      ))}
+      {trackPaths.map((path, index) => {
+        const body = spec.bodies[index];
+        return body.gear ? (
+          <GearWheel key={index} gear={body.gear} transform={transform}
+            track={tracks[index]} progress={progress} color={bodyColor(body.role)} />
+        ) : (
+          <Path key={index} path={path} color={theme.textTertiary} style="stroke" strokeWidth={ARROW_STROKE}>
+            <DashPathEffect intervals={[4, 4]} />
+          </Path>
+        );
+      })}
       {surface ? (
         <Path
           path={linePath(surface.x1, surface.y1, surface.x2, surface.y2)}

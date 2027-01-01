@@ -125,6 +125,14 @@ function parsePath(raw: unknown): number[][] | null {
   return out;
 }
 
+function parseGear(raw: unknown): SimulationBody["gear"] {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isJsonRecord(raw)) refuse();
+  const teeth = finiteNumber(raw.teeth);
+  if (teeth === null || !Number.isInteger(teeth) || teeth < 8 || teeth > 80) refuse();
+  return { centre: requirePoint(raw.centre), teeth };
+}
+
 function parseBody(raw: unknown): SimulationBody | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -143,6 +151,7 @@ function parseBody(raw: unknown): SimulationBody | null {
     // than rendering an invisible body.
     radius: radius !== null && radius > 0 ? radius : 0.4,
     path,
+    gear: parseGear(row.gear),
     role: row.role === "secondary" ? "secondary" : "primary",
     shape,
   };
