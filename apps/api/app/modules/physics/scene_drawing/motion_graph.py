@@ -41,7 +41,8 @@ from app.modules.turn_reading.see_request import asks_for_a_drawing
 from app.services.formal.motion_axis import stated_positive, without_axis
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
-from app.services.stem.problem_followup import changes_relatively, stated_numbers
+from app.services.stem.problem_followup import changes_relatively
+from app.services.stem.problem_numbers import stated_numbers
 
 logger = logging.getLogger(__name__)
 
