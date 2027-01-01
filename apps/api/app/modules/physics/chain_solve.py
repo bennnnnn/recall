@@ -33,6 +33,7 @@ from app.modules.physics.display import si_symbol
 from app.modules.physics.extract import read_physics_request
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.law_range import holds_its_range
+from app.modules.physics.motion import read_motion
 from app.modules.physics.parts import asks_count
 from app.modules.physics.request import PhysicsRequest, complete_physics_intent
 from app.modules.physics.schemas import PhysicsIntent
@@ -108,9 +109,22 @@ def chain_without_a_case(text: str, settings: Settings) -> str | None:
     return cases[0] if cases and found is None else None
 
 
+def _brakes_forwards_while_moving_back(filled: Fit, text: str) -> bool:
+    """A braking rate the binder wrote as negative, on a body already moving the negative way:
+    that sign would speed it up. The direct reader signs it against the motion, so what it
+    declined ("at -12 m/s, brakes at 3 m/s², after 30 m": it stops at 24 m) stays declined."""
+    u, a = filled.params.get("u"), filled.params.get("a")
+    if filled.spec.kind != "suvat" or u is None or a is None or u >= 0 or a >= 0:
+        return False
+    motion = read_motion(text)
+    return motion.brakes and not motion.speeds_up
+
+
 def _intent(
     filled: Fit, answers: int | None, asked: tuple[Ask, ...], request: PhysicsRequest
 ) -> PhysicsIntent | None:
+    if _brakes_forwards_while_moving_back(filled, request.text):
+        return None
     try:
         # The catalog's kind is a str; the model validates it against its Literal.
         intent = PhysicsIntent.model_validate(
