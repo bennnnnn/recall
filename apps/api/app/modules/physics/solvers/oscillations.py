@@ -61,7 +61,8 @@ def _spring_scene(
     ]
     if hanging:
         return _hanging_scene(xs, amplitude, stated=stated, period=period)
-    radius = max(amplitude * 0.16, 0.02)
+    # Never as wide as the gap to the wall: a 5 mm swing drew the mass over its own spring.
+    radius = min(max(amplitude * 0.16, 0.02), amplitude * 0.4)
     wall = min(xs) - amplitude
     pad = amplitude * 0.45
     shown = plain_number(period)
@@ -71,7 +72,7 @@ def _spring_scene(
         title_key="spring",
         bodies=[
             SimulationBody(
-                path=[[x, round(radius, 4)] for x in xs],
+                path=[[x, round(radius, 6)] for x in xs],
                 radius=radius,
                 shape="box",
             )
@@ -81,7 +82,7 @@ def _spring_scene(
         y_min=0.0,
         y_max=max(amplitude, radius * 4),
         ground=True,
-        anchor=[wall, round(radius, 4)],
+        anchor=[wall, round(radius, 6)],
         alt=f"A mass on a spring sliding{swing} back and forth every {shown} s.",
     )
 

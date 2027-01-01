@@ -7,6 +7,7 @@ import re
 
 from app.modules.physics.display import given_number, plain_number
 from app.modules.physics.extractors.cues import FROM_REST_RE
+from app.modules.physics.motion import read_motion
 from app.modules.physics.page_sense import stated_turns
 from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -46,17 +47,31 @@ def round_motion(stated: Stated) -> SimulationBlockSpec | None:
     return None
 
 
+def permits_uniform_lap(text: str) -> bool:
+    """Radial acceleration changes the heading, not the speed along the path."""
+    # An unqualified acceleration in the ask may be the inward acceleration.
+    # Angular and tangential acceleration, or a verb stating a speed change,
+    # still rule out one constant-speed revolution.
+    if re.search(r"\b(?:angular|tangential)\s+acceleration\b", text, re.I):
+        return False
+    along = re.sub(r"\bacceleration\b", "", text, flags=re.I)
+    motion = read_motion(along)
+    return not (motion.changes_speed or motion.turns_round) and not re.search(
+        r"\b(?:vertical|banked|diameter|chang(?:e[sd]?|ing)|slowing|instantaneous|initially|"
+        r"variable|var(?:y|ies|ying)|non[- ]?uniform|increas\w*|decreas\w*)\b",
+        along,
+        re.I,
+    )
+
+
 def _uniform(
     stated: Stated, p: dict[str, float], clockwise: bool, *, force: bool
 ) -> SimulationBlockSpec | None:
     """The inward arrow is the force when a mass gives it, unless only the acceleration is
     asked (``force``)."""
     # A vertical loop or a speed at an instant does not determine a whole lap.
-    if not re.search(r"\b(?:circle|circular)\b", stated.text, re.I) or re.search(
-        r"\b(?:vertical|banked|diameter|changing|slowing|accelerating|instantaneous"
-        r"|initially|variable|non[- ]?uniform|slows?|speeds up|accelerates?)\b",
-        stated.text,
-        re.I,
+    if not re.search(r"\b(?:circle|circular)\b", stated.text, re.I) or not permits_uniform_lap(
+        stated.text
     ):
         return None
     if not {"r", "v"} <= p.keys() <= {"r", "v", "m"}:

@@ -48,6 +48,7 @@ from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
 from app.modules.physics.release import fall_disturbed, falls_at_g
+from app.modules.physics.scene_drawing.guards import swings_from_unloaded_length
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.vertical_work import (
@@ -113,6 +114,7 @@ _ACCELERATION_IN_DOUBT = re.compile(
     r"|\bacceleration\s+(?:varies|varied|changes|changed|(?:is|was)\s+changing)\b"
 )
 # The laws of a change of height: mgh, and the work against or by gravity.
+_SWING_LAWS = frozenset({"spring_max_speed", "spring_max_acceleration"})
 _HEIGHT_CHANGE_LAWS = frozenset({"potential_energy", "work_against_gravity"})
 # An ask of a change: "the change in", "gains", "loses", "ΔU". A potential energy asked as it
 # stands ("what is its potential energy?") is the height's, wherever the body moved.
@@ -167,6 +169,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (_a_wave_speed(spec) and _asks_of_the_medium(text))
         or (spec.id in DIVERGING_LENS_LAWS and spec.id not in diverging_lens_asks_of(text))
         or (force_work_law(spec) and _straight_line_misread(intent, text))
+        or (spec.id in _SWING_LAWS and swings_from_unloaded_length(text))
         or (spec.id == "work_against_gravity" and vertical_work_unread(text))
     )
 
