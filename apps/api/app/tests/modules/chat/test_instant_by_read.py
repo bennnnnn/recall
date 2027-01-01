@@ -420,6 +420,7 @@ async def test_a_hint_the_server_wrote_for_the_problem_stays() -> None:
     assert ctx.instant_reply == hint and ctx.verified_subject is block
 
 
+@pytest.mark.wall_clock
 @pytest.mark.parametrize("money", [True, False])
 @pytest.mark.asyncio
 async def test_a_solved_turn_never_waits_to_learn_if_it_asked_for_a_hint(money: bool) -> None:
