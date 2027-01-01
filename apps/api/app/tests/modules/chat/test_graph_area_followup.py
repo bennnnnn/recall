@@ -156,3 +156,46 @@ async def test_graph_of_an_area_between_curves_draws_both_and_shades_between(
     assert isinstance(curves, list) and len(curves) == 2
     xs = _region_xs(graph)
     assert min(xs) == pytest.approx(0) and max(xs) == pytest.approx(1)
+
+
+@pytest.mark.parametrize("given", ["2x", "2x + 3", "x"])
+def test_a_scalar_change_must_not_remove_a_variable(given: str) -> None:
+    from app.services.subjects.registry import subject_adapter
+
+    change = subject_adapter("math").followups.changed_problem
+    assert change("Graph y = 2x + 3", [(given, "-1")]) is None
+    assert change("Graph y = 12x + 3", [("2", "6")]) is None
+    assert change("Graph y = 2x + 3", [(given, ".5")]) is None
+
+
+def test_a_decimal_written_without_its_zero_is_a_scalar() -> None:
+    from app.services.subjects.registry import subject_adapter
+
+    change = subject_adapter("math").followups.changed_problem
+    assert change("Graph y = .5x + 3", [(".5", "-1")]) == "Graph y = -1x + 3"
+    assert change("Graph y = 2x + 3", [("2", ".5")]) == "Graph y = .5x + 3"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", ["", " Teach me what the slope means."])
+async def test_the_changed_coefficient_keeps_the_rest_of_the_function(
+    extra: str, thread_sympy_executor: None
+) -> None:
+    from app.core.readings import read_off_loop
+    from app.modules.chat.turn_prep.followups import resolve_posed_followup
+
+    line = "Keep the intercept and change the slope to -1. Draw it again."
+    follow = await read_off_loop(
+        resolve_posed_followup,
+        line,
+        "Graph y = 2x + 3." + extra,
+        "Here is the line.",
+        [("2", "-1")],
+        timeout=5,
+    )
+    assert follow and follow.math
+    fetched = await fetch_subject(line, _SETTINGS, math_followup_problem=follow.math)
+    assert isinstance(fetched.verified, VerifiedMathBlock)
+    points = _graph(fetched.verified)["points"]
+    assert isinstance(points, list) and len(points) > 1
+    assert all(y == pytest.approx(3 - x, abs=0.001) for x, y in points)

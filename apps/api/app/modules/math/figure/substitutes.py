@@ -30,6 +30,8 @@ from app.services.text.md_fence_scan import (
 
 # The fences a picture the server drew comes in: maths' figures and graphs, physics' scenes.
 _PICTURE_FENCES = ("geometry", "graph", "simulation")
+# The ```arithmetic bodies that are a calculation written out, not a picture of one.
+_WRITTEN_WORK = frozenset({"arithmetic", "fraction", "polynomial_division"})
 # A solve's plain shape pictures (``schemas/geometry``), each one shape at its measures.
 SOLVER_SHAPES = frozenset(
     {"triangle", "right_triangle", "triangle_sides", "trapezoid", "parallelogram", "sector",
@@ -84,13 +86,23 @@ def _draws_more_than_one_shape(fence: str) -> bool:
     )
 
 
+def _holds_picture(text: str) -> bool:
+    """A picture is in the reply: a figure, a graph, a scene, or a teaching picture (fraction
+    bars). A long division laid out in an ```arithmetic fence is working, and stands in no
+    picture's way."""
+    return any(has_closed_fence(text, lang) for lang in _PICTURE_FENCES) or any(
+        _fence_type(body) not in _WRITTEN_WORK
+        for _start, _end, body in iter_closed_fences(text, "arithmetic")
+    )
+
+
 def adds_to(text: str, fence: str) -> bool:
     """``fence`` shows what the reply's own pictures do not: the reply holds none, or only
     plane shapes that are parts of the figure it draws. A solve's plain shape never stands
     in a figure's way: the figure takes its place (``without_substitutes``)."""
     if _is_figure(fence):
         text = _without_solver_shapes(text)
-    if not any(has_closed_fence(text, lang) for lang in _PICTURE_FENCES):
+    if not _holds_picture(text):
         return True
     if holds_whole_picture(text) or not _draws_more_than_one_shape(fence):
         return False

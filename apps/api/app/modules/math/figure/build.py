@@ -189,7 +189,12 @@ def _unit_radius_said(request: FigureRequest, texts: list[str]) -> FigureRequest
 
 
 def figure_fence(request: FigureRequest, texts: list[str]) -> str | None:
-    """The picture's fence (```geometry or ```graph), or None when nothing is drawn."""
+    """The picture's app fence, or None when nothing is drawn."""
+    if request.kind == "fraction_bar":
+        from app.modules.math.tools.extractors.fractions import illustrated_sum
+
+        bars = illustrated_sum(request.expr, texts[0]) if texts else None
+        return _fence("arithmetic", bars.model_dump()) if bars is not None else None
     request = with_unit(request, texts)
     request = _unit_radius_said(request, texts)
     if request.kind == "polygon":

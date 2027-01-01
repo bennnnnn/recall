@@ -143,7 +143,7 @@ async def gather_and_inject(
     mode = identity.mode
     plan = plan_of(request.content, settings)
     detected_subject = await read_subject(
-        _mixed_solve(plan) or request.content,
+        plan.mixed_solve or request.content,
         settings,
         has_image_attachment=request.has_image_attachment,
         image_math_extract=request.image_math_extract,
@@ -239,17 +239,6 @@ def _readable_fetch(
     )
 
 
-def _mixed_solve(plan: TurnPlan) -> str | None:
-    """The one maths, physics or chemistry request of a message that asks for more.
-
-    "Solve 2x + 5 = 17 and also what's the weather in Paris" is solved from its own
-    words: the whole line read as one problem lost the verification.
-    """
-    solves = plan.of_kind("solve")
-    one = plan.multi and len(solves) == 1 and not plan.worksheet
-    return solves[0].text if one else None
-
-
 async def _parts_subject(
     request: TurnRequest, settings: Settings, plan: TurnPlan
 ) -> SubjectName | None:
@@ -318,7 +307,7 @@ async def _fetch_subject_with_priors(
         physics_followup_problem=followup.physics,
         on_status=request.on_status,
         redis=redis,
-        subject_text=_mixed_solve(plan),
+        subject_text=plan.mixed_solve,
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
         parts_one_problem=plan.one_problem,

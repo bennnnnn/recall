@@ -34,6 +34,7 @@ _COMPRESS_LOCK_TTL_SECONDS = 120
 _SHOWN = {
     "graph": "graph",
     "geometry": "figure",
+    "arithmetic": "calculation",
     "simulation": "diagram",
     "chart": "chart",
     "vega": "chart",

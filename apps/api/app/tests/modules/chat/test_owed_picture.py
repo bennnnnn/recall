@@ -139,6 +139,13 @@ def test_the_summary_records_as_shown_every_picture_the_app_draws() -> None:
     assert shows_a_picture(_GRAPH) and summary_text(_GRAPH) == "[shown: a graph]"
 
 
+@pytest.mark.parametrize("kind", ["arithmetic", "fraction", "polynomial_division"])
+def test_written_working_is_no_picture(kind: str) -> None:
+    working = f'```arithmetic\n{{"type": "{kind}"}}\n```'
+    assert not shows_a_picture(working)
+    assert shows_a_picture('```arithmetic\n{"type":"fraction_bar"}\n```')
+
+
 def test_every_language_has_every_line() -> None:
     from app.modules.chat.owed_picture import _NOT_DRAWN
 

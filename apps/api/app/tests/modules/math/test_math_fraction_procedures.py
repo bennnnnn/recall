@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from fractions import Fraction
 
@@ -149,3 +150,118 @@ def test_every_fraction_step_changes_something(symbol: str, first: str, second: 
         else (Fraction(first) - Fraction(second))
     )
     assert Fraction(spec.exact_numerator or 0, spec.exact_denominator or 1) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "expr", "shaded"),
+    [
+        ("I think 2/3 + 1/4 is 3/7. Explain my mistake with a picture.", "2/3+1/4", [8, 3, 11]),
+        ("Draw fraction bars for 5/6 - 1/3.", "5/6 - 1/3", [5, 2, 3]),
+        ("Show me 1/2 + 1/3 with a picture, please.", "1/2 + 1/3", [3, 2, 5]),
+    ],
+)
+def test_figure_uses_checked_fraction_rows(question: str, expr: str, shaded: list[int]) -> None:
+    import json
+
+    from app.modules.math.figure.build import build_figure_fence
+
+    request = json.dumps({"kind": "fraction_bar", "expr": expr})
+    fence = build_figure_fence(request, [question])
+    assert fence and fence.startswith("```arithmetic\n")
+    bars = json.loads(fence.splitlines()[1])
+    assert bars["type"] == "fraction_bar"
+    assert [row["filled"] for row in bars["rows"]] == shaded
+    assert len({row["slots"] for row in bars["rows"]}) == 1
+
+
+@pytest.mark.parametrize(
+    ("expr", "question"),
+    [
+        ("1/2+1/4", "Draw 1/2 - 1/4"),
+        ("1/2+1/4", "Draw 11/2 + 1/4"),
+        ("1/2+1/4", "Draw 1/2 + 1/4 + 1/8"),
+        ("1/2+1/4", "Draw 1/2 + 1/4x"),
+        ("1/9+1/8", "Draw 1/9 + 1/8"),
+        ("1/0+1/2", "Draw 1/0 + 1/2"),
+        ("4/3-1/3", "Draw 4/3-1/3"),
+        ("1/2+1/4", "Draw another one"),
+        # Another operation said in words, and a request that withholds the answer.
+        ("1/2+1/4", "Draw 1/2 + 1/4 minus one quarter."),
+        ("1/2+1/4", "Draw 1/2 + 1/4 and double it."),
+        ("1/2+1/4", "Draw fraction bars for 1/2 + 1/4 but don't reveal the answer."),
+    ],
+)
+def test_illustrated_fractions_cannot_borrow_or_drop_terms(expr: str, question: str) -> None:
+    from app.modules.math.figure.build import figure_fence
+    from app.modules.math.figure.request import FigureRequest
+
+    assert figure_fence(FigureRequest(kind="fraction_bar", expr=expr), [question, expr]) is None
+
+
+def test_written_work_leaves_room_for_a_picture_and_bars_do_not() -> None:
+    from app.modules.math.figure.substitutes import adds_to
+
+    line = '```graph\n{"type":"number_line"}\n```'
+    for kind in ("arithmetic", "fraction", "polynomial_division"):
+        assert adds_to(f'Working:\n\n```arithmetic\n{{"type":"{kind}"}}\n```\n', line)
+    assert not adds_to('Bars:\n\n```arithmetic\n{"type":"fraction_bar"}\n```\n', line)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Show half the sum of 1/2 + 1/4 with fraction bars.",
+        "Draw fraction bars for double 1/2 + 1/4.",
+        "Show \u00bd of the sum of 1/2 + 1/4 with fraction bars.",
+        "Show how to subtract 1/2 + 1/4 with fraction bars.",
+        "Show 3(1/2) + 1/4 with fraction bars.",
+        "Show (1/2)^2 + 1/4 with fraction bars.",
+    ],
+)
+def test_an_operation_before_the_sum_is_not_drawn_as_the_sum_alone(question: str) -> None:
+    from app.modules.math.tools.extractors.fractions import illustrated_sum
+
+    assert illustrated_sum("1/2 + 1/4", question) is None
+    assert illustrated_sum("1/2 + 1/4", "Can you show me 1/2 + 1/4 with fraction bars?")
+
+
+@pytest.mark.parametrize(
+    ("problem", "given", "new", "written"),
+    [
+        ("Solve x/2 = 3", "2", "1/2", "Solve x/(1/2) = 3"),
+        ("Solve 2x = 3", "2", "1/2", "Solve (1/2)x = 3"),
+        ("Solve 5-x^2 = 1", "2", "-2", "Solve 5-x^(-2) = 1"),
+        ("Solve 2x = 3", "3", "1/2", "Solve 2x = 1/2"),
+        ("Solve x/2 = 3", "2", "5", "Solve x/5 = 3"),
+        ("Graph y = 2x + 3", "2", "1e-3", "Graph y = (1e-3)x + 3"),
+    ],
+)
+def test_a_fraction_replaces_a_number_as_one_value(
+    problem: str, given: str, new: str, written: str
+) -> None:
+    from app.modules.math.followup_what_if import replace_expression_part
+
+    assert replace_expression_part(problem, given, new) == written
+
+
+@pytest.mark.parametrize(
+    ("expr", "question"),
+    [
+        ("1/2 + 1/4", "Draw fraction bars for $\\frac{1}{2} + \\frac{1}{4}$."),
+        ("1/2 + 1/4", "Show how to add 1/2 + 1/4 with fraction bars."),
+        ("3/4 - 1/4", "Show the subtraction 3/4 - 1/4 with fraction bars."),
+    ],
+)
+def test_bars_are_drawn_from_the_keyboard_and_for_a_named_operation(
+    expr: str, question: str
+) -> None:
+    from app.modules.math.figure.build import build_figure_fence
+
+    fence = build_figure_fence(json.dumps({"kind": "fraction_bar", "expr": expr}), [question])
+    assert fence and '"fraction_bar"' in fence
+
+
+def test_a_whole_term_is_not_exchanged_for_a_number_in_scientific_notation() -> None:
+    from app.modules.math.followup_what_if import replace_expression_part
+
+    assert replace_expression_part("Graph y = 2x + 3", "2x", "1e-3") is None

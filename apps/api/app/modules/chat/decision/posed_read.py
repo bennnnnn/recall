@@ -89,7 +89,10 @@ _SYSTEM = (
     'how, even the one word "How" alone, which asks how that problem is solved; or a '
     'labelled part of it not answered yet ("and b?", "now part c");\n'
     '- "change": the same problem with some of its values changed ("what if it took 10 s?", '
-    '"what if the mass was 500 g?", "repeat it with the charges as 3 nC and 5 nC");\n'
+    '"what if the mass was 500 g?", "repeat it with the charges as 3 nC and 5 nC"). '
+    "For a numerical coefficient change, give only the signed number it replaces. "
+    "Keep variables and powers outside both values. A slope is the coefficient of x "
+    "in y = mx + b.\n"
     '- "explain": more on an earlier answer, or on one step or part of it: why a step works, '
     '"explain step 2", "what does that formula mean?";\n'
     '- "answer": the user answers a question themselves (a quiz answer, a value they were '
@@ -229,6 +232,27 @@ def _line_value(line: str, new: str | None) -> str | None:
     """The new value as the line gives it: the read's copy only when the line holds it."""
     value = _unlatexed(new or "")
     return collapse_ws(new or "") if value and value in _unlatexed(line) else None
+
+
+_TERM = re.compile(r"([+-]?(?:\d+(?:\.\d+)?|\.\d+))(\s*\*?\s*[a-zA-Z])")
+
+
+def _stated_change(line: str, problem: str, change: PosedChange) -> tuple[str | None, str | None]:
+    """A quoted term pair may carry the same symbol on both sides.
+
+    For 2x to -1x with only -1 in the line, pass the two coefficients
+    to the subject. Never supply a variable, unit or power from the model.
+    """
+    given = collapse_ws(change.given or "") or None
+    new = _line_value(line, change.new)
+    if new is None and given and given in problem and "=" in problem:
+        old_term = _TERM.fullmatch(given)
+        new_term = _TERM.fullmatch(change.new or "")
+        if old_term and new_term and old_term[2] == new_term[2]:
+            scalar = new_term[1]
+            if re.search(rf"(?<![\w.+-]){re.escape(scalar)}(?!\w|\.\d)", line):
+                return old_term[1], scalar
+    return given, new
 
 
 def _asked_part(problem: str, part: str | None) -> str:
@@ -432,8 +456,5 @@ async def read_posed(
         problem=problem,
         reply=exchanges[-1][1],
         changed=True,
-        changes=tuple(
-            (collapse_ws(change.given or "") or None, _line_value(line, change.new))
-            for change in read.changes
-        ),
+        changes=tuple(_stated_change(line, problem, change) for change in read.changes),
     )

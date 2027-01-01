@@ -7,6 +7,7 @@ from functools import partial
 
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas.teaching import FractionBarSpec
 from app.modules.math.tools.lesson import lesson_math_text
 from app.services.text.text_normalize import collapse_ws, trim_marks
 
@@ -238,3 +239,74 @@ def extract_fraction_intent(text: str) -> MathIntent | None:
         if intent is not None:
             return intent
     return None
+
+
+# What may stand beside an illustrated sum: words that ask for the picture, or say what the
+# student thinks of their answer. A closed list, as any other word may change the sum
+# ("1/2 + 1/4 minus one quarter", "and double it"): with one of those nothing is drawn.
+_ILLUSTRATING = frozenset(
+    "a an the this that it its them and with using as on in by for to of i me my we us our you "
+    "is are was be do does did can could should would will please now then so if but not get got "
+    "draw show illustrate sketch picture pictures drawing diagram diagrams image model visual "
+    "visually fraction fractions bar bars strip strips rectangle rectangles "
+    "explain see understand help tell check how why what where which work works working step "
+    "steps sum answer answers result solution question problem homework think thought say says "
+    "said right wrong correct incorrect true mistake mistakes error went or".split()
+)
+# The operation named before it is written: "how to add 1/2 + 1/4".
+_OPERATION_WORDS = {
+    "+": frozenset({"add", "adding", "addition"}),
+    "-": frozenset({"subtract", "subtracting", "subtraction"}),
+}
+# The fraction key's brackets, as the phone writes \\frac{1}{2}: "(1/2) + 1/4".
+_BRACKETED_F = re.compile(rf"(?<![\w)])\(\s*({_F})\s*\)(?![\w(^])")
+
+
+def illustrated_sum(expr: str, question: str) -> FractionBarSpec | None:
+    """An illustration of the complete written operation, never a guessed solution.
+
+    The model selects an expression. Both operands and the operator must be in
+    the current question together. Only a student's check can have a separate
+    fraction following it. The solver supplies all three rows, including the sum.
+    """
+    from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
+    from app.modules.math.solve.fractions import build_fraction_work
+    from app.modules.math.solve.teaching_elementary import fraction_bar_spec
+
+    expr = collapse_ws(expr)
+    if not _BINARY.fullmatch(expr) or len(expr) > 120:
+        return None
+    # Match the two simple fractions as complete tokens, preserving their order.
+    source = re.fullmatch(
+        rf"(?P<lead>[^\d+*/=\u2212-]*[ :])?(?P<op>{_F}\s*[+-]\s*{_F})(?!\w)(?P<tail>.*)",
+        _BRACKETED_F.sub(r"\1", collapse_ws(question)),
+    )
+    if source is None or _compact_fraction(source["op"]) != _compact_fraction(expr):
+        return None
+    asked = classify_math_response_intent(question)
+    # The bars hold the sum: a request for a hint only is not shown it.
+    if not asked.reveal_answer:
+        return None
+    lead, tail = source["lead"] or "", source["tail"]
+    # A "\u00bd" or a "\u221a" before the sum changes it as a word would.
+    if not re.fullmatch(r"[ .?!,;:'\u2019\"a-zA-Z]*", lead):
+        return None
+    named = _OPERATION_WORDS["+" if "+" in source["op"] else "-"]
+    if any(w not in _ILLUSTRATING | named for w in re.findall(r"[a-z]+", lead.lower())):
+        return None
+    if any(w not in _ILLUSTRATING for w in re.findall(r"[a-z]+", tail.lower())):
+        return None
+    if not re.fullmatch(r"[ .?!,;:'a-zA-Z]*", tail):
+        if asked.mode != MathResponseMode.CHECK:
+            return None
+        if not re.fullmatch(rf"(?: *= *| [a-zA-Z]+ ){_F}[ .?!,;:'a-zA-Z]*", tail):
+            return None
+    intent = _binary_intent(expr)
+    work = build_fraction_work(intent) if intent is not None else None
+    if work is None:
+        return None
+    for operand in work.operands:
+        top, bottom = operand.split("/")
+        if int(top) > int(bottom):
+            return None
+    return fraction_bar_spec(work.operation, work.operands, work.answer)

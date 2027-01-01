@@ -5,6 +5,7 @@ import { cardFrame } from "@/components/rich/cardFrame";
 import { CountingPicture } from "@/components/rich/CountingPicture";
 import { MathText } from "@/components/rich/MathText";
 import { spokenText } from "@/lib/markdown/plain";
+import { formulaText } from "@/lib/math/formulaText";
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
@@ -192,20 +193,24 @@ function FractionPicture({ spec, styles }: { spec: TeachingSpec; styles: Styles 
       <View style={styles.row}>
         {Array.from({ length: slots + 1 }, (_, index) => (
           <Text key={index} style={index === mark ? styles.strong : styles.muted}>
-            {index === mark ? text(spec.answer) : "|"}
+            {index === mark ? formulaText(text(spec.answer)) : "|"}
           </Text>
         ))}
       </View>
     );
   }
   return (
-    <View>
+    <View style={styles.fractionRows}>
       {records(spec.rows).map((row, index) => (
-        <View key={index} style={styles.row}>
-          <Text style={styles.muted}>{text(row.label)}</Text>
-          {Array.from({ length: Number(row.slots) }, (_, slot) => (
-            <View key={slot} style={[styles.frameCell, slot < Number(row.filled) && styles.filled]} />
-          ))}
+        <View key={index} style={styles.fractionRow}>
+          <Text style={styles.fractionLabel} adjustsFontSizeToFit numberOfLines={1}>
+            {formulaText(text(row.label))}
+          </Text>
+          <View style={styles.fractionBar} testID="fraction-bar">
+            {Array.from({ length: Math.min(12, Number(row.slots)) }, (_, slot) => (
+              <View key={slot} style={[styles.segment, slot < Number(row.filled) && styles.filled]} />
+            ))}
+          </View>
         </View>
       ))}
     </View>
@@ -308,6 +313,11 @@ function makeStyles(theme: Theme) {
     flat: { width: 18, height: 18, backgroundColor: theme.accent, borderRadius: 2 },
     rod: { width: 6, height: 18, backgroundColor: theme.accent, borderRadius: 2 },
     dot: { width: 8, height: 8, borderRadius: Radius.row, backgroundColor: theme.accent },
+    fractionRows: { gap: Space.xs },
+    fractionRow: { flexDirection: "row", alignItems: "center", gap: Space.xs },
+    fractionLabel: { ...Type.body, color: theme.text, width: 58, textAlign: "right" },
+    fractionBar: { flex: 1, flexDirection: "row", gap: 2 },
+    segment: { flex: 1, height: 24, borderWidth: 1, borderColor: theme.border, borderRadius: 2 },
     frame: { width: 180, flexDirection: "row", flexWrap: "wrap" },
     frameCell: {
       width: 28,

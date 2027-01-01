@@ -31,7 +31,7 @@ _MAX_CHARS = 1200
 
 _ASKED = (
     "The user wants to see a picture for a maths question. Say what to draw, as JSON, "
-    "from what the question states. A question with nothing of this to draw (arithmetic, a "
+    "from what the question states. A question with nothing of this to draw (other arithmetic, a "
     "percentage, money, a remainder, a sequence, a word problem with no shape, points, "
     "line or curve) is kind none: never a shape or a circle it does not state.\n"
 )
@@ -150,6 +150,9 @@ _BODY = (
     "angles on a straight line or about a point, complementary angles\n"
     '- "solid": a cube, a cuboid or box, a prism, a cylinder, a cone, a pyramid or a '
     "sphere, or its net\n"
+    '- "fraction_bar": to illustrate adding or subtracting two fractions, even when checking '
+    'a proposed answer. Copy only the original operation into expr, such as "1/2 + 1/3". '
+    "Omit the proposed answer.\n"
     '- "number_line": numbers or an inequality shown on a number line\n'
     '- "function": the graph of a formula the question writes, y = f(x)\n'
     '- "points": points plotted on a coordinate plane\n'

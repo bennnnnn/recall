@@ -15,6 +15,8 @@ DRAW_CONTRACT = (
     "your reply. A question in parts whose parts each ask to see their own picture: one "
     'block per part, each naming its part ("part": "b"); the app draws each right after '
     "that part's answer. This replaces the rule against drawing for that picture only.\n"
+    "- Fraction bars are drawn separately by the arithmetic renderer. Never substitute "
+    "unlabelled shapes for an arithmetic picture.\n"
     "- Write only JSON. Copy coordinates and sizes exactly as the question states them: the "
     "app works out where everything goes, and every value it shows.\n"
     '- Label a part with a value the question states, with its unit ("12 m"), or with a '
