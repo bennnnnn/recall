@@ -222,3 +222,12 @@ def test_chain_replays_only_the_recomputed_scene_and_answer() -> None:
     saved = reply(changed)
     assert motion_change_options([*chat, ("assistant", saved)]) == (changed, problem)
     assert motion_change_options([*chat, ("assistant", saved.replace("2 kg", "8 kg"))]) is None
+
+
+@pytest.mark.parametrize("axis", ["west", "south", "left", "north", "east", "right"])
+def test_two_moving_bodies_keep_the_direction_in_the_answer(axis: str) -> None:
+    text = (
+        f"A 1500 kg truck moving {axis} at 20 m/s hits the back of a 1000 kg car moving "
+        f"{axis} at 10 m/s and they stick together. What is their final velocity?"
+    )
+    assert _answer(text) == (f"16 m/s {axis}", 2)
