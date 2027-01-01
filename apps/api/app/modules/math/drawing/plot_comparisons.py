@@ -11,6 +11,7 @@ from sympy import Symbol
 from app.modules.math.drawing.plot_items import MAX_PLOT_CURVES
 from app.modules.math.drawing.plot_question import Clause, Domain, PlotQuestion, Written
 from app.modules.math.drawing.plot_reading import Condition, number, plain
+from app.modules.math.drawing.plot_x import intervals
 from app.modules.math.solve.school_ops import taylor_terms
 
 _X = Symbol("x")
@@ -66,10 +67,11 @@ def _family(text: str, question: PlotQuestion) -> list[Written]:
     if len(definitions) != 1:
         return []
     (formula,) = definitions.values()
-    symbols = formula.expr.free_symbols
-    if _X not in symbols or len(symbols) != 2:
+    # One letter beside x, or alone: "y = a for a = 1, 2, 3" is three horizontal lines.
+    parameters = formula.expr.free_symbols - {_X}
+    if len(parameters) != 1:
         return []
-    (parameter,) = symbols - {_X}
+    (parameter,) = parameters
     values = _parameters(text, str(parameter))
     if len(values) < 2:
         return []
@@ -100,6 +102,15 @@ def _series(text: str) -> list[Written]:
     return [Written("y", source, True), Written("y", polynomial, True)]
 
 
+# An instruction about a part of the picture: its interval is that part's, and the curves go
+# on past it ("Shade between the curves from x = 0 to x = 2").
+_PART_TASK = re.compile(r"\b(?:shad\w*|areas?|regions?|integra\w*|average|rectangles?)\b", re.I)
+
+
+def _without_tasks(text: str) -> str:
+    return " ".join(s for s in re.split(r"(?<=[.;?!])\s+", text) if not _PART_TASK.search(s))
+
+
 def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, list[Written]]:
     """Extend the checked formulas. The ordinary plot checker still owns
     endpoints, labels, deduplication, sampling, and the plot size limit."""
@@ -117,14 +128,14 @@ def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, 
         # Domains are looked up by expression, including coincident family members.
         members = list({w.expr: w for w in members}.values())
         clauses = question.clauses
-        intervals = {i for i in question.intervals if i.of in ("", "x")}
-        if len(intervals) > 1:
+        spans = {i for i in intervals(_without_tasks(source), frozenset("x")) if i.of in ("", "x")}
+        if len(spans) > 1:
             return question, []
         if own:
             domains = tuple(replace(own, formula=w.expr) for w in members)
             clauses += (Clause((), (), (), domains),)
-        elif intervals:
-            (span,) = intervals
+        elif spans:
+            (span,) = spans
             bounds = (
                 Condition(">=" if span.low_closed else ">", span.low),
                 Condition("<=" if span.high_closed else "<", span.high),

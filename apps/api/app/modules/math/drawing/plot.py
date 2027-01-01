@@ -46,6 +46,7 @@ from app.modules.math.drawing.plot_question import (
 )
 from app.modules.math.drawing.plot_scene import DrawnCurve, Scene
 from app.modules.math.drawing.real_curve import X
+from app.modules.math.match.homework_cues import asks_for_a_series
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.tool_check import same_value, written_relations, written_values
 from app.services.stem.card_text import without_emphasis
@@ -71,8 +72,13 @@ def plot_spec(
     onto = _onto_earlier_graph(read, texts)
     question = read_plot_question(texts, facts, onto_earlier=onto)
     if facts is None and texts and not onto:
-        question, generated = comparison_curves(texts[0], question)
-        read.extend(generated)
+        # "Now graph it" is held to the message that wrote the family, values included; only
+        # a message that asks for the comparison itself has its members added.
+        written = next((text for text in texts if writes_a_curve(text)), texts[0])
+        source = texts[0] if written is texts[0] or asks_for_a_series(texts[0]) else written
+        question, generated = comparison_curves(source, question)
+        if source is texts[0]:
+            read.extend(generated)
     if onto:
         read = [*_earlier_curves(read, question), *read]
     # A solver graph may be replaced by this plot. Its sampled coordinates

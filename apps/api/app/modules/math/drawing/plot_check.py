@@ -144,12 +144,10 @@ def stated_end(number: Any, question: PlotQuestion, meet: float) -> Any | None:
 def _crossing_x(question: PlotQuestion) -> float | None:
     # Two straight lines can meet beyond both intercepts. Include their
     # crossing in the bounded search before sampling or looking for marks.
-    lines = {w.expr for w in question.formulas if w.defines}
+    # A family's own template ("y = ax + a²") is no line: its members are.
+    lines = {w.expr for w in question.formulas if w.defines and w.expr.free_symbols <= {_WRITTEN_X}}
     if len(lines) == 2 and all(
-        f.free_symbols <= {_WRITTEN_X}
-        and f.is_polynomial(_WRITTEN_X)
-        and f.diff(_WRITTEN_X).is_number
-        for f in lines
+        f.is_polynomial(_WRITTEN_X) and f.diff(_WRITTEN_X).is_number for f in lines
     ):
         first, second = lines
         delta = first - second
