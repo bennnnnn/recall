@@ -53,3 +53,37 @@ async def test_only_changing_duration_keeps_the_solution(thread_sympy_executor: 
     route = await route_case(case)
     assert route.solved
     assert "200" in str(route.verified_answer)
+
+
+_BRAKING = "A car moving at 20 m/s decelerates at 2 m/s^2 for 5 s. How far does it travel?"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_change", [False, True])
+@pytest.mark.parametrize(
+    ("line", "new", "answer"),
+    [
+        # 20 * 5 + 3 * 25 / 2 = 137.5 m; swapped into "decelerates", it was checked as 62.5 m.
+        ("What if it accelerates at 3 m/s^2 instead?", "3 m/s^2", None),
+        ("What if it decelerates at 3 m/s^2 instead?", "3 m/s^2", "62.5"),
+    ],
+)
+async def test_a_braking_problem_never_takes_a_speeding_up_number(
+    line: str, new: str, answer: str | None, read_change: bool, thread_sympy_executor: None
+) -> None:
+    case = Case(
+        "braking-change",
+        "physics",
+        line,
+        Expect(),
+        "",
+        history=(("user", _BRAKING), ("assistant", "**Answer** 75 m")),
+        posed=_BRAKING if read_change else None,
+        posed_changes=(("2 m/s^2", new),) if read_change else (),
+    )
+    route = await route_case(case)
+    if answer is None:
+        assert not route.solved
+        assert not route.verified_answer
+    else:
+        assert answer in str(route.verified_answer)
