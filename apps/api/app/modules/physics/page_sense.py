@@ -220,6 +220,7 @@ def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
         sign is None
         or _PAGE_NORMAL.search(text)
         or re.search(r"\b(?:parallel|antiparallel|oblique)\b", text, re.I)
+        or any(True for _ in _unread_ways(text))
     ):
         return None
     way = _field_way(text)
