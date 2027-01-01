@@ -166,7 +166,14 @@ def list_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None
     match = _CALL.fullmatch(intent.expr or "")
     if not match or (fn := match[1] or match[2]) not in _RULES:
         return None
-    entries = match[3].split(",")
+    # Unwrap one data list. Keep grouping within entries intact and let empty
+    # entries fail the same validation as any other incomplete expression.
+    data = match[3].strip()
+    if data and (data[0], data[-1]) in {("[", "]"), ("{", "}"), ("(", ")")}:
+        inner = data[1:-1]
+        if data[0] not in inner and data[-1] not in inner and re.search("[,;]", inner):
+            data = inner
+    entries = re.split("[,;]", data)
     if not 1 <= len(entries) <= 32:
         return None
     values: list[Fraction] = []
