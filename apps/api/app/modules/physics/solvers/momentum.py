@@ -7,7 +7,6 @@ Elastic: v1' = ((m1 - m2) v1 + 2 m2 v2) / (m1 + m2), and v2' by symmetry.
 from __future__ import annotations
 
 import math
-import re
 
 from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
@@ -110,12 +109,8 @@ def _stuck_parts(
     substitutions = _collision_substitutions(intent, elastic=False)
     # A speed asked of a velocity the working gets negative: the step between them.
     if speeds and u < 0:
-        reached = rf"\frac{{{latex_number(m1 * v1 + m2 * v2)}}}{{{latex_number(total)}}}"
-        row = re.sub(r"(?<=\\cdot )(-[\d.]+)", r"(\1)", substitutions[0])
-        substitutions = (
-            rf"{row} = {reached} = {latex_number(u)}\,\mathrm{{m/s}}",
-            rf"|v_f| = {latex_number(abs(u))}\,\mathrm{{m/s}}",
-        )
+        size = rf"|v_f| = {latex_number(abs(u))}\,\mathrm{{m/s}}"
+        substitutions = (*substitutions, size)
     formulas = (r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}",)
     return answer, (QuantityResult("", abs(u) if speeds else u, "m/s"),), substitutions, formulas
 

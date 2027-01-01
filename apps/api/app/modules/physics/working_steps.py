@@ -190,7 +190,9 @@ def _worked_rows(rows: Sequence[str]) -> list[int]:
         following = rows[at + 1] if at + 1 < len(rows) else None
         if is_conversion_row(row) or is_value_row(row) or _ROW.match(row) is None:
             continue
-        if following is not None and is_value_row(following):
+        # "|v_f| = 2 m/s" under "v_f = ..." states the size of its value, not the value.
+        sized = following is not None and following.lstrip().startswith("|")
+        if following is not None and is_value_row(following) and not sized:
             continue
         found.append(at)
     return found
