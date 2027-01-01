@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.ask import ask_clause
-from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.fit import read_givens
@@ -17,9 +16,20 @@ _SOURCE = re.compile(r"\b(?:from|in)\b", re.I)
 _DESTINATION = re.compile(r"\b(?:to|into|enters?|hits?|strikes?)\b", re.I)
 
 
+# "Question 3: …", "3) …": the exercise's number is no measurement.
+_EXERCISE = re.compile(
+    r"^\s*(?:(?:question|problem|exercise|example|q)\.?\s*\d+[a-z]?\s*[:.)]|\d+[.)])\s+", re.I
+)
+# The other angles of Brewster's setup: the refracted ray's, and the one between the rays.
+_ANOTHER_ANGLE = re.compile(r"\b(?:refract(?:ed|ion)|transmi\w+|between)\b", re.I)
+
+
 def brewster(text: str) -> PhysicsIntent | None:
     """Numbered indices name their medium even in reverse order. Unnumbered
     indices require a directed transition between the two stated media."""
+    text = _EXERCISE.sub("", text)
+    if _ANOTHER_ANGLE.search(ask_clause(text) or ""):
+        return None
     givens = read_givens(text, PHYSICS_UNITS)
     if len(givens) != 2 or any(g.unit or g.value <= 0 for g in givens):
         return None
@@ -59,7 +69,7 @@ _PREFIX = re.compile(
 )
 _SUFFIX = re.compile(
     r"\s*(?:(?P<wavelength>light|wavelength)|(?P<L>from the (?:screen|slits?)|away)"
-    r"|(?P<separation>apart|slit separation)|(?P<width>wide (?:single[- ])?slit|slit width))\b",
+    r"|(?P<separation>apart|slit separation)|(?P<width>wide|slit width))\b",
     re.I,
 )
 
@@ -82,19 +92,34 @@ _TARGET = {
 
 def asks_for_slit_result(text: str, operation: str) -> bool:
     """The catalogue and the named law must agree on the whole quantity."""
-    target = " ".join((ask_clause(text) or "").split())
-    return (
-        re.fullmatch(
-            rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})"
-            rf"(?: in (?:{LENGTH_UNIT_PATTERN}))?",
-            target,
-            re.I,
-        )
-        is not None
+    from app.modules.physics.scene_drawing.setup import without_picture_requests
+
+    target = " ".join((ask_clause(without_picture_requests(text)) or "").split())
+    match = re.fullmatch(
+        rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})(?: in (?P<unit>[a-zµμ]+))?",
+        target.rstrip(" .?!,"),
+        re.I,
+    )
+    return match is not None and (match["unit"] is None or _is_length(match["unit"]))
+
+
+def _is_length(unit: str) -> bool:
+    read = read_givens(f"1 {unit}", PHYSICS_UNITS)
+    return bool(read) and read[0].dimension == "[length]^1"
+
+
+def separation_is_a_width(text: str, separation: float) -> bool:
+    """ "The slits are 0.2 mm wide" states no distance between them, whichever reader took it."""
+    return any(
+        g.value == separation
+        and (after := _SUFFIX.match(text[g.end :].lstrip().removeprefix(g.unit))) is not None
+        and after.lastgroup == "width"
+        for g in read_givens(text, PHYSICS_UNITS)
     )
 
 
 def _slit(text: str, op: str, size: str) -> PhysicsIntent | None:
+    text = _EXERCISE.sub("", text)
     givens = read_givens(text, PHYSICS_UNITS)
     if len(givens) != 3:
         return None
