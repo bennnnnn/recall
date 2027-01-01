@@ -37,6 +37,16 @@ def _directed(item: QuantityResult, axis: str | None) -> QuantityResult:
     )
 
 
+def positive_direction(intent: PhysicsIntent) -> str | None:
+    """Which way the signed working of a collision takes as positive, when a value in it can
+    be negative: bare "-20" and "-10" beside "16 m/s west" read as a mistake."""
+    p = intent.physics_params or {}
+    way = direction_name(intent.collision_axis, 1)
+    if way is None or not (p.get("v1", 0) < 0 or p.get("v2", 0) < 0 or p.get("elastic")):
+        return None
+    return f"Taking {way} as positive."
+
+
 def _one_body_answer(u: float, body: int, *, speeds: bool) -> tuple[str, QuantityResult]:
     """The answer for the one body the question asks about ("the final speed of the 2 kg
     ball"): its velocity, or its speed's size."""
