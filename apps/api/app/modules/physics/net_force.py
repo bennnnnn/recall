@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.ask_words import FORCE_NAMES
+from app.modules.physics.ask_words import quantity_names_for_unit
 from app.modules.physics.extractors.cues import COEFFICIENT_BETWEEN, COEFFICIENT_LEADS
 from app.modules.physics.force_mentions import air_resistance_stated, force_set_aside
 from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_moving
@@ -103,7 +103,9 @@ def in_a_lift(lower: str) -> bool:
 # A single measured force cannot account for another force named independently.
 # Use the same dimensions as the question reader, irrespective of the source
 # of the force. A label in the drawing instructions is not another interaction.
-_FORCE_NAME = re.compile(r"\b(?:" + "|".join(map(re.escape, FORCE_NAMES)) + r")\b")
+_FORCE_NAME = re.compile(
+    r"\b(?:" + "|".join(map(re.escape, quantity_names_for_unit("newton"))) + r")\b"
+)
 _FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
 _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
 _CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
