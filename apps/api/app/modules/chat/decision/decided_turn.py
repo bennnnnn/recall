@@ -110,6 +110,7 @@ from app.modules.chat.worked.worked_turn import (
     worked_layout,
 )
 from app.modules.chat.writing_turn import may_be_a_piece, put_the_piece_in_a_card, writes_a_piece
+from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.modules.turn_reading.lesson_flow import (
     active_lesson_step,
     lesson_teaches_words,
@@ -308,7 +309,11 @@ def _leave_the_picture(ctx: StreamContext, settings: Settings, read: TurnDecisio
         return
     if solve_draws(ctx.verified_subject, read.picture):
         note = DRAWN_PICTURE_NOTE
-    elif ctx.drawing is None and not asks_for_code(ctx.user_message_content or ""):
+    elif (
+        ctx.drawing is None
+        and not asks_for_code(ctx.user_message_content or "")
+        and not is_mermaid_question(ctx.user_message_content or "")  # the reply's to draw
+    ):
         # A figure running alongside the reply owns presentation too. Its
         # outcome is unknown. Never interfere with a model drawing contract.
         note = PENDING_PICTURE_NOTE

@@ -558,3 +558,29 @@ async def test_motion_with_changed_givens_checks_the_selected_problem() -> None:
         )
     assert ref and ref.motion and not ref.replay
     assert follow.physics == ref.problem == _LAUNCH.replace("60 degrees", "30 degrees")
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Animate it with twice the braking time.", "Show the motion with half the starting speed"],
+)
+def test_motion_with_a_scaled_given_never_reuses_the_old_answer(line: str) -> None:
+    """The unchanged 40 m and its path were shown as the answer for 8 seconds of braking."""
+    rows = [dict(role="user", content=_CAR), dict(role="assistant", content="40 m")]
+    follow = resolve_subject_followup(line, rows, _CAR, asked=True)
+    assert follow.physics != _CAR
+    assert not follow.found or "4 seconds" not in (follow.physics or "")
+
+
+@pytest.mark.asyncio
+async def test_motion_asked_with_another_quantity_answers_that_quantity_too() -> None:
+    line = "Animate it and find the deceleration."
+    rows = [dict(role="user", content=_CAR), dict(role="assistant", content="40 m")]
+    follow = resolve_subject_followup(line, rows, _CAR, asked=True)
+    assert follow.physics
+    solved = await fetch_subject(
+        line, Settings(), physics_followup_problem=follow.physics, show_motion=True
+    )
+    assert isinstance(solved.verified, VerifiedPhysicsBlock)
+    assert len(solved.verified.physics_parts) == 2
+    assert "5" in solved.verified.display_answer and "40" in solved.verified.display_answer

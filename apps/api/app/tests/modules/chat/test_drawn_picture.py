@@ -383,3 +383,8 @@ def test_independent_picture_reserves_presentation_but_never_promises_a_result(
             other.user_message_content = "Write the Python code to animate this"
         _leave_the_picture(other, Settings(), read)
         assert PENDING_PICTURE_NOTE not in [m["content"] for m in other.prompt_messages]
+    # A flowchart is the reply's own to draw: no figure of the app's ever stands in.
+    flow = _state("x").ctx
+    flow.user_message_content = "Draw a flowchart showing how to balance a chemical equation."
+    _leave_the_picture(flow, Settings(), read)
+    assert PENDING_PICTURE_NOTE not in [m["content"] for m in flow.prompt_messages]

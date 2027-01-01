@@ -260,6 +260,7 @@ async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
     ("question", "view", "name"),
     [
         ("For 2H2 + O2 -> 2H2O I have 5 mol H2 and 2 mol O2. Animate it.", "balance", ""),
+        ("For 2H₂ + O₂ → 2H₂O I have 5 mol H₂ and 2 mol O₂. Animate it.", "balance", ""),
         ("Draw the Lewis structure and shape of water.", "vsepr", "water"),
     ],
 )

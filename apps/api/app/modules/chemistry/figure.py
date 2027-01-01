@@ -243,13 +243,15 @@ async def draw_structure(
 def _scene_fence(question: str, read: CompoundRead) -> str | None:
     """The model selects a view. The current message alone supplies its data."""
     from app.modules.chemistry.formula_patterns import EQUATION_RE
+    from app.modules.chemistry.input_text import read_chemistry_text
     from app.modules.chemistry.scene import balance_scene, vsepr_scene
     from app.modules.chemistry.schemas.scene import ChemistryScene, dump_scene
     from app.modules.chemistry.species_words import substance_mentions
 
     scene: ChemistryScene | None
     if read.scene == "balance":
-        equations = list(EQUATION_RE.finditer(question))
+        # "2H₂ + O₂ → 2H₂O", as the app writes it, reads as the typed digits do.
+        equations = list(EQUATION_RE.finditer(read_chemistry_text(question)))
         if len(equations) != 1:
             return None
         scene = balance_scene(equations[0][1].strip())

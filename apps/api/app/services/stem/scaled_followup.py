@@ -140,6 +140,11 @@ _WORD_FACTORS = {"twice": 2.0, "double": 2.0, "thrice": 3.0, "triple": 3.0, "qua
 _LARGEST = 100.0
 
 
+def names_a_scale(line: str) -> bool:
+    """A change said as a multiple ("with twice the braking time"), read or not."""
+    return _SCALE_WORD.search(line) is not None
+
+
 def scaled_given(line: str) -> Scaling | None:
     """``what if the mass doubles`` → the mass, times 2; ``what if the cliff was twice as high`` →
     the cliff, its height times 2. None unless the line scales one thing by one sensible factor."""
