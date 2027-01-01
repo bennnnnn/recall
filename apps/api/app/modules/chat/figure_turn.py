@@ -361,7 +361,8 @@ async def _draw(
             fence = await plots.draw(line, topic, settings, asked=not unasked)
     if not fence:
         fence = await figure.draw(line, topic, settings, asked=not unasked)
-    # A bare unlabelled shape teaches nothing (QA, 2026-11-22).
+    if topic and not data and isinstance(fence, FigureChoice):
+        return None  # An unresolved history window cannot identify a dataset.
     held_to = None if unasked else [line, *topic]
     if fence and (unasked or shows_it(read.result())) and names_nothing(fence, held_to):
         logger.info("figure left out: it names nothing")

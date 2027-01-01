@@ -68,7 +68,7 @@ from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.lesson.lesson_layout import reconcile_lesson_layout
-from app.modules.chat.measurement_turn import measurement_for_turn
+from app.modules.chat.measurement_turn import measurement_for_turn, start_measurement_followup
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_level,
@@ -167,6 +167,7 @@ async def _apply_the_read(
     await ask_for_a_drawing(ctx, settings, read, deadline)
     _leave_the_picture(ctx, settings, read)
     # "explain step 2", "and b?": which message, and which part, the line follows.
+    start_measurement_followup(settings, ctx, read)
     await note_the_follow_up(ctx, settings, deadline)
     if read is None or read.effort is None:
         note_decision("rules")

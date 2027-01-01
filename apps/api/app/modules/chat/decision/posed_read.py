@@ -292,13 +292,21 @@ _KEPT = "posed"
 _STARTED = "posed_started"
 
 
-def start_posed_read(settings: Settings, line: str, recent: Sequence[Any]) -> None:
+def start_posed_read(
+    settings: Settings, line: str, recent: Sequence[Any], *, confirmed_followup: bool = False
+) -> None:
     """Begin the read as the turn loads, beside its prep, for a line that may follow up the
     reply before it: a short one, or one that restates a value. The solve below and the
     follow-up note (``follow_up_read``) take its answer, so neither waits for a call of its
     own after the prep; a turn that asks neither leaves it to end on its own timeout."""
-    if not settings.referent_read_enabled or not (
-        may_refer_to_a_problem(line, recent) or may_refer_to_a_problem(line, recent, claimed=True)
+    # A later confirmed follow-up can outgrow the speculative short-line
+    # gate. Reuse any read already in flight for this line.
+    if not settings.referent_read_enabled or posed_started(line):
+        return
+    if not (
+        (confirmed_followup and 0 < len(line.split()) <= _MAX_RESTATED_WORDS)
+        or may_refer_to_a_problem(line, recent)
+        or may_refer_to_a_problem(line, recent, claimed=True)
     ):
         return
     exchanges = tuple(chat_before(recent, line))

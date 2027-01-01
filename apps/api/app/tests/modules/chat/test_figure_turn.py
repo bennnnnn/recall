@@ -1215,6 +1215,7 @@ async def test_non_fit_math_picture_still_gets_its_own_reader(
     ("answer", "expected"),
     [
         (r"0.48\,\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
+        (r"0.0048\,\mathrm{m/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r"0.48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r".48\mathrm{cm/N}", "Extensions (cm) against Loads (N), 4 observations. Slope 0.48"),
         (r"2.06\ \text{N/cm}", "Loads (N) against Extensions (cm), 4 observations. Slope 2.0645"),
@@ -1238,6 +1239,6 @@ async def test_plot_uses_the_answer_card_axes(
     await asyncio.wait([ctx.figure], timeout=5)
     body = f"Both N/cm and cm/N are possible.\n\n```answer\nverified: false\nm = {answer}\n```"
     if not card:
-        body = f"**Answer**\n\n$m = {answer}$\n\nThe other direction is different."
+        body = f"**Answer**\n\n$m = {answer}$\n$c = 0.15\\,\\mathrm{{cm}}$\n\nThe other direction is different."
     text = await figure_turn.attach_figure(_state(ctx, body, settings))
     assert expected in text

@@ -10,13 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.givens import unit_at, unit_expression, unit_symbol
 from app.modules.physics.numbers import normalize_physics_numbers
+from app.modules.physics.scene_drawing.fit_picture import FitPicture
 from app.modules.physics.scene_drawing.schematics.drawing import Drawing
 from app.modules.physics.scene_drawing.values import plain_text
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
-from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value, stated_answers
-from app.services.stem.figure_choice import FigureChoice
-from app.services.text.md_fence_scan import iter_fences
 
 FIT_CONTRACT = """
 When a straight-line fit helps answer a question about paired data, return JSON
@@ -120,41 +118,6 @@ def _axis(source: str, column: list[Given], name: str, unit: str, alternate: str
     return f"{name} ({unit})"
 
 
-class _FitPicture(FigureChoice):
-    """Both regressions use the original data, including when the reply reverses axes."""
-
-    x_unit: str
-    y_unit: str
-    swapped: str | None
-
-    def for_reply(self, text: str) -> str | None:
-        # Figures attach before unboxed answers become cards. Read the same
-        # answer the card pass will use, never the surrounding discussion.
-        answers = [
-            answer_fence_value(text[f.body_start : f.body_end])
-            for f in iter_fences(text)
-            if f.closed and f.lang in ANSWER_FENCE_LANGS
-        ]
-        if not answers:
-            stated, working = stated_answers(text)
-            answers = [stated or working or ""]
-        directions: set[bool] = set()
-        for answer in answers:
-            for line in plain_text(answer).splitlines():
-                ratio = re.search(
-                    r"(?<![\d.])(?:\d+(?:\.\d*)?|\.\d+)\s*([^\d.\s/][^\s/]*)\s*/\s*([^\s/]+)$",
-                    line.strip(" $."),
-                )
-                if not ratio:
-                    continue
-                units = tuple(unit_expression(part) for part in ratio.groups())
-                if units == (self.x_unit, self.y_unit):
-                    directions.add(True)
-                if units == (self.y_unit, self.x_unit):
-                    directions.add(False)
-        return self.swapped if directions == {True} else self
-
-
 def lab_plot(raw: str, text: str, values: list[Given]) -> str | None:
     from app.modules.physics.fence import scene_fence
 
@@ -193,9 +156,9 @@ def lab_plot(raw: str, text: str, values: list[Given]) -> str | None:
     plot = _plot(xs, ys, xlabel, ylabel)
     if not plot:
         return None
-    picture = _FitPicture(scene_fence(plot.model_dump(mode="json", exclude_none=True)))
-    picture.x_unit = unit_expression(fit.x_unit) or fit.x_unit
-    picture.y_unit = unit_expression(fit.y_unit) or fit.y_unit
+    picture = FitPicture(scene_fence(plot.model_dump(mode="json", exclude_none=True)))
+    picture.x_unit = plain_text(fit.x_unit).strip()
+    picture.y_unit = plain_text(fit.y_unit).strip()
     reverse = _plot(ys, xs, ylabel, xlabel)
     picture.swapped = (
         scene_fence(reverse.model_dump(mode="json", exclude_none=True)) if reverse else None

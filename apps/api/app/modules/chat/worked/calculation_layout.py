@@ -8,8 +8,6 @@ two independent equations, becomes separate rows, unless its sentence goes on af
 
 from __future__ import annotations
 
-import re
-
 from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.inline_code import (
     code_span_opens_within,
@@ -125,7 +123,7 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
         elif char == ";" and top:
             # "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
             out.append(("break", index, index + 1, True))
-        elif char == "," and top and not _thousands_separator(expr, index):
+        elif char == "," and top and not _numeric_comma(expr, index):
             end = _break_end(expr, index)
             out.append(("break", index, end, True))
             index = end
@@ -134,13 +132,12 @@ def _tokenize(expr: str) -> list[tuple[str, int, int, bool]]:
     return out
 
 
-# ``1,500``: a digit, the comma, then exactly three digits (ASCII, as on the phone). ``10, 2x``
-# is two equations: read as one number, ``x + y = 10, 2x - y = 5`` got a row ``x + y = 5``.
-_GROUPED_DIGITS = re.compile(r"(?<=[0-9]),[0-9]{3}(?![0-9])")
-
-
-def _thousands_separator(expr: str, index: int) -> bool:
-    return _GROUPED_DIGITS.match(expr, index) is not None
+# Grouping and decimal commas belong to the number. A spaced comma
+# (x + y = 10, 2x - y = 5) still separates two equations.
+def _numeric_comma(expr: str, index: int) -> bool:
+    return 0 < index < len(expr) - 1 and all(
+        "0" <= c <= "9" for c in (expr[index - 1], expr[index + 1])
+    )
 
 
 def _break_end(expr: str, index: int) -> int:

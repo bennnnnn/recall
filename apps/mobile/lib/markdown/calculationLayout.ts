@@ -60,11 +60,10 @@ function commandEnd(text: string, index: number): { name: string; end: number } 
   return { name: text[cursor], end: cursor + 1 };
 }
 
-// `1,500`: a digit, the comma, then exactly three digits. `10, 2x` is two equations:
-// read as one number it joined `x + y = 10, 2x - y = 5` into a chain stating `x + y = 5`.
-function thousandsSeparator(expr: string, index: number): boolean {
-  const prev = index > 0 ? expr[index - 1] : "";
-  return /\d/.test(prev) && /^\d{3}(?!\d)/.test(expr.slice(index + 1, index + 5));
+// Grouping and decimal commas belong to the number. A spaced comma
+// (x + y = 10, 2x - y = 5) still separates two equations.
+function numericComma(expr: string, index: number): boolean {
+  return /[0-9]/.test(expr[index - 1] ?? "") && /[0-9]/.test(expr[index + 1] ?? "");
 }
 
 function breakEnd(expr: string, index: number): number {
@@ -103,7 +102,7 @@ function tokenize(expr: string): Tok[] {
     else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
     // "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
     else if (char === ";" && top) out.push({ kind: "break", start: index, end: index + 1, top: true });
-    else if (char === "," && top && !thousandsSeparator(expr, index)) {
+    else if (char === "," && top && !numericComma(expr, index)) {
       const end = breakEnd(expr, index);
       out.push({ kind: "break", start: index, end, top: true });
       index = end;

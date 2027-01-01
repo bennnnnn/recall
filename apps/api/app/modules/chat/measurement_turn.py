@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from app.core.config import Settings
 from app.core.readings import read_off_loop
-from app.modules.chat.decision.posed_read import picked, posed_started
+from app.modules.chat.decision.posed_read import picked, posed_started, start_posed_read
+from app.modules.chat.decision.referent_read import chat_before
 from app.modules.chat.follow_up_read import followed_for_questions
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 
@@ -24,6 +25,30 @@ def _candidate(line: str) -> bool:
     return len(line) <= 4000 and line.count(",") + line.count(";") >= 4
 
 
+def start_measurement_followup(
+    settings: Settings, ctx: StreamContext, read: TurnDecision | None
+) -> None:
+    """A confirmed follow-up can outgrow the speculative short-line gate."""
+    if (
+        not read
+        or read.subject not in {"maths", "physics"}
+        or read.follow
+        not in {
+            "explain",
+            "answer",
+            "solve",
+        }
+    ):
+        return
+    line = ctx.user_message_content or ""
+    if ctx.verified_subject or _candidate(line) or posed_started(line):
+        return
+    recent = ctx.recent_messages or []
+    history = chat_before(recent, line)
+    if any(role == "user" and _candidate(text) for role, text in history):
+        start_posed_read(settings, line, recent, confirmed_followup=True)
+
+
 async def measurement_for_turn(
     settings: Settings, ctx: StreamContext, read: TurnDecision | None, previous: list[str]
 ) -> Measurement | None:
@@ -35,8 +60,7 @@ async def measurement_for_turn(
     if not _candidate(source):
         if read.follow not in {"explain", "answer", "solve"}:
             return None
-        # The figure runs alongside the answer and may get here before the
-        # follow-up note. Share its already-started read without issuing another.
+        start_measurement_followup(settings, ctx, read)
         if begun := posed_started(source):
             await picked(begun[1], settings.live_read_wait_seconds)
         if (resolved := followed_for_questions(ctx)) is not None:

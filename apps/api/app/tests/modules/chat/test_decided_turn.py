@@ -1531,7 +1531,9 @@ async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
 
     readings.begin_turn()
     source = "Force (N): 1,2,3,4. Extension (cm): 1,4,3,6."
-    question = "Explain the gradient of my first experiment"
+    question = (
+        "I am still confused about my first experiment. Can you explain how you got its gradient?"
+    )
     recent = [
         SimpleNamespace(role=role, content=text, completion=None)
         for role, text in [
@@ -1552,9 +1554,10 @@ async def test_fit_for_the_experiment_resolved_by_the_conversation() -> None:
     settings = _SETTINGS.model_copy(update={"teaching_figures_enabled": True})
     with (
         patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)),
-        patch.object(figure_read, "_read_blocks", AsyncMock(return_value=[axes])),
+        patch.object(figure_read, "read_physics_picture", AsyncMock(return_value=[axes])),
     ):
         posed_read.start_posed_read(_SETTINGS, question, recent)
+        assert posed_read.posed_started(question) is None
         ctx.figure = figure_turn.start_figure(settings, ctx)
         assert ctx.figure is not None
         await decide_from_the_read(ctx, settings)
