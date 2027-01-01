@@ -106,3 +106,29 @@ def test_workout_finishes_on_its_own_row(question: str, answer: str) -> None:
     assert block and block.canonical_answer == answer
     reply = maybe_direct_math_reply(block, question)
     assert reply and f"  \n$= {answer}$\n\n**Answer**" in reply
+
+
+@pytest.mark.parametrize(
+    ("question", "working", "answer"),
+    [
+        ("if f(x) = x/3, find f(0.1)", r"\frac{1}{10}", r"\frac{1}{30}"),
+        ("(2+3i)/(-1+i)", r"(-1)^{2} + 1^{2}", r"\frac{1}{2} - \frac{5}{2} i"),
+        ("sum of the first 20 whole numbers", r"0 + 1 + \cdots + 19", "190"),
+        ("sum of the first 20 natural numbers", r"1 + 2 + \cdots + 20", "210"),
+        ("sum of the first 2 even numbers", "2 + 4 =", "6"),
+        ("sum of the first 3 odd numbers", "1 + 3 + 5 =", "9"),
+        ("sum of the first 1 whole numbers", "$0$", "0"),
+    ],
+)
+def test_working_matches_operands(question: str, working: str, answer: str) -> None:
+    from app.core.config import Settings
+    from app.modules.math.tools.block import _build_verified_block
+    from app.modules.math.tools.direct import maybe_direct_math_reply
+    from app.modules.math.tools.extract import extract_math_intent
+
+    intent = extract_math_intent(question)
+    assert intent
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_answer == answer
+    reply = maybe_direct_math_reply(block, question)
+    assert reply and working in reply

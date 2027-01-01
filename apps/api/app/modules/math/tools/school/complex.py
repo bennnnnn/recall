@@ -231,10 +231,11 @@ def _binomial_working(expr: str) -> str | None:
         conjugate = _complex_tex(c, "-" if sign_d == "+" else "+", d_text)
         top_real, top_imaginary = real_a * real_c + b * d, b * real_c - real_a * d
         bottom = real_c**2 + d**2
+        base = f"({c})" if c.startswith("-") else c
         top = f"{top_real:g} {term(top_imaginary, 'i')}"
         return (
             rf"\frac{{{left}}}{{{right}}} \times \frac{{{conjugate}}}{{{conjugate}}} = "
-            rf"\frac{{{top}}}{{{real_c:g}^{{2}} + {abs(d):g}^{{2}}}} = \frac{{{top}}}{{{bottom:g}}}"
+            rf"\frac{{{top}}}{{{base}^{{2}} + {abs(d):g}^{{2}}}} = \frac{{{top}}}{{{bottom:g}}}"
         )
     expanded = (
         f"{real_a * real_c:g} {term(real_a * d, 'i')} {term(b * real_c, 'i')} "

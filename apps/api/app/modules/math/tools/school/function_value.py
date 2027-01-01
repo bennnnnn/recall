@@ -320,7 +320,7 @@ def _call_tex(call: _Call) -> str:
     if isinstance(inner, _Call):
         return f"{call.name}({_call_tex(inner)})"
     if "/" in inner:
-        return rf"{call.name}\left({latex(sympify(inner))}\right)"
+        return rf"{call.name}\left({latex(sympify(inner, rational=True))}\right)"
     return f"{call.name}({inner})"
 
 
@@ -330,7 +330,7 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
     from app.modules.math.solve.display import format_verified_latex
 
     if intent.school_op == "expression_value" and intent.system_equations:
-        given = {name: sympify(number) for name, number in intent.system_equations}
+        given = {name: sympify(number, rational=True) for name, number in intent.system_equations}
         expression = _parse_in(intent.expr or "", list(given))
         if expression is None:
             return None
@@ -341,7 +341,7 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
         expression = _parse(intent.expr or "", intent.variable)
         if expression is None or intent.evaluation_point is None:
             return None
-        point = sympify(intent.evaluation_point)
+        point = sympify(intent.evaluation_point, rational=True)
         working, value = _value_line(str(latex(expression)), expression, {intent.variable: point})
         rows = [working]
     else:
@@ -382,7 +382,7 @@ def _worked_call(call: _Call, functions: dict[str, tuple[str, Any]]) -> tuple[li
         left = f"{_call_tex(call)} = {call.name}({latex(inner_value)})"
     else:
         rows = []
-        argument = sympify(inner)
+        argument = sympify(inner, rational=True)
         left = _call_tex(call)
     row, value = _value_line(left, expression, {variable: argument})
     return [*rows, row], value
