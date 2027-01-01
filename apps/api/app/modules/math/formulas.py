@@ -255,11 +255,18 @@ class AverageValue:
 
 
 def average_value(expr: str, variable: str, lower: str, upper: str) -> AverageValue:
-    parsed = parse_expression(expr, [variable])
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
+
+    parsed = parse_with_exact_decimals(expr, [variable])
+
     # "infinity" is oo, not the letters i, n, f, t and y; and an average needs
     # a finite interval (sin over [0, oo) was <0, 2> / oo = 0).
-    lo = _parse_infinity_aware_point(lower)
-    hi = _parse_infinity_aware_point(upper)
+    def bound(text: str) -> Any:
+        if "." in text:
+            return parse_with_exact_decimals(text, [])
+        return _parse_infinity_aware_point(text)
+
+    lo, hi = bound(lower), bound(upper)
     if lo.is_finite is False or hi.is_finite is False:
         raise SolveServiceError("average value needs a finite interval")
     width = simplify(hi - lo)

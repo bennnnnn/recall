@@ -33,13 +33,17 @@ def _written_fraction(value: Any) -> Any:
 def _as_fractions(written: Any) -> Any:
     """The unevaluated expression with each decimal a fraction, read over the real numbers
     (the cube root of -0.125 is -0.5)."""
+    return read_written(_fraction_operands(written)).doit()
+
+
+def _fraction_operands(written: Any) -> Any:
+    """Replace decimal literals only. Preserve symbolic roots until substitution."""
     powers = (power.exp for power in written.atoms(Pow))
     if any(exp.is_number and exp.is_real and abs(float(exp)) > _MAX_POWER for exp in powers):
-        return read_written(written).doit()
+        return written
     with evaluate(False):
         fractions = {value: _written_fraction(value) for value in written.atoms(Float)}
-        written = written.xreplace(fractions)
-    return read_written(written).doit()
+        return written.xreplace(fractions)
 
 
 def parse_with_exact_decimals(expression: str, variables: list[str], *, real: bool = False) -> Any:
@@ -49,6 +53,7 @@ def parse_with_exact_decimals(expression: str, variables: list[str], *, real: bo
     preserving individual operands so a rounded quotient never becomes a premise.
     """
     from app.modules.math.solve.parse import parse_expression
+    from app.modules.math.solve.work_lines import evaluated
 
     value = parse_expression(expression, variables, real=real)
     if "." not in expression or isinstance(value, tuple):
@@ -56,7 +61,7 @@ def parse_with_exact_decimals(expression: str, variables: list[str], *, real: bo
     written = parse_expression(expression, variables, real=real, evaluate=False)
     if not written.has(Float):
         return value
-    return _as_fractions(written)
+    return evaluated(_fraction_operands(written))
 
 
 def _rational(value: Any) -> Any:
