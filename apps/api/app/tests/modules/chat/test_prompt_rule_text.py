@@ -325,10 +325,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
 # then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
-# Requested checks follow the answer card, outside the worked block (owner, 2026-12-31).
+# Requested checks follow the answer card, outside the worked block, each part's under its own
+# label (owner, 2026-12-31; review of #3409).
 _RULES = 315
-_RULE_GRAMS = 22_556
-_RULE_GRAMS_SHA = "125731bcff400e14"
+_RULE_GRAMS = 22_587
+_RULE_GRAMS_SHA = "e8a1ac35b1dfde9e"
 
 
 def _rules() -> list[str]:

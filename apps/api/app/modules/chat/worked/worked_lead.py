@@ -40,6 +40,7 @@ import re
 from app.modules.chat.prompt_photos import sends_a_photo
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
 from app.modules.chat.worked.question_values import worked_results
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.law_binding.units import dimension_of
@@ -386,8 +387,12 @@ def _restates(paragraph: str, shown: set[str], known: set[str], comma: bool) -> 
 
 
 # The worked contract puts the substitution under its own heading after
-# the card. Its numbers normally all occur in the question or the answer.
-_CHECK_SECTION = re.compile(r"^\*\*Check(?: \([a-h]\))?:?\*\*:?", re.I)
+# the card. Its numbers normally all occur in the question or the answer. The model may
+# write the heading in the reply's language before the server does (``worked_language``).
+_CHECK_WORDS = "|".join(re.escape(words["check"]) for words in WORKED_WORDS.values())
+_CHECK_SECTION = re.compile(
+    rf"^(?:\*\*|#{{1,6}}[ \t]+)(?:{_CHECK_WORDS})(?: \([a-h]\))?:?(?:\*\*:?|[ \t]*$)", re.I
+)
 
 
 def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:

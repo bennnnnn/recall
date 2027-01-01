@@ -16,6 +16,7 @@ import pytest
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_again import drop_working_again_pass, relations_in
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter
 
@@ -313,6 +314,17 @@ async def test_three_substitutions_survive_every_save_pass(
         expected = line.replace(r"\(", "$").replace(r"\)", "$")
         assert expected in tail
         tail = tail.split(expected, 1)[1]
+
+
+@pytest.mark.parametrize("words", WORKED_WORDS.values(), ids=WORKED_WORDS)
+@pytest.mark.parametrize("heading", ["**{}**", "### {}", "**{} (a)**"])
+def test_a_check_is_kept_whole_in_any_app_language(words: dict[str, str], heading: str) -> None:
+    from app.modules.chat.worked.worked_lead import drop_recap_tail, drop_restated_tail
+
+    card = "```answer\nverified: false\nx = 3\n```"
+    check = heading.format(words["check"]) + "\n\n$2(3) = 6$\n\n$6 = 6$"
+    reply = f"$2x = 6$\n\n{card}\n\n{check}"
+    assert drop_recap_tail(drop_restated_tail(reply, "2x = 6"), "2x = 6") == reply
 
 
 def test_a_new_heading_ends_the_substitutions() -> None:

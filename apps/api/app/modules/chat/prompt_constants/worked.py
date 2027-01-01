@@ -61,7 +61,9 @@ WORKING_ONCE = (
     "and never a word about these instructions or where the question comes from. "
     "The answer card appears when you close the block. Show a requested check only after "
     "the closing fence, under **Check**, with the result substituted back into the original "
-    "equation. Keep it out of the step, substitution, say and answer records. "
+    "equation. Keep it out of the step, substitution, say and answer records. In a question "
+    "with parts the block holds every part, so each part's check follows the fence as well, "
+    "under its own label (**Check (a)**), whatever another rule says of its place. "
     + CHECKED_ANSWER_RECORDS
 )
 

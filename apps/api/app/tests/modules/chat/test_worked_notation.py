@@ -16,7 +16,7 @@ from app.modules.chat.worked.worked_asks import fitted
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import Answer, Given, assemble, read_record
 from app.modules.chat.worked.worked_text import is_word_symbol, tidy_symbol, tidy_tex
-from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT, SELF_CHECK_PROMPT_RULE
 
 PHYSICS = WorkedLayout(law_heading=True)
 
@@ -208,6 +208,13 @@ def test_the_worked_contract_keeps_the_one_line_check() -> None:
     # working must not forbid it (review of #2602).
     assert WORKING_ONCE in WORKED_BLOCK_CONTRACT
     assert "**Check**" in WORKING_ONCE and "**Check**" in SELF_CHECK_PROMPT_RULE
+
+
+def test_a_blocks_parts_have_one_place_for_their_checks() -> None:
+    # Physics' parts rule puts a check beside each part's answer, which one block holding
+    # every part cannot do (review of #3409): the block's rule says it wins.
+    assert "**Check** immediately after that part's answer" in PHYSICS_WORKOUT_PARTS_PROMPT
+    assert "(**Check (a)**), whatever another rule says of its place" in WORKED_BLOCK_CONTRACT
 
 
 def test_lettered_asks_wait_for_the_whole_block_while_it_streams() -> None:
