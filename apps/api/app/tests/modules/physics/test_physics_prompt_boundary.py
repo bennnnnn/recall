@@ -12,7 +12,11 @@ from app.modules.physics.reply_policy import (
     PHYSICS_SHORT_HINT,
 )
 from app.services.solving import VERIFIED_MATH_BEGIN
-from app.services.stem.workout import PHYSICS_WORKOUT_PROMPT_SHORT, SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import (
+    PHYSICS_WORKOUT_PARTS_PROMPT,
+    PHYSICS_WORKOUT_PROMPT_SHORT,
+    SELF_CHECK_PROMPT_RULE,
+)
 
 
 def test_physics_prompt_names_its_subject_and_not_math() -> None:
@@ -90,5 +94,4 @@ def test_requested_checks_stay_local_in_both_physics_layouts() -> None:
     )
     assert block is not None
     for prompt in (block.text, unverified_physics_note()):
-        assert "**Check** immediately after that part's answer" in prompt
-        assert "reverse the scale factor" in prompt
+        assert PHYSICS_WORKOUT_PARTS_PROMPT in prompt
