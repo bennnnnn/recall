@@ -390,8 +390,11 @@ _PHYSICS_PARTS = (
     "**Solution**, then for each part a bold label alone on its line naming its letter and "
     "what it finds (`**(a) Acceleration**`), followed by that part's own formula heading, "
     "**Substitution** "
-    "carried to its value, and its answer under **Answer (a)** (its own letter), with a "
-    "line `---` between two parts; a later part may use an earlier part's answer as a given."
+    "carried to its value, and its answer under **Answer (a)** (its own letter). "
+    "For every requested check, put **Check** immediately after that part's answer, "
+    "before the next `---`. Substitute that result into its original law. For a conversion, "
+    "reverse the scale factor and show the units cancelling. Never group checks at the end. "
+    "Separate parts with `---`. A later part may use an earlier part's answer as a given."
 )
 _WORKOUT_UNITS = (
     "Write units upright inside math (`$m = 5\\ \\text{kg}$`), never as italic letters "

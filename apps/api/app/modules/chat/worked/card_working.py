@@ -22,21 +22,56 @@ def measured(unit: str) -> bool:
     return kind is not None and kind != "dimensionless"
 
 
+def _last_result(above: str) -> tuple[re.Match[str], Number] | None:
+    """Skip rounding rows and comments that reach no value of their own."""
+    for match in reversed(list(_INLINE_MATHS.finditer(above))):
+        if value := line_value(match[1]):
+            return match, value
+    return None
+
+
 def worked_value(above: str) -> Number | None:
-    """The one value the working above a card ends on: its last line of maths, the side
-    after its last "="."""
-    lines = _INLINE_MATHS.findall(above)
-    # "\mu \approx 0.404" under "\mu = 0.404026": the rounding on a row of its own (the
-    # calculation layout sets a chain with no unit one state per row) reaches nothing new.
-    if len(lines) > 1 and "=" not in lines[-1] and ROUNDED_TO.search(lines[-1]):
-        lines.pop()
-    # A line of words after the result that reaches no value ("doubling the volume gives
-    # $V_2 = 2V_1$") ends no working: the value is the line above it. A card of 0.25 mol/L
-    # under a working's 0.2500 read no working and kept two figures of the data's three
-    # (STEM QA, 2026-12-17).
-    while len(lines) > 1 and line_value(lines[-1]) is None:
-        lines.pop()
-    return line_value(lines[-1]) if lines else None
+    """The value of the last equation, before its rounding."""
+    result = _last_result(above)
+    return result[1] if result else None
+
+
+def _in_prose(match: re.Match[str]) -> bool:
+    text = match.string
+    start = text.rfind("\n", 0, match.start()) + 1
+    end = text.find("\n", match.end())
+    before = text[start : match.start()]
+    after = text[match.end() : end if end != -1 else len(text)]
+    return any(c.isalpha() for c in _INLINE_MATHS.sub("", before + " " + after))
+
+
+def _result_before_comparison(
+    last: re.Match[str], card: Number, label: str | None
+) -> Number | None:
+    """A calculation in an explanation can round to the same card by coincidence.
+
+    Prefer the preceding result row when it already accounts for the measured
+    answer. A later equation explicitly naming that answer can refine it.
+    """
+    if not card.unit or not _in_prose(last):
+        return None
+    inline = read_verified_value(last[1])
+    if label and inline and inline.label == label:
+        return None
+    # The comparison can give several figures in one sentence. Look above its line.
+    start = last.string.rfind("\n", 0, last.start()) + 1
+    previous = _last_result(last.string[:start])
+    if not previous:
+        return None
+    row, value = previous
+    if _in_prose(row) or value.unit != card.unit:
+        return None
+    named = read_verified_value(row[1])
+    if label and (not named or named.label != label):
+        return None
+    if value.value == card.value or _rounds_to(card, value):
+        return value
+    return None
 
 
 # A card of one bare number: "11.78".
@@ -77,14 +112,16 @@ def line_value(line: str) -> Number | None:
     return None if read is None or len(read.numbers) != 1 else read.numbers[0]
 
 
-def unrounded_each(numbers: list[Number], above: str) -> list[Number | None]:
+def unrounded_each(
+    numbers: list[Number], above: str, label: str | None = None
+) -> list[Number | None]:
     """Each card number's value as the working above reached it, unrounded, or None.
 
-    One number: the working's last line (``unrounded``). Several ("2.34 s; 6.71 m; 38.3
+    One number: the working's result (``unrounded``). Several ("2.34 s; 6.71 m; 38.3
     m"): each the nearest line above that reached it, in the card's order, each line once. A card of three
     values padded 38.3 to 38.30 where its working had reached 38.3157 (2026-11-21)."""
     if len(numbers) == 1:
-        return [unrounded(numbers[0], above)]
+        return [unrounded(numbers[0], above, label)]
     lines = [value for line in _INLINE_MATHS.findall(above) if (value := line_value(line))]
     # The card's last number takes the lowest line that reached it, and each number before
     # it a line above that one: card and working run in one order, so two values rounding
@@ -102,12 +139,15 @@ def unrounded_each(numbers: list[Number], above: str) -> list[Number | None]:
     return found
 
 
-def unrounded(card: Number, above: str) -> Number | None:
+def unrounded(card: Number, above: str, label: str | None = None) -> Number | None:
     """The value the working above the card reached, when the card's value is a rounding
     of it in the same unit."""
-    worked = worked_value(above)
-    if worked is not None and _rounds_to(card, worked):
-        return _signed_as(card, worked)
+    result = _last_result(above)
+    if result and _rounds_to(card, result[1]):
+        alternative = _result_before_comparison(result[0], card, label)
+        if alternative is not None:
+            return _signed_as(card, alternative) if _rounds_to(card, alternative) else None
+        return _signed_as(card, result[1])
     # A card of an earlier line's quantity: "r = 4.22515e7 m" carded 4.23e7 m under a
     # last line of the height, and was shown 42300000 m (physics round, 2026-12-17). The
     # lowest line in the card's own unit that it rounds, the card to three figures at least:
