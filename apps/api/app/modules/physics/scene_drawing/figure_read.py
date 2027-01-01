@@ -205,11 +205,12 @@ def problem_fences(
     from app.modules.physics.fence import scene_fence
     from app.modules.physics.force_drawn import sliding
     from app.modules.physics.force_pictures import force_picture
+    from app.modules.physics.scene_drawing.force_path import force_path
     from app.modules.physics.scene_drawing.gas_path import pressure_volume_path
     from app.modules.physics.scene_drawing.known_setup import stated_scene
     from app.modules.physics.scene_drawing.vectors import stated_force_motion
 
-    if (path := pressure_volume_path(question)) is not None:
+    if (path := pressure_volume_path(question) or force_path(question)) is not None:
         return [scene_fence(path.model_dump(mode="json", exclude_none=True))]
     scene = stated_scene(question, infer_launch=not descriptions)
     if scene is None:

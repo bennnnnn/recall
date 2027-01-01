@@ -236,10 +236,27 @@ async def formal_answer(
     dimensions = set(asked_dimensions(question))
     # A reading whose one value is of a kind the question does not ask read another question:
     # held to that for the values it may replace a card with and those it may check one by.
+    # A model can solve its own equations consistently while dropping
+    # the projection of a force. Such a reading must never replace a card.
+    from app.modules.physics.ask import asked_phrases
+
+    expected_work = None
+    if dimensions and asked_phrases(question) in {("work",), ("work done",)}:
+        from app.modules.physics.answer_target import asks_magnitude
+        from app.modules.physics.scene_drawing.force_path import projected_work
+
+        expected_work = projected_work(question)
+        if expected_work is not None and asks_magnitude(question):
+            expected_work = abs(expected_work)
     for values in (answer.values, answer.solved):
         units = result_reading(values[0].unit) if dimensions and len(values) == 1 else None
         if units is not None and units[0] not in dimensions:
             return None
+        if expected_work is not None and len(values) == 1:
+            if units is None or not math.isclose(
+                values[0].value * units[1], expected_work, abs_tol=1e-12
+            ):
+                return None
     return _in_the_asked_unit(answer, question) if answer.values else answer
 
 
