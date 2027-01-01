@@ -45,7 +45,7 @@ from app.modules.physics.scene_drawing.timed_path import timed_path
 from app.modules.physics.scene_drawing.values import dimension_of, plain_text
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
-from app.services.stem.problem_followup import item_number
+from app.services.stem.problem_numbers import item_number
 from app.services.text.number_text import count_word_pattern, number_word_value
 
 _MEASURED = (

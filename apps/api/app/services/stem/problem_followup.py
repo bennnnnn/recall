@@ -20,8 +20,7 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
-from app.services.stem.problem_numbers import item_number as item_number
-from app.services.stem.problem_numbers import stated_numbers as stated_numbers
+from app.services.stem.problem_numbers import item_number, stated_numbers
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,

@@ -10,7 +10,8 @@ import re
 
 from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.services.stem.problem_followup import changes_relatively, stated_numbers
+from app.services.stem.problem_followup import changes_relatively
+from app.services.stem.problem_numbers import stated_numbers
 from app.services.stem.unit_text import LENGTH_UNITS, MASS_UNITS, TIME_UNITS, alternation
 from app.services.text.number_text import SIGNED_DECIMAL
 

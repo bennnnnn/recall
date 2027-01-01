@@ -28,7 +28,7 @@ import re
 from collections.abc import Iterable
 
 from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
-from app.services.stem.problem_followup import item_number
+from app.services.stem.problem_numbers import item_number
 from app.services.stem.school_rounding import asked_rounding
 
 # A trigonometric value a question writes rounds its angle's sine, cosine or tangent.
