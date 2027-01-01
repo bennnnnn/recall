@@ -54,11 +54,17 @@ def list_intent(text: str) -> MathIntent | None:
 def _number(text: str) -> Fraction | None:
     from app.modules.math.calculator.numbers import surely
     from app.modules.math.calculator.reader import read_expression
+    from app.modules.math.solve.declines import sympy_decline
 
     text = text.strip()
     if not text or len(text) > 100:
         return None
-    from app.modules.math.solve.declines import sympy_decline
+    # In a complete numeric literal the exponent belongs to the number.
+    # Bound it before Fraction builds any powers of ten. Expressions still
+    # go through the calculator, which declines ambiguous uses of Euler's e.
+    literal = text.replace("\u2212", "-")
+    if re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]{1,3}", literal):
+        return Fraction(literal)
 
     with sympy_decline() as declined:
         reading = read_expression(text)

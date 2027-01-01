@@ -58,6 +58,8 @@ async def test_list_key_uses_the_same_display_lesson_as_counting(call: str, valu
         "mean(2,)",
         "sum(1,2)+5",
         "mean(1/0,2)",
+        "mean(2e-3+5,4)",
+        "mean(2e999999999,4)",
         "mean(x,3)",
         "median(1,,2)",
         "min(2,3) + max(3,4)",
@@ -91,3 +93,22 @@ async def test_maximum_list_counts_repeated_observations() -> None:
     question = "count(" + ",".join(["1"] * 32) + ")"
     result = await build_subject_augmentation(question, Settings(math_llm_extract_enabled=False))
     assert result.verified and result.verified.canonical_answer == "32"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("call", "value"),
+    [
+        ("mean(1e-3,3e-3)", "0.00200"),
+        ("median(3.5E+1,2e1,0)", "20"),
+        ("variance(-2e0,+2e0)", "4"),
+        ("stdev(.5e1,1e1)", "2.50"),
+    ],
+)
+async def test_scientific_list_literals_keep_the_checked_lesson(call: str, value: str) -> None:
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    verified = (await build_subject_augmentation(call, settings)).verified
+    assert isinstance(verified, VerifiedMathBlock)
+    assert verified.canonical_answer == value
+    reply = maybe_direct_subject_reply(verified, call)
+    assert reply and f"$$= {value}$$" in reply
