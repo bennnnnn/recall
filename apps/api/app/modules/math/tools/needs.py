@@ -70,10 +70,10 @@ def conversion_in_request(cleaned: str, *, retry: bool = False, closed: bool = F
     """The gate and subject dispatcher must recognize the same two conversion grammars;
     the dispatcher takes from physics only a ``closed`` one."""
     from app.modules.math.match.units import asked_conversion
-    from app.modules.math.tools.request_text import without_response_instruction
+    from app.modules.math.tools.request_text import conversion_text
     from app.modules.math.tools.school.worded_units import extract_worded_conversion
 
-    request = without_response_instruction(cleaned).strip()
+    request = conversion_text(cleaned)
     if not request or (retry and request == cleaned):
         return False
     return bool(asked_conversion(request) or extract_worded_conversion(request, closed=closed))

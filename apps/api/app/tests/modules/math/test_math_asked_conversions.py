@@ -97,15 +97,22 @@ async def test_chat_with_no_closed_question_after_it_is_not_read(text: str) -> N
             "How many cm3 are there in 0.8 m3? Explain why the conversion factor changes.",
             r"800000\ \mathrm{cm}^3",
         ),
-        ("Please convert 1 mm3 to m3", r"1e-09\ \mathrm{m}^3"),
+        ("Please convert 1 mm3 to m3", r"1 \times 10^{-9}\ \mathrm{m}^3"),
         ("Please convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
         ("How many kg/m3 are there in 1 g/cm3?", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
         ("How many kg/m3 are there in 1 g/cm3? Explain why.", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
-        ("Convert 1 mm3 to m3", r"1e-09\ \mathrm{m}^3"),
+        ("Convert 1 mm3 to m3", r"1 \times 10^{-9}\ \mathrm{m}^3"),
         ("Convert 4 m² to cm²", r"40000\ \mathrm{cm}^2"),
         ("0.5 m3 in litres. Explain why.", r"500\ \mathrm{litres}"),
         ("0.5 m^3 in litres", r"500\ \mathrm{litres}"),
         ("Convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        ("Convert 1 nm to m", r"1 \times 10^{-9}\ \mathrm{m}"),
+        ("Convert 1 mm to km", r"1 \times 10^{-6}\ \mathrm{km}"),
+        ("What is 2.5 km3 in mm3?", r"2.5 \times 10^{18}\ \mathrm{mm}^3"),
+        ("Show steps: Convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        ("Show me how to convert 1 g/cm3 to kg/m3", r"1000\ \mathrm{kg}/\mathrm{m}^3"),
+        ("Can you convert 2.7 g/cm3 to kg/m3?", r"2700\ \mathrm{kg}/\mathrm{m}^3"),
+        ("Convert 72 km/h to m/s and show your working", r"20\ \mathrm{m}/\mathrm{s}"),
     ],
 )
 async def test_unit_powers_are_part_of_the_unit(text: str, answer: str) -> None:
@@ -134,6 +141,7 @@ async def test_power_syntax_does_not_hide_other_values(text: str) -> None:
     [
         "A bullet of speed 300 m/s passes through a block and slows. What is its speed in km/h?",
         "A car brakes to rest from 20 m/s. What is the speed in km/h?",
+        "Show steps: a car brakes to rest from 20 m/s. What is the speed in km/h?",
     ],
 )
 async def test_a_measure_a_problem_changes_is_no_conversion(text: str) -> None:

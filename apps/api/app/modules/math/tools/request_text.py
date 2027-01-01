@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.math.match.scan import CALC_OP_SPELLINGS, ddx_cue_at, ddx_expr_after
+from app.modules.math.response_intent import strip_math_response_wrappers
 from app.services.stem.stated_pi import stated_pi
 from app.services.text.text_normalize import collapse_ws
 
@@ -115,6 +116,12 @@ def without_response_instruction(s: str) -> str:
         if any(tail.startswith(prefix) for prefix in _RESPONSE_SENTENCE_STARTS):
             return s if stated_pi(tail) is not None else s[:index]
     return s
+
+
+def conversion_text(text: str) -> str:
+    """A unit conversion without the words that only say how to show it: "Show steps:
+    convert …", "… and show your working", "…? Explain why"."""
+    return strip_math_response_wrappers(without_response_instruction(text))
 
 
 def strip_trailing_filler(expr: str) -> str:

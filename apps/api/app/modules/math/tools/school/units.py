@@ -13,6 +13,7 @@ from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.answer_text import format_quantity
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.extractors.readings import read
+from app.modules.math.tools.request_text import conversion_text
 from app.modules.math.tools.school.worded_units import (
     extract_quantity_sum,
     extract_worded_conversion,
@@ -193,7 +194,7 @@ def extract_how_many_in_intent(cleaned: str) -> MathIntent | None:
 
 def extract_asked_conversion(cleaned: str) -> MathIntent | None:
     """One quantity and the unit to show it in (``match.units.asked_conversion``)."""
-    asked = asked_conversion(cleaned)
+    asked = asked_conversion(cleaned) or asked_conversion(conversion_text(cleaned))
     if asked is None:
         return None
     value, src, dest = asked
@@ -209,11 +210,15 @@ def extract_asked_conversion(cleaned: str) -> MathIntent | None:
 
 def _shown(value: str) -> str:
     """A conversion as people read it: exact when it ends within six decimals (1 mile
-    is 1.609344 km), else four significant figures (72 °F is 22.22 °C, not 22.22222222)."""
+    is 1.609344 km), else four significant figures (72 °F is 22.22 °C, not 22.22222222).
+    A power of ten is written as one (10⁻⁹), never as "1e-09"."""
     number = float(value)
     if round(number, 6) and math.isclose(number, round(number, 6), rel_tol=0, abs_tol=1e-9):
-        return f"{round(number, 6):.10g}"
-    return f"{number:.4g}"
+        shown = f"{round(number, 6):.10g}"
+    else:
+        shown = f"{number:.4g}"
+    digits, mark, power = shown.partition("e")
+    return rf"{digits} \times 10^{{{int(power)}}}" if mark else shown
 
 
 def _extract_unit_intent(cleaned: str) -> MathIntent | None:
