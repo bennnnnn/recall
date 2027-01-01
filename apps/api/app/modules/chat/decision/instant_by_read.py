@@ -133,6 +133,15 @@ def set_aside_solve(ctx: StreamContext, rule: str) -> None:
     note_prompt_rule(rule)
 
 
+def _is_a_hint_already(block: object) -> bool:
+    """The server's own reply is the hint: the work checker's ("which operation would undo it?"),
+    or the next move of a problem whose words ask for one, its result withheld."""
+    if not isinstance(block, VerifiedMathBlock) or block.canonical_answer:
+        return False
+    intent = block.response_intent
+    return block.grades_work or (intent is not None and not intent.reveal_answer)
+
+
 def withhold_hint_results(ctx: StreamContext) -> None:
     """A hint ends before any parallel answer, whether ready or still being computed."""
     ctx.guided_hint = True
@@ -174,15 +183,16 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     # solve, its numbers the reply's (review of #2896).
     carded = bool(practice_cards(last))
     answered = own and (said_back or carded or poses_a_question(last))
-    # A hint request without a result yet can still get one from the tool
-    # loop. Use a settled read here. A late read guards the tool result in
-    # decided_turn, without adding a wait to ordinary chat.
-    if not location_ask and not ctx.server_worked:
-        if reply or not task.done():
-            return
+    # Waited for only where the words leave a doubt: no other turn starts later for it. A hint
+    # asked for is heeded when the read is in; a late one still holds the result back in
+    # ``decided_turn``.
+    waits = location_ask or answered or (bool(reply) and ctx.verified_subject is not None)
+    if not waits and not task.done():
+        return
+    if not waits and not ctx.server_worked:
         read = settled_result(task)
-        if read is not None and read.hint_only:
-            ctx.solve_set_aside = True
+        if not reply and read is not None and read.hint_only:
+            ctx.solve_set_aside = True  # no result from the tool loop either
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
@@ -198,14 +208,7 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             note_prompt_rule("read.place_named")
         return
     if read.hint_only:
-        # The work checker can already return a verified hint with no result.
-        block = ctx.verified_subject
-        if (
-            isinstance(block, VerifiedMathBlock)
-            and block.grades_work
-            and not block.canonical_answer
-            and reply
-        ):
+        if reply and _is_a_hint_already(ctx.verified_subject):
             return
         ctx.instant_reply = None
         withhold_hint_results(ctx)

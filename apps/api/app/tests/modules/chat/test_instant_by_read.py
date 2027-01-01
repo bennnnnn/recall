@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -383,6 +384,7 @@ async def test_a_hint_never_gets_the_solvers_working_or_card(
         ],
         user_message_content="Guide me.",
     )
+    await asyncio.sleep(0)  # the read is in: a solve with no instant reply never waits for it
     await instant_reply_by_read(ctx, _SETTINGS)
     assert ctx.instant_reply is None
     assert ctx.verified_subject is None
@@ -399,3 +401,37 @@ async def test_work_already_graded_as_a_hint_keeps_its_verified_feedback() -> No
     ctx = _ctx(hint, _read(hint_only=True), block)
     await instant_reply_by_read(ctx, _SETTINGS)
     assert ctx.instant_reply == hint and ctx.verified_subject is block
+
+
+@pytest.mark.asyncio
+async def test_a_hint_the_server_wrote_for_the_problem_stays() -> None:
+    """ "Just a hint: 2x + 3 = 11" has the server's next move, its result already withheld."""
+    from app.modules.math.response_intent import MathResponseIntent, MathResponseMode
+    from app.services.solving import VerifiedMathBlock
+
+    hint = "**Hint:** Subtract 3 from both sides. Try only that move, then send me your next line."
+    block = VerifiedMathBlock(
+        text="Hint-only request: the verified final result is withheld.",
+        direct_reply=hint,
+        response_intent=MathResponseIntent(mode=MathResponseMode.HINT, reveal_answer=False),
+    )
+    ctx = _ctx(hint, _read(hint_only=True), block)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.instant_reply == hint and ctx.verified_subject is block
+
+
+@pytest.mark.parametrize("money", [True, False])
+@pytest.mark.asyncio
+async def test_a_solved_turn_never_waits_to_learn_if_it_asked_for_a_hint(money: bool) -> None:
+    """A solve or a calculation with no instant reply starts at once: the read still running
+    is looked at later (``decided_turn``), never waited for here."""
+    worked = SimpleNamespace(block="worked") if money else None
+    ctx = _ctx(None, None, None if money else _BLOCK, money=worked, server_worked=True)
+    ctx.live_read = asyncio.create_task(asyncio.sleep(30))
+    started = time.monotonic()
+    try:
+        await instant_reply_by_read(ctx, _SETTINGS)
+    finally:
+        ctx.live_read.cancel()
+    assert time.monotonic() - started < 0.2
+    assert ctx.verified_subject is (None if money else _BLOCK)
