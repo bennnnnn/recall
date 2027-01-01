@@ -433,7 +433,7 @@ def one_teaching_request(text: str) -> bool:
     from app.modules.math.tools.extractors.teaching import extract_teaching_intent
 
     cleaned = prepare(text)
-    return bool(cleaned) and extract_teaching_intent(cleaned) is not None
+    return cleaned is not None and extract_teaching_intent(cleaned) is not None
 
 
 def curve_request(text: str) -> bool:
