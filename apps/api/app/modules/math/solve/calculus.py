@@ -142,21 +142,13 @@ def differentiate_expression(expr: str, variable: str = "x", order: int = 1) -> 
     )
 
 
-def derivative_point(point: str, variable: str) -> Any:
-    """Read the same exact substitution for the limit, formula and higher derivatives."""
-    from app.modules.math.solve.exact_decimals import exact_value
-
-    value = parse_expression(point, [variable], real=True)
-    if getattr(value, "is_Float", False):
-        return exact_value(parse_expression(point, [variable], real=True, evaluate=False))
-    return value
-
-
 def differentiate_at_point(expr: str, variable: str, point: str) -> MathExprResult:
     """Evaluate the two-sided derivative definition at a named real point."""
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
+
     sym = Symbol(variable, real=True)
-    parsed = parse_expression(expr, [variable], real=True)
-    at = derivative_point(point, variable)
+    parsed = parse_with_exact_decimals(expr, [variable], real=True)
+    at = parse_with_exact_decimals(point, [variable], real=True)
     if diff(parsed, sym).subs(sym, at).free_symbols:
         # A value still in another letter leaves the limits' finiteness unknown: "the
         # derivative of k x^2 at x = 1" was a checked "undefined" for 2k (2026-11-14). One

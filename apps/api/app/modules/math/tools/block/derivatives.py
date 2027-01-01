@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent
-from app.modules.math.solve.calculus import derivative_point
+from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
 from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.direct_working import completed_calculation
 from app.services.solving import VerifiedMathBlock
@@ -43,8 +43,8 @@ def _derivative_at_point_working(
     from app.modules.math.tools.school.function_value import _substituted_tex
 
     try:
-        parsed = math_solve.parse_expression(expr, [variable])
-        at = derivative_point(point, variable)
+        parsed = parse_with_exact_decimals(expr, [variable])
+        at = parse_with_exact_decimals(point, [variable], real=True)
         derivative = simplify(diff(parsed, Symbol(variable)))
         if derivative.free_symbols - {Symbol(variable)}:
             return None
@@ -76,8 +76,8 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
     order = intent.derivative_order
     variable = intent.variable
     try:
-        parsed = math_solve.parse_expression(intent.expr or "", [variable])
-        at = derivative_point(intent.evaluation_point, variable)
+        parsed = parse_with_exact_decimals(intent.expr or "", [variable])
+        at = parse_with_exact_decimals(intent.evaluation_point, [variable], real=True)
     except (math_solve.SolveServiceError, TypeError, ValueError, SyntaxError):
         return None
     symbol = Symbol(variable)

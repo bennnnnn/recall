@@ -373,13 +373,14 @@ def evaluate_complex(expr: str, *, expanded: bool = False) -> str:
     """The value in complex numbers; an odd root of a negative number has two readings there
     (-2 or the principal 1 + √3 i), so it is declined."""
     from app.modules.math.solve.complex_form import a_plus_bi
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
     from app.modules.math.solve.real_reading import (
         odd_root_of_a_negative_number,
         real_odd_roots,
     )
 
     sympy_text = _imaginary_unit_to_sympy(expr)
-    written = parse_expression(sympy_text, ["x"])
+    written = parse_with_exact_decimals(sympy_text, ["x"])
     if odd_root_of_a_negative_number(parse_expression(sympy_text, ["x"], evaluate=False)):
         # ∛(-8) asked in complex numbers is -2 or the principal 1 + √3 i: no one value.
         raise SolveServiceError(

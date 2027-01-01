@@ -22,8 +22,12 @@ _LARGEST = 10**9
 
 
 def _written_fraction(value: Any) -> Any:
-    digits = str(value).split("e")[0].replace(".", "").strip("-0")
-    return Rational(str(value)) if len(digits) <= _WRITTEN_DIGITS else value
+    literal = str(value)
+    mantissa, _, exponent = literal.partition("e")
+    if exponent and abs(int(exponent)) > _MAX_POWER:
+        return value
+    digits = mantissa.replace(".", "").strip("-0")
+    return Rational(literal) if len(digits) <= _WRITTEN_DIGITS else value
 
 
 def _as_fractions(written: Any) -> Any:
@@ -36,6 +40,23 @@ def _as_fractions(written: Any) -> Any:
         fractions = {value: _written_fraction(value) for value in written.atoms(Float)}
         written = written.xreplace(fractions)
     return read_written(written).doit()
+
+
+def parse_with_exact_decimals(expression: str, variables: list[str], *, real: bool = False) -> Any:
+    """Keep written decimal coefficients exact before products and quotients combine.
+
+    Run the normal parser and its size checks first. Only reread decimal input,
+    preserving individual operands so a rounded quotient never becomes a premise.
+    """
+    from app.modules.math.solve.parse import parse_expression
+
+    value = parse_expression(expression, variables, real=real)
+    if "." not in expression or isinstance(value, tuple):
+        return value
+    written = parse_expression(expression, variables, real=real, evaluate=False)
+    if not written.has(Float):
+        return value
+    return _as_fractions(written)
 
 
 def _rational(value: Any) -> Any:

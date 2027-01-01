@@ -208,11 +208,11 @@ def _parse(expression: str, variable: str) -> Any | None:
 
 
 def _parse_in(expression: str, variables: list[str]) -> Any | None:
-    from app.modules.math import solve as math_solve
+    from app.modules.math.solve.exact_decimals import parse_with_exact_decimals
     from app.services.solving import SolveServiceError
 
     try:
-        parsed = math_solve.parse_expression(expression, variables)
+        parsed = parse_with_exact_decimals(expression, variables)
     except (SolveServiceError, SyntaxError, TypeError, ValueError):
         return None
     if isinstance(parsed, tuple):
