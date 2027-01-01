@@ -156,7 +156,8 @@ def _pendulum_scene(
         angle = swing * math.cos(2 * math.pi * index / (_SAMPLES - 1))
         path.append([round(length * math.sin(angle), 6), round(-length * math.cos(angle), 6)])
     reach = length * math.sin(swing)
-    shown = plain_number(length, GIVEN_FIGURES if length_given else 3)
+    # A length the solve worked out is written as its card writes it.
+    shown = plain_number(length, GIVEN_FIGURES) if length_given else plain_number(length)
     return SimulationBlockSpec(
         type="pendulum",
         title="Pendulum",
@@ -168,7 +169,8 @@ def _pendulum_scene(
         # It gives the direction of tension, not the magnitude of the net force.
         centre=[0.0, 0.0],
         arrows=["velocity", "gravity", "centripetal"],
-        arrow_labels={"velocity": "v", "gravity": "mg", "centripetal": "T"},
+        # "T" is the period the working beside it solves.
+        arrow_labels={"velocity": "v", "gravity": "mg", "centripetal": "tension"},
         vectors=[
             SimulationVector(
                 anchor=[-1.85 * reach, 0.0],
