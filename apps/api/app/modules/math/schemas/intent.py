@@ -278,6 +278,8 @@ class MathIntent(BaseModel):
     vec_a: list[float] | None = None
     vec_b: list[float] | None = None
     percent_rate: float | None = None
+    # Keep the written angle. A float can turn a nearby angle into an exact pole.
+    degree_literal: str | None = None
     percent_base: float | None = None
     unit_from: str | None = None
     unit_to: str | None = None

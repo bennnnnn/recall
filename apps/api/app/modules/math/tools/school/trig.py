@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from decimal import Decimal
+from typing import Any
 
 from app.core.config import Settings
 from app.modules.math import match as mtm
@@ -15,7 +17,7 @@ from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block
 from app.modules.math.tools.school.teaching import _attach_picture
-from app.modules.math.tools.school.trig_degrees import degree_expression_intent
+from app.modules.math.tools.school.trig_degrees import degree_call, degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
 from app.modules.math.tools.school.trig_said import TRIG_NAME, says_more_than
 from app.services.solving import VerifiedMathBlock
@@ -385,8 +387,8 @@ def _single_call_intent(cleaned: str) -> MathIntent | None:
         return MathIntent(
             kind="trig",
             school_op=canon,
-            percent_base=float(arg) if numeric is not None else None,
-            expr=f"{canon}(({arg})*pi/180)",
+            degree_literal=arg if numeric is not None else None,
+            expr=degree_call(canon, arg),
             operation="solve",
         )
     if angle_unit is None and "pi" not in arg and arg != "e":
@@ -442,29 +444,67 @@ def _verified_block_trig(
         and intent.point_x is not None
     ):
         return sas_area_block(intent, lines)
-    if intent.school_op and intent.percent_base is not None:
-        return _angle_value_block(intent, intent.school_op, intent.percent_base, lines)
+    degrees = intent.degree_literal
+    if degrees is not None and (
+        len(degrees) > settings.math_max_expr_length or not DECIMAL_LITERAL.fullmatch(degrees)
+    ):
+        return None
+    if degrees is None and intent.percent_base is not None:
+        degrees = str(intent.percent_base)
+    if intent.school_op and degrees is not None:
+        return _angle_value_block(intent, intent.school_op, Decimal(degrees), lines)
     if intent.expr:
-        answer = math_school.evaluate_trig_expr(intent.expr)
+        value = math_school.trig_expr_value(intent.expr)
+        answer = math_school.defined_value_latex(value)
         lines.append(f"Result: {answer}")
-        return finish_with_answer(lines, answer)
+        return _trig_answer(lines, answer, value)
     return None
 
 
+def _trig_answer(lines: list[str], answer: str, value: Any) -> VerifiedMathBlock:
+    """Keep the canonical exact form, but don't just repeat an unevaluated call on Send."""
+    from sympy import latex
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
+
+    from app.modules.math.calculator.worked_out import number_line
+
+    block = finish_with_answer(lines, answer)
+    if not value.has(TrigonometricFunction):
+        return block
+    # The canonical formatter already shortened a long exact call. Keep its
+    # guarded digits, especially close to a pole, and flag the rounding.
+    if answer != latex(value):
+        return replace(block, display_answer=rf"\approx {answer}")
+    if value.is_real:
+        with sympy_decline():
+            shown = number_line(value)
+            if shown and shown.startswith("= "):
+                return replace(block, display_answer=shown.removeprefix("= "))
+    return block
+
+
 def _angle_value_block(
-    intent: MathIntent, op: str, degrees: float, lines: list[str]
+    intent: MathIntent, op: str, degrees: Decimal, lines: list[str]
 ) -> VerifiedMathBlock:
     """``sin 30°``: the exact value, on the unit circle or by the angle-sum identity."""
-    answer = math_school.evaluate_trig_degrees(op, degrees)
-    if "exact" in (intent._request_text or "").lower() and intent.expr:
+    value = math_school.trig_degree_value(op, degrees)
+    answer = math_school.defined_value_latex(value)
+    exact = "exact" in (intent._request_text or "").lower()
+    if exact and intent.expr:
         from sympy import latex, simplify, together
 
         from app.modules.math import solve as math_solve
 
         answer = latex(together(simplify(math_solve.parse_expression(intent.expr, []))))
-    lines.append(f"{op}({degrees:g}°) = {answer}")
-    block = finish_with_answer(lines, answer)
-    if op in {"sin", "cos", "tan"} and float(degrees).is_integer():
+    integral = degrees == degrees.to_integral_value()
+    written = str(int(degrees)) if integral else format(degrees, "f")
+    lines.append(f"{op}({written}°) = {answer}")
+    block = (
+        finish_with_answer(lines, answer)
+        if exact and intent.expr
+        else _trig_answer(lines, answer, value)
+    )
+    if op in {"sin", "cos", "tan"} and integral:
         from app.modules.math.solve.teaching_algebra import standard_degrees, unit_circle_spec
 
         angle = int(degrees)
@@ -475,8 +515,8 @@ def _angle_value_block(
             )
             if circle is not None and fields.get(op) == answer:
                 return _attach_picture(block, circle, intent, direct=True)
-    if op in {"sin", "cos"} and float(degrees).is_integer():
-        identity = _angle_sum_identity(block, op, degrees, answer)
+    if op in {"sin", "cos"} and integral:
+        identity = _angle_sum_identity(block, op, int(degrees), answer)
         if identity is not None:
             return identity
     return block

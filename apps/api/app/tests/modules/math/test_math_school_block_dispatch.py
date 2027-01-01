@@ -112,3 +112,40 @@ def test_trig_angle_value_picture_and_angle_sum(
     assert bool(block.canonical_fences) is picture
     if identity and not picture:
         assert "Angle-sum identity" in block.direct_reply
+
+
+def test_degree_working_preserves_both_sides_of_a_pole() -> None:
+    for degrees in ("89.9999999999", "90.0000000001"):
+        block, lines = _trig(school_op="tan", degree_literal=degrees)
+        assert lines[0].startswith(f"tan({degrees}°) = ")
+        assert "undefined" not in block.canonical_answer
+        assert not block.canonical_fences
+
+
+@pytest.mark.parametrize(
+    ("fields", "shown"),
+    [
+        ({"expr": "sin(1)"}, r"\sin(1 \mathrm{rad}) \approx 0.8414709848"),
+        ({"expr": "cos(2)"}, r"\cos(2 \mathrm{rad}) \approx -0.4161468365"),
+        (
+            {"school_op": "sin", "degree_literal": "1"},
+            r"\sin(\frac{\pi}{180}) \approx 0.01745240644",
+        ),
+    ],
+)
+def test_a_trig_call_left_exact_also_shows_its_value(fields: dict[str, str], shown: str) -> None:
+    block, _ = _trig(**fields)
+    assert block.display_answer == shown
+    assert r"\approx" not in block.canonical_answer
+
+
+def test_a_trig_call_that_reduces_to_a_number_keeps_its_exact_card() -> None:
+    block, _ = _trig(school_op="sin", degree_literal="30")
+    assert block.canonical_answer == r"\frac{1}{2}"
+    assert not block.display_answer
+
+
+def test_shortened_trig_value_marks_the_card_as_approximate() -> None:
+    block, _ = _trig(school_op="sin", degree_literal="12.345")
+    assert block.display_answer == rf"\approx {block.canonical_answer}"
+    assert float(block.canonical_answer) == pytest.approx(0.213797690292)
