@@ -16,6 +16,8 @@ block on a slope gets none.
 from __future__ import annotations
 
 import math
+import re
+from typing import Any
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationVector
@@ -68,3 +70,29 @@ def with_weight_parts(
             )
         )
     return spec.model_copy(update={"vectors": vectors})
+
+
+_SENTENCE = re.compile(r"[?!\n]|\.(?=\s|$)")
+_A_PICTURE = re.compile(r"\b(?:draw|sketch|diagram|picture|show)\b", re.IGNORECASE)
+_THE_WEIGHT = re.compile(r"\b(?:weight|gravity|gravitational|mg)\b", re.IGNORECASE)
+_IN_PARTS = re.compile(r"\b(?:components?|resolv(?:e|ed|ing)|split)\b", re.IGNORECASE)
+
+
+def asks_for_weight_parts(text: str) -> bool:
+    """The question asks for a picture, and for the weight in its components."""
+    return _A_PICTURE.search(text) is not None and any(
+        _THE_WEIGHT.search(sentence) and _IN_PARTS.search(sentence)
+        for sentence in _SENTENCE.split(text)
+    )
+
+
+def solved_weight_parts(
+    fences: list[dict[str, Any]], mass: float | None, g: float
+) -> list[dict[str, Any]]:
+    """A solve's own slope with the weight's parts added: no other drawing follows it."""
+    return [
+        with_weight_parts(SimulationBlockSpec.model_validate(fence), mass, g).model_dump()
+        if fence.get("type") == _INCLINE
+        else fence
+        for fence in fences
+    ]

@@ -7,6 +7,7 @@ Elastic: v1' = ((m1 - m2) v1 + 2 m2 v2) / (m1 + m2), and v2' by symmetry.
 from __future__ import annotations
 
 import math
+import re
 
 from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
@@ -92,6 +93,31 @@ def _elastic_parts(
         substitutions = (substitutions[body - 1],)
         formulas = (rf"\text{{Elastic: }} {_ELASTIC_LINES[body - 1]}",)
     return answer, quantities, substitutions, formulas
+
+
+def _stuck_parts(
+    intent: PhysicsIntent, p: dict[str, float], u: float
+) -> tuple[str, tuple[QuantityResult, ...], tuple[str, ...], tuple[str, ...]]:
+    """A perfectly inelastic collision's answer, results, substitutions and formulas."""
+    m1, m2, v1, v2 = p["m1"], p["m2"], p["v1"], p["v2"]
+    total = m1 + m2
+    answer = (
+        r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2} = "
+        rf"\frac{{{m1:g} \cdot {v1:g} + {m2:g} \cdot {v2:g}}}{{{total:g}}} "
+        rf"\approx {u:.2f} \text{{ m/s}}"
+    )
+    speeds = bool(p.get("speeds"))
+    substitutions = _collision_substitutions(intent, elastic=False)
+    # A speed asked of a velocity the working gets negative: the step between them.
+    if speeds and u < 0:
+        reached = rf"\frac{{{latex_number(m1 * v1 + m2 * v2)}}}{{{latex_number(total)}}}"
+        row = re.sub(r"(?<=\\cdot )(-[\d.]+)", r"(\1)", substitutions[0])
+        substitutions = (
+            rf"{row} = {reached} = {latex_number(u)}\,\mathrm{{m/s}}",
+            rf"|v_f| = {latex_number(abs(u))}\,\mathrm{{m/s}}",
+        )
+    formulas = (r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}",)
+    return answer, (QuantityResult("", abs(u) if speeds else u, "m/s"),), substitutions, formulas
 
 
 def _collision_substitutions(intent: PhysicsIntent, *, elastic: bool) -> tuple[str, ...]:
@@ -201,14 +227,7 @@ def solve_momentum(intent: PhysicsIntent) -> PhysicsResult:
             answer, quantities, substitutions, formulas = _elastic_parts(intent, p, u1, u2)
         else:
             u1 = u2 = (m1 * v1 + m2 * v2) / total
-            answer = (
-                r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2} = "
-                rf"\frac{{{m1:g} \cdot {v1:g} + {m2:g} \cdot {v2:g}}}{{{total:g}}} "
-                rf"\approx {u1:.2f} \text{{ m/s}}"
-            )
-            quantities = (QuantityResult("", abs(u1) if p.get("speeds") else u1, "m/s"),)
-            substitutions = _collision_substitutions(intent, elastic=False)
-            formulas = (r"\text{Perfectly inelastic: } v = \frac{m_1 v_1 + m_2 v_2}{m_1 + m_2}",)
+            answer, quantities, substitutions, formulas = _stuck_parts(intent, p, u1)
         if intent.collision_axis and not p.get("speeds"):
             quantities = tuple(_directed(item, intent.collision_axis) for item in quantities)
         return PhysicsResult(

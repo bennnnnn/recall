@@ -163,3 +163,23 @@ def test_heated_and_expands_is_one_isobar() -> None:
     assert intent and intent.physics_op == "isobaric_work"
     assert problem_fences([], setup + "Find the work. Draw a P-V graph.", [], True)
     assert not problem_fences([], setup + "Using PV=nRT, draw a V-T graph.", [], True)
+
+
+def test_a_temperature_found_from_a_stated_change_keeps_its_zero() -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.block import build_verified_physics_block
+    from app.modules.physics.catalog import formula_spec
+    from app.modules.physics.schemas import PhysicsIntent
+
+    spec = formula_spec("linear_expansion_temperatures")
+    assert spec is not None
+    intent = PhysicsIntent(
+        kind=spec.kind,
+        physics_op=spec.id,
+        operation="solve",
+        physics_params={"L0": 2, "alpha": 1e-5, "temp_initial": 300, spec.id: 0.001},
+        physics_units={"L0": "m", "alpha": "1/K", "temp_initial": "K", spec.id: "m"},
+        asked_unit="°C",
+    )
+    block = build_verified_physics_block(intent, get_settings())
+    assert block is not None and block.canonical_answer == "76.85 °C"
