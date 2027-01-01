@@ -113,6 +113,13 @@ def test_evaluation_does_not_replace_the_requested_operation(query, kind, operat
     assert (intent.kind, intent.operation) == (kind, operation)
 
 
+@pytest.mark.parametrize("more", ["explain why it is vertical", "label the axes"])
+def test_a_word_after_the_line_is_not_read_for_a_variable(more):
+    """The x of "explain" made "x=4" the curve 4, a horizontal line."""
+    intent = extract_math_intent(f"Plot x=4 and {more}")
+    assert intent and intent.kind == "vertical" and intent.point_x == 4
+
+
 @pytest.mark.parametrize("style", ["straight", "dashed", "dotted", "solid", "dashed vertical"])
 def test_line_presentation_preserves_the_literal_coordinate(style):
     intent = extract_math_intent(f"Draw a {style} line at x=-2.5")
