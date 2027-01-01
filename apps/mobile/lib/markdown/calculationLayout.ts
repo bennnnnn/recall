@@ -64,7 +64,9 @@ function commandEnd(text: string, index: number): { name: string; end: number } 
     while (cursor < text.length && /[A-Za-z]/.test(text[cursor])) cursor += 1;
     return { name: text.slice(start, cursor), end: cursor };
   }
-  return { name: text[cursor], end: cursor + 1 };
+  // A protected row separator is two markers: the same command as "\\\\".
+  const name = text[cursor] === PROTECTED_ESCAPE_MARKER ? "\\" : text[cursor];
+  return { name, end: cursor + 1 };
 }
 
 // `1,500`: a digit, the comma, then exactly three digits. `10, 2x` is two equations:
@@ -83,13 +85,14 @@ function breakEnd(expr: string, index: number): number {
   return index + 1;
 }
 
-// Order and comparison commands, shared with calculation_layout.py.
+// Order and comparison commands, shared with calculation_layout.py. "\\not" negates the
+// sign after it ("\\not=").
 const RELATIONS = new Set([
   "Bumpeq", "Doteq", "Leftrightarrow", "Rightarrow", "approxeq", "asymp", "backsim", "between",
   "bumpeq", "circeq", "cong", "doteq", "doteqdot", "eqcirc", "eqsim", "equiv", "fallingdotseq", "ge",
   "geq", "geqq", "geqslant", "gg", "gneqq", "gt", "gtrless", "gtrsim", "gvertneqq", "iff", "implies",
   "in", "le", "leq", "leqq", "leqslant", "lessgtr", "lesssim", "ll", "lneqq", "lt", "lvertneqq",
-  "ncong", "ne", "neq", "ngeq", "ngeqq", "ngtr", "nleq", "nleqq", "nless", "notin", "nprec", "nsim",
+  "ncong", "ne", "neq", "ngeq", "ngeqq", "ngtr", "nleq", "nleqq", "nless", "not", "notin", "nprec", "nsim",
   "nsubseteq", "nsubseteqq", "nsucc", "nsupseteq", "nsupseteqq", "prec", "preccurlyeq", "precsim",
   "propto", "rightarrow", "risingdotseq", "sim", "simeq", "subset", "subseteq", "subsetneq", "succ",
   "succcurlyeq", "succsim", "supset", "supseteq", "supsetneq", "thickapprox", "thicksim", "to",

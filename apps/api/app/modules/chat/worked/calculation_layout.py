@@ -92,12 +92,13 @@ def _command_end(text: str, index: int) -> tuple[str, int]:
 
 # Comparison and order symbols from the mobile LaTeX vocabulary. Approximation
 # has its own token since exact-to-approximate rows can still be separated.
+# "\not" negates the sign after it ("\not=").
 _RELATIONS = frozenset(
     "Bumpeq Doteq Leftrightarrow Rightarrow approxeq asymp backsim between bumpeq "
     "circeq cong doteq doteqdot eqcirc eqsim equiv fallingdotseq ge geq geqq "
     "geqslant gg gneqq gt gtrless gtrsim gvertneqq iff implies in le leq leqq "
     "leqslant lessgtr lesssim ll lneqq lt lvertneqq ncong ne neq ngeq ngeqq ngtr "
-    "nleq nleqq nless notin nprec nsim nsubseteq nsubseteqq nsucc nsupseteq "
+    "nleq nleqq nless not notin nprec nsim nsubseteq nsubseteqq nsucc nsupseteq "
     "nsupseteqq prec preccurlyeq precsim propto rightarrow risingdotseq sim simeq "
     "subset subseteq subsetneq succ succcurlyeq succsim supset supseteq supsetneq "
     "thickapprox thicksim to triangleq varsubsetneq varsupsetneq".split()

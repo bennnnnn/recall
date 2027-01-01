@@ -4,6 +4,7 @@
  * before it is saved, the phone presents the text still streaming. Both must
  * give every input the same output.
  */
+import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
 import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
 import { presentAssistantMarkdown, presentStreamTail } from "@/lib/markdown/presentation";
@@ -100,4 +101,11 @@ describe("a saved row the server presented", () => {
     );
     expect(presentStreamTail(String.raw`half is \frac{1}{2}`, true)).toContain(String.raw`$\frac{1}{2}$`);
   });
+});
+
+test("a protected row separator joins no two equations into one chain", () => {
+  // The row separator is protected before the layout runs on the phone.
+  const shown = preprocessMarkdown("$x = 1 \\\\ y = 2$", formatAssistantMathExpr);
+  expect(shown).not.toContain("x = 2");
+  expect(shown.match(/\$/g)).toHaveLength(2);
 });

@@ -2,6 +2,18 @@
   "about": "How an assistant reply is presented before anyone reads it: a Python >>> transcript becomes a code block, closed inline tokens get a word space (at**40** -> at **40**), and a chain of transformations becomes one reasoning state per row ($v = d/t = 5$ -> $v = d/t$ / $v = 5$). apps/api/app/modules/chat/presentation.py does it before a reply is saved, so a persisted row is already presented; apps/mobile/lib/markdown/presentation.ts does it for the text still streaming. Both test suites present every input and expect the output exactly, and present the output again and expect no change. Change a rule on both sides and update these cases in the same change. areas: boundaries, inline_code, calculation, maths, fences, lists, repl, replies.",
   "cases": [
     {
+      "id": "negated-equality",
+      "area": "calculation",
+      "input": "$x = 1 \\not= 2 = y$",
+      "expected": "$x = 1 \\not= 2 = y$"
+    },
+    {
+      "id": "row-separator-is-no-chain",
+      "area": "calculation",
+      "input": "$x = 1 \\\\ y = 2$",
+      "expected": "$x = 1 \\\\ y = 2$"
+    },
+    {
       "id": "bound-prose",
       "area": "calculation",
       "input": "$w = 6, so A = 9 * 6 < 60$",
