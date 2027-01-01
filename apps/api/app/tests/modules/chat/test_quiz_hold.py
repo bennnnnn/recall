@@ -850,6 +850,7 @@ async def test_quiz_compares_options_before_display_rounding(
             Verdict(0),
         ),
         ("What is the mass of 4.0 mol of O2?", ["64 g", "130 g", "32 g"], Verdict(1)),
+        ("What is the mass of 2.5 mol of NaCl?", ["150 g", "117 g", "29 g", "73 g"], Verdict(0)),
         # The unrounded value's own option comes first, whatever the card rounds to.
         ("What is the mass of 4.0 mol of O2?", ["128 g", "130 g", "32 g"], Verdict(0)),
     ],

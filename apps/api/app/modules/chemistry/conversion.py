@@ -71,13 +71,22 @@ _FORMAT_REQUEST = (
     r"\b(?:round(?:ed)?|give|express|write|report)(?: (?:the|your))?(?: final)?"
     r"(?: answer| result| it)?"
 )
+# "(3 sig figs)", "(2 d.p.)": the card's precision, said with nothing round it.
+_PRECISION_NOTE = re.compile(
+    r"\s*\((?:to\s+)?\d\s*(?:s\.?\s?f\.?|sig(?:nificant)?\.?\s*(?:fig(?:ure)?s?|digits?)\.?"
+    r"|d\.?\s?p\.?|decimal\s+places?)\s*\)\s*[.?!]*$",
+    re.I,
+)
 _FORMAT_LEAD = re.compile(rf"{_FORMAT_REQUEST}\s*$", re.I)
 _FORMAT_PREFIX = re.compile(rf"^{_FORMAT_REQUEST}\s+", re.I)
 # "1. Find …", "2) …", "(a) …": the label a worksheet gives the whole question.
-_ITEM_LABEL = re.compile(r"\s*(?:\((?:\d{1,2}|[a-z])\)|(?:\d{1,2}|[a-z])[.)])\s+(?=\S)", re.I)
+_ITEM_LABEL = re.compile(
+    r"\s*(?:(?:question|problem|q)\s*\d{1,2}\s*[:.)]|\((?:\d{1,2}|[a-z])\)|(?:\d{1,2}|[a-z])[.)])\s+(?=\S)",
+    re.I,
+)
 # "How do I find …": the same task as "Find …".
 _LEAD = re.compile(
-    rf"({REQUEST_OPENER}|how\s+(?:do|can|would|should|could)\s+(?:i|you|we)(?=\s+(?:{FIND_VERBS}|convert)))"
+    rf"({REQUEST_OPENER}|(?:how\s+(?:do|can|would|should|could)\s+(?:i|you|we)|show\s+me\s+how\s+to)(?=\s+(?:{FIND_VERBS}|convert)))"
     r"\b[,:!]?\s+",
     re.I,
 )
@@ -93,12 +102,12 @@ _CLOSING = re.compile(
 # sample is what follows; a word about what it is ("an impure sample weighs") is a condition
 # and stays.
 _HOLDER = re.compile(
-    r"^(?:a|an|the|my|our)\s+(?:lab\s+|chemistry\s+)?"
+    r"^(?:if\s+)?(?:a|an|the|my|our)\s+(?:lab\s+|chemistry\s+)?"
     r"(?:chemist|student|scientist|technician|teacher|girl|boy|sample|tablet)\s+"
     r"(?:has|have|had|weighs?(?:\s+out)?|weighed(?:\s+out)?|measures?(?:\s+out)?"
     r"|measured(?:\s+out)?|uses?|needs?|takes?|collects?)\s+(?=[-+]?[\d.])"
     # What holds it says nothing of it: "A salt solution contains 5.85 g of NaCl."
-    r"|^(?:an?|the)\s+(?:[a-z]+\s+){1,3}contain(?:s|ed)?\s+(?=[-+]?[\d.])"
+    r"|^(?:if\s+)?(?:an?|the)\s+(?:[a-z]+\s+){1,3}contain(?:s|ed)?\s+(?=[-+]?[\d.])"
     r"|^(?:i|you|we)\s+(?:are\s+given|have|weigh(?:ed)?(?:\s+out)?|measured?(?:\s+out)?|need)"
     r"\s+(?=[-+]?[\d.])",
     re.I,
@@ -110,9 +119,13 @@ _CLAUSE_BREAK = re.compile(r"\band\b|[;.!?](?=\s+\S)", re.I)
 # Qualifiers belong to the species span. A concentration, mixture or percentage
 # still leaves text the reader must account for.
 _QUALIFIER = re.compile(r"^(?:pure\s+)?(?:solid|liquid|gaseous)\s+|^pure\s+", re.I)
+_STATE_AFTER = re.compile(r"\s+gas$", re.I)
 # "Using molar mass, …", "… using the molar mass of NaCl": the method named, with no value.
+# So is the table its value comes from, which is the one the solver reads.
 _BY_MOLAR_MASS = re.compile(
-    r"\b(?:using|with|from|use)\s+(?:(?:the|its|a|their)\s+)?molar\s+mass(?:es)?"
+    r"\b(?:using|with|from|use)\s+(?:(?:the|its|a|their|your)\s+)?(?:(?:atomic|molar)\s+mass(?:es)?"
+    r"\s+(?:from|in|on|of)\s+(?:the\s+|a\s+)?(?:periodic\s+table|elements)|periodic\s+table"
+    r"|(?:atomic|molar)\s+mass(?:es)?)"
     r"(?=(?:\s+of\s+[\w()\[\]]{1,40}(?:\s+[a-z]+)?(?:\s*\([\w()]{1,40}\))?)?"
     r"\s*(?:$|[,.!?]|(?:to|find|calculate|determine|work|convert|what|how)\b))",
     re.I,
@@ -126,7 +139,8 @@ _ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:['\u2019]?s)?|convert|"
     r"(?:would|will|should|could|can|might|must) be|"
-    r"please|the|an?|are|is|there|present|does|do|that|this|needed|required|make|(?:i|we|you) have|"
+    r"please|the|an?|are|is|there|present|does|do|that|this|needed|required|make|"
+    r"(?:i|we|you|he|she|they|(?:the )?(?:student|chemist)) (?:have|need)|"
     r"found in|equivalent to|contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
     re.IGNORECASE,
@@ -162,14 +176,16 @@ def molar_mass_is_given(text: str, formula_end: int) -> bool:
     An explicit assignment is a given even when its units are missing or wrong.
     Leave validation to the conversion reader instead of answering a different ask.
     """
-    if _ASSIGNED_VALUE.match(text, formula_end) or _BY_MOLAR_MASS.search(text):
+    if _ASSIGNED_VALUE.match(text, formula_end):
         return True
-    if asks_several(text):
-        return False
     # Alone, the g/mol values are the atomic masses to add up ("H = 1.008 g/mol").
     stated = {g.dimension for g in _measurements(_normalize_units(text))}
     samples = {dimension_of(unit) for unit in ("gram", "mole")}
-    return dimension_of(_RATE) in stated and bool(stated & samples)
+    if not stated & samples:
+        return False
+    if _BY_MOLAR_MASS.search(text):
+        return True
+    return dimension_of(_RATE) in stated and not asks_several(text)
 
 
 def _aliases(name: str) -> tuple[str, ...]:
@@ -206,7 +222,7 @@ def _substance(name: str) -> tuple[str, str | None] | None:
 def _formula(name: str) -> str | None:
     if len(name) > 100:
         return None
-    name = _QUALIFIER.sub("", name)
+    name = _STATE_AFTER.sub("", _QUALIFIER.sub("", name))
     if name.startswith("(") and name.endswith(")") and "(" not in name[1:]:
         name = name[1:-1].strip()
     if name in BY_SYMBOL or (" " not in name and is_formula(name)):
@@ -490,6 +506,7 @@ def _calculation(text: str) -> tuple[str, list[str]]:
     includes a sample, a condition or anything other than presentation.
     """
     text = re.sub(r"[^\S\n]+", " ", _without_label(text).strip())
+    text = _PRECISION_NOTE.sub("", text)
     text = _BY_MOLAR_MASS.sub(" ", text, count=1).strip(" ,")
     # A named nearest also asks for the result in that unit. Let the target
     # reader check it against any other requested units and dimensions.

@@ -791,6 +791,25 @@ def test_an_unclear_molar_mass_declines(extra: str) -> None:
         ("How many moles in 48 g of Mg if the molar mass is 24 grams per mole?", "2.0 mol"),
         ("What is the molar mass of H2O? (H = 1.008 g/mol, O = 16.00 g/mol)", "18.02 g/mol"),
         ("Find the molar mass of CO2 given C = 12.01 g/mol and O = 16.00 g/mol.", "44.01 g/mol"),
+        ("Using the periodic table, calculate the mass of 2 mol of H2O.", "36 g"),
+        ("Calculate the mass of 2 mol of H2O using the periodic table.", "36 g"),
+        (
+            "How many moles are in 36 g of water, using atomic masses from the periodic table?",
+            "2.0 mol",
+        ),
+        ("How many grams are in 2.5 mol of NaCl? Explain your answer.", "1.5 × 10^2 g"),
+        ("A student has 50.0 g of CaCO3. How many moles does she have?", "0.500 mol"),
+        ("If a student has 10 g of NaOH, how many moles are there?", "0.25 mol"),
+        ("How many moles are in 44 g of CO2 gas?", "1.0 mol"),
+        ("How many moles are in 44.0 g of CO2? (3 sig figs)", "1.00 mol"),
+        ("How many grams of NaOH do I need for 0.5 mol?", "20 g"),
+        ("Show me how to calculate the moles in 36 g of water.", "2.0 mol"),
+        ("What is the molar mass of NaCl to the nearest 0.01 g/mol?", "58.44 g/mol"),
+        ("What is the molar mass of CO2 using the molar masses of the elements?", "44.01 g/mol"),
+        ("How many moles in 48 g of Mg? M = 24.0 g.mol-1", "2.0 mol"),
+        # A lab's short names spell other symbols: read as K-H-P, KHP weighed 71 g/mol.
+        ("How many moles are in 0.5105 g of KHP?", "0.002500 mol"),
+        ("What is the molar mass of NaOAc?", "82.03 g/mol"),
     ],
 )
 def test_everyday_words_around_a_conversion_keep_its_answer(question: str, answer: str) -> None:
@@ -807,6 +826,10 @@ def test_everyday_words_around_a_conversion_keep_its_answer(question: str, answe
         "An impure sample weighs 10 g of NaCl. How many moles is this?",
         "Half of a sample contains 10 g of NaCl. How many moles are in the whole sample?",
         "How many moles of HCl are in 50 g of a solution?",
+        "How many moles are in 36 g of water if it is 50% pure?",
+        "How many moles are in twice 36 g of water?",
+        "How many moles of oxygen are in 36 g of water?",
+        "How many moles are in 36 g of water vapour lost per day by a plant?",
         "What mass of O2 is required to make 2 mol of water?",
     ],
 )
