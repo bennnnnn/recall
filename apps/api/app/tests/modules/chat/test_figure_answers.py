@@ -134,6 +134,21 @@ _LADDER = (
             set(),
         ),
         (*_LADDER, "$h = 9\\text{ ft}$", set()),
+        # Two results on one line of working each keep their own letter.
+        *[
+            (
+                "A rectangle is 4 cm by 3 cm. Find its perimeter and its diagonal.",
+                {
+                    "kind": "polygon",
+                    "shape": "rectangle",
+                    "unit": "cm",
+                    "measures": [_m("length", 4), _m("width", 3)],
+                },
+                f"$P = 14\\text{{ cm}}{between}d = 5\\text{{ cm}}$",
+                {"d = 5 cm"},
+            )
+            for between in (" \\quad ", " \\qquad ", ", ", " \\Rightarrow ", " \\implies ")
+        ],
     ],
 )
 def test_the_found_value_is_written_on_its_part(
@@ -225,3 +240,76 @@ def test_unit_circle_keeps_the_given_rotation_and_marks_the_worked_reference(deg
     worked = with_found_values(fence, f"The reference angle is {reference}°.")
     assert _labels(worked) == labels | {f"{reference}°"}
     assert len(_spec(worked)["angles"]) == (3 if degrees > 90 else 2)
+
+
+def test_a_decimal_comma_keeps_the_questions_letter() -> None:
+    fence = _figure(
+        "right_triangle",
+        {"A": (0, 0), "B": (3.3, 0), "C": (0, 4.4)},
+        segments=[
+            {"a": "A", "b": "B", "label": "3.3 cm"},
+            {"a": "B", "b": "C", "label": "x"},
+            {"a": "C", "b": "A", "label": "4.4 cm"},
+        ],
+    )
+    for written in ("5.5", "5,5"):
+        assert "x = 5.5 cm" in _labels(with_found_values(fence, f"$x = {written}\\text{{ cm}}$"))
+
+
+def test_a_right_angle_that_would_not_survive_the_stretch_keeps_its_height() -> None:
+    fence = _figure(
+        "right_triangle",
+        {"A": (0, 0), "B": (10, 0), "C": (3.6, 4.8), "D": (3.6, 0)},
+        segments=[
+            {"a": "A", "b": "B", "label": "10 cm"},
+            {"a": "A", "b": "C"},
+            {"a": "B", "b": "C"},
+            {"a": "C", "b": "D", "dashed": True},
+        ],
+        angles=[
+            {"at": "C", "a": "A", "b": "B", "right": True},
+            {"at": "D", "a": "C", "b": "B", "right": True},
+        ],
+    )
+    spec = _spec(with_found_values(fence, "The area is 20 cm², so $h = 4\\text{ cm}$"))
+    at = {p["name"]: (p["x"], p["y"]) for p in spec["points"]}
+    (cx, cy), (ax, ay), (bx, by) = at["C"], at["A"], at["B"]
+    assert (ax - cx) * (bx - cx) + (ay - cy) * (by - cy) == pytest.approx(0)
+    assert not any("h" in (s.get("label") or "") for s in spec["segments"])
+
+
+def _plane(*segments: tuple[list[float], list[float]]) -> str:
+    spec = {
+        "type": "points",
+        "points": [{"x": x, "y": y, "label": ""} for a, b in segments for x, y in (a, b)],
+        "segments": [{"start": a, "end": b, "label": None} for a, b in segments],
+    }
+    return f"```graph\n{json.dumps(spec)}\n```"
+
+
+@pytest.mark.parametrize(
+    ("segments", "reply"),
+    [
+        # A midpoint's coordinates, each as long as a half by chance.
+        (
+            [([1, 2], [3, 2]), ([3, 2], [5, 2])],
+            "$x_M = \\frac{1+5}{2} = 3$\n$y_M = \\frac{2+2}{2} = 2$",
+        ),
+        # An area and a gradient of the plotted shape.
+        ([([0, 0], [4, 0]), ([0, 0], [0, 2])], "$A = \\frac{4 \\times 2}{2} = 4$"),
+        ([([0, 0], [0, 2]), ([0, 2], [1, 4])], "$m = \\frac{4-2}{1-0} = 2$"),
+    ],
+)
+def test_a_planes_coordinate_area_or_gradient_is_no_length(
+    segments: list[tuple[list[float], list[float]]], reply: str
+) -> None:
+    fence = _plane(*segments)
+    assert with_found_values(fence, reply) == fence
+
+
+@pytest.mark.parametrize(
+    "reply", ["$AB = 4$", "$d = 4$", "$d_{AB} = \\sqrt{16} = 4$", "The distance: $4$, $d = 4$"]
+)
+def test_a_planes_distance_is_written_however_it_is_named(reply: str) -> None:
+    spec = _spec(with_found_values(_plane(([1, 2], [5, 2])), reply))
+    assert spec["segments"][0]["label"].endswith("4")

@@ -45,14 +45,14 @@ _LABEL_KEYS = frozenset({"label", "labels"})
 _UNIT = r"(?:[A-Za-zµΩ°][A-Za-z/µΩ°²³]*(?:\^?-?\d)?(?:/[A-Za-z]+(?:\^?\d)?)?)"
 # A number as a reply writes it: "3.5", a decimal comma "3,5" (fr, es, pt, ru, tr), and a
 # thousands group "1,000", which a decimal comma never is (three digits after it).
-_NUMBER = r"-?(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?)"
+NUMBER = r"-?(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?)"
 _THOUSANDS = re.compile(r"-?\d{1,3}(?:,\d{3})+")
-_VALUE = re.compile(rf"(?<![\w.,])({_NUMBER})[ \t]*({_UNIT})(?![\w])")
+_VALUE = re.compile(rf"(?<![\w.,])({NUMBER})[ \t]*({_UNIT})(?![\w])")
 _NAME = r"[A-Za-z](?:_\{?\w+\}?|[\u2080-\u209c\u1d62-\u1d6a])?"
 # "name =": where a statement's chain starts. Its value is the number with a unit that
 # follows the "=" or one of the chain's later ones on the same line (``_statements``).
 _NAME_EQUALS = re.compile(rf"(?<![A-Za-z])(?P<name>{_NAME})[ \t]*=")
-_VALUE_HERE = re.compile(rf"[ \t]*(?P<value>{_NUMBER})[ \t]*(?P<unit>{_UNIT})(?![\w])")
+_VALUE_HERE = re.compile(rf"[ \t]*(?P<value>{NUMBER})[ \t]*(?P<unit>{_UNIT})(?![\w])")
 _CHAIN_END = re.compile(r"[\n$]")
 # A name that opens another statement, not a term of this chain's working: one written after
 # words or a comma ("… with F_1 = 3 N"), never after an operator or a bracket ("= F_1 + F_2 =
@@ -116,7 +116,7 @@ def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     return False
 
 
-def _number(text: str) -> tuple[float, float]:
+def written_number(text: str) -> tuple[float, float]:
     """A written number and half its last place: "2.0" is 2 give or take 0.05, "3,5" is 3.5."""
     text = text.replace(",", "") if _THOUSANDS.fullmatch(text) else text.replace(",", ".")
     decimals = len(text.split(".", 1)[1]) if "." in text else 0
@@ -143,7 +143,7 @@ def statements(text: str) -> Iterator[tuple[str, float, float, str]]:
         if found is None:
             at = end
             continue
-        value, place = _number(found["value"])
+        value, place = written_number(found["value"])
         yield _key(start["name"]), value, place, found["unit"]
         at = found.end()
 
@@ -163,11 +163,11 @@ def label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
         yield from named
         return
     for number, unit in _VALUE.findall(label):
-        yield ("", *_number(number), unit)
+        yield ("", *written_number(number), unit)
 
 
 def stated_values(text: str) -> list[Value]:
-    return [(*_number(number), unit) for number, unit in _VALUE.findall(text)]
+    return [(*written_number(number), unit) for number, unit in _VALUE.findall(text)]
 
 
 def same_value(first: tuple[float, float], second: tuple[float, float] | Value) -> bool:

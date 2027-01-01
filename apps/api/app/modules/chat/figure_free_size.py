@@ -65,12 +65,24 @@ def _level(spec: dict[str, Any], segment: dict[str, Any]) -> bool:
 
 
 def _height_is_free(spec: dict[str, Any]) -> bool:
-    """Every size the figure shows lies level, and no angle fixes its slope."""
+    """Every size the figure shows lies level, and no angle fixes its slope: a right angle
+    stays one only between a level arm and an upright one (never an altitude's apex)."""
     labelled = [s for s in spec["segments"] if s.get("label")]
     return (
         bool(labelled)
         and all(_level(spec, s) for s in labelled)
         and not any(a.get("label") for a in spec.get("angles", []))
+        and all(_square_on(spec, a) for a in spec.get("angles", []) if a.get("right"))
+    )
+
+
+def _square_on(spec: dict[str, Any], angle: dict[str, Any]) -> bool:
+    """The angle's arms lie one along the page and one up it."""
+    at: dict[str, XY] = {p["name"]: (p["x"], p["y"]) for p in spec["points"]}
+    (x, y), a, b = at[angle["at"]], at[angle["a"]], at[angle["b"]]
+    return any(
+        abs(level[1] - y) < _LEVEL and abs(upright[0] - x) < _LEVEL
+        for level, upright in ((a, b), (b, a))
     )
 
 

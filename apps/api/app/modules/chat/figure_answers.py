@@ -21,11 +21,13 @@ from typing import Any
 
 from app.modules.chat.figure_free_size import fit_height
 from app.modules.chat.figure_values import (
+    NUMBER,
     fence_spec,
     label_values,
     plain_words,
     same_value,
     stated_values,
+    written_number,
 )
 from app.services.text.md_fence_scan import iter_fences
 
@@ -39,14 +41,26 @@ _SYMBOLS = {
     "\\approx": "≈",
 }
 # A line of working: the letter it opens on and the number it ends on, with its unit when it
-# has one ("c = √67 ≈ 8.19 cm", "x = 180° - 110° = 70°").
-_LINE_ENDS = re.compile(r"\n|;|,(?!\d)|\.(?!\d)|\band\b")
+# has one ("c = √67 ≈ 8.19 cm", "x = 180° - 110° = 70°"). A wide space or an arrow starts
+# another ("P = 14 cm \quad d = 5 cm"), so the first letter never takes the last number.
+_LINE_ENDS = re.compile(
+    r"\n|;|,(?!\d)|\.(?!\d)|\band\b|[⇒→∴]"
+    r"|\\(?:q?quad|implies|therefore|(?:Long|long)?[Rr]ightarrow)\b"
+)
 _OPENS = re.compile(r"(?<![\w\\])([A-Za-zαβγθφ](?:_\{?\w+\}?)?)[ \t]*[=≈]")
-_ENDS = re.compile(r"[=≈][ \t]*(\d+(?:\.\d+)?)[ \t]*([A-Za-z°]*)[ \t]*$")
+_ENDS = re.compile(rf"[=≈][ \t]*(?!-)({NUMBER})[ \t]*([A-Za-z°]*)[ \t]*$")
 # A card that is only its number.
-_ALONE = re.compile(r"[ \t]*(\d+(?:\.\d+)?)[ \t]*([A-Za-z°]*)[ \t]*")
+_ALONE = re.compile(rf"[ \t]*(?!-)({NUMBER})[ \t]*([A-Za-z°]*)[ \t]*")
 _OPERATORS = frozenset("+-−×*/^·√=([{")
-_NUMBERS = re.compile(r"\d+(?:\.\d+)?")
+_NUMBERS = re.compile(NUMBER)
+# A line of working that finds a length on a coordinate plane: a distance, a radius, or a side
+# by its two ends ("d", "r", "AB"), in words or through a root. A midpoint's coordinate, a
+# gradient or an area only happens to measure a segment.
+_LENGTH_LINE = re.compile(
+    r"(?<![A-Za-z\\])(?:[dr](?:_\{?\w+\}?)?|[A-Z]{2}\|?)[ \t]*[=≈]"
+    r"|\b(?:distance|length|radius)\b|√|\\sqrt"
+)
+_COORDINATE_LINE = re.compile(r"(?<![A-Za-z\\])[xy](?:_\{?\w+\}?)?[ \t]*[=≈]")
 _NUMBER_LABEL = re.compile(r"\d+(?:\.\d+)?")
 # Figures in projection: only a line straight across or straight up has its true length, and
 # in a scene in space none has.
@@ -106,7 +120,8 @@ def with_found_values(fence: str, reply: str) -> str:
     if unit is not None:
         shown = {value for s in spec["segments"] for value in _numbers(s.get("label"))}
         heights = [f.value for f in _values_of(said, unit) if f.value not in shown]
-        fit_height(spec, heights, [float(n) for n in _NUMBERS.findall(plain_words(said))])
+        numbers = [written_number(n)[0] for n in _NUMBERS.findall(plain_words(said))]
+        fit_height(spec, heights, numbers)
     at = {p["name"]: (float(p["x"]), float(p["y"])) for p in spec["points"]}
     named = _label_sides(spec, at, said)
     named = _label_angles(spec, at, said) or named
@@ -124,7 +139,12 @@ def _fence_of(fence: str, spec: dict[str, Any]) -> str:
 
 def _label_plane(spec: dict[str, Any], said: str) -> bool:
     """A coordinate plane's bare segments: the distance between two points."""
-    values = _values_of(said, "")
+    lengths = (
+        line
+        for line in _LINE_ENDS.split(plain_words(said))
+        if _LENGTH_LINE.search(line) and not _COORDINATE_LINE.search(line)
+    )
+    values = _values_of("\n".join(lengths), "")
     named = False
     for segment in spec.get("segments", []):
         found = _measuring(values, math.dist(segment["start"], segment["end"]), None)
@@ -175,8 +195,8 @@ def _values_of(said: str, unit: str) -> list[_Found]:
         for name, number, kind in _worked(text):
             if kind != unit and (kind or unit == "°"):
                 continue
-            value = float(number)
-            part.append(_Found(value, 0.5 * 10.0 ** -len(number.partition(".")[2])))
+            value, place = written_number(number)
+            part.append(_Found(value, place))
             if name:
                 letters.setdefault(value, set()).add(name)
         names = {value: next(iter(of)) for value, of in letters.items() if len(of) == 1}

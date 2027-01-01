@@ -29,6 +29,7 @@ from app.modules.chat.drawing_turn import (
     attach_drawing,
     write_for_a_picture,
 )
+from app.modules.chat.finalize.finalize_parts import place_pictures_by_part
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -752,6 +753,28 @@ async def test_each_part_s_picture_goes_right_after_that_part_is_answered() -> N
     assert out.index("x = 1, x = 3\n```") < plots[0].start < out.index("**(b) Where")
     assert out.index("(0, 1)\n```") < plots[1].start < out.index("The roots are 1 and 3")
     assert ctx.drawing.fences and len(ctx.drawing.fences) == 2
+
+
+async def test_a_part_s_picture_given_its_answer_still_follows_a_card_that_lands_later() -> None:
+    """The value found is written on the picture after it is placed; the pass that puts it
+    under its part's card looks for the picture as it is now (review of #3381)."""
+    line = (
+        "a) A rectangle is 4 cm by 3 cm. Draw it and find its diagonal.\n"
+        "b) Sketch the graph of y = 2x + 1."
+    )
+    sides = {"item": "rectangle", "width": "4 cm", "height": "3 cm"}
+    rectangle = {"kind": "shape", "items": [sides]}
+    answered = "**(a) Diagonal**\n\n$d = 5\\text{ cm}$\n\n**Answer (a)**\n\n"
+    closing = "So the diagonal is 5 cm.\n\n---\n\n**(b) Line**\n\n$y = 2x + 1$\n"
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="diagram"))
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps({**rectangle, "part": "a"})])
+    state = _state(ctx, answered + closing)
+    out = await attach_drawing(state)
+    assert "d = 5 cm" in out
+    card = "```answer\nd = 5\\text{ cm}\n```\n\n"
+    state.text = out.replace("**Answer (a)**\n\n", "**Answer (a)**\n\n" + card)
+    final = place_pictures_by_part(state)
+    assert final.index(card.strip()) < final.index("```geometry") < final.index("So the diagonal")
 
 
 async def test_a_description_naming_no_part_goes_after_the_part_that_writes_its_curve() -> None:
