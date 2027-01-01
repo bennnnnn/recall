@@ -34,7 +34,7 @@ from app.modules.chat.worked.worked_answers import (
 )
 from app.modules.chat.worked.worked_figures import finer_answer
 from app.modules.chat.worked.worked_lines import marks_maths, split_line, typed_signs
-from app.modules.chat.worked.worked_prose import prose_maths
+from app.modules.chat.worked.worked_prose import in_sentences, prose_maths
 from app.modules.chat.worked.worked_solution import Answer, Given, Part, Step, WorkedSolution
 from app.modules.chat.worked.worked_text import (
     formula_title,
@@ -79,40 +79,13 @@ def _line(tex: str, note: str | None = None) -> str:
     move = prose_maths(note) if note else None
     tex = typed_signs(tex)
     before, maths, after = split_line(tex)
-    if marks_maths(maths) or is_prose(maths) or _in_sentences(maths):
+    if marks_maths(maths) or is_prose(maths) or in_sentences(maths):
         return text_line(prose_maths(tex), move)
     said = [prose_maths(words) for words in (before, after) if words]
     if said:
         move = "; ".join([note_from_label(said[0]), *said[1:], *([move] if move else [])])
     # A line of working writes a calculator's digits to six figures (``working_figures``).
     return math_line(working_figures(tidy_tex(maths)), move)
-
-
-# A braced group or a command: words in a group are a script's or an argument's
-# (v_{avg}, \frac{distance}{time}, \text{W}), never the sentence's.
-_COMMAND_GROUP = re.compile(r"\{[^{}]*\}|\\[A-Za-z]+")
-_SENTENCE_WORD = re.compile(r"[A-Za-z]{3,}")
-_OPENING_WORD = re.compile(r"[A-Z][a-z]{3,}\s+(?![=<>≈≤≥])\S")
-# A name and its subscript, joined by a script mark, escaped or not ("final\_price",
-# "tax_rate"): one symbol, never two words of a sentence.
-# From a word's first letter: a search from each later one read the rest of a long word again
-# (quadratic, the regex scan of 2026-12-14).
-_SCRIPTED_NAME = re.compile(r"(?<![A-Za-z])[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
-
-
-def _in_sentences(tex: str) -> bool:
-    """A maths field written as words around some maths ("image is as far behind the
-    mirror as the object is in front: D = 2d"): three words or more outside commands. Set as
-    one formula, it was an italic sentence run off the screen (G8 t42, t47, 2026-11-18). A
-    word symbol ("final\\_price = discounted \\times …") is a symbol: read as words, the
-    line was set as text and its escaped underscore reached the phone (2026-12-01)."""
-    plain = _SCRIPTED_NAME.sub(" ", tex)
-    for _ in range(4):  # nested groups, innermost first
-        plain = _COMMAND_GROUP.sub(" ", plain)
-    words = len(_SENTENCE_WORD.findall(plain))
-    # Two words when the line opens on one that no relation follows: "Substitute I =
-    # \frac{1}{2}mR^2 and \alpha = \frac{a}{R}:" is a sentence ("Area = l w" is maths).
-    return words >= 3 or (words == 2 and _OPENING_WORD.match(tex) is not None)
 
 
 def _plain(tex: str) -> str:
