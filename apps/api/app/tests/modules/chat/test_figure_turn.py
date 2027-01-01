@@ -1160,3 +1160,107 @@ def test_a_follow_up_said_again_after_a_new_problem_ends_the_first_problem() -> 
     ball = "a ball is thrown up at 20 m/s"
     users = [decay, ask, ball, ask]
     assert figure_turn.topic_lines(users, decay, last=ask) == [decay, ask]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Show me the structure of ethanol and propanol for comparison.",
+        "Draw ethanol, propanol.",
+        "Show me the structure of ethanol. For comparison, include propanol.",
+    ],
+)
+async def test_a_partial_name_lookup_cannot_suppress_a_pair_of_structures(line: str) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from app.modules.chemistry import context, figure
+
+    settings = _settings()
+    lookup = AsyncMock(side_effect=["CCO", "CCCO"])
+    single = AsyncMock(return_value=None)
+    with (
+        patch.object(context, "compound_by_name", single),
+        patch.object(figure, "read_compound", AsyncMock(return_value=("ethanol", "propanol"))),
+        patch.object(figure, "pubchem_structure", lookup),
+    ):
+        _, verified, declined, _ = await context.build_chemistry_augmentation(line, settings)
+        single.assert_not_awaited()
+        assert not declined and verified is None
+        ctx = _ctx(
+            line,
+            live_read=_read(subject="chemistry", picture="molecule"),
+            verified_subject=verified,
+        )
+        task = figure_turn.start_figure(settings, ctx)
+        assert task
+        fences = await task
+        assert fences and fences.count("```smiles") == 2
+        assert "ethanol\nCCO" in fences and "propanol\nCCCO" in fences
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize("picture", ["none", "graph"])
+@pytest.mark.parametrize("seconds", [4, 8])
+async def test_verified_motion_uses_only_the_solved_setup_even_after_playback(
+    picture: str, seconds: int
+) -> None:
+    import json
+    from unittest.mock import AsyncMock, patch
+
+    from app.modules.physics.scene_drawing import figure_read
+
+    original = (
+        "A car moving at 20 m/s brakes uniformly to rest in 4 seconds. Find the stopping distance."
+    )
+    revised = original.replace("4 seconds", "8 seconds")
+    line = "What if the braking time were 8 seconds?"
+    if picture == "graph":
+        line += " Plot velocity."
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture=picture, follow="solve"),
+        verified_subject=VerifiedPhysicsBlock(
+            text="Checked stopping distance", canonical_answer="80 m"
+        ),
+        followup_problem=revised,
+        recent_messages=[
+            SimpleNamespace(role="user", content=original),
+            SimpleNamespace(role="user", content="Animate it"),
+        ],
+    )
+    motion = dict(
+        kind="motion",
+        graphs=["velocity"],
+        stages=[{"from": "20 m/s", "to": "0 m/s", "time": f"{seconds} seconds"}],
+    )
+    reader = AsyncMock(return_value=[motion])
+    settings = _settings(teaching_figures_enabled=True)
+    with patch.object(figure_read, "read_physics_picture", reader):
+        task = figure_turn.start_figure(settings, ctx)
+        assert task
+        fence = await task
+    assert ctx.figure_lines == ([line, revised] if picture == "graph" else [revised])
+    if seconds == 4:
+        assert fence is None
+    else:
+        assert fence
+        graph = json.loads(fence.split("```graph")[1].split("```")[0])
+        assert graph["points"][-1] == [8, 0]
+
+
+@pytest.mark.parametrize(
+    ("fence", "drawn"),
+    [("```smiles\nwater\nO\n```", False), ('```chem_scene\n{"kind": "balance"}\n```', True)],
+)
+async def test_a_chemistry_diagram_is_never_just_its_molecule(
+    monkeypatch: pytest.MonkeyPatch, fence: str, drawn: bool
+) -> None:
+    """ "Draw the phase diagram of water" got H-O-H, and no line said the diagram was missing."""
+    monkeypatch.setattr(figure_turn, "subject_figure", lambda _subject: _Figure(fence))
+    line = "Draw the phase diagram of water"
+    ctx = _ctx(line, live_read=_read(subject="chemistry", picture="diagram"))
+    figure = figure_turn.start_figure(_settings(), ctx)
+    assert figure is not None
+    assert await figure == (fence if drawn else None)

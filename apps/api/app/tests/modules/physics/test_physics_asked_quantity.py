@@ -121,3 +121,19 @@ async def test_each_part_is_carded_once_when_its_value_shares_the_heading_line()
     assert "20.39\\,\\mathrm{m}\n```" in out and "4.08\\,\\mathrm{s}\n```" in out
     assert ";" not in out.split("```simulation")[0]
     assert '"title_key":"thrown_up"' in out
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("What if the mass had been 4 kg?", ()),
+        ("What if the acceleration became 4 m/s²?", ()),
+        ("What if the speed was 4 m/s? Find the distance.", ("distance",)),
+        ("Find the time of 4 swings.", ("time",)),
+        ("What if the speed were 4 kg?", ("speed",)),
+    ],
+)
+def test_a_named_quantity_bound_to_a_matching_value_is_a_given(
+    line: str, expected: tuple[str, ...]
+) -> None:
+    assert asked_phrases(line) == expected

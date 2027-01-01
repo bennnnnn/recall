@@ -677,6 +677,8 @@
   "rich.chemistry_scene_cell": "Galvanik hücre",
   "rich.chemistry_element": "Element",
   "rich.chemistry_reactants": "Girenler",
+  "rich.chemistry_play_a11y": "Atomların yeniden gruplanmasını oynat",
+  "rich.chemistry_pause_a11y": "Atomların yeniden gruplanmasını duraklat",
   "rich.chemistry_products": "Ürünler",
   "rich.chemistry_charge": "Yük",
   "rich.chemistry_diagram": "Kimya diyagramı",

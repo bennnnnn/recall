@@ -114,6 +114,7 @@ async def build_subject_augmentation(
     image_math_extract: MathImageExtract | None = None,
     prior_user_messages: list[str] | None = None,
     response_intent_text: str | None = None,
+    show_motion: bool = False,
     detected_subject: SubjectName | None = None,
     redis: Redis | None = None,
     pair: bool = True,
@@ -152,6 +153,7 @@ async def build_subject_augmentation(
                 math_user_content=math_user_content,
                 prior_user_messages=prior_user_messages,
                 response_intent_text=response_intent_text,
+                show_motion=show_motion,
                 detected_subject=detected_subject,
                 redis=redis,
                 pair=False,
@@ -181,6 +183,7 @@ async def build_subject_augmentation(
         image_math_extract=image_math_extract,
         prior_user_messages=prior_user_messages,
         response_intent_text=response_intent_text,
+        show_motion=show_motion,
         redis=redis,
     )
     return await subject_adapter(subject).solve(request, settings)

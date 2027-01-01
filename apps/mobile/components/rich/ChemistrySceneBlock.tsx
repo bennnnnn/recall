@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { AtomTransfer } from "@/components/rich/AtomTransfer";
 import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { VisualCard } from "@/components/rich/VisualCard";
@@ -93,33 +94,38 @@ function Grid({
   );
 }
 
-function SceneBody({
-  scene,
-  styles,
-  t,
-}: {
-  scene: ChemistryScene;
+type SceneProps<T extends ChemistryScene = ChemistryScene> = {
+  scene: T;
   styles: Styles;
   t: Translate;
-}) {
+};
+
+type Balance = Extract<ChemistryScene, { kind: "balance" }>;
+
+function BalanceBody({ scene, styles, t }: SceneProps<Balance>) {
+  return (
+    <View>
+      {scene.transfers && <AtomTransfer atoms={scene.transfers} />}
+      <Grid
+        styles={styles}
+        header={[
+          t("rich.chemistry_element"),
+          t("rich.chemistry_reactants"),
+          t("rich.chemistry_products"),
+        ]}
+        rows={[
+          ...scene.rows.map((row) => [row.element, String(row.left), String(row.right)]),
+          [t("rich.chemistry_charge"), String(scene.charge.left), String(scene.charge.right)],
+        ]}
+      />
+    </View>
+  );
+}
+
+function SceneBody({ scene, styles, t }: SceneProps) {
   switch (scene.kind) {
     case "balance":
-      return (
-        <View>
-          <Grid
-            styles={styles}
-            header={[
-              t("rich.chemistry_element"),
-              t("rich.chemistry_reactants"),
-              t("rich.chemistry_products"),
-            ]}
-            rows={[
-              ...scene.rows.map((row) => [row.element, String(row.left), String(row.right)]),
-              [t("rich.chemistry_charge"), String(scene.charge.left), String(scene.charge.right)],
-            ]}
-          />
-        </View>
-      );
+      return <BalanceBody scene={scene} styles={styles} t={t} />;
     case "stoich":
       return (
         <View>

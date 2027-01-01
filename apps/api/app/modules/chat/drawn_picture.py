@@ -119,11 +119,22 @@ _DRAWN_AS: dict[str, frozenset[str]] = {
     "graph": frozenset({"graph"}),
     "chart": frozenset({"graph"}),
     "geometry": frozenset({"diagram"}),
+    "chem_scene": frozenset({"diagram"}),
     "simulation": frozenset({"diagram", "graph"}),
     "smiles": frozenset({"molecule"}),
     "molecule": frozenset({"molecule"}),
     "molecule3d": frozenset({"molecule"}),
 }
+
+
+def replay_scene(verified: VerifiedSolveBlock | None) -> str | None:
+    """Only the newly solved scene for a pure replay. A free reply may falsely
+    deny playback or describe motion the solver never computed."""
+    if verified is None or verified.solved_questions:
+        return None
+    cards = subject_adapter(verified.subject).fence.cards(verified)
+    scenes = [card for card in cards if card.startswith(("```simulation\n", "```chem_scene\n"))]
+    return "\n\n".join(scenes) if scenes else None
 
 
 def solve_draws(verified: VerifiedSolveBlock | None, kind: str | None) -> bool:

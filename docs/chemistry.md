@@ -408,6 +408,24 @@ records how each given was typed, and the solve formats every number from that r
 
 ## Teaching scenes
 
+For neutral balanced equations with up to 24 atoms, the solver also assigns each
+atom to a reactant and product formula unit in `transfers`. The phone animates the
+regrouping with the shared playback controls and keeps the tally visible. The
+assignment illustrates conservation. It makes no claim about bonds, the reaction
+mechanism or the path of any particular atom. Larger equations, ions, old replies
+and invalid transfers keep the table alone. Neutralization from concentrations
+and volumes shows the givens and equivalence result without inferring a pH curve.
+
+The single-structure shortcut requires a complete target. When the name
+reader stops partway through a request, the figure reader gets the whole question.
+For a requested comparison, the compound reader may select two names in the current
+question. Both must resolve and pass the existing structure checks before either
+drawing is attached. A process replay uses the selected user problem and the
+server solver again. A pure replay can return the scene without generated narration.
+Consecutive copies of the same scene and verified answer keep the source problem
+current. A changed result or intervening explanation ends that chain. When the
+model adds an explanation, the solver tells it whether the card carries motion.
+
 A complete balance, stoichiometry chain, VSEPR, titration, ICE, or galvanic-cell
 answer appends one server-owned `chem_scene` fence; a comparison of two molecules
 appends one per molecule (`ChemistryResult.more_scenes`), and the phone draws

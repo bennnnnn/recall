@@ -51,8 +51,8 @@ _OPENING = (
 _AGENTS = frozenset({"i", "we", "you"})
 _THROWS = frozenset({"thrown", "kicked", "launched"})
 # "the cliff was", "it's", "the ball were": a subject and the verb that carries an adjective.
-_COPULA = r"(?:'s| is| was| were| be| are| had been| has been| became| becomes| got| gets)"
-_SUBJECT = rf"(?:(?:it|she|he|they)|{_ARTICLE} {_NOUN}){_COPULA}"
+COPULA = r"(?:'s| is| was| were| be| are| had been| has been| became| becomes| got| gets)"
+_SUBJECT = rf"(?:(?:it|she|he|they)|{_ARTICLE} {_NOUN}){COPULA}"
 # The motion a speed belongs to: "it was thrown twice as fast".
 _MOTION = (
     r"(?P<motion>thrown|kicked|launched|fired|shot|moving|travelling|traveling|going|running"
@@ -138,6 +138,11 @@ _PRONOUNS = frozenset({"it", "she", "he", "they", "this", "that", "i", "we", "yo
 _WORD_COUNTS = {"two": 2.0, "three": 3.0, "four": 4.0, "five": 5.0, "ten": 10.0}
 _WORD_FACTORS = {"twice": 2.0, "double": 2.0, "thrice": 3.0, "triple": 3.0, "quadruple": 4.0}
 _LARGEST = 100.0
+
+
+def names_a_scale(line: str) -> bool:
+    """A change said as a multiple ("with twice the braking time"), read or not."""
+    return _SCALE_WORD.search(line) is not None
 
 
 def scaled_given(line: str) -> Scaling | None:
@@ -335,6 +340,16 @@ def written_owner(prior: str, given: Given, is_quantity: Callable[[str], bool]) 
         after = after[1:] if after and after[0] in _SIZES else after
         return after[0] if after and not is_quantity(after[0]) else None
     return None
+
+
+def is_anothers(prior: str, given: Given, body: str, is_quantity: Callable[[str], bool]) -> bool:
+    """The problem writes ``given`` as belonging to a body other than ``body``: the cart is
+    not the owner of "a 5 kg box on a cart"."""
+    owner = written_owner(prior, given, is_quantity)
+    if owner is None or is_quantity(body):
+        return False
+    # "A 6 kg steel trolley": the owner's own adjective stands first.
+    return body.lower() not in {owner.lower(), *_after_value(prior, given)[:2]}
 
 
 _SUBJECT_NOUN = re.compile(

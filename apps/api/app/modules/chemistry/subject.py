@@ -111,7 +111,30 @@ class ChemistryFollowups:
     def shown_problem(
         self, line: str, recent: Sequence[Any], referent: str | None = None, *, asked: bool = False
     ) -> str | None:
-        # A molecule asked to see by the read alone is the figure's (``chemistry.figure``).
+        if asked and referent:
+            # Re-solve the selected user's problem, never replay the assistant's JSON.
+            # An intervening turn or a new quantity could make the original scene stale.
+            from app.modules.chemistry.extract import extract_chemistry_intent
+            from app.modules.chemistry.species_words import substance_mentions
+            from app.services.stem.problem_followup import message_role_content
+            from app.services.text.md_fence_scan import iter_fences
+
+            if len(recent) < 2 or message_role_content(recent[-2]) != ("user", referent):
+                return None
+            role, reply = message_role_content(recent[-1])
+            if role != "assistant" or not reply:
+                return None
+            if not any(f.closed and f.lang == "chem_scene" for f in iter_fences(reply)):
+                return None
+            if extract_chemistry_intent(line) is not None:
+                return None
+            prior, current = substance_mentions(referent), substance_mentions(line)
+            if prior is None or current is None:
+                return None
+            original = {mention.formula for mention in prior}
+            if any(mention.formula not in original for mention in current):
+                return None
+            return referent if extract_chemistry_intent(referent) is not None else None
         return shape_followup_problem(line, recent)
 
 

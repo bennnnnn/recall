@@ -44,7 +44,8 @@ from app.services.stem.problem_followup import (
     with_sentences,
     written_value,
 )
-from app.services.stem.scaled_followup import scaled_given
+from app.services.stem.replacement import replacement_value
+from app.services.stem.scaled_followup import names_a_scale, scaled_given
 
 PHYSICS_FOLLOWUP_HINT = (
     "Read the short request as part of the physics problem just before it. "
@@ -196,6 +197,10 @@ def shown_physics_problem(
     chat before it: "draw it" drew the 20 m drop it changed (QA chat, 2026-12-12)."""
     if not referent or not (asked or asks_to_see(line)):
         return None
+    # "Animate it with twice the braking time" is another problem: the old one's 40 m and its
+    # motion were shown as the answer.
+    if not asks_to_see(line) and names_a_scale(line):
+        return None
     chain = _chain(recent)
     problem: str | None
     if needs_physics(referent):
@@ -213,8 +218,12 @@ def _with_the_ask(problem: str, line: str) -> str:
     """The problem asked as if the line had come with it: "animate it" after a car's
     acceleration is the problem with "animate it", which draws it moving, as the same words
     asked together do (live STEM round, 2026-12-17). Only a line that names nothing of its
-    own ("draw it", "animate it") is added: its words change no reading of the problem."""
-    if not asks_to_see(line):
+    own ("draw it", "animate it") is added: its words change no reading of the problem; or
+    one that asks for a quantity the problem does not ("animate it and find the
+    deceleration"), which is answered with the problem or not at all, never by the
+    problem's own answer alone."""
+    new_ask = {ask.dimension for ask in asks(line)} - _asked_dimensions(problem)
+    if not asks_to_see(line) and not new_ask:
         return problem
     ending = "" if problem.rstrip().endswith((".", "?", "!")) else "."
     return f"{problem.rstrip()}{ending} {line.strip()}"
@@ -325,6 +334,8 @@ def _restated(prior: str, written: str) -> str | None:
     earlier = [g for g in read_givens(prior, PHYSICS_UNITS) if g.dimension]
     pairs = []
     for given in changed:
+        if not replacement_value(written, given.start, given.end, given.unit, prior=prior):
+            return None
         # Matched against the earlier problem's givens, never the text already edited.
         same_kind = [g for g in earlier if g.dimension == given.dimension]
         # One given of its kind, and a value it changes: the same value again is no change.
@@ -338,6 +349,8 @@ def _restated(prior: str, written: str) -> str | None:
     # From the last position back, so each earlier given's position still holds.
     for old, new in sorted(pairs, key=lambda pair: pair[0].start, reverse=True):
         text = replace_given(text, old, f"{new.value:g}", new.unit)
+    if _GIVENS.gives_to_another(text, written):
+        return None
     # Its ask clause alone ("how far then"): the rest of the line restates its values.
     # With none, the earlier asks stand, but not one the line keeps: it is a given now.
     ask = ask_clause(written) if asks(written) else _asks_left(prior, kept)

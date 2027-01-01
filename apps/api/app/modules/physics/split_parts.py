@@ -74,10 +74,12 @@ def _own_values(asks: list[str], givens: str = "") -> bool:
     )
 
 
-def _solved(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
+def _solved(text: str, settings: Settings, show_motion: bool) -> VerifiedPhysicsBlock | None:
     intent = extract_physics_intent(text)
     if intent is None:
         return None
+    if show_motion:
+        intent = intent.model_copy(update={"shown": True})
     try:
         return build_verified_physics_block(intent, settings)
     except Exception:
@@ -123,10 +125,11 @@ def _first_new_part(
     workings: list[PhysicsPartWorking],
     settings: Settings,
     givens: str,
+    show_motion: bool,
 ) -> tuple[VerifiedPhysicsBlock, PhysicsPartWorking] | None:
     """The first reading of a part that solves to an answer no earlier part has."""
     for candidate in candidates:
-        block = _solved(candidate, settings)
+        block = _solved(candidate, settings, show_motion)
         working = None if block is None else part_working(block, ask, givens)
         if (
             block is not None
@@ -137,7 +140,9 @@ def _first_new_part(
     return None
 
 
-def solve_in_parts(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
+def solve_in_parts(
+    text: str, settings: Settings, *, show_motion: bool = False
+) -> VerifiedPhysicsBlock | None:
     """One verified block holding every part of ``text``, each solved on its own; None
     unless every part solves to its own answer."""
     # Read as the laws read the whole question: "a) Find the VR. b) Find the MA." of a
@@ -159,7 +164,7 @@ def solve_in_parts(text: str, settings: Settings) -> VerifiedPhysicsBlock | None
         alone = f"{parts.givens} {ask}".strip()
         through = parts.through[number]
         candidates = (alone, through) if own or not others_state else (through,)
-        part = _first_new_part(ask, candidates, workings, settings, parts.givens)
+        part = _first_new_part(ask, candidates, workings, settings, parts.givens, show_motion)
         if part is None:
             return None
         blocks.append(part[0])
@@ -231,11 +236,19 @@ def joined_parts(
         lines.extend([f"Part ({letter}):", block.text])
     # Each part's own pictures, in the parts' order: a diagram per part asked for one. Each
     # part keeps them too, so finalize places them right after its card.
-    pictures = [spec for block in blocks for spec in _pictures(block)]
-    workings = [
-        replace(working, pictures=tuple(_pictures(block)))
-        for working, block in zip(workings, blocks, strict=False)
-    ]
+    # Multiple laws can describe exactly the same motion. Keep one player at
+    # the first matching part, in both the combined and per-part views.
+    pictures: list[dict[str, object]] = []
+    illustrated = []
+    for working, block in zip(workings, blocks, strict=True):
+        own = []
+        for spec in _pictures(block):
+            if spec.get("bodies") and spec in pictures:
+                continue
+            own.append(spec)
+            pictures.append(spec)
+        illustrated.append(replace(working, pictures=tuple(own)))
+    workings = illustrated
     card = r";\quad ".join(working.display_answer for working in workings)
     first = blocks[0]
     return replace(

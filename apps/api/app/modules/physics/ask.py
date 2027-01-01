@@ -25,6 +25,7 @@ from app.services.law_binding.ask import ask_clause as _verb_ask_clause
 from app.services.law_binding.ask import ask_clauses as _verb_ask_clauses
 from app.services.law_binding.roles import Role, asked_role
 from app.services.stem.question_parts import PART_NAMES
+from app.services.stem.scaled_followup import COPULA
 
 __all__ = [
     "AVERAGE",
@@ -343,7 +344,7 @@ def has_ask(text: str) -> bool:
 # "a planet of mass 6e24 kg": a quantity followed by its own value is a given.
 # "the energy equivalent of 2 kg" is still the ask: kg is not an energy.
 _VALUE_AFTER = re.compile(
-    r"\s*(?P<link>of\s+|=\s*|is\s+|:\s*)?(?P<number>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)",
+    rf"\s*(?P<link>of\s+|=\s*|{COPULA}\s+|:\s*)?(?P<number>[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)",
     re.IGNORECASE,
 )
 # The asked quantity follows its verb closely: "find the speed", "what is the

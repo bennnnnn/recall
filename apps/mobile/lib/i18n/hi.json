@@ -677,6 +677,8 @@
   "rich.chemistry_scene_cell": "गैल्वेनिक सेल",
   "rich.chemistry_element": "तत्व",
   "rich.chemistry_reactants": "अभिकारक",
+  "rich.chemistry_play_a11y": "परमाणुओं का पुनर्समूहन चलाएँ",
+  "rich.chemistry_pause_a11y": "परमाणुओं का पुनर्समूहन रोकें",
   "rich.chemistry_products": "उत्पाद",
   "rich.chemistry_charge": "आवेश",
   "rich.chemistry_diagram": "रसायन आरेख",

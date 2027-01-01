@@ -15,14 +15,26 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.readings import read_off_loop
-from app.modules.chat.decision.posed_read import posed_for_turn
+from app.modules.chat.decision.posed_read import (
+    may_refer_to_a_problem,
+    posed_for_turn,
+    same_problem_text,
+    states_new_values,
+)
 from app.modules.chat.decision.referent_read import (
     Referent,
     asks_for_a_referent,
+    chat_before,
     continuation_for_turn,
+    problem_end,
     referent_for_turn,
 )
-from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
+from app.modules.chat.figure_turn import (
+    checking_motion_answer,
+    earlier_user_lines,
+    read_shows_it,
+    will_draw,
+)
 from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.practice_shown import practice_to_show
 from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
@@ -316,6 +328,7 @@ async def _fetch_subject_with_priors(
         math_followup_problem=followup.math,
         chemistry_followup_problem=followup.chemistry,
         physics_followup_problem=followup.physics,
+        show_motion=referent.motion or referent.replay if followup.physics and referent else None,
         on_status=request.on_status,
         redis=redis,
         subject_text=_mixed_solve(plan),
@@ -343,6 +356,36 @@ def _prior_user_lines(
     if referent is not None and referent.problem:
         return [referent.problem]
     return _prompt_prior_user_messages(prompt_messages, request.content)[-_PRIOR_USER_LINES:]
+
+
+async def _reply_for_followup(
+    request: TurnRequest,
+    settings: Settings,
+    followup: SubjectFollowup,
+    referent: Referent | None,
+    augmented: Augmentation,
+) -> str | None:
+    """Replay a verified scene when requested, leaving extra questions to the model."""
+    if (
+        referent
+        and referent.replay
+        and (followup.physics or followup.chemistry)
+        and not augmented.asks_more
+    ):
+        from app.modules.chat.drawn_picture import replay_scene
+
+        scene = replay_scene(augmented.verified_subject)
+        if scene is not None:
+            return scene
+    # A general request to see the problem, recognized only by the read, gets a
+    # picture with the model's explanation instead of the solver's working again.
+    if (
+        referent is not None
+        and followup.found
+        and (referent.motion or not asks_for_a_referent(request.content))
+    ):
+        return None
+    return await augmented.direct_reply(request, followup, settings)
 
 
 async def augment_after_prompt(
@@ -402,13 +445,8 @@ async def augment_after_prompt(
     if timing is not None:
         timing.mark_phase("augment_done")
         timing.mark_prompt_ready()
-    # A problem worked again because the read alone says the line asks to see it ("can u
-    # show me a picture") is the model's to present around its picture, told so beside the
-    # line (``SHOWN_IT_NOTE``): a solver's own reply would be its working again, the scene
-    # it answers "draw it" with being for the words alone (review, 2026-11-22).
-    shown_by_read = referent is not None and not asks_for_a_referent(request.content)
-    if instant_reply is None and not (shown_by_read and followup.found):
-        instant_reply = await augmented.direct_reply(request, followup, settings)
+    if instant_reply is None:
+        instant_reply = await _reply_for_followup(request, settings, followup, referent, augmented)
     subject = augmented.subject or followup.subject
     # A question with no answer as written is answered by the note that says why.
     answered = bool(
@@ -444,6 +482,33 @@ async def augment_after_prompt(
     ):
         augmented.prompt_messages = with_result_check_contract(augmented.prompt_messages)
     return augmented, instant_reply
+
+
+async def _posed_subject(
+    request: TurnRequest, settings: Settings, recent: list[Any]
+) -> SubjectName | None:
+    subject = subject_of(
+        request.content,
+        has_image_attachment=request.has_image_attachment,
+        chemistry_enabled=settings.chemistry_enabled,
+    )
+    # A long restatement can name only a value with units and ask for a redraw.
+    # The prior subject still has to verify a matching dimension and no new problem.
+    if (
+        subject is None
+        and not may_refer_to_a_problem(request.content, recent)
+        and may_refer_to_a_problem(request.content, recent, claimed=True)
+    ):
+        exchanges = chat_before(recent, request.content)
+        end = problem_end(exchanges)
+        if end >= 2 and exchanges[end - 2][0] == "user":
+            subject = await read_off_loop(
+                subject_of,
+                exchanges[end - 2][1],
+                chemistry_enabled=settings.chemistry_enabled,
+                timeout=settings.subject_read_timeout_seconds,
+            )
+    return subject
 
 
 async def _turn_followup(
@@ -487,28 +552,59 @@ async def _turn_followup(
     timeout = settings.subject_read_timeout_seconds
     # A shape the line asks to see is the figure's only when the figure will be drawn.
     figures = referent is not None and await will_draw(settings)
+    history = role_content_dicts(prompt_messages)
+    # The source selector may see a replay of the same data. An answer
+    # check still needs feedback, even when the animation is unchanged.
+    checking = False
+    if referent and (referent.motion or referent.replay) and checking_motion_answer():
+        checking = True
+        referent = replace(referent, replay=False, motion=True)
+    asked = asked or bool(referent and referent.motion)
+    if referent and (asked or referent.replay):
+        # The prompt flattens answer cards to text. Check the stored cards used by
+        # the referent read before treating a replay as its original exchange.
+        exchanges = chat_before(recent, request.content)
+        end = problem_end(exchanges)
+        if end < len(exchanges) and exchanges[end - 2] == ("user", referent.problem):
+            history = role_content_dicts(exchanges[:end])
     followup = await read_off_loop(
         resolve_subject_followup,
         request.content,
-        role_content_dicts(prompt_messages),
+        history,
         referent.problem if referent is not None else None,
         continued,
         figures,
         asked,
+        bool(referent and referent.replay),
+        checking,
         timeout=timeout,
     )
     if followup is not None and followup.found:
         return followup, referent
     # "Do it" after a problem the assistant posed: a model reads which problem, when the
     # line has no problem of its own and is no "thanks".
-    if not small_talk and referent is None and continued is None:
-        subject = subject_of(
-            request.content,
-            has_image_attachment=request.has_image_attachment,
-            chemistry_enabled=settings.chemistry_enabled,
+    # Selecting the source of a drawing does not resolve changed quantities.
+    # Only accept a verified change against that very same source.
+    changing = (
+        referent is not None
+        and referent.problem is not None
+        and referent.motion
+        and not checking
+        and await read_off_loop(
+            states_new_values, request.content, referent.problem, timeout=timeout
         )
+    )
+    if not small_talk and (referent is None or changing) and continued is None:
+        subject = await _posed_subject(request, settings, recent)
         posed = await posed_for_turn(settings, request.content, recent, claimed=subject)
-        if posed is not None:
+        if posed is not None and (
+            referent is None
+            or (
+                posed.changed
+                and referent.problem is not None
+                and same_problem_text(posed.problem) == same_problem_text(referent.problem)
+            )
+        ):
             followup = await read_off_loop(
                 resolve_posed_followup,
                 request.content,
@@ -517,6 +613,8 @@ async def _turn_followup(
                 posed.changes if posed.changed else None,
                 timeout=timeout,
             )
+            if referent and followup and followup.physics:
+                referent = replace(referent, problem=followup.physics, replay=False)
     return followup or SubjectFollowup(), referent
 
 
@@ -543,7 +641,17 @@ async def _asks_to_see_by_read(
         chemistry_enabled=settings.chemistry_enabled,
     )
     if own is not None:
-        return False
+        # A subject can recognize the process named by a replay request even though
+        # its data are in the previous turn. Let the decision distinguish these
+        # from fresh problems only after a solved scene.
+        from app.services.text.md_fence_scan import iter_fences
+
+        last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
+        if own != "chemistry" or not any(
+            f.closed and f.lang == "chem_scene"
+            for f in iter_fences(getattr(last, "content", None) or "")
+        ):
+            return False
     earlier = earlier_user_lines(recent, request.content)
     replies = [
         content

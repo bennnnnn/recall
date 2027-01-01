@@ -143,6 +143,20 @@ def shows_it(decision: TurnDecision | None) -> bool:
     )
 
 
+def checking_motion_answer() -> bool:
+    """The student's response and a request for a physics picture in the same turn."""
+    from app.core.readings import kept_for_turn
+
+    task = kept_for_turn(LIVE_READ)
+    decision = settled_result(task) if isinstance(task, asyncio.Task) else None
+    return (
+        decision is not None
+        and decision.follow == "answer"
+        and decision.subject == "physics"
+        and decision.picture == "diagram"
+    )
+
+
 async def read_shows_it(settings: Settings) -> bool:
     """Whether the turn's read, waited on for at most its own budget, says the message asks
     to see what the conversation is about: the one decider, beside the words, of a request
@@ -160,7 +174,14 @@ async def read_shows_it(settings: Settings) -> bool:
     # after a reply asks (``augment._asks_to_see_by_read``).
     await asyncio.wait([read], timeout=settings.live_read_timeout_seconds)
     decision = settled_result(read)
-    return decision is not None and shows_it(decision)
+    # A student can submit an answer or ask for the working and also
+    # request a picture. Keep the main purpose for the tutor's response.
+    return shows_it(decision) or (
+        decision is not None
+        and decision.follow in {"answer", "solve", "explain"}
+        and decision.subject in READ_SUBJECTS
+        and decision.picture in {"diagram", "graph", "molecule"}
+    )
 
 
 def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | None] | None:
@@ -278,7 +299,9 @@ def _figure_wanted(
     # A fresh "draw ethanol" is its solve's when the solve drew it (``start_figure`` asks
     # no figure then); one no solve drew is the figure's, asked: "Draw the structure of
     # 2,3-dimethylbutane" got "I couldn't draw this molecule." (chemistry round, 2026-12-02).
-    chemistry = subject == "chemistry" and (shows_it(decision) or decision.picture == _MOLECULE)
+    chemistry = subject == "chemistry" and (
+        shows_it(decision) or decision.picture in {_MOLECULE, "diagram"}
+    )
     if read_asks_for_a_picture(decision) or chemistry:
         return subject, "asked"
     return (subject, "teach") if teaching and decision.picture in _UNASKED else None
@@ -344,14 +367,21 @@ async def _draw(
         if not rewritten:
             return None
         line, recent = rewritten, []
-    topic = await _topic(settings, read, line, recent)
+    if solved_by == "physics" and rewritten:
+        # Only the verified givens can supply context for a specific view.
+        specific = wanted[1] != "teach" and line != rewritten
+        line, topic = (line, [rewritten]) if specific else (rewritten, [])
+    else:
+        topic = await _topic(settings, read, line, recent)
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
+    diagram = decision is not None and decision.picture == "diagram" and not shows_it(decision)
+    if diagram and fence and "```smiles" in fence:  # "the phase diagram of water"
+        return None
     # A picture no one asked for teaches only what it names: "What is the formula for the
-    # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
-    # the problem the chat worked on: "can u show me a picture" after 7 notebooks at $2 each
-    # got a bare rectangle (QA round, 2026-11-22).
+    # area of a circle?" got a bare circle (live, 2026-11-21). Nor does one of the problem
+    # worked on: "can u show me a picture" after 7 notebooks at $2 each got a bare rectangle.
     unasked = wanted[1] != "asked"
     held_to = None if unasked else [line, *topic]
     if fence and (unasked or shows_it(read.result())) and names_nothing(fence, held_to):

@@ -21,6 +21,7 @@ with no read, the line is read as before.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -31,11 +32,14 @@ from pydantic import BaseModel
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn
 from app.models.routing_lanes import ROUTING
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.turn_reading.continued_problem import adds_to_problem, continue_problem, problem_at
 from app.modules.turn_reading.lesson_flow import lesson_step
-from app.modules.turn_reading.see_request import asks_to_see
-from app.services.stem.problem_followup import message_role_content
+from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_moving
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_heading
+from app.services.stem.problem_followup import message_role_content, stated_numbers
 from app.services.subjects.registry import subject_adapter
+from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -58,8 +62,13 @@ _SYSTEM = (
     "working, the steps or an explanation rather than a picture, or when no message states "
     "it. last is the number of the latest numbered user message that still belongs to "
     "that problem: the message itself, or a later follow-up that changes it or asks more "
-    "of it; never one that starts another problem. Reply with JSON only: "
-    '{"message": 3, "last": 4} or {"message": null}.'
+    "of it; never one that starts another problem. Set motion true when they want to see "
+    "the physical motion play, even if they ask for explanation too. A graph or a static "
+    "diagram alone has motion false. Set replay true only for showing the "
+    "same physical motion or chemical process with the same givens and result, and nothing "
+    "else. False if they also want explanation or other work. False for "
+    "changed conditions, a different quantity, a graph or a molecular structure. JSON only: "
+    '{"message": 3, "last": 4, "motion": true, "replay": true} or {"message": null}.'
 )
 
 
@@ -89,6 +98,8 @@ class ContinuationPick(BaseModel):
 class ReferentPick(BaseModel):
     message: int | None = None
     last: int | None = None
+    replay: bool = False
+    motion: bool = False
 
 
 @dataclass(frozen=True)
@@ -100,6 +111,8 @@ class Referent:
 
     problem: str | None
     last: str | None = None
+    replay: bool = False
+    motion: bool = False
 
 
 def asks_for_a_referent(line: str) -> bool:
@@ -114,6 +127,84 @@ def chat_before(recent: Sequence[Any], line: str) -> list[tuple[str, str]]:
     if out and out[-1][0] == "user" and collapse_ws(out[-1][1]) == collapse_ws(line):
         out.pop()
     return out[-_WINDOW:]
+
+
+def _same_picture(source: str, prior: str, request: str, reply: str) -> bool:
+    """Recognise only the same verified result and the complete set of its pictures."""
+    picture = reply.strip()
+    fences = list(iter_fences(picture))
+    if not fences or any(not f.closed for f in fences) or fences[-1].end != len(picture):
+        return False
+    answer, *views = fences
+    previous = [f for f in iter_fences(prior) if f.closed]
+    if not views:
+        return (
+            answer.lang in APP_PICTURES
+            and not answer.start
+            and asks_to_see(request)
+            and any(prior[f.start : f.end].strip() == picture for f in previous)
+        )
+    heading = picture[: answer.start].strip()
+    if (
+        answer.lang != "answer"
+        or not picture[answer.body_start : answer.body_end].startswith(
+            VERIFIED_ANSWER_MARKER + "\n"
+        )
+        or any(
+            picture[left.end : right.start].strip()
+            for left, right in zip(fences, views, strict=False)
+        )
+        or any(f.lang not in APP_PICTURES for f in views)
+        or not any(f.lang in {"chem_scene", "simulation"} for f in views)
+    ):
+        return False
+    # An unchanged species name can include digits. Strip only complete identifiers
+    # present in the source, never a coefficient, standalone number or changed species.
+    if any(f.lang == "chem_scene" for f in views):
+        identifiers = set(_IDENTIFIER.findall(source))
+        request = _IDENTIFIER.sub(lambda m: "" if m[0] in identifiers else m[0], request)
+    if stated_numbers(request):
+        return False
+    answers = [prior[f.start : f.end].strip() for f in previous if f.lang == "answer"]
+    if answers != [picture[answer.start : answer.end].strip()]:
+        return False
+    before = [prior[f.start : f.end].strip() for f in previous if f.lang in APP_PICTURES]
+    after = [picture[f.start : f.end].strip() for f in views]
+    # A replay may describe the animation before showing the identical checked
+    # cards. Require an explicit motion request for that narrated form.
+    narrated = bool(heading and answer_heading(heading) != "")
+    if sorted(before) == sorted(after):
+        return not narrated or asks_to_see_moving(request)
+    if narrated:
+        return False
+    # First playback can add motion to a numerical solve, keeping every other view.
+    return (
+        asks_to_see(request)
+        and not any(f.lang in {"simulation", "chem_scene"} for f in previous)
+        and sorted(before)
+        == sorted(
+            picture[f.start : f.end].strip()
+            for f in views
+            if f.lang not in {"simulation", "chem_scene"}
+        )
+        and len(after) == len(before) + 1
+    )
+
+
+_IDENTIFIER = re.compile(r"\b[A-Z][a-zA-Z0-9]*\b")
+
+
+def problem_end(exchanges: Sequence[tuple[str, str]]) -> int:
+    """A chain of identical replays leaves its source problem current."""
+    end = len(exchanges)
+    while end >= 4:
+        prior, request, reply = exchanges[end - 3 : end]
+        if (prior[0], request[0], reply[0]) != ("assistant", "user", "assistant"):
+            break
+        if not _same_picture(exchanges[end - 4][1], prior[1], request[1], reply[1]):
+            break
+        end -= 2
+    return end
 
 
 def _conversation(exchanges: Sequence[tuple[str, str]]) -> tuple[str, list[int]]:
@@ -221,6 +312,8 @@ async def read_referent(
     if not settings.referent_read_enabled or not (asked or asks_for_a_referent(line)):
         return None
     exchanges = chat_before(recent, line)
+    # Select the source problem, never the request that just replayed its cards.
+    exchanges = exchanges[: problem_end(exchanges)]
     conversation, numbered = _conversation(exchanges)
     if not numbered:
         return None
@@ -235,7 +328,9 @@ async def read_referent(
         return None
     last = read.last if read.last is not None and read.message <= read.last else None
     through = exchanges[numbered[last - 1]][1] if last and last <= len(numbered) else None
-    return Referent(problem_at(exchanges, numbered[read.message - 1]).setup, through)
+    return Referent(
+        problem_at(exchanges, numbered[read.message - 1]).setup, through, read.replay, read.motion
+    )
 
 
 _KEPT_CONTINUATION = "continuation"

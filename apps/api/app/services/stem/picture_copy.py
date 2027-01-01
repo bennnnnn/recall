@@ -25,3 +25,14 @@ DRAWN_PICTURE_NOTE = (
     "no section, heading, sketch or words of the reply's own. "
     f"{PICTURE_PLACEMENT_RULE}"
 )
+
+
+# A figure may be checked in parallel with the explanation. Its absence from
+# the prompt says nothing about whether the app can show it.
+PENDING_PICTURE_NOTE = (
+    "The app handles the entire visual request separately, including playback and any "
+    "notice if a visual is unavailable. Your task is the subject explanation only. "
+    "Give the scientific reasoning or calculations requested. End there. "
+    "Omit visual instructions, substitute scenes, narration of frames, capability claims "
+    "and comments about the interface. Never invent details of a picture you cannot see."
+)

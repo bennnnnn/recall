@@ -70,6 +70,8 @@ def resolve_subject_followup(
     continued: str | None = None,
     figures: bool = False,
     asked: bool = False,
+    replay: bool = False,
+    checking_answer: bool = False,
 ) -> SubjectFollowup:
     """``referent``: the earlier problem a model read as the "it" of "draw it" or "show it"
     (``chat.decision.referent_read``). A curve or a shape is drawn by maths, a scene by physics; a
@@ -90,6 +92,32 @@ def resolve_subject_followup(
         # "Show me that" after a solve is its working, as before: before any drawing.
         return SubjectFollowup(math=math)
     if referent is not None:
+        from app.modules.chat.decision.posed_read import states_new_values
+
+        if (asked or replay) and states_new_values(content, referent):
+            # The turn reader classifies the reply as an answer and a separate
+            # read selects the motion. Never reuse a given the student restates,
+            # or treat multiple numbers as a single proposed result.
+            if checking_answer and not replay:
+                from app.services.stem.problem_followup import stated_numbers
+
+                physics = subject_adapter("physics").followups
+                if stated_numbers(content).total() == 1 and not physics.restates(referent, content):
+                    return SubjectFollowup(
+                        physics=physics.shown_problem(content, history, referent, asked=True)
+                    )
+            # A subject's presentation grammar can recognize a pure request
+            # for a view (including its dimensionality) without changing data.
+            shape = subject_adapter("chemistry").followups.shown_problem(content, history)
+            return SubjectFollowup(chemistry=shape if shape == referent else None)
+        # A read may request a graph or an explanation alongside the same process.
+        # Keep the solver data in either case. Only a pure replay skips narration.
+        if asked or replay:
+            chemistry = subject_adapter("chemistry").followups.shown_problem(
+                content, history, referent, asked=True
+            )
+            if chemistry is not None:
+                return SubjectFollowup(chemistry=chemistry)
         shown = _shown(content, history, referent, figures=figures, asked=asked)
         if shown.found:
             return shown
@@ -108,7 +136,10 @@ Change = tuple[str | None, str | None]
 
 
 def resolve_posed_followup(
-    content: str, problem: str, reply: str, changes: Sequence[Change] | None
+    content: str,
+    problem: str,
+    reply: str,
+    changes: Sequence[Change] | None,
 ) -> SubjectFollowup:
     """The follow-up to a problem a model read the line as referring to (``chat.decision.posed_read``):
     solved whole, as typed. ``changes`` (each the given as the problem writes it, and the
@@ -138,7 +169,16 @@ def resolve_posed_followup(
     changed = followups.changed_problem(problem, named)
     # Every value the line states, not only those the read named, and no question of its own.
     news = [new for _given, new in named]
-    if changed is None or not followups.takes_every_change(problem, changed, content, news):
+    # A replacement can quote both sides. Count the old value only when the
+    # same pair names it, both messages contain it and its units check out.
+    from app.modules.chat.decision.posed_read import states_new_values
+
+    quotes = [old for old, _ in named if old and old in content and old in problem]
+    if quotes and states_new_values(" ".join(quotes), problem):
+        return rewritten
+    if changed is None or not followups.takes_every_change(
+        problem, changed, content, [*news, *quotes]
+    ):
         return rewritten
     # A line that is only the change ("What if T_C = 200 K?") is the problem, as typed, and
     # its card answers it. A line that says more ("... Give the answer in nN and explain why

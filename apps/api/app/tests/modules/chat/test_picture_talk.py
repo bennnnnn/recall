@@ -56,7 +56,6 @@ def test_a_denial_or_an_offer_of_a_picture_drawn_comes_off(said: str) -> None:
         ("The acceleration is 3.21 m/s², as the app's graph shows.", _BOTH),
         ("1. The app's diagram shows W = 98.1 N, N = 84.96 N.", _BOTH),
         ("The app can't animate this, but the graph of v is a line of slope 3.21.", _BOTH),
-        ("I can't draw the v–t graph here, but v rises from 0 to 16 m/s over 5 s.", _BOTH),
         (
             "I can draw the three graphs for the first 3 seconds if you want them as pictures.",
             _BOTH,
@@ -361,3 +360,33 @@ async def test_a_flowchart_the_message_asks_for_keeps_its_offer() -> None:
     ctx = _ctx(line, _read(subject="physics", picture="diagram"))
     said = "I can explain each force, or provide a flowchart of the method."
     assert said in held_to_the_ask(f"{said}\n\n{_SCENE}\n", ctx, "en")
+
+
+def test_split_denial_preserves_the_entire_scientific_claim() -> None:
+    text = "I can't draw the v–t graph here, but v rises from 0 to 16 m/s over 5 s."
+    assert without_picture_talk(text, _BOTH) == "v rises from 0 to 16 m/s over 5 s."
+    assert without_picture_talk(text, _DIAGRAM_ONLY) == text
+
+
+@pytest.mark.parametrize(
+    "scene",
+    [
+        '```chem_scene\n{"transfers":[{"element":"H"}]}\n```',
+        '```simulation\n{"bodies":[{"path":[[0,0],[1,0]]}]}\n```',
+    ],
+)
+def test_motion_denial_requires_motion_data_and_keeps_the_lesson(scene: str) -> None:
+    claim = "I can't animate it here, but the total is 4 mol."
+    still = '```chem_scene\n{"kind":"vsepr"}\n```'
+    text = f"Working. {claim}\n\n{scene}"
+    assert without_picture_talk(text, _DIAGRAM_ONLY) == f"Working. The total is 4 mol.\n\n{scene}"
+    static = text.replace(scene, still)
+    assert without_picture_talk(static, _DIAGRAM_ONLY) == static
+    for claim in ("I can't simulate that.", "I cannot animate this directly."):
+        assert (
+            without_picture_talk(f"Working. {claim}\n\n{scene}", _DIAGRAM_ONLY)
+            == f"Working.\n\n{scene}"
+        )
+    for claim in ("I can't animate a collision.", "I cannot simulate that without friction."):
+        other = f"Working. {claim}\n\n{scene}"
+        assert without_picture_talk(other, _DIAGRAM_ONLY) == other

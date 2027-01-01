@@ -391,17 +391,25 @@ def _looks_like_compound(name: str) -> bool:
     return any(word in COMMON_COMPOUNDS or word.endswith(COMPOUND_ENDINGS) for word in name.split())
 
 
-def extract_compound_name(content: str) -> str | None:
+# Courtesy, and how to see it: no second target ("caffeine, please", "benzene in 3D").
+_SAID_BESIDE = re.compile(r"\b(?:please|pls|thanks|thank\s+you|in\s+[23]\s?-?d)\b", re.IGNORECASE)
+
+
+def extract_compound_name(content: str, *, whole_target: bool = False) -> str | None:
     """Return a conservative PubChem lookup candidate."""
     if _NOT_A_COMPOUND.search(content):
         return None
     explicit = _EXPLICIT_NAME_RE.search(content)
-    if explicit is not None:
-        return _clean_name(explicit.group(1))
-    bare = _BARE_NAME_RE.search(content)
-    if bare is None:
+    match = explicit or _BARE_NAME_RE.search(content)
+    if match is None:
         return None
-    name = _clean_name(bare.group(1))
-    if name is None or not _looks_like_compound(name):
+    # A lookup can give context for one name in a larger question. A direct
+    # structure reply must cover the target completely, or the figure reader
+    # needs to see the entire request (including any other molecules).
+    rest = _SAID_BESIDE.sub(" ", content[match.end(1) :])
+    if whole_target and any(c.isalnum() for c in rest):
+        return None
+    name = _clean_name(match.group(1))
+    if name is None or (explicit is None and not _looks_like_compound(name)):
         return None
     return name

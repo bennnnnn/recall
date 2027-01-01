@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import ClassVar, Literal
 
 from app.modules.chemistry.schemas import ChemistryIntent
+from app.modules.chemistry.schemas.scene import BalanceScene
 from app.modules.chemistry.solvers import ChemistryResult, solve_chemistry
 from app.modules.chemistry.solvers.display import verified
 from app.services.solving import ImpossibleProblemError, SolveServiceError, VerifiedSolveBlock
@@ -37,6 +38,23 @@ def _bullet_rows(text: str) -> str:
     return "\n".join(f"- {line.strip()}" for line in text.splitlines() if line.strip())
 
 
+def _scene_note(result: ChemistryResult) -> str:
+    """Describe only the visuals that the phone will receive with this solve."""
+    if result.scene is None:
+        return ""
+    if isinstance(result.scene, BalanceScene) and result.scene.transfers:
+        return (
+            "\nThe verified atom tally includes an animation regrouping reactants into "
+            "products using these coefficients. This fulfills the animation request. "
+            "Explain conservation if asked, without claiming a reaction mechanism or "
+            "describing playback, availability, colors or positions."
+        )
+    return (
+        "\nA static chemistry card accompanies the verified result. "
+        "Do not promise motion or invent details of its appearance."
+    )
+
+
 def _prompt_text(result: ChemistryResult) -> str:
     given = "\n".join(f"- {item}" for item in result.given)
     substitution = "\n".join(_bullet_rows(item) for item in result.substitution)
@@ -65,6 +83,7 @@ def _prompt_text(result: ChemistryResult) -> str:
         f"{rows}:\n{substitution}\n"
         f"Verified answer:\n{_bullet_rows(result.answer)}\n"
         "Use the verified answer verbatim. Do not emit answer, smiles, or chem_scene fences."
+        f"{_scene_note(result)}"
     )
 
 

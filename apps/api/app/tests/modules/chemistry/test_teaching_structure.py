@@ -7,6 +7,7 @@ RDKit holds it to one molecule worth drawing. Anything else draws nothing.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -198,3 +199,119 @@ async def test_no_read_past_the_spend_cap_or_in_an_outage(gate: AsyncMock) -> No
     ):
         assert await figure.read_compound(_settings(), "What is ibuprofen?", []) is None
     call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_explicit_comparisons_keep_both_verified_structures_or_neither() -> None:
+    from app.modules.chemistry.fence import enrich_chemistry_fences
+
+    question = "Compare the shapes and bond angles of CO2 and H2O. Show both models."
+    selected = figure.CompoundRead(name="CO2", second="H2O")
+    lookup = AsyncMock(side_effect=["O=C=O", "O", "O=C=O", None])
+    with (
+        patch(
+            "app.gateways.structured_completion.complete_structured",
+            AsyncMock(return_value=selected),
+        ),
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.core.redis.get_redis_client", return_value=None),
+        patch.object(figure, "pubchem_structure", lookup),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        pair = await figure.draw_structure(question, [], _settings(), asked=True)
+        assert pair and pair.count("```smiles") == 2
+        assert enrich_chemistry_fences(pair).count("```molecule3d") == 2
+        assert await figure.draw_structure(question, [], _settings(), asked=True) is None
+        lookup.reset_mock()
+        assert (
+            await figure.draw_structure("Draw CO2.", ["Show H2O."], _settings(), asked=True) is None
+        )
+        lookup.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_failed_comparison_cancels_the_other_structure_lookup() -> None:
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def lookup(name: str) -> str:
+        if name == "ethanol":
+            await started.wait()
+            raise OSError("lookup failed")
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "O"
+
+    with (
+        patch.object(figure, "read_compound", AsyncMock(return_value=("ethanol", "propanol"))),
+        patch.object(figure, "pubchem_structure", lookup),
+        pytest.raises(OSError, match="lookup failed"),
+    ):
+        await figure.draw_structure("Compare ethanol and propanol.", [], _settings(), asked=True)
+    assert cancelled.is_set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "view", "name"),
+    [
+        ("For 2H2 + O2 -> 2H2O I have 5 mol H2 and 2 mol O2. Animate it.", "balance", ""),
+        ("For 2H₂ + O₂ → 2H₂O I have 5 mol H₂ and 2 mol O₂. Animate it.", "balance", ""),
+        ("Draw the Lewis structure and shape of water.", "vsepr", "water"),
+    ],
+)
+async def test_requested_scene_is_built_from_the_current_question(
+    question: str, view: str, name: str, thread_sympy_executor: None
+) -> None:
+    import json
+
+    selected = figure.CompoundRead.model_validate({"scene": view, "name": name})
+    with patch.object(figure, "read_compound", AsyncMock(return_value=selected)):
+        fence = await ChemistryFigure().draw(question, [], _settings(), asked=True)
+        assert fence and fence.startswith("```chem_scene\n")
+        scene = json.loads(fence.splitlines()[1])
+        assert scene["kind"] == view
+        if view == "balance":
+            assert len(scene["transfers"]) == 6
+            assert {r["element"]: r["left"] for r in scene["rows"]} == {"H": 4, "O": 2}
+            assert all(r["left"] == r["right"] for r in scene["rows"])
+        else:
+            assert scene["geometry"] == "bent" and scene["lone_pairs"] == 2
+        assert (
+            await ChemistryFigure().draw("Draw NaCl", [question], _settings(), asked=True) is None
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_scene_of_an_earlier_compound_falls_back_to_its_structure() -> None:
+    """ "Tell me about ammonia", then "draw its Lewis structure": nothing was drawn."""
+    read = figure.CompoundRead(scene="vsepr", name="ammonia")
+    line = "draw its Lewis structure"
+    with (
+        patch.object(figure, "read_compound", AsyncMock(return_value=read)),
+        patch.object(figure, "pubchem_structure", AsyncMock(return_value="N")),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        fence = await figure.draw_structure(
+            line, ["Tell me about ammonia"], _settings(), asked=True
+        )
+        assert fence and "```smiles" in fence
+        assert await figure.draw_structure(line, ["Hi"], _settings(), asked=True) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("Show me the structure of caffeine, please", "caffeine"),
+        ("Draw the structure of benzene in 3D", "benzene"),
+        ("Show me the structure of caffeine and aspirin", None),
+    ],
+)
+def test_courtesy_and_view_words_are_no_second_target(line: str, name: str | None) -> None:
+    from app.modules.chemistry.request import extract_compound_name
+
+    assert extract_compound_name(line, whole_target=True) == name
