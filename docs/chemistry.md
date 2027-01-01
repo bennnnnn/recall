@@ -61,6 +61,9 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    one module per topic, read labelled phrasings ("Strong acid: 0.01 M HCl", "M1 = 2 M,
    V1 = 50 mL"). The first that returns an intent wins, so `registry.py` lists them in
    the order they run.
+   In a mass–mole conversion for one substance, a final instruction such as
+   “Use a molar mass of 24 g/mol” or “(M = 24.0 g/mol)” supplies the value and precision
+   for the working and answer. An ambiguous molar mass leaves the calculation unverified.
    A question in its own words ("What is the pH of 0.01 M HCl?") is read by the
    **binder** (`binding.py`) once every template has declined. It uses the law engine
    physics uses (`services/law_binding`):
