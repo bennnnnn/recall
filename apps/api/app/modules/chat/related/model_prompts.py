@@ -6,10 +6,11 @@ problems ("x² = 4" gives "Solve x² = x + 1", "how to become smart" gives "Effe
 reading"), never a what-if or a why about the answer just given; none to three of them.
 """
 
+import json
 from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 _MARKER = "<raylem-questions>"
 _MAX_TRAILER = 4096
@@ -94,6 +95,8 @@ class QuestionStream:
             yield pending
         if trailer is not None and len(trailer) <= _MAX_TRAILER:
             try:
-                self.result = RelatedQuestions.model_validate_json(trailer, strict=True)
-            except ValidationError:
+                # The object alone: models often close the marker like a tag after it.
+                listed, _end = json.JSONDecoder().raw_decode(trailer.lstrip())
+                self.result = RelatedQuestions.model_validate(listed, strict=True)
+            except (ValueError, RecursionError):
                 pass

@@ -50,8 +50,10 @@ async def _tokens(*pieces: str) -> AsyncIterator[str]:
         yield piece
 
 
-async def test_metadata_is_hidden_at_every_chunk_boundary() -> None:
-    whole = _ANSWER + "\n" + _METADATA
+@pytest.mark.parametrize("closing", ["", "</raylem-questions>", "\n</raylem-questions>\n"])
+async def test_metadata_is_hidden_at_every_chunk_boundary(closing: str) -> None:
+    # Models often close the marker like a tag ("how to become smart", live 2027-01-01).
+    whole = _ANSWER + "\n" + _METADATA + closing
     for index in range(len(whole) + 1):
         parser = QuestionStream()
         output = [s async for s in parser.answer(_tokens(whole[:index], whole[index:]))]
