@@ -1250,9 +1250,10 @@ async def test_plot_uses_the_answer_card_axes(
 
 
 @pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize("subject", ["maths", "physics"])
 @pytest.mark.parametrize("resolved", [True, False])
 async def test_a_requested_plot_uses_only_resolved_history(
-    monkeypatch: pytest.MonkeyPatch, resolved: bool
+    monkeypatch: pytest.MonkeyPatch, resolved: bool, subject: str
 ) -> None:
     from app.modules.chat.decision import referent_read
     from app.modules.physics.scene_drawing import figure_read
@@ -1270,8 +1271,8 @@ async def test_a_requested_plot_uses_only_resolved_history(
     monkeypatch.setattr(figure_read, "read_physics_picture", select_axes)
     ctx = _ctx(
         line,
-        live_read=_read(subject="physics", picture="graph", follow="draw"),
-        recent_messages=_chat(source, line),
+        live_read=_read(subject=subject, picture="graph", follow="draw"),
+        recent_messages=_chat("Earlier exercise", source, line),
     )
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     assert ctx.figure is not None

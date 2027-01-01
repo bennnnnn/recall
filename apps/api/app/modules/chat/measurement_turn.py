@@ -53,8 +53,7 @@ async def measurement_for_turn(
     settings: Settings, ctx: StreamContext, read: TurnDecision | None, previous: list[str]
 ) -> Measurement | None:
     """A fresh set always supersedes history. Never guess between earlier sets."""
-    measure = SUBJECT_HINTS["physics"].measurement_note
-    if not measure or not read or read.subject not in {"physics", "maths"} or ctx.verified_subject:
+    if not read or read.subject not in {"physics", "maths"} or ctx.verified_subject:
         return None
     source = ctx.user_message_content or ""
     if not _candidate(source):
@@ -69,7 +68,13 @@ async def measurement_for_turn(
             source = ctx.followup_problem
         else:
             source = previous[0] if len(previous) == 1 else ""
-        if not _candidate(source):
-            return None
+    return await measurement_from(settings, source)
+
+
+async def measurement_from(settings: Settings, source: str) -> Measurement | None:
+    """Read either the current dataset or a problem selected by the picture read."""
+    measure = SUBJECT_HINTS["physics"].measurement_note
+    if not measure or not _candidate(source):
+        return None
     note = await read_off_loop(measure, source, timeout=settings.subject_read_timeout_seconds)
     return Measurement(source, note) if note else None

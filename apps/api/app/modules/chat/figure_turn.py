@@ -1,16 +1,8 @@
-"""A maths question's picture: started beside the reply, added under it.
+"""Build a verified or teaching picture alongside the reply.
 
-The turn's read (``chat.decision.turn_decision``) says what the message asks to see. When it is a
-maths question asking for a graph or a diagram, and no solve drew the whole picture already
-(a graph), maths reads what to draw and draws it from the question's own values
-(``SubjectFigure``), while the reply streams. A maths question that asks to see nothing is
-read too, told to draw only a figure that helps teach it (a shape it measures, angles,
-points, a number line), so a student need not ask (``teaching_figures_enabled``); a
-chemistry question likewise gets the structure of the one compound it is about. Finalize waits a little for it once the reply
-is done, and adds it when it shows what the reply's own pictures do not, under the empty
-heading the reply gave it (``picture_section``) or else under the reply, taking the model's
-own sketch of it out. No read, a read that says no picture, or a picture
-that does not hold: the reply is saved as it is. Nothing here raises into a turn.
+The read selects a subject. Measured data may use a physics plot even on a
+maths turn. Finalization keeps only pictures the reply still needs, under the
+matching heading or at the end. A failed drawing leaves the reply intact.
 """
 
 from __future__ import annotations
@@ -34,7 +26,7 @@ from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.chat.measurement_turn import measurement_for_turn
+from app.modules.chat.measurement_turn import measurement_for_turn, measurement_from
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
@@ -353,6 +345,10 @@ async def _draw(
         topic = [] if line == data.source else [data.source]
     else:
         topic, resolved = await _topic(settings, read, line, recent)
+        if topic and not solved_by and decision and decision.follow == "draw":
+            if resolved or len(topic) == 1:
+                data = await measurement_from(settings, "\n".join(topic))
+                resolved = resolved or data is not None
     if drawn_from is not None:
         drawn_from[:] = [line, *topic]
     unasked = wanted[1] != "asked"
