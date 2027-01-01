@@ -6,6 +6,7 @@ import math
 import pytest
 
 from app.modules.physics.scene_drawing.figure_read import problem_fences
+from app.modules.physics.scene_drawing.fit_picture import FitPicture
 from app.modules.physics.scene_drawing.quantity_roles import setup_prompt
 
 
@@ -213,11 +214,35 @@ def test_prefixed_components_allow_conversion_roundoff() -> None:
     ],
 )
 def test_velocity_fit_uses_the_complete_answer_dimension(value: str, unit: str, slope: str) -> None:
-    from app.modules.physics.scene_drawing.fit_picture import FitPicture
-
     source = "Velocity (m/s): 2,4,6,8. Time (s): 1,2,3,4."
     choice = dict(kind="fit", x="Velocity", x_unit="m/s", y="Time", y_unit="s")
     (plot,) = problem_fences([json.dumps(choice)], source, [], False)
     assert isinstance(plot, FitPicture)
     body = f"```answer\nverified: false\nm = {value}\\,\\mathrm{{{unit}}}\n```"
     assert f"Slope {slope}," in (plot.for_reply(body) or "")
+
+
+def _spring_fit() -> FitPicture:
+    source = "Extensions in cm: 1.1, 2.0, 3.2, 3.9. Loads in N: 2, 4, 6, 8."
+    choice = dict(kind="fit", x="Extensions", x_unit="cm", y="Loads", y_unit="N")
+    (plot,) = problem_fences([json.dumps(choice)], source, [], False)
+    assert isinstance(plot, FitPicture)
+    return plot
+
+
+@pytest.mark.parametrize("unit", ["cm/N", "cm\\,N^{-1}"])
+def test_a_slope_with_its_uncertainty_chooses_its_axes(unit: str) -> None:
+    plot = _spring_fit()
+    answer = f"**Answer**\n$m = (0.48 \\pm 0.02)\\,\\mathrm{{{unit}}}$"
+    assert plot.swapped and plot.for_reply(answer) == plot.swapped
+
+
+@pytest.mark.parametrize(("mark", "kept"), [("line", False), ("step-after", True)])
+def test_a_stepped_curve_is_no_copy_of_the_fit(mark: str, kept: bool) -> None:
+    plot = _spring_fit()
+    axes = {a: {"field": a, "type": "quantitative"} for a in ("x", "y")}
+    shape = {"type": "line"} | ({"interpolate": mark} if kept else {})
+    rows = [{"x": x, "y": y} for x, y in plot.points]
+    chart = json.dumps({"data": {"values": rows}, "mark": shape, "encoding": axes})
+    text = f"Here.\n\n```chart\n{chart}\n```"
+    assert ("```chart" in plot.without_duplicates(text, plot)) is kept
