@@ -6,14 +6,14 @@
  * API's to one (`workedWords.test.ts`).
  */
 export const WORKED_WORDS = {
-  en: { given: "Given", required: "Required", solution: "Solution", substitution: "Substitution", steps: "Steps", answer: "Answer", where: "where", solve_for: "Solve for {symbol}" },
-  es: { given: "Datos", required: "Incógnita", solution: "Solución", substitution: "Sustitución", steps: "Pasos", answer: "Respuesta", where: "donde", solve_for: "Despejamos {symbol}" },
-  fr: { given: "Données", required: "Inconnue", solution: "Solution", substitution: "Application numérique", steps: "Étapes", answer: "Réponse", where: "où", solve_for: "On isole {symbol}" },
-  pt: { given: "Dados", required: "Incógnita", solution: "Solução", substitution: "Substituição", steps: "Passos", answer: "Resposta", where: "onde", solve_for: "Isolamos {symbol}" },
-  ru: { given: "Дано", required: "Найти", solution: "Решение", substitution: "Подстановка", steps: "Шаги", answer: "Ответ", where: "где", solve_for: "Выразим {symbol}" },
-  tr: { given: "Verilenler", required: "İstenen", solution: "Çözüm", substitution: "Yerine koyma", steps: "Adımlar", answer: "Yanıt", where: "burada", solve_for: "{symbol} yalnız bırakılır" },
-  am: { given: "የተሰጠ", required: "የሚፈለገው", solution: "መፍትሄ", substitution: "እሴቶቹን መተካት", steps: "ደረጃዎች", answer: "መልስ", where: "እዚህ", solve_for: "{symbol}ን ለብቻው ማውጣት" },
-  hi: { given: "दिया गया", required: "ज्ञात करना है", solution: "हल", substitution: "मान रखने पर", steps: "चरण", answer: "उत्तर", where: "जहाँ", solve_for: "{symbol} को अलग करते हैं" },
+  en: { given: "Given", required: "Required", solution: "Solution", substitution: "Substitution", steps: "Steps", answer: "Answer", check: "Check", where: "where", solve_for: "Solve for {symbol}" },
+  es: { given: "Datos", required: "Incógnita", solution: "Solución", substitution: "Sustitución", steps: "Pasos", answer: "Respuesta", check: "Comprobación", where: "donde", solve_for: "Despejamos {symbol}" },
+  fr: { given: "Données", required: "Inconnue", solution: "Solution", substitution: "Application numérique", steps: "Étapes", answer: "Réponse", check: "Vérification", where: "où", solve_for: "On isole {symbol}" },
+  pt: { given: "Dados", required: "Incógnita", solution: "Solução", substitution: "Substituição", steps: "Passos", answer: "Resposta", check: "Verificação", where: "onde", solve_for: "Isolamos {symbol}" },
+  ru: { given: "Дано", required: "Найти", solution: "Решение", substitution: "Подстановка", steps: "Шаги", answer: "Ответ", check: "Проверка", where: "где", solve_for: "Выразим {symbol}" },
+  tr: { given: "Verilenler", required: "İstenen", solution: "Çözüm", substitution: "Yerine koyma", steps: "Adımlar", answer: "Yanıt", check: "Sağlama", where: "burada", solve_for: "{symbol} yalnız bırakılır" },
+  am: { given: "የተሰጠ", required: "የሚፈለገው", solution: "መፍትሄ", substitution: "እሴቶቹን መተካት", steps: "ደረጃዎች", answer: "መልስ", check: "ማረጋገጫ", where: "እዚህ", solve_for: "{symbol}ን ለብቻው ማውጣት" },
+  hi: { given: "दिया गया", required: "ज्ञात करना है", solution: "हल", substitution: "मान रखने पर", steps: "चरण", answer: "उत्तर", check: "जाँच", where: "जहाँ", solve_for: "{symbol} को अलग करते हैं" },
 } as const;
 
 type HeadingKind = "given" | "required" | "solution" | "substitution" | "steps" | "answer";

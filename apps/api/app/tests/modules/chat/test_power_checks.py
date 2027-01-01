@@ -25,6 +25,11 @@ from app.tests.behavior.harness import route_case, saved_reply
             "Solve x^4=16 over the complex numbers and check all roots.",
             [(r"x = \pm 2 \text{ or } x = \pm 2 i", 4)],
         ),
+        (
+            "Solve x^4=16 for x over the complex numbers and check all roots.",
+            [(r"x = \pm 2 \text{ or } x = \pm 2 i", 4)],
+        ),
+        ("Solve x^4=16 for x over the real numbers and check.", [(r"x = \pm 2", 2)]),
         ("Solve x^4=0 and check.", [("x = 0", 1)]),
     ],
 )

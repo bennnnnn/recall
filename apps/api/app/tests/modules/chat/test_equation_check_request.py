@@ -37,6 +37,10 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
             r"\text{For } x = 3:",
         ),
         ("2x + 5 = 19 and verify it by plugging it back in.", "x = 7", "19 = 19"),
+        ("Solve 2x+4=10 and check, please", "x = 3", "10 = 10"),
+        ("Solve 2x+4=10 and check it for me", "x = 3", "10 = 10"),
+        ("Solve 3x=9 for x and check.", "x = 3", "9 = 9"),
+        ("Solve 3x=9 for x, then verify your answer too, thanks!", "x = 3", "9 = 9"),
     ],
 )
 async def test_one_equation_and_its_check_survive_a_two_result_read(
@@ -97,6 +101,7 @@ def test_only_a_complete_equation_and_its_check_are_one_lesson(line: str) -> Non
         "Solve 3x+7=19 and check x^2.",
         "Solve 2x=6, then check it. What is 3+5?",
         "Solve 2x=8 and check θ.",
+        "Solve 3x=9 for x and check y.",
     ],
 )
 async def test_a_substitution_cannot_claim_a_different_task(question: str) -> None:
@@ -109,6 +114,20 @@ async def test_a_substitution_cannot_claim_a_different_task(question: str) -> No
     ctx = _ctx(question, instant_reply=None, verified_subject=block, live_read=read)
     await write_the_rest(ctx, settings)
     assert isinstance(ctx.verified_subject, VerifiedMathBlock) and ctx.verified_subject.partial
+
+
+@pytest.mark.parametrize(
+    ("line", "read"),
+    [
+        ("Solve 3x=9 for y and check.", False),
+        ("Solve 2x=8 and check 4x.", False),
+        # Words alone name no other value: the leftover-word guard reads them.
+        ("Solve 2x=8 and check, cheers mate", None),
+        ("Solve 2x=8 and show a check", None),
+    ],
+)
+def test_a_remainder_is_another_task_only_when_it_names_a_value(line: str, read: object) -> None:
+    assert equation_check_request(line) is read
 
 
 def test_chat_openers_cannot_consume_the_start_of_an_instruction() -> None:
