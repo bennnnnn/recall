@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import re
 
+from app.modules.physics.ask import quantity_questions
 from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.question_split import MAX_PARTS
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.split_parts import part_readings
 
@@ -95,4 +97,11 @@ def setup_readings(text: str) -> list[PhysicsIntent]:
         intent = extract_physics_intent(reading)
         if intent is not None and intent.physics_op:
             readings.append(intent)
+    # A single setup can ask for several quantities under one verb. Use
+    # the ordinary readers, keeping every given, only if the full read failed.
+    if not readings and len(texts) <= 2:
+        for question in quantity_questions(text, MAX_PARTS):
+            intent = extract_physics_intent(question)
+            if intent is not None and intent.physics_op:
+                readings.append(intent)
     return readings
