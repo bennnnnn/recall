@@ -6,11 +6,14 @@ import pytest
 
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.math.request_consumption import request_consumption_complete
+from app.modules.math.response_intent import classify_math_response_intent
 from app.modules.math.schemas.teaching import ProbabilityTreeSpec
+from app.modules.math.subject import one_teaching_request
 from app.modules.math.tex_numbers import fraction_tex
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.needs import needs_symbolic
+from app.modules.math.tools.prompt import _withhold_hint_answer
 from app.modules.math.tools.school.bag_draws import bag_draws_probability
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -127,3 +130,20 @@ def test_no_part_of_a_tree_question_is_a_picture_to_paint_or_look_up(question: s
 def test_a_second_request_beside_a_tree_still_stands(other: str) -> None:
     tree = "A bag has 3 red and 2 green balls. Draw twice without replacement. Show a probability tree."
     assert len(plan_turn(f"{tree} {other}").parts) > 1
+
+
+@pytest.mark.parametrize("picture", ["scatter plot", "dot plot"])
+def test_a_question_after_another_picture_is_not_swallowed(picture: str) -> None:
+    assert not one_teaching_request(f"Show {picture} of (1, 2), (3, 4). Also, who wrote Hamlet?")
+
+
+def test_a_hint_for_a_tree_does_not_show_the_finished_tree() -> None:
+    question = "Draw a probability tree for a fair coin. Show me a hint."
+    intent = extract_math_intent(question)
+    assert intent is not None and intent.teaching_op == "probability_tree"
+    hint = classify_math_response_intent(question)
+    assert not hint.reveal_answer
+    _, block = _block(question)
+    held = _withhold_hint_answer(block, hint)
+    assert not held.canonical_fences and "arithmetic" not in (held.direct_reply or "")
+    assert (held.direct_reply or "").startswith("**Hint:** Draw a branch")
