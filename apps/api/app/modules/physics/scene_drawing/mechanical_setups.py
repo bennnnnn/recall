@@ -9,6 +9,7 @@ from app.modules.physics.display import plain_number
 from app.modules.physics.force_mentions import force_set_aside
 from app.modules.physics.page_sense import stated_turns
 from app.modules.physics.request_context import with_request_context
+from app.modules.physics.scene_drawing.guards import swings_from_unloaded_length
 from app.modules.physics.scene_drawing.round_motion import permits_uniform_lap
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -28,6 +29,18 @@ _OTHER = re.compile(
 )
 
 
+# The solver's path starts from rest at one end of the swing. A mass already moving through
+# the middle at the start has another phase.
+_STARTS_MOVING = re.compile(
+    r"\bmoving\s+(?:to\s+the\s+)?(?:right|up|down|towards?)\w*|\bat the start\b|\bt\s*=\s*0\b",
+    re.I,
+)
+# A cube pushed under is no floating cube yet, and a hollow one's material is not its density.
+_NOT_AT_REST_OR_SOLID = re.compile(
+    r"\b(?:hollow|sealed|shell|push\w*|press(?:ed|es|ing)?|underwater|releas\w*|"
+    r"(?:fully|completely|totally)\s+(?:submerged|immersed|under\w*))\b",
+    re.I,
+)
 _LOSS = re.compile(r"\b(?:(?:air\s+)?(?:drag|resistance|friction)|damp\w*)\b")
 
 
@@ -60,6 +73,8 @@ def solved_motion(stated: Stated) -> SimulationBlockSpec | None:
     if len(values) != len(stated.left):
         return None
     if re.search(r"\bspring\b", text, re.I):
+        if _STARTS_MOVING.search(text) or swings_from_unloaded_length(text):
+            return None
         allowed = {"shm_period", "spring_max_speed", "shm_frequency"}
         roles = {"m": "kg", "k": "N/m", "amplitude": "m"}
     elif re.search(r"\b(?:upward[s]?|straight up|vertically up)\b", text, re.I) and re.search(
@@ -165,6 +180,7 @@ def floating_cube(stated: Stated) -> SimulationBlockSpec | None:
     if (
         not afloat
         or _other_effects(text)
+        or _NOT_AT_REST_OR_SOLID.search(text)
         or re.search(r"\b(?:held|load|attached|tilted|string|tether\w*)\b", text, re.I)
     ):
         return None

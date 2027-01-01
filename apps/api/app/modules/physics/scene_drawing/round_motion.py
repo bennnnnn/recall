@@ -53,7 +53,8 @@ def permits_uniform_lap(text: str) -> bool:
     if re.search(r"\b(?:angular|tangential)\s+acceleration\b", text, re.I):
         return False
     along = re.sub(r"\bacceleration\b", "", text, flags=re.I)
-    return not read_motion(along).changes_speed and not re.search(
+    motion = read_motion(along)
+    return not (motion.changes_speed or motion.turns_round) and not re.search(
         r"\b(?:vertical|banked|diameter|chang(?:e[sd]?|ing)|slowing|instantaneous|initially|"
         r"variable|var(?:y|ies|ying)|non[- ]?uniform|increas\w*|decreas\w*)\b",
         along,

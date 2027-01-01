@@ -294,6 +294,20 @@ def hangs_from_a_spring(text: str) -> bool:
     ) and _NOT_HUNG.search(text) is None
 
 
+_UNLOADED_LENGTH = re.compile(
+    r"\b(?:natural|unstretched|un-stretched|unloaded|relaxed|original|free)\s+length\b",
+    re.IGNORECASE,
+)
+
+
+def swings_from_unloaded_length(text: str) -> bool:
+    """A hanging mass let go at a stretch counted from the spring's own length. It swings about
+    where its weight already holds it, mg/k lower, so that stretch is not its amplitude: 0.5 kg
+    on 200 N/m let go 5 cm past the natural length reaches 0.51 m/s, not the 1 m/s of a 5 cm
+    swing."""
+    return hangs_from_a_spring(text) and _UNLOADED_LENGTH.search(text) is not None
+
+
 def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One mass hanging from one spring: a spring the words never hang, or two springs
     (in series, in parallel), is another oscillator."""

@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from app.core.config import Settings
+from app.modules.physics.prompt import solve_physics_request
 from app.modules.physics.scene_drawing.figure_read import problem_fences
 from app.modules.physics.schemas import SimulationBlockSpec
 
@@ -108,3 +110,46 @@ def test_hanging_release_starts_on_the_stated_side() -> None:
         ys = [y for _, y in scene.bodies[0].path]
         assert not scene.ground and ys[0] == start(ys)
         assert max(ys) - min(ys) == pytest.approx(0.1, rel=0.002)
+
+
+_HUNG = (
+    "A 0.5 kg mass hanging from a spring of stiffness 200 N/m is released from rest when the "
+    "spring is stretched 5 cm beyond its natural length. "
+)
+
+
+def test_a_stretch_from_the_natural_length_is_not_the_hanging_swing() -> None:
+    assert not problem_fences(
+        [], f"{_HUNG}Find the period and maximum speed. Animate it.", [], True
+    )
+    assert (
+        solve_physics_request(f"{_HUNG}Find the maximum speed.", Settings(), True)[0] != "verified"
+    )
+    level = f"{_HUNG}Find the maximum speed.".replace("hanging from", "on a table held by")
+    assert solve_physics_request(level, Settings(), True)[0] == "verified"
+
+
+def test_a_small_swing_keeps_the_spring_outside_the_mass() -> None:
+    scene = _scene(_SPRING.replace("5 cm", "5 mm"))
+    body = scene.bodies[0]
+    assert scene.anchor and min(x for x, _ in body.path) - body.radius > scene.anchor[0]
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        _WHEEL + " The wheel reverses direction.",
+        _SPRING.replace(
+            "is released from rest 5 cm to the right of equilibrium",
+            "oscillates with amplitude 5 cm and passes through equilibrium moving right at the start",
+        ),
+        _ELASTIC.replace("Plot force", "Plot signed restoring-force"),
+        _FLOAT.replace("uniform wooden", "sealed hollow wooden"),
+        _FLOAT.replace(
+            "What height sticks out? Sketch the waterline",
+            "The cube is pushed fully underwater and released from rest. Animate it",
+        ),
+    ],
+)
+def test_another_start_body_or_force_is_not_drawn(q: str) -> None:
+    assert not problem_fences([], q, [], True)

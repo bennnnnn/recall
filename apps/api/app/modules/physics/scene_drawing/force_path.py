@@ -188,7 +188,9 @@ def _elastic_line(text: str) -> list[tuple[float, float]]:
         r"\b(?:within the elastic limit|hooke['\u2019]?s law|linear spring)\b", text, re.I
     ):
         return []
-    if re.search(r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed)\b", text, re.I):
+    if re.search(
+        r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed|signed|restoring)\b", text, re.I
+    ):
         return []
     stated = Stated.of(text)
     if len(stated.left) != 2 or unread_in_request(stated.text):
