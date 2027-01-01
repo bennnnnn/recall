@@ -42,6 +42,8 @@ _DRIVE = re.compile(
 # A schematic with the load and effort alone is not a free-body diagram.
 _OTHER = re.compile(
     r"\b(?:pulleys?|gears?|fulcrums|levers|ramps|free[ -]body|FBD|"
+    # The pivot's own push is not drawn, so a picture of every force is another one.
+    r"forces? diagrams?|(?:all|every|each)(?: (?:of )?the)? forces?|reactions?|"
     r"horizontal(?:ly)?|vertical(?:ly)?|left|right|perpendicular|"
     r"accelerat\w*|frictional force|not|instead|except)\b",
     re.I,
@@ -151,7 +153,10 @@ def _lever(m: _Machine, question: str) -> SimulationBlockSpec | None:
     classes = _CLASS.findall(question.lower())
     if len(classes) > 1 or len(classes) != len(re.findall(r"\bclass\b", question, re.I)):
         return None
-    # Without a named class, show one possible arrangement explicitly.
+    # Without a named class, show one possible arrangement explicitly, unless the question
+    # says on which side of the pivot each force stands.
+    if not classes and re.search(r"\b(?:sides?|between)\b", question, re.I):
+        return None
     kind = _ORDER[classes[0][0] or classes[0][1]] if classes else 1
     if kind != 1 and (m.drive == m.lift or (m.drive > m.lift) != (kind == 2)):
         return None
@@ -244,7 +249,7 @@ def lever_picture_block(question: str) -> VerifiedPhysicsBlock | None:
     """The same signed geometry drives the drawing and the explanation."""
     if not _LEVER.search(question) or not _CLASS.search(question.lower()):
         return None
-    if not any(asks_for_a_drawing(part) for part in re.split(r"[.!?]\\s+", question)):
+    if not any(asks_for_a_drawing(part) for part in re.split(r"[.!?]\s+", question)):
         return None
     scene = machine_scene(question)
     if scene is None or scene.type != "lever":
@@ -267,4 +272,5 @@ def lever_picture_block(question: str) -> VerifiedPhysicsBlock | None:
         ),
         canonical_fence=scene.model_dump(),
         allow_direct=False,
+        picture_only=True,
     )

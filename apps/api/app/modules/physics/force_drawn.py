@@ -72,4 +72,5 @@ def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
         canonical_fence=picture.spec.model_dump(),
         canonical_fences=[spec.model_dump() for spec in picture.also],
         allow_direct=False,
+        picture_only=True,
     )

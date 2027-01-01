@@ -146,3 +146,31 @@ async def test_lever_drawing_context_uses_signed_moments(direction: str, moment:
     assert not block.canonical_answer
     _, plain, _, _ = await build_physics_augmentation(q[7:], Settings(), needs_subject=True)
     assert plain is None
+
+
+async def test_a_trailing_drawing_request_gets_the_signed_moments() -> None:
+    from app.core.config import Settings
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = (
+        "A first-class lever has effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 100 N upward and the load is 320 N. Draw it."
+    )
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block and block.canonical_fence and block.picture_only
+    assert note and "net moment -144 N" in note
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Draw a lever with effort arm 0.8 m and load arm 0.2 m. The effort is 100 N and the load "
+        "is 320 N, both on the same side of the fulcrum.",
+        "Draw all the forces on a first-class lever in equilibrium with effort arm 0.8 m and load "
+        "arm 0.2 m. The effort is 80 N and the load is 320 N.",
+        "Draw a force diagram of a first-class lever with effort arm 0.8 m and load arm 0.2 m. "
+        "The effort is 80 N and the load is 320 N.",
+    ],
+)
+def test_no_arrangement_or_force_the_question_did_not_get(q: str) -> None:
+    assert not problem_fences([], q, [], True)
