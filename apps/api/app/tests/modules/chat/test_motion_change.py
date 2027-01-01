@@ -7,6 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.readings import begin_turn
+from app.modules.chat.decision import motion_change
 from app.modules.chat.decision.motion_change import MotionPick, changed_motion
 from app.modules.chat.turn_prep.augment import _turn_followup
 from app.modules.chat.turn_prep.request import TurnRequest
@@ -36,7 +37,7 @@ async def test_motion_edit_goes_back_through_the_subject_as_a_complete_problem()
         recent_messages=[*_CHAT, ("user", _CHANGE)],
     )
     pick = AsyncMock(return_value=MotionPick(change="reverse", animate=True))
-    with patch("app.modules.chat.decision.motion_change.ask_read", pick):
+    with patch.object(motion_change, "ask_read", pick):
         followup, _ = await _turn_followup(
             request, Settings(referent_read_enabled=True), [], small_talk=False
         )
@@ -48,7 +49,7 @@ async def test_motion_edit_goes_back_through_the_subject_as_a_complete_problem()
 async def test_a_new_number_or_unchecked_reply_cannot_reuse_the_old_motion() -> None:
     begin_turn()
     settings = Settings(referent_read_enabled=True)
-    with patch("app.modules.chat.decision.motion_change.ask_read", new_callable=AsyncMock) as read:
+    with patch.object(motion_change, "ask_read", new_callable=AsyncMock) as read:
         assert await changed_motion(settings, "Now reverse it with a 7 kg cart", _CHAT) is None
         for reply in (
             "",
