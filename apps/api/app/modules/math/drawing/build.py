@@ -33,6 +33,7 @@ from app.modules.math.figure.honest import honours, said
 from app.modules.math.figure.request import FigureRequest, Measure
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.schemas.figure import FigureSpec
+from app.modules.math.schemas.plot import PlotGraphSpec
 from app.services.stem.graph_facts import GraphFactReader
 
 logger = logging.getLogger(__name__)
@@ -381,8 +382,10 @@ def _graph_fence(
     except Exception:  # SymPy's and numpy's own errors included: it draws nothing.
         logger.info("drawing failed for a plot picture", exc_info=True)
         return None
-    if spec is None:
-        return None
+    return _plot_fence(spec) if spec is not None else None
+
+
+def _plot_fence(spec: PlotGraphSpec) -> str:
     return (
         f"```graph\n{json.dumps(spec.model_dump(), separators=(',', ':'), ensure_ascii=False)}\n```"
     )
@@ -395,6 +398,11 @@ def drawn_fences(
     draw, one of each kind (a ```geometry figure, a ```graph), each from the first
     description of that kind that checks (owner decision 2026-11-15: a reply may carry a
     figure and a graph). ``facts``: the turn's subject's reader of the question's words."""
+    if texts and facts is None:
+        from app.modules.math.drawing.complex_plane import complex_plane
+
+        if plane := complex_plane(texts[0]):
+            return [_plot_fence(plane)]
     drawn: dict[str, str] = {}
     for body in bodies[:_MOST_DESCRIPTIONS]:
         fence = drawn_fence(body, texts, reply, facts)
