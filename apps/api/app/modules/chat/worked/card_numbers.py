@@ -374,7 +374,7 @@ def _known_to(body: str, above: str, precision: Precision) -> bool:
     read = read_verified_value(body)
     if read is None:
         return False
-    worked = unrounded(read.numbers[0], above) if len(read.numbers) == 1 else None
+    worked = unrounded(read.numbers[0], above, read.label) if len(read.numbers) == 1 else None
     known = [worked] if worked is not None else list(read.numbers)
     if precision.unrounded:
         return worked is not None
@@ -442,7 +442,7 @@ def _shown(
     headers, value, read = plain
     numbers = list(read.numbers)
     written = list(WRITTEN_NUMBER.finditer(value))
-    each = unrounded_each(numbers, above)
+    each = unrounded_each(numbers, above, read.label)
     pieces, at = [], 0
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
     several = own is not None and unchecked and len(numbers) > 1

@@ -661,7 +661,10 @@ the samples and never re-derives motion. Two kinds of picture exist:
 - **Scenes** have bodies on one clock. They cover projectiles and falls (with the ledge, R, H and
   θ marked), inclines, free-body boxes, Atwood machines, levers, vector sums, orbits (with the
   planet to scale), circular motion on a string, springs, pendulums, collisions, recoils and
-  charges. v2 adds:
+  charges. A list of quantities sharing a verb can supply one scene from the original givens
+  when no single reading matches. Straight-line motion of one body marks signed displacement
+  and constant acceleration where applicable. A body at rest after braking has no acceleration
+  arrow for the whole run. v2 adds:
   - box bodies;
   - tethers and a pulley;
   - a central body;

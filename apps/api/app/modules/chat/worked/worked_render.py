@@ -20,7 +20,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
+from decimal import Decimal
 
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.worked_answers import (
     WorkedLayout,
     answer_lines,
@@ -32,7 +34,7 @@ from app.modules.chat.worked.worked_answers import (
 )
 from app.modules.chat.worked.worked_figures import finer_answer
 from app.modules.chat.worked.worked_lines import marks_maths, split_line, typed_signs
-from app.modules.chat.worked.worked_prose import prose_maths
+from app.modules.chat.worked.worked_prose import in_sentences, prose_maths
 from app.modules.chat.worked.worked_solution import Answer, Given, Part, Step, WorkedSolution
 from app.modules.chat.worked.worked_text import (
     formula_title,
@@ -42,7 +44,7 @@ from app.modules.chat.worked.worked_text import (
     tidy_symbol,
     tidy_tex,
 )
-from app.modules.chat.worked.worked_units import quantity_tex
+from app.modules.chat.worked.worked_units import quantity_tex, unit_tex
 from app.modules.chat.worked.worked_values import writes_its_unit
 from app.services.stem.rounding_rule import working_figures
 from app.services.stem.workout import (
@@ -55,6 +57,7 @@ from app.services.stem.workout import (
     text_line,
     where_line,
 )
+from app.services.text.number_text import fold_scientific
 from app.services.worked_parts import WorkedPart, lettered_line, part_letter, render_parts
 
 # The layout and the value reader are the answers module's; callers name them here too.
@@ -76,40 +79,13 @@ def _line(tex: str, note: str | None = None) -> str:
     move = prose_maths(note) if note else None
     tex = typed_signs(tex)
     before, maths, after = split_line(tex)
-    if marks_maths(maths) or is_prose(maths) or _in_sentences(maths):
+    if marks_maths(maths) or is_prose(maths) or in_sentences(maths):
         return text_line(prose_maths(tex), move)
     said = [prose_maths(words) for words in (before, after) if words]
     if said:
         move = "; ".join([note_from_label(said[0]), *said[1:], *([move] if move else [])])
     # A line of working writes a calculator's digits to six figures (``working_figures``).
     return math_line(working_figures(tidy_tex(maths)), move)
-
-
-# A braced group or a command: words in a group are a script's or an argument's
-# (v_{avg}, \frac{distance}{time}, \text{W}), never the sentence's.
-_COMMAND_GROUP = re.compile(r"\{[^{}]*\}|\\[A-Za-z]+")
-_SENTENCE_WORD = re.compile(r"[A-Za-z]{3,}")
-_OPENING_WORD = re.compile(r"[A-Z][a-z]{3,}\s+(?![=<>≈≤≥])\S")
-# A name and its subscript, joined by a script mark, escaped or not ("final\_price",
-# "tax_rate"): one symbol, never two words of a sentence.
-# From a word's first letter: a search from each later one read the rest of a long word again
-# (quadratic, the regex scan of 2026-12-14).
-_SCRIPTED_NAME = re.compile(r"(?<![A-Za-z])[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
-
-
-def _in_sentences(tex: str) -> bool:
-    """A maths field written as words around some maths ("image is as far behind the
-    mirror as the object is in front: D = 2d"): three words or more outside commands. Set as
-    one formula, it was an italic sentence run off the screen (G8 t42, t47, 2026-11-18). A
-    word symbol ("final\\_price = discounted \\times …") is a symbol: read as words, the
-    line was set as text and its escaped underscore reached the phone (2026-12-01)."""
-    plain = _SCRIPTED_NAME.sub(" ", tex)
-    for _ in range(4):  # nested groups, innermost first
-        plain = _COMMAND_GROUP.sub(" ", plain)
-    words = len(_SENTENCE_WORD.findall(plain))
-    # Two words when the line opens on one that no relation follows: "Substitute I =
-    # \frac{1}{2}mR^2 and \alpha = \frac{a}{R}:" is a sentence ("Area = l w" is maths).
-    return words >= 3 or (words == 2 and _OPENING_WORD.match(tex) is not None)
 
 
 def _plain(tex: str) -> str:
@@ -398,7 +374,52 @@ def _finer(part: Part) -> tuple[Answer, ...]:
     working = [step.tex for step in last.working if step.kind != "say"]
     if len(part.answers) != 1:
         return part.answers
-    return (finer_answer(part.answers[0], working),)
+    answer = finer_answer(part.answers[0], working)
+    return (_with_worked_unit(answer, working[-1]) if working else answer,)
+
+
+def _with_worked_unit(answer: Answer, last: str) -> Answer:
+    """A formula normally carries its dimensions in its variables. A partial
+    substitution can instead end on a number times a dimensionless expression.
+    Keep the explicit unit only on a repeat of that exact result."""
+    value = answer.value.strip()
+    if not answer.symbol or not any(c.isdigit() for c in value) or not in_symbols(value):
+        return answer
+    sides, _ = statement_parts(last.strip(" $"), 0, unwrap=False)
+    if len(sides) < 2 or sides[0].strip() != answer.symbol.strip() or _RESULT_UNIT.search(value):
+        return answer
+    # A line can show the unrounded and rounded values. Only take the
+    # unit attached to the matching expression, never a neighbouring one.
+    expected = _result_tokens(value)
+    for side in reversed(sides[1:]):
+        side = side.strip()
+        found = _RESULT_UNIT.search(side)
+        if found and _result_tokens(side[: found.start()]) == expected:
+            return _with_suffix(answer, found["unit"])
+    return answer
+
+
+def _with_suffix(answer: Answer, suffix: str) -> Answer:
+    from app.modules.chat.worked.working_units import converted, quantity_unit, unit_after
+
+    unit = quantity_unit(unit_after(suffix))
+    if unit is None:
+        return answer
+    if answer.unit:
+        declared = quantity_unit(unit_after(unit_tex(answer.unit)))
+        if declared is None or converted(1.0, unit, declared) != 1.0:
+            return answer
+    return answer.model_copy(update={"value": answer.value.strip() + r"\," + suffix})
+
+
+_RESULT_UNIT = re.compile(r"(?:\\[,; ]\s*)?(?P<unit>\\(?:mathrm|text)\{[^{}]+\})$")
+_TEX_TOKEN = re.compile(r"\\[a-zA-Z]+|\\.|\d+(?:\.\d+)?(?:e[+-]?\d{1,3}(?!\d))?|\S")
+
+
+def _result_tokens(tex: str) -> list[str | Decimal]:
+    """Compare the same coefficient across decimal and scientific notation.
+    Keep commands, variables, signs and groups in their original order."""
+    return [Decimal(t) if t[0].isdecimal() else t for t in _TEX_TOKEN.findall(fold_scientific(tex))]
 
 
 def _staged_body(
