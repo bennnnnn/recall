@@ -5,8 +5,7 @@ import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
 import { formulaMayScroll } from "@/components/rich/mathColumn";
 import { latexHasNestedMathView } from "@/lib/math/text";
 import { italicEdge } from "@/components/rich/mathText/runs";
-import { latexLeanEm } from "@/lib/math/glyphs";
-import { MathText } from "@/components/rich/MathText";
+import { MathText, mathLeanEm } from "@/components/rich/MathText";
 import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWithMath";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
@@ -73,7 +72,7 @@ function WorkedSentence({ style, ending, children }: {
   children: ReactNode;
 }) {
   const { fontScale } = useWindowDimensions();
-  const edge = italicEdge(latexLeanEm(ending), mathSizeOf(style), fontScale, true);
+  const edge = italicEdge(mathLeanEm(ending), mathSizeOf(style), fontScale, true);
   return <Text style={[style, { flexShrink: 1 }, edge]} selectable>{children}</Text>;
 }
 

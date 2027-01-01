@@ -179,10 +179,12 @@ describe("a formula that is a box of its own", () => {
 });
 
 describe("a formula nested in a sentence's Text", () => {
-  it.each(["P", "V"])("gives a heading ending in %s room on the sentence itself", async (letter) => {
+  it.each([
+    ["P", "P"], ["V", "V"], ["{P}", "P"], ["τ", "τ"], [String.raw`\tau`, "τ"],
+  ])("gives a heading ending in %s room on the sentence itself", async (letter, glyph) => {
     const reply = `**Given**  \n$m$\n\n**Solution**\n\n**Solve for $${letter}$**\n$${letter} = 3$`;
     const edges = await edgesOf(<MarkdownContent content={reply} />);
-    const heading = edgeOf(edges, `Solve for ${letter}`);
+    const heading = edgeOf(edges, `Solve for ${glyph}`);
     expect(heading.padding).toBeGreaterThan(0);
     expect(heading.margin).toBeCloseTo(-heading.padding, 5);
   });
