@@ -492,15 +492,6 @@ class _PartDraft:
         )
 
 
-def _asked_letter(label: PartLabel, asked: list[Required], index: int) -> str:
-    """The label's letter; a title that names exactly one thing asked is that one's part,
-    whatever letter the model wrote ("part: a | speed of the train" after the car's
-    answer, live 2026-11-02, is the second thing asked: part (b))."""
-    title = label.title.strip().lower()
-    matches = [at for at, item in enumerate(asked) if title and item.meaning.lower() == title]
-    return _letter("", matches[0]) if len(matches) == 1 else _letter(label.letter, index)
-
-
 def _labelled_part(
     drafts: list[_PartDraft],
     current: int,
@@ -515,15 +506,32 @@ def _labelled_part(
     with that part's own letter names it ("…, answer: …, part: a", live 2026-11-02, so
     what follows is the next part); a letter named before is that part again, whatever
     came between; any other label opens a part of its own."""
-    letter = _asked_letter(label, asked, len(drafts))
+    # Requirements name quantities, not parts. A single part can answer several
+    # requirements. Never turn the index of a quantity into a part identifier.
+    letter = _letter(label.letter, 0 if first else len(drafts))
     named = next((at for at, draft in enumerate(drafts) if draft.letter == letter), None)
+    if named is not None:
+        # A repeated letter normally resumes its draft. A distinct, uniquely
+        # requested title after a completed part can disambiguate a reused label.
+        previous = drafts[named]
+        title = label.title.casefold()
+        if (
+            previous.answers
+            and previous.title
+            and title
+            and previous.title.casefold() != title
+            and sum(item.meaning.casefold() == title for item in asked) == 1
+        ):
+            named = next(
+                (at for at, draft in enumerate(drafts) if draft.title.casefold() == title), None
+            )
     if named is not None:
         drafts[named].title = drafts[named].title or label.title
         return named, False
     draft = drafts[current]
     if first and not draft.answers:
         # The first part's fallback letter is (a), whatever index the drafts reached.
-        draft.letter, draft.title = _asked_letter(label, asked, 0), label.title
+        draft.letter, draft.title = letter, label.title
         return current, False
     if not draft.letter and draft.has_content:
         # The part above, unlabelled: a label naming what it was asked for (or naming

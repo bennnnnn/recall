@@ -547,7 +547,9 @@ def _asked_by_parts(
         # "v | average speed") is named by its title or by its symbol alone.
         shared = record is not None and (not answered or tidy_symbol(answered) == tidy_symbol(own))
         meaning = prose_maths(part.title or (record.meaning if record and shared else ""))
-        symbol = answered or own
+        # A verbal part has no answer symbol. With unequal counts its position
+        # cannot tell us which quantity it describes.
+        symbol = answered or (own if not part.title or len(asked) == 1 else "")
         if is_word_symbol(symbol):
             # A word is no symbol: the row says what is asked, in words (review of #2602).
             rows.append(text_line(meaning or symbol))

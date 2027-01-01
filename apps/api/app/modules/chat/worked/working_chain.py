@@ -29,12 +29,13 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
 from app.modules.chat.worked.new_quantity import Steps
+from app.modules.chat.worked.numeric_card import numeric_card
 from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.statement_sides import plain_name
 from app.modules.chat.worked.tex_arithmetic import (
@@ -46,7 +47,6 @@ from app.modules.chat.worked.tex_arithmetic import (
     plain_arithmetic,
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
-from app.modules.chat.worked.working_cards import card_value
 from app.modules.chat.worked.working_check import NAME, OPERATOR, names_a_value, statement_parts
 from app.modules.chat.worked.working_claims import (
     Claim,
@@ -62,7 +62,6 @@ from app.modules.chat.worked.working_units import (
     read_for_certain,
     unit_after,
 )
-from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 
 # A number in a plain side: 50.56, 1.0874e-3, 290000.
 _PLAIN_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?![\w.])")
@@ -74,17 +73,6 @@ CARRIED_FIGURES = 3
 _TOKEN = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|\\.|\S")
 _SPACING = frozenset({"\\,", "\\;", "\\:", "\\!", "\\ ", "\\left", "\\right"})
 _PM = re.compile(r"\\pm|\\mp|±|∓")
-# The number a card states, its power of ten with it: 0.241, 2.41 \times 10^{-4}, −3.
-_CARD_NUMBER = re.compile(
-    r"^[-−]?\d+(?:\.\d+)?(?:\s*(?:\\times|\\cdot|×)\s*10\s*\^\s*(?:\{\s*[-−]?\d+\s*\}|[-−]?\d))?"
-)
-# What may follow the number on a card: spacing and one unit group.
-_ONLY_UNIT = re.compile(
-    # Each run of blanks and TeX spaces read once, whole (two side by side split a long one
-    # every way: quadratic, the regex scan of 2026-12-14).
-    r"^(?:\\[,; !]|\s|~)*+(?:\^\s*\{?\s*\\circ\s*\}?|°)?\s*+"
-    r"(?:\\(?:mathrm|text|textrm|rm)\s*\{[^{}]*\}(?:\s*\^\s*(?:\{[^{}]*\}|-?\d))?)?\s*$"
-)
 
 
 @dataclass
@@ -142,6 +130,7 @@ class CardRead:
     server: bool = False
     # The reply's last card: only the lines after it are its closing summary.
     last: bool = False
+    repeat: tuple[int, int] | None = None
 
 
 @dataclass
@@ -641,30 +630,29 @@ def _cards(reply: str) -> list[tuple[int, CardRead, str]]:
     last_start = every[-1].fence.start if every else -1
     for answer in every:
         body = answer.body(reply)
-        read = card_value(body)
-        if read is None or VERIFIED_ANSWER_MARKER in body:
+        read = numeric_card(body)
+        if read is None:
             continue
-        symbol, number_tex, approximate = read
-        number = _CARD_NUMBER.match(number_tex)
-        if number is None or not _ONLY_UNIT.match(number_tex[number.end() :]):
+        base = answer.fence.body_start
+        at = base + read.offset
+        if read.offset < 0 or reply[at : at + len(read.number)] != read.number:
             continue
-        at = answer.fence.body_start + body.rfind(number_tex)
-        if reply[at : at + number.end()] != number.group(0):
-            continue
+        repeat = (base + read.repeat[0], base + read.repeat[1]) if read.repeat else None
         server = server_valued(reply[answer.since_card : answer.fence.start])
         card = CardRead(
             at,
-            at + number.end(),
-            number.group(0),
-            number_tex[number.end() :],
-            approximate,
+            at + len(read.number),
+            read.number,
+            read.unit_tex,
+            read.approximate,
             answer.since_card,
             None,
             answer.fence.body_end,
             server,
             answer.fence.start == last_start,
+            repeat,
         )
-        found.append((answer.fence.start, card, plain_name(symbol)))
+        found.append((answer.fence.start, card, plain_name(read.symbol)))
     return found
 
 
@@ -686,15 +674,4 @@ def _card_chain(
     plain = plain_arithmetic(read.number.replace("−", "-"))
     if plain is not None:
         env.carry(plain.strip("()"), chain.value)
-    return CardRead(
-        read.start,
-        read.end,
-        read.number,
-        read.unit_tex,
-        read.approximate,
-        read.since,
-        chain,
-        read.body_end,
-        read.server,
-        read.last,
-    )
+    return replace(read, chain=chain)

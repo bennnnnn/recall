@@ -300,7 +300,10 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   `render_workout`, the renderer of every verified reply (`modules/chat/worked/worked_render.py`;
   physics heads the formula with the law's name and cards a number alone, as its verified
   replies do; a result in symbols keeps its symbol, and a relation is never set equal to
-  its own symbol). The layout streams: `modules/chat/worked/worked_stream.py` sits beside the scaffold
+  its own symbol). The part labels group the working. Several required quantities can
+  share a part, so a requirement's position cannot identify a part. A verbal part
+  keeps its own heading when the number of requirements and parts differs.
+  The layout streams: `modules/chat/worked/worked_stream.py` sits beside the scaffold
   filter and puts out each section as its records arrive, never the records themselves.
   A model that writes no block gets today's reply; a block with no valid record is shown as
   written. Which turns ask for it: `modules/chat/worked/worked_turn.py` (nothing verified, a number
@@ -379,6 +382,10 @@ After the line check, each unchecked card is held to the value its own working r
 (`working_chain.py`, `chain_cards.py`, `working_claims.py`, run by `working_pass.py` in the
 SymPy pool):
 
+- A card can repeat one numeric measurement in parentheses in a second unit.
+  `numeric_card.py` checks the complete converted value for equivalence. When the
+  chain corrects the main number, the repeated value is removed with it. A card
+  with two different measurements remains outside this single-value check.
 - **A chain** is a name and its forms over one line or several ("e = …", "e = …", "e ≈ 1.041 m").
   Its first form of numbers is its method; every later form must keep the method's value
   within its own rounding and the reach of the method's rounded inputs. The value is worked at

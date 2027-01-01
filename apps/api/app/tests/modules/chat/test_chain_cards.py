@@ -540,3 +540,36 @@ def test_held_to_chains_a_real_slip_beside_a_cosine_is_still_named() -> None:
     )
     _, notes = held_to_chains(reply, "A 50 N pull at 60° moves a box 6 m. What work does it do?")
     assert notes.slip is not None and "300(0.6)" in notes.slip
+
+
+@pytest.mark.parametrize("alias", ["0.25 mT", r"$0.25\,\mathrm{mT}$"])
+def test_equivalent_conversion_cannot_hide_a_wrong_card(alias: str) -> None:
+    working = (
+        r"$B = \frac{(4\pi \times 10^{-7})(5)}{2\pi(0.02)}$"
+        "\n\n"
+        r"$B = \frac{2\pi \times 10^{-6} \times 5}{2\pi \times 0.02}$"
+        "\n\n"
+        r"$B = \frac{5 \times 10^{-6}}{0.02}$"
+        "\n\n"
+        r"$B = 2.5 \times 10^{-4}\ \text{T}$"
+    )
+    body = r"$B = 2.5 \times 10^{-4}\ \text{T}$"
+    corrected, notes = held_to_chains(working + _card(body + f" ({alias})"))
+    assert notes.changed and notes.corrected
+    assert _card_of(corrected) == r"$B = 5.00 \times 10^{-5}\ \text{T}$"
+
+
+def test_two_measurements_and_non_equivalent_comments_stay_intact() -> None:
+    working = r"$d=24/4$" "\n" r"$d=8\,\mathrm{m}$"
+    body = r"$d=8\,\mathrm{m}$"
+    for note in ("8 s", "25 cm", "initially", "800 cm west", "8 m", "2 times"):
+        text = working + _card(f"{body} ({note})")
+        assert held_to_chains(text)[0] == text
+    multiline = working + _card(f"{body}\n(800 cm)")
+    assert held_to_chains(multiline)[0] == multiline
+    text = working + _card(f"{body} (800 cm)")
+    assert _card_of(held_to_chains(text)[0]) == r"$d=6\,\mathrm{m}$"
+    verified = text.replace("verified: false", "verified: true")
+    assert held_to_chains(verified)[0] == verified
+    right = text.replace("24/4", "32/4")
+    assert held_to_chains(right)[0] == right
