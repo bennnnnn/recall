@@ -50,6 +50,17 @@ _PAGE_NORMAL = re.compile(rf"\b(?:normal|perpendicular|orthogonal)\s+to\s+{_PAGE
 _OTHER_WAY = re.compile(
     rf"\b(?:directions?|directed|pointing|points?)\b|{_IN_PAGE_WAY}", re.IGNORECASE
 )
+# A direction said in words none of the above read: "towards the top of the page", "pointing
+# in the +ĵ direction". One the question asks for ("and its direction", "in which direction"),
+# or only said to be at right angles, states none.
+_READ = "\0"  # stands where a direction that was read stood
+_UNREAD_WAY = re.compile(
+    r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
+    rf"(?!\s+(?:(?:is|in|along|to)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
+    r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
+    r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
+    re.IGNORECASE,
+)
 # A sentence ends at a stop followed by a space or the end: never a decimal point.
 _SENTENCE = re.compile(r"[.?!;](?=\s|$)")
 # A clause a conjunction opens ("…, and the field there goes into the page").
@@ -204,6 +215,7 @@ def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
         sign is None
         or _PAGE_NORMAL.search(text)
         or re.search(r"\b(?:parallel|antiparallel|oblique)\b", text, re.I)
+        or any(True for _ in _unread_ways(text))
     ):
         return None
     way = _field_way(text)
@@ -233,6 +245,10 @@ def _plane_direction(text: str, owner: str) -> Axis | None:
 def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
     """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
     if _PAGE_NORMAL.search(text) or _PAGE_ALTERNATIVES.search(text):
+        return None
+    # The plane is free to rotate only when no direction is said, and a diagonal one
+    # ("to the right, towards the top of the page") is not the axis it names first.
+    if any(True for _ in _unread_ways(text)):
         return None
     normals: set[WireNormal] = set()
     for sentence, match, way in _page_directions(text):
@@ -276,9 +292,20 @@ def running(text: str) -> Running | None:
         for match in _IN_PAGE.finditer(sentence):
             if _said_of(sentence[: match.start()]) == "current":
                 return None
-    if len(senses) > 1:
+    if len(senses) > 1 or any(_said_of(before) == "current" for before in _unread_ways(text)):
         return None
     return senses.pop() if senses else "current_out_of_page"
+
+
+def _unread_ways(text: str) -> Iterator[str]:
+    """The words before each direction said in words no reader here takes."""
+    for sentence in _sentences(text):
+        for pattern in (_INTO, _OUT_OF, _IN_PAGE):
+            sentence = re.sub(
+                rf"(?:{pattern.pattern})(?:[\s-]*directions?\b)?", _READ, sentence, flags=re.I
+            )
+        for match in _UNREAD_WAY.finditer(sentence):
+            yield sentence[: match.start()]
 
 
 def _sentences(text: str) -> Iterator[str]:
