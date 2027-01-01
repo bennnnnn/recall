@@ -661,7 +661,12 @@ the samples and never re-derives motion. Two kinds of picture exist:
   and constant acceleration where applicable. A body at rest after braking has no acceleration
   arrow for the whole run. v2 adds:
   - box bodies;
-  - tethers and a pulley;
+  - tethers and a single pulley
+  - an optional `tackle` on a free-body diagram for an ideal block and tackle. The
+    server samples one rope around two to eight wheels and supplies the wheel centres,
+    radii and mounts. The phone draws those points and reserves the wheels and blocks
+    when placing the effort and load labels. The diagram shows one possible arrangement
+    for the stated number of supporting strands.
   - a central body;
   - angle arcs;
   - solids and fluids;

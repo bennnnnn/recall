@@ -23,7 +23,7 @@ import {
 } from "@/lib/physics/simulation/layoutShapes";
 import { isStationary } from "@/lib/physics/simulation/paths";
 import { type SimulationSolid } from "@/lib/physics/simulation/spec";
-import { type ScreenPoint } from "@/lib/physics/simulation/viewport";
+import { type ScreenPoint, worldToScreen } from "@/lib/physics/simulation/viewport";
 
 export type BodyLabelLayout = {
   side: BodyLabelSide;
@@ -56,13 +56,19 @@ export function labelObstacles(
       });
     });
   });
-  if (pulley) {
+  // A label at the free end must clear all of the wheels and both blocks.
+  const wheels = (spec.tackle?.wheels ?? []).map(({ centre, radius }) => ({
+    centre: worldToScreen(centre.x, centre.y, scene.transform),
+    radius: radius * scene.transform.scale,
+  }));
+  if (pulley) wheels.push(pulley);
+  for (const wheel of wheels) {
     for (const boxes of fixed) {
       boxes.push({
-        x: pulley.centre.px - pulley.radius,
-        y: pulley.centre.py - pulley.radius,
-        width: pulley.radius * 2,
-        height: pulley.radius * 2,
+        x: wheel.centre.px - wheel.radius,
+        y: wheel.centre.py - wheel.radius,
+        width: wheel.radius * 2,
+        height: wheel.radius * 2,
       });
     }
   }
@@ -70,6 +76,7 @@ export function labelObstacles(
   // Solids are labelled inside, near their top-left corner.
   const solids: SolidLayout[] = spec.solids.map((solid, index) => {
     const box = solidBoxes[index];
+    if (spec.tackle) for (const boxes of fixed) boxes.push(box);
     if (!solid.label) return { solid, box, label: null };
     const labelBox = clampBox(
       { x: box.x + 4, y: box.y + 4, width: measureText(solid.label), height: fontSize },

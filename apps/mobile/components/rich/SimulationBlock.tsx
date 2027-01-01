@@ -11,7 +11,6 @@ import { SceneMarkers } from "@/components/rich/simulation/markers";
 import { FigureFrame } from "@/components/rich/diagrams/DiagramFrame";
 import {
   BodyMarks,
-  PulleyWheel,
   SolidShape,
   SpringCoil,
   Support,
@@ -21,6 +20,7 @@ import { pivotPath, polygonPath, wallPath } from "@/components/rich/simulation/p
 import { sceneAnchors, useSimulationScene } from "@/components/rich/simulation/useSimulationScene";
 import { SceneAxes } from "@/components/rich/simulation/axes";
 import { SceneArrows } from "@/components/rich/simulation/sceneArrows";
+import { Pulleys } from "@/components/rich/simulation/Pulleys";
 import { StrobeCopies } from "@/components/rich/simulation/strobes";
 import { ARROW_STROKE } from "@/components/rich/simulation/vectors";
 
@@ -186,7 +186,7 @@ export function SimulationBlock({ content }: Props) {
           color={theme.textSecondary}
         />
       ) : null}
-      {layout.pulley ? <PulleyWheel layout={layout.pulley} theme={theme} /> : null}
+      <Pulleys wheel={layout.pulley} tackle={spec.tackle} transform={transform} theme={theme} />
       {layout.tethers.map((tether, index) =>
         tether.support ? (
           <Support key={`support-${index}`} layout={tether.support} theme={theme} />
