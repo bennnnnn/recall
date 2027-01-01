@@ -23,7 +23,7 @@ from app.modules.physics.optic_elements import (
     REFRACTIVE_INDEX,
     converging_element,
     diverging_lens,
-    incident_air_clause,
+    incident_air_index,
     inverted_image,
     places_named,
     signed_distances,
@@ -227,8 +227,7 @@ def _refractive_index(cleaned: str) -> PhysicsIntent | None:
     # The inverse law assumes unit incident index. A stated unit value
     # belongs to that assumption only inside the incident air clause.
     if len(angles) == 2 and (
-        not index_values
-        or (index_values == [1.0] and _index_values(incident_air_clause(cleaned.lower()) or ""))
+        not index_values or (index_values == [1.0] and incident_air_index(cleaned.lower()) == 1.0)
     ):
         return PhysicsIntent(
             kind="optics",

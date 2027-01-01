@@ -161,3 +161,82 @@ def test_unit_source_assumption_does_not_swallow_other_assignments(transition: s
     )
     reading = extract_physics_intent(q)
     assert not reading or reading.physics_op != "refractive_index"
+
+
+@pytest.mark.parametrize(
+    ("question", "angle"),
+    [
+        (
+            "Light enters glass from air at 40°. The refractive index of glass is 1.5. "
+            "Find the angle of refraction.",
+            25.37,
+        ),
+        (
+            "Light is incident from air upon a glass slab of refractive index 1.5 at 30° to "
+            "the normal. Find the angle of refraction.",
+            19.47,
+        ),
+        (
+            "Light travelling from air reaches a block of glass (n = 1.5) at 30° to the "
+            "normal. Find the angle of refraction.",
+            19.47,
+        ),
+        (
+            "Light from air meets a glass surface of refractive index 1.5 at an angle of "
+            "incidence of 30°. Find the angle of refraction.",
+            19.47,
+        ),
+        (
+            "A ray travels from air towards water of refractive index 1.33 at 45° to the "
+            "normal. What is the angle of refraction?",
+            32.12,
+        ),
+        (
+            "Light enters a diamond from air. The angle of incidence is 30° and n = 2.42. "
+            "Find the angle of refraction.",
+            11.92,
+        ),
+        (
+            "Light goes from air, whose refractive index is 1, into glass of refractive index "
+            "1.5 at 30° to the normal. Find the angle of refraction.",
+            19.47,
+        ),
+    ],
+)
+def test_an_index_further_on_is_never_the_air_s(question: str, angle: float) -> None:
+    """Review of #3403: with no word between the two media the destination's index was read as
+    the air's own, and the question lost its answer."""
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.physics_op == "snell_refraction_angle"
+    assert solve_physics(intent).quantities[0].value == pytest.approx(angle, abs=0.005)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "how far from the centre is the bright fringe n = 3?",
+        "find the distance to the bright fringe with n = 3.",
+    ],
+)
+def test_a_fringe_order_is_no_index(asked: str) -> None:
+    """Read as an index and dropped, the third fringe was answered with the first's 0.01 m."""
+    text = (
+        "In a double slit experiment with slit separation 0.1 mm, screen distance 2 m and "
+        "wavelength 500 nm, " + asked
+    )
+    assert extract_physics_intent(text) is None
+
+
+@pytest.mark.parametrize(
+    ("words", "drawn"),
+    [
+        ("A ray of light strikes a glass block (n = 1.5) at 30° from the normal.", True),
+        ("Light makes an angle of 30° from the normal as it hits a glass block (n = 1.5).", True),
+        ("Light from water strikes a glass block (n = 1.5) at 30° to the normal.", False),
+        ("Light goes from water to glass (n = 1.5) at 30° to the normal.", False),
+    ],
+)
+def test_only_a_medium_the_light_comes_from_stops_the_picture(words: str, drawn: bool) -> None:
+    text = words + " Draw the ray on a diagram and find the angle of refraction."
+    block = {"kind": "scene", "scene": "refraction", "values": {"angle": "30°", "index": "1.5"}}
+    assert bool(problem_fences([json.dumps(block)], text, [], True)) is drawn

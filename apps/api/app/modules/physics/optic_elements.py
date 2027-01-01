@@ -21,13 +21,20 @@ from __future__ import annotations
 import re
 
 _ASSIGNMENT = r"(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])"
-REFRACTIVE_INDEX = re.compile(
-    rf"\b(?:(?:refractive\s+index|index\s+of\s+refraction)\s*{_ASSIGNMENT}?"
+_INDEX_VALUE = (
+    rf"(?:(?:refractive\s+index|index\s+of\s+refraction)\s*{_ASSIGNMENT}?"
     rf"|n(?:_?[12])?\b\s*{_ASSIGNMENT})\s*"
-    r"(-?\d+(?:\.\d+)?)(?!\w|\.\d|\s*[-+*/^])",
+    r"(-?\d+(?:\.\d+)?)(?!\w|\.\d|\s*[-+*/^])"
+)
+REFRACTIVE_INDEX = re.compile(r"\b" + _INDEX_VALUE, re.IGNORECASE)
+# The index the words give the air itself: written beside it ("from air (n = 1.0003)", "from
+# air, whose refractive index is 1"), never one further on.
+_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:the\s+)?(?:air|(?:a\s+)?vacuum)\b")
+_BESIDE_AIR = re.compile(
+    r"[\s,(]*(?:(?:of|with|has|having|which|that|whose|where|is|an?|the|absolute|its)\s+){0,4}"
+    + _INDEX_VALUE,
     re.IGNORECASE,
 )
-_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:air|(?:a\s+)?vacuum)\b")
 MEDIUM_TRANSITION = re.compile(
     # A comparison with a value ("index equal to 1") stays in its medium.
     r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|on(?:to)?)\b",
@@ -35,29 +42,19 @@ MEDIUM_TRANSITION = re.compile(
 )
 
 
-def incident_air_clause(lower: str) -> str | None:
-    """The source's description, excluding any destination values."""
+def incident_air_index(lower: str) -> float | None:
+    """The index the question states for the air or vacuum the light comes from."""
     source = _INCIDENT_AIR.search(lower)
-    if not source:
-        return None
-    transition = MEDIUM_TRANSITION.search(lower, source.end())
-    return lower[source.end() : transition.start() if transition else len(lower)]
+    stated = _BESIDE_AIR.match(lower, source.end()) if source else None
+    return float(stated[1]) if stated else None
 
 
 def implied_incident_index(lower: str) -> float | None:
-    """Reserve air's index only if the incident medium has no stated value.
-
-    Read the source's own quantities, ending at the transition. A number
-    attached to the destination cannot suppress an incident default.
-    """
-    clause = incident_air_clause(lower)
-    if clause is None:
+    """Air's own index, unless the words beside it state one: the destination's ("from air at
+    40°. The refractive index of glass is 1.5") never takes its place."""
+    if not _INCIDENT_AIR.search(lower) or incident_air_index(lower) is not None:
         return None
-    from app.modules.physics.givens import PHYSICS_UNITS
-    from app.services.law_binding.fit import read_givens
-
-    incident = read_givens(clause, PHYSICS_UNITS)
-    return None if any(item.dimension is None for item in incident) else 1.0
+    return 1.0
 
 
 # "biconcave" and "double-concave" too; a plane mirror beside a convex lens is no convex mirror.

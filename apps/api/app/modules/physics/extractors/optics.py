@@ -21,6 +21,7 @@ from app.modules.physics.extractors.optics_laws import (
     diverging_lens_image,
     image_distance,
 )
+from app.modules.physics.extractors.unit_patterns import NUMBER
 from app.modules.physics.optic_elements import REFRACTIVE_INDEX, diverging_element
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ASK_VERBS
@@ -141,11 +142,17 @@ def _reflection_intent(cleaned: str) -> PhysicsIntent | None:
     )
 
 
+_NUMBERED_INDEX = re.compile(r"\bn[12]\s*=\s*" + NUMBER, re.IGNORECASE)
+_FRINGES = re.compile(r"\b(?:fringes?|slits?|gratings?|maxim\w+|minim\w+|interference|orders?)\b")
+
+
 def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _OPTICS_CUES):
         return None
-    without_index_assignments = REFRACTIVE_INDEX.sub("", cleaned)
+    # Beside fringes a bare n is the order ("the bright fringe n = 3"), never an index.
+    indices = _NUMBERED_INDEX if _FRINGES.search(lower) else REFRACTIVE_INDEX
+    without_index_assignments = indices.sub("", cleaned)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None
     # The image's place and size asked together, any element: signs said in words.

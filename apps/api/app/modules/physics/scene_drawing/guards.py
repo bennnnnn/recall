@@ -45,9 +45,12 @@ _FROM_SURFACE = re.compile(
     re.IGNORECASE,
 )
 # Light coming from a medium the description gives no index for: "from water into glass".
+# Not what an angle is measured from ("30° from the normal as it hits a glass block"), and
+# within its own sentence.
 _FROM_MEDIUM = re.compile(
-    r"\bfrom\s+(?!(?:(?:the|a)\s+)?(?:air|vacuum)\b)[a-z]+\b[^;?!]{0,40}?"
-    + MEDIUM_TRANSITION.pattern,
+    r"\bfrom\s+(?!(?:(?:the|an?|its)\s+)?(?:air|vacuum|normal|vertical|horizontal|surface"
+    r"|perpendicular)\b)[a-z]+\b"
+    r"(?:[^.;?!]|\.(?=\d)){0,40}?" + MEDIUM_TRANSITION.pattern,
     re.IGNORECASE,
 )
 # Two moving bodies the words put on one line, the same way.
