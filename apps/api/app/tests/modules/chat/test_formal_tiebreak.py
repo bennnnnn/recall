@@ -632,3 +632,30 @@ async def test_both_readings_are_held_within_the_turn_s_wait(
     assert time.monotonic() - started < most
     assert asked == ["free-chat", "tiebreak-model"]
     assert text == _CROWBAR_REPLY
+
+
+async def test_one_quantity_cannot_replace_a_worked_explanation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    question, setup, _ = _WRONG_WORKINGS[0]
+    right = _reading(question, setup)
+    _readers(monkeypatch, right, right)
+    layout = WorkedLayout(law_heading=True)
+    reply = (
+        "**Answer (a)**\n\n" + _card(r"125\,\mathrm{N}") + "\n\n"
+        "**(b) Reason**\n\nThe effort acts through the longer arm.\n\n"
+        "**Answer (b)**\n\nThe turning moments balance."
+    )
+    text = await _finalized(_ctx(question, live_read=_read(), worked=layout), reply)
+    assert "125" in text and "turning moments balance" in text
+
+
+def test_rebuild_counts_outputs_in_the_reply_without_counting_examples() -> None:
+    from app.modules.chat.worked.formal_workout import rebuild_fits
+
+    question, setup, _ = _WRONG_WORKINGS[0]
+    right = _reading(question, setup)
+    one = "**Answer**\n\n" + _card("125")
+    assert rebuild_fits(right, question, one + "\n\n~~~text\n**Answer (b)**\n~~~")
+    assert not rebuild_fits(right, question, one + "\n\n**Answer**\n\nIt turns clockwise.")
+    assert rebuild_fits(right, question, _card("2") + "\n\n" + one)

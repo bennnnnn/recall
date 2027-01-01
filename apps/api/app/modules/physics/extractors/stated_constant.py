@@ -135,12 +135,7 @@ def _patterns(setting: Setting) -> tuple[re.Pattern[str], ...]:
     if compiled is None:
         found = []
         if setting.symbol:
-            found.append(
-                re.compile(
-                    rf"(?<![\w\\]){setting.symbol}\s*{_SYMBOL_JOINER}\s*{_NUMBER}{_JOINED_END}",
-                    re.IGNORECASE,
-                )
-            )
+            found.append(symbol_value(setting.symbol))
         found.append(named_value(setting.words, setting.unit))
         found.append(value_first(setting.labels, setting.unit))
         if setting.reach:
@@ -152,6 +147,14 @@ def _patterns(setting: Setting) -> tuple[re.Pattern[str], ...]:
             )
         compiled = _COMPILED[setting] = tuple(found)
     return compiled
+
+
+def symbol_value(symbol: str) -> re.Pattern[str]:
+    """A symbol with an explicit assignment and a whole number, never a ratio."""
+    return re.compile(
+        rf"(?<![\w\\]){symbol}\s*{_SYMBOL_JOINER}\s*{_NUMBER}{_JOINED_END}",
+        re.IGNORECASE,
+    )
 
 
 def named_value(words: str, unit: str = "") -> re.Pattern[str]:
@@ -270,6 +273,11 @@ def _another_kind(unit: str, setting: Setting) -> bool:
     return _in_si(1.0, unit, setting) is None
 
 
+def follows_number(text: str, start: int) -> bool:
+    """A symbol immediately after a measurement can be its unit."""
+    return _AFTER_A_NUMBER.search(text[max(0, start - 12) : start]) is not None
+
+
 def _all_statements(text: str, setting: Setting) -> Iterator[tuple[re.Match[str], str]]:
     """Every value ``text`` states for ``setting``, with the unit written after it ("" when
     none is), never a value whose symbol is the unit of the number before it ("500 g")."""
@@ -279,7 +287,7 @@ def _all_statements(text: str, setting: Setting) -> Iterator[tuple[re.Match[str]
             if (
                 lone is not None
                 and lone.match(match.group())
-                and _AFTER_A_NUMBER.search(text[max(0, match.start() - 12) : match.start()])
+                and follows_number(text, match.start())
             ):
                 continue
             unit = written_unit(text, match.end(1), setting.key)

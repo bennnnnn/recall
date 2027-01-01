@@ -670,8 +670,20 @@ and duplicate drawings are removed. A missing picture on a teaching turn
 leaves the explanation intact.
 
 `scene_drawing/quantity_roles.py` assigns roles in input order, excluding
-exercise labels, then checks each dimension and range. The press, orbit,
-mirror, refraction and echo renderers use the same physics solvers as the
+exercise labels, then checks each dimension and range. The picture reader
+and renderer share the assignments in `scene_drawing/role_bindings.py`.
+For a measured setup the reader can select a complete numbered assignment.
+The renderer regenerates the choices from the question and checks the index.
+It also accepts explicit roles. Distinct dimensions identify measurements
+uniquely. Repeated dimensions require the original order, with counts and
+measured quantities each kept in sequence.
+For a single vector resolved along the axes, a horizontal launch or a
+standing mode on a fixed string, `measured_lessons.py` sends the original
+measurements to the existing solver or wave renderer. A mode can use a
+count written in words. An explicit number of fixed ends must be two.
+
+The press, orbit, mirror, refraction and echo renderers use the same physics
+solvers as the
 worked answers. An echo takes two of the one-way distance, round-trip time
 and speed. Buoyancy can use the usual freshwater density when the medium
 is unambiguous and the student gives no density.

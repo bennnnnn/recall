@@ -15,10 +15,12 @@ from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.statement_sides import plain_name
 from app.services.formal.answer import FormalAnswer, FormalValue, unit_latex
 from app.services.formal.money import currency_mark, money_latex
+from app.services.part.answer_cards import PART_ANSWER_HEADING, SECTION_ANSWER_HEADING
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
 from app.services.stem.question_form import asks_a_verdict
 from app.services.stem.rounding_rule import Precision, for_card, number_latex
 from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.md_fence_scan import line_fences
 
 
 def _card(value: FormalValue, precision: Precision) -> str:
@@ -81,6 +83,17 @@ def _value(found: re.Match[str]) -> float:
     return float(f"{found['sign']}{whole}.{found['part'] or 0}e{power}")
 
 
+def _answer_sections(reply: str) -> int:
+    """A worked explanation has its own heading even before its card is placed.
+    An intermediate calculation can have a card without answering a separate part.
+    """
+    return sum(
+        1
+        for line, owner in zip(reply.split("\n"), line_fences(reply), strict=True)
+        if owner is None and (PART_ANSWER_HEADING.match(line) or SECTION_ANSWER_HEADING.match(line))
+    )
+
+
 def rebuild_fits(answer: FormalAnswer, question: str, reply: str) -> bool:
     """The rebuilt working may take the reply's place: the question asks no verdict a number
     alone does not state (``asks_a_verdict``), and no value the setup added (a constant: g,
@@ -89,7 +102,7 @@ def rebuild_fits(answer: FormalAnswer, question: str, reply: str) -> bool:
     the same constant to the working's six figures is the same ("c = 299792458" beside the
     setup's 299792000)."""
     working = answer.working
-    if working is None or asks_a_verdict(question):
+    if working is None or asks_a_verdict(question) or _answer_sections(reply) > len(answer.values):
         return False
     stated = question_numbers(question)
     for row in working.givens:

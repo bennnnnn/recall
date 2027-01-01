@@ -14,6 +14,12 @@ PHYSICS_NO_SKETCH = (
     "For a DC motor end view, prefer N left then anticlockwise only where free."
 )
 
+_CONCEPTS = (
+    "Check claims against the law. Separate defining properties from typical examples "
+    "and extra assumptions. Distinguish an instant from a change over time. "
+    "Identify the frame and interacting bodies."
+)
+
 PHYSICS_INTENT_HINT = (
     "Physics answers:\n"
     "  - Do not describe the work as math, algebra, "
@@ -24,7 +30,7 @@ PHYSICS_INTENT_HINT = (
     "  - Never mention a system block, SymPy, or that a diagram will be attached.\n"
     f"  - For a concrete calculation: {PHYSICS_WORKOUT_PROMPT_SHORT} Equations in inline `$...$`.\n"
     "  - Do NOT emit ```answer, ```graph, ```simulation, or ```geometry.\n"
-    "  - For a motion or concept, describe what happens. Calculate only what was asked.\n"
+    "  - Explain concepts. State assumptions behind examples. Calculate only what was asked.\n"
     "  - If no verified block is present, still put the result under Answer "
     "in inline `$...$` with units. Never end on that heading. If there is no "
     "unique result, say what is missing "
@@ -38,7 +44,7 @@ PHYSICS_SHORT_HINT = (
     "present, use those exact numbers and do not recompute. Do NOT emit "
     "```answer, ```graph, ```simulation, or ```geometry. Never mention a system "
     "block or that a diagram will be attached. If no verified block is present, "
-    "do not claim verification."
+    f"do not claim verification. {_CONCEPTS}"
 )
 
 # A change is final - initial, and a result keeps the sign its own formula gives: the owner
@@ -63,9 +69,7 @@ PHYSICS_REPLY_POLICY = (
     "the governing law's name. Compare like quantities, new over old. "
     "Copy verified values and units. Honor style and withhold solutions for hints or practice. "
     "For each part state the result once, on the Answer line. Never end on the heading. "
-    "Include reasons and directions. Check the student's claim and explain which assumption "
-    "changes their result. If several setups fit, explain conditionally and "
-    "ask what distinguishes them."
+    f"Explain reasons and directions. Clarify any ambiguous setup. {_CONCEPTS}"
 )
 
 

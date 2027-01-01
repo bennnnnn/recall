@@ -327,8 +327,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
 # Physics explanations, separate verbal parts and calibrated follow-ups (2026-12-31).
 _RULES = 315
-_RULE_GRAMS = 22_654
-_RULE_GRAMS_SHA = "92a50fe463a71bf4"
+# Require grounded estimates and distinguish instantaneous states from changes.
+_RULE_GRAMS = 22_702
+_RULE_GRAMS_SHA = "d0ebc16154249d60"
 
 
 def _rules() -> list[str]:

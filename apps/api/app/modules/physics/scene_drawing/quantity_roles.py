@@ -1,11 +1,11 @@
 """Validate the figure reader's semantic roles against all original quantities."""
 
-import math
+import json
 import re
 from collections.abc import Callable, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.bodies import WATER_DENSITY, names_only_water
@@ -15,6 +15,15 @@ from app.modules.physics.givens import scan_givens
 from app.modules.physics.numbers import normalize_physics_numbers
 from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
 from app.modules.physics.scene_drawing.lamp_network import lamp_network
+from app.modules.physics.scene_drawing.measured_lessons import (
+    LESSON_CONTRACT,
+    PROJECTIONS,
+    horizontal_launch,
+    launch_gravity,
+    resolve,
+    string_mode,
+)
+from app.modules.physics.scene_drawing.role_bindings import measurements, role_orders
 from app.modules.physics.scene_drawing.schematics.applied import (
     concave,
     interface,
@@ -32,20 +41,16 @@ from app.modules.physics.scene_drawing.values import dimension_of, plain_text
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.law_binding.givens import Given
 from app.services.stem.problem_followup import item_number
+from app.services.text.number_text import count_word_pattern, number_word_value
 
-SETUP_CONTRACT = (
-    """
-Classify the physical configuration, not the words used.
-Prefer this block whenever the requested setup fits, in any language:
-{"kind":"setup","system":"...","roles":["..."]}
-Give a role per measurement in input order. Exclude exercise numbers and part labels.
-Use the role names below. No numeric outputs or coordinates. Do not silently drop
-constraints, choose between alternatives or substitute a different system.
+_MEASURED = (
+    LESSON_CONTRACT
+    + """
 * orbit: uniform motion on a horizontal circle, mass, radius, speed.
   Show only the stated initial case, never a hypothetical change of speed.
   Use only for free choice of orientation and constant speed around one lap.
 * press: hydraulic force transfer between level pistons. For a qualitative
-  explanation without measurements use roles=[]. Otherwise A1 (input area), A2
+  explanation without measurements no inputs are needed. Otherwise A1 (input area), A2
   (output area), F1 (input force). Identify input by where the force acts.
 * concave: one concave mirror, real object distance d_obj and focal length focal.
 * interface: single refracting boundary, indices n1 (incident) and n2 (transmitted),
@@ -63,6 +68,20 @@ constraints, choose between alternatives or substitute a different system.
 * buoyancy: homogeneous object in separate fluids. mass, volume, fluid (first
   liquid density), optional second (second liquid density). Omit fluid only for
   ordinary water if no density is stated.
+"""
+)
+
+SETUP_CONTRACT = (
+    """
+Classify the physical configuration, not the words used.
+Prefer this block whenever the requested setup fits, in any language:
+{"kind":"setup","system":"...","roles":["..."]}
+Give a role per measurement in input order. Exclude exercise numbers and part labels.
+Use the role names below. No numeric outputs or coordinates. Do not silently drop
+constraints, choose between alternatives or substitute a different system.
+"""
+    + _MEASURED
+    + """
 * position: position/displacement vs time from one origin, uniform travel along
   one axis. Repeat east/west/north/south for each leg's length followed by
   duration for its time. Use pause for each rest duration. East or north positive.
@@ -93,11 +112,21 @@ Never put values or units into roles.
 )
 
 
-class Setup(BaseModel):
+class _System(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     kind: Literal["setup"]
     system: str = Field(max_length=24)
+
+
+class Setup(_System):
     roles: list[str] = Field(max_length=24)
+
+
+class _Choice(_System):
+    choice: int = Field(ge=1)
+
+
+_READ = TypeAdapter(Setup | _Choice)
 
 
 Render = Callable[[dict[str, float]], SimulationBlockSpec | None]
@@ -105,7 +134,20 @@ _VERNIER = {"main": "m", "division": "", "step": "m"}
 _SHADOW = {"distance": "m", "height": "m"}
 _BODY = {"mass": "kg", "volume": "m³"}
 _FLOAT = _BODY | {"fluid": "kg/m³"}
+_LAUNCH = {"height": "m", "speed": "m/s"}
+_MODE = {"length": "m", "loops": ""}
+_COUNT = re.compile(rf"\b(?:{count_word_pattern()})\b", re.I)
 _LAYOUTS: dict[str, tuple[Render, tuple[dict[str, str], ...]]] = {
+    "resolve": (resolve, PROJECTIONS),
+    "horizontal_launch": (horizontal_launch, (_LAUNCH, _LAUNCH | {"g": "m/s²"})),
+    "string_mode": (
+        string_mode,
+        tuple(
+            _MODE | frequency | ends
+            for frequency in ({}, {"frequency": "Hz"})
+            for ends in ({}, {"ends": ""})
+        ),
+    ),
     "orbit": (orbit, ({"mass": "kg", "radius": "m", "speed": "m/s"},)),
     "press": (press, ({"A1": "m²", "A2": "m²", "F1": "N"},)),
     "concave": (concave, ({"d_obj": "m", "focal": "m"},)),
@@ -145,6 +187,14 @@ def _inputs(text: str) -> list[Given]:
     ]
 
 
+def _with_counts(text: str, givens: list[Given]) -> list[Given]:
+    """Keep counts in measurement order, including any stated number of ends."""
+    if not any(g.dimension == dimension_of("m") for g in givens):
+        return givens
+    expanded = _COUNT.sub(lambda m: str(number_word_value(m[0])), text)
+    return _inputs(expanded) if expanded != text else givens
+
+
 def setup_prompt(question: str) -> str | None:
     """Only attempt a specialized read for dimensions an available layout could use."""
     text = normalize_physics_numbers(plain_text(question))
@@ -173,46 +223,41 @@ def setup_prompt(question: str) -> str | None:
         )
     if dimension_of("V") in dims:
         return SETUP_CONTRACT if dimension_of("Ω") in dims else None
+    if set(dims) == {dimension_of("m"), dimension_of("s")}:
+        return _prompt_for(givens)
+    return _compatible_setups(text, givens)
+
+
+def _prompt_for(givens: list[Given]) -> str:
     inputs = ", ".join(f"{g.value:g} {g.unit}".strip() for g in givens)
     prefix = 'Return JSON {"draw": <block or null>}.'
-    prompt = f"{prefix}\n{SETUP_CONTRACT}\nInput order for roles (do not reorder): [{inputs}]."
-    if set(dims) == {dimension_of("m"), dimension_of("s")}:
-        return prompt
-    for _, layouts in _LAYOUTS.values():
-        for units in layouts:
-            expected = sorted((dimension_of(u) or "") if u else "" for u in units.values())
-            if dims == expected:
-                return prompt
-    return None
+    return f"{prefix}\n{SETUP_CONTRACT}\nMeasurements in input order: [{inputs}]."
 
 
-def _measurements(
-    roles: list[str], givens: list[Given], units: dict[str, str]
-) -> dict[str, float] | None:
-    if len(units) != len(roles) or units.keys() != set(roles):
+def _orders(system: str, inputs: list[Given]) -> list[tuple[str, ...]]:
+    return [roles for units in _LAYOUTS[system][1] for roles in role_orders(inputs, units)]
+
+
+def _compatible_setups(text: str, givens: list[Given]) -> str | None:
+    """Select a complete binding without asking the model to transcribe every role."""
+    choices = []
+    for system in _LAYOUTS:
+        inputs = _with_counts(text, givens) if system == "string_mode" else givens
+        for index, roles in enumerate(_orders(system, inputs), 1):
+            bindings = ", ".join(
+                f"{role}={g.value:g} {g.unit}".rstrip()
+                for role, g in zip(roles, inputs, strict=True)
+            )
+            block = json.dumps(dict(kind="setup", system=system, choice=index))
+            choices.append(f"[{bindings}] -> {block}")
+    if not choices:
         return None
-    # If every dimension is distinct, it identifies its own quantity.
-    # Same-dimension roles always retain their original positional binding.
-    by_dimension = {dimension_of(u): name for name, u in units.items() if u}
-    if len(by_dimension) == len(units):
-        roles = [by_dimension.get(g.dimension, "") if g.dimension else "" for g in givens]
-        if set(roles) != units.keys():
-            return None
-    held = {}
-    for name, g in zip(roles, givens, strict=True):
-        unit = units[name]
-        if unit:
-            if g.dimension != dimension_of(unit) or g.si is None:
-                return None
-            value = g.si
-        elif not g.unit or (name == "cycles" and g.dimension == "dimensionless"):
-            value = g.value
-        else:
-            return None
-        if not math.isfinite(value):
-            return None
-        held[name] = value
-    return held
+    return (
+        _MEASURED + '\nReturn JSON {"draw": <block or null>}. If a configuration below matches '
+        "the physics, copy its block exactly. Use only system and choice with kind setup. "
+        "Respect every constraint. Do not infer a configuration from units alone.\n"
+        + "\n".join(choices)
+    )
 
 
 def setup_scene(
@@ -221,16 +266,27 @@ def setup_scene(
     if len(descriptions) != 1 or len(question) > 4000:
         return None
     try:
-        setup = Setup.model_validate_json(descriptions[0])
+        setup = _READ.validate_json(descriptions[0])
     except ValidationError:
         return None
     text = normalize_physics_numbers(plain_text(question))
     if not text:
         return None
-    system, roles = setup.system, setup.roles
+    system = setup.system
+    givens = _inputs(text)
+    if system == "string_mode":
+        givens = _with_counts(text, givens)
+    if isinstance(setup, _Choice):
+        if system not in _LAYOUTS:
+            return None
+        orders = _orders(system, givens)
+        if setup.choice > len(orders):
+            return None
+        roles = list(orders[setup.choice - 1])
+    else:
+        roles = setup.roles
     if system == "lamps" and not roles:
         return lamp_network(text)
-    givens = _inputs(text)
     if not givens and system == "motor":
         return motor(text, roles)
     if not roles and not givens and system == "press":
@@ -242,7 +298,12 @@ def setup_scene(
     if system in _LAYOUTS:
         render, layouts = _LAYOUTS[system]
         for units in layouts:
-            if data := _measurements(roles, givens, units):
+            if data := measurements(roles, givens, units):
+                if system == "horizontal_launch":
+                    gravity = launch_gravity(text, data.get("g"))
+                    if gravity is None:
+                        return None
+                    data["g"] = gravity
                 if system == "buoyancy" and "fluid" not in data:
                     if not names_only_water(text.lower(), separate_solid=True):
                         return None

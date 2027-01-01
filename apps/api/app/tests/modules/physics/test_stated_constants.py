@@ -266,3 +266,31 @@ def test_a_constant_stated_last_before_a_question_mark_is_set_aside(question: st
     intent = extract_physics_intent(question)
     assert intent is not None
     assert solve_physics(intent) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("k is 9E9", {"k_e": 9e9}),
+        ("take h as 6.63e-34 J s", {"h_planck": 6.63e-34}),
+        ("G equals 6.67e-11", {"G_grav": 6.67e-11}),
+        ("use c: 3e8 m/s", {"c_light": 3e8}),
+        ("R is 8.3 Ω", {}),
+        ("g is 6.67e-11", {}),
+        ("h is 6.63e-34 times as large", {}),
+        ("a distance of 5 m is 9.11e-31 kg", {}),
+    ],
+)
+def test_symbol_settings_keep_their_name_and_dimension(text: str, found: dict[str, float]) -> None:
+    assert stated_constants(text) == found
+
+
+def test_spoken_constant_reaches_the_calculation_and_working() -> None:
+    question = (
+        "Two charges +2 µC and -3 µC are 30 cm apart. What's the force between them? k is 9×10^9"
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.stated_constants == {"k_e": 9e9}
+    result = solve_physics(intent)
+    assert math.isclose(result.quantities[0].value, 0.6, rel_tol=1e-10)
+    assert r"9 \times 10^{9}" in result.substitutions[0]
