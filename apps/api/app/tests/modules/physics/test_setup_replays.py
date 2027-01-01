@@ -153,3 +153,17 @@ def test_a_small_swing_keeps_the_spring_outside_the_mass() -> None:
 )
 def test_another_start_body_or_force_is_not_drawn(q: str) -> None:
     assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        _SPRING.replace("to the right of", "below"),
+        _WHEEL + " The point starts at the top of the wheel.",
+        _ELASTIC.replace("A spring", "A non-linear spring"),
+    ],
+)
+def test_a_setup_the_replay_does_not_hold_is_not_drawn(question: str) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert problem_fences([], question, [], True) == []

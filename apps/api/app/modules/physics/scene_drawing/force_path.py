@@ -189,7 +189,9 @@ def _elastic_line(text: str) -> list[tuple[float, float]]:
     ):
         return []
     if re.search(
-        r"\b(?:nonlinear|beyond|initially|preload\w*|not|compressed|signed|restoring)\b", text, re.I
+        r"\b(?:non[-\s]?linear|beyond|initially|preload\w*|not|compressed|signed|restoring)\b",
+        text,
+        re.I,
     ):
         return []
     stated = Stated.of(text)
