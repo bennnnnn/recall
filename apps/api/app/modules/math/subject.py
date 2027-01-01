@@ -590,7 +590,7 @@ class MathSubject:
         # y = 2") answers each: its parts, or its named values.
         card = verified.display_answer or verified.canonical_answer or ""
         values = max(len(CARD_PARTS.split(card)), card.count("="))
-        answered = max(1, len(verified.question_parts), values)
+        answered = max(1, len(verified.question_parts), values, verified.standalone_root_count)
         if asked <= answered:
             return None
         return replace(verified, partial=True), PARTIAL_RESULT_NOTE

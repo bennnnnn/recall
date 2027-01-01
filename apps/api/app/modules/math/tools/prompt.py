@@ -430,6 +430,7 @@ async def build_math_augmentation(
     guidance = VERIFIED_MATH_REPLY_HINT
     if (
         response_intent.mode == MathResponseMode.SOLVE
+        and intent.kind not in {"equation", "inequality", "system"}
         and standalone_formula(response_intent_text or user_content)
         and verified.canonical_answer
     ):

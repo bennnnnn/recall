@@ -22,6 +22,7 @@ from app.modules.math.solve.equation_conditions import (
     where_defined,
     zero_power_bases,
 )
+from app.modules.math.solve.extract_eq import free_standing_equation
 from app.modules.math.solve.key_steps import (
     KeyStep,
     equation_check_latex,
@@ -383,8 +384,13 @@ def _verified_block_equation(
         check_latex=_typed_check(intent, lhs, rhs) if checkable else None,
         alternate_method_note=alt,
     )
+    # Count accepted roots before presentation combines them. An extra request
+    # beside the equation must still reach the model, even with several roots.
+    root_count = len(result.solutions_latex)
+    equation = free_standing_equation(request) if root_count > 1 else None
     block = replace(
         block,
+        standalone_root_count=root_count if equation and not equation[0] and not equation[2] else 0,
         domain_conditions=tuple(result.domain_conditions_latex),
         excluded_values=tuple(
             condition for condition in result.domain_conditions_latex if r"\ne" in condition
