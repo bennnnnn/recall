@@ -4,7 +4,7 @@ import {
   simulationTransform,
   type SimulationSpec,
 } from "@/lib/physics/simulation";
-import { sceneLoops } from "@/components/rich/simulation/useSimulationScene";
+import { sceneLoops } from "@/components/rich/simulation/sceneLoops";
 
 function orbitLoops(radians: number): boolean {
   const path = Array.from({ length: 61 }, (_, i) => {
