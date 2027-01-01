@@ -38,7 +38,11 @@ from app.services.text.number_text import bounded_decimal, fold_scientific, numb
 _RATE = "gram / mole"
 _NUMBER = re.compile(bounded_decimal(40, exponent_digits=2))
 # Both the slash and a negative power denote a unit, never another requested amount.
-_PER_MOLE = re.compile(r"(?<=\d)\s*(kg|mg|g)\s*(?:/\s*mol\b|mol\s*\^?-1\b)")
+_PER_MOLE = re.compile(
+    r"(?<=\d)\s*(?:(kg|mg|g)|(kilo|milli)?grams?)\s*"
+    r"(?:(?:/|\bper\b)\s*mol(?:es?)?\b|[·⋅*.]?\s*mol(?:es?)?\s*(?:\^?\s*[-\u2212]\s*1\b|⁻¹))"
+)
+_PREFIXES = {"kilo": "kg", "milli": "mg", None: "g"}
 _LABEL = re.compile(r"\b(?:(?i:molar mass|molecular weight)|M)\b")
 # Recognize a complete quantity name before splitting on its internal prepositions.
 # The same noun can label a given or request an answer. Only a dimensionally
@@ -71,7 +75,34 @@ _FORMAT_LEAD = re.compile(rf"{_FORMAT_REQUEST}\s*$", re.I)
 _FORMAT_PREFIX = re.compile(rf"^{_FORMAT_REQUEST}\s+", re.I)
 # "1. Find …", "2) …", "(a) …": the label a worksheet gives the whole question.
 _ITEM_LABEL = re.compile(r"\s*(?:\((?:\d{1,2}|[a-z])\)|(?:\d{1,2}|[a-z])[.)])\s+(?=\S)", re.I)
-_LEAD = re.compile(rf"({REQUEST_OPENER})\b[,:!]?\s+", re.I)
+# "How do I find …": the same task as "Find …".
+_LEAD = re.compile(
+    rf"({REQUEST_OPENER}|how\s+(?:do|can|would|should|could)\s+(?:i|you|we)(?=\s+(?:{FIND_VERBS}|convert)))"
+    r"\b[,:!]?\s+",
+    re.I,
+)
+# A last sentence that asks nothing of the chemistry: thanks, or the working to be shown.
+_CLOSING = re.compile(
+    r"(?:please\s+)?(?:(?:show|give|include|write)(?:\s+(?:me|all|your|the|full|of)){0,3}"
+    r"\s+(?:work(?:ings?)?|steps?|calculations?)(?:\s+(?:out|please|too)){0,2}"
+    r"|explain(?:\s+(?:why|how|(?:your|the)\s+(?:answer|reasoning|steps?|method)))?"
+    r"|(?:many\s+)?(?:thanks|thank\s+you|thx|cheers)(?:\s+(?:in\s+advance|so\s+much|a\s+lot))?)",
+    re.I,
+)
+# Who has the sample, before its measurement: "A chemist weighs out 10.0 g of NaCl." The
+# sample is what follows; a word about what it is ("an impure sample weighs") is a condition
+# and stays.
+_HOLDER = re.compile(
+    r"^(?:a|an|the|my|our)\s+(?:lab\s+|chemistry\s+)?"
+    r"(?:chemist|student|scientist|technician|teacher|girl|boy|sample|tablet)\s+"
+    r"(?:has|have|had|weighs?(?:\s+out)?|weighed(?:\s+out)?|measures?(?:\s+out)?"
+    r"|measured(?:\s+out)?|uses?|needs?|takes?|collects?)\s+(?=[-+]?[\d.])"
+    # What holds it says nothing of it: "A salt solution contains 5.85 g of NaCl."
+    r"|^(?:an?|the)\s+(?:[a-z]+\s+){1,3}contain(?:s|ed)?\s+(?=[-+]?[\d.])"
+    r"|^(?:i|you|we)\s+(?:are\s+given|have|weigh(?:ed)?(?:\s+out)?|measured?(?:\s+out)?|need)"
+    r"\s+(?=[-+]?[\d.])",
+    re.I,
+)
 _JOIN = re.compile(r"\band\s*$", re.I)
 # Coordinated clauses and independent statements assign the same roles.
 # A point inside a decimal or a formula does not end a statement.
@@ -95,7 +126,7 @@ _ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:['\u2019]?s)?|convert|"
     r"(?:would|will|should|could|can|might|must) be|"
-    r"please|the|an?|are|is|there|present|does|do|that|(?:i|we|you) have|"
+    r"please|the|an?|are|is|there|present|does|do|that|this|needed|required|make|(?:i|we|you) have|"
     r"found in|equivalent to|contain(?:s|ed)?|correspond(?:s|ing)?|weigh(?:s|ing)|"
     r"of|from|in|into|to|for|with|given|using|use|if|has|sample|it|its)\b|[.,;:?!=]",
     re.IGNORECASE,
@@ -110,7 +141,12 @@ _UNITS = {
 
 
 def _normalize_units(text: str) -> str:
-    return _PER_MOLE.sub(r" \1/mol", text)
+    return _PER_MOLE.sub(lambda unit: f" {unit[1] or _PREFIXES[unit[2]]}/mol", text)
+
+
+def unit_symbol(unit: str) -> str:
+    """The symbol of a unit the student spelled out: "kilograms" is written kg."""
+    return _UNITS.get(CHEMISTRY_UNITS.expression(unit) or "", unit)
 
 
 def _measurements(text: str) -> list[Given]:
@@ -130,8 +166,10 @@ def molar_mass_is_given(text: str, formula_end: int) -> bool:
         return True
     if asks_several(text):
         return False
-    rate = dimension_of(_RATE)
-    return any(g.dimension == rate for g in _measurements(_normalize_units(text)))
+    # Alone, the g/mol values are the atomic masses to add up ("H = 1.008 g/mol").
+    stated = {g.dimension for g in _measurements(_normalize_units(text))}
+    samples = {dimension_of(unit) for unit in ("gram", "mole")}
+    return dimension_of(_RATE) in stated and bool(stated & samples)
 
 
 def _aliases(name: str) -> tuple[str, ...]:
@@ -396,6 +434,19 @@ def _without_working_request(text: str) -> str:
     return text
 
 
+def _without_closing(text: str) -> str:
+    """Take off the thanks and the requests about the answer's form, in any order: none
+    of them changes what is asked."""
+    while True:
+        bare = without_answer_only(text)
+        sentence = max((m.end() for m in _CLAUSE_BREAK.finditer(bare)), default=0)
+        if sentence and _CLOSING.fullmatch(bare[sentence:].strip(" .!,")):
+            bare = _JOIN.sub("", bare[:sentence]).rstrip()
+        if bare == text:
+            return text
+        text = bare
+
+
 def _unit_instruction(clause: str) -> str | None:
     unit = asked_unit(_FORMAT_PREFIX.sub("", clause.strip(" .!?")))
     return _UNITS.get(CHEMISTRY_UNITS.expression(unit) or "") if unit else None
@@ -418,7 +469,7 @@ def _without_presentation(text: str, units: list[str]) -> str:
     The card readers supply the spans. Conditions, extra tasks and measurements
     between instructions stop removal. The original prompt still formats the card.
     """
-    text = _without_output_unit(without_answer_only(text), units)
+    text = _without_output_unit(_without_closing(text), units)
     _, _, precision = asked_rounding(text)
     spans = [power_form_span(text), precision]
     for start, end in sorted((span for span in spans if span), reverse=True):
@@ -445,7 +496,7 @@ def _calculation(text: str) -> tuple[str, list[str]]:
     _, _, precision = asked_rounding(text)
     unit = nearest_unit(text[slice(*precision)]) if precision else ""
     units = [unit] if unit else []
-    text = _without_presentation(_without_request_lead(text), units)
+    text = _without_presentation(_HOLDER.sub("", _without_request_lead(text)), units)
     group = _PRESENTATION_GROUP.search(text)
     if group and not _without_presentation(group[1].strip(), units).strip(" .!?,;:"):
         text = _without_presentation(text[: group.start()].rstrip(), units)

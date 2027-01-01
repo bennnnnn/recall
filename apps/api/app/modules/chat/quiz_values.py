@@ -12,6 +12,7 @@ the server's kind (words, a matrix, an expression with a letter, another unit) i
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -327,6 +328,28 @@ def verdict(canonical: str, options: list[str], key: int | None = None) -> Verdi
     if any(_within(value, server) for value in read):
         return None  # the solver kept roots a condition drops ("x > 0")
     return Verdict(None)
+
+
+def as_the_card_rounds(canonical: str, options: list[str]) -> Verdict | None:
+    """The one option written as the solver's own card rounds its answer ("130 g" for the
+    132 g of 3.0 mol of CO2). One with more figures than the card ("54.1 g" beside a card of
+    54 g, worked to 53.6 g) is another value, not this rounding."""
+    values = [read_value(option) for option in options]
+    server = server_value(canonical, [value for value in values if value is not None])
+    if server is None or None in values:
+        return None
+    same = [
+        i
+        for i, value in enumerate(values)
+        if value is not None
+        and value.unit == server.unit
+        and len(value.numbers) == len(server.numbers)
+        and all(
+            math.isclose(a, b, rel_tol=1e-9)
+            for a, b in zip(value.numbers, server.numbers, strict=True)
+        )
+    ]
+    return Verdict(same[0]) if len(same) == 1 else None
 
 
 def _form(value: Value) -> tuple[str, ...]:

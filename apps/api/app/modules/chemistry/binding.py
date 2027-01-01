@@ -26,7 +26,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache, partial
 
-from app.modules.chemistry.conversion import read_conversion
+from app.modules.chemistry.conversion import read_conversion, unit_symbol
 from app.modules.chemistry.dilution import fit_dilution
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
@@ -512,7 +512,7 @@ def _conversion_literals(
             written[variable.name] = literal
         else:
             converted[variable.name] = literal
-            units[f"source_{variable.name}"] = given.unit
+            units[f"source_{variable.name}"] = unit_symbol(given.unit)
     return written, converted
 
 

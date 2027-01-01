@@ -32,13 +32,16 @@ _POWER_FORM = re.compile(
 )
 _INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)
 _ANSWER_ONLY = re.compile(
-    r"(?:^|[.!?,;:\n])\s*(?:please\s+)?(?:"
+    r"(?:^|(?<=[.!?,;:\n]))\s*(?:please\s+)?(?:"
     r"(?:(?:give\s+(?:me\s+)?)?(?:just|only)|(?:just|only)\s+give(?:\s+me)?)"
     r"\s+the\s+(?:final\s+)?answers?(?:\s+(?:and|with)\s+(?:(?:its|the)\s+)?units?)?"
     r"|(?:the\s+)?(?:final\s+)?answers?\s+only|no\s+(?:steps|working))"
-    r"(?:\s+please)?\s*(?:$|[.!?,;:\n])",
+    r"(?:\s+please)?\s*(?=$|[.!?,;:\n])",
     re.IGNORECASE,
 )
+
+
+_SEPARATORS = " .!?,;:\n"
 
 
 def power_form_span(text: str) -> tuple[int, int] | None:
@@ -69,10 +72,14 @@ def without_answer_only(text: str) -> str:
     measurement across an instruction inside the calculation.
     """
 
-    def remove(match: re.Match[str]) -> str:
-        return "" if match.start() == 0 or match.end() == len(text) else match[0]
-
-    return _ANSWER_ONLY.sub(remove, text).strip()
+    text = text.strip()
+    for match in reversed(list(_ANSWER_ONLY.finditer(text))):
+        before, after = text[: match.start()], text[match.end() :]
+        if not after.strip(_SEPARATORS):
+            text = before.rstrip(" ,;:\n")
+        elif not before.strip(_SEPARATORS):
+            text = after.lstrip(_SEPARATORS)
+    return text
 
 
 _HINT_NEGATIONS = frozenset({"no", "not", "without", "don't", "dont", "never"})

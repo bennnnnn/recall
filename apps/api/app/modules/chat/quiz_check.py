@@ -34,7 +34,7 @@ from app.modules.chat.practice_asked_for import unasked_cards, unasked_explanati
 from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.quiz_cards import QUIZ_LANG, PracticeCard, practice_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
-from app.modules.chat.quiz_values import Verdict, verdict
+from app.modules.chat.quiz_values import Verdict, as_the_card_rounds, verdict
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.whole_question import answers_with
@@ -103,6 +103,8 @@ async def _server_verdict(
     if not confirm_key or not isinstance(key, int) or isinstance(key, bool):
         key = None
     valued = verdict(answer, options, key)
+    if valued == Verdict(None) and solved.canonical_answer != answer:
+        valued = as_the_card_rounds(solved.canonical_answer or "", options) or valued
     if valued is not None:
         return valued
     # Options that are no values (antiderivatives, factorisations, a balance's coefficients):

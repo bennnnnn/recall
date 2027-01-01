@@ -768,3 +768,60 @@ def test_a_molar_mass_is_a_given_a_method_or_the_ask(question: str, value: str) 
 )
 def test_an_unclear_molar_mass_declines(extra: str) -> None:
     assert extract_chemistry_intent(f"How many moles are in 48.0 g of Mg? {extra}") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("How many moles are in 9.8 g of H2SO4? Show your work.", "0.10 mol"),
+        ("Find the mass of 2.00 mol of H2O. Show your work.", "36.0 g"),
+        ("How many moles are in 25 g of CaCO3? Thanks!", "0.25 mol"),
+        ("How many moles are in 36 g of water? Explain why.", "2.0 mol"),
+        ("How do I find the number of moles in 36 g of water?", "2.0 mol"),
+        ("How do we convert 88 g of CO2 to moles?", "2.0 mol"),
+        ("A chemist weighs out 10.0 g of NaCl. How many moles is this?", "0.171 mol"),
+        ("You have 10 g of NaOH. How many moles do you have?", "0.25 mol"),
+        ("A beaker contains 36 g of water. Find the number of moles of water.", "2.0 mol"),
+        ("What mass of NaOH is needed to make 2 mol?", "80 g"),
+        ("How many grams are in 0.500 mol of NaCl? Only the answer, no steps.", "29.2 g"),
+        ("Find the mass of 2.00 mol of H2O. Just the answer. Thanks!", "36.0 g"),
+        ("How many moles in 48 g of Mg if the molar mass is 24 g/mole?", "2.0 mol"),
+        ("How many moles in 48 g of Mg if the molar mass is 24 g·mol⁻¹?", "2.0 mol"),
+        ("How many moles in 48 g of Mg if the molar mass is 24 g per mol?", "2.0 mol"),
+        ("How many moles in 48 g of Mg if the molar mass is 24 grams per mole?", "2.0 mol"),
+        ("What is the molar mass of H2O? (H = 1.008 g/mol, O = 16.00 g/mol)", "18.02 g/mol"),
+        ("Find the molar mass of CO2 given C = 12.01 g/mol and O = 16.00 g/mol.", "44.01 g/mol"),
+    ],
+)
+def test_everyday_words_around_a_conversion_keep_its_answer(question: str, answer: str) -> None:
+    """Review of #3384: each of these was answered on main and read as nothing here."""
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the mass of 2.00 mol of H2O. Assume the sample is impure.",
+        "An impure sample weighs 10 g of NaCl. How many moles is this?",
+        "Half of a sample contains 10 g of NaCl. How many moles are in the whole sample?",
+        "How many moles of HCl are in 50 g of a solution?",
+        "What mass of O2 is required to make 2 mol of water?",
+    ],
+)
+def test_a_condition_on_the_sample_still_declines(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "given"),
+    [
+        ("How many moles are in 2.5 kilograms of water?", "m = 2.5 kg = 2500 g"),
+        ("How many moles are in 250 milligrams of NaCl?", "m = 250 mg = 0.250 g"),
+    ],
+)
+def test_a_spelled_out_unit_is_written_as_its_symbol(question: str, given: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert given in solve_chemistry(intent).given
