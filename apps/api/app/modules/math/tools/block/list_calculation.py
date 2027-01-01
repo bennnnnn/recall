@@ -59,11 +59,11 @@ def _number(text: str) -> Fraction | None:
     text = text.strip()
     if not text or len(text) > 100:
         return None
-    # In a complete numeric literal the exponent belongs to the number.
+    # Read whole numeric data directly, including trailing dots and exponents.
     # Bound it before Fraction builds any powers of ten. Expressions still
     # go through the calculator, which declines ambiguous uses of Euler's e.
     literal = text.replace("\u2212", "-")
-    if re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]{1,3}", literal):
+    if re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?", literal):
         return Fraction(literal)
 
     with sympy_decline() as declined:

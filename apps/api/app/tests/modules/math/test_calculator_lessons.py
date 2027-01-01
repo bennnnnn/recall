@@ -103,13 +103,14 @@ async def test_maximum_list_counts_repeated_observations() -> None:
 @pytest.mark.parametrize(
     ("call", "value"),
     [
+        ("mean(5.,6.)", "5.50"),
         ("mean(1e-3,3e-3)", "0.00200"),
         ("median(3.5E+1,2e1,0)", "20"),
         ("variance(-2e0,+2e0)", "4"),
         ("stdev(.5e1,1e1)", "2.50"),
     ],
 )
-async def test_scientific_list_literals_keep_the_checked_lesson(call: str, value: str) -> None:
+async def test_numeric_list_literals_keep_the_checked_lesson(call: str, value: str) -> None:
     settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
     verified = (await build_subject_augmentation(call, settings)).verified
     assert isinstance(verified, VerifiedMathBlock)
@@ -129,3 +130,5 @@ async def test_keyboard_factorial_shares_the_counting_lesson(n: int, value: str)
     assert reply and "Substitute" in reply and f"${n}! = " in reply
     assert reply.count("```answer") == 1
     assert f"= {value}$$\n\n```answer\n{value}\n```" in reply
+    shown = validate_math_fences(reply, verified=block)
+    assert f"```answer\nverified: true\n{value}\n```" in shown
