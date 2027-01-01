@@ -523,7 +523,7 @@ class PhysicsSubject:
                 # A second reading that differs: the model answers, unchecked (``cross_check``).
                 verdict = await cross_check(physics_verified, text, settings, under_way=early)
                 if verdict == "disagree":
-                    block, physics_verified = unverified_physics_note(), None
+                    block, physics_verified = unverified_physics_note(text), None
         finally:
             drop_reading(early)
         return SubjectAugmentation(

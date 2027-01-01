@@ -49,6 +49,7 @@ from app.modules.physics.decay_share import (
 from app.modules.physics.extractors.surface_gravity import gravity_at, names_a_gravity
 from app.modules.physics.frames import FRAMES_UNREAD_MARKER, adds_speeds_across_frames
 from app.modules.physics.givens import FRACTION_OF_C, PHYSICS_UNITS, unit_expression
+from app.modules.physics.isobar import UNSUPPORTED_ISOBAR, single_isobar
 from app.modules.physics.law_range import holds_its_range
 from app.modules.physics.motion import (
     ROLLING_BODY_MARKER,
@@ -448,6 +449,8 @@ def _with_markers(lower: str) -> str:
     that starts inside a medium or is asked about in air for the laws that start from air,
     a force that is not the net one for m = F/a, a body in a lift for its weight, and a
     body that spins as it rolls for the laws of a body that only moves along."""
+    if ("pressure" in lower or "isobar" in lower) and not single_isobar(lower):
+        lower = f"{lower} {UNSUPPORTED_ISOBAR}"
     if signed_distances(lower):
         lower = f"{lower} signed"
     if not constant_speed_laws_hold(lower):

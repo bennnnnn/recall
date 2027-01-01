@@ -15,6 +15,7 @@ _DIRECTIONS = (
         180.0,
         re.compile(
             rf"\bopposite(?: direction)?(?:{_LINK}|{_CONFLICT})|\bagainst\s+{_REFERENCE}"
+            r"|\banti[- ]?parallel\b"
             rf"|\bopposite\s+{_REFERENCE}"
             rf"|\bopposite\s+the direction of (?:the )?{_REFERENCE}|(?<=acts )opposite(?= at )"
         ),
@@ -23,7 +24,7 @@ _DIRECTIONS = (
     (
         0.0,
         re.compile(
-            rf"\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b"
+            rf"(?<!anti[- ])\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b"
             r"|\bin the direction of (?:the )?motion\b"
         ),
     ),

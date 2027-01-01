@@ -243,6 +243,11 @@ def _extract_spring_intent(cleaned: str) -> PhysicsIntent | None:
 
     params: dict[str, float] = {"k": stiffness[0]}
     units: dict[str, str] = {"k": stiffness[1]}
+    if op == "shm_period" and displacement is not None:
+        from app.modules.physics.scene_drawing.guards import swings_from_unloaded_length
+
+        if swings_from_unloaded_length(cleaned):
+            displacement = None  # the period holds; the swing is not the stated stretch
     if displacement is not None and op != "shm_frequency":
         # An oscillation's displacement is its swing, the amplitude (``catalog/spring.py``).
         name = "amplitude" if op == "shm_period" else "x"
