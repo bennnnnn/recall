@@ -32,6 +32,11 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
         ("Solve |2x-1| ≤ 5 and graph it.", r"-2 \le x \le 3", 1),
         ("Solve and graph |3x+1| > 7.", r"x > 2", 2),
         ("Solve x^2-5x+6>0 and show the solution on a number line.", r"x < 2", 2),
+        # The keypad's power key writes braces and its strict comparator no command.
+        ("Solve $x^{2}-5x+6>0$ and show it on a number line", r"x < 2", 2),
+        ("Solve 2x<sqrt(2) and show it on a number line", r"\frac{\sqrt{2}}{2}", 1),
+        ("Solve 2x<pi and show it on a number line", r"\frac{\pi}{2}", 1),
+        ("Solve 2x<π and graph it", r"\frac{\pi}{2}", 1),
     ],
 )
 async def test_single_inequality(question: str, answer: str, intervals: int) -> None:
@@ -92,6 +97,7 @@ def test_bounded_region_parallel_edges_and_strict_sides() -> None:
         "Graph y>x or y<-x.",
         "Graph x+y<4 and x+y>2. Find the area.",
         "Solve and graph x<2 and compute 3+4.",
+        "Solve 2x<cost and show it on a number line",
     ],
 )
 def test_extra_questions_are_not_presentation(text: str) -> None:
