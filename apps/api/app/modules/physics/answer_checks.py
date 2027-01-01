@@ -21,6 +21,10 @@ def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsR
     target = unit_dimension(expression) if expression else None
     if target is None or intent.asked_unit is None:
         return result
+    # A rise of 10 K is a rise of 10 °C: a law for a change moves no zero, and the offset
+    # made it -263.15 °C.
+    spec = formula_spec(intent.physics_op) if intent.physics_op else None
+    change = spec is not None and spec.result_symbol.startswith(r"\Delta")
     quantities: list[QuantityResult] = []
     # The unit each kept result was solved in, to tell a restatement from a twin.
     solved_in: list[str] = []
@@ -30,16 +34,16 @@ def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsR
             quantities.append(item)
             solved_in.append(item.unit)
             continue
-        si = item.value * reading[1] + reading[2]
+        shift = 0.0 if change else reading[2] - target[2]
         # A note that only restated the value in this unit ("2.48 eV") is now the value.
         restated = item.detail is not None and re.fullmatch(
             rf"\s*-?[\d.]+(?:[eE][-+]?\d+)?\s*{re.escape(intent.asked_unit)}\s*", item.detail
         )
         shown = replace(
             item,
-            value=(si - target[2]) / target[1],
+            value=(item.value * reading[1] + shift) / target[1],
             signed_value=(
-                (item.signed_value * reading[1] + reading[2] - target[2]) / target[1]
+                (item.signed_value * reading[1] + shift) / target[1]
                 if item.signed_value is not None
                 else None
             ),

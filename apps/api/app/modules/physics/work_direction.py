@@ -15,6 +15,7 @@ _DIRECTIONS = (
         180.0,
         re.compile(
             rf"\bopposite(?: direction)?(?:{_LINK}|{_CONFLICT})|\bagainst\s+{_REFERENCE}"
+            r"|\banti[- ]?parallel\b"
             rf"|\bopposite\s+{_REFERENCE}"
             rf"|\bopposite\s+the direction of (?:the )?{_REFERENCE}|(?<=acts )opposite(?= at )"
         ),
@@ -23,7 +24,7 @@ _DIRECTIONS = (
     (
         0.0,
         re.compile(
-            rf"\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b"
+            rf"(?<!anti[- ])\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b"
             r"|\bin the direction of (?:the )?motion\b"
         ),
     ),
@@ -61,3 +62,8 @@ def work_angle(text: str) -> tuple[float, str] | None:
     stated = _stated_angle(text)
     angle = direction_angle(text)
     return stated or (None if angle is None else (angle, "deg"))
+
+
+def relative_to_motion(after_angle: str) -> bool:
+    """Whether a numeric angle explicitly uses motion as its reference."""
+    return re.match(_LINK, after_angle, re.I) is not None

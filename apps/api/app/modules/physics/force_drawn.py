@@ -62,7 +62,9 @@ def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
     """A turn's picture with no solve behind it: the scene, and no answer or card."""
     picture = force_picture(text)
     if picture is None:
-        return None
+        from app.modules.physics.scene_drawing.machines import lever_picture_block
+
+        return lever_picture_block(text)
     picture = sliding(picture, text)
     return VerifiedPhysicsBlock(
         text=picture_note(picture.shows),
@@ -70,4 +72,5 @@ def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
         canonical_fence=picture.spec.model_dump(),
         canonical_fences=[spec.model_dump() for spec in picture.also],
         allow_direct=False,
+        picture_only=True,
     )

@@ -519,11 +519,15 @@ class PhysicsSubject:
                 settings,
                 needs_subject=True,
             )
-            if isinstance(physics_verified, VerifiedPhysicsBlock) and checks:
+            if (
+                isinstance(physics_verified, VerifiedPhysicsBlock)
+                and checks
+                and not physics_verified.picture_only
+            ):
                 # A second reading that differs: the model answers, unchecked (``cross_check``).
                 verdict = await cross_check(physics_verified, text, settings, under_way=early)
                 if verdict == "disagree":
-                    block, physics_verified = unverified_physics_note(), None
+                    block, physics_verified = unverified_physics_note(text), None
         finally:
             drop_reading(early)
         return SubjectAugmentation(
