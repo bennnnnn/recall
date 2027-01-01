@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 
 from app.modules.physics.force_drawn import force_picture_block
+from app.modules.physics.picture_requests import without_picture_requests
 from app.modules.physics.scene_drawing.contract import RELATION_VOCABULARY
 from app.modules.physics.scene_drawing.figure_read import _prompt, problem_fences
-from app.modules.physics.scene_drawing.setup import without_picture_requests
 
 _CAR = (
     "A car moving at 10 m/s accelerates uniformly to 30 m/s in 5 s, keeps that speed for 10 s, "

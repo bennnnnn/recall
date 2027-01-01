@@ -6,6 +6,7 @@ import re
 
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.givens import PHYSICS_UNITS
+from app.modules.physics.picture_requests import without_picture_requests
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.fit import read_givens
 
@@ -92,8 +93,6 @@ _TARGET = {
 
 def asks_for_slit_result(text: str, operation: str) -> bool:
     """The catalogue and the named law must agree on the whole quantity."""
-    from app.modules.physics.scene_drawing.setup import without_picture_requests
-
     target = " ".join((ask_clause(without_picture_requests(text)) or "").split())
     match = re.fullmatch(
         rf"(?:(?:is|['\u2019]s) )?(?:the )?(?:{_TARGET[operation]})(?: in (?P<unit>[a-zµμ]+))?",
