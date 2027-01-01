@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import Any, Literal
 
 from app.core.config import Settings, get_settings
 from app.core.readings import kept_answer, kept_per_turn, run_with_readings
 from app.modules.physics.block import _build_physics_block
+from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.chain_solve import solve_chain
 from app.modules.physics.extract import extract_physics_intent, needs_physics
 from app.modules.physics.isobar import pressure_reference_note
@@ -17,7 +18,12 @@ from app.modules.physics.net_force import others_share_the_force
 from app.modules.physics.parts import answers_part_of, asks_count
 from app.modules.physics.place_parts import solve_at_places
 from app.modules.physics.reply_policy import PHYSICS_REPLY_POLICY
+from app.modules.physics.scene_drawing.weight_parts import (
+    asks_for_weight_parts,
+    solved_weight_parts,
+)
 from app.modules.physics.solvers.line_scenes import SEES_MOTION
+from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.split_parts import solve_in_parts
 from app.services.solving import VerifiedPhysicsBlock, wrap_verified_physics
 from app.services.stem.latex_markup import without_markup
@@ -248,11 +254,23 @@ def _solve_physics_request(
     return "verified", replace(
         block,
         text=wrap_verified_physics(block.text),
+        canonical_fences=_asked_fences(block, user_content),
         partial=partial,
         read_text=read_text,
         data_figures=data_figures(block.physics_intent, user_content, graded=graded),
         figures_graded=graded,
         diagram_note=_motion_note(ops, user_content),
+    )
+
+
+def _asked_fences(block: VerifiedPhysicsBlock, user_content: str) -> list[dict[str, Any]]:
+    """The solve's pictures, a slope's with the weight's components the question asks to see."""
+    intent = block.physics_intent
+    if intent is None or not asks_for_weight_parts(user_content):
+        return block.canonical_fences
+    givens = params_in_si(intent)
+    return solved_weight_parts(
+        block.canonical_fences, givens.get("m"), givens.get("g", SCHOOL_GRAVITY["earth"])
     )
 
 
