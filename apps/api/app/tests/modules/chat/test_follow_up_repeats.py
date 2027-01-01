@@ -10,19 +10,17 @@ temperature doubles?". A chat the next day showed "What if perimeter was 48 cm?"
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 
 from app.core.config import Settings
 from app.modules.account.lifecycle import purge_user_redis_keys
-from app.modules.chat.related import related_prompts
+from app.modules.chat.related.model_prompts import RelatedQuestions
 from app.modules.chat.related.related_prompts import (
-    RelatedQuestions,
-    generate_related_questions,
     schedule_related_prompts,
     shown_in_chat,
+    validated_questions,
 )
 from app.modules.chat.related.related_questions import accepted_questions, follow_up_topic
 from app.modules.chat.related.repeats import (
@@ -209,32 +207,28 @@ def test_a_line_after_a_numberless_question_is_judged_as_any_question() -> None:
     )
 
 
-async def test_the_model_reads_what_the_chat_asked_and_was_shown() -> None:
+async def test_filter_checks_what_the_chat_asked_and_was_shown() -> None:
     prior = [
         {"role": "user", "content": _ASKED},
         {"role": "assistant", "content": "Because volume tracks absolute temperature."},
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(
-            questions=[
-                "Why use Kelvin for Charles's Law?",
-                "Who was Jacques Charles?",
-                "What did Gay-Lussac add to Charles's work?",
-                "How was absolute zero first estimated?",
-            ]
-        )
-        prompts = await generate_related_questions(
-            Settings(),
-            "who was charles from charles's law anyway?",
-            _REPLY,
-            prior,
-            shown=["Why use Kelvin not Celsius?"],
-        )
-    call = complete.await_args
-    assert call is not None
-    sent = call.kwargs["messages"][1]["content"]
-    assert "Already asked or suggested in this chat" in sent
-    assert f"- {_ASKED}" in sent and "- Why use Kelvin not Celsius?" in sent
+    result = RelatedQuestions(
+        practice=False,
+        questions=[
+            "Why use Kelvin for Charles's Law?",
+            "Who was Jacques Charles?",
+            "What did Gay-Lussac add to Charles's work?",
+            "How was absolute zero first estimated?",
+        ],
+    )
+    prompts = await validated_questions(
+        Settings(),
+        "who was charles from charles's law anyway?",
+        _REPLY,
+        prior,
+        shown=["Why use Kelvin not Celsius?"],
+        result=result,
+    )
     assert prompts == [
         "Who was Jacques Charles?",
         "What did Gay-Lussac add to Charles's work?",
@@ -248,18 +242,18 @@ async def test_shown_questions_are_kept_per_chat_for_the_next_set(fake_redis) ->
         "What did Gay-Lussac add to Charles's work?",
         "How was absolute zero first estimated?",
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(questions=first)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question="who was charles from charles's law anyway?",
-            answer=_REPLY,
-            chat=("u1", "c1"),
-        )
-        assert task is not None
-        await task
+    result = RelatedQuestions(practice=False, questions=first)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m1",
+        question="who was charles from charles's law anyway?",
+        answer=_REPLY,
+        chat=("u1", "c1"),
+        result=result,
+    )
+    assert task is not None
+    await task
     assert await shown_in_chat(fake_redis, "u1", "c1") == first
     assert await shown_in_chat(fake_redis, "u1", "c2") == []
     stored = await fake_redis.get("related_prompts:shown:u1:c1")

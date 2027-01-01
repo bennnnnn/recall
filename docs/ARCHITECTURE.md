@@ -87,8 +87,13 @@ One place per kind of change (`modules/chat/`):
 | A model tool | the owning module's `tool.py`, registered through `gateways/mcp/` |
 | Something the turn uses from outside chat | a field on `turn_deps.ChatTurnDeps` |
 
-The reply's save is `turn_settle.py` (reply row, usage, quota); the follow-up questions are
-`related_prompts.py` (the call and its cache) over `related_questions.py` (the rules).
+The reply's save is `turn_settle.py` (reply row, usage, quota). The answering model may
+append questions to the same response. For enabled text replies, `with_question_prefix`
+puts the fixed instructions at the start of the first system message, inside the existing
+provider cache breakpoint. Replies and suggestions remain specific to each message.
+`related/model_prompts.py` separates questions from
+streamed text before display or storage. `related_prompts.py` validates and caches them
+using the rules in `related_questions.py`. No separate inference request is made.
 
 ### Per-machine state on the chat path
 

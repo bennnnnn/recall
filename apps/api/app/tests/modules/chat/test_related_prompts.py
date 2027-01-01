@@ -1,4 +1,4 @@
-"""Follow-up questions come from the model, after done, and survive a reopen."""
+"""Questions from the reply stream are delivered after done and survive a reopen."""
 
 import asyncio
 import json
@@ -11,15 +11,14 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.core.validation import LOCALE_NAMES
 from app.models.orm import User
 from app.modules.chat.follow_up_thread import subject_for_related, thread_problem
 from app.modules.chat.related import related_prompts, related_questions
+from app.modules.chat.related.model_prompts import RelatedQuestions
 from app.modules.chat.related.related_prompts import (
-    RelatedQuestions,
-    generate_related_questions,
     load_related_prompts,
     schedule_related_prompts,
+    validated_questions,
 )
 from app.modules.chat.related.related_questions import _digit_skeleton, accepted_questions
 from app.modules.chat.service import list_messages_page
@@ -53,57 +52,44 @@ async def test_subject_question_returns_the_models_questions(
     answer: str,
     followups: list[str],
 ) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=followups)
-        prompts = await generate_related_questions(Settings(), question, answer)
+    result = RelatedQuestions(practice=False, questions=followups)
+    prompts = await validated_questions(Settings(), question, answer, result=result)
 
     assert prompts == followups
     for prompt in prompts:
         assert _digit_skeleton(prompt) != _digit_skeleton(question)
         assert prompt != question
-    call = complete.await_args
-    assert call is not None
-    sent = " ".join(item["content"] for item in call.kwargs["messages"])
-    assert "suggestion" not in sent.casefold()
-    assert call.kwargs["model_alias"] == "memory-model"
-    assert call.kwargs["allow_fallback"] is False
 
 
 async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
     spaced = "Why does a force of $x=5$ give a different value?"
     glued_radical = r"Why does $^5\sqrt{x} = 0^5$ equal zero?"
     glued_variable = "What is the value of $x5$ here?"
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(
-            questions=[spaced, glued_radical, "How", *PHYSICS_FOLLOWUPS[:2]]
-        )
-        prompts = await generate_related_questions(Settings(), PHYSICS, "The force is 30 newtons.")
-        assert prompts == [
-            "Why does a force of x = 5 give a different value?",
-            *PHYSICS_FOLLOWUPS[:2],
-        ]
-
-        complete.return_value = RelatedQuestions(questions=[glued_variable, *PHYSICS_FOLLOWUPS])
-        prompts = await generate_related_questions(Settings(), PHYSICS, "The force is 30 newtons.")
+    result = RelatedQuestions(
+        practice=False, questions=[spaced, glued_radical, "How", *PHYSICS_FOLLOWUPS[:2]]
+    )
+    prompts = await validated_questions(
+        Settings(), PHYSICS, "The force is 30 newtons.", result=result
+    )
+    assert prompts == [
+        "Why does a force of x = 5 give a different value?",
+        *PHYSICS_FOLLOWUPS[:2],
+    ]
+    result = RelatedQuestions(practice=False, questions=[glued_variable, *PHYSICS_FOLLOWUPS])
+    prompts = await validated_questions(
+        Settings(), PHYSICS, "The force is 30 newtons.", result=result
+    )
 
     assert glued_variable not in prompts
     assert prompts == PHYSICS_FOLLOWUPS
 
 
-async def test_a_digit_change_of_the_same_sentence_is_dropped() -> None:
+async def test_a_digit_change_is_dropped_outside_practice() -> None:
     tweaked = "what is the force on a 11 kg object accelerating at 3 m/s^2"
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=[tweaked, *PHYSICS_FOLLOWUPS])
-        prompts = await generate_related_questions(Settings(), PHYSICS, "The force is 30 newtons.")
+    result = RelatedQuestions(practice=False, questions=[tweaked, *PHYSICS_FOLLOWUPS])
+    prompts = await validated_questions(
+        Settings(), PHYSICS, "The force is 30 newtons.", result=result
+    )
 
     assert tweaked not in prompts
     assert prompts == PHYSICS_FOLLOWUPS
@@ -114,13 +100,10 @@ async def test_a_sum_follow_up_that_drops_both_numbers_is_rejected() -> None:
         "Why does adding two positive numbers always result in a larger number "
         "than either of the original numbers?"
     )
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        kept = ["What is 3 + 5?", "Why does 3 + 4 equal 7?", "How can 4 + 3 also make 7?"]
-        complete.return_value = RelatedQuestions(questions=[drifted, *kept])
-        prompts = await generate_related_questions(Settings(), "3+4", "3 + 4 = 7")
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    kept = ["What is 3 + 5?", "Why does 3 + 4 equal 7?", "How can 4 + 3 also make 7?"]
+    result = RelatedQuestions(practice=False, questions=[drifted, *kept])
+    prompts = await validated_questions(Settings(), "3+4", "3 + 4 = 7", result=result)
 
     assert drifted not in prompts
     assert prompts == kept
@@ -132,23 +115,15 @@ def test_an_arithmetic_follow_up_still_asks_for_more() -> None:
 
 
 @pytest.mark.parametrize("text", ["how's your day", "hi"])
-async def test_chitchat_does_not_call_the_model(text: str, fake_redis) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question=text,
-            answer="Pretty good.",
-        )
-        prompts = await generate_related_questions(Settings(), text, "Pretty good.")
+async def test_chitchat_drops_questions_from_the_reply(text: str, fake_redis) -> None:
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis, Settings(), message_id="m1", question=text, answer="Pretty good.", result=result
+    )
+    prompts = await validated_questions(Settings(), text, "Pretty good.", result=result)
 
     assert task is None
     assert prompts == []
-    complete.assert_not_called()
 
 
 async def test_done_payload_does_not_wait_for_the_follow_up() -> None:
@@ -177,19 +152,16 @@ async def test_done_payload_does_not_wait_for_the_follow_up() -> None:
 
 
 async def test_schedule_caches_questions_for_reopen(fake_redis) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="abc",
-            question=PHYSICS,
-            answer="The force is 30 newtons.",
-        )
-        event = await take_related_prompts_event(task)
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="abc",
+        question=PHYSICS,
+        answer="The force is 30 newtons.",
+        result=result,
+    )
+    event = await take_related_prompts_event(task)
 
     assert event is not None
     assert event["prompts"] == PHYSICS_FOLLOWUPS
@@ -201,19 +173,16 @@ async def test_a_chats_reply_keeps_its_first_question_for_the_follow_up_nudge(fa
     from app.modules.notifications.engagement_state import latest_follow_up
 
     user_id, chat_id, message_id = uuid4(), uuid4(), uuid4()
-    with patch.object(
-        related_prompts,
-        "complete_structured",
-        AsyncMock(return_value=RelatedQuestions(questions=PHYSICS_FOLLOWUPS)),
-    ):
-        event = await related_prompts._related_prompts_event(
-            fake_redis,
-            Settings(),
-            message_id=str(message_id),
-            question=PHYSICS,
-            answer="The force is 30 newtons.",
-            chat=(str(user_id), str(chat_id)),
-        )
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    event = await related_prompts._related_prompts_event(
+        fake_redis,
+        Settings(),
+        message_id=str(message_id),
+        question=PHYSICS,
+        answer="The force is 30 newtons.",
+        chat=(str(user_id), str(chat_id)),
+        result=result,
+    )
     assert event is not None
     kept = await latest_follow_up(fake_redis, user_id)
     assert kept is not None
@@ -247,11 +216,7 @@ async def test_a_line_the_turn_did_not_read_as_asked_is_read_in_the_pool(
         return fn(*args)
 
     monkeypatch.setattr(related_prompts, "follow_up_topic", recording)
-    monkeypatch.setattr(
-        related_prompts,
-        "complete_structured",
-        AsyncMock(return_value=RelatedQuestions(questions=PHYSICS_FOLLOWUPS)),
-    )
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
     monkeypatch.setattr("app.core.sympy_executor.run_sympy", inline)
     task = schedule_related_prompts(
         fake_redis,
@@ -259,6 +224,7 @@ async def test_a_line_the_turn_did_not_read_as_asked_is_read_in_the_pool(
         message_id="abc",
         question=question,
         answer="The force is 30 newtons.",
+        result=result,
     )
     assert len(asked) == asked_on_the_loop
     event = await take_related_prompts_event(task)
@@ -278,43 +244,36 @@ async def test_follow_ups_stop_at_the_global_spend_cap(
     from app.services.quota import record_global_spend
 
     await record_global_spend(fake_redis, spent_usd)
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(daily_global_spend_usd=cap_usd),
-            message_id="abc",
-            question=PHYSICS,
-            answer="The force is 30 newtons.",
-        )
-        event = await take_related_prompts_event(task)
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(daily_global_spend_usd=cap_usd),
+        message_id="abc",
+        question=PHYSICS,
+        answer="The force is 30 newtons.",
+        result=result,
+    )
+    event = await take_related_prompts_event(task)
 
     assert (event is not None) is asks
-    assert complete.await_count == int(asks)
 
 
 @pytest.mark.parametrize("completion", ["user_stop", "interrupted"])
 async def test_a_stopped_or_cut_off_reply_gets_no_follow_ups(
     completion: Completion, fake_redis
 ) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="abc",
-            question=PHYSICS,
-            answer="The force is 30 newtons.",
-            completion=completion,
-        )
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="abc",
+        question=PHYSICS,
+        answer="The force is 30 newtons.",
+        completion=completion,
+        result=result,
+    )
 
     assert task is None
-    complete.assert_not_called()
 
 
 COUNTRY = "What is the best country to live in?"
@@ -362,19 +321,16 @@ def _page_rows(assistant_id):
 async def test_reopen_reads_the_cache_and_does_not_call_the_model(fake_redis) -> None:
     assistant_id = uuid4()
     # Cached by the write the turn makes after done.
-    with patch.object(
-        related_prompts,
-        "complete_structured",
-        AsyncMock(return_value=RelatedQuestions(questions=PHYSICS_FOLLOWUPS)),
-    ):
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id=str(assistant_id),
-            question=PHYSICS,
-            answer="The force is 30 newtons.",
-        )
-        assert await take_related_prompts_event(task) is not None
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id=str(assistant_id),
+        question=PHYSICS,
+        answer="The force is 30 newtons.",
+        result=result,
+    )
+    assert await take_related_prompts_event(task) is not None
     with (
         patch(
             "app.modules.chat.service.get_chat",
@@ -387,7 +343,7 @@ async def test_reopen_reads_the_cache_and_does_not_call_the_model(fake_redis) ->
             AsyncMock(return_value=(_page_rows(assistant_id), False)),
         ),
         patch(
-            "app.modules.chat.related.related_prompts.complete_structured",
+            "app.gateways.litellm_gateway.complete_structured",
             new_callable=AsyncMock,
         ) as complete,
     ):
@@ -891,22 +847,19 @@ async def test_a_tapped_follow_up_with_a_short_reply_still_gets_its_chips(fake_r
         "What if the perimeter was 40 cm?",
         "How does doubling width change area?",
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(questions=chips)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question=tapped,
-            answer=reply,
-            prior=RECT_WINDOW,
-        )
-        assert task is not None
-        event = await take_related_prompts_event(task)
+    result = RelatedQuestions(practice=False, questions=chips)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m1",
+        question=tapped,
+        answer=reply,
+        prior=RECT_WINDOW,
+        result=result,
+    )
+    assert task is not None
+    event = await take_related_prompts_event(task)
     assert event is not None and event["prompts"] == chips
-    call = complete.await_args
-    assert call is not None
-    assert call.kwargs["messages"][1]["content"].startswith(f"Problem:\n{RECT}")
 
 
 async def test_a_tapped_chip_on_a_topic_of_its_own_gets_its_chips(fake_redis) -> None:
@@ -920,37 +873,35 @@ async def test_a_tapped_chip_on_a_topic_of_its_own_gets_its_chips(fake_redis) ->
         "What if the perimeter was 40 cm?",
         "How does doubling width change area?",
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(questions=chips)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question=chip,
-            answer=reply,
-            prior=RECT_WINDOW,
-            chat=("u1", "c1"),
-        )
-        assert task is not None
-        event = await take_related_prompts_event(task)
+    result = RelatedQuestions(practice=False, questions=chips)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m1",
+        question=chip,
+        answer=reply,
+        prior=RECT_WINDOW,
+        chat=("u1", "c1"),
+        result=result,
+    )
+    assert task is not None
+    event = await take_related_prompts_event(task)
     assert event is not None and event["prompts"] == chips
 
 
 async def test_a_new_topic_two_lines_after_a_problem_gets_its_own_follow_ups() -> None:
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(
-            questions=[
-                "Why set length to 2w?",
-                "Is the Lisbon Card worth buying?",
-                "How do I get from the airport to Alfama?",
-                "Is Sintra worth a day trip from Lisbon?",
-            ]
-        )
-        prompts = await generate_related_questions(Settings(), _LISBON, _LISBON_REPLY, RECT_WINDOW)
-    call = complete.await_args
-    assert call is not None
-    sent = call.kwargs["messages"][1]["content"]
-    assert sent.startswith(f"Question:\n{_LISBON}") and "Problem:" not in sent
+    result = RelatedQuestions(
+        practice=False,
+        questions=[
+            "Why set length to 2w?",
+            "Is the Lisbon Card worth buying?",
+            "How do I get from the airport to Alfama?",
+            "Is Sintra worth a day trip from Lisbon?",
+        ],
+    )
+    prompts = await validated_questions(
+        Settings(), _LISBON, _LISBON_REPLY, RECT_WINDOW, result=result
+    )
     # The rectangle's step left the topic.
     assert prompts == [
         "Is the Lisbon Card worth buying?",
@@ -1037,31 +988,24 @@ async def test_a_tapped_why_keeps_the_follow_ups_coming() -> None:
         "What if the bike stopped for 30 minutes?",
         "How long would 90 km take at that speed?",
     ]
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        # The original problem asked again is dropped.
-        complete.return_value = RelatedQuestions(
-            questions=[followups[0], BIKE, followups[2], followups[3]]
-        )
-        prompts = await generate_related_questions(
-            Settings(),
-            why,
-            "Speed is the distance covered in each unit of time: 45 km in 3 hours is 15 km/h.",
-            BIKE_WINDOW,
-        )
+    result = RelatedQuestions(
+        practice=False, questions=[followups[0], BIKE, followups[2], followups[3]]
+    )
+    prompts = await validated_questions(
+        Settings(),
+        why,
+        "Speed is the distance covered in each unit of time: 45 km in 3 hours is 15 km/h.",
+        BIKE_WINDOW,
+        result=result,
+    )
 
     assert prompts == [followups[0], followups[2], followups[3]]
-    sent = complete.call_args.kwargs["messages"][1]["content"]
-    assert sent.startswith(f"Problem:\n{BIKE}")
-    assert f"Student question:\n{why}" in sent
 
 
 AVERAGE = "A car goes from rest to 75 km/h in 5 s. What is its average acceleration?"
 
 
-async def test_a_follow_up_is_one_short_line() -> None:
+async def test_a_non_practice_follow_up_is_one_short_line() -> None:
     restated = "A car goes from rest to 90 km/h in 6 s. What is its average acceleration?"
     too_long = "How would the acceleration change if the car took twice as long to reach 75 km/h?"
     short = [
@@ -1069,12 +1013,8 @@ async def test_a_follow_up_is_one_short_line() -> None:
         "What if it took 10 s instead?",
         "How far does the car go in 5 s?",
     ]
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=[restated, too_long, *short])
-        prompts = await generate_related_questions(Settings(), AVERAGE, "a = 4.17 m/s^2")
+    result = RelatedQuestions(practice=False, questions=[restated, too_long, *short])
+    prompts = await validated_questions(Settings(), AVERAGE, "a = 4.17 m/s^2", result=result)
 
     assert prompts == short
 
@@ -1106,20 +1046,11 @@ async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
         "What is the capital of France?",
         "Why does my starter smell like acetone?",
     ]
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=followups)
-        prompts = await generate_related_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY)
+    result = RelatedQuestions(practice=False, questions=followups)
+    prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
 
     # The capital of France left the topic.
     assert prompts == [followups[0], followups[1], followups[3]]
-    call = complete.await_args
-    assert call is not None
-    system, user = call.kwargs["messages"]
-    assert "about exactly what they just asked" in system["content"]
-    assert user["content"].startswith(f"Question:\n{SOURDOUGH}")
 
 
 @pytest.mark.parametrize(
@@ -1136,22 +1067,19 @@ async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
 async def test_drafts_reminders_updates_and_small_talk_get_no_follow_ups(
     question: str, fake_redis
 ) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question=question,
-            answer=SOURDOUGH_REPLY,
-        )
-        prompts = await generate_related_questions(Settings(), question, SOURDOUGH_REPLY)
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m1",
+        question=question,
+        answer=SOURDOUGH_REPLY,
+        result=result,
+    )
+    prompts = await validated_questions(Settings(), question, SOURDOUGH_REPLY, result=result)
 
     assert task is None
     assert prompts == []
-    complete.assert_not_called()
 
 
 _CLARIFY_FIRST = (
@@ -1191,53 +1119,45 @@ def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str)
 
 
 async def test_a_short_reply_or_a_greeting_turn_gets_no_everyday_follow_ups(fake_redis) -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        short = await generate_related_questions(Settings(), SOURDOUGH, "Flour and water.")
-        small_talk = await generate_related_questions(
-            Settings(), "how's your day going?", "Pretty good, thanks for asking! How about you?"
-        )
-        off = await generate_related_questions(
-            Settings(), SOURDOUGH, SOURDOUGH_REPLY, allow_general=False
-        )
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m2",
-            question=SOURDOUGH,
-            answer=SOURDOUGH_REPLY,
-            allow_general=False,
-        )
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    short = await validated_questions(Settings(), SOURDOUGH, "Flour and water.", result=result)
+    small_talk = await validated_questions(
+        Settings(),
+        "how's your day going?",
+        "Pretty good, thanks for asking! How about you?",
+        result=result,
+    )
+    off = await validated_questions(
+        Settings(), SOURDOUGH, SOURDOUGH_REPLY, allow_general=False, result=result
+    )
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m2",
+        question=SOURDOUGH,
+        answer=SOURDOUGH_REPLY,
+        allow_general=False,
+        result=result,
+    )
 
     assert short == []
     assert small_talk == []
     assert off == []
     assert task is None
-    complete.assert_not_called()
 
 
 async def test_a_subject_problem_ignores_the_everyday_switch() -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
-        prompts = await generate_related_questions(
-            Settings(), PHYSICS, "The force is 30 newtons.", allow_general=False
-        )
+    result = RelatedQuestions(practice=False, questions=PHYSICS_FOLLOWUPS)
+    prompts = await validated_questions(
+        Settings(), PHYSICS, "The force is 30 newtons.", allow_general=False, result=result
+    )
 
     assert prompts == PHYSICS_FOLLOWUPS
 
 
 async def test_the_model_may_return_no_follow_ups() -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=[])
-        prompts = await generate_related_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY)
+    result = RelatedQuestions(practice=False, questions=[])
+    prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
 
     assert prompts == []
 
@@ -1278,39 +1198,48 @@ async def test_a_vague_what_if_is_dropped_for_one_that_names_the_change() -> Non
         "Why subtract 3 from both sides first?",
         "Could 3x + 3 = 3 have a negative x?",
     ]
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        complete.return_value = RelatedQuestions(questions=[vague, *named])
-        prompts = await generate_related_questions(Settings(), "3x+3=3", "x = 0")
+    result = RelatedQuestions(practice=False, questions=[vague, *named])
+    prompts = await validated_questions(Settings(), "3x+3=3", "x = 0", result=result)
 
     assert vague not in prompts
     assert len(prompts) == 3
 
 
-async def test_always_three_or_none_after_one_more_ask() -> None:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
-        # The first ask keeps two; the second brings a third.
-        complete.side_effect = [
-            RelatedQuestions(questions=PHYSICS_FOLLOWUPS[:2]),
-            RelatedQuestions(questions=[PHYSICS_FOLLOWUPS[2]]),
-        ]
-        prompts = await generate_related_questions(Settings(), PHYSICS, "The force is 30 newtons.")
-        assert prompts == PHYSICS_FOLLOWUPS
-        assert complete.await_count == 2
-        retry = complete.await_args_list[1].kwargs["messages"][-1]["content"]
-        assert PHYSICS_FOLLOWUPS[0] in retry and "different" in retry
+@pytest.mark.parametrize("count", range(5))
+async def test_practice_keeps_zero_to_three_without_refilling(count: int) -> None:
+    exercises = [
+        "What is x if 5x = 20?",
+        "What is x if 7x = 42?",
+        "What is x if 4x = 10?",
+        "What is x if 2x = 18?",
+    ][:count]
+    result = RelatedQuestions(practice=True, questions=exercises)
+    prompts = await validated_questions(Settings(), "3x = 3", "Divide by 3. x = 1.", result=result)
+    assert prompts == exercises[:3]
 
-        # Still two after the second ask: none, never a half list.
-        complete.side_effect = [
-            RelatedQuestions(questions=PHYSICS_FOLLOWUPS[:2]),
-            RelatedQuestions(questions=PHYSICS_FOLLOWUPS[:2]),
-        ]
-        assert await generate_related_questions(Settings(), PHYSICS, "The force is 30.") == []
+
+async def test_practice_can_change_the_scenario_and_use_two_sentences() -> None:
+    exercise = "Mohammed drove 60 miles in 30 minutes. What was his average speed in mph?"
+    result = RelatedQuestions(practice=True, questions=[exercise, exercise])
+    prompts = await validated_questions(
+        Settings(), BIKE, "The average speed is 15 km/h.", result=result
+    )
+    assert prompts == [exercise]
+
+
+def test_practice_reuses_a_method_without_repeating_the_problem() -> None:
+    question = "What is x if 3x = 3?"
+    new = "What is x if 5x = 20?"
+    assert accepted_questions(
+        question, [question, "Why divide instead of subtracting?", new], practice=True
+    ) == [new]
+
+
+async def test_general_keeps_one_related_question_after_filtering() -> None:
+    related = "How do I store my sourdough starter?"
+    result = RelatedQuestions(practice=False, questions=[related, "What is the capital of France?"])
+    prompts = await validated_questions(Settings(), SOURDOUGH, SOURDOUGH_REPLY, result=result)
+    assert prompts == [related]
 
 
 def test_follow_up_suggestions_are_on_by_default_and_can_be_turned_off() -> None:
@@ -1441,45 +1370,6 @@ def test_a_reply_that_names_the_users_day_and_the_subject_does_not_work_the_prob
 def test_a_subscripted_symbol_is_lowered_or_left_out(candidate: str, shown: str | None) -> None:
     kept = accepted_questions("A car speeds up to 20 m/s in 8 s, what is a?", [candidate])
     assert kept == ([] if shown is None else [shown])
-
-
-async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
-    """sofia#112-#114 (2026-12-06): a Spanish pH problem got "What if HCl was 0.1 M?", and the
-    tapped chip turned the next reply English. The call says the chat's language last."""
-    question = (
-        "ey! pregunta de mi examen: el pH de una solución de HCl 0,01 M y el de NaOH 0,001 M. "
-        "son 2 y 11?"
-    )
-    answer = "**Datos**\n$C_{HCl} = 0,01\\,\\mathrm{M}$\n\n**Respuesta**\n\npH = 2 y pH = 11."
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(questions=[])
-        await generate_related_questions(Settings(), question, answer)
-    call = complete.await_args
-    assert call is not None
-    sent = call.kwargs["messages"][-1]["content"]
-    # Live after the first fix (2026-12-06): the same turn told only "the language the user
-    # writes in" still got "What if $C_a$ was 0.2 M?". The worked headings name Spanish.
-    assert sent.endswith("Write every question in Spanish, the language of this chat.")
-
-
-@pytest.mark.parametrize(
-    ("answer", "language"),
-    [
-        ("**Given**\n$3x = 3$\n\n**Answer**\n\n$x = 1$", "English"),
-        ("```answer\nx = 1\n```", "English"),
-        ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
-        ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
-        # A word Spanish and Portuguese share names neither (review of #2873).
-        ("**Incógnita**\n$c$", "English"),
-        # A word list's "- **Найти** — to find" is no layout (review of #2873).
-        ("- **Найти** — to find\n\n```text\n**Datos**\n```", "English"),
-    ],
-)
-def test_the_language_line_names_only_the_chat_s_language(answer: str, language: str) -> None:
-    """Told "Spanish questions in a Spanish chat" as the example, "3x=3" in an English chat got
-    Spanish suggestions (owner's phone, 2026-12-28)."""
-    line = related_prompts._language_line(answer, "en")
-    assert {name for name in LOCALE_NAMES.values() if name in line} == {language}
 
 
 def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:

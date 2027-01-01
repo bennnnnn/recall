@@ -16,8 +16,8 @@ from typing import Any, NamedTuple
 
 from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
+from app.modules.chat.follow_up_units import SYMBOLS
 from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topic_words
-from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.related.latex import MATH_SPAN, chip_text
 from app.modules.chat.related.repeats import (
     changes_a_kept_symbol,
@@ -32,12 +32,9 @@ from app.services.latex_groups import group_end
 from app.services.text.md_fence_scan import iter_fences, read_fence_marker
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
-# Questions shown under a reply: three, or none.
+# Questions shown under a reply: up to three.
 MAX_QUESTIONS = 3
 _ANSWER_CHARS = 800
-# A reply as the chip model reads it: a long lesson whole, a picture's data and sources not.
-_REPLY_SAID_CHARS = 2400
-_UNSAID_FENCES = APP_PICTURES | {"sources", "photo"}
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # "What if it was 5?" does not say what is 5: the 3, the right side, or x.
 _VAGUE_WHAT_IF = re.compile(
@@ -56,6 +53,8 @@ _MIN_QUESTION_WORDS = 4
 # One line on a phone, two at most: a follow-up is a tap, not a problem set.
 _MAX_QUESTION_CHARS = 64
 _MAX_QUESTION_WORDS = 12
+_MAX_PRACTICE_CHARS = 160
+_MAX_PRACTICE_WORDS = 28
 # A general answer this short is a quick reply or a question back to the user.
 _GENERAL_MIN_ANSWER_CHARS = 280
 _GENERAL_MIN_QUESTION_WORDS = 3
@@ -128,14 +127,16 @@ def _symbols_stay_apart(text: str) -> bool:
     return True
 
 
-def _one_short_line(text: str) -> bool:
-    """One question that fits a line or two, not a restated problem (its maths plain)."""
-    visible = collapse_ws(text)
-    if len(visible) > _MAX_QUESTION_CHARS or len(visible.split()) > _MAX_QUESTION_WORDS:
+def _fits_question(visible: str, practice: bool) -> bool:
+    """A practice exercise may include a setup sentence before the question."""
+    chars = _MAX_PRACTICE_CHARS if practice else _MAX_QUESTION_CHARS
+    words = _MAX_PRACTICE_WORDS if practice else _MAX_QUESTION_WORDS
+    if len(visible) > chars or len(visible.split()) > words:
         return False
-    # "A car travels 120 km in 2 h. What is its speed?" is a problem set,
-    # not a tap. A decimal point (2.5) is not a sentence end.
-    return re.search(r"[.!?:;]\s+\S", visible.rstrip("?")) is None
+    body = visible[:-1]
+    if re.search(r"[!?:;]\s+\S", body):
+        return False
+    return len(re.findall(r"\.\s+\S", body)) <= (1 if practice else 0)
 
 
 # A symbol with a subscript written bare: "v_f", "v_0", "x_{1}", read as maths so the chip
@@ -194,7 +195,7 @@ class _Prepared(NamedTuple):
     shown: str
 
 
-def _prepare_question(candidate: str) -> _Prepared | None:
+def _prepare_question(candidate: str, *, practice: bool = False) -> _Prepared | None:
     """A short full question with a variable and a number kept apart, or none."""
     cleaned = sentence_case(_typeset_symbols(collapse_ws(candidate).strip("\"'“”")))
     if not cleaned.endswith("?") and _QUESTION_OPENER.match(cleaned):
@@ -213,7 +214,7 @@ def _prepare_question(candidate: str) -> _Prepared | None:
     # "How" does not.
     short_with_number = _NUMBER.search(shown) is not None and len(letter_words) >= 2
     long_enough = len(letter_words) >= _MIN_QUESTION_WORDS or short_with_number
-    if not shown.endswith("?") or not long_enough or not _one_short_line(shown):
+    if not shown.endswith("?") or not long_enough or not _fits_question(shown, practice):
         return None
     return _Prepared(compared, shown)
 
@@ -231,8 +232,11 @@ def _keep_question(
     candidate: str,
     problem: str | None,
     anchors: set[str],
+    practice: bool,
 ) -> bool:
     cleaned = collapse_ws(candidate)
+    if practice and re.match(r"^(?:why|what if)\b", cleaned, re.IGNORECASE):
+        return False
     if _VAGUE_WHAT_IF.match(cleaned):
         return False
     if not cleaned:
@@ -242,7 +246,7 @@ def _keep_question(
         return False
     if "suggestion" in folded:
         return False
-    if _digit_skeleton(cleaned) == _digit_skeleton(question):
+    if not practice and _digit_skeleton(cleaned) == _digit_skeleton(question):
         return False
     if (
         problem is not None
@@ -250,8 +254,12 @@ def _keep_question(
         and _folded_question(cleaned) == _folded_question(problem)
     ):
         return False
-    # "3 + 4" has no long word. A follow-up that mentions neither 3 nor 4,
-    # nor points back at the problem, left it.
+    # A new exercise may replace every original value, including both operands.
+    if practice and _NUMBER.search(cleaned):
+        source = (problem or question).translate(SYMBOLS)
+        operators = set(source).intersection("=+-*/√^")
+        if operators.intersection(cleaned.translate(SYMBOLS)):
+            return True
     if anchors and not (_mentions_anchor(cleaned, anchors) or _BACK_REFERENCE.search(cleaned)):
         return False
     return True
@@ -311,6 +319,8 @@ def accepted_questions(
     problem: str | None = None,
     anchors: set[str] | None = None,
     earlier: Sequence[str] = (),
+    *,
+    practice: bool = False,
 ) -> list[str]:
     """The candidates to show: short, on topic, and new to the chat. ``earlier`` is what
     it already asked: the user's earlier lines and the questions shown before."""
@@ -320,11 +330,15 @@ def accepted_questions(
             anchors |= _problem_anchors(problem)
     kept: list[_Prepared] = []
     for item in raw:
-        prepared = _prepare_question(item)
+        prepared = _prepare_question(item, practice=practice)
         # Held to the user's words as written: their x^2, never the chip's x².
-        if prepared is None or not _keep_question(question, prepared.compared, problem, anchors):
+        if prepared is None or not _keep_question(
+            question, prepared.compared, problem, anchors, practice
+        ):
             continue
-        if _repeats(prepared, earlier, kept) or _changes_a_kept_quantity(prepared, kept):
+        if _repeats(prepared, earlier, kept) or (
+            not practice and _changes_a_kept_quantity(prepared, kept)
+        ):
             continue
         kept.append(prepared)
         if len(kept) == MAX_QUESTIONS:
@@ -354,20 +368,6 @@ def answer_excerpt(answer: str, chars: int = _ANSWER_CHARS) -> str:
     return collapse_ws(" ".join(lines).replace("```", " "))[:chars]
 
 
-def reply_said(reply: str, chars: int = _REPLY_SAID_CHARS) -> str:
-    """What a reply told the user, for the chip model to ask none of it again: its words
-    and code, without a picture's data or the search results (``APP_PICTURES``). Its first
-    800 characters left out the formulas a projectile lesson listed further down, and the
-    chips asked for them (round 2, 2026-12-06)."""
-    kept, last = [], 0
-    for fence in iter_fences(reply):
-        if fence.lang in _UNSAID_FENCES:
-            kept.append(reply[last : fence.start])
-            last = fence.end
-    kept.append(reply[last:])
-    return answer_excerpt("".join(kept), chars)
-
-
 # A line that asks for something to know: a question, or "explain", "tips for", "pros
 # and cons of", "make me a plan". A draft is a writing request and gets none.
 _ASKS_TO_KNOW = re.compile(
@@ -380,7 +380,7 @@ _ASKS_TO_KNOW = re.compile(
 # Where a texted question may start after an opener: "ok cool. random but whats a cheap
 # dinner…", "visiting asu campus saturday, wheres a cheap good taco spot near there". Read
 # only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
-# live test, 2026-12-03). A light gate: the chip model decides the rest (``asks``).
+# live test, 2026-12-03). A light gate: the answering model may omit the list.
 _CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
 # What opens a question after an opener: a question word or a plain ask, never a word news
 # opens with too ("…, did a double shift", "…, best night ever", "no, was 400").
@@ -414,7 +414,7 @@ _OPENER_ASK = re.compile(
 
 
 def _may_ask(text: str) -> bool:
-    """A light gate before the chip model: a "?", a line that opens like a question or an
+    """Recognize a possible request by a "?", a line that opens like a question or an
     ask, a clause that opens with a question word or a plain ask, or a plain ask after an
     opener's own words."""
     if any(mark in text for mark in _QUESTION_MARKS) or _ASKS_TO_KNOW.match(text):
@@ -456,15 +456,8 @@ _READS_OWN_LIST = re.compile(
 def general_question(question: str, answer: str) -> bool:
     """A message with a full answer, outside the subjects, that may ask something.
 
-    A draft the user asked for, a reminder, a read of the To-do list or a setting, small
-    talk the readers know, a short reply and a line the light gate reads no ask in
-    (``_may_ask``) make no call. The chip model then says whether the message asks anything
-    (``RelatedQuestions.asks``) and writes none when it does not. Read only from a "?" or a
-    question word at the start, texted questions ("hows the suns doing this season",
-    "visiting asu campus saturday, wheres a cheap good taco spot near there") got none: 64
-    of one student's 90 everyday turns (leo, live test, 2026-12-03). With the gate and the
-    field, 2 of 60 news, update and correction turns got chips and 29 of 40 questions did
-    (the real chip model, 2026-12-03).
+    Keep questions embedded in conversational messages, and skip drafts, reminders,
+    settings, small talk and brief replies even if the model appended questions.
     """
     cleaned = collapse_ws(question)
     if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS or not _may_ask(cleaned):
@@ -511,7 +504,7 @@ def follow_up_topic(
     shown: Sequence[str] | None = (),
     followed: Followed | None = None,
 ) -> tuple[str, str | None] | None:
-    """("subject", problem) or ("general", None); None makes no call.
+    """("subject", problem) or ("general", None); None suppresses the questions.
 
     ``shown`` is what the chat offered under its last replies (None while not known): a
     line on a topic of its own continues a problem only when its reply still works it,

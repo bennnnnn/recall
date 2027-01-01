@@ -35,6 +35,7 @@ from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
 from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
 from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
+from app.modules.chat.related.model_prompts import QuestionStream, with_question_prefix
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
@@ -591,24 +592,22 @@ class _RoundHooks:
     stem: bool
 
 
-async def _stream_round(
+def _answer_stream(
     deps: ChatTurnDeps,
     settings: Settings,
     ctx: StreamContext,
     reply_round: _ReplyRound,
     hooks: _RoundHooks,
-    *,
     usage: dict[str, int],
-    should_cancel: Callable[[], bool] | None,
-    accum: StreamAccum,
-    scaffold: ReplyFilter,
-) -> AsyncGenerator[str]:
-    """One model call's tokens, added to the reply; its tool calls land on the round."""
+) -> AsyncIterator[str]:
+    """Keep the output instructions local to this request, out of saved history."""
     # A spoken turn's voice note rides in the user's line of each call (``VOICE_TURN_NOTE``).
     messages = ctx.prompt_messages
     if settings.spoken_turn:
         messages = with_note_in_user_line(messages, VOICE_TURN_NOTE)
-    llm_stream = deps.llm.stream_chat_completion(
+    elif ctx.wants_follow_ups:
+        messages = with_question_prefix(messages)
+    return deps.llm.stream_chat_completion(
         settings=settings,
         model_alias=ctx.model,
         messages=messages,
@@ -628,13 +627,35 @@ async def _stream_round(
         stem_hosts_open=hooks.stem_hosts,
         stem_hosts_rest=hooks.stem_hosts.rest,
     )
-    guarded = until_control_run(llm_stream, ctx.user_message_content or "")
+
+
+async def _stream_round(
+    deps: ChatTurnDeps,
+    settings: Settings,
+    ctx: StreamContext,
+    reply_round: _ReplyRound,
+    hooks: _RoundHooks,
+    *,
+    usage: dict[str, int],
+    should_cancel: Callable[[], bool] | None,
+    accum: StreamAccum,
+    scaffold: ReplyFilter,
+) -> AsyncGenerator[str]:
+    """One model call's tokens, added to the reply; its tool calls land on the round."""
+    ctx.related_questions = None
+    questions = QuestionStream()
+    llm_stream = _answer_stream(deps, settings, ctx, reply_round, hooks, usage)
+    controlled = until_control_run(llm_stream, ctx.user_message_content or "")
+    enabled = ctx.wants_follow_ups and not settings.spoken_turn
+    guarded = questions.answer(controlled) if enabled else controlled
     started, shown_from, recital = len(accum.parts), len(accum.shown), PromptRecital()
     try:
         async for token in guarded:
             if should_cancel and should_cancel():
                 accum.mark_user_stop()
                 break
+            if not token:
+                continue
             if not accum.parts:
                 # The user's row commits beside the provider's time to first
                 # token. No token goes out before it has: a reply to a message
@@ -667,6 +688,8 @@ async def _stream_round(
             if should_cancel and should_cancel():
                 accum.mark_user_stop()
                 break
+        if not accum.was_cancelled and not reply_round.calls:
+            ctx.related_questions = questions.result
     except ModelUnavailableError as exc:
         # Cut partway by a provider's filter: asked again (``_after_a_filter``), once.
         cut = exc.cause == CONTENT_FILTER and len(accum.parts) > started
@@ -681,6 +704,7 @@ async def _stream_round(
         raise
     finally:
         await guarded.aclose()
+        await controlled.aclose()
         close = getattr(llm_stream, "aclose", None)
         if close is not None:
             if accum.was_cancelled:

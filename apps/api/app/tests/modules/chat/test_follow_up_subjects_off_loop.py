@@ -17,7 +17,7 @@ from app.core import readings
 from app.core.config import Settings
 from app.core.readings import begin_turn
 from app.modules.chat.follow_up_thread import Followed
-from app.modules.chat.related import related_prompts
+from app.modules.chat.related.model_prompts import RelatedQuestions
 from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.transport.stream_events import take_related_prompts_event
 from app.modules.chat.turn_prep.reading import read_turn_message
@@ -54,16 +54,11 @@ def on_loop(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 async def test_a_named_problem_is_never_read_on_the_loop(
     on_loop: list[str],
     fake_redis: Any,
-    monkeypatch: pytest.MonkeyPatch,
     lines_after: int,
     regenerate: bool,
 ) -> None:
     # The turn's own read, from the window each transport passes: a new turn's ends on its
     # own line, a regenerate's on the reply it redoes (review 2 of #2968).
-    async def questions(*_: Any, **__: Any) -> list[str]:
-        return []
-
-    monkeypatch.setattr(related_prompts, "generate_related_questions", questions)
     prior = _chat(lines_after)
     own = [SimpleNamespace(role="user", content=_QUESTION)]
     if regenerate:
@@ -71,6 +66,7 @@ async def test_a_named_problem_is_never_read_on_the_loop(
     window = [SimpleNamespace(**message) for message in prior] + own
     begin_turn()
     await read_turn_message(_QUESTION, window, isolated_settings())
+    result = RelatedQuestions(practice=False, questions=["What is the distance travelled?"])
     task = schedule_related_prompts(
         fake_redis,
         Settings(),
@@ -79,6 +75,7 @@ async def test_a_named_problem_is_never_read_on_the_loop(
         answer="Distance is the average speed times the time.",
         prior=prior,
         followed=Followed(_PROBLEM),
+        result=result,
     )
     if task is not None:
         await take_related_prompts_event(task)

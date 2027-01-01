@@ -1,11 +1,7 @@
 """Follow-up questions under an answer, about what the user just asked.
 
-One structured call on ``memory-model`` reads the question and the reply. A
-subject problem gets a why, a what-if and a next step; any other real question
-gets the next things a person would ask about the same topic. Small talk,
-drafts, personal updates and short replies make no call, and every question is
-one short line in the user's voice (both rules: ``related_questions``). The
-strings are cached in Redis under the assistant message id so reopening the
+The reply stream supplies the candidates. Only local checks and caching run here.
+The strings are cached in Redis under the assistant message id so reopening the
 chat does not call the model again.
 """
 
@@ -17,45 +13,33 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.core.turn_spend import outside_turn
-from app.core.validation import LOCALE_NAMES
-from app.gateways.litellm_gateway import complete_structured
-from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.self_read import asks_about_self
 from app.modules.chat.follow_up_thread import Followed
-from app.modules.chat.related.model_prompts import GENERAL_SYSTEM as _GENERAL_SYSTEM
-from app.modules.chat.related.model_prompts import SUBJECT_SYSTEM as _SYSTEM
+from app.modules.chat.related.model_prompts import RelatedQuestions
 from app.modules.chat.related.related_questions import (
     MAX_QUESTIONS,
     accepted_questions,
     answer_excerpt,
     follow_up_topic,
-    reply_said,
     topic_anchors,
 )
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
-from app.modules.chat.worked.worked_language import headings_language
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.quota import global_spend_exceeded
 from app.services.stem.problem_followup import follow_up_lines, message_role_content
-from app.services.text.locale import locale_display_name
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 
-RELATED_PROMPTS_TIMEOUT_SECONDS = 6.0
 RELATED_PROMPTS_TTL_SECONDS = 7 * 24 * 60 * 60
-_QUESTION_CHARS = 500
-# Five short questions in JSON, after the facts the reply told; 256 cut the fifth off.
-_CANDIDATE_TOKENS = 640
 _KEY = "related_prompts:{message_id}"
 _FORGET_BATCH = 500
 # The questions shown in one chat, newest first. It names the user, so the account purge
@@ -65,42 +49,9 @@ _SHOWN_KEY = "related_prompts:shown:{user_id}:{chat_id}"
 _SHOWN_KEPT = 3 * MAX_QUESTIONS
 _EARLIER_USER_LINES = 6
 _EARLIER_LINE_WORDS = 20
-# The replies before this one the chip model reads, each cut to a summary's length.
-_EARLIER_REPLIES = 2
-_EARLIER_CHARS = 600
 
 
-class RelatedQuestions(BaseModel):
-    # The general rules ask first whether the message asks anything; False means none. Told
-    # only to return an empty list for news and corrections, the model wrote chips under 25
-    # of 60 such turns (live test turns, 2026-12-03).
-    asks: bool | None = None
-    # Asked for five; three are shown, so a weak one is dropped, not a failed call. The first
-    # list field: a bare array the model returns is read as the questions.
-    questions: list[str] = Field(default_factory=list, max_length=2 * MAX_QUESTIONS)
-    # What the reply and the earlier replies already told, written before the questions (the
-    # prompt's order) so none asks it again; read by no code. Told only to ask nothing the
-    # reply answers, the model asked "When does the match start?" under the kickoff time
-    # (round 2, 2026-12-06). Any shape passes: a list written another way never costs the
-    # questions.
-    told: list[Any] = Field(default_factory=list)
-
-
-def _language_line(answer: str, locale: str | None) -> str:
-    """Said last, naming no language but the chat's: a worked reply's headings name it, and the
-    app's is the hint for a line that is only maths. Told only "in the language they wrote in",
-    a Spanish problem got English questions (2026-12-06); told "Spanish questions in a Spanish
-    chat" as the example, "3x=3" in an English chat got Spanish ones (2026-12-28)."""
-    code = headings_language(answer)
-    if code is not None and code != "en":
-        return f"Write every question in {LOCALE_NAMES[code]}, the language of this chat."
-    return (
-        "Write every question in the language the user writes in this chat "
-        f"(their app is in {locale_display_name(locale)})."
-    )
-
-
-async def generate_related_questions(
+async def validated_questions(
     settings: Settings,
     question: str,
     answer: str,
@@ -109,7 +60,7 @@ async def generate_related_questions(
     allow_general: bool = True,
     shown: Sequence[str] = (),
     followed: Followed | None = None,
-    locale: str | None = None,
+    result: RelatedQuestions,
 ) -> list[str]:
     """Up to three short follow-up questions about what the user asked.
 
@@ -117,6 +68,8 @@ async def generate_related_questions(
     ``shown`` under earlier replies. A tapped one of those stays on its problem.
     ``followed``: what the turn's reads say the line follows (``chat.follow_up_read``).
     """
+    if not result.asks or not result.questions:
+        return []
     # The subject readers parse with SymPy: read them in the pool, never on the loop.
     topic = await read_off_loop(
         follow_up_topic,
@@ -131,71 +84,18 @@ async def generate_related_questions(
     if topic is None:
         return []
     kind, problem = topic
-    excerpt = answer_excerpt(answer)
-    if not excerpt:
+    if not answer_excerpt(answer):
         return []
-    lines = []
-    if kind == "subject":
-        if problem is not None and problem != question:
-            lines.append(f"Problem:\n{collapse_ws(problem)[:_QUESTION_CHARS]}")
-        lines.append(f"Student question:\n{collapse_ws(question)[:_QUESTION_CHARS]}")
-        system = _SYSTEM
-        anchors = None
-    else:
-        lines.append(f"Question:\n{collapse_ws(question)[:_QUESTION_CHARS]}")
-        system = _GENERAL_SYSTEM
-        anchors = topic_anchors(question, answer)
-    said = _earlier_replies(prior)
-    if said:
-        lines.append(f"Earlier replies in this chat (already told):\n{said}")
-    lines.append(f"Reply:\n{reply_said(answer) or excerpt}")
+    anchors = None if kind == "subject" else topic_anchors(question, answer)
     earlier = [*_earlier_user_lines(question, problem, prior), *shown]
-    if earlier:
-        listed = "\n".join(f"- {collapse_ws(line)[:_QUESTION_CHARS]}" for line in earlier)
-        lines.append(
-            f"Already asked or suggested in this chat (never again, even reworded):\n{listed}"
-        )
-    lines.append(_language_line(answer, locale))
-    messages = [
-        {"role": "system", "content": system},
-        {"role": "user", "content": "\n\n".join(lines)},
-    ]
-    raw = await _ask_for_questions(settings, messages)
-    if raw is None:
-        return []
-    kept = await _accepted(settings, question, raw, problem, anchors, earlier)
-    if raw and len(kept) < MAX_QUESTIONS:
-        # The filter dropped some (vague, off-topic, a repeat): one more ask, for others.
-        have = "\n".join(f"- {q}" for q in kept) or "- (none)"
-        retry = [
-            *messages,
-            {
-                "role": "user",
-                "content": f"Kept so far:\n{have}\nWrite five different ones, same rules.",
-            },
-        ]
-        more = await _ask_for_questions(settings, retry) or []
-        kept = await _accepted(settings, question, [*kept, *more], problem, anchors, earlier)
-    # Always three, or none: one or two lines read as a half-finished list.
-    return kept if len(kept) == MAX_QUESTIONS else []
-
-
-async def _accepted(
-    settings: Settings,
-    question: str,
-    raw: list[str],
-    problem: str | None,
-    anchors: set[str] | None,
-    earlier: list[str],
-) -> list[str]:
-    """``accepted_questions`` in the SymPy pool: it asks each candidate's subject."""
     kept = await read_off_loop(
         accepted_questions,
         question,
-        raw,
+        result.questions,
         problem,
         anchors,
         earlier,
+        practice=result.practice,
         timeout=settings.subject_read_timeout_seconds,
     )
     return kept or []
@@ -218,48 +118,6 @@ def _earlier_user_lines(
         if len(lines) == _EARLIER_USER_LINES:
             break
     return lines
-
-
-def _earlier_replies(prior: Sequence[Any] | None) -> str:
-    """The chat's last replies before this one, newest first: what it already told the
-    user. Under a car loan's next question the chips asked "What interest rate did you
-    use?" and "How long is the loan term?", both in the reply before (round 2, 2026-12-06)."""
-    replies: list[str] = []
-    for message in reversed(prior or ()):
-        role, content = message_role_content(message)
-        if role == "assistant" and content and (said := reply_said(content, _EARLIER_CHARS)):
-            replies.append(f"- {said}")
-            if len(replies) == _EARLIER_REPLIES:
-                break
-    return "\n".join(replies)
-
-
-async def _ask_for_questions(
-    settings: Settings, messages: list[dict[str, str]]
-) -> list[str] | None:
-    """The model's candidate questions, or None when the call failed or timed out."""
-    try:
-        parsed = await asyncio.wait_for(
-            complete_structured(
-                settings=settings,
-                model_alias=ROUTING.background,
-                messages=messages,
-                schema=RelatedQuestions,
-                max_tokens=_CANDIDATE_TOKENS,
-                timeout_seconds=RELATED_PROMPTS_TIMEOUT_SECONDS,
-                allow_fallback=False,
-            ),
-            timeout=RELATED_PROMPTS_TIMEOUT_SECONDS,
-        )
-    except TimeoutError:
-        logger.warning("Related questions timed out")
-        return None
-    except Exception:
-        logger.warning("Related questions failed", exc_info=True)
-        return None
-    if parsed is None:
-        return None
-    return [] if parsed.asks is False else list(parsed.questions)
 
 
 def _cache_key(message_id: str) -> str:
@@ -316,7 +174,7 @@ async def _related_prompts_event(
     allow_general: bool = True,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
-    locale: str | None = None,
+    result: RelatedQuestions,
 ) -> dict[str, Any] | None:
     if await global_spend_exceeded(redis, settings):
         return None
@@ -325,7 +183,7 @@ async def _related_prompts_event(
     # turn's self read says so (``decision.self_read``), never a phrase.
     allow_general = allow_general and not await asks_about_self(settings)
     shown = await shown_in_chat(redis, *chat) if chat is not None else []
-    prompts = await generate_related_questions(
+    prompts = await validated_questions(
         settings,
         question,
         answer,
@@ -333,7 +191,7 @@ async def _related_prompts_event(
         allow_general=allow_general,
         shown=shown,
         followed=followed,
-        locale=locale,
+        result=result,
     )
     if not prompts:
         return None
@@ -390,9 +248,9 @@ def schedule_related_prompts(
     completion: Completion | None = None,
     chat: tuple[str, str] | None = None,
     followed: Followed | None = None,
-    locale: str | None = None,
+    result: RelatedQuestions,
 ) -> asyncio.Task[dict[str, Any] | None] | None:
-    """Start the model call without waiting. The transport sends the event after done.
+    """Validate and cache the streamed candidates. The transport sends the event after done.
 
     ``prior`` is the turn's recent window, which ties a "why?" to its problem.
     ``chat`` (user id, chat id) keeps the questions shown in it, so none comes back.
@@ -400,7 +258,6 @@ def schedule_related_prompts(
     an instant reply); subject follow-ups do not depend on it. A reply that was
     stopped or cut off (``completion``) gets none. ``followed``: what the turn's reads say
     the line follows (``chat.follow_up_read``), which decides the questions' problem.
-    ``locale``: the app's language, for a chat with too few words to tell its own.
     """
     if completion not in (None, "complete") or not collapse_ws(answer):
         return None
@@ -413,7 +270,7 @@ def schedule_related_prompts(
         is None
     ):
         return None
-    # Shown after the reply saves, so never the turn's cost (``turn_spend.outside_turn``).
+    # The answer call already accounted for the metadata tokens.
     return create_background_task(
         outside_turn(
             _related_prompts_event(
@@ -426,7 +283,7 @@ def schedule_related_prompts(
                 allow_general=allow_general,
                 chat=chat,
                 followed=followed,
-                locale=locale,
+                result=result,
             )
         ),
         name="related_prompts",

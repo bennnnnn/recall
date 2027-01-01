@@ -61,7 +61,7 @@ def spending(spend: TurnSpend) -> Iterator[None]:
 
 async def outside_turn[T](work: Awaitable[T]) -> T:
     """Run ``work`` in its own task (``asyncio.create_task(outside_turn(...))``) with no
-    turn's spend: a call the turn does not wait for to settle (its follow-up questions, an
+    turn's spend: a call the turn does not wait for to settle (an
     answer photo, a picture beside the reply) would otherwise count or not by when it ended.
     Such calls count on the Redis spend counter only."""
     _TURN_SPEND.set(None)

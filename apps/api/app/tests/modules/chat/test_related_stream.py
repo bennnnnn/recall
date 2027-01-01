@@ -1,0 +1,160 @@
+"""The final answer call supplies optional questions without a second request."""
+
+from collections.abc import AsyncIterator
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+import pytest
+
+from app.gateways.prompt_cache import EPHEMERAL, with_cache_breakpoint
+from app.models import model_catalog
+from app.models.orm import User
+from app.modules.chat.related.model_prompts import (
+    QUESTION_NOTE,
+    QuestionStream,
+    with_question_prefix,
+)
+from app.modules.chat.related.related_prompts import load_related_prompts
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_events import follow_ups_event
+from app.modules.chat.transport.stream_paths import run_llm_token_stream
+from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.chat.turn_prep.context import StreamContext
+from app.tests.fakes import isolated_settings
+from app.tests.modules.chat.chat_test_support import turn_deps
+
+_ANSWER = "Divide both sides by 3. The result is x = 1."
+_METADATA = '<raylem-questions>{"practice":true,"questions":["What is x if 5x = 20?"]}'
+
+
+def test_shared_instructions_precede_each_users_preferences() -> None:
+    for preference in ("Use short answers", "Explain in detail"):
+        prompt = [
+            {"role": "system", "content": preference},
+            {"role": "system", "content": "Rules for this turn"},
+            {"role": "user", "content": "3x = 3"},
+        ]
+        sent = with_question_prefix(prompt)
+        assert sent[0]["content"] == QUESTION_NOTE + "\n\n" + preference
+        assert sent[1:] == prompt[1:]
+        assert prompt[0]["content"] == preference
+
+
+async def _tokens(*pieces: str) -> AsyncIterator[str]:
+    for piece in pieces:
+        yield piece
+
+
+async def test_metadata_is_hidden_at_every_chunk_boundary() -> None:
+    whole = _ANSWER + "\n" + _METADATA
+    for index in range(len(whole) + 1):
+        parser = QuestionStream()
+        output = [s async for s in parser.answer(_tokens(whole[:index], whole[index:]))]
+        assert "".join(output).strip() == _ANSWER
+        assert parser.result and parser.result.questions == ["What is x if 5x = 20?"]
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "",
+        "<raylem-quest",
+        _METADATA[:-2],
+        "<raylem-questions>[]",
+        _METADATA + " " * 5000,
+        '<raylem-questions>{"practice":"false","questions":[7]}',
+    ],
+)
+async def test_absent_partial_or_invalid_metadata_keeps_the_answer(suffix: str) -> None:
+    parser = QuestionStream()
+    text = "x < y and y > 2"
+    assert "".join([s async for s in parser.answer(_tokens(*(text + suffix)))]) == text
+    assert parser.result is None
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_one_answer_request_through_save_and_event(fake_redis: Any, enabled: bool) -> None:
+    calls = []
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        calls.append(kwargs)
+        yield _ANSWER
+        if enabled:
+            yield "\n<raylem-"
+            yield _METADATA.removeprefix("<raylem-")
+        kwargs["usage"]["completion_tokens"] = 44
+
+    prompt = [
+        {"role": "system", "content": "Stable rules"},
+        {"role": "system", "content": "This turn's rules"},
+        {"role": "user", "content": "An earlier question"},
+        {"role": "assistant", "content": "An earlier answer"},
+        {"role": "system", "content": "Current local time"},
+        {"role": "user", "content": "3x = 3"},
+    ]
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[dict(line) for line in prompt],
+        run_title=False,
+        user_message_content="3x = 3",
+        reserved_tokens=200,
+        max_output_tokens=200,
+        user=User(follow_up_suggestions_enabled=enabled),
+    )
+    settings = isolated_settings()
+    deps = turn_deps(llm=SimpleNamespace(stream_chat_completion=stream_chat_completion))
+    accum, outcome = StreamAccum(), TurnOutcome()
+    usage: dict[str, int] = {}
+    with (
+        patch("app.gateways.litellm_gateway.complete_structured", new_callable=AsyncMock) as extra,
+        patch.object(stream_pipeline, "finalize_stream_turn_db", new_callable=AsyncMock) as save,
+        patch.object(stream_pipeline, "enqueue_post_turn_jobs", new_callable=AsyncMock),
+        patch.object(stream_pipeline, "detect_quality_issues"),
+    ):
+        drawn = [
+            token
+            async for token in run_llm_token_stream(
+                deps,
+                fake_redis,
+                settings,
+                ctx,
+                usage=usage,
+                should_cancel=None,
+                outcome=outcome,
+                on_reasoning=None,
+                accum=accum,
+            )
+        ]
+        assert "".join(drawn).strip() == accum.reply_text().strip() == _ANSWER
+        await stream_pipeline.register_and_enqueue_finalize(
+            deps,
+            fake_redis,
+            settings,
+            ctx,
+            assistant_text=accum.reply_text(),
+            usage=usage,
+            outcome=outcome,
+        )
+        assert outcome.finalize_task and outcome.message_id
+        await outcome.finalize_task
+        event = await follow_ups_event(outcome.message_id, outcome.related_task)
+        assert save.await_args and save.await_args.kwargs["assistant_text"].strip() == _ANSWER
+        extra.assert_not_awaited()
+    assert len(calls) == 1 and calls[0]["model_alias"] == ctx.model
+    assert usage["completion_tokens"] == 44
+    sent = calls[0]["messages"]
+    stable = (QUESTION_NOTE + "\n\n" if enabled else "") + "Stable rules"
+    assert sent == [{"role": "system", "content": stable}, *prompt[1:]]
+    assert ctx.prompt_messages == prompt
+    marked = with_cache_breakpoint(sent, model_catalog.get(ctx.model), history=True)
+    assert marked[0]["content"] == [{"type": "text", "text": stable, "cache_control": EPHEMERAL}]
+    assert marked[3]["content"][0]["cache_control"] == EPHEMERAL
+    assert marked[4:] == prompt[4:]
+    expected = ["What is x if 5x = 20?"] if enabled else []
+    assert event["prompts"] == expected
+    assert await load_related_prompts(fake_redis, outcome.message_id) == expected

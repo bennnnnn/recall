@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.drawing_turn import ReplyDrawing
     from app.modules.chat.ordinary_prompt import OrdinaryPrompt
+    from app.modules.chat.related.model_prompts import RelatedQuestions
     from app.modules.images.answer_photo import AnswerPhoto
     from app.modules.images.reply_picture import ReplyPicture
     from app.services.subjects.registry import MoneyTurn
@@ -92,6 +93,7 @@ class StreamContext:
     # The chat's title as the turn loaded it: a later turn may replace a placeholder.
     chat_title: str | None = None
     user: User | None = None
+    related_questions: RelatedQuestions | None = None
     # Auto chose ``model`` (no pick named one): its lane may follow the read's ``think``.
     auto_routed: bool = False
     # The subject routing followed, as the read says it ("maths", "physics", "chemistry",
@@ -235,6 +237,10 @@ class StreamContext:
     problem_picture: bool | None = None
     # The photo's reader was unsure of its read: nothing is certified (``uncheck_cards``).
     photo_uncertain: bool = False
+
+    @property
+    def wants_follow_ups(self) -> bool:
+        return getattr(self.user, "follow_up_suggestions_enabled", True) is not False
 
     @property
     def server_worked(self) -> bool:

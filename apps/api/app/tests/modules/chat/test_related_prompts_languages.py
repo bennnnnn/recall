@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.modules.chat.related.model_prompts import GENERAL_SYSTEM, SHAPE, SUBJECT_SYSTEM
+from app.modules.chat.related.model_prompts import QUESTION_NOTE
 from app.modules.chat.related.related_questions import (
     accepted_questions,
     answer_excerpt,
@@ -68,7 +68,6 @@ def _kept(question: str, answer: str, candidates: list[str]) -> list[str]:
 def test_follow_ups_in_the_users_language_are_kept(
     question: str, answer: str, followups: list[str]
 ) -> None:
-    # All three on the first ask: three or none, and no second model call.
     assert _kept(question, answer, followups) == followups
 
 
@@ -95,6 +94,4 @@ def test_an_off_topic_accented_follow_up_still_leaves() -> None:
 
 
 def test_every_follow_up_prompt_names_the_users_language() -> None:
-    assert "language" in SHAPE
-    assert SHAPE in SUBJECT_SYSTEM
-    assert SHAPE in GENERAL_SYSTEM
+    assert "language" in QUESTION_NOTE

@@ -118,11 +118,10 @@ async def register_and_enqueue_finalize(
         outcome.memory_hints = list(ctx.memory_hints)
         outcome.context_summarized = ctx.context_summarized
         outcome.title_wait = await _title_wait(redis, ctx, assistant_text)
-        # Settings → Response preferences can turn the suggestions, and their model call, off.
-        wants_follow_ups = ctx.user is None or ctx.user.follow_up_suggestions_enabled is not False
+        # The last answer round is the only source of questions.
         outcome.related_task = (
             None
-            if not wants_follow_ups
+            if not ctx.wants_follow_ups or ctx.related_questions is None
             else schedule_related_prompts(
                 redis,
                 settings,
@@ -134,7 +133,7 @@ async def register_and_enqueue_finalize(
                 completion=outcome.completion,
                 chat=(str(ctx.user_id), str(ctx.chat_id)),
                 followed=followed_for_questions(ctx),
-                locale=ctx.user.locale if ctx.user is not None else None,
+                result=ctx.related_questions,
             )
         )
     await mark_pending_finalize(redis, ctx.chat_id)
