@@ -31,6 +31,12 @@ from app.modules.physics.constants import (
     stating,
 )
 from app.modules.physics.display import latex_given
+from app.modules.physics.extractors.stated_constant import (
+    follows_number,
+    named_value,
+    symbol_value,
+    value_first,
+)
 from app.modules.physics.stated_units import is_its_own_kind, own_unit_length
 from app.services.law_binding import expression as _shared
 from app.services.law_binding.expression import ExpressionError, Notation, parse
@@ -70,9 +76,7 @@ PHYSICS_NOTATION = Notation(
 
 # A question's own value of a constant: "h = 6.63e-34", "G = 6.67 x 10^-11" (folded to
 # 6.67e-11 or written out), after a name. A full stop after the number ends a sentence.
-_STATED = re.compile(
-    r"(?<![\w.])([^\W\d]\w{0,8})\s*(?:=|≈)\s*(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?!\d|\.\d)"
-)
+_STATED = symbol_value(r"(?<!\.)([^\W\d]\w{0,8})\b")
 # How near the constant a stated value must be to be its value: a rounding of it (6.63e-34
 # for 6.62607e-34 is 0.06% off, 3e8 for c 0.07%), never another quantity.
 _STATED_REACH = 0.01
@@ -209,13 +213,13 @@ def _statements(text: str) -> Iterator[tuple[str, float, tuple[int, int], bool]]
     whether by its symbol (``_STATED``) or its words (``_STATED_WORDS``)."""
     for match in _STATED.finditer(text):
         name, value = match.group(1), float(match.group(2))
+        if len(name) == 1 and follows_number(text, match.start()):
+            continue
         for key, (constant, names, unit) in _STATED_NAMES.items():
             near = name in names and abs(value - constant) <= _STATED_REACH * constant
             if near and is_its_own_kind(text[match.end() :], unit):
                 yield key, value, match.span(), True
     # By its name in words too, the same reach and kind held (``_STATED_WORDS``).
-    from app.modules.physics.extractors.stated_constant import named_value, value_first
-
     for key, words in _STATED_WORDS.items():
         constant, _names, unit = _STATED_NAMES[key]
         for match in (

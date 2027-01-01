@@ -11,5 +11,8 @@ VERIFIED_SOLVE_SAFETY_HINT = (
     "do not independently recompute or override them. A sentence before or after the "
     "working states only numbers the question gives or the working shows: a comparison "
     "with another result (a factor, a ratio, a power of ten, a percentage) is a line of "
-    "the working first, or it is said without a number."
+    "the working first, or it is said without a number. On follow-ups keep the same "
+    "inputs and method unless changed. Explain discrepancies using the actual steps. "
+    "Omit unsolicited numerical examples. For a requested estimate show the expression "
+    "with its inputs and check the arithmetic before rounding."
 )
