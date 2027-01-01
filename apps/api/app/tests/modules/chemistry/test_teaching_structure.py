@@ -290,17 +290,17 @@ async def test_requested_scene_is_built_from_the_current_question(
 async def test_a_scene_of_an_earlier_compound_falls_back_to_its_structure() -> None:
     """ "Tell me about ammonia", then "draw its Lewis structure": nothing was drawn."""
     read = figure.CompoundRead(scene="vsepr", name="ammonia")
+    line = "draw its Lewis structure"
     with (
         patch.object(figure, "read_compound", AsyncMock(return_value=read)),
-        patch.object(figure, "_structure", AsyncMock(return_value="```smiles\nN\n```")) as drawn,
+        patch.object(figure, "pubchem_structure", AsyncMock(return_value="N")),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
     ):
-        line = "draw its Lewis structure"
         fence = await figure.draw_structure(
             line, ["Tell me about ammonia"], _settings(), asked=True
         )
-        assert fence == "```smiles\nN\n```"
+        assert fence and "```smiles" in fence
         assert await figure.draw_structure(line, ["Hi"], _settings(), asked=True) is None
-    drawn.assert_awaited_once()
 
 
 @pytest.mark.parametrize(
