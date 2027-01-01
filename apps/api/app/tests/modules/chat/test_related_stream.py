@@ -166,3 +166,50 @@ async def test_one_answer_request_through_save_and_event(
     expected = ["What is x if 5x = 20?"] if enabled and not cutoff else []
     assert event["prompts"] == expected
     assert await load_related_prompts(fake_redis, outcome.message_id) == expected
+
+
+@pytest.mark.parametrize("trailer", [True, False])
+async def test_provider_disconnect_preserves_only_a_finished_worked_answer(
+    fake_redis: Any, trailer: bool
+) -> None:
+    from app.gateways.litellm_gateway import ModelUnavailableError
+    from app.tests.modules.chat.test_worked_again import BLOCK, PHYSICS, QUESTION
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        yield BLOCK
+        if trailer:
+            yield "\n<raylem-"
+            yield 'questions>{"practice":'
+        raise ModelUnavailableError("connection lost")
+
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[{"role": "user", "content": QUESTION}],
+        run_title=False,
+        user_message_content=QUESTION,
+        reserved_tokens=200,
+        max_output_tokens=200,
+        skip_memory_jobs=True,
+        worked=PHYSICS,
+    )
+    outcome = TurnOutcome()
+    deps = turn_deps(llm=SimpleNamespace(stream_chat_completion=stream_chat_completion))
+    with (
+        patch.object(stream_pipeline, "finalize_stream_turn_db", new_callable=AsyncMock) as save,
+        patch.object(stream_pipeline, "enqueue_post_turn_jobs", new_callable=AsyncMock),
+        patch.object(stream_pipeline, "detect_quality_issues"),
+    ):
+        async for _ in stream_pipeline.stream_and_finalize(
+            deps, fake_redis, isolated_settings(), ctx, should_cancel=None, outcome=outcome
+        ):
+            pass
+        assert outcome.finalize_task
+        await outcome.finalize_task
+        assert save.await_args
+        text = save.await_args.kwargs["assistant_text"]
+    assert outcome.completion == (None if trailer else "interrupted")
+    assert ctx.related_questions is None and "<raylem-" not in text
+    if trailer:
+        assert ctx.worked_layouts and "0.78" in text

@@ -621,6 +621,18 @@ async def _stream_round(
             reply_round.answer_ended = questions.answer_ended
             ctx.related_questions = questions.result
     except ModelUnavailableError as exc:
+        # A failure while draining optional questions cannot invalidate an
+        # answer already delimited by the model. Still record provider health.
+        if (
+            questions.answer_ended
+            and len(accum.parts) > started
+            and not reply_round.calls
+            and not accum.was_cancelled
+            and exc.cause != CONTENT_FILTER
+        ):
+            reply_round.answer_ended = True
+            hooks.health.failed = True
+            return
         # Cut partway by a provider's filter: asked again (``_after_a_filter``), once.
         cut = exc.cause == CONTENT_FILTER and len(accum.parts) > started
         if not cut or reply_round.again or accum.was_cancelled:
