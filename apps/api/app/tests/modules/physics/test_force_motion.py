@@ -377,7 +377,7 @@ def test_a_worked_out_length_is_labelled_as_its_card_writes_it() -> None:
     solved = solve_physics(reading)
     (scene,) = solved.simulation_specs
     assert solved.answer_value == "0.99 m"
-    assert scene.vectors[0].label == "L = 0.99 m" and scene.alt.startswith("A 0.99 m ")
+    assert scene.vectors[0].label == "L = 0.99 m" and (scene.alt or "").startswith("A 0.99 m ")
 
 
 @pytest.mark.parametrize(

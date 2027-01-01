@@ -279,4 +279,4 @@ def test_a_speed_asked_of_a_signed_working_gets_its_last_step(way: str, step: bo
     )
     assert block is not None and block.canonical_answer == "2 m/s"
     assert ("|v_f| = 2" in block.physics_substitutions[-1]) is step
-    assert ("= -2\\,\\mathrm{m/s}$" in block.physics_working) is step
+    assert ("= -2\\,\\mathrm{m/s}$" in (block.physics_working or "")) is step

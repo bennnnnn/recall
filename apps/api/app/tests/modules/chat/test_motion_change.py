@@ -38,7 +38,7 @@ async def _read(line: str) -> TurnRequest:
         client_longitude=None,
         recent_messages=[*_CHAT, ("user", line)],
     )
-    await read_turn_message(line, request.recent_messages, Settings())
+    await read_turn_message(line, request.recent_messages or [], Settings())
     return request
 
 
