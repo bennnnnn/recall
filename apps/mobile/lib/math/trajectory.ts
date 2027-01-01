@@ -142,6 +142,23 @@ export function trajectoryAxisLayout(
 }
 
 /**
+ * Whether the samples run forward along a time axis. Each stage of a motion repeats the
+ * instant the one before it ended on, so two samples may share a time; none goes back.
+ */
+export function runsOnATimeAxis(
+  spec: { variable?: string; trajectory_type?: string },
+  points: readonly ScreenPoint[],
+): boolean {
+  return (
+    spec.variable === "t" &&
+    spec.trajectory_type !== "parametric" &&
+    points.length > 1 &&
+    points[points.length - 1].px > points[0].px &&
+    points.every((point, i) => !i || point.px >= points[i - 1].px)
+  );
+}
+
+/**
  * Position along the sampled path at `progress` (0 → 1).
  *
  * Parametric paths and simulation tracks use uniform time steps. On a time
@@ -172,7 +189,8 @@ export function trajectoryPointAt(
     }
     const left = points[start];
     const right = points[end];
-    const fraction = (px - left.px) / (right.px - left.px);
+    const width = right.px - left.px;
+    const fraction = width > 0 ? (px - left.px) / width : 1;
     return { px, py: left.py + fraction * (right.py - left.py) };
   }
   const at = clamped * last;

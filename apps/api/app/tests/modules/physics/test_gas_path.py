@@ -143,3 +143,23 @@ async def test_reference_pressure_reaches_the_unverified_reply(reference: str) -
     note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
     assert block is None
     assert note and "absolute pressure" in note and "reference pressure" in note
+
+
+@pytest.mark.parametrize(
+    "asked", ["the change in temperature in °C with all steps", "the temperature rise in °C"]
+)
+def test_a_temperature_change_in_celsius_moves_no_zero(asked: str) -> None:
+    intent = extract_physics_intent(
+        f"A 1 kg object absorbs 42000 J. Its specific heat capacity is 4200 J/kg/K. Find {asked}."
+    )
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "10 °C"
+
+
+def test_heated_and_expands_is_one_isobar() -> None:
+    setup = "A gas is heated and expands from 2 L to 5 L at constant pressure 150 kPa. "
+    intent = extract_physics_intent(setup + "Find the work.")
+    assert intent and intent.physics_op == "isobaric_work"
+    assert problem_fences([], setup + "Find the work. Draw a P-V graph.", [], True)
+    assert not problem_fences([], setup + "Using PV=nRT, draw a V-T graph.", [], True)

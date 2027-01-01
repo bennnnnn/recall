@@ -164,13 +164,22 @@ def _from_the_surface(sentence: str) -> bool:
 
 def angle_role(stated: Stated, angle: Given) -> str | None:
     """Bind only the given's clause. A later question can name the opposite angle."""
-    before = re.split(r"[;?!,\n]|\.(?!\d)", stated.text[: angle.start])[-1]
-    return ray_angle_role(before)
+    sentence = re.split(r"[;?!\n]|\.(?!\d)", stated.text[: angle.start])[-1]
+    role = ray_angle_role(sentence.rsplit(",", 1)[-1])
+    if role is None and (rays := list(_NAMED_RAY.finditer(sentence))):
+        # "The transmitted ray makes an angle, measured from the normal, of 60°".
+        return ray_angle_role(rays[-1].group())
+    return role
+
+
+_NAMED_RAY = re.compile(
+    r"\b(?:\w+\s+)?(?:ray|beam)\b|\bangle\s+of\s+(?:incidence|reflection|refraction)\b", re.I
+)
 
 
 def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
     angle = held.get("angle")
-    if angle is not None and angle_role(stated, angle) == "refraction":
+    if angle is not None and angle_role(stated, angle) not in {None, "incidence"}:
         return True
     return invalid_interface(stated, held)
 

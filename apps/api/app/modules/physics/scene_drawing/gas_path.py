@@ -11,8 +11,10 @@ from app.modules.physics.isobar import single_isobar
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 
+# The graph's name, never the law: "Using PV = nRT, draw a V-T graph".
 _PV = re.compile(
-    r"\b(?:p\s*[-\u2013\u2212]?\s*v|pressure\s*(?:[-\u2013]|vs\.?|versus|against)\s*volume)\b", re.I
+    r"\b(?:p\s*[-\u2013\u2212]?\s*v(?!\s*=)|pressure\s*(?:[-\u2013]|vs\.?|versus|against)\s*volume)\b",
+    re.I,
 )
 
 

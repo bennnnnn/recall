@@ -31,6 +31,12 @@ _NEXT_PROCESS = re.compile(
     r"|\bconstant (?:volume|temperature)\b",
     re.I,
 )
+# Heated and so expanding, or cooled and so contracting: one process said with two verbs.
+_ONE_PROCESS = re.compile(
+    r"\b(?:heat(?:s|ed)(?:\s+up)?|warm(?:s|ed)(?:\s+up)?)\s+and\s+(?:it\s+)?(?=expan)"
+    r"|\bcool(?:s|ed)(?:\s+down)?\s+and\s+(?:it\s+)?(?=contract|compress)",
+    re.I,
+)
 _NEGATED_CONSTRAINT = re.compile(
     r"(?:\b(?:non|not|never|no|without)\b|n['\u2019]t\b)"
     r"[\s\-\u2010-\u2014]*(?:\w+\s+){0,4}(?:constant|fixed|uniform|isobaric\w*)\b",
@@ -45,7 +51,7 @@ def single_isobar(question: str) -> bool:
         not _ISOBAR.search(question)
         or _OTHER_PATH.search(question)
         or _RELATIVE.search(question)
-        or _NEXT_PROCESS.search(question)
+        or _NEXT_PROCESS.search(_ONE_PROCESS.sub("", question))
         or _NEGATED_CONSTRAINT.search(question)
     ):
         return False

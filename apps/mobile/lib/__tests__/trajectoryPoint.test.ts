@@ -2,6 +2,7 @@ import {
   trajectoryAxisLayout,
   trajectoryBounds,
   trajectoryOriginLabelPosition,
+  runsOnATimeAxis,
   trajectoryPointAt,
   type ScreenPoint,
 } from "@/lib/math/trajectory";
@@ -35,6 +36,22 @@ describe("trajectoryPointAt", () => {
     expect(trajectoryPointAt(pulse, 0.5, true)).toEqual({ px: 170, py: 20 });
     expect(trajectoryPointAt(pulse, 2, true)).toEqual(pulse[2]);
     expect(trajectoryPointAt(pulse, 0.5)).toEqual(pulse[1]);
+  });
+
+  it("keeps elapsed time across stages that share their boundary instant", () => {
+    // 0 to 20 m/s in 5 s, then to rest over the next 20 s: half the clock is 12.5 s.
+    const stages = [
+      { px: 0, py: 100 },
+      { px: 50, py: 0 },
+      { px: 50, py: 0 },
+      { px: 250, py: 100 },
+    ];
+    expect(runsOnATimeAxis({ variable: "t" }, stages)).toBe(true);
+    expect(trajectoryPointAt(stages, 0.5, true)).toEqual({ px: 125, py: 37.5 });
+    const jump = [{ px: 0, py: 5 }, { px: 10, py: 5 }, { px: 10, py: 9 }];
+    expect(trajectoryPointAt(jump, 1, true)).toEqual({ px: 10, py: 9 });
+    expect(runsOnATimeAxis({ variable: "t", trajectory_type: "parametric" }, stages)).toBe(false);
+    expect(runsOnATimeAxis({ variable: "t" }, [...stages].reverse())).toBe(false);
   });
 
   it("interpolates between neighbouring samples", () => {

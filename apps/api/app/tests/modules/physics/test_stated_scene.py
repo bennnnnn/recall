@@ -66,6 +66,7 @@ def test_load_keeps_the_actual_resistance_and_source() -> None:
     assert scene and scene.circuit
     assert scene.circuit.source.label == "12 V"
     assert scene.circuit.load.label == "R = 4 Ω"
+    assert scene.circuit.current == "I = 3 A"
 
 
 @pytest.mark.parametrize(
@@ -94,6 +95,9 @@ def test_incomplete_or_extra_data_has_no_fallback(query: str) -> None:
         "A 2 kg pendulum bob is released from rest from a height of 0.5 m above its lowest point.",
         "A 2 kg mass attached to a spring is released from a height of 1 m.",
         "A 2 kg block on a track is released from rest from a height of 5 m.",
+        "A charged 2 kg ball is dropped from 5 m while an upward electric force acts on it.",
+        "A 2 kg ball is dropped from 5 m in an electric field.",
+        "Two balls, each of mass 2 kg, are dropped from 5 m.",
     ],
 )
 def test_height_alone_does_not_determine_a_drop(setup: str) -> None:
@@ -125,3 +129,17 @@ def test_unknown_body_accepts_only_a_stated_acceleration() -> None:
     assert is_vertical_release(text, (4,))
     assert not is_vertical_release(text, (5,))
     assert not is_vertical_release("On planet X, a rock is dropped from rest for 3 s.", (9.81,))
+
+
+def test_naming_gravity_keeps_the_drop() -> None:
+    text = "A 2 kg ball is dropped from 5 m. The force of gravity pulls it down. Animate its fall."
+    assert stated_scene(text)
+
+
+def test_a_circle_asked_for_its_first_second_draws_no_whole_lap() -> None:
+    lap = (
+        "A 0.5 kg mass moves in a circle of radius 2 m at 4 m/s. Find centripetal acceleration "
+        "and force. Animate its motion"
+    )
+    assert problem_fences([], lap + ".", [], True)
+    assert not problem_fences([], lap + " during the first second.", [], True)

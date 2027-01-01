@@ -10,6 +10,7 @@ import { type GraphSpec } from "@/lib/math/graphSpec";
 import { trajectorySpeech } from "@/lib/math/trajectorySpeech";
 import {
   areaToAxis,
+  runsOnATimeAxis,
   trajectoryAxisLayout,
   trajectoryAxisCaptionPosition,
   trajectoryBounds,
@@ -111,13 +112,7 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
     loop: false,
     resetKey,
   });
-  const timeAxis = useMemo(
-    () =>
-      spec.variable === "t" &&
-      spec.trajectory_type !== "parametric" &&
-      screenPoints.every((point, i) => !i || point.px > screenPoints[i - 1].px),
-    [screenPoints, spec.variable, spec.trajectory_type],
-  );
+  const timeAxis = useMemo(() => runsOnATimeAxis(spec, screenPoints), [screenPoints, spec]);
   const dot = useDerivedValue(() => {
     const point = trajectoryPointAt(screenPoints, progress.value, timeAxis);
     return { x: point.px, y: point.py };

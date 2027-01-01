@@ -26,6 +26,8 @@ _LEVEL = re.compile(
     r"(?:track|surface|plane|ground|table|floor|road)\b|\b(?:floor|table)\b",
     re.I,
 )
+# A force that changes, or only its average, gives the work and never one acceleration.
+_CHANGING = re.compile(r"\b(?:var(?:y|ies|ied|ying|iable)|averag\w*|mean|chang(?:es|ing))\b", re.I)
 
 
 def _run(question: str, force: Arrow) -> tuple[float, float] | None:
@@ -38,6 +40,7 @@ def _run(question: str, force: Arrow) -> tuple[float, float] | None:
         or not starts_from_rest(question)
         or not _LEVEL.search(question)
         or not says_no_friction(question)
+        or _CHANGING.search(question)
         or others_share_the_force(question.lower())
     ):
         return None
