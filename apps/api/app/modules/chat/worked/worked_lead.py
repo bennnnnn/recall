@@ -64,7 +64,7 @@ _DATA_LABELS = frozenset({"given", *(label.lower() for label in REQUIRED_PATTERN
 # A heading: "## Stage 1", "**Atomic structure of Mg**"; a bold sentence ("**The ratio is
 # 1 : 5.**") is a statement, and so is a bold value ("**x = 3**", "**25 m**": ``_a_heading``).
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]*[^*.!?\s]\*\*\s*$)")
-_VALUE_SIGN = re.compile(r"[=≈]")
+_VALUE_SIGN = re.compile(r"[=≈]|\\approx\b")
 # A line ending on a number and a word ("25 m", "Chapter 4 Kinematics"): a value only when
 # the word is a unit. "Q7", "Ex 4" and "Step 1 of 3" end on no word at all.
 _ENDS_ON_A_WORD = re.compile(r"\d\s*([^\W\d_][\w/²³·^°-]*)\s*$")
@@ -395,10 +395,10 @@ _CHECK_SECTION = re.compile(
 )
 
 
-def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
-    """Keep a headed check and its maths together, even across a blank line."""
-    pieces: list[tuple[str, bool]] = []
-    pending: int | None = None
+def _tail_paragraphs(pieces: list[tuple[str, bool]], prose: str, pending: int | None) -> int | None:
+    """Add ``prose`` to ``pieces``, keeping a headed check and its maths together, even across
+    a blank line. ``pending``: where the open check section's unkept pieces start, or None
+    outside one; returned for what follows a fence."""
     for begin, end in _paragraphs(prose):
         paragraph = prose[begin:end].strip("\n")
         first = paragraph.strip().splitlines()[0]
@@ -407,28 +407,33 @@ def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
         elif _a_heading(first):
             pending = None
         pieces.append((paragraph, True))
-        # The heading already gives this equality its role. The stream
-        # can carry it as plain text, inline maths or display maths.
-        if pending is not None and _VALUE_SIGN.search(paragraph):
-            # A section can explain the previous equality before checking
-            # the next root. Keep everything through its last substitution,
-            # leaving trailing prose and empty headings to the recap filters.
-            for at in range(pending, len(pieces)):
-                pieces[at] = (pieces[at][0], False)
-            pending = len(pieces)
-    return pieces
+        pending = _kept_through(pieces, pending, paragraph)
+    return pending
+
+
+def _kept_through(pieces: list[tuple[str, bool]], pending: int | None, last: str) -> int | None:
+    """The heading already gives this equality its role. The stream can carry it as plain
+    text, inline maths, display maths or a fence. A section can explain the previous equality
+    before checking the next root: everything through its last substitution is kept, leaving
+    trailing prose and empty headings to the recap filters."""
+    if pending is None or not _VALUE_SIGN.search(last):
+        return pending
+    for at in range(pending, len(pieces)):
+        pieces[at] = (pieces[at][0], False)
+    return len(pieces)
 
 
 def recap_pieces(tail: str) -> list[tuple[str, bool]]:
     """Each piece and whether it can be recap prose. Fences and checks stay intact."""
     pieces: list[tuple[str, bool]] = []
+    pending: int | None = None
     cursor = 0
     for fence in [*iter_fences(tail), None]:
         stop = len(tail) if fence is None else fence.start
-        prose = tail[cursor:stop]
-        pieces.extend(_tail_paragraphs(prose))
+        pending = _tail_paragraphs(pieces, tail[cursor:stop], pending)
         if fence is not None:
             pieces.append((tail[fence.start : fence.end].strip("\n"), False))
+            pending = _kept_through(pieces, pending, tail[fence.body_start : fence.body_end])
             cursor = fence.end
     return pieces
 
