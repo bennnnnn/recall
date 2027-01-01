@@ -174,7 +174,7 @@ def test_a_temperature_found_from_a_stated_change_keeps_its_zero() -> None:
     spec = formula_spec("linear_expansion_temperatures")
     assert spec is not None
     intent = PhysicsIntent(
-        kind=spec.kind,
+        kind="thermal",
         physics_op=spec.id,
         operation="solve",
         physics_params={"L0": 2, "alpha": 1e-5, "temp_initial": 300, spec.id: 0.001},
