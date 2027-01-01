@@ -12,6 +12,7 @@ from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.net_force import more_than_gravity
 from app.modules.physics.scene_drawing.apparatus import powered_load
 from app.modules.physics.scene_drawing.guards import free_release
+from app.modules.physics.scene_drawing.internal_reflection import reflected_ray
 from app.modules.physics.scene_drawing.round_motion import round_motion
 from app.modules.physics.scene_drawing.setup import fall_window_seconds, setup_readings
 from app.modules.physics.scene_drawing.standing import stated_standing
@@ -30,6 +31,10 @@ def stated_scene(question: str) -> SimulationBlockSpec | None:
     if conditional_setup(question):
         return None
     stated = Stated.of(question)
+    if any(g.dimension == dimension_of("degrees") for g in stated.left):
+        ray = reflected_ray(stated)
+        if ray is not None:
+            return ray
     values = {g.dimension: g.si for g in stated.left}
     if (
         not values

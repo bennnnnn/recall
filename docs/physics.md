@@ -865,6 +865,12 @@ only when the question states no quantity (a lens's "2F" mark aside): a value st
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
 inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
 and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).
+An explicitly requested ray at a single boundary can be drawn even when Snell's law
+gives no transmitted ray. With two ordered refractive indices and one incidence angle
+from the normal, the interface shows total internal reflection above the critical angle.
+The reflected ray stays in the first medium. At the critical angle the ray still grazes
+the boundary.
+
 Travelling wave diagrams preserve the stated propagation direction on both solved and
 model-described paths. The wave speed stays positive. Opposing directions suppress a
 single travelling wave diagram. The asked read also takes a transverse wave

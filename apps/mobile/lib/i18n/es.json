@@ -854,6 +854,7 @@
   "rich.scene_title_lens": "Lente",
   "rich.scene_title_mirror": "Espejo",
   "rich.scene_title_refraction": "Refracción",
+  "rich.scene_title_internal_reflection": "Reflexión interna total",
   "rich.scene_title_wave": "Onda",
   "rich.scene_title_illustration": "Ilustración (sin valores dados)",
   "rich.scene_title_standing_wave": "Onda estacionaria",

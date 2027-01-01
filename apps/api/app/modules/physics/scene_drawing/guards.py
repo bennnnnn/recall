@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.extractors.optics_laws import ray_angle_role
 from app.modules.physics.motion import read_motion
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -161,8 +162,30 @@ def _from_the_surface(sentence: str) -> bool:
     return variable is not None and implied_value(variable, sentence.lower()) is not None
 
 
+def angle_role(stated: Stated, angle: Given) -> str | None:
+    """Bind only the given's clause. A later question can name the opposite angle."""
+    sentence = re.split(r"[;?!\n]|\.(?!\d)", stated.text[: angle.start])[-1]
+    role = ray_angle_role(sentence.rsplit(",", 1)[-1])
+    if role is None and (rays := list(_NAMED_RAY.finditer(sentence))):
+        # "The transmitted ray makes an angle, measured from the normal, of 60°".
+        return ray_angle_role(rays[-1].group())
+    return role
+
+
+_NAMED_RAY = re.compile(
+    r"\b(?:\w+\s+)?(?:ray|beam)\b|\bangle\s+of\s+(?:incidence|reflection|refraction)\b", re.I
+)
+
+
 def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
-    """An angle of incidence from the normal, from the medium named first into the one
+    angle = held.get("angle")
+    if angle is not None and angle_role(stated, angle) not in {None, "incidence"}:
+        return True
+    return invalid_interface(stated, held)
+
+
+def invalid_interface(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """An angle from the normal, from the medium named first into the one
     named second; one measured from the surface, or media in an order the words do not
     say, is not drawn."""
     angle = held.get("angle")
