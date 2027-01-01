@@ -15,6 +15,7 @@ from app.modules.math.tools import prompt as math_prompt
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.prompt import build_physics_augmentation
+from app.modules.physics.reply_policy import PHYSICS_REPLY_POLICY
 from app.services.solving import VERIFIED_MATH_BEGIN
 from app.tests.modules.math.prompt_support import augment_prompt_messages
 
@@ -540,7 +541,7 @@ async def test_physics_augmentation_verifies_kinematics_trajectory() -> None:
     assert verified is not None
     assert solve_failed is False
     assert note is not None and note.startswith(verified.text + "\n\n")
-    assert "Physics reply policy for this request:" in note
+    assert note == f"{verified.text}\n\n{PHYSICS_REPLY_POLICY}"
     assert verified.canonical_answer == "2.02 s"
     # The drop is drawn as the fall itself, from the 20 m ledge to the ground;
     # a height-time curve beside it would plot the same samples again.

@@ -25,8 +25,47 @@ from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
+def motion_condition(intent: PhysicsIntent | None) -> str | None:
+    """Explain the physical constraint independently of the numerical answer.
+    A second reading can dispute the calculation. The student and any new
+    calculation still need to distinguish braking, path length and position."""
+    if intent is None or intent.kind != "suvat":
+        return None
+    p = params_in_si(intent)
+    if _braking_stop(p):
+        return "Braking acts only until the body stops. It then stays at rest."
+    u, a, t = p.get("u"), p.get("a"), p.get("t")
+    if intent.physics_op == "suvat_distance" and t is not None:
+        v = p.get("v")
+        if a is not None and u is not None:
+            v = u + a * t
+        elif a is not None and v is not None:
+            u = v - a * t
+        if u is None or v is None or u * v >= 0:
+            return None
+        if p.get("distance_path", 1.0):
+            return (
+                "The body reverses direction during this interval. Find total distance "
+                "by adding the lengths on either side of zero velocity. The signed change "
+                "in position gives displacement."
+            )
+        return "Displacement combines the signed changes in position on both sides of the turn."
+    if u is None or a is None or u * a >= 0:
+        return None
+    if "d" not in p:
+        return None
+    if p.get("distance_path", 1.0):
+        if p["d"] * 2 * abs(a) <= u * u * (1 + 1e-9):
+            return None  # covered before it turns back
+        return (
+            "The given distance counts travel on both legs. Compare it with the distance "
+            "to zero velocity. Only the remaining distance belongs to the return leg."
+        )
+    return "The given displacement is signed. Check every nonnegative time at that position."
+
+
 def _braking_stop(p: dict[str, float]) -> tuple[float, float, float] | None:
-    """(u, a, when it stops) for a body its brakes slow: it stops at u/|a| and stays.
+    """(u, a, when it stops) for a body its brakes slow: it stops at |u|/|a| and stays.
     None for a body that speeds up, or one a force like gravity turns back (a throw up),
     which keeps going the other way."""
     u, a = p.get("u"), p.get("a")
@@ -35,32 +74,107 @@ def _braking_stop(p: dict[str, float]) -> tuple[float, float, float] | None:
     return u, a, -u / a
 
 
+def _repeated_position(p: dict[str, float], *, speed: bool) -> PhysicsResult | None:
+    """A signed position can be crossed twice. Keep both visits in time
+    order, with the same speed but different velocities."""
+    u, a, d = p.get("u"), p.get("a"), p.get("d")
+    if u is None or not a or d is None or "t" in p or p.get("distance_path", 1.0) or p.get("halts"):
+        return None
+    if u * a >= 0 or d * u < 0 or math.isclose(u * u, -2 * a * d, rel_tol=1e-10):
+        return None
+    times = quadratic_roots(0.5 * a, u, -d)
+    if len(times) != 2 or times[0] < 0:
+        return None
+    velocities = tuple(u + a * t for t in times)
+    values = tuple(
+        QuantityResult("", v, "m/s", f"{plain_number(t)} s", "at")
+        for v, t in zip(velocities, times, strict=True)
+    )
+    rows = [
+        rf"{latex_num(d)} = {latex_num(u)} t + \tfrac{{1}}{{2}} \cdot {latex_num(a)} t^2",
+        *(
+            rf"t = {t:g}\ \mathrm{{s}},\quad "
+            rf"v = {u:g} + {latex_num(a)} \cdot {t:g} = {v:g}\ \mathrm{{m/s}}"
+            for v, t in zip(velocities, times, strict=True)
+        ),
+    ]
+    if speed:
+        values = (QuantityResult("", abs(velocities[0]), "m/s"),)
+        rows.append(rf"|v| = {abs(velocities[0]):g}\ \mathrm{{m/s}}")
+    return PhysicsResult(
+        answer=r";\quad ".join(rows),
+        formulas=(r"s = ut + \tfrac{1}{2}at^2", "v = u + at"),
+        substitutions=tuple(rows),
+        quantities=values,
+    )
+
+
+def _velocity_at_position(
+    u: float, a: float, d: float, *, path: bool, halts: bool
+) -> tuple[float, str, str, str]:
+    """Select the physical sign of the square root. A path counts each leg
+    positively. A displacement can be visited twice, with opposite velocities."""
+    if not u and not a and d:
+        raise SolveServiceError("a stationary body cannot cover that distance")
+    if path and d < 0:
+        raise SolveServiceError("path length cannot be negative")
+    s = math.copysign(d, u or a) if path else d
+    square = u * u + 2 * a * s
+    if math.isclose(u * u, -2 * a * s, rel_tol=1e-10):
+        square = 0.0
+    if square < 0:
+        if not path or halts:
+            raise SolveServiceError("the body stops before that distance")
+        # Past the turn d = (u² + v²) / (2|a|). The return leg follows a.
+        value = math.copysign(math.sqrt(-square), a)
+        radicand = r"2|a|d - u^2"
+        numbers = rf"2 \cdot {abs(a):g} \cdot {d:g} - {latex_num(u, square=True)}"
+    else:
+        speed = math.sqrt(square)
+        if path:
+            value = math.copysign(speed, u or a)
+        elif not a:
+            if u * d < 0:
+                raise SolveServiceError("unreachable displacement at constant velocity")
+            value = u
+        else:
+            candidates = {
+                v for v in (speed, -speed) if (v - u) / a >= 0 and not (halts and u * v < 0)
+            }
+            if len(candidates) != 1:
+                raise SolveServiceError("displacement does not identify one reachable velocity")
+            value = candidates.pop()
+        operator = "-" if path and s < 0 else "+"
+        length = "d" if path else "s"
+        radicand = f"u^2 {operator} 2a{length}"
+        numbers = (
+            rf"{latex_num(u, square=True)} {operator} 2 \cdot {latex_num(a)} \cdot {latex_num(d)}"
+        )
+    sign = "-" if value < 0 else ""
+    formula = rf"v = {sign}\sqrt{{{radicand}}}"
+    plugged = rf"{sign}\sqrt{{{numbers}}}"
+    return value, f"{formula} = {plugged}", formula, f"v = {plugged}"
+
+
 def _suvat_velocity(p: dict[str, float]) -> tuple[float, str, str, str]:
     u, a, t, d = p.get("u"), p.get("a"), p.get("t"), p.get("d")
     braking = _braking_stop(p)
     if braking is not None and t is not None and t > braking[2]:
-        # Braking stops it at u/|a| and it stays at rest: not u + at, which would reverse it.
+        # Braking stops it at |u|/|a| and it stays at rest: not u + at, which would reverse it.
         u, a, stop = braking
-        plugged = rf"\frac{{{u:g}}}{{{abs(a):g}}} = {stop:g}\ \mathrm{{s}}"
+        plugged = rf"\frac{{{abs(u):g}}}{{{abs(a):g}}} = {stop:g}\ \mathrm{{s}}"
         return (
             0.0,
-            rf"t_{{stop}} = \frac{{u}}{{|a|}} = {plugged} < {t:g}\ \mathrm{{s}},\ v = 0",
-            r"t_{stop} = \frac{u}{|a|}",
+            rf"t_{{stop}} = \frac{{|u|}}{{|a|}} = {plugged} < {t:g}\ \mathrm{{s}},\ v = 0",
+            r"t_{stop} = \frac{|u|}{|a|}",
             rf"t_{{stop}} = {plugged}",
         )
     if u is not None and a is not None and t is not None:
         plugged = rf"{u:g} + {latex_num(a)} \cdot {t:g}"
         return u + a * t, rf"v = u + at = {plugged}", r"v = u + at", rf"v = {plugged}"
     if u is not None and a is not None and d is not None:
-        square = u * u + 2 * a * d
-        if square < 0:
-            raise SolveServiceError("no real final velocity: the body stops before that distance")
-        plugged = rf"\sqrt{{{latex_num(u, square=True)} + 2 \cdot {latex_num(a)} \cdot {d:g}}}"
-        return (
-            math.sqrt(square),
-            rf"v = \sqrt{{u^2 + 2as}} = {plugged}",
-            r"v = \sqrt{u^2 + 2as}",
-            rf"v = {plugged}",
+        return _velocity_at_position(
+            u, a, d, path=bool(p.get("distance_path", 1.0)), halts=braking is not None
         )
     if u is not None and d is not None and t is not None:
         if t == 0:
@@ -104,6 +218,9 @@ def _suvat_distance(p: dict[str, float]) -> tuple[float, str, str, str]:
     if braking is not None and t is not None and t > braking[2]:
         # Braking stops it before the time asked: it goes its stopping distance and no more.
         u, a, _ = braking
+        if not p.get("distance_path", 1.0):
+            signed = rf"-\frac{{{latex_num(u, square=True)}}}{{2 \cdot ({a:g})}}"
+            return -u * u / (2 * a), f"s = {signed}", r"s = -\frac{u^2}{2a}", f"s = {signed}"
         plugged = rf"\frac{{{latex_num(u, square=True)}}}{{2 \cdot {abs(a):g}}}"
         return (
             u * u / (2 * abs(a)),
@@ -260,7 +377,9 @@ _SUVAT_OPS = {
 }
 
 
-def _suvat_graph(op: str, p: dict[str, float], solved: dict[str, float]) -> list[GraphBlockSpec]:
+def _suvat_graph(
+    op: str, p: dict[str, float], solved: dict[str, float], *, speed: bool = False
+) -> list[GraphBlockSpec]:
     """A plot of the quantity the question actually asked for.
 
     Every op used to get the same velocity-against-time line, on the reasoning
@@ -292,9 +411,16 @@ def _suvat_graph(op: str, p: dict[str, float], solved: dict[str, float]) -> list
 
     n_points = 60
     dt = t_end / (n_points - 1)
+    braking = _braking_stop(known)
+    halted = braking is not None and braking[2] < t_end
+    moving_until = min(braking[2], t_end) if braking else t_end
+    times = [i * dt for i in range(n_points)]
+    stop = -u / a if a else -1.0
+    if (halted or speed) and 0 < stop < t_end and stop not in times:
+        times.append(stop)
+        times.sort()
     if wants_distance:
         path_distance = bool(p.get("distance_path", 1.0))
-        stop = -u / a if a else -1.0
 
         def position(time: float) -> float:
             displacement = u * time + 0.5 * a * time**2
@@ -303,11 +429,13 @@ def _suvat_graph(op: str, p: dict[str, float], solved: dict[str, float]) -> list
                 return abs(turning) + abs(displacement - turning)
             return abs(displacement) if path_distance else displacement
 
-        points = [[i * dt, position(i * dt)] for i in range(n_points)]
+        points = [[t, position(min(t, moving_until))] for t in times]
         path_symbol = SYMBOLS["distance" if path_distance else "displacement"]
         spec = GraphBlockSpec(
             type="trajectory",
-            expr=f"s(t) = integral(abs({u:g}+{a:g}*t),t)"
+            expr="s(t)"
+            if halted
+            else f"s(t) = integral(abs({u:g}+{a:g}*t),t)"
             if path_distance
             else f"s(t) = {u:g}*t + {0.5 * a:g}*t^2",
             variable="t",
@@ -321,18 +449,24 @@ def _suvat_graph(op: str, p: dict[str, float], solved: dict[str, float]) -> list
             trajectory_type="position_vs_time",
         )
     else:
-        points = [[round(i * dt, 4), round(u + a * (i * dt), 4)] for i in range(n_points)]
+        symbol = SYMBOLS["speed" if speed else "velocity"]
+        points = []
+        for t in times:
+            v = u + a * min(t, moving_until)
+            points.append([round(t, 4), round(abs(v) if speed else v, 4)])
+        linear = f"{u:g} + {a:g}*t"
+        expr = f"|v(t)| = abs({linear})" if speed else f"v(t) = {linear}"
         spec = GraphBlockSpec(
             type="trajectory",
-            expr=f"v(t) = {u:g} + {a:g}*t",
+            expr=f"{symbol}(t)" if halted else expr,
             variable="t",
             x_min=0.0,
             x_max=t_end,
             points=points,
-            title=graph_title(SYMBOLS["velocity"]),
+            title=graph_title(symbol),
             x_label=axis_label(TIME, "s"),
-            y_label=axis_label(SYMBOLS["velocity"], "m/s"),
-            quantity="velocity",
+            y_label=axis_label(symbol, "m/s"),
+            quantity="speed" if speed else "velocity",
             trajectory_type="velocity_vs_time",
         )
     return [spec]
@@ -381,6 +515,10 @@ def solve_suvat(intent: PhysicsIntent) -> PhysicsResult:
     ):
         raise SolveServiceError("the stated motion is inconsistent")
 
+    if op == "suvat_velocity":
+        repeated = _repeated_position(p, speed=intent.answer_magnitude)
+        if repeated is not None:
+            return repeated
     value, workings, formula, substitution = compute(p)
     if not math.isfinite(value):
         raise SolveServiceError("suvat solution is not finite")
@@ -438,5 +576,10 @@ def solve_suvat(intent: PhysicsIntent) -> PhysicsResult:
         quantities=(QuantityResult("", value, unit),),
         graph_specs=[]
         if drop is not None
-        else _suvat_graph(op, p, {solved: value} if solved else {}),
+        else _suvat_graph(
+            op,
+            p,
+            {solved: value} if solved else {},
+            speed=op == "suvat_velocity" and intent.answer_magnitude,
+        ),
     )

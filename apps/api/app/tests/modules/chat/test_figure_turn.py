@@ -134,7 +134,6 @@ async def test_a_maths_picture_request_is_drawn_under_the_reply(figure: _Figure)
         {"subject": "maths", "picture": "photo"},
         {"subject": "maths", "picture": "molecule"},
         {"subject": "physics", "picture": "photo"},
-        {"subject": "physics", "picture": "none", "work": False},
         {"subject": "everyday", "picture": "graph"},
     ],
 )
@@ -1160,3 +1159,13 @@ def test_a_follow_up_said_again_after_a_new_problem_ends_the_first_problem() -> 
     ball = "a ball is thrown up at 20 m/s"
     users = [decay, ask, ball, ask]
     assert figure_turn.topic_lines(users, decay, last=ask) == [decay, ask]
+
+
+async def test_physics_can_teach_a_concept_without_a_calculation(figure: _Figure) -> None:
+    ctx = _ctx(
+        "Why do the current and coil behave differently?",
+        live_read=_read(subject="physics", picture="none", work=False),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert text.endswith(_FENCE + "\n") and figure.modes == [False]

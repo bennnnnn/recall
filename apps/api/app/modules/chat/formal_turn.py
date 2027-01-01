@@ -70,6 +70,7 @@ from typing import TYPE_CHECKING, Any
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.models.model_catalog import company
+from app.modules.chat.decision.corrected_input import corrected_input
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -310,6 +311,8 @@ async def _work_out(
             async with asyncio.timeout(_LANE_WAIT_SECONDS):
                 await lane.wait()
     # A later fallback only costs the check.
+    if subject == "physics" and read is not None:
+        line = await corrected_input(line, settled_result(read)) or line
     return await formal.answer(line, settings, model_alias=first_reader(reply()))
 
 

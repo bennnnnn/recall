@@ -116,7 +116,7 @@ def test_every_renamed_law_shows_no_old_symbol(operation: str) -> None:
         (
             "A ball is thrown at 10 m/s and accelerates at 3 m/s^2 over 16 m. "
             "What is its final velocity?",
-            ["**Required**  \n$v_f$", r"$v_f = \sqrt{v_i^2 + 2as}$", r"$v_f = 14\,\mathrm{m/s}$"],
+            ["**Required**  \n$v_f$", r"$v_f = \sqrt{v_i^2 + 2ad}$", r"$v_f = 14\,\mathrm{m/s}$"],
         ),
     ],
 )
@@ -153,7 +153,12 @@ def test_model_is_told_the_same_notation() -> None:
         (
             "A ball is thrown at 10 m/s and accelerates at 3 m/s^2 over 16 m. "
             "What is its final velocity?",
-            [r"$s = 16\,\mathrm{m}$", "$s$ = displacement"],
+            [r"$d = 16\,\mathrm{m}$", "$d$ = distance", "2ad"],
+        ),
+        (
+            "A ball is thrown at 10 m/s and accelerates at 3 m/s^2 over a displacement of 16 m. "
+            "What is its final velocity?",
+            [r"$s = 16\,\mathrm{m}$", "$s$ = displacement", "2as"],
         ),
         # Two legs walked are distances; where they leave you is a displacement.
         (

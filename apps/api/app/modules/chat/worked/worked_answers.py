@@ -18,7 +18,13 @@ from app.modules.chat.worked.worked_figures import card_answer
 from app.modules.chat.worked.worked_lines import split_line
 from app.modules.chat.worked.worked_prose import prose_maths
 from app.modules.chat.worked.worked_solution import Answer, Part
-from app.modules.chat.worked.worked_text import is_prose, names_nothing, tidy_symbol, tidy_tex
+from app.modules.chat.worked.worked_text import (
+    is_prose,
+    is_word_symbol,
+    names_nothing,
+    tidy_symbol,
+    tidy_tex,
+)
 from app.modules.chat.worked.worked_units import quantity_tex, unit_tex
 from app.modules.chat.worked.worked_values import a_sum, one_value_each, writes_its_unit
 from app.modules.turn_reading.routing import is_short_reply
@@ -96,10 +102,17 @@ def in_words(value: str) -> bool:
 def concludes(answer: Answer) -> bool:
     """An answer that is a conclusion in words: several words ("all the ice melts", as
     ``names_nothing`` reads them) or a reply on its own ("yes", "no", as the turn reader
-    reads one). A single run of letters is symbols ("F | mg | N", "x | ab |"), kept in
-    maths (Claude and Gemini on #2489)."""
+    reads one). An unlabelled word can also conclude a verbal part. Named
+    quantities, units and short products such as mg or ab keep their maths."""
     value = answer.value.strip()
-    return in_words(value) and (names_nothing(value) or is_short_reply(value))
+    standalone = (
+        not answer.symbol
+        and not answer.unit
+        and (value.islower() or value.istitle())
+        and len(value) >= 5
+        and is_word_symbol(value.lower())
+    )
+    return in_words(value) and (names_nothing(value) or is_short_reply(value) or standalone)
 
 
 _TEXT_SPECIALS = str.maketrans(

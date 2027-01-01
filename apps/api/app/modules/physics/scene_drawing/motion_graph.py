@@ -12,7 +12,7 @@ coordinate:
 
 Each value must be one the question states, with its unit; a speed of 0 only when the
 question writes it ("0 m/s", "from 0 to 20 m/s") or says the body is at rest or stops; a
-minus sign (the other way) only when it names two opposite directions. Every stage needs its
+minus sign only when written or supported by opposite directions. Every stage needs its
 time. The server works out every point and every acceleration, in the question's own units
 for time and speed (m/s² for acceleration, m for distance). A description that does not
 check draws nothing.
@@ -25,18 +25,23 @@ import logging
 import math
 import re
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.math.schemas import GraphBlockSpec
+from app.modules.physics.ask import asks, result_dimension
+from app.modules.physics.extractors.launch_direction import moving_sense
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.graph_labels import SPOKEN, SYMBOLS, TIME, axis_label, graph_title
-from app.modules.physics.motion import read_motion
+from app.modules.physics.motion import clause_end, interval_motion, rate_action, read_motion
 from app.modules.physics.numbers import normalize_physics_units
 from app.modules.physics.scene_drawing.values import Stated
+from app.modules.turn_reading.see_request import asks_for_a_drawing
+from app.services.formal.motion_axis import stated_positive, without_axis
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
+from app.services.stem.problem_followup import changes_relatively, stated_numbers
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +87,7 @@ _OPPOSITE_DIRECTION = re.compile(r"\bopposite\s+direction", re.I)
 class _Stage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    acceleration: str | None = None
     speed: str | None = None
     start: str | None = Field(default=None, alias="from")
     end: str | None = Field(default=None, alias="to")
@@ -92,7 +98,7 @@ class _Motion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["motion"]
-    graphs: list[Graph] = Field(min_length=1, max_length=2)
+    graphs: list[Graph] = Field(min_length=1, max_length=4)
     stages: list[_Stage] = Field(min_length=1, max_length=8)
 
 
@@ -113,7 +119,21 @@ def described_motion(body: str, texts: Sequence[str]) -> list[GraphBlockSpec]:
     for text in [t for t in texts if t and t.strip()][:_MAX_TEXTS]:
         stages = _checked(motion, text)
         if stages is not None:
-            return [_graph(kind, stages) for kind in dict.fromkeys(motion.graphs)]
+            # An automatic plot of a single velocity-like quantity should
+            # show the requested quantity. Explicit graph choices stand.
+            kinds = list(dict.fromkeys(motion.graphs))
+            if (
+                len(kinds) == 1
+                and kinds[0] in {"speed", "velocity"}
+                and not any(
+                    asks_for_a_drawing(line.strip())
+                    for line in re.split(r"[.?!;\n]|,\s+|\band\b", text)
+                )
+            ):
+                targets = asks(text)
+                if len(targets) == 1 and targets[0].dimension == result_dimension("m/s"):
+                    kinds = ["speed" if targets[0].magnitude else "velocity"]
+            return [_graph(kind, stages) for kind in kinds]
     logger.info("described motion not drawn: no text it checks against")
     return []
 
@@ -136,6 +156,7 @@ class _Reading:
     def __init__(self, text: str) -> None:
         self.text = text
         stated = Stated.of(_units(text))
+        self.source = stated.text
         self.left = sorted(stated.left, key=lambda given: given.start)
         self.after = -1
         self.reached = -1
@@ -179,6 +200,32 @@ class _Reading:
     def next_stage(self) -> None:
         self.after = self.reached
 
+    def remaining_time(self, times: list[Given]) -> bool:
+        """A solved follow-up may quote the revised duration again in the graph request."""
+        if not times:
+            return False
+        pending = [g for g in self.left if g.dimension == times[-1].dimension]
+        if len(pending) != 1:
+            return bool(pending)
+        (last,) = pending
+        boundary = self.source.rfind("\n", 0, last.start)
+        return not (
+            boundary > self.after
+            and "?" in self.source[boundary:]
+            and stated_numbers(self.source[boundary:]).total() == 1
+            and not changes_relatively(self.source[boundary:])
+            and sum(t.si == last.si for t in times) == 1
+        )
+
+    def states_within(self, sample: str, end: int) -> bool:
+        """This stage states a value of ``sample``'s kind, up to the end of the clause at
+        ``end``, that nothing took."""
+        kind = read_givens(f"1 {sample}", PHYSICS_UNITS)
+        stop = clause_end(self.source, end)
+        return bool(kind) and any(
+            self.after < g.start < stop and g.dimension == kind[0].dimension for g in self.left
+        )
+
     def states_more(self, sample: str) -> bool:
         """The question states another value of ``sample``'s kind after this stage's."""
         kind = read_givens(f"1 {sample}", PHYSICS_UNITS)
@@ -199,17 +246,25 @@ def _checked(motion: _Motion, text: str) -> _Checked | None:
     for index, stage in enumerate(motion.stages):
         # Read before the stage takes its values: a stage that fails may take its time.
         timed = reading.states_more("s")
-        checked = _stage(stage, reading, stages[-1][1] if stages else None)
+        checked = _stage(
+            stage,
+            reading,
+            stages[-1][1] if stages else None,
+            graphs=set(motion.graphs),
+        )
         if checked is None and index == len(motion.stages) - 1 and stages and not timed:
             break
         if checked is None:
             return None
-        velocities, duration = checked
-        speeds += [given for _v, given in velocities if given is not None]
-        times.append(duration)
-        stages.append((velocities[0][0], velocities[1][0], duration.si or duration.value))
+        speeds += [given for _v, given in checked.velocities if given is not None]
+        times.append(checked.duration)
+        stages.extend(checked.intervals())
         reading.next_stage()
-    if not stages or not speeds:
+    if reading.remaining_time(times):
+        return None
+    if not stages or (not speeds and not any(stage.acceleration for stage in motion.stages)):
+        return None
+    if not all(math.isfinite(x) and abs(x) < 1e50 for row in stages for x in row):
         return None
     return stages, _one_unit(speeds, "m/s"), _one_unit(times, "s")
 
@@ -217,11 +272,39 @@ def _checked(motion: _Motion, text: str) -> _Checked | None:
 _Velocity = tuple[float, Given | None]
 
 
+class _CheckedStage(NamedTuple):
+    velocities: list[_Velocity]
+    duration: Given
+    halts: bool = False
+
+    def intervals(self) -> list[tuple[float, float, float]]:
+        """Split only a braking interval that would otherwise reverse the body."""
+        (u, _), (v, _) = self.velocities
+        dt = self.duration.si or self.duration.value
+        if self.halts and u * v < 0:
+            stop = dt * (u / (u - v))
+            if 0 < stop < dt:
+                return [(u, 0.0, stop), (0.0, 0.0, dt - stop)]
+        return [(u, v, dt)]
+
+
 def _stage(
-    stage: _Stage, reading: _Reading, carried: float | None
-) -> tuple[list[_Velocity], Given] | None:
+    stage: _Stage, reading: _Reading, carried: float | None, *, graphs: set[Graph]
+) -> _CheckedStage | None:
     """One stage's two velocities and its time. Its first velocity may be the one the stage
     before ended on, stated once ("to 20 m/s in 5 s, then brakes from it to rest in 4 s")."""
+    if stage.acceleration is not None:
+        return _integrated(stage, reading, carried, graphs)
+    if stage.speed is None and stage.start is None and stage.end is None:
+        # A duration alone carries forward the previous terminal velocity.
+        dt = reading.take(stage.time, "s")
+        if carried is None or dt is None or (dt.si or 0) <= 0:
+            return None
+        if reading.states_within("m/s²", dt.end):
+            return None  # the stage changes speed at a rate the description left out
+        return _CheckedStage([(carried, None)] * 2, dt)
+    if stage.speed is not None and stage.end is not None:
+        return None
     ends = (stage.speed, stage.speed) if stage.speed is not None else (stage.start, stage.end)
     if None in ends or (stage.speed is not None and stage.start is not None):
         return None
@@ -231,7 +314,79 @@ def _stage(
     duration = reading.take(stage.time, "s")
     if first is None or second is None or duration is None or (duration.si or 0) <= 0:
         return None
-    return [first, second], duration
+    return _CheckedStage([first, second], duration)
+
+
+def _travel_sign(source: str, segment: str) -> int | None:
+    """Travel relative to the stated positive axis, independent of speed."""
+    travel = without_axis(segment)
+    sense = moving_sense(travel, 0, len(travel))
+    axes = stated_positive(source)
+    if not axes:
+        return sense[1] if sense and sense[1] else None
+    if len(axes) != 1 or not sense:
+        return None
+    positive = axes.pop()
+    axis = moving_sense(positive, 0, len(positive))
+    return sense[1] * axis[1] if axis and axis[0] == sense[0] else None
+
+
+def _integrated(
+    stage: _Stage, reading: _Reading, carried: float | None, graphs: set[Graph]
+) -> _CheckedStage | None:
+    """An acceleration fixes a change in velocity. An unknown origin cancels only in a(t)."""
+    if stage.speed is not None or stage.end is not None or not stage.acceleration:
+        return None
+    first: _Velocity | None = None
+    if stage.start is not None:
+        first = _velocity(stage.start, reading) or _carried_over(stage.start, carried)
+    elif carried is not None:
+        first = (carried, None)
+    elif graphs == {"acceleration"}:
+        first = (0.0, None)
+    rate = reading.take(stage.acceleration, "m/s²")
+    dt = reading.take(stage.time, "s")
+    if (
+        first is None
+        or rate is None
+        or rate.si is None
+        or dt is None
+        or dt.si is None
+        or dt.si <= 0
+    ):
+        return None
+    lead = reading.source[reading.after + 1 : rate.start]
+    if stage.start is not None and carried is None:
+        if (
+            first == (0.0, None)
+            and not read_motion(lead).starts_at_rest
+            and reading.states_within("m/s", rate.start)
+        ):
+            return None  # "20 m/s … until it stops" starts at no rest
+        if first[1] is not None and "velocity" in graphs and stated_positive(reading.source):
+            sign = _travel_sign(reading.source, lead)
+            if sign is not None and sign * first[0] < 0:
+                return None
+    # Resolve unsigned changes along the direction of travel for this stage
+    # alone. Given offsets refer to the normalized source.
+    action = rate_action(reading.source, reading.after + 1, rate.start)
+    change = interval_motion(reading.source, action, max(rate.end, dt.end))
+    signed = reading.source[rate.start : rate.end].startswith(("+", "-", "\u2212"))
+    direction = first[0]
+    if (
+        stage.start is None
+        and carried is None
+        and not signed
+        and (change.brakes or change.speeds_up)
+    ):
+        sign = _travel_sign(reading.source, lead)
+        if sign is None:
+            return None
+        direction = sign
+    acceleration = change.acceleration(rate.si, direction, signed=signed)
+    if (acceleration < 0) != stage.acceleration.strip().startswith(("-", "\u2212")):
+        return None
+    return _CheckedStage([first, (first[0] + acceleration * dt.si, None)], dt, change.halts)
 
 
 def _close(one: Given, other: Given) -> bool:
@@ -253,15 +408,21 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
             return 0.0, None
         if reading.take_zero():
             return 0.0, None
-        rest = _AT_REST.search(_NEAR_REST.sub("", reading.text))
+        text = _NEAR_REST.sub("", reading.text)
+        motion = read_motion(text)
+        rest = motion.starts_at_rest or motion.ends_at_rest or _AT_REST.search(text)
         return (0.0, None) if rest else None
     backward = cleaned.startswith("-")
-    if backward and not _two_ways(reading.text):
-        return None
     given = reading.take(cleaned.lstrip("-").strip(), "m/s")
     if given is None or given.si is None:
         return None
-    return (-given.si if backward else given.si), given
+    # An explicitly signed value fixes its own direction, even for a single axis.
+    if reading.source[given.start : given.end].startswith(("+", "-", "\u2212")):
+        if backward != (given.si < 0):
+            return None
+    elif backward and not _two_ways(reading.text):
+        return None
+    return (-abs(given.si) if backward else abs(given.si)), given
 
 
 def _carried_over(written: str, carried: float | None) -> _Velocity | None:
@@ -290,7 +451,7 @@ def _one_unit(values: list[Given], si: str) -> tuple[float, str]:
     every value of the kind is stated in it ("6 km/h", "2 km/h"; "5 min" and "3 minutes"),
     else the SI unit ("60 km/h" beside "80 m/s" draws m/s, the unit the working takes)."""
     scales = [v.si / v.value for v in values if v.si is not None and v.value]
-    if len(scales) == len(values) and all(math.isclose(x, scales[0]) for x in scales):
+    if scales and len(scales) == len(values) and all(math.isclose(x, scales[0]) for x in scales):
         return scales[0], values[0].unit
     return 1.0, si
 

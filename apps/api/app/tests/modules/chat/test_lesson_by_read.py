@@ -15,8 +15,8 @@ import pytest
 
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.lesson.lesson_layout import (
-    no_lesson_for_a_picture,
     prompt_lesson_layout,
+    reconcile_lesson_layout,
     without_lesson,
 )
 from app.modules.chat.prompt.prompt_format import _style_format_hints
@@ -44,7 +44,7 @@ def _read(picture: str) -> TurnDecision:
 
 
 def _apply(ctx: SimpleNamespace, read: TurnDecision | None) -> None:
-    no_lesson_for_a_picture(cast(StreamContext, ctx), read)
+    reconcile_lesson_layout(cast(StreamContext, ctx), read)
 
 
 @pytest.mark.parametrize("picture", ["photo", "image"])
@@ -199,3 +199,48 @@ def test_the_users_own_ask_after_a_disclosure_is_a_lesson(line: str) -> None:
     from app.modules.turn_reading.personal import teach_me_after_a_disclosure
 
     assert teach_me_after_a_disclosure(line)
+
+
+@pytest.mark.parametrize(
+    ("line", "subject", "follow", "expected"),
+    [
+        ("i don't get b. why didn't you divide the voltage?", "physics", "explain", None),
+        ("Walk me through the substitution", "maths", "explain", None),
+        ("I'm confused about the coefficients", "chemistry", "more", None),
+        ("I don't understand recursion", "code", "none", "walkthrough"),
+        ("Teach me about circuits", "physics", "explain", "teaching"),
+    ],
+)
+async def test_clarifying_previous_work_does_not_start_a_lesson(
+    line: str, subject: str, follow: str, expected: str | None
+) -> None:
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.modules.chat.lesson.lesson_layout import lesson_contract
+    from app.modules.chat.prompt_constants.teaching import LESSON_CONTRACT, WALKTHROUGH_HINT
+    from app.tests.fakes import isolated_settings
+    from app.tests.modules.chat.test_decided_photo_and_draft import _read as settled
+    from app.tests.modules.chat.test_decided_photo_and_draft import _turn
+
+    hints = _style_format_hints(query_text=line, is_day_plan=False, minimal_personal_context=False)
+    system = "\n\n".join(["Keep units.", *hints, *lesson_contract(hints)])
+    recent = [SimpleNamespace(role="assistant", content="(a) 2 ohms. (b) 2 A and 4 A.")]
+    ctx = _turn(line, settled(subject=subject, follow=follow), system, recent)
+    assert prompt_lesson_layout(ctx.prompt_messages) == (
+        "teaching" if expected == "teaching" else "walkthrough"
+    )
+    await decide_from_the_read(ctx, isolated_settings())
+    assert prompt_lesson_layout(ctx.prompt_messages) == expected
+    rules = "\n".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
+    assert "Keep units." in rules
+    if expected is None:
+        assert LESSON_CONTRACT not in rules and WALKTHROUGH_HINT not in rules
+    assert [m["content"] for m in ctx.prompt_messages if m["role"] == "user"] == [line]
+
+
+def test_walkthrough_without_an_earlier_reply_keeps_its_lesson() -> None:
+    from app.modules.chat.prompt_constants.teaching import LESSON_CONTRACT
+
+    ctx = _ctx("I'm confused about the first step")
+    ctx.prompt_messages[0:2] = [{"role": "system", "content": LESSON_CONTRACT}]
+    _apply(ctx, _read("none").model_copy(update={"follow": "explain"}))
+    assert prompt_lesson_layout(ctx.prompt_messages) == "walkthrough"

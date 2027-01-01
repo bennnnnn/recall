@@ -190,7 +190,12 @@ def test_a_stage_may_start_where_the_one_before_ended() -> None:
 def test_a_motion_s_graph_is_drawn_only_when_a_picture_is_asked() -> None:
     from app.modules.physics.scene_drawing.build import physics_fences
 
-    body = _motion(["velocity"], [{"from": "0", "to": "20 m/s", "time": "5 s"}])
+    stages = [
+        {"from": "0", "to": "20 m/s", "time": "5 s"},
+        {"from": "20 m/s", "to": "0", "time": "4 s"},
+    ]
+    body = _motion(["velocity"], stages)
+    assert not physics_fences([_motion(["velocity"], stages[:1])], [_BRAKES])
     assert len(physics_fences([body], [_BRAKES])) == 1
     assert physics_fences([body], [_BRAKES], asked=False) == []
 

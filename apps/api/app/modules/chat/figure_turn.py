@@ -28,6 +28,7 @@ from app.core.config import Settings
 # keeps it, every module asks it there).
 from app.core.readings import LIVE_READ
 from app.modules.chat.answered_window import answered_window
+from app.modules.chat.decision.corrected_input import corrected_input
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
@@ -264,12 +265,10 @@ def _figure_wanted(
     about = decision.follow in TALKED_THROUGH or (decision.follow in ANSWERS_IT and answered)
     teaching = teaching and (subject != "math" or reworked or own or not about)
     if subject == "physics":
-        # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
-        # problem's own picture, unless the read says the message works nothing out ("why
-        # does a feather fall slower?") or asks for a photo or a painting.
+        # A conceptual explanation can need a picture as much as a calculation.
         if decision.picture in _PHYSICS_ASKED or shows_it(decision):
             return subject, "asked"
-        teach = teaching and decision.picture in _UNASKED and decision.work is not False
+        teach = teaching and decision.picture in _UNASKED
         return (subject, "teach") if teach else None
     # A request to see the chemistry problem the chat worked on is asked, whatever picture
     # the read names of it: its picture is its compound. A maths one that names none stays
@@ -331,12 +330,10 @@ async def _draw(
     if after_card and _about_the_card(read.result(), own=own):
         return None
     decision = read.result()
-    if (
-        decision is not None
-        and decision.follow == _CHANGES
-        and not own
-        and not adds_to_problem(line)
-    ):
+    changing = decision is not None and decision.follow == _CHANGES
+    if changing and not own and not adds_to_problem(line):
+        if not rewritten and not solved_by:
+            rewritten = await corrected_input(line, decision)
         if not rewritten:
             if solved_by or wanted[1] != "asked" or not isinstance(figure, ChangedFigure):
                 return None

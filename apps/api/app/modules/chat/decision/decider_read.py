@@ -24,6 +24,7 @@ from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.beside_questions import PLAY_QUESTION
 from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS, WRITING_QUESTION
+from app.modules.chat.decision.turn_decision_prompt import PHYSICAL_CHANGE
 from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
@@ -96,7 +97,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
         "type": "choice",
         "instructions": (
             "What is the user's last message about? A follow-up takes the subject of what "
-            'it follows ("draw it" after a circuit is physics).'
+            f'it follows ("draw it" after a circuit is physics). {PHYSICAL_CHANGE}'
         ),
         "criteria": {
             "everyday": "anything else: advice, plans, writing, facts, how much of a medicine "
@@ -106,7 +107,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "exercise's drug volume, pump or drip rate, even called a dilution; a money exercise "
             "set out as homework, in any language (a sum invested, deposited or borrowed at a "
             "rate: its amount or interest after a time)",
-            "physics": "physics, gas laws, heat and a body's density included: a problem, a "
+            "physics": "physics including gas laws, heat, physical changes of state, density: a problem, a "
             "concept, a practice question",
             "chemistry": "chemistry: a problem, a concept, a practice question, a molecule",
             "money": "the user's own money worked out with amounts: a loan, mortgage or card "

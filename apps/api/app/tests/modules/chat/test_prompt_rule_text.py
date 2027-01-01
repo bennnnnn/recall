@@ -325,9 +325,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
 # then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
+# Physics explanations, separate verbal parts and calibrated follow-ups (2026-12-31).
 _RULES = 315
-_RULE_GRAMS = 22_507
-_RULE_GRAMS_SHA = "efb4b411a8781b57"
+_RULE_GRAMS = 22_654
+_RULE_GRAMS_SHA = "92a50fe463a71bf4"
 
 
 def _rules() -> list[str]:

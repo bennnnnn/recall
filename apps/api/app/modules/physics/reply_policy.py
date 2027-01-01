@@ -10,7 +10,8 @@ PHYSICS_NO_SKETCH = (
     "Never draw a physics situation yourself (a field, a circuit, rays, forces, a wave): no "
     "sketch in characters or a ```text block, no table of arrows or slashes, no Mermaid, no "
     "SVG, unless the user asks for that format. When the app draws no picture, say in words "
-    "what one would show: which way the lines or arrows point and where they crowd."
+    "what one would show: which way the lines or arrows point and where they crowd. "
+    "For a DC motor end view, prefer N left then anticlockwise only where free."
 )
 
 PHYSICS_INTENT_HINT = (
@@ -52,18 +53,19 @@ PHYSICS_SIGNS = (
     "deceleration, how far a body falls) is still a size. Along a direction the question "
     "takes as positive, every vector is signed by its own direction, and an acceleration "
     "said as speeding up has the velocity's sign, one slowing it down the opposite sign "
-    "(west at 8 m/s, speeding up at 0.5 m/s², east positive: $v_i = -8$, $a = -0.5$)."
+    "unless given a signed value. Speed is the magnitude of velocity. Preserve the "
+    "physical constraint at zero velocity. Braking ends at rest. A sustained force "
+    "can reverse motion, so count both legs for distance and each visit to a position."
 )
 
 PHYSICS_REPLY_POLICY = (
-    "Physics reply policy for this request: "
-    f"{PHYSICS_WORKOUT_PROMPT_SHORT} Put each value or equation on its own short line. "
-    "No chained equalities. Give the governing law's name before substitution. "
-    "For a factor, divide new by original in matching units. Compare totals with totals "
-    "and parts with parts. Skip unasked comparisons, math lessons and tip cards. "
-    "Copy verified values and units without recomputing. Honor SHORT and DETAILED. "
-    "For hints or practice, withhold the solution unless requested. "
-    "State the result once, on the Answer line. Never end on the heading."
+    f"{PHYSICS_WORKOUT_PROMPT_SHORT} Put each value or equation on its own line under "
+    "the governing law's name. Compare like quantities, new over old. "
+    "Copy verified values and units. Honor style and withhold solutions for hints or practice. "
+    "For each part state the result once, on the Answer line. Never end on the heading. "
+    "Include reasons and directions. Check the student's claim and explain which assumption "
+    "changes their result. If several setups fit, explain conditionally and "
+    "ask what distinguishes them."
 )
 
 
@@ -73,6 +75,11 @@ PHYSICS_REPLY_POLICY = (
 # notation. Said beside the ```worked contract only (``SubjectHints.worked``): a turn a solver
 # checked copies the solver's working, which a hint to work it otherwise would contradict.
 PHYSICS_VECTORS = (
+    "Before writing, account for every requested outcome in order, including those with "
+    "no numerical result, with or without labels. Use a part record for each distinct "
+    "request. For a conceptual part, write say records and its own answer sentence. "
+    "A drawing does not answer a comparison. Do not invent an equality to express a "
+    "qualitative relation. "
     "An impulse or a change in momentum is worked in the textbook's steps, never straight "
     "from $\\vec{I} = m(\\vec{v}_f - \\vec{v}_i)$: first the momentum before "
     "($\\vec{p}_i = m\\vec{v}_i$) and the momentum after ($\\vec{p}_f = m\\vec{v}_f$), each "

@@ -17,9 +17,9 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics import cross_check as cc
-from app.modules.physics.formal_read import FormalReading
 from app.modules.physics.prompt import solve_or_say_why, unverified_physics_note
 from app.services.formal.problem import FormalProblem
+from app.services.formal.reader import FormalReading
 from app.services.solving import VerifiedPhysicsBlock
 
 _SETTINGS = Settings(_env_file=None)  # type: ignore[call-arg]
@@ -291,6 +291,18 @@ async def test_the_turn_leaves_a_contradicted_answer_to_the_model() -> None:
     assert augmentation.unverified is False
 
 
+async def test_disputed_motion_preserves_constraints_without_copying_an_answer() -> None:
+    question = (
+        "An object with initial velocity -12 m/s has constant acceleration +3 m/s². "
+        "Find the velocity after a distance of 30 m."
+    )
+    reading = _reading(_ask(18, "m/s"), server=(_server(18, "m/s"),))
+    augmentation = await _solve(question, reading, _SETTINGS)
+    assert augmentation.verified is None
+    assert "both legs" in augmentation.prompt_block
+    assert "6 m/s" not in augmentation.prompt_block and "18 m/s" not in augmentation.prompt_block
+
+
 async def test_the_turn_keeps_an_answer_the_reading_agrees_with() -> None:
     reading = _reading(_ask(80, "m"), server=(_server(80, "m"),))
     augmentation = await _solve(SPEED_UP, reading, _SETTINGS)
@@ -331,3 +343,12 @@ def test_a_sideways_launch_is_level_for_the_projectile_laws() -> None:
     question = "a ball gets kicked sideways at 15 m/s off a 30 m cliff. how far does it land?"
     ((value, unit),) = cc.solver_answers(_block(question))
     assert unit == "m" and value == pytest.approx(15 * (2 * 30 / 9.81) ** 0.5, rel=1e-3)
+
+
+async def test_a_disputed_distance_keeps_the_turning_point() -> None:
+    q = "A skateboard starts at -8 m/s with acceleration +2 m/s². How far in 7 s?"
+    reading = _reading(_ask(-7, "m"), server=(_server(-7, "m"),))
+    augmentation = await _solve(q, reading, _SETTINGS)
+    assert augmentation.verified is None
+    assert "adding the lengths" in augmentation.prompt_block
+    assert "25 m" not in augmentation.prompt_block

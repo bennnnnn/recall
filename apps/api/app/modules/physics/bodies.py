@@ -344,19 +344,21 @@ WATER_SPECIFIC_HEAT = 4186.0  # J/(kg·K)
 WATER_DENSITY = 1000.0  # kg/m³
 SEA_LEVEL_PRESSURE = 101325.0  # Pa
 # Another substance in the question: water's numbers may not be the ones meant.
-NOT_FRESH_WATER = (
+_OTHER_MEDIA = (
     "sea",
     "seawater",
     "saltwater",
     "brine",
     "salt",
-    "ice",
     "steam",
     "oil",
     "mercury",
     "alcohol",
     "ethanol",
     "glycerin",
+)
+_SOLIDS = (
+    "ice",
     "copper",
     "iron",
     "aluminium",
@@ -377,10 +379,15 @@ _AMOUNT_OF = re.compile(
 )
 
 
-def names_only_water(lower: str) -> bool:
-    """True when the text names water and no other substance its numbers could mean."""
+def names_only_water(lower: str, *, separate_solid: bool = False) -> bool:
+    """A unique water reference. Only a separately identified solid with its
+    own mass and volume can be excluded when checking for competing media."""
+    excluded = _OTHER_MEDIA if separate_solid else _OTHER_MEDIA + _SOLIDS
     return (
         word_index(lower, "water") != -1
-        and all(word_index(lower, other) == -1 for other in NOT_FRESH_WATER)
-        and all(noun == "water" for noun in _AMOUNT_OF.findall(lower))
+        and all(word_index(lower, other) == -1 for other in excluded)
+        and all(
+            noun == "water" or (separate_solid and noun in _SOLIDS)
+            for noun in _AMOUNT_OF.findall(lower)
+        )
     )

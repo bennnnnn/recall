@@ -169,7 +169,9 @@ def formula_rows(
         lines = tuple(shown(line, operation) for line in lines)
     if lines:
         return [math_line(line) for line in lines]
-    if base is None:
+    # The catalog's positive root presumes forward travel. Only the solver
+    # knows which sign or leg of the journey applies to these givens.
+    if base is None or (operation == "suvat_velocity" and "d" in params and "t" not in params):
         return [math_line(formula) for formula in formulas]
 
     rows = [math_line(base)]

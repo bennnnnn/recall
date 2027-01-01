@@ -386,9 +386,11 @@ _WORKOUT_PARTS = (
 )
 # Physics answers each part in its own card ("Answer (a)"), a hairline between parts.
 _PHYSICS_PARTS = (
-    f"A question in parts: {_GIVEN_ONCE}; one **Required** naming every quantity asked, "
+    f"A question in parts: {_GIVEN_ONCE}; one **Required** listing every request "
+    "in order, including reasons, directions and comparisons, "
     "**Solution**, then for each part a bold label alone on its line naming its letter and "
-    "what it finds (`**(a) Acceleration**`), followed by that part's own formula heading, "
+    "what it finds (`**(a) Acceleration**`). Answer conceptual parts in words with their "
+    "reasoning, even alongside calculations. For a calculation give its own formula heading, "
     "**Substitution** "
     "carried to its value, and its answer under **Answer (a)** (its own letter), with a "
     "line `---` between two parts; a later part may use an earlier part's answer as a given."
@@ -460,7 +462,8 @@ PHYSICS_WORKOUT_PROMPT_SHORT = (
     "Use the worked-solution layout: **Given** (a converted value keeps one line, with its "
     "factor), **Required**, **Solution**, the law as heading "
     "(`**Constant acceleration formula**`), **Substitution** step by step to the final "
-    "value, then **Answer** once; one state per line; no numbered steps."
+    "value, then **Answer** once per part. Answer every verbal subquestion too. "
+    "One state per line; no numbered steps."
 )
 
 # Questions in parts and upright units, for a reply the model writes with no

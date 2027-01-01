@@ -26,6 +26,7 @@ from app.modules.physics.solver import PhysicsResult, solve_physics
 from app.modules.physics.solvers.chip import render_quantity, render_quantity_latex
 from app.modules.physics.solvers.momentum import positive_direction
 from app.modules.physics.solvers.results import PartResult, QuantityResult
+from app.modules.physics.solvers.suvat import motion_condition
 from app.modules.physics.working_steps import carried_to_answer, exact_givens, result_units
 from app.services.solving import (
     PhysicsPartWorking,
@@ -99,7 +100,10 @@ def _solve_requested_quantities(intent: PhysicsIntent) -> PhysicsResult:
         item = result.quantities[0]
         if item.unit not in allowed or op not in labels:
             raise SolveServiceError("unexpected multipart result representation")
-        labeled.append(QuantityResult(shown(labels[op], op), item.value, item.unit))
+        symbol = shown(labels[op], op)
+        if op == "suvat_velocity" and part.answer_magnitude:
+            symbol = f"|{symbol}|"
+        labeled.append(QuantityResult(symbol, item.value, item.unit))
         results.append(result)
     first = results[0]
     return PhysicsResult(
@@ -121,6 +125,8 @@ def _solve_requested_quantities(intent: PhysicsIntent) -> PhysicsResult:
 
 def part_title(op: str, symbol: str) -> str:
     """What a part finds, as its label names it: "Time", "Power", "Weight"."""
+    if op == "suvat_velocity" and symbol.startswith("|"):
+        return "Final speed"
     if op in _PART_TITLES:
         return _PART_TITLES[op]
     spec = formula_spec(op)
@@ -133,7 +139,7 @@ def _part_workings(result: PhysicsResult) -> tuple[PhysicsPartWorking, ...]:
         PhysicsPartWorking(
             op=part.op,
             symbol=part.quantity.symbol,
-            title=_PART_TITLES.get(part.op, part.quantity.symbol),
+            title=part_title(part.op, part.quantity.symbol),
             formulas=part.result.formulas,
             substitutions=part.result.substitutions,
             answer=render_quantity(replace(part.quantity, symbol="")),
@@ -237,6 +243,8 @@ def _solved_answer(intent: PhysicsIntent) -> PhysicsResult | None:
 def _layout_rules(intent: PhysicsIntent, result: PhysicsResult) -> list[str]:
     """The prompt lines that tell the model how to lay out this verified solution."""
     lines: list[str] = []
+    if condition := motion_condition(intent):
+        lines.append(condition)
     if frame := positive_direction(intent):
         lines.append(f"{frame} Say so under Given.")
     if intent.requested_ops and intent.kind == "projectile":

@@ -145,7 +145,7 @@ WORKED_BLOCK_CONTRACT = (
     "answer: symbol | value | unit (a length, area or volume given in no unit: units, "
     "units^2, units^3, in your reply's language) | a direction (east), only if the answer "
     "needs one; never what the value is (length, area, exact value): Required says that, and an "
-    "explanation or a comparison goes in one sentence after the block, never in the answer. Each value has its own answer record; a vector answers "
+    "unsolicited remark can follow the block. Give each requested explanation or comparison its own part with a say record and a conclusion. Each value has its own answer record; a vector answers "
     "with its components (`answer: \\vec{v} | -16\\hat{i} + 20\\hat{j} | m/s`) or with its "
     "size and direction (`answer: v | 25.6 | m/s | 51.3° north of west`). Its value is the working's last one unrounded, never "
     "its rounding: the app rounds every card. A part asked as yes or no (Does it…? Is it…?) answers with the conclusion in "

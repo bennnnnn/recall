@@ -86,3 +86,71 @@ async def test_only_a_single_topology_change_can_reuse_supply(
     monkeypatch.setattr(figure_read, "read_physics_picture", reader)
     assert not await changed("Change the setup and redraw.")
     reader.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("question", "line", "given", "new", "expected"),
+    [
+        (
+            "At 3 m/s for 4 s.",
+            "actually 6 seconds instead of 4",
+            "4 s",
+            "6 s",
+            "At 3 m/s for 6 seconds.",
+        ),
+        ("90 g of ice", "80 grams now", "90 g", "80 g", "80 grams of ice"),
+        ("15 pass in 5 s", "what if 20 go past?", "15", "20", "20 pass in 5 s"),
+        ("Two legs of 4 s and 4 s", "6 s", "4 s", "6 s", None),
+        ("At 30 m/s", "5 m", "30 m", "5 m", None),
+        ("For 15 s", "5 s", "5 s", "7 s", None),
+        ("For 5 s", "2 s longer", "5 s", "2 s", None),
+        ("For 5 s", "8 minutes", "5 s", "8 s", None),
+        ("For 5 s", "8 s at 10 m/s", "5 s", "8 s", None),
+        ("For 5 s", "8 s", "5", "8", None),
+        ("For 5 s", "8 s", "5 s", "9 s", None),
+        ("90 g floats in water", "80 grams, in oil not water", "90 g", "80 g", None),
+        ("90 g floats in water", "80 grams, not 90", "90 g", "80 g", "80 grams floats in water"),
+    ],
+)
+def test_correction_uses_only_the_original_measurements(
+    question: str, line: str, given: str, new: str, expected: str | None
+) -> None:
+    from app.modules.chat.decision.corrected_input import corrected_problem
+    from app.modules.chat.decision.posed_read import PosedChange, PosedPick
+
+    pick = PosedPick(kind="change", message=1, changes=[PosedChange(given=given, new=new)])
+    assert corrected_problem(question, line, pick) == expected
+    assert corrected_problem(question, line, pick.model_copy(update={"new_ask": True})) is None
+
+
+async def test_teaching_figure_and_formal_reader_share_the_corrected_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.chat import formal_turn
+    from app.modules.chat.decision import corrected_input
+    from app.modules.chat.decision.posed_read import PosedChange, PosedPick
+
+    prior = "A block of mass 90 g and volume 100 cm³ floats in water. How much is submerged?"
+    line = "oops it's 80 grams"
+    corrected = prior.replace("90 g", "80 grams")
+    picked = PosedPick(kind="change", message=1, changes=[PosedChange(given="90 g", new="80 g")])
+    task = asyncio.create_task(asyncio.sleep(0, result=picked))
+    history = (("user", prior), ("assistant", "90%"))
+    monkeypatch.setattr(corrected_input, "posed_started", lambda _: (history, task))
+    reader = AsyncMock(
+        return_value=[{"kind": "setup", "system": "buoyancy", "roles": ["mass", "volume"]}]
+    )
+    monkeypatch.setattr(figure_read, "_read_blocks", reader)
+    decision = TurnDecision.model_validate(dict(live=False, subject="physics", follow="change"))
+    read = asyncio.create_task(asyncio.sleep(0, result=decision))
+    settings = Settings(
+        physics_enabled=True, teaching_figures_enabled=True, figure_read_enabled=True
+    )
+    result = await _draw(settings, read, line, [])
+    assert result and "80% submerged" in result
+    assert reader.await_args and reader.await_args.args[1] == corrected
+    answer = AsyncMock(return_value=None)
+    adapter = SimpleNamespace(formal=SimpleNamespace(answer=answer))
+    monkeypatch.setattr(formal_turn, "subject_adapter", lambda _: adapter)
+    await formal_turn._work_out(settings, read, line, fallback=None)
+    assert answer.await_args and answer.await_args.args[0] == corrected

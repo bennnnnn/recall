@@ -1,8 +1,8 @@
-"""Apply an explicit scalar magnitude request after the signed calculation."""
+"""Apply a scalar magnitude request after the signed calculation."""
 
 from dataclasses import replace
 
-from app.modules.physics.ask import ask_clause, names_magnitude, result_reading
+from app.modules.physics.ask import ask_clause, asks, names_magnitude, result_reading
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.results import PhysicsResult
@@ -10,6 +10,9 @@ from app.services.solving import SolveServiceError
 
 
 def asks_magnitude(text: str) -> bool:
+    quantities = asks(text)
+    if len(quantities) == 1 and quantities[0].magnitude:
+        return True
     clause = ask_clause(text)
     return clause is not None and names_magnitude(clause)
 
@@ -22,6 +25,16 @@ def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) 
     ]
     if len(result.quantities) == 1:
         matches = [0]
+    if (
+        len(matches) > 1
+        and not result.parts
+        and all(
+            result.quantities[index].value >= 0 and result.quantities[index].signed_value is None
+            for index in matches
+        )
+    ):
+        # A fall's speed beside its terminal speed: neither has a sign to drop.
+        return result
     if len(matches) != 1 or result.parts:
         raise SolveServiceError("magnitude request must identify one scalar target")
     index = matches[0]

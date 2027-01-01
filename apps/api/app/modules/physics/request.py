@@ -667,7 +667,11 @@ def _with_asked_output(intent: PhysicsIntent, request: PhysicsRequest) -> Physic
             "asked": asked,
             "asked_unit": unit,
             "answer_magnitude": (
-                not output_ops and len(quantities) <= 1 and asks_magnitude(request.text)
+                not output_ops
+                and len(quantities) <= 1
+                # A collision solver already selects the body and takes each speed.
+                and not (intent.kind == "momentum" and (intent.physics_params or {}).get("speeds"))
+                and asks_magnitude(request.text)
             ),
             "requested_magnitudes": magnitudes,
         }
