@@ -9,7 +9,7 @@ from app.modules.physics.extractors.charge_pairs import CHARGE_PAIR_CUES, charge
 from app.modules.physics.extractors.cues import (
     _has_cue_either_case,
 )
-from app.modules.physics.extractors.field_medium import material_field
+from app.modules.physics.extractors.field_medium import charge_moved, material_field
 from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
@@ -38,11 +38,12 @@ _ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
-# The point-charge formula describes one charge state. A redistribution
-# requires a separate solve before its final charges can be used as givens.
-_REDISTRIBUTION = re.compile(
-    r"\b(?:touch(?:es|ed|ing)?|contact|ground(?:ed|ing)?|redistribut\w*|"
-    r"transfer(?:s|red|ring)?|connect\w*\s+(?:by|with|via)\s+(?:a\s+)?(?:conducting\s+)?wire)\b",
+# A third source beside the two measured charges: counted, or one amount said of two bodies.
+_MORE_SOURCES = re.compile(
+    r"\b(?:(?:three|four|five|six|[3-9])\s+"
+    r"(?:(?:small|point|identical|equal|charged|conducting|metal|other)\s+){0,4}"
+    r"(?:charges|spheres|balls|particles|ions|bodies|objects)|(?:a|the)\s+third|both\s+"
+    r"(?:carry|have|hold|bear))\b",
     re.I,
 )
 _OPPOSITE = re.compile(
@@ -54,7 +55,10 @@ def _signed_measurements(text: str) -> list[tuple[float, str]]:
     """Match measurements to the same signed sources the diagram will label."""
     values = charge_values(text)
     sources = [c for c in stated_charges([text]) if c.kind == "unit"]
-    if len(sources) != len(values) or _REDISTRIBUTION.search(text):
+    if len(sources) != len(values) or charge_moved(text):
+        return []
+    # "A carries +2 μC; B and C both carry +3 μC" measures two charges of three.
+    if len(values) == 2 and _MORE_SOURCES.search(text):
         return []
     # A set of signs need not identify which measurement has which sign.
     # Avoid silently assigning positive labels to an unresolved pair.

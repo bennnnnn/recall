@@ -46,7 +46,12 @@ from app.modules.physics.decay_share import (
     share_markers,
     share_reading,
 )
-from app.modules.physics.extractors.field_medium import MATERIAL_MARKER, material_field
+from app.modules.physics.extractors.field_medium import (
+    MATERIAL_MARKER,
+    MOVED_CHARGE_MARKER,
+    charge_moved,
+    material_field,
+)
 from app.modules.physics.extractors.surface_gravity import gravity_at, names_a_gravity
 from app.modules.physics.frames import FRAMES_UNREAD_MARKER, adds_speeds_across_frames
 from app.modules.physics.givens import FRACTION_OF_C, PHYSICS_UNITS, unit_expression
@@ -450,6 +455,8 @@ def _with_markers(lower: str) -> str:
         lower = f"{lower} {LIGHT_INSIDE_MARKER}"
     if material_field(lower):
         lower = f"{lower} {MATERIAL_MARKER}"
+    if charge_moved(lower):
+        lower = f"{lower} {MOVED_CHARGE_MARKER}"
     if others_share_the_force(lower):
         lower = f"{lower} {NOT_NET_FORCE_MARKER}"
     if in_a_lift(lower):

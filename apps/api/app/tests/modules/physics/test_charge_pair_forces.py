@@ -153,3 +153,59 @@ def test_electric_force_request_with_modifiers(ask: str) -> None:
     intent = extract_physics_intent(f"{pair} {ask}")
     assert intent and intent.physics_op == "electric_force"
     assert solve_physics(intent).quantities[0].value == pytest.approx(0.60, rel=0.002)
+
+
+@pytest.mark.parametrize(
+    "event", ["It is grounded and then disconnected", "It touches an identical neutral sphere"]
+)
+def test_a_charge_led_away_gives_no_field(event: str) -> None:
+    """Grounded, the sphere's field is 0; the catalog certified the first charge's."""
+    q = (
+        f"A small conducting sphere initially carries a charge of 2 μC. {event} in vacuum. "
+        "Find the electric field strength at a distance of 0.30 m from it."
+    )
+    assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "place", ["in millinewtons.", "in N.", "in the x direction.", "in newtons on each."]
+)
+@pytest.mark.parametrize(
+    "layout", ["in vacuum", "in a horizontal plane in vacuum", "in the x-y plane"]
+)
+def test_an_output_unit_or_a_layout_is_no_material(place: str, layout: str) -> None:
+    q = (
+        f"Two point charges of +2 μC and +3 μC are separated by 0.30 m {layout}. "
+        f"Find the electric force {place}"
+    )
+    intent = extract_physics_intent(q)
+    assert intent and solve_physics(intent).quantities[0].value == pytest.approx(0.6, rel=0.002)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Three spheres A, B and C lie along a straight line in vacuum. A carries +2 μC; B and C "
+        "both carry +3 μC. A and B are separated by 0.30 m, with C midway between them. Find the "
+        "net force on A.",
+        "Charges of +2 μC and +3 μC are 0.30 m apart. A third equal sphere sits midway. Find the "
+        "force on the first.",
+    ],
+)
+def test_a_third_source_is_never_left_out(q: str) -> None:
+    assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize(
+    "pair",
+    [
+        "Two 2 μC point charges",
+        "Two charges of equal magnitude 2 μC each",
+        "Two charges each with a magnitude of 2 μC",
+        "Two charges, each having a charge of 2 μC,",
+    ],
+)
+def test_one_amount_said_of_both_is_two_charges(pair: str) -> None:
+    q = f"{pair} are 0.30 m apart. Find the electrostatic force between them."
+    intent = extract_physics_intent(q)
+    assert intent and solve_physics(intent).quantities[0].value == pytest.approx(0.4, rel=0.002)
