@@ -145,8 +145,9 @@ def excluded_inputs(text: str, *, direct: bool = False) -> set[str]:
 _PART_SYMBOLS = {"mu": r"(?<![^\W\d_])(?:μ|µ|mu)(?:_?[sk])?(?![^\W\d_])"}
 # Between a part and its number, in one clause and with no other thing named: "friction is 2 N",
 # "the coefficient of friction between them = 0.3", "its 0.5 Ω internal resistance". A comma, a
-# full stop or "a" starts something else: "Ignoring friction, a 20 N force".
-_TO_ITS_NUMBER = r"(?:(?!\b(?:an?|and|find)\b)[^\d.,;:!?]){0,40}?"
+# full stop or "a" starts something else: "Ignoring friction, a 20 N force"; a colon only
+# labels the number ("internal resistance: 2 ohm").
+_TO_ITS_NUMBER = r"(?:(?!\b(?:an?|and|find)\b)[^\d.,;!?]){0,40}?"
 _TO_ITS_NAME = r"\s*[^\s\d.,;:!?]{0,8}\s+(?:(?:static|kinetic|constant|force\s+of)\s+)*"
 
 
@@ -154,11 +155,9 @@ def states_excluded_part(text: str, quote: str) -> bool:
     """``quote``, a given's own words in ``text``, is the number of a part the question
     excludes, whether a coefficient, a resistance or the force itself."""
     excluded = excluded_inputs(text)
-    quoted = (
-        []
-        if not quote.strip()
-        else [found.span() for found in re.finditer(re.escape(quote.strip()), text)]
-    )
+    # A quote is held to the question whatever its spacing and capitals (``solve.grounded``).
+    words = r"\s+".join(re.escape(word) for word in quote.split())
+    quoted = [found.span() for found in re.finditer(words, text, re.IGNORECASE)] if words else []
     for pattern, keys in _SET_ASIDE_PARTS:
         if not excluded.intersection(keys):
             continue
