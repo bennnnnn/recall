@@ -118,7 +118,7 @@ def test_parallax_uses_one_au_and_only_arcseconds() -> None:
     q = "A star has a parallax of 0.2 arcseconds. Sketch the geometry."
     desc = block("parallax", angle="0.2 arcseconds")
     assert {"1 AU", "5 pc"} <= {c.text for c in picture(q, desc).captions}
-    assert picture(q) == picture(q, desc)
+    assert not schematic_for([], q)  # the scalar alone cannot establish a baseline
     assert schematic_for([desc], q.replace("arcseconds", "degrees")) is None
     assert schematic_for([], q.replace("star", "satellite")) is None
     assert schematic_for([], q + " The baseline is 3 AU.") is None
@@ -216,7 +216,14 @@ def test_suffix_roles_override_order_for_both_sections_and_speed() -> None:
 
 def test_full_parallax_baseline() -> None:
     q = "A star's total angular displacement between opposite points of Earth's orbit is 0.2 arcseconds. Draw the annual parallax geometry."
-    assert {"p = 0.1 arcsec", "10 pc"} <= {x.text for x in picture(q).captions}
+    desc = block("parallax", full_shift="0.2 arcseconds")
+    assert {"p = 0.1 arcsec", "2p = 0.2 arcsec", "10 pc"} <= {
+        x.text for x in picture(q, desc).captions
+    }
+    assert not schematic_for([desc], q.replace("0.2", "0.4"))
+    assert not schematic_for(
+        [block("parallax", angle="0.2 arcseconds", full_shift="0.2 arcseconds")], q
+    )
     assert not schematic_for(
         [], q.replace("between opposite points of Earth's orbit", "over a month")
     )
@@ -227,6 +234,9 @@ def test_independent_schematics() -> None:
     requests = [block("spectrum"), block("hydrogen")]
     fences = problem_fences(requests, q, [], True)
     assert len(fences) == 2
+    for kind, key in [("illustration", "of"), ("scene", "scene"), ("schematic", "of")]:
+        blocks = [json.dumps({"kind": kind, key: system}) for system in ("spectrum", "hydrogen")]
+        assert problem_fences(blocks, q, [], True) == fences
     assert [
         SimulationBlockSpec.model_validate_json(f.splitlines()[1]).schematic for f in fences
     ] == [picture("Draw the electromagnetic spectrum.", requests[0]), picture(q)]

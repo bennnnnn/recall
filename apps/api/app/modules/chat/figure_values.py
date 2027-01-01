@@ -51,7 +51,7 @@ _VALUE = re.compile(rf"(?<![\w.,])({_NUMBER})[ \t]*({_UNIT})(?![\w])")
 _NAME = r"[A-Za-z](?:_\{?\w+\}?|[\u2080-\u209c\u1d62-\u1d6a])?"
 # "name =": where a statement's chain starts. Its value is the number with a unit that
 # follows the "=" or one of the chain's later ones on the same line (``_statements``).
-_NAME_EQUALS = re.compile(rf"(?<![A-Za-z])(?P<name>{_NAME})[ \t]*=")
+_NAME_EQUALS = re.compile(rf"(?<![A-Za-z0-9])(?P<name>{_NAME})[ \t]*=")
 _VALUE_HERE = re.compile(rf"[ \t]*(?P<value>{_NUMBER})[ \t]*(?P<unit>{_UNIT})(?![\w])")
 _CHAIN_END = re.compile(r"[\n$]")
 # A name that opens another statement, not a term of this chain's working: one written after

@@ -13,7 +13,9 @@ Use exactly these systems and role names. Omit optional fields when absent.
 * transformer: ideal, primary_turns, secondary_turns (numbers only), optional
   primary_voltage, secondary_voltage, primary_current, secondary_current.
 * spectrum: electromagnetic bands by wavelength and frequency. Empty data.
-* parallax: stellar annual parallax. angle (include angular unit).
+* parallax: stellar annual parallax. Supply ONE exact input with angular unit:
+  angle for annual parallax p (one AU), full_shift for the total apparent motion
+  between opposite orbital positions (2p). Other or unclear baselines are unsupported.
 * hydrogen: a single transition. Empty data (server reads both energy levels).
 * diode: forward biased diode with a single series resistor on DC. supply,
   drop, resistance. For a reversal comparison give the original forward setup.

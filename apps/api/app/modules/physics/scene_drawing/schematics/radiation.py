@@ -33,7 +33,7 @@ def spectrum() -> SimulationBlockSpec:
     )
 
 
-def parallax(angle: float) -> SimulationBlockSpec:
+def parallax(angle: float, *, full_shift: bool = False) -> SimulationBlockSpec:
     d = Drawing()
     d.label(160, 13, "Star")
     d.line((66, 149), (160, 23), (254, 149), ink="primary", width=2)
@@ -46,6 +46,8 @@ def parallax(angle: float) -> SimulationBlockSpec:
         width=2,
     )
     d.label(232, 59, f"p = {angle:.4g} arcsec", "secondary")
+    if full_shift:
+        d.label(79, 59, f"2p = {2 * angle:.4g} arcsec", "secondary")
     d.label(113, 139, "1 AU")
     d.label(125, 99, f"{1 / angle:.4g} pc")
     for x, label in ((66, "Earth"), (160, "Sun"), (254, "Earth")):

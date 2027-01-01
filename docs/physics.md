@@ -682,9 +682,10 @@ the samples and never re-derives motion. Two kinds of picture exist:
     `scene_drawing/schematics/`. Pipe flow, moving sound sources, forward diode current
     and hydrogen transitions have playback. Transformer windings, double-slit fringes,
     the electromagnetic spectrum and stellar parallax have fixed labels. A standalone
-    question can supply a named hydrogen transition, a stellar parallax in arcseconds
+    question can supply a named hydrogen transition
     or three labelled double-slit lengths even if the picture read is empty. A follow-up needs a matching read.
-    The phone checks the bounds and shared frame count before drawing. The diagram
+    Parallax requires a role read distinguishing the angle for one AU from the full
+    shift across opposite orbital positions. The phone checks bounds and frame counts. The diagram
     does not confer a verification badge on the answer.
   - `circuit`: a source and a load of parts, series or parallel groups. A network is drawn
     as the question states it: every resistor, its group's total as the group's label and,

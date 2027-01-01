@@ -194,6 +194,20 @@ def _levels(text: str) -> SimulationBlockSpec | None:
 
 
 def _diagram(system: str, data: dict[str, str], text: str) -> SimulationBlockSpec | None:
+    if system == "parallax" and data.keys() in ({"angle"}, {"full_shift"}):
+        # A single angle can represent p or 2p. The observer baseline comes
+        # from the structured read. Both units and magnitude come from the user.
+        measured = next(iter(data.values()))
+        stated, copied = scan_givens(text), scan_givens(measured)
+        if (
+            len(stated) == len(copied) == 1
+            and _ARCSECOND.match(text[stated[0].end :])
+            and _ARCSECOND.match(measured[copied[0].end :])
+            and 1e-10 < stated[0].value == copied[0].value < 3600
+        ):
+            full = "full_shift" in data
+            return parallax(stated[0].value / (2 if full else 1), full_shift=full)
+        return None
     if system in _ROLES:
         normalized = normalize_physics_numbers(text)
         return _measured(system, data, normalized) if normalized else None
@@ -210,33 +224,7 @@ def _diagram(system: str, data: dict[str, str], text: str) -> SimulationBlockSpe
     return None
 
 
-def _parallax_angle(text: str, value: float) -> float | None:
-    """An apparent shift spans two sightlines. Only diametrically opposite views imply 2p."""
-    if not re.search(
-        r"\b(?:displacement|shift|excursion|separation|peak[- ]to[- ]peak|2p)\b", text, re.I
-    ):
-        return value
-    if re.search(
-        r"\b(?:opposite (?:points|ends|sides|positions)|"
-        r"(?:six|6)[ -]months? (?:apart|later)|peak[- ]to[- ]peak|2p)\b",
-        text,
-        re.I,
-    ):
-        return value / 2
-    return None
-
-
 def _stated(text: str, system: str | None = None) -> SimulationBlockSpec | None:
-    if system in (None, "parallax") and re.search(r"\bparallax\b", text, re.I):
-        stated = scan_givens(text)
-        if (
-            re.search(r"\b(?:stars?|stellar|annual)\b", text, re.I)
-            and len(stated) == 1
-            and _ARCSECOND.match(text[stated[0].end :])
-            and 1e-10 < stated[0].value < 3600
-        ):
-            angle = _parallax_angle(text, stated[0].value)
-            return parallax(angle) if angle else None
     if system in (None, "hydrogen") and (levels := _levels(text)):
         return levels
     if (
@@ -263,9 +251,19 @@ def schematic_for(
     for raw in descriptions:
         try:
             block = json.loads(raw)
-            if not isinstance(block, dict) or block.get("kind") != "schematic":
+            if not isinstance(block, dict):
                 continue
-            system, data = block.get("system"), block.get("data", {})
+            # A read may select a reference drawing via the illustration or
+            # scene vocabulary. Only accept systems whose inputs we read entirely
+            # from the question. Never treat other contracts as measurements.
+            kind = block.get("kind")
+            system = block.get("system") or block.get("of") or block.get("scene")
+            if kind != "schematic" and (
+                kind not in ("illustration", "scene")
+                or system not in ("spectrum", "hydrogen", "parallax", "double_slit")
+            ):
+                continue
+            data = block.get("data", {})
             if not isinstance(system, str) or not isinstance(data, dict) or len(data) > 8:
                 continue
             if not all(isinstance(v, str) and len(v) <= 80 for v in data.values()):

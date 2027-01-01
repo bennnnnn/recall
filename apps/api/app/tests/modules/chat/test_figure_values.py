@@ -134,3 +134,17 @@ def test_caption_text_compares_only_visible_measurements() -> None:
     fence = "```simulation\n" + json.dumps(data) + "\n```"
     assert contradicts_the_reply(fence, "The distance is 10 pc.", "Draw it.")
     assert not contradicts_the_reply(fence, "The distance is 5 pc.", "Draw it.")
+
+
+@pytest.mark.parametrize(
+    ("symbol", "unit", "factor"), [("p", "arcsec", 2), ("F", "N", 3), ("x", "m", 5)]
+)
+def test_multiple_of_a_variable_is_not_an_assignment(symbol: str, unit: str, factor: int) -> None:
+    single = f"{symbol} = 1 {unit}"
+    multiple = f"{factor}{symbol} = {factor} {unit}"
+    assert not contradicts_the_reply(
+        _fence(single, multiple), single + " and " + multiple, "Draw it."
+    )
+    assert contradicts_the_reply(
+        _fence(single, multiple), f"{symbol} = {factor} {unit}", "Draw it."
+    )
