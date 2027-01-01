@@ -1023,3 +1023,18 @@ async def test_distinct_named_domains_do_not_become_one_piecewise_curve(count: i
     assert all(c["label"] for c in plot["curves"])
     assert {p["y"] for p in plot["points"] if p["open"]} == {0, 2}
     assert not plot["regions"]
+
+
+@pytest.mark.parametrize("graph", [False, True])
+async def test_server_completes_a_graph_only_when_requested(graph: bool) -> None:
+    ctx = _ctx(
+        "Find the Taylor polynomial of degree 4 for cos(2x) at 0.",
+        live_read=_read(subject="maths", picture="graph" if graph else "none"),
+    )
+    ctx.drawing = ReplyDrawing("read", descriptions=[])
+    out = await attach_drawing(_state(ctx, "The expansion."))
+    plots = [json.loads(body) for _, _, body in iter_closed_fences(out, "graph")]
+    if graph:
+        assert len(plots) == 1 and len(plots[0]["curves"]) == 2
+    else:
+        assert out == "The expansion."

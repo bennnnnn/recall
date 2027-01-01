@@ -22,6 +22,7 @@ from sympy import E, Expr, Symbol, oo, pi, preorder_traversal, simplify
 
 from app.modules.math.drawing.plot_check import reach, stated_interval
 from app.modules.math.drawing.plot_items import (
+    MAX_PLOT_CURVES,
     Average,
     AxisNames,
     Curve,
@@ -44,7 +45,6 @@ from app.modules.math.solve.antiderivative import antiderivative_forms
 from app.modules.math.tool_check import parse_formula, same_value
 
 _X, _Y = Symbol("x"), Symbol("y")
-_MOST_CURVES = 5
 _MOST_LINES = 4
 _LABEL_CHARS = 48
 # Where a curve in pieces is held to a formula the question writes: so many places in each
@@ -356,6 +356,7 @@ def _curves(
     split: bool,
     tasks: list[tuple[Any, Any]],
     referenced: bool,
+    derived: Written | None,
 ) -> list[DrawnCurve]:
     search = _search(None, question)
     name = curve.name or f"curve{color}"
@@ -390,7 +391,11 @@ def _curves(
         drawn = DrawnCurve(name, "", color, shape, search=search)
         drawn.label = _one_formula_for(drawn, question)
         return [drawn]
-    found = _own_formula(curve.y, question)
+    # A server calculation is already an expression. Re-parsing its
+    # printed form would change meaning (e.g. natural vs common log).
+    found = (
+        _Own(derived.expr, "x", "y", False, derived) if derived else _own_formula(curve.y, question)
+    )
     shift = None
     if found is None and question.antiderivatives:
         found, shift = _family_member(curve.y, question)
@@ -418,7 +423,7 @@ def _curves(
                 search=search,
                 stated_domain=stated,
             )
-            for i, c in enumerate(constants[:_MOST_CURVES])
+            for i, c in enumerate(constants[:MAX_PLOT_CURVES])
         ]
     if shift is not None:
         # One member of a family the reply wrote as its own curve ("F = 5ln|x|/2 - 1").
@@ -576,8 +581,9 @@ def _unique(name: str, scene: Scene) -> str:
 
 def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
     color = 0
-    # An infinite line has no interval. Route a bounded formula through
-    # the same domain and endpoint checks regardless of its description.
+    # Use the curve path for bounded lines and generated comparisons so
+    # endpoint checks and deduplication agree across descriptions.
+    generated = [item.expr for item in items if isinstance(item, Written)]
     items = [
         Curve(item="curve", name=item.name, y=item.y)
         if isinstance(item, Line)
@@ -585,7 +591,7 @@ def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
         and not item.x
         and not item.through
         and (expr := formula(item.y)) is not None
-        and question.domain_of(expr) is not None
+        and (question.domain_of(expr) is not None or any(same_value(expr, f) for f in generated))
         else item
         for item in items
     ]
@@ -604,13 +610,23 @@ def add_curves(items: list[Any], question: PlotQuestion, scene: Scene) -> None:
         if isinstance(ref, str) and ref
     }
     for item in items:
-        if isinstance(item, Curve) and len(scene.curves) < _MOST_CURVES:
+        derived = item if isinstance(item, Written) else None
+        if derived is not None:
+            item = Curve(item="curve")
+        if isinstance(item, Curve) and len(scene.curves) < MAX_PLOT_CURVES:
             for drawn in _curves(
-                item, question, color, scene, names[item.name] > 1, tasks, item.name in references
+                item,
+                question,
+                color,
+                scene,
+                names[item.name] > 1,
+                tasks,
+                item.name in references,
+                derived,
             ):
                 # The same curve described twice is drawn once (a family's members differ).
                 drawn_already = any(_drawn_as(c) == _drawn_as(drawn) for c in scene.curves.values())
-                if len(scene.curves) < _MOST_CURVES and not drawn_already:
+                if len(scene.curves) < MAX_PLOT_CURVES and not drawn_already:
                     # A name is a label: two curves the reply named alike ("y", "F(x)") are
                     # two curves, the later one under a name of its own (g04 lost its second
                     # line, u5-005 two members of its family).

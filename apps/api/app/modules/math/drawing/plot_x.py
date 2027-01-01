@@ -65,7 +65,7 @@ class Interval:
         return not self.of or self.of in variables
 
 
-_BRACKET_LETTER = re.compile(r"(?<![A-Za-z])([a-z])\s*(?:\u2208|\bin\b|\bis\s+in\b)\s*$")
+_BRACKET_LETTER = re.compile(r"(?<![A-Za-z])([a-zA-Z])\s*(?:=|\u2208|\bin\b|\bis\s+in\b)\s*$")
 
 
 def _bracket_of(text: str, at: int) -> str:

@@ -124,6 +124,13 @@ def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
     from app.modules.math.tools.expr_rewrite import math_expr_or_none
 
     cleaned = " ".join(cleaned.split())  # a long run of spaces was read again from each one
+    # Keep a degree or order with the request, before the expression.
+    cleaned = re.sub(
+        r"\b(polynomial|series|expansion) of ((?:degree|order) \d{1,2}) (?=for |of )",
+        r"\2 \1 ",
+        cleaned,
+        flags=re.I,
+    )
     named = _SERIES_OF.search(cleaned)
     if named is None:
         return None
@@ -233,6 +240,23 @@ def _ode_intent(cleaned: str) -> MathIntent | None:
         initial_x=initial_x,
         initial_y=initial_y,
     )
+
+
+def series_for_plot(text: str) -> MathIntent | None:
+    """Read just the mathematical task in a series-and-graph request.
+    The ordinary solver still requires the complete task to be understood."""
+    if not asks_for_a_series(text.lower()):
+        return None
+    task = re.split(
+        r"(?:[.;]\s+|\s+and\s+)(?=(?:show|plot|sketch|graph|draw|compare)\b)"
+        r"|\s+(?:on|over)\s+(?=[-+\d\[(π])"
+        r"|\s+for\s+(?=(?:\[[^]\n]+,|\([^()\n]+,|(?:[-+\d.π */]|pi)+(?:<|≤)))",
+        text,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
+    task = re.sub(r"^(?:plot|graph|sketch|draw)\s+", "", task.strip(), flags=re.I)
+    return _taylor_intent(task, task.lower())
 
 
 def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
