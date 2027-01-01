@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 
 from app.modules.math.schemas import GraphBlockSpec
-from app.modules.physics.display import GIVEN_FIGURES, plain_number
+from app.modules.physics.display import GIVEN_FIGURES, given_number, plain_number
 from app.modules.physics.graph_labels import SPOKEN, SYMBOLS, TIME, axis_label, graph_title
 from app.modules.physics.schemas import (
     PhysicsIntent,
@@ -22,15 +22,18 @@ from app.modules.physics.solvers.si import gravity_of, params_in_si
 from app.services.solving import SolveServiceError
 
 _SAMPLES = 100
+# Include each turning point and the shared endpoint of both cycles.
+_CYCLE_STEPS = 48
 
 
 def _displacement_samples(t_period: float, amplitude: float) -> list[list[float]]:
     """Two periods of x(t) = A cos(2πt/T), uniform in time."""
-    span = 2 * t_period
-    dt = span / (_SAMPLES - 1)
     return [
-        [round(i * dt, 4), round(amplitude * math.cos(2 * math.pi * (i * dt) / t_period), 4)]
-        for i in range(_SAMPLES)
+        [
+            t_period * (i / _CYCLE_STEPS),
+            amplitude * math.cos(math.tau * (i % _CYCLE_STEPS) / _CYCLE_STEPS),
+        ]
+        for i in range(2 * _CYCLE_STEPS + 1)
     ]
 
 
@@ -40,6 +43,7 @@ def _spring_scene(
     *,
     stated: bool,
     period: float,
+    parameters: dict[str, float],
     hanging: bool = False,
 ) -> SimulationBlockSpec:
     """The mass walks the same displacement the graph plotted.
@@ -56,12 +60,32 @@ def _spring_scene(
     graph's two periods walked made "Animate one oscillation" go back and forth twice before
     it began again (QA, 2026-12-17).
     """
-    xs = [point[1] for point in samples if point[0] <= period * (1 + 1e-9)] or [
-        point[1] for point in samples
-    ]
+    xs = [point[1] for point in samples[: _CYCLE_STEPS + 1]]
     if hanging:
-        return _hanging_scene(xs, amplitude, stated=stated, period=period)
-    radius = max(amplitude * 0.16, 0.02)
+        scene = _hanging_scene(xs, amplitude, stated=stated, period=period)
+    else:
+        scene = _horizontal_scene(xs, amplitude, stated=stated, period=period)
+    # The mobile title key overrides dynamic text. Only replace it when the
+    # solver knows the stiffness. A period by itself determines neither label.
+    labels = []
+    if "k" in parameters:
+        scene.title = f"k = {given_number(parameters['k'])} N/m"
+        scene.title_key = None
+        labels.append(scene.title)
+    if "m" in parameters:
+        label = f"m = {given_number(parameters['m'])} kg"
+        scene.bodies[0].label = label
+        labels.append(label)
+    if labels:
+        scene.alt = f"{scene.alt} {', '.join(labels)}."
+    return scene
+
+
+def _horizontal_scene(
+    xs: list[float], amplitude: float, *, stated: bool, period: float
+) -> SimulationBlockSpec:
+    # The box and its clearance scale together, including sub-centimetre swings.
+    radius = amplitude * 0.16
     wall = min(xs) - amplitude
     pad = amplitude * 0.45
     shown = plain_number(period)
@@ -71,7 +95,7 @@ def _spring_scene(
         title_key="spring",
         bodies=[
             SimulationBody(
-                path=[[x, round(radius, 4)] for x in xs],
+                path=[[x, radius] for x in xs],
                 radius=radius,
                 shape="box",
             )
@@ -81,7 +105,7 @@ def _spring_scene(
         y_min=0.0,
         y_max=max(amplitude, radius * 4),
         ground=True,
-        anchor=[wall, round(radius, 4)],
+        anchor=[wall, radius],
         alt=f"A mass on a spring sliding{swing} back and forth every {shown} s.",
     )
 
@@ -97,7 +121,7 @@ def _hanging_scene(
     # Every size is the swing's, so the box never rises to its support (review of #3127).
     rest = amplitude * 3
     radius = amplitude * 0.3
-    path = [[0.0, round(-(rest + x), 4)] for x in xs]
+    path = [[0.0, -(rest + x)] for x in xs]
     lowest = min(y for _, y in path)
     swing = (
         f" {plain_number(amplitude, GIVEN_FIGURES)} m above and below where it hangs at rest,"
@@ -168,7 +192,7 @@ def _pendulum_scene(
 
 
 def _oscillation_curve(t_period: float, amplitude: float | None) -> GraphBlockSpec:
-    """One period-and-a-bit of x(t) = A cos(2πt/T).
+    """Two periods of x(t) = A cos(2πt/T).
 
     The oscillation is the thing worth seeing, so hand P3's player a curve.
     Amplitude only scales the y-axis — the shape and the period are what the
@@ -195,7 +219,12 @@ def _oscillation_curve(t_period: float, amplitude: float | None) -> GraphBlockSp
 
 
 def _motion(
-    t_period: float, amplitude: float | None, *, hanging: bool = False, spring: bool = True
+    t_period: float,
+    amplitude: float | None,
+    parameters: dict[str, float],
+    *,
+    hanging: bool = False,
+    spring: bool = True,
 ) -> tuple[GraphBlockSpec, list[SimulationBlockSpec]]:
     """The displacement graph and the spring that makes it: hanging from above when the words
     hang it, and none for an oscillation not said to be on a spring.
@@ -209,7 +238,14 @@ def _motion(
     stated = bool(amplitude)
     shown = abs(amplitude) if amplitude else 1.0
     return graph, [
-        _spring_scene(graph.points, shown, stated=stated, period=t_period, hanging=hanging)
+        _spring_scene(
+            graph.points,
+            shown,
+            stated=stated,
+            period=t_period,
+            parameters=parameters,
+            hanging=hanging,
+        )
     ]
 
 
@@ -232,13 +268,7 @@ def _shm_max_speed(p: dict[str, float], *, hanging: bool = False) -> PhysicsResu
         raise SolveServiceError("amplitude and angular frequency must be positive")
     v_max = amplitude * omega
     period = 2 * math.pi / omega
-    graph = _oscillation_curve(period, amplitude)
-    # The curve is any simple harmonic motion's; the spring only one said to be on a spring.
-    scene = (
-        [_spring_scene(graph.points, amplitude, stated=True, period=period, hanging=hanging)]
-        if p.get("on_spring")
-        else []
-    )
+    graph, scene = _motion(period, amplitude, p, hanging=hanging, spring=bool(p.get("on_spring")))
     return PhysicsResult(
         answer=f"{substitution} \\approx {v_max:.2f} \\text{{ m/s}}",
         formulas=(formula,),
@@ -290,7 +320,7 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
             rf"\approx {t_period:.2f} \text{{ s}}"
         )
 
-        graph, scene = _motion(t_period, p.get("amplitude"), hanging=hanging)
+        graph, scene = _motion(t_period, p.get("amplitude"), p, hanging=hanging)
         return PhysicsResult(
             answer=answer,
             formulas=(r"T = 2\pi\sqrt{\frac{m}{k}}",),
@@ -357,7 +387,7 @@ def _shm_frequency(p: dict[str, float], *, hanging: bool = False) -> PhysicsResu
     # A period alone is any oscillation's (a pendulum's, a wave's source): only a mass on a
     # spring, by its stiffness or by the words (``on_spring``), is drawn on one.
     on_spring = "period" not in p or bool(p.get("on_spring"))
-    graph, scene = _motion(t_period, p.get("x"), hanging=hanging, spring=on_spring)
+    graph, scene = _motion(t_period, p.get("x"), p, hanging=hanging, spring=on_spring)
     return PhysicsResult(
         answer=shown,
         formulas=(formula,),

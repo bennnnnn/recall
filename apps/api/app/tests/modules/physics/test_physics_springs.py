@@ -15,6 +15,8 @@ the whole point.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from app.core.config import Settings
@@ -138,7 +140,9 @@ def test_an_shm_period_emits_an_animatable_trajectory() -> None:
     assert scene.anchor is not None
     # One oscillation of the graph's two periods: the phone loops it.
     path = [point[0] for point in scene.bodies[0].path]
-    assert path == ys[: len(path)] and len(path) == len(ys) // 2
+    assert path == ys[: len(path)] == ys[len(path) - 1 :]
+    assert scene.title == "k = 200 N/m" and scene.title_key is None
+    assert scene.bodies[0].label == "m = 0.5 kg"
 
 
 def test_an_unstated_amplitude_is_normalised_not_invented() -> None:
@@ -387,3 +391,38 @@ def test_a_pendulum_the_simple_laws_do_not_give_is_never_answered_by_them(text: 
     pendulum's 2π√(L/g). The period's reader and the catalog's pendulum laws share one list
     of the pendulums they do not give (``OTHER_PENDULUMS``)."""
     assert _verified_answer(text) is None
+
+
+@pytest.mark.parametrize("hanging", [True, False])
+@pytest.mark.parametrize(
+    ("mass", "k", "amplitude"), [(0.5, 200, 0.1), (0.001, 1e6, 1e-5), (0.5, 120, 0.003)]
+)
+def test_exact_loop_shares_the_curve_and_clears_the_anchor(
+    hanging: bool, mass: float, k: float, amplitude: float
+) -> None:
+    from app.modules.physics.solver import solve_physics
+
+    intent = PhysicsIntent(
+        kind="spring",
+        operation="solve",
+        physics_op="shm_period",
+        physics_params={"m": mass, "k": k, "amplitude": amplitude},
+        physics_units={"m": "kg", "k": "N/m", "amplitude": "m"},
+        scene_setup="hanging_spring" if hanging else None,
+    )
+    result = solve_physics(intent)
+    (scene,) = result.simulation_specs
+    (graph,) = result.graph_specs
+    (body,) = scene.bodies
+    period = 2 * math.pi * math.sqrt(mass / k)
+    assert scene.anchor and body.label and scene.title and scene.title.endswith("N/m")
+    assert body.path[0] == body.path[-1]
+    assert graph.points[len(body.path) - 1][0] == pytest.approx(period)
+    assert graph.points[-1][0] == pytest.approx(2 * period)
+    assert len(graph.points) == 2 * len(body.path) - 1
+    assert all(a[0] < b[0] for a, b in zip(graph.points, graph.points[1:], strict=False))
+    for i, (x, y) in enumerate(body.path):
+        assert math.dist([x, y], scene.anchor) > body.radius
+        t, displacement = graph.points[i]
+        assert displacement == pytest.approx(amplitude * math.cos(math.tau * t / period))
+        assert (-y - 3 * amplitude if hanging else x) == pytest.approx(displacement)

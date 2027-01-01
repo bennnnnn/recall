@@ -216,7 +216,9 @@ def _pendulum_length(p: dict[str, float], value: float) -> Scenes:
 
 def _spring_compression(p: dict[str, float], value: float) -> Scenes:
     period = 2 * math.pi * math.sqrt(p["m"] / p["k"])
-    scene = _spring_scene(_displacement_samples(period, value), value, stated=True, period=period)
+    scene = _spring_scene(
+        _displacement_samples(period, value), value, stated=True, period=period, parameters=p
+    )
     return [
         scene.model_copy(
             update={
