@@ -326,7 +326,7 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a bare question", "physics.ask:_BARE_QUESTION", "search", "\n" * _N),
     ("a stop, then blanks", "physics.ask:_LAST_SENTENCE", "search", "a." + _RUN + "b.c"),
     ("two stages", "physics.extractors.two_stage:_SECOND_STAGE_RE", "sub", _RUN),
-    ("a picture asked for", "physics.scene_drawing.setup:_PICTURE_REQUEST", "sub", _RUN),
+    ("a picture asked for", "turn_reading.see_request:_PICTURE_REQUEST", "sub", _RUN),
     ("a unit's divisions", "physics.unit_runs:_DIVIDES", "split", _RUN),
     ("a point", "math.tools.extractors.teaching:_POINT", "sub", _DIGITS + "\n"),
     ("a worded unit's term", "math.tools.school.worded_units:_TERM_PARTS", "sub", _DIGITS),
