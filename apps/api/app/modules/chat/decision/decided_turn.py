@@ -78,7 +78,7 @@ from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thi
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
-from app.modules.chat.picture_talk import asks_for_code
+from app.modules.chat.picture_talk import reply_draws_it
 from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import follow_note, practises
@@ -308,7 +308,7 @@ def _leave_the_picture(ctx: StreamContext, settings: Settings, read: TurnDecisio
         return
     if solve_draws(ctx.verified_subject, read.picture):
         note = DRAWN_PICTURE_NOTE
-    elif ctx.drawing is None and not asks_for_code(ctx.user_message_content or ""):
+    elif ctx.drawing is None and not reply_draws_it(ctx.user_message_content or ""):
         # A figure running alongside the reply owns presentation too. Its
         # outcome is unknown. Never interfere with a model drawing contract.
         note = PENDING_PICTURE_NOTE
