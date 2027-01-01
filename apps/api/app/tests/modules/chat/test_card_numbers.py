@@ -287,6 +287,13 @@ def _read_as(subject: str) -> asyncio.Future[object]:
 @pytest.mark.parametrize(
     ("question", "working", "card", "shown"),
     [
+        # A different molar mass in the explanation gives 1.92, also rounding to 2.
+        (
+            "How many moles in 48 g of Mg? M = 24 g/mol. M = 25 g/mol.",
+            "$n = 2\\,\\mathrm{mol}$\nUsing the other value gives $48 \\div 25 = 1.92$ mol.",
+            r"n = 2\,\mathrm{mol}",
+            r"n = 2\,\mathrm{mol}",
+        ),
         # 10.0 g of iron: three figures, never the rule's 14.30 (feature walkthrough B4).
         (
             "Balance Fe + O2 -> Fe2O3. Then how many grams of Fe2O3 form from 10.0 g of iron?",
@@ -893,3 +900,34 @@ def test_the_lead_pass_is_handed_the_working_s_decimal_commas() -> None:
     ):
         lead.run(state)  # type: ignore[arg-type]
     assert drop.call_args.kwargs["decimal_comma"] is True
+
+
+@pytest.mark.parametrize(
+    ("working", "answer", "expected"),
+    [
+        # A later comparison in prose can round to the card without being its source.
+        (
+            r"$F = 6\,\mathrm{N}$" "\n" r"At another angle, $2 \times 2.88 = 5.76$ N.",
+            "F = 6",
+            "F = 6",
+        ),
+        (r"$F = 6.12\,\mathrm{N}$" "\n" r"Compare $G = 5.81\,\mathrm{N}$.", "F = 6", "F = 6.12"),
+        (r"$F = 6\,\mathrm{N}$" "\n" r"Compare $3 \times 1.98 = 5.94$ N.", "6", "6"),
+        (
+            r"$F = 6\,\mathrm{N}$" "\n" r"With $m = 3$ instead, $3 \times 1.98 = 5.94$ N.",
+            "F = 6",
+            "F = 6",
+        ),
+        # A result in prose is still usable when it is the only one or names the target.
+        (r"That gives $3 \times 1.98 = 5.94$ N.", "F = 6", "F = 5.94"),
+        (r"$F = 6\,\mathrm{N}$" "\n" r"More precisely $F = 5.94$ N.", "F = 6", "F = 5.94"),
+        (r"$G = 6\,\mathrm{N}$" "\n" r"That gives $3 \times 1.98 = 5.94$ N.", "F = 6", "F = 5.94"),
+        (r"$F = 6\,\mathrm{kN}$" "\n" r"That gives $3 \times 1.98 = 5.94$ N.", "F = 6", "F = 5.94"),
+    ],
+)
+def test_a_comparison_cannot_supply_digits_for_a_different_result(
+    working: str, answer: str, expected: str
+) -> None:
+    unit = r"\,\mathrm{N}"
+    reply = working + "\n\n**Answer**\n\n" + _card(answer + unit)
+    assert card_numbers(reply, Precision()).endswith(_card(expected + unit))
