@@ -26,7 +26,7 @@ _REQUEST = re.compile(
     r"|explain (?:why (?:they|the roots) are equally spaced|their spacing)))?[.!?]*"
 )
 _ROOTS = re.compile(
-    r"(?:(?:all|the) )?(?:(?P<count>[a-z]+|\d+) )?"
+    r"(?:all )?(?:the )?(?:(?P<count>[a-z]+|\d+) )?"
     r"(?P<order>square|cube|[a-z]+|\d+(?:st|nd|rd|th)) roots of (?P<value>.+)"
 )
 _POWER = re.compile(r"z\s*(?:\^|\*\*)\s*(\d{1,2})\s*=\s*(.+)")
