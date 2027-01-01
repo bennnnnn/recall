@@ -16,7 +16,7 @@ import re
 MEASURE_LINK = r"(?:in|after|for|within|over|at|from|with)"
 CHANGE_BEFORE = re.compile(r"\b(?:by|change of|rise of|increase of|drop of|fall of)[ \t]*$", re.I)
 
-_LEADS = r"(?:and|but|so|now|then|please|ok|okay|instead)[, ]*"
+_LEADS = r"(?:and|but|so|now|then|please|ok|okay|instead)[,\s]+"
 _ARTICLE_THERE = r"\s*(?:an?\s+)?\Z"
 # A value after one of these states a quantity outright.
 _ASSIGNS = re.compile(
@@ -32,7 +32,7 @@ _OPENS = re.compile(
     r"|\b(?:chang|increas|decreas|ris|rais|reduc|lower|dropp?|fall|go|switch)(?:e[sdn]?|s|es|ing)?"
     r"(?:\s+(?:it|(?:the|its)\s+(?:\w+\s+)?\w+))?\s+to\b|\b(?:rose|fell|went|set)\s+to\b"
     r"|\bma(?:k|d)e\s+(?:it|(?:the|its)\s+(?:\w+\s+)?\w+)"
-    rf"|\b(?:we|you|i|they)\s+(?:used?|have|had)\b|\A(?:{_LEADS}\s+)*use\b){_ARTICLE_THERE}",
+    rf"|\b(?:we|you|i|they)\s+(?:used?|have|had)\b|\A(?:{_LEADS})*use\b){_ARTICLE_THERE}",
     re.IGNORECASE,
 )
 # "And with 2 kg?" opens on the new value; "loaded with 2 kg" adds it. A speed, a force, a time
@@ -43,7 +43,8 @@ _WITH = re.compile(
     re.IGNORECASE,
 )
 _OPENING_WITH = re.compile(
-    r"(?:\A|[,;]|\b(?:and|but|so|now|then|about|try|if|ok|okay|instead|replaced?(?:\s+it)?))"
+    r"(?:\A|[,;]|\b(?:and|but|so|now|then|about|try|if|ok|okay|instead|replaced?(?:\s+it)?"
+    r"|(?:start|begin)(?:s|ning|ing|ed)?|began))"
     rf"\s*with{_ARTICLE_THERE}",
     re.IGNORECASE,
 )
@@ -77,6 +78,9 @@ _FROM_THE_OLD = re.compile(
     r"|small|bigg|larg|tall|hott|cold|warm|cool|furth|farth|deep|wid)er)\b",
     re.IGNORECASE,
 )
+_AWAY = re.compile(
+    r"\s*away\b(?!\s+from\s+(?:where|there|its|the\s+(?:old|first|original))\b)", re.I
+)
 # What follows a value that stands alone: what it measures or, after an article, describes
 # ("9 g of water", "a 6 ohm resistor"), then the end of its clause or the next phrase.
 # Anything else is what happens to it.
@@ -97,6 +101,13 @@ _MEASURES = re.compile(
     r"(?:mass|weight|speed|velocity|height|length|radius|volume|charge)\s+of)\s+\Z",
     re.IGNORECASE,
 )
+# "The cart is 3 kg", "the mass of the cart is 3 kg", "the cart's mass is 3 kg".
+_OF_A_BODY = re.compile(
+    r"\bthe\s+(?:(?:mass|weight|charge|speed|velocity)\s+of\s+(?:the\s+)?(?P<of>\w+)"
+    r"|(?P<whose>\w+)['\u2019]s\s+(?:mass|weight|charge|speed|velocity)|(?P<itself>\w+))\s+"
+    r"(?:is|was|were|becomes|became)\s+(?:an?\s+)?\Z",
+    re.IGNORECASE,
+)
 _LENGTH = re.compile(r"\s*(?:[cmk]?m|ft|feet|met(?:er|re)s?)\b", re.IGNORECASE)
 # "there is a 2 kg loss" names a thing of that size, which may be the change itself.
 _THERE_IS_A = re.compile(r"\bthere(?:'s|\s+(?:is|was|were|are))\s+an?\s*\Z", re.IGNORECASE)
@@ -112,8 +123,11 @@ def replacement_value(line: str, start: int, end: int, unit: str = "", *, prior:
     if any(rule.search(prefix) for rule in (CHANGE_BEFORE, _THERE_IS_A, _CHANGE_ASSIGNED)):
         return False
     rest = line[end:].lstrip(" \t-").removeprefix(unit)
-    if _FROM_THE_OLD.match(rest):
+    # "They are 2 m away" is where they are; "it moves 2 m away" is how much farther.
+    away = _AWAY.match(rest)
+    if _FROM_THE_OLD.match(rest) and not (away and _ASSIGNS.search(prefix)):
         return False
+    rest = rest[away.end() :] if away else rest
     written = line[end:] or unit
     if measures := _MEASURES.search(prefix):
         if measures["falls"] and not _LENGTH.match(written):
@@ -135,6 +149,16 @@ def replacement_value(line: str, start: int, end: int, unit: str = "", *, prior:
         return _DESCRIBES.match(rest) is not None
     alone = _STANDS_ALONE.match(rest)
     return alone is not None and _names(prior, alone["of"])
+
+
+def named_body(line: str, start: int) -> str | None:
+    """The body ``line`` says the value at ``start`` is of ("the cart has a mass of 3 kg")."""
+    prefix = line[:start]
+    said = _MEASURES.search(prefix)
+    if said is not None:
+        return said["who"]
+    said = _OF_A_BODY.search(prefix)
+    return (said["of"] or said["whose"] or said["itself"]) if said is not None else None
 
 
 def _names(prior: str, noun: str | None) -> bool:

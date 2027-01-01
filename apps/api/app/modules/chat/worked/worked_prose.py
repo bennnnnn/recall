@@ -228,3 +228,30 @@ def prose_maths(text: str) -> str:
         done = marked.end()
     _unmarked(plain[done:], pieces)
     return _joined(pieces)
+
+
+# A braced group or a command: words in a group are a script's or an argument's
+# (v_{avg}, \frac{distance}{time}, \text{W}), never the sentence's.
+_COMMAND_GROUP = re.compile(r"\{[^{}]*\}|\\[A-Za-z]+")
+_SENTENCE_WORD = re.compile(r"[A-Za-z]{3,}")
+_OPENING_WORD = re.compile(r"[A-Z][a-z]{3,}\s+(?![=<>≈≤≥])\S")
+# A name and its subscript, joined by a script mark, escaped or not ("final\_price",
+# "tax_rate"): one symbol, never two words of a sentence.
+# From a word's first letter: a search from each later one read the rest of a long word again
+# (quadratic, the regex scan of 2026-12-14).
+_SCRIPTED_NAME = re.compile(r"(?<![A-Za-z])[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
+
+
+def in_sentences(tex: str) -> bool:
+    """A maths field written as words around some maths ("image is as far behind the
+    mirror as the object is in front: D = 2d"): three words or more outside commands. Set as
+    one formula, it was an italic sentence run off the screen (G8 t42, t47, 2026-11-18). A
+    word symbol ("final\\_price = discounted \\times …") is a symbol: read as words, the
+    line was set as text and its escaped underscore reached the phone (2026-12-01)."""
+    plain = _SCRIPTED_NAME.sub(" ", tex)
+    for _ in range(4):  # nested groups, innermost first
+        plain = _COMMAND_GROUP.sub(" ", plain)
+    words = len(_SENTENCE_WORD.findall(plain))
+    # Two words when the line opens on one that no relation follows: "Substitute I =
+    # \frac{1}{2}mR^2 and \alpha = \frac{a}{R}:" is a sentence ("Area = l w" is maths).
+    return words >= 3 or (words == 2 and _OPENING_WORD.match(tex) is not None)

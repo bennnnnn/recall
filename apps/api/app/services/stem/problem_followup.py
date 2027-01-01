@@ -21,10 +21,11 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
-from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, replacement_value
+from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, named_body, replacement_value
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,
+    is_anothers,
     owns,
     plays_role,
     scaled_name,
@@ -547,6 +548,8 @@ class GivenRewriter:
             for given in stated_all
         ):
             return False
+        if self.gives_to_another(rewritten, line):
+            return False
         # One to one: "3.0 pC and 3.0 pC" are two values, which one named change never takes.
         # A repeated given needs no model edit. Only a dimension with one
         # unambiguous owner that stays unchanged can account for itself.
@@ -580,6 +583,19 @@ class GivenRewriter:
         # A new ask of the same dimension: "find the maximum height" after "find its
         # range" is no rewrite that still asks for the range.
         return self._asks_the_same(line, rewritten)
+
+    def gives_to_another(self, rewritten: str, line: str) -> bool:
+        """The rewrite hands a body a value ``line`` says of another one: "what if the cart
+        has a mass of 3 kg?" is no new mass for the box on it."""
+        new = self._values(rewritten)
+        for given in self._values(_plain_values(line)):
+            body = named_body(_plain_values(line), given.start)
+            if body and any(
+                _same_value(value, given) and is_anothers(rewritten, value, body, self._is_quantity)
+                for value in new
+            ):
+                return True
+        return False
 
     def _asks_the_same(self, line: str, rewritten: str) -> bool:
         """A line that asks by name asks exactly what ``rewritten`` asks, whole names both

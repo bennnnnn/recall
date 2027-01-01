@@ -349,6 +349,8 @@ def _restated(prior: str, written: str) -> str | None:
     # From the last position back, so each earlier given's position still holds.
     for old, new in sorted(pairs, key=lambda pair: pair[0].start, reverse=True):
         text = replace_given(text, old, f"{new.value:g}", new.unit)
+    if _GIVENS.gives_to_another(text, written):
+        return None
     # Its ask clause alone ("how far then"): the rest of the line restates its values.
     # With none, the earlier asks stand, but not one the line keeps: it is a given now.
     ask = ask_clause(written) if asks(written) else _asks_left(prior, kept)

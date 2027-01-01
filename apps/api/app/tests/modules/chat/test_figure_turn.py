@@ -1261,6 +1261,6 @@ async def test_a_chemistry_diagram_is_never_just_its_molecule(
     monkeypatch.setattr(figure_turn, "subject_figure", lambda _subject: _Figure(fence))
     line = "Draw the phase diagram of water"
     ctx = _ctx(line, live_read=_read(subject="chemistry", picture="diagram"))
-    figure_turn.start_figure(ctx, _settings())
-    assert ctx.figure is not None
-    assert await ctx.figure == (fence if drawn else None)
+    figure = figure_turn.start_figure(_settings(), ctx)
+    assert figure is not None
+    assert await figure == (fence if drawn else None)
