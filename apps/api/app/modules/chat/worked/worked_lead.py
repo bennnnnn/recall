@@ -40,6 +40,7 @@ import re
 from app.modules.chat.prompt_photos import sends_a_photo
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
 from app.modules.chat.worked.question_values import worked_results
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.law_binding.units import dimension_of
@@ -386,27 +387,35 @@ def _restates(paragraph: str, shown: set[str], known: set[str], comma: bool) -> 
 
 
 # The worked contract puts the substitution under its own heading after
-# the card. Its numbers normally all occur in the question or the answer.
-_CHECK_SECTION = re.compile(r"^\*\*Check(?: \([a-h]\))?:?\*\*:?", re.I)
+# the card. Its numbers normally all occur in the question or the answer. The model may
+# write the heading in the reply's language before the server does (``worked_language``).
+_CHECK_WORDS = "|".join(re.escape(words["check"]) for words in WORKED_WORDS.values())
+_CHECK_SECTION = re.compile(
+    rf"^(?:\*\*|#{{1,6}}[ \t]+)(?:{_CHECK_WORDS})(?: \([a-h]\))?:?(?:\*\*:?|[ \t]*$)", re.I
+)
 
 
 def _tail_paragraphs(prose: str) -> list[tuple[str, bool]]:
     """Keep a headed check and its maths together, even across a blank line."""
     pieces: list[tuple[str, bool]] = []
+    pending: int | None = None
     for begin, end in _paragraphs(prose):
         paragraph = prose[begin:end].strip("\n")
-        check = False
-        if "$" in paragraph and _VALUE_SIGN.search(paragraph):
-            if _CHECK_SECTION.match(paragraph.strip()):
-                check = True
-            elif pieces and not pieces[-1][1] and paragraph.lstrip().startswith("$"):
-                # A substitution and the equality it reaches may each be
-                # their own paragraph, as may each of several roots.
-                check = True
-            elif pieces and _CHECK_SECTION.fullmatch(pieces[-1][0].strip()):
-                pieces[-1] = (pieces[-1][0], False)
-                check = True
-        pieces.append((paragraph, not check))
+        first = paragraph.strip().splitlines()[0]
+        if _CHECK_SECTION.match(first):
+            pending = len(pieces)
+        elif _a_heading(first):
+            pending = None
+        pieces.append((paragraph, True))
+        # The heading already gives this equality its role. The stream
+        # can carry it as plain text, inline maths or display maths.
+        if pending is not None and _VALUE_SIGN.search(paragraph):
+            # A section can explain the previous equality before checking
+            # the next root. Keep everything through its last substitution,
+            # leaving trailing prose and empty headings to the recap filters.
+            for at in range(pending, len(pieces)):
+                pieces[at] = (pieces[at][0], False)
+            pending = len(pieces)
     return pieces
 
 
