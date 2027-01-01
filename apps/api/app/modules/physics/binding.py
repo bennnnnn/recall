@@ -38,6 +38,7 @@ from app.modules.physics.binding_values import (
 )
 from app.modules.physics.bodies import names_only_water
 from app.modules.physics.catalog import CATALOG, WATER_ONLY
+from app.modules.physics.catalog.capacitors import STORED_CHARGE_MARKER, starts_empty
 from app.modules.physics.catalog.projectile import AT_AN_ANGLE
 from app.modules.physics.decay_share import (
     ASKED_GONE_MARKER,
@@ -445,6 +446,8 @@ def _with_markers(lower: str) -> str:
         lower = f"{lower} {UNSUPPORTED_ISOBAR}"
     if signed_distances(lower):
         lower = f"{lower} signed"
+    if "capacitor" in lower and starts_empty(lower) is False:
+        lower = f"{lower} {STORED_CHARGE_MARKER}"
     if not constant_speed_laws_hold(lower):
         lower = f"{lower} {SPEED_CHANGE_MARKER}"
     clause = ask_clause(lower)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from app.services.law_binding.spec import Binding, FormulaSpec, bind, formula, var
 from app.services.law_binding.words import COMBINED_RESULT
 
@@ -9,6 +11,28 @@ _CHARGE = var("Q", "Q", "coulomb")
 _CAPACITANCE = var("capacitance", "C", "farad")
 
 _VOLTAGE = var("V", "V", "volt")
+
+
+STORED_CHARGE_MARKER = "nonzero_initial_charge"
+_STORED = re.compile(
+    r"\b(?:pre[- ]?charged|(?:already|previously|initially|partly|partially|fully|half)[ -]charged|"
+    # "The stored charge" alone is what a question asks for, not how it starts.
+    r"(?:initial|residual|existing|non[- ]?zero)\s+(?:charge|voltage)|"
+    r"with (?:an? )?stored (?:charge|voltage)|"
+    r"(?:starts?|begins?)\s+(?:charged|with (?:a )?(?:charge|voltage)))\b"
+)
+_EMPTY = re.compile(
+    r"\b(?:uncharged|initially empty|(?<!non-)(?<!non )zero initial (?:charge|voltage)"
+    r"|initial (?:charge|voltage)(?: across it| on it)?\s*(?:is|was|of|=)\s*(?:zero|0(?:\s*[vc])?)"
+    r"(?!\.?\d))\b"
+)
+
+
+def starts_empty(lower: str) -> bool | None:
+    """An explicit RC initial condition, or None for the textbook default."""
+    if _STORED.search(_EMPTY.sub("", lower)):
+        return False
+    return True if _EMPTY.search(lower) else None
 
 
 SPECS: tuple[FormulaSpec, ...] = (
@@ -151,7 +175,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             "t",
             "v_supply",
             cues=("charging", "charges", "being charged", "is charged"),
-            excludes=("discharg",),
+            excludes=("discharg", STORED_CHARGE_MARKER),
         ),
     ),
     formula(
