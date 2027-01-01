@@ -231,3 +231,20 @@ def test_two_moving_bodies_keep_the_direction_in_the_answer(axis: str) -> None:
         f"{axis} at 10 m/s and they stick together. What is their final velocity?"
     )
     assert _answer(text) == (f"16 m/s {axis}", 2)
+
+
+@pytest.mark.parametrize("asked", ["speed", "velocity"])
+def test_negative_working_names_its_positive_direction(asked: str) -> None:
+    from app.core.config import get_settings
+    from app.modules.physics.direct import format_direct_physics_working
+    from app.modules.physics.prompt import solve_physics_request
+
+    question = (
+        "A 1500 kg truck moving {way} at 20 m/s hits the back of a 1000 kg car moving {way} at "
+        f"10 m/s and they stick together. What is their final {asked}?"
+    )
+    for way, said in (("west", True), ("east", False)):
+        _, block = solve_physics_request(question.format(way=way), get_settings(), True)
+        working = format_direct_physics_working(block) if block else None
+        assert working
+        assert ("Taking east as positive." in working) is said
