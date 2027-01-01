@@ -329,8 +329,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 _RULES = 315
 # Require grounded estimates and distinguish instantaneous states from changes.
 # Carry the final simplification through to one answer card (2027-01-01).
-_RULE_GRAMS = 22_753
-_RULE_GRAMS_SHA = "10b6b130e90ab729"
+_RULE_GRAMS = 22_740
+_RULE_GRAMS_SHA = "53fa98402f5b3a5b"
 
 
 def _rules() -> list[str]:

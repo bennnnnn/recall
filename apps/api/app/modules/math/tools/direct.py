@@ -467,7 +467,7 @@ def maybe_direct_math_reply(
         if response_intent.mode == MathResponseMode.ANSWER_ONLY and verified.canonical_answer:
             return f"```answer\n{_chip_answer(verified, answer_only=True)}\n```\n"
         checked = with_requested_check(verified.direct_reply, verified, user_text)
-        return working_above_card(checked, user_text)
+        return _with_calculation(checked, user_text, response_intent.mode == MathResponseMode.SOLVE)
     if not can_direct_verified_math_reply(
         verified,
         user_text,
@@ -484,4 +484,23 @@ def maybe_direct_math_reply(
             include_check=wants_answer_check(user_text),
             include_reasons=wants_detailed_math_explanation(user_text),
         )
-    return working_above_card(reply, user_text)
+    return _with_calculation(reply, user_text, response_intent.mode == MathResponseMode.SOLVE)
+
+
+def _with_calculation(reply: str, user_text: str, solve: bool) -> str | None:
+    """Teach around a bare result or equation chain. Keep complete lessons,
+    checks, and other structured replies supplied by the solver."""
+    from app.modules.math.tools.keyboard_notation import standalone_formula
+    from app.services.text.md_fence_scan import iter_closed_fences
+
+    shown = working_above_card(reply, user_text)
+    if solve and standalone_formula(user_text):
+        card = next(iter_closed_fences(shown, "answer"), None)
+        if card and all(
+            standalone_formula(line) for line in shown[: card[0]].splitlines() if line.strip()
+        ):
+            tail = shown[card[1] :].strip()
+            picture = next(iter_closed_fences(tail, "arithmetic"), None)
+            if not tail or (picture and picture[:2] == (0, len(tail))):
+                return None
+    return shown

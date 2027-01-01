@@ -48,10 +48,16 @@ GRAPH_NO_SUBSTITUTE_CLAUSE = (
     "question. Code, SVG, HTML, CSS or ASCII art the user asks for is theirs to have."
 )
 
+CLOSED_FORM_CLAUSE = (
+    "Closed-form calculations follow the compact formula layout when supplied, even for "
+    "one operation. Otherwise give just the evaluated instance."
+)
+
 MATH_INTENT_HINT = (
     "Math / algebra / numeric answers:\n"
     f"  - {MATH_NOTATION_CLARIFICATION_HINT}\n"
-    "  - Working lines are INLINE `$...$` (`$x^2 + 2 = 6$`), never wrapped in backticks and "
+    "  - Except for the compact formula layout, "
+    "working lines are INLINE `$...$` (`$x^2 + 2 = 6$`), never wrapped in backticks and "
     "never step formulas in a ```math fence; a ```math fence only for a standalone display "
     "equation, its opener alone on its own line (never `…both sides by r: ```math`). NEVER "
     "```latex, ```tex, ```copy or an untagged fence for maths. Do NOT emit ```answer, "
@@ -64,10 +70,8 @@ MATH_INTENT_HINT = (
     "  - Never invent geometry or graph measures: only those the user stated or a verified "
     "block gives. A graph of y=f(x): no interview about its domain, no Python/Colab; one "
     f"sentence describes the curve. {GRAPH_NO_SUBSTITUTE_CLAUSE}\n"
-    "  - Closed-form asks (n!, 3+0, a simple product): the instance, `$3 + 0 = 3$` or "
-    "`$4! = 4 \\times 3 \\times 2 \\times 1 = 24$`, then stop: no banter, headers or "
-    "fun facts, and no general $n! = n(n-1)\\cdots 1$ lecture unless they asked what the "
-    "operator means.\n"
+    f"  - {CLOSED_FORM_CLAUSE} Examples of just the instance are `$3 + 0 = 3$` and "
+    "`$4! = 4 \\times 3 \\times 2 \\times 1 = 24$`.\n"
     "  - Use the worked layout. Finish the calculation before its single answer card. "
     "Keep the number out of headings and unrelated callouts. Show the steps in "
     "`$...$`.\n"
@@ -116,7 +120,7 @@ SHORT_MATH_SAFETY_HINT = (
     "If no verified block is present, do NOT claim verification. Never invent "
     "geometry dimensions. "
     f"{GRAPH_NO_SUBSTITUTE_CLAUSE} "
-    "Closed-form (n!, 2+2): one-line instance, no lecture. Use braced fractional "
+    f"{CLOSED_FORM_CLAUSE} Use braced fractional "
     "exponents such as `9^{1/6}`. Preserve domains, units, all solution branches, "
     "and constants of integration. Never use a step-card fence. "
     f"{MATH_NOTATION_CLARIFICATION_HINT}"
@@ -140,3 +144,23 @@ def math_prompt_hints(short: bool) -> tuple[str, ...]:
     if short:
         return (SHORT_MATH_SAFETY_HINT, MATH_SHORT_RESPONSE_HINT)
     return (MATH_INTENT_HINT, MATH_SOLVER_HINT, MATH_TUTORING_HINT)
+
+
+# A standalone entry already had an instant preview. Send asks for the calculation.
+CALCULATION_LESSON_HINT = (
+    "Compact formula layout for this calculator entry. Show the steps even if the "
+    "calculation is short. Use this layout in place of the usual worked headings:\n"
+    "**Using the [name] formula** (name the applicable formula, rule or definition)\n"
+    "$$the general formula in TeX$$\n"
+    "Substitute the actual inputs, naming their symbols.\n"
+    "$$the formula with the values substituted$$\n"
+    "**Simplify**\n"
+    "$$= the next expression$$\n"
+    "$$= the fully simplified result$$\n"
+    "**Answer** followed by just the result for the card, then one sentence explaining "
+    "its meaning. Each equation is a separate display with a blank line on each side. "
+    "Omit Simplify when substitution already gives the result. Never repeat a line. "
+    "Use only as many rows as the operation needs. Distinguish "
+    "exact values from approximations and keep every solution. Never invent a formula "
+    "or unjustified intermediate step. Preserve explicit instructions and hints."
+)

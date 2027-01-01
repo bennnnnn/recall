@@ -135,10 +135,11 @@ def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> boo
     # a shrinking string once per occurrence.
     if len(text) > _MAX_SYMBOLIC_INPUT:
         return False
+    from app.modules.math.tools.block.list_calculation import list_intent
     from app.modules.math.tools.word_problem import word_problem_candidate
     from app.modules.math.tools.work_request import parse_work_request
 
-    if parse_work_request(text) is not None:
+    if list_intent(text) is not None or parse_work_request(text) is not None:
         return True
     # "ok cool. what is 2+2": the question after the chat, as the extractor reads it.
     from app.modules.math.match.chatter import question_after_chat
@@ -422,10 +423,18 @@ async def build_math_augmentation(
     # Keep presentation guidance adjacent to the result, after any worked
     # steps, so the model does not treat solver data as a tutorial request.
     # The canonical block remains data-only for direct replies/fence validation.
-    return (
-        f"{verified.text}\n\n{response_intent_prompt(response_intent)}\n{VERIFIED_MATH_REPLY_HINT}",
-        verified,
-    )
+    from app.modules.math.reply_policy import CALCULATION_LESSON_HINT
+    from app.modules.math.response_intent import MathResponseMode
+    from app.modules.math.tools.keyboard_notation import standalone_formula
+
+    guidance = VERIFIED_MATH_REPLY_HINT
+    if (
+        response_intent.mode == MathResponseMode.SOLVE
+        and standalone_formula(response_intent_text or user_content)
+        and verified.canonical_answer
+    ):
+        guidance = CALCULATION_LESSON_HINT
+    return f"{verified.text}\n\n{response_intent_prompt(response_intent)}\n{guidance}", verified
 
 
 def _formal_word_problem(text: str, settings: Settings, photo: object) -> bool:

@@ -14,7 +14,9 @@ from app.modules.math.schemas import (
     NumberTheoryInput,
     NumberTheoryResult,
 )
+from app.modules.math.tools.calculation_lesson import calculation_lesson
 from app.modules.math.tools.canonical import finish_with_answer
+from app.modules.math.tools.keyboard_notation import standalone_formula
 from app.services.solving import VerifiedMathBlock
 
 
@@ -72,7 +74,7 @@ def _verified_block_combinatorics(
         # One checked line, like ``17 * 23 = 391``: ``5! = 5 * 4 * 3 * 2 * 1 = 120``.
         product = " \u00d7 ".join(str(factor) for factor in range(n, 0, -1))
         answer = f"{n}! = {product} = {answer}"
-    working = _counting_working(result)
+    working = _counting_working(result, keyboard=standalone_formula(intent._request_text or ""))
     if working is None:
         return finish_with_answer(lines, answer)
     # The answer card supplies its own heading. Keep its fence out of model hints.
@@ -87,26 +89,36 @@ def _descending(first: int, count: int) -> str:
     return r" \times ".join(str(i) for i in range(first, last - 1, -1))
 
 
-def _counting_steps(n: int, r: int, choose: bool, answer: int) -> list[str]:
+def _counting_steps(n: int, r: int, choose: bool) -> list[str]:
     """Cancel the larger factorial and carry the arithmetic through to the checked value."""
     count = min(r, n - r) if choose else r
-    final = f"= {answer}"
     if count == 0:
-        return [r"0! = 1", rf"= \frac{{{n}!}}{{{n}!}}", final]
+        return [r"0! = 1", rf"= \frac{{{n}!}}{{{n}!}}"]
 
     top = _descending(n, count)
     if not choose:
-        return [f"= {top}", final] if count > 1 else [final]
+        return [f"= {top}"] if count > 1 else []
     bottom = _descending(count, count)
     steps = [rf"= \frac{{{top}}}{{{bottom}}}"]
     if 1 < count <= 6:
         steps.append(rf"= \frac{{{math.perm(n, count)}}}{{{math.factorial(count)}}}")
-    return [*steps, final]
+    return steps
 
 
-def _counting_working(result: CombinatoricsResult) -> str | None:
+def _counting_working(result: CombinatoricsResult, *, keyboard: bool) -> str | None:
     """Teach from the checked operation, including empty and complete selections."""
     n, r = result.n, result.k
+    if result.operation == "factorial" and keyboard:
+        product_tex = _descending(n, n) if n else "1"
+        return calculation_lesson(
+            name="factorial",
+            rule=r"n! = n \times (n-1)! \quad (n \ge 1), \quad 0! = 1",
+            substitute=f"$n = {n}$",
+            substituted=rf"{n}! = {product_tex}",
+            steps=[],
+            answer=str(result.result),
+            meaning="A factorial counts the arrangements of distinct items in a row.",
+        )
     if r is None or result.operation == "factorial":
         return None
     choose = result.operation == "combinations"
@@ -119,7 +131,7 @@ def _counting_working(result: CombinatoricsResult) -> str | None:
         rule = r"P(n,r) = \frac{n!}{(n-r)!}"
         substituted = rf"P({n},{r}) = \frac{{{n}!}}{{{n - r}!}}"
 
-    steps = _counting_steps(n, r, choose, result.result)
+    steps = _counting_steps(n, r, choose)
     ways = "is **1 way**" if result.result == 1 else f"are **{result.result} different ways**"
     action = "choose" if choose else "arrange"
     order = "does not matter" if choose else "matters"
@@ -127,17 +139,14 @@ def _counting_working(result: CombinatoricsResult) -> str | None:
     meaning = f"There {ways} to {action} {selection} when order {order}."
     if len(str(result.result)) > 20:
         meaning = f"This counts the ways to {action} {selection} when order {order}."
-    return "\n\n".join(
-        [
-            f"**Using the {name} formula**",
-            f"$${rule}$$",
-            f"Substitute $n = {n}$ and $r = {r}$.",
-            f"$${substituted}$$",
-            "**Simplify**",
-            *(f"$${step}$$" for step in steps),
-            f"```answer\n{result.result}\n```",
-            meaning,
-        ]
+    return calculation_lesson(
+        name=name,
+        rule=rule,
+        substitute=f"$n = {n}$ and $r = {r}$",
+        substituted=substituted,
+        steps=steps,
+        answer=str(result.result),
+        meaning=meaning,
     )
 
 
