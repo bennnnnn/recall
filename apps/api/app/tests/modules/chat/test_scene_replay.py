@@ -583,4 +583,5 @@ async def test_motion_asked_with_another_quantity_answers_that_quantity_too() ->
     )
     assert isinstance(solved.verified, VerifiedPhysicsBlock)
     assert len(solved.verified.physics_parts) == 2
-    assert "5" in solved.verified.display_answer and "40" in solved.verified.display_answer
+    shown = solved.verified.display_answer or ""
+    assert "5" in shown and "40" in shown
