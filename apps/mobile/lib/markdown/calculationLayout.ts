@@ -4,6 +4,7 @@
  * docs/fixtures/presentation_cases.json holds both to the same output.
  */
 
+import { PROTECTED_ESCAPE_MARKER } from "@/lib/math/textMarkers";
 import {
   CHAIN_STOP_COMMANDS,
   CHAIN_STOP_WORDS,
@@ -48,6 +49,12 @@ const TRAILING_PUNCT = new Set([...".,;:!?"]);
 
 type Tok = { kind: string; start: number; end: number; top: boolean };
 
+// CommonMark protection can run before layout. Keep the marker and its
+// punctuation together so TeX spacing is never read as a statement break.
+function startsCommand(char: string): boolean {
+  return char === "\\" || char === PROTECTED_ESCAPE_MARKER;
+}
+
 function commandEnd(text: string, index: number): { name: string; end: number } {
   let cursor = index + 1;
   if (cursor >= text.length) return { name: "", end: cursor };
@@ -57,7 +64,9 @@ function commandEnd(text: string, index: number): { name: string; end: number } 
     while (cursor < text.length && /[A-Za-z]/.test(text[cursor])) cursor += 1;
     return { name: text.slice(start, cursor), end: cursor };
   }
-  return { name: text[cursor], end: cursor + 1 };
+  // A protected row separator is two markers: the same command as "\\\\".
+  const name = text[cursor] === PROTECTED_ESCAPE_MARKER ? "\\" : text[cursor];
+  return { name, end: cursor + 1 };
 }
 
 // `1,500`: a digit, the comma, then exactly three digits. `10, 2x` is two equations:
@@ -76,6 +85,20 @@ function breakEnd(expr: string, index: number): number {
   return index + 1;
 }
 
+// Order and comparison commands, shared with calculation_layout.py. "\\not" negates the
+// sign after it ("\\not=").
+const RELATIONS = new Set([
+  "Bumpeq", "Doteq", "Leftrightarrow", "Rightarrow", "approxeq", "asymp", "backsim", "between",
+  "bumpeq", "circeq", "cong", "doteq", "doteqdot", "eqcirc", "eqsim", "equiv", "fallingdotseq", "ge",
+  "geq", "geqq", "geqslant", "gg", "gneqq", "gt", "gtrless", "gtrsim", "gvertneqq", "iff", "implies",
+  "in", "le", "leq", "leqq", "leqslant", "lessgtr", "lesssim", "ll", "lneqq", "lt", "lvertneqq",
+  "ncong", "ne", "neq", "ngeq", "ngeqq", "ngtr", "nleq", "nleqq", "nless", "not", "notin", "nprec", "nsim",
+  "nsubseteq", "nsubseteqq", "nsucc", "nsupseteq", "nsupseteqq", "prec", "preccurlyeq", "precsim",
+  "propto", "rightarrow", "risingdotseq", "sim", "simeq", "subset", "subseteq", "subsetneq", "succ",
+  "succcurlyeq", "succsim", "supset", "supseteq", "supsetneq", "thickapprox", "thicksim", "to",
+  "triangleq", "varsubsetneq", "varsupsetneq",
+]);
+
 function tokenize(expr: string): Tok[] {
   const out: Tok[] = [];
   let brace = 0;
@@ -85,10 +108,11 @@ function tokenize(expr: string): Tok[] {
   while (index < expr.length) {
     const top = brace === 0 && paren === 0 && bracket === 0;
     const char = expr[index];
-    if (char === "\\") {
+    if (startsCommand(char)) {
       const { name, end } = commandEnd(expr, index);
       let kind = "command";
-      if (name === "approx") kind = "approx";
+      if (RELATIONS.has(name)) kind = "relation";
+      else if (name === "approx") kind = "approx";
       else if (name === "quad" || name === "qquad") kind = "break";
       out.push({ kind, start: index, end, top });
       index = end;
@@ -100,7 +124,9 @@ function tokenize(expr: string): Tok[] {
     else if (char === ")") paren = Math.max(0, paren - 1);
     else if (char === "[") bracket += 1;
     else if (char === "]") bracket = Math.max(0, bracket - 1);
-    else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
+    else if (top && (/[<>∈∉⇒⇔→∝∼-⊋]/.test(char) || expr.startsWith("!=", index))) {
+      out.push({ kind: "relation", start: index, end: index + 1, top });
+    } else if (char === "=" && top) out.push({ kind: "equals", start: index, end: index + 1, top: true });
     // "h = 0.5; T = 0.25(7) = 1.75" is two statements: one chain made it "h = 1.75".
     else if (char === ";" && top) out.push({ kind: "break", start: index, end: index + 1, top: true });
     else if (char === "," && top && !thousandsSeparator(expr, index)) {
@@ -139,7 +165,7 @@ function independentPieces(expr: string, only = ""): string[] | null {
 function segmentBlocksChain(segment: string): boolean {
   let index = 0;
   while (index < segment.length) {
-    if (segment[index] === "\\") {
+    if (startsCommand(segment[index])) {
       const { name, end } = commandEnd(segment, index);
       if (CHAIN_STOP_COMMANDS.has(name)) return true;
       index = end;
@@ -157,7 +183,7 @@ function segmentBlocksChain(segment: string): boolean {
 function isSimpleNumeric(segment: string): boolean {
   let index = 0;
   while (index < segment.length) {
-    if (segment[index] === "\\") {
+    if (startsCommand(segment[index])) {
       const { name, end } = commandEnd(segment, index);
       if (TEXT_COMMANDS.has(name)) {
         // A unit or label is a different quantity, not a factorial expansion.
@@ -176,8 +202,10 @@ function isSimpleNumeric(segment: string): boolean {
   return true;
 }
 
-function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
-  const ops = tokenize(expr).filter((tok) => tok.top && (tok.kind === "equals" || tok.kind === "approx"));
+function equalsSegments(expr: string): { ops: Tok[]; segments: string[]; mixed: boolean } {
+  const tokens = tokenize(expr);
+  const mixed = tokens.some((tok) => tok.top && tok.kind === "relation");
+  const ops = tokens.filter((tok) => tok.top && (tok.kind === "equals" || tok.kind === "approx"));
   const segments: string[] = [];
   let start = 0;
   for (const op of ops) {
@@ -185,12 +213,14 @@ function equalsSegments(expr: string): { ops: Tok[]; segments: string[] } {
     start = op.end;
   }
   segments.push(expr.slice(start));
-  return { ops, segments };
+  return { ops, segments, mixed };
 }
 
 function equalsChain(expr: string): string[] | null {
-  const { ops, segments } = equalsSegments(expr);
-  if (ops.length < 2) return null;
+  const { ops, segments, mixed } = equalsSegments(expr);
+  // Repeating the left side across a bound can turn a = b < c = d into a = d.
+  if (mixed || ops.length < 2) return null;
+  if (ops.some((op, i) => op.kind === "approx" && ops[i + 1]?.kind === "equals")) return null;
   if (segments.some((part) => !part.trim())) return null;
   if (segments.slice(1, -1).some(segmentBlocksChain)) return null;
   if (joinedByWords(segments)) return null;
@@ -285,7 +315,7 @@ function layoutInline(body: string): string {
   let changed = false;
   let index = 0;
   while (index < body.length) {
-    if (body[index] === "\\") {
+    if (startsCommand(body[index])) {
       const end = commandEnd(body, index).end;
       buf += body.slice(index, end);
       index = end;
