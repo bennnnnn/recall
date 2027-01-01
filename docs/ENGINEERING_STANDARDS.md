@@ -85,6 +85,9 @@ designed and a long one can be justified. What CI can check reliably, it checks 
 | Nesting | 3 levels of control flow | Use guard clauses and small helpers. |
 | Abstractions | when they pay for themselves | No speculative interfaces or wrappers. |
 
+The API function limit counts lines from the function definition through its last statement.
+It excludes comment-only lines. Blank lines, docstrings and lines with inline comments count.
+
 Tests and generated or vendored files are exempt from the file limits. Do not split a cohesive
 algorithm, data table or test only to meet a number; record it as an exception instead.
 
