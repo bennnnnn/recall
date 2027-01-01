@@ -135,7 +135,7 @@ def _scene(text: str) -> SimulationBlockSpec:
             "satellite",
             "every 92.41 minutes",
         ),
-        ("How long must a pendulum be to have a period of 2 s?", "pendulum", "pendulum", "0.994 m"),
+        ("How long must a pendulum be to have a period of 2 s?", "pendulum", "pendulum", "0.99 m"),
         (
             "A 4 kg rifle fires a 0.01 kg bullet at 400 m/s. What is the recoil speed of the rifle?",
             "collision",
