@@ -36,6 +36,12 @@ _UNIT = r"(?:°\s?[CFK]\b|[A-Za-zµμ°][A-Za-z0-9µμ°/^²³]*)"
 _QUANTITY = rf"(?P<n>-?\d+(?:\.\d+)?)\s*(?P<src>{_UNIT})"
 _SCALE = rf"(?:the\s+)?(?P<to>{_UNIT})(?:\s+scale)?"
 _MEASURE = r"temperature|reading|length|distance|mass|weight|height|time|speed|volume|value"
+# Asks a thing's own measure, so a statement before it may have changed it since.
+_MEASURE_ASK = re.compile(
+    rf"what(?:'s|\s+is|\s+was|\s+will\s+be)\s+(?:(?:this|that|it)(?:\s+(?:{_MEASURE}))?|"
+    rf"(?:the|its)\s+(?:{_MEASURE}))\s+(?:in|on)\s+{_SCALE}",
+    re.IGNORECASE,
+)
 _ASKS = (
     re.compile(
         rf"how\s+many\s+(?P<to>{_UNIT})\s+(?:are\s+there\s+in|is\s+there\s+in|are\s+in|"
@@ -48,11 +54,7 @@ _ASKS = (
         rf"(?:the\s+)?{_UNIT}(?:\s+scale)?)?\s+is\s+{_QUANTITY}",
         re.IGNORECASE,
     ),
-    re.compile(
-        rf"what(?:'s|\s+is|\s+was|\s+will\s+be)\s+(?:(?:this|that|it)(?:\s+(?:{_MEASURE}))?|"
-        rf"(?:the|its)\s+(?:{_MEASURE}))\s+(?:in|on)\s+{_SCALE}",
-        re.IGNORECASE,
-    ),
+    _MEASURE_ASK,
     re.compile(rf"(?:express|write)\s+{_QUANTITY}\s+(?:in|as)\s+{_SCALE}", re.IGNORECASE),
 )
 # A change, a rate, a share or a reminder: the quantity is not simply the one written.
@@ -94,8 +96,10 @@ def _ask(clause: str) -> re.Match[str] | None:
     return None
 
 
-def extract_worded_conversion(cleaned: str) -> MathIntent | None:
-    """The one quantity in ``cleaned`` and the one other unit its ask names."""
+def extract_worded_conversion(cleaned: str, *, closed: bool = False) -> MathIntent | None:
+    """The one quantity in ``cleaned`` and the one other unit its ask names. ``closed``: the
+    ask is of that quantity itself, never of a measure something may have changed ("A bullet
+    at 300 m/s passes through a block and slows. What is its speed in km/h?")."""
     text = " ".join(_TEMPERATURE_WORDS.sub(r"\1", cleaned).split())
     text = length_powers(text)
     # Only exclude exponents inside a unit, never a second measured value.
@@ -106,7 +110,7 @@ def extract_worded_conversion(cleaned: str) -> MathIntent | None:
     if not 1 <= len(clauses) <= 2:
         return None
     ask = _ask(clauses[-1])
-    if ask is None:
+    if ask is None or (closed and ask.re is _MEASURE_ASK):
         return None
     stated: re.Match[str] | None
     if ask.groupdict().get("n"):

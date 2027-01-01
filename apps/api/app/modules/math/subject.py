@@ -431,7 +431,7 @@ def conversion_request(text: str) -> bool:
     from app.modules.math.tools.needs import conversion_in_request
 
     cleaned = prepare(text)
-    return bool(cleaned and conversion_in_request(cleaned))
+    return bool(cleaned and conversion_in_request(cleaned, closed=True))
 
 
 def curve_request(text: str) -> bool:

@@ -66,8 +66,9 @@ def needs_symbolic(text: str, *, has_image_attachment: bool = False) -> bool:
     return conversion_in_request(cleaned, retry=True)
 
 
-def conversion_in_request(cleaned: str, *, retry: bool = False) -> bool:
-    """The gate and subject dispatcher must recognize the same two conversion grammars."""
+def conversion_in_request(cleaned: str, *, retry: bool = False, closed: bool = False) -> bool:
+    """The gate and subject dispatcher must recognize the same two conversion grammars;
+    the dispatcher takes from physics only a ``closed`` one."""
     from app.modules.math.match.units import asked_conversion
     from app.modules.math.tools.request_text import without_response_instruction
     from app.modules.math.tools.school.worded_units import extract_worded_conversion
@@ -75,4 +76,4 @@ def conversion_in_request(cleaned: str, *, retry: bool = False) -> bool:
     request = without_response_instruction(cleaned).strip()
     if not request or (retry and request == cleaned):
         return False
-    return bool(asked_conversion(request) or extract_worded_conversion(request))
+    return bool(asked_conversion(request) or extract_worded_conversion(request, closed=closed))

@@ -126,3 +126,17 @@ async def test_unit_powers_are_part_of_the_unit(text: str, answer: str) -> None:
 async def test_power_syntax_does_not_hide_other_values(text: str) -> None:
     canonical, _reply = await _verified(text)
     assert canonical is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A bullet of speed 300 m/s passes through a block and slows. What is its speed in km/h?",
+        "A car brakes to rest from 20 m/s. What is the speed in km/h?",
+    ],
+)
+async def test_a_measure_a_problem_changes_is_no_conversion(text: str) -> None:
+    """300 m/s is 1080 km/h, but that is the bullet's speed before the block."""
+    canonical, _reply = await _verified(text)
+    assert canonical is None
