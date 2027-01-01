@@ -10,10 +10,11 @@ a lift's floor, friction that acts, a slope, a spring or a pull up against gravi
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from app.modules.physics.ask_words import quantity_names_for_unit
 from app.modules.physics.extractors.cues import COEFFICIENT_BETWEEN, COEFFICIENT_LEADS
-from app.modules.physics.force_mentions import air_resistance_stated, force_set_aside
+from app.modules.physics.force_mentions import NOT_PULLING, air_resistance_stated, force_set_aside
 from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_moving
 from app.services.law_binding.ask import ASK_VERBS, ask_clause
 from app.services.law_binding.words import word_pattern
@@ -100,48 +101,57 @@ def in_a_lift(lower: str) -> bool:
     return _LIFT_CAR.search(lower) is not None
 
 
-# A single measured force cannot account for another force named independently.
-# Use the same dimensions as the question reader, irrespective of the source
-# of the force. A label in the drawing instructions is not another interaction.
-_FORCE_NAME = re.compile(
-    r"\b(?:"
-    + "|".join(re.escape(name) for name in quantity_names_for_unit("newton"))
-    + r")\b(?:[ -]+forces?\b)?"
+# The kinds of force a question names: a tension, a thrust, a friction. "Force" alone names
+# none: it is the one measured, said again ("the applied force acts for 3 s").
+_KINDS = sorted(set(quantity_names_for_unit("newton")) - {"force", "forces"}, key=len, reverse=True)
+_FORCE_KIND = re.compile(
+    rf"\b(?P<kind>{'|'.join(map(re.escape, _KINDS))})\b{NOT_PULLING}(?:[ -]+forces?\b)?"
 )
+_PLAIN_FORCE = re.compile(r"\bforces?\b")
+# A force said to be another one: by its own word, or by what makes it ("the force of the
+# wind"), never by what it acts on or how big it is ("a force of 12 N", "on the cart").
+_ANOTHER_FORCE = re.compile(
+    r"\b(?:another|second|other|opposing|opposite|resistive|resisting|retarding)"
+    r"\s+(?:[a-z]+\s+)?forces?\b"
+    r"|\bforces?\s+(?:of|from|due\s+to|exerted\s+by)\s+(?:the\s+|a\s+|an\s+)?(?=[a-z])"
+    r"(?!(?:constant\s+)?magnitude\b|size\b|gravity\b|same\b)"
+)
+# "The tension acts for 3 s": a kind already measured, never "an engine supplies thrust".
+_THE_SAME = re.compile(r"\b(?:the|this|that|its|the\s+same)\s+$")
 _FORCE_VALUE = re.compile(r"\d\s*(?:[mk]?n|(?:milli|kilo)?newtons?)\b(?!\s*/)")
-# "The force acts for 3 s", "when this force stops": the force already measured, unless the
-# words after it say whose it is ("the force of the wind").
-_SAME_FORCE = re.compile(r"\b(?:the|this|that|the\s+same)\s+$")
-_ITS_SOURCE = re.compile(r"\s+(?:of|from|by|due|exerted|between|in|on|that|which)\b")
 _STATEMENT = re.compile(r"[;!?\n]|\.(?=\s|$)")
 _CLAUSE = re.compile(r"[,;]|\b(?:while|but|and|whereas)\b")
 
 
-def _refers_back(clause: str, name: re.Match[str]) -> bool:
-    return (
-        name.group() == "force"
-        and _SAME_FORCE.search(clause, 0, name.start()) is not None
-        and _ITS_SOURCE.match(clause, name.end()) is None
-    )
-
-
-def _unbound_force(lower: str) -> bool:
-    """Each stated interaction must belong to the clause with its magnitude."""
+def _another_force(lower: str) -> bool:
+    """A force beside the one measured: a kind the question names and gives no size, or one
+    it calls another. Set aside is read on the whole statement ("neglect friction and air
+    resistance"); a later mention of a measured kind is that force again."""
     if not _FORCE_VALUE.search(lower):
         return False
+    measured: set[str] = set()
+    unsized: list[tuple[str, bool]] = []
     for statement in _STATEMENT.split(lower):
         ask = ASK_VERBS.search(statement)
         setup = statement[: ask.start()] if ask else statement
         if not _FORCE_VALUE.search(setup) and (asks_to_see(setup) or asks_to_see_moving(setup)):
             continue
-        for clause in _CLAUSE.split(setup):
-            names = [m for m in _FORCE_NAME.finditer(clause) if not force_set_aside(clause, m)]
-            values = len(_FORCE_VALUE.findall(clause))
-            if not values:
-                names = [m for m in names if not _refers_back(clause, m)]
-            if len(names) > values:
+        named = [m for m in _FORCE_KIND.finditer(setup) if not force_set_aside(setup, m)]
+        edges = [0, *(c.start() for c in _CLAUSE.finditer(setup)), len(setup)]
+        for start, end in pairwise(edges):
+            clause = setup[start:end]
+            sizes = len(_FORCE_VALUE.findall(clause))
+            if not sizes and _ANOTHER_FORCE.search(clause):
                 return True
-    return False
+            # "A 12 N force against friction": the size is the plain force's.
+            plain = _PLAIN_FORCE.search(_FORCE_KIND.sub("", clause)) is not None
+            kinds = [m for m in named if start <= m.start() < end]
+            bound = max(0, sizes - plain)
+            measured.update(m["kind"] for m in kinds[:bound])
+            unsized += [
+                (m["kind"], bool(_THE_SAME.search(setup, 0, m.start()))) for m in kinds[bound:]
+            ]
+    return any(kind not in measured or not same for kind, same in unsized)
 
 
 def others_share_the_force(lower: str) -> bool:
@@ -152,6 +162,6 @@ def others_share_the_force(lower: str) -> bool:
     return (
         friction_acts(lower)
         or air_resistance_stated(lower)
-        or _unbound_force(lower)
+        or _another_force(lower)
         or any(word_pattern(word).search(lower) for word in _OTHER_FORCES)
     )

@@ -2,12 +2,17 @@
 
 import re
 
+# "Workers drag a 20 kg crate": what they do to it, never the air's drag.
+NOT_PULLING = (
+    r"(?<!drag(?=\s(?:an?|the|it|them|this|these|his|her|its|their|our|my)\b))(?<!drag(?=\s\d))"
+)
+
 # Air resistance and what the words say of it. It acts when the words right after it say so
 # ("is significant", "must be taken into account", "cannot be ignored", "is not negligible")
 # or it is brought in ("with air resistance", "due to air resistance") and nothing after sets
 # it aside. Named in a question about it ("why does air resistance matter?") or set aside
 # ("ignore air resistance", "taken as zero") it is said to do nothing.
-_AIR = re.compile(r"\b(?:air\s+(?:resistance|friction|drag)|drag)\b")
+_AIR = re.compile(rf"\b(?:air\s+(?:resistance|friction|drag)|drag)\b{NOT_PULLING}")
 _BROUGHT_IN = re.compile(
     r"\b(?:with|including|considering|taking\s+into\s+account|accounting\s+for|due\s+to)"
     r"\s+(?:the\s+)?$"
@@ -54,6 +59,16 @@ _SET_ASIDE_BEFORE = re.compile(
     r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
     r"(?:[a-z]+\s+(?:or|and)\s+(?:the\s+)?)?$"
 )
+
+
+# "Ignore friction, air resistance and the string's mass": a list set aside, the mention
+# closed by its next item or the sentence's end, never a new clause ("ignoring the wind, air
+# resistance slows it").
+_SET_ASIDE_LIST = re.compile(
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*)\s+(?:the\s+|any\s+)?"
+    r"(?:[a-z]+(?:\s+[a-z]+)?\s*,\s*(?:the\s+)?){1,2}(?:(?:and|or)\s+(?:the\s+)?)?$"
+)
+_LIST_GOES_ON = re.compile(r"\s*(?:,|(?:and|or)\b|[.;:?!]|$)")
 
 
 def air_resistance_set_aside(lower: str) -> bool:
@@ -113,6 +128,8 @@ def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
         return said == "aside"
     before = lower[max(0, mention.start() - 40) : mention.start()]
     aside = _SET_ASIDE_BEFORE.search(before)
+    if aside is None and _LIST_GOES_ON.match(lower, mention.end()):
+        aside = _SET_ASIDE_LIST.search(before)
     return (
         aside is not None
         and _NEGATION.search(before, max(0, aside.start() - 12), aside.start()) is None
