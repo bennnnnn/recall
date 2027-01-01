@@ -89,3 +89,26 @@ def test_bank(question: str, wiring: str, labels: list[str], supply: str) -> Non
 )
 def test_incomplete_bank(setup: str) -> None:
     assert not problem_fences([], setup + ". Draw the circuit.", [], True)
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "Capacitors of 3 µF and 6 µF are connected in series. A 12 V battery is connected across the first capacitor. Draw the circuit.",
+            False,
+        ),
+        (
+            "Capacitors of 3 µF and 6 µF are connected in series across 12 V sinusoidal supply. Draw the circuit.",
+            False,
+        ),
+        (
+            "Capacitors of 3 µF and 6 µF are connected in series across a 12 V battery. Draw the circuit.",
+            True,
+        ),
+    ],
+)
+def test_only_a_steady_supply_across_the_whole_bank_is_drawn(question: str, drawn: bool) -> None:
+    from app.modules.physics.scene_drawing.figure_read import problem_fences
+
+    assert bool(problem_fences([], question, [], True)) is drawn
