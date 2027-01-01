@@ -73,7 +73,9 @@ def completed_calculation(
     last = expression.rsplit(" = ", 1)[-1]
     if result == last:
         return shown
-    if result.startswith((last + " = ", last + r" \approx ")):
+    if result.startswith(r"\approx "):
+        continuation = result
+    elif result.startswith((last + " = ", last + r" \approx ")):
         continuation = result[len(last) :].strip()
     else:
         relation = r"\approx" if approximate else "="

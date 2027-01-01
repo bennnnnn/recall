@@ -357,7 +357,7 @@ def _block_function_value(intent: MathIntent, lines: list[str]) -> VerifiedMathB
         rows, value = _worked_call(call, functions)
     if value is None or not value.is_number or not value.is_finite:
         return None
-    answer = format_verified_latex(value)
+    answer = format_verified_latex(value, mark_approximation=True)
     lines.extend(f"Working: ${row}$" for row in rows)
     lines.append(f"Result: {answer}")
     block = finish_with_answer(lines, answer)

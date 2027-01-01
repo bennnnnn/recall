@@ -256,7 +256,7 @@ def average_value(expr: str, variable: str, lower: str, upper: str) -> str:
     unsettled = total.has(AccumBounds, Integral, Limit, nan, zoo, oo, -oo)
     if unsettled or total.is_extended_real is False:
         raise SolveServiceError("average value needs an integral with a finite value")
-    return format_verified_latex(simplify(total / width))
+    return format_verified_latex(simplify(total / width), mark_approximation=True)
 
 
 def linear_approximation(expr: str, variable: str, point: str) -> str:

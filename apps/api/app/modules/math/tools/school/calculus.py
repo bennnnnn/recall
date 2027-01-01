@@ -295,7 +295,7 @@ def _average_value_working(intent: MathIntent, answer: str) -> str | None:
                     rf" = {latex(total)}"
                 ),
                 completed_calculation(
-                    rf"\bar{{f}} = \frac{{1}}{{{latex(width)}}} \times {latex(total)}", answer
+                    rf"\bar{{f}} = \frac{{{latex(total)}}}{{{latex(width)}}}", answer
                 ),
             ),
         ),

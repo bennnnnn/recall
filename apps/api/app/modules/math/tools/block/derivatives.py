@@ -84,7 +84,7 @@ def _higher_derivative_at_point(intent: MathIntent, lines: list[str]) -> Verifie
     value = simplify(derivative.subs(symbol, at))
     if not (value.is_number and value.is_finite):
         return None
-    answer = format_verified_latex(value)
+    answer = format_verified_latex(value, mark_approximation=True)
     d = rf"\frac{{d^{{{order}}}y}}{{d{variable}^{{{order}}}}}"
     working = f"${d} = {latex(derivative)}$  \n" + completed_calculation(
         rf"\left.{d}\right|_{{{variable} = {latex(at)}}} = "

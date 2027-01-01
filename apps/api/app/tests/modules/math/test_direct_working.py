@@ -60,3 +60,27 @@ def test_approximation_and_every_part_keep_the_last_step() -> None:
     assert "$3 \\times 4 = 12$\n\n```answer\nverified: true\n12\n```" in shown
     assert "$2 \\div 3 \\approx 0.667$\n\n```answer\nverified: false\n\\approx 0.667\n```" in shown
     assert working_above_card(shown, "") == shown
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "if f(x) = sqrt(x) + sqrt(x+1) + sqrt(x+2), find f(1/12345)",
+        "find the derivative of sin(x) + cos(x) + tan(x) at x = 1",
+        "find the second derivative of sin(x) + cos(x) + tan(x) at x = 1",
+        "average value of sin(x) + cos(x) + exp(x) from 0 to 2",
+    ],
+)
+def test_rounded_symbolic_substitutions_finish_with_an_approximation(question: str) -> None:
+    from app.core.config import Settings
+    from app.modules.math.tools.block import _build_verified_block
+    from app.modules.math.tools.extract import extract_math_intent
+
+    intent = extract_math_intent(question)
+    assert intent
+    block = _build_verified_block(intent, Settings())
+    assert block and block.canonical_answer
+    reply = block.direct_reply or block.worked_reply
+    assert reply and block.canonical_answer.startswith(r"\approx ")
+    assert f"${block.canonical_answer}$" in reply
+    assert r"= \approx" not in reply

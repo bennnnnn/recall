@@ -175,7 +175,7 @@ def differentiate_at_point(expr: str, variable: str, point: str) -> MathExprResu
     value = simplify(left)
     return MathExprResult(
         result=str(value),
-        latex=format_verified_latex(value),
+        latex=format_verified_latex(value, mark_approximation=True),
         steps=[f"The left- and right-hand difference quotients both equal {latex(value)}."],
     )
 
