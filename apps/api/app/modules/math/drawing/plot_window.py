@@ -304,12 +304,18 @@ def equal_scaled(window: Window) -> Window | None:
     return x_lo, x_hi, y_lo - extra, y_hi + extra
 
 
+# What may follow the count: the end of the sentence, or one more instruction ("and mark the
+# intercepts"). Any other words may change the count or where it starts ("and a half").
+_AND_MORE = (
+    r",?\s*(?:and\s+|then\s+)*(?:mark|label|labell|show|indicat|stat|giv|identif|find|explain)"
+    r"(?:e|y|ing|ying)?\b(?![^.!?;]*\b(?:start|begin|half|from)\w*)"
+)
 _CYCLES = re.compile(
     rf"\b(?:for|over|showing|show|plot|draw|graph)\s+(?:the\s+first\s+)?"
     rf"(?P<count>[1-9]\d?|{count_word_pattern()})\s+(?:(?:complete|full)\s+)?"
     rf"(?:cycles?|periods?|oscillations?)\b"
     rf"(?:\s+(?:starting\s+at|from)\s+(?P<axis>[xt])\s*=\s*(?P<start>{SIGNED_DECIMAL}))?"
-    r"(?=\s*(?:[.!?;](?!\d)|$))",
+    rf"(?=\s*(?:[.!?;](?!\d)|$)|{_AND_MORE})",
     re.I,
 )
 
@@ -361,7 +367,11 @@ def fit_window(scene: Scene, places: list[tuple[float, float]]) -> Window:
     places = _finite(places) or [(0.0, 0.0)]
     places += _line_crossings(scene, _box(places))
     if (window := scene.cycle_window) and not scene.equal and not scene.regions and not scene.lines:
-        return (*window, *_y_window(scene, places, *window))
+        # A sinusoid keeps its whole height: a cycle that starts on a peak has its maxima at
+        # its ends only, which are no turning points, and both were cut off.
+        ys = [y for curve in scene.curves.values() for y in _curve_values(curve, *window)]
+        tall = [(window[0], min(ys)), (window[0], max(ys))] if ys else []
+        return (*window, *_y_window(scene, [*places, *tall], *window))
     x_lo, x_hi = _x_window(scene, places)
     # No wider than where each curve's places were all found: a root shown is a root marked.
     for curve in scene.curves.values():

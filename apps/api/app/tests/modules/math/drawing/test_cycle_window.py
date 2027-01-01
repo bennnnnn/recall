@@ -24,6 +24,8 @@ def _graph(formula: str, ask: str) -> PlotGraphSpec:
         ("cos(2*x+1)", "over 3 periods", 3, 2),
         ("4-2*cos(x/2)", "for one full cycle", 1, 0.5),
         ("sin(5*x)", "for the first 4 oscillations", 4, 5),
+        ("sin(x)", "for two cycles and mark the intercepts", 2, 1),
+        ("sin(x)", "for two cycles, marking all turning points", 2, 1),
     ],
 )
 def test_closed_cycles(formula: str, ask: str, cycles: int, frequency: float) -> None:
@@ -40,6 +42,8 @@ def test_closed_cycles(formula: str, ask: str, cycles: int, frequency: float) ->
         ("cos(x)", "for 2.5 cycles"),
         ("cos(x)", "for two cycles or three periods"),
         ("cos(x)", "for 3 periods starting at a different point"),
+        ("cos(x)", "for two cycles and a half"),
+        ("cos(x)", "for two cycles, showing it from a peak"),
         ("cos(x)+sin(2*x)", "for two cycles"),
         ("x*cos(2*x)", "for 3 periods"),
         ("sin(x^2)", "over one cycle"),
@@ -74,3 +78,8 @@ def test_curve_marks_use_the_requested_interval() -> None:
     assert spec.x_max == pytest.approx(3 * math.pi - 0.5)
     roots = sorted(p.x for p in spec.points if abs(p.y) < 1e-5)
     assert roots == pytest.approx([(2 * k + 1) * math.pi / 4 - 0.5 for k in range(6)], abs=0.001)
+
+
+def test_a_cycle_that_starts_on_a_peak_shows_its_whole_height() -> None:
+    graph = _graph("cos(x-1)", "over one cycle")
+    assert graph.y_min < -1 and graph.y_max > 1
