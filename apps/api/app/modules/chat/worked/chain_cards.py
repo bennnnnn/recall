@@ -38,7 +38,7 @@ from dataclasses import dataclass
 
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.worked.new_quantity import Steps
-from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_cards import closing_end, counted, repeats, said_again
 from app.modules.chat.worked.working_chain import (
     CARRIED_FIGURES,
@@ -269,6 +269,12 @@ def _aligned_rows(text: str, chain: Chain, fix: Corrected) -> str:
             return text
         if plain_arithmetic(row[len(prefix) : -1].removesuffix(fix.unit_tex)) is None:
             return text
+    # A later chain can inherit corrected inputs while its written digits
+    # still use the earlier value. Never append a result those digits contradict.
+    method = plain_arithmetic(chain.method)
+    written = evaluate(method) if method is not None else None
+    if written is None or not math.isclose(written, chain.value, rel_tol=1e-12):
+        return text
     value = rf"{chain.method} \approx {fix.shown}{fix.unit_tex}"
     return text[: chain.start] + value + text[chain.end :]
 

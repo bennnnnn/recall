@@ -91,3 +91,33 @@ def test_network_order_is_independent_of_component_order() -> None:
     assert "parallel" in parallel["alt"] and "4.50 A" in parallel["alt"]
     assert "series" in series["alt"] and "1 A" in series["alt"]
     assert not _draw(q, kind="setup", system="networks", roles=["series", "series"])
+
+
+@pytest.mark.parametrize("separation", [", ", ",", "; "])
+def test_column_headings_bind_readings_even_without_an_order(separation: str) -> None:
+    text = "Time (s): 1,2,3. Distance (cm): 2,4,6.".replace(",", separation)
+    block = dict(kind="fit", x="Time", x_unit="s", y="Distance", y_unit="cm")
+    assert '"fit"' in (setup_prompt(text) or "")
+    (plot,) = _draw(text, **block)
+    assert "Slope 2, intercept 0" in plot["alt"]
+    for change in (dict(order="yx"), dict(x_unit="cm", y_unit="s"), dict(x="Distance", y="Time")):
+        assert not _draw(text, **(block | change))
+
+
+def test_constant_response_and_individually_labelled_measurements() -> None:
+    text = "Time: 1s, 2s, 3s. Temperature: 300 K, 300 K, 300 K."
+    block = dict(kind="fit", x="Time", x_unit="s", y="Temperature", y_unit="K")
+    assert '"fit"' in (setup_prompt(text) or "")
+    (plot,) = _draw(text, **block)
+    assert "Slope 0, intercept 300" in plot["alt"]
+    assert not _draw(text.replace("300 K,", "300 m,", 1), **block)
+    assert not _draw(text.replace("300 K,", "300 K, 5 K,", 1), **block)
+
+
+def test_network_comparison_uses_the_whole_resistance_list() -> None:
+    question = "Compare series and parallel connections of resistors of 2, 3 and 6 Ω across 12 V"
+    setup = dict(kind="setup", system="networks", roles=["series", "parallel"])
+    assert _draw(question, **setup) == _draw(question.replace("2, 3", "2 Ω, 3 Ω"), **setup)
+    series, parallel = _draw(question, **setup)
+    assert "1.09 A" in series["alt"] and "12 A" in parallel["alt"]
+    assert not _draw(question + " with 5 A", **setup)

@@ -16,7 +16,13 @@ from app.modules.physics.force_pictures import supported_body
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.numbers import normalize_physics_numbers
 from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
-from app.modules.physics.scene_drawing.lab_plot import FIT_CONTRACT, lab_plot
+from app.modules.physics.scene_drawing.lab_plot import (
+    FIT_CONTRACT,
+    compact_readings,
+    fit_note,
+    lab_plot,
+    paired_lists,
+)
 from app.modules.physics.scene_drawing.lamp_network import lamp_network
 from app.modules.physics.scene_drawing.measured_lessons import (
     LESSON_CONTRACT,
@@ -214,17 +220,27 @@ def _with_counts(text: str, givens: list[Given]) -> list[Given]:
     return _inputs(expanded) if expanded != text else givens
 
 
+def measurement_note(question: str) -> str | None:
+    source = plain_text(question)
+    text = normalize_physics_numbers(source) or compact_readings(source)
+    return fit_note(text, _inputs(text)) if text else None
+
+
 def setup_prompt(question: str) -> str | None:
     """Only attempt a specialized read for dimensions an available layout could use."""
-    text = normalize_physics_numbers(plain_text(question))
-    if not text or len(text) > 4000:
+    source = plain_text(question)
+    text = normalize_physics_numbers(source)
+    if not text:
+        compact = compact_readings(source)
+        return FIT_CONTRACT if compact and paired_lists(compact, _inputs(compact)) else None
+    if len(text) > 4000:
         return None
     givens = _inputs(text)
     if not givens:
         return SETUP_CONTRACT
     if len(givens) > 24:
         return None
-    if len(givens) >= 6 and len(givens) % 2 == 0 and sum(not g.unit for g in givens) >= 2:
+    if paired_lists(text, givens):
         return FIT_CONTRACT + "\n" + SETUP_CONTRACT
     dims = sorted("" if g.dimension == "dimensionless" else g.dimension or "" for g in givens)
     if dimension_of("s") in dims and set(dims) <= {
@@ -290,15 +306,17 @@ def _compatible_setups(text: str, givens: list[Given]) -> str | None:
 def comparison(descriptions: Sequence[str], question: str) -> Sequence[Diagram]:
     if len(descriptions) != 1 or len(question) > 4000:
         return []
-    text = normalize_physics_numbers(plain_text(question))
-    if not text:
-        return []
+    source = plain_text(question)
+    text = normalize_physics_numbers(source)
     try:
         setup = _Comparison.model_validate_json(descriptions[0])
     except ValidationError:
-        plot = lab_plot(descriptions[0], text, _inputs(text))
+        readings = text or compact_readings(source)
+        plot = lab_plot(descriptions[0], readings, _inputs(readings)) if readings else None
         return [plot] if plot else []
-    pair = paired_lesson(setup.system, setup.roles, _inputs(text))
+    if not text:
+        return []
+    pair = paired_lesson(setup.system, setup.roles, _inputs(text), text)
     if setup.system == "networks" and setup.roles:
         return pair
     return pair[::-1] if setup.reverse else pair

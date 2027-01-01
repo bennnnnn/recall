@@ -1500,3 +1500,20 @@ async def test_a_wrong_practice_pick_is_worked_as_the_answer_before_it(
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.grading is True
     assert (WORK_AS_BEFORE in _note(ctx)) is reworked
+
+
+@pytest.mark.asyncio
+async def test_regression_facts_follow_measured_lists_across_subjects() -> None:
+    source = "Force (N): 1,2,3,4. Extension (cm): 1,4,3,6. Find the gradient."
+    ctx = _turn(source, _read("maths", False, work=True))
+    await decide_from_the_read(ctx, _SETTINGS)
+    note = next(m["content"] for m in ctx.prompt_messages if "slope 1.4," in m["content"])
+    assert "slope 0.5384615385," in note
+    assert "slope product is 0.753846153846" in note
+    assert "Force" not in note
+    recent = [SimpleNamespace(role="user", content=source, completion=None)]
+    for follow in ("explain", "answer", "solve", "none"):
+        decision = _read("physics", False, work=False).model_copy(update={"follow": follow})
+        ctx = _turn("How do the units work?", decision, recent_messages=recent)
+        await decide_from_the_read(ctx, _SETTINGS)
+        assert (note in [m["content"] for m in ctx.prompt_messages]) == (follow != "none")

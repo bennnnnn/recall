@@ -29,3 +29,5 @@ class SubjectHints:
     # Fixed copy the leak pass reads as rules beside chat's visuals rules: chemistry's
     # presentation and structure-fence hints, as its reply-policy module holds them.
     beside_visuals: tuple[str, ...] = ()
+    # Numeric context for an unverified question, including its follow-ups.
+    measurement_note: Callable[[str], str | None] | None = None

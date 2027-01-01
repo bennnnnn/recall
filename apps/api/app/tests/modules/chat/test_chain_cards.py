@@ -589,3 +589,19 @@ def test_dont_consume_an_explanation_between_equalities() -> None:
     reply = _HEAT.replace("$H = 2.4138", "Keep the units consistent.\n\n$H = 2.4138")
     text, _ = held_to_chains(reply + _card("2.41 \\times 10^{-4}\\,\\mathrm{W}"))
     assert "Keep the units consistent." in text
+
+
+def test_a_corrected_card_does_not_validate_a_method_with_an_inherited_error() -> None:
+    source = _WIRE.replace(r"\approx", "=")
+    text, _ = held_to_chains(source, "")
+    assert r"0.00255\,\mathrm{J}" in text
+    assert r"\frac{3.27}{\pi} \approx 0.00255" not in text
+
+
+def test_grouped_digits_and_columns_of_measurements_are_distinct() -> None:
+    from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
+
+    assert plain_arithmetic("20,500,200") == "20500200"
+    assert plain_arithmetic("20, 500, 200") is None
+    readings = r"$T = 300, 300, 300\,\mathrm{K}$" + "\n\n" + r"$T = 300\,\mathrm{K}$"
+    assert held_to_chains(readings, "")[1].slip is None
