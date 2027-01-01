@@ -296,6 +296,26 @@ expected failure until the gap is fixed (then delete the `gap` line). `./scripts
 sends the same prompts to the running API and writes the replies to `tmp/battery/`
 (`--category teaching`, `--only map-where-is`).
 
+**Everyday conversation** uses one Decider call for four independent judgments
+(`modules/chat/decision/beside_questions.py`). The play flag selects the short conversational
+prompt. The social choice tells the reply when to listen, ease off or respect an intimate
+boundary. The check-in choice distinguishes a courtesy from a real question about Raylem’s
+experiences. The response choice distinguishes listening, acknowledging a change and
+recalling earlier details. It can coexist with support and a check-in. Repair and
+boundaries take priority over that choice.
+Missing or unknown choices leave the other judgments intact. On an opening message
+with no work read or picture request, a STEM choice below half with everyday as runner-up
+yields to everyday if support and conversation both have a majority. Follow-ups retain
+their subject. A refusal in a draft keeps its writing card. After prompt selection,
+`play_turn.py` removes conflicting style notes and combines the applicable guidance.
+Like voice guidance, `transport/stream_paths.py` adds it only to the outbound copy of
+the user’s line. The full and compact prompts share `GREETING_RULE`.
+`app/tests/behavior/banter_corpus.json` covers changes of tone within a conversation.
+Memory extraction distinguishes lasting preferences from instructions limited to one
+exchange, activity or chat. For quoted preference candidates, two background reads
+check each proposed fact against its source message in a batch (`memory/pass_reads.py`).
+Only agreement that the preference is temporary removes it from the proposed writes.
+
 **Reply layout:** every informational reply, on every plan and model, has one layout
 (`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message; everyday chat says it shorter, `EVERYDAY_LAYOUT` in `prompt_constants/everyday.py`, on the same title, item and bold rules): a short
 answer first, its key phrase **bold**, a `##` title, items with **bold** names (numbered only when

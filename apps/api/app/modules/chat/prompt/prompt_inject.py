@@ -18,13 +18,18 @@ def inject_before_last_user(messages: list[dict[str, str]], block: str) -> list[
     return augmented
 
 
-def with_note_in_user_line(messages: list[dict[str, Any]], note: str) -> list[dict[str, Any]]:
-    """``messages`` with ``note``, in brackets, at the end of the last user line: the one
+def with_note_in_user_line(
+    messages: list[dict[str, Any]], *notes: str | None
+) -> list[dict[str, Any]]:
+    """``messages`` with the applicable notes, in brackets, at the end of the last user line: the one
     place Claude reads a note as this turn's. A system message after the history reaches it
     as the system prompt's: Claude Haiku 5.5 laid out 9 of 9 spoken replies beside a voice
     note asking for plain sentences there or at the top, and 0 of 12 with the note in the
     line, every layout and Emoji rule left in (live talk, 2026-12-18). Only the call carries it: the prompt kept (the read, the
     search's query, finalize) holds the user's own words."""
+    note = " ".join(part for part in notes if part)
+    if not note:
+        return messages
     out = list(messages)
     for index in range(len(out) - 1, -1, -1):
         line = out[index]

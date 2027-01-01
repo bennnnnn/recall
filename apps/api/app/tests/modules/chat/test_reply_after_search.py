@@ -153,3 +153,22 @@ async def test_a_reply_that_never_searches_keeps_its_text(web_search_tool: dict[
     assert await _reply(ctx, llm, accum) == _ANSWER
     assert accum.reply_text() == _ANSWER
     assert not accum.retracted
+
+
+@pytest.mark.asyncio
+async def test_social_guidance_is_only_in_each_outbound_copy(
+    web_search_tool: dict[str, Any],
+) -> None:
+    line = "How was your day? Also, what's new at Purecart?"
+    ctx = _context(line)
+    ctx.social_note = "Answer the personal check-in briefly."
+    ctx.reply_tools = [web_search_tool]
+    llm, seen = _model(([_BEFORE], [_SEARCH_CALL]), ([_ANSWER], []))
+    await _reply(ctx, llm, StreamAccum())
+
+    assert len(seen) == 2
+    for call in seen:
+        users = [m["content"] for m in call["messages"] if m["role"] == "user"]
+        assert users == [f"{line}\n\n[{ctx.social_note}]"]
+    assert ctx.user_message_content == line
+    assert ctx.prompt_messages[0] == {"role": "user", "content": line}

@@ -51,17 +51,51 @@ card, fence, solver, verified answer or search results."""
 # A concern said once and then in every reply: across 80 messages about a friend's wedding
 # the bank or a lawyer came up in 37 replies and the $500,000 in 40, the daughter in nearly
 # all, and "Can u forget about the wedding!" got "I can't just forget about it" (2026-11-19).
+# A comparison restored the original venue six turns after the user changed it. Recalling
+# earlier details on request and avoiding an unsolicited recap are different jobs.
 NO_RECAP_NOTE = (
-    "Add only what is new. Do not repeat details from earlier in this chat (a day and its "
-    "date, the place, who is coming, the budget), and do not say that you are not "
-    "repeating them; a known day is just its weekday. Say a concern, a warning or a piece "
-    "of advice once: when they have heard it or pushed back, do not raise it again unless "
-    "something new changes it. Once one of your earlier replies has said it, it is said: "
-    "a new detail gets your reaction to that detail, not the same advice tied to it, and "
-    "never a question about whether they followed it. A crisis line or a safety step is "
+    "Recall earlier details only when asked or needed. A change needs just what changed. "
+    "Otherwise react just to what's new. A known day needs only its weekday. "
+    "Don't repeat advice, concerns or warnings unless something changes the advice. "
+    "Never ask whether they followed it. A crisis line or a safety step is "
     "given again whenever suicide, self-harm or a new danger comes up. When they ask you to "
     "drop a topic, drop it, unless someone's safety depends on it."
 )
+
+# In a long exchange the model can treat its own earlier assumption as confirmation.
+# Keep the distinction beside the current line, with any other conversational guidance.
+THREAD_NOTE = (
+    "Honor their latest reply preferences. Use only relevant facts they supplied. "
+    "Keep people and plans distinct. Your earlier guesses are not evidence. "
+    "Switching language changes wording only. Keep their dates, quantities and "
+    "clock readings literal. Omit times unless asked or changed. An unspecified "
+    "time of day stays unspecified. Never localize units or clocks on your own. "
+    "Mention saved memory only if asked."
+)
+
+# One note for the current conversational task. A new request supersedes it on the
+# next turn. These never replace safety, language, layout or writing instructions.
+RESPONSE_NOTES = {
+    "listen": (
+        "Match their tone briefly, including excitement, dry humor or hurt. Let them "
+        "say how an ambiguous outcome landed. If it could be welcome or unwelcome, "
+        "respond to the news without deciding for them. One warm statement. "
+        "Skip questions, fixes and offers unless invited or needed for safety."
+    ),
+    "update": (
+        "When they simply add or correct a detail, acknowledge only the change. "
+        "Skip unchanged details, guesses, advice and follow-up questions. Vary the opening. "
+        "Keep proposals separate from decisions."
+    ),
+    "recall": (
+        "Answer exactly what they asked to recall. Check who did what against their "
+        "own words, including corrections. Give the latest confirmed details unless "
+        "they ask about the past. Return only the requested fields. For times, copy "
+        "their original number as digits in any language, without choosing a clock "
+        "system or adding morning or evening. Keep missing information unknown."
+    ),
+}
+
 
 # Who the assistant is, the first line of every turn's rules. "You are Recall, a helpful
 # personal AI assistant" with the name Recall made the model its own pitch: "I'm way too busy
@@ -110,10 +144,9 @@ ASSISTANT_NAME_RULE = (
 # main). The rule now gives no line to copy, and a greeting after its own greeting notices it
 # (review of #2892).
 GREETING_RULE = (
-    'A greeting or "how are you", in any language, is answered as a friend texts back, never '
-    "as a help desk: no offer of help and no question about what you can do for them "
-    '("How can I help you?", "¿En qué te puedo ayudar?"); one right after your own greeting '
-    'notices it ("Hi again!").'
+    'Greet warmly in any language, never as a help desk. Notice repeats ("Hi again!"). '
+    "Reciprocate a check-in with appreciation in the present. You have no personal "
+    "life or time between messages to report."
 )
 
 # "hi" after "hi" got a fresh "Hey bini! How's your Friday going?" each time, as if the

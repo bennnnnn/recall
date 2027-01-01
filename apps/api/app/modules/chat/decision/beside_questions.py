@@ -24,15 +24,14 @@ TODOS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
         "todos": {
             "type": "noul",
             "instructions": (
-                "Apart from chatter, does the user's last message only ask what their own "
-                "saved to-do list or reminders in this app hold, in any words or language: "
-                "what is on it, what is due, whether they have any or it is empty? A "
-                "question about one event of the user's own life, when or whether it is "
-                "(when is my bio test again, what day is my game, is my dentist thing this "
-                "week), asks what they told you, not the list, unless it names the list, a "
-                "reminder or a task. Not a request to add, set, change or remove one, a list "
-                "or plan to write, advice on what to do, a to-do app, anyone else's "
-                "schedule, or a message that also asks something else."
+                "Does the last message, in any language, explicitly ask to inspect "
+                "the user's own saved task list or reminders, and nothing else besides "
+                "chatter? Require a reference to the list, tasks or reminders as the "
+                "source. Count requests for entries, due dates or whether it is empty. "
+                "Exclude questions about remembered facts, personal schedules, routines "
+                "and events even if saved. A general question about plans, obligations "
+                "or dates does not establish the source. Exclude edits, planning, "
+                "advice, other people's lists, software questions and mixed requests."
             ),
         }
     }
@@ -67,12 +66,12 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # mean" about a typo the chat made clear, a safety check after "Slap.." and a lecture after "I
 # want to bust nuts though"; such a turn now gets the slim conversation prompt
 # (``chat.play_turn``). Asked in a call of its own beside the turn's, as the work question is:
-# on its tuning half 0.3 s at p50 and $0.000006 a turn. Measured on ``play_need_corpus.json``
+# measured alongside the response choice on ``play_need_corpus.json``
 # (``tests/behavior/play_need_eval.py``). The owner (2026-12-05): a playful question about the
 # assistant ("So who is your husband?", odds 0.5 before) and a bare first word ("Come", 0.5)
 # play along, so both are named; a school subject alone ("Physics"), a request cut off and an
-# earnest "am I talking to a person?" are named as not play. On the 181-turn corpus at 0.7:
-# tuning play read on play 96.9% -> 100%, on the rest 2.1% -> 0%; held out 87.8% -> 95.1%, 0%.
+# earnest "am I talking to a person?" are named as not play. The play-need evaluation measures the entire
+# request because the Decider weighs its questions together.
 PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
         "play": {
@@ -90,6 +89,75 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "question whether a person or an AI is answering, a school problem, or a "
                 "message about real danger, an injury, abuse or wanting to die."
             ),
-        }
+        },
+        # Conversation format and the response wanted can differ. A person can
+        # be joking while hurt, or ask a practical question about setting a limit.
+        "social": {
+            "type": "choice",
+            "instructions": (
+                "What does the user need now in light of the exchange? Humor may soften "
+                "discomfort. Honor a change of direction over any earlier invitation."
+            ),
+            "criteria": {
+                "boundary": "setting, declining or checking consent for intimacy, pressure "
+                "from a partner, uncertainty about willingness, how to phrase a refusal "
+                "or how to respond to being turned down",
+                "repair": "a possible sting, discomfort or withdrawal from the assistant's "
+                "own teasing or flirting, even a brief reaction",
+                "support": "reports a personal setback, an unsuccessful outcome, rejection, "
+                "being left out, loss or vulnerability, even with no emotion stated or "
+                "laughter. Also wanting to be heard or given space.",
+                "other": "everything else, including celebration, relief, genuine banter, "
+                "ordinary sarcasm, writing tasks, facts and moving on to a new topic",
+            },
+        },
+        # A personal question can accompany any mood. Reading it as a mood
+        # made a disclosure and the reciprocal question compete for one answer.
+        "checkin": {
+            "type": "choice",
+            "instructions": (
+                "Is the user asking about the assistant itself in real life, even "
+                "implicitly or as one part of their message? Use the conversation."
+            ),
+            "criteria": {
+                "courtesy": "returning a social question or casually asking how the "
+                "assistant is doing or how its time went",
+                "experience": "asking what actually happened to the assistant, its own "
+                "feelings, memories or life, including a follow-up seeking real details",
+                "other": "neither, or pretend play, a joke, a request to draft or "
+                "translate, a question about the user, or asking about capabilities",
+            },
+        },
+        # A disclosure can be funny or painful. What to do with the information
+        # is independent of tone and whether the answer needs a layout.
+        "response": {
+            "type": "choice",
+            "instructions": (
+                "What response is invited by the user's last message in this exchange? A "
+                "change of mind takes effect now. A request for help, suggestions or a "
+                "question to ask them takes priority over an earlier wish just to be heard."
+            ),
+            "criteria": {
+                "listen": (
+                    "sharing a personal experience, feeling or news without asking for help, "
+                    "venting or asking for company, quiet, no questions or no advice. Not "
+                    "asking to play or make something."
+                ),
+                "update": (
+                    "providing a detail, decision, change or correction for an ongoing plan "
+                    "or story. No request to summarize, rewrite or do a task."
+                ),
+                "recall": (
+                    "asking for facts from the conversation, who said or did what, what is "
+                    "known or still unknown, including a recap. Not a new task or request to "
+                    "see saved memory."
+                ),
+                "other": (
+                    "everything else, including banter, jokes, games, practical help, "
+                    "questions seeking advice, an invitation to ask questions, requests to "
+                    "write, instructions, schoolwork or danger."
+                ),
+            },
+        },
     }
 )

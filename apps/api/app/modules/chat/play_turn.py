@@ -19,6 +19,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.modules.chat.message_notes import for_social_response
+from app.modules.chat.prompt_constants.conversation import RESPONSE_NOTES, THREAD_NOTE
+from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, SOCIAL_NOTES
 from app.modules.chat.turn_trace import note_prompt_rule
 
 if TYPE_CHECKING:
@@ -42,3 +45,42 @@ def take_the_play_prompt(ctx: StreamContext, read: TurnDecision) -> bool:
     ctx.prompt_messages = played
     ctx.play = True
     return True
+
+
+def note_social_need(ctx: StreamContext, read: TurnDecision | None) -> None:
+    """Support and limits may arise in either banter or a substantive advice request."""
+    if (
+        read is None
+        or read.subject != "everyday"
+        or read.picture not in _NO_PICTURE
+        or read.work
+        or ctx.server_worked
+        or ctx.worked is not None
+        or ctx.instant_reply
+        or ctx.after_card
+    ):
+        return
+    # Keep a writing card's instructions intact. A refusal still needs to
+    # reflect the limit they expressed, without offering anything else.
+    if ctx.writes_piece:
+        if read.social == "boundary":
+            ctx.social_note = SOCIAL_NOTES["boundary"]
+            note_prompt_rule("read.social_response")
+        return
+    needs = []
+    if read.social or read.checkin:
+        # A check-in can sit alongside a full informational request.
+        plain = read.social in ("repair", "boundary")
+        ctx.prompt_messages = for_social_response(ctx.prompt_messages, plain=plain)
+        note_prompt_rule("read.social_response")
+        if read.social:
+            needs.append(SOCIAL_NOTES[read.social])
+        if read.checkin:
+            needs.append(CHECKIN_NOTES[read.checkin])
+    if ctx.prior_count:
+        needs.append(THREAD_NOTE)
+        note_prompt_rule("read.thread")
+    if read.response and read.social not in ("repair", "boundary"):
+        needs.append(RESPONSE_NOTES[read.response])
+        note_prompt_rule(f"read.response.{read.response}")
+    ctx.social_note = " ".join(needs) or None

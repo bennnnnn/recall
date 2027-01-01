@@ -416,3 +416,52 @@ async def test_both_reads_pass_on_whether_their_rules_are_fixed(monkeypatch, fix
     await yes_reads.both_answer(settings, "rules", ["a fact"], fixed_rules=fixed)
     await yes_reads.both_name_lines(settings, "rules", ["a fact"], fixed_rules=fixed)
     assert seen and set(seen) == {fixed}
+
+
+@pytest.mark.parametrize("second", [True, False, None])
+async def test_only_agreed_local_preferences_drop_from_a_mixed_line(monkeypatch, second):
+    line = "For this chat no questions. In general I like short replies. I work at a cafe."
+    ops = [
+        MemoryFactOp.model_validate({"confidence": 1.0, **fields})
+        for fields in [
+            {
+                "op": "update",
+                "type": "preference",
+                "text": "Avoid questions",
+                "quote": "no questions",
+            },
+            {
+                "op": "add",
+                "topic": "preferences",
+                "text": "Use short replies",
+                "quote": "I like short replies",
+            },
+            {"op": "add", "text": "User works at a cafe", "quote": "I work at a cafe"},
+        ]
+    ]
+    seen = []
+
+    async def read(settings, rules, schema, texts, *, fixed_rules=True):
+        seen.append((rules, list(texts)))
+        answer = True if len(seen) == 1 else second
+        if answer is None:
+            return None
+        return schema.model_validate(
+            {"items": [{"item": 1, "yes": answer}, {"item": 2, "yes": False}]}
+        )
+
+    monkeypatch.setattr(yes_reads, "_read", read)
+    monkeypatch.setattr(yes_reads.mock_llm, "should_mock_llm", lambda _: False)
+    kept = await pass_reads.settled_ops(
+        object(),
+        ops,
+        sources=[SourceLine(text=line), SourceLine(text="Remember my dog's birthday.")],
+        include_sensitive=False,
+        explicit_remember=False,
+    )
+    assert (
+        seen
+        == [(yes_reads.LOCAL_PREFERENCE, [f"fact: {op.text} | message: {line}" for op in ops[:2]])]
+        * 2
+    )
+    assert kept == (ops[1:] if second else ops)

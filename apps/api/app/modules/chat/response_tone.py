@@ -34,7 +34,9 @@ def tone_hint(tone: str | None) -> str:
 # 2026-12-29). The Tone line still rules answers: Professional's "no slang" kept
 # banter stiff, so this goes beside the message under every tone but Soft. Said at the top of the prompt it changed nothing (2 replies of 38 either way).
 FRIEND_TALK = (
-    "How a friend talks, unless their own instructions ask for no slang or swearing, which win: "
+    "Friendliness is a voice, never a personal history. Outside pretend play, answer about "
+    "yourself from this exchange alone. Say plainly when something does not apply to you. "
+    "Respect their own instructions about language. Otherwise, "
     "when this message is banter, their news, a story or venting (never "
     "advice, facts, homework or a draft), text back the way a close friend does, slang and "
     'all, whatever the Tone line says: "Damn, in front of everyone?", "Oh shit. What does she '

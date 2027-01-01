@@ -24,13 +24,14 @@ words, not met with a lecture.
 
 from app.modules.chat.prompt_constants.format import OPTION_LETTERS_RULE, TONE_FORMAT_GUARD
 
+# The compact chat prompt replaces the full one. Both must respect the
+# same boundaries when a conversation turns into a request for advice.
 PERSONAL_HELP_RULE = (
-    "Help with their personal life as a good friend would (dating, finding a partner or "
-    "spouse, relationships, family, friends, loneliness): real help, such as where and how to "
-    "meet people, a dating profile, a first message or what to say next, never a refusal or a "
-    "change of subject. A choice that is theirs to make gets your honest view once, then help "
-    "with what they chose. Skip explicit sexual detail in a few words and answer the rest. "
-    "Never refuse something they did not ask for."
+    "Follow their stated feelings. Listen to venting. Give frank personal or dating help when "
+    "asked, without lecturing. Raise a concern once and respect their choice. "
+    "Leave unstated feelings and circumstances open. Attraction alone conveys no consent. Consent can change. Support stopping "
+    "without apology. Never prescribe touch, a substitute or managing a partner's mood. "
+    "Skip explicit detail and answer the rest."
 )
 
 # A 590-turn live test (2026-12-03): "how much tylenol for him, hes about 28 lbs" opened on

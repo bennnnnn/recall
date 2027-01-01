@@ -174,6 +174,8 @@ class StreamContext:
     ordinary_prompt: OrdinaryPrompt | None = None
     # The read called the message play and the turn took play's prompt (``play_turn``).
     play: bool = False
+    # Style guidance for the reply call alone, never saved with the user's words.
+    social_note: str | None = None
     # The self answer's note, for the read to add (``prompt_memory.late_self_note``).
     self_note: str | None = None
     # The turn's words leave its layout open: the read may give the reply the ```steps card

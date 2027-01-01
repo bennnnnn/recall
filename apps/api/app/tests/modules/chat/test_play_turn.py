@@ -12,13 +12,16 @@ import pytest
 
 from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
-from app.modules.chat.prompt_constants.care import DISTRESS_RULE
+from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
+from app.modules.chat.prompt_constants.conversation import RESPONSE_NOTES, THREAD_NOTE
+from app.modules.chat.prompt_constants.everyday import EVERYDAY_LAYOUT, EVERYDAY_RULES
 from app.modules.chat.prompt_constants.format import READER_NOTE
-from app.modules.chat.prompt_constants.play import PLAY_HINT
+from app.modules.chat.prompt_constants.play import CHECKIN_NOTES, PLAY_HINT, SOCIAL_NOTES
 from app.modules.chat.response_tone import FRIEND_TALK
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -318,3 +321,259 @@ async def test_play_loads_no_to_do_list() -> None:
     assert "Pay rent" in "\n".join(str(m["content"]) for m in messages)
     assert out["play_context"]
     assert "Pay rent" not in str(out["play_context"])
+
+
+def _social_context(
+    play: bool, need: str, checkin: str = "other", response: str = "other"
+) -> StreamContext:
+    fields = decision_fields(
+        {
+            "subject": {"choice": "everyday"},
+            "think": {"noul": 0.1},
+            "hard": {"noul": 0.1},
+            "live": {"noul": 0.0},
+            "asked": {"noul": 0.0},
+            "play": {"noul": float(play)},
+            "social": {"choice": need},
+            "checkin": {"choice": checkin},
+            "response": {"choice": response},
+        },
+        has_earlier=True,
+    )
+    assert fields
+    return _ctx(TurnDecision.model_validate(fields))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "choice, plays, line",
+    [
+        ("support", True, "Everyone was invited except me 🙃"),
+        ("repair", True, "that was a bit much"),
+        ("boundary", False, "How do I tell my partner I want to stop?"),
+        ("boundary", True, "They keep pushing, though"),
+    ],
+)
+async def test_social_need_is_independent_of_conversation_format(
+    choice: str, plays: bool, line: str
+) -> None:
+    ctx = _social_context(plays, choice)
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is plays
+    assert ctx.prompt_messages[1]["content"] == ("play rules" if plays else "short rules")
+    assert ctx.social_note == SOCIAL_NOTES[choice]
+    assert ctx.prompt_messages[-1] == {"role": "user", "content": line}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"social": "other"},
+        {"social": "unknown"},
+        {"checkin": "unknown"},
+        {"checkin": "experience", "writes": True},
+        {"checkin": "courtesy", "subject": "maths"},
+        {"social": None},
+        {"social": "support", "subject": "physics"},
+        {"social": "repair", "work": True},
+        {"social": "support", "picture": "photo"},
+        {"social": "support", "writes": True},
+    ],
+)
+async def test_an_unrelated_or_unavailable_read_leaves_the_response_alone(
+    fields: dict[str, Any],
+) -> None:
+    ctx = _ctx(_read(**fields))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("layout", [EVERYDAY_LAYOUT, READER_NOTE])
+@pytest.mark.parametrize("need", ["repair", "boundary", "support", None])
+async def test_the_advice_layout_never_competes_with_an_interpersonal_limit(
+    layout: str, need: str | None
+) -> None:
+    ctx = _ctx(_read(social=need))
+    # As in production, the layout and safety guidance share a system message.
+    ctx.ordinary_prompt = None
+    ctx.prompt_messages[4]["content"] = (
+        f"{layout}\n\n{PLAY_HINT}\n\n{DISTRESS_RULE}\n\n{FRIEND_TALK}"
+    )
+    ctx.prompt_messages[-1]["content"] = ctx.user_message_content = "I wanted to stop."
+    await decide_from_the_read(ctx, _SETTINGS)
+    system = "\n".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
+    assert (layout in system) == (need in (None, "support"))
+    assert ctx.social_note == (SOCIAL_NOTES[need] if need else None)
+    assert (PLAY_HINT in system) == (need is None)
+    assert (FRIEND_TALK in system) == (need is None)
+    assert DISTRESS_RULE in system
+    assert ctx.prompt_messages[-1]["content"] == "I wanted to stop."
+
+
+@pytest.mark.asyncio
+async def test_missing_decision_keeps_the_same_interpersonal_rule_in_both_prompts() -> None:
+    case = next(case for case in _CASES if case["id"] == "branch:steps-career")
+    messages, out = await render(resolve(case, _DEFAULTS))
+    assert "ordinary" in out
+    assert PERSONAL_HELP_RULE in messages[0]["content"]
+    assert PERSONAL_HELP_RULE in EVERYDAY_RULES
+
+
+@pytest.mark.parametrize("play", [True, False])
+@pytest.mark.parametrize(
+    "need, checkin, line",
+    [
+        ("support", "courtesy", "They went without me again. Anyway, how was your night?"),
+        ("other", "experience", "What did you actually do before we started chatting?"),
+        ("other", "courtesy", "I finally got the keys! And how are you?"),
+        ("support", "unknown", "I'm hurt."),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_personal_question_and_a_disclosure_can_coexist(
+    play: bool, need: str, checkin: str, line: str
+) -> None:
+    ctx = _social_context(play, need, checkin)
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is play
+    assert ctx.social_note
+    assert (SOCIAL_NOTES["support"] in ctx.social_note) == (need == "support")
+    for kind, note in CHECKIN_NOTES.items():
+        assert (note in ctx.social_note) == (checkin == kind)
+    assert ctx.prompt_messages[-1]["content"] == line
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("layout", [READER_NOTE, EVERYDAY_LAYOUT])
+@pytest.mark.parametrize("checkin", ["courtesy", "experience"])
+async def test_a_personal_aside_keeps_the_rest_of_the_answers_layout(
+    layout: str, checkin: str
+) -> None:
+    ctx = _social_context(False, "other", checkin)
+    line = "How was your day? Also, compare renting and buying a home."
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    ctx.ordinary_prompt = None
+    ctx.prompt_messages[4]["content"] = f"{layout}\n\n{FRIEND_TALK}"
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note == CHECKIN_NOTES[checkin]
+    assert ctx.prompt_messages[4]["content"] == layout
+    assert ctx.prompt_messages[-1]["content"] == line
+
+
+@pytest.mark.asyncio
+async def test_a_refusal_draft_keeps_its_card_and_its_boundary() -> None:
+    ctx = _ctx(_read(social="boundary", writes=True, play=False))
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = (
+        "My partner and I are adults. I’m done kissing for tonight. Can you give me the words?"
+    )
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.writes_piece
+    assert ctx.social_note == SOCIAL_NOTES["boundary"]
+    assert ctx.prompt_messages[1]["content"] == "full rules"
+
+
+@pytest.mark.parametrize(
+    "earlier, changes, expected",
+    [
+        (False, {}, "everyday"),
+        (True, {}, "physics"),
+        (False, {"work": {"noul": 0.9}}, "physics"),
+        (False, {"picture": {"choice": "diagram"}}, "physics"),
+        (False, {"play": {"noul": 0.5}}, "physics"),
+        (False, {"social": {"choice": "support"}}, "physics"),
+        (False, {"subject": {"choice": "physics"}}, "physics"),
+        (
+            False,
+            {"subject": {"choice": "physics", "probabilities": {"physics": 0.8, "everyday": 0.2}}},
+            "physics",
+        ),
+        (
+            False,
+            {
+                "subject": {
+                    "choice": "physics",
+                    "probabilities": {"physics": 0.4, "maths": 0.36, "everyday": 0.24},
+                }
+            },
+            "physics",
+        ),
+    ],
+)
+def test_only_an_ambiguous_opener_can_use_the_social_read_to_break_a_split_vote(
+    earlier: bool, changes: dict[str, Any], expected: str
+) -> None:
+    # Real first-turn read of "i didn't get the position", rounded.
+    answers = {
+        "subject": {
+            "choice": "physics",
+            "probabilities": {"physics": 0.47, "everyday": 0.35, "maths": 0.09},
+        },
+        "picture": {"choice": "none"},
+        "play": {"noul": 0.59},
+        "social": {"choice": "support", "probabilities": {"support": 0.74}},
+        **{k: {"noul": 0.0} for k in ("think", "hard", "live", "asked")},
+        **changes,
+    }
+    fields = decision_fields(answers, has_earlier=earlier)
+    assert fields and fields["subject"] == expected
+    assert fields["social"] == ("support" if expected == "everyday" else None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("prior", [0, 2, 44, 80])
+@pytest.mark.parametrize("support", [True, False])
+async def test_thread_guidance_follows_the_chat_and_preserves_its_layout(
+    prior: int, support: bool
+) -> None:
+    ctx = _ctx(_read(play=False, social="support" if support else None))
+    ctx.prior_count = prior
+    line = "How did we leave things?"
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    notes = ctx.social_note or ""
+    assert notes.count(THREAD_NOTE) == int(prior > 0)
+    assert (SOCIAL_NOTES["support"] in notes) == support
+    assert ctx.prompt_messages[-1]["content"] == line
+    assert ctx.prompt_messages[4]["content"] == "short context"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [{"subject": "maths"}, {"work": True}, {"picture": "photo"}, {"writes": True}],
+)
+async def test_a_specialized_follow_up_keeps_its_own_instructions(fields: dict[str, Any]) -> None:
+    ctx = _ctx(_read(play=False, response="update", **fields))
+    ctx.prior_count = 40
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = "Write a letter to my friend."
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response", ["listen", "update", "recall", "unknown"])
+async def test_conversational_task_keeps_tone_checkin_and_layout(response: str) -> None:
+    ctx = _social_context(False, "support", "courtesy", response)
+    line = "I'm still nervous. How are you? Do you remember where I'm going?"
+    ctx.user_message_content = ctx.prompt_messages[-1]["content"] = line
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note
+    assert SOCIAL_NOTES["support"] in ctx.social_note
+    assert CHECKIN_NOTES["courtesy"] in ctx.social_note
+    for kind, note in RESPONSE_NOTES.items():
+        assert (note in ctx.social_note) == (kind == response)
+    assert ctx.prompt_messages[-1]["content"] == line
+    assert ctx.prompt_messages[4]["content"] == "short context"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("need", ["repair", "boundary"])
+async def test_a_limit_takes_priority_over_an_update(need: str) -> None:
+    ctx = _social_context(True, need, response="update")
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.social_note and SOCIAL_NOTES[need] in ctx.social_note
+    assert RESPONSE_NOTES["update"] not in ctx.social_note
