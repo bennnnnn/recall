@@ -102,9 +102,17 @@ _RAY_ROLE = re.compile(
 )
 
 
+_BETWEEN = re.compile(r"\bbetween\b[^.?!;]*$", re.I)
+
+
 def ray_angle_role(before: str) -> str | None:
     """Bind to the last named ray. Either branch can be outgoing."""
     matches = list(_RAY_ROLE.finditer(before))
+    if (between := _BETWEEN.search(before)) is not None and len(
+        {ray.lastgroup for ray in matches if ray.start() > between.start()}
+    ) > 1:
+        # "The angle between the incident and reflected rays" is neither ray's own.
+        return "outgoing"
     if matches:
         return matches[-1].lastgroup
     return "outgoing" if re.search(r"\boutgoing\b", before, re.I) else None

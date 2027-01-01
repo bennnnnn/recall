@@ -151,10 +151,13 @@ def _part_workings(result: PhysicsResult) -> tuple[PhysicsPartWorking, ...]:
     )
 
 
-def _with_conversions(solved: PhysicsResult, shown: PhysicsResult) -> PhysicsResult:
+def _with_conversions(
+    solved: PhysicsResult, shown: PhysicsResult, *, signed: bool = False
+) -> PhysicsResult:
     """The shown result, with a row for each value it shows in another unit.
 
     The substitution works in SI, so "49.2 L" needs the step from the 0.0492 m³ it gives.
+    ``signed``: the working states which way is positive, so its rows keep each value's sign.
     """
     if len(solved.quantities) != len(shown.quantities):
         return shown
@@ -162,7 +165,9 @@ def _with_conversions(solved: PhysicsResult, shown: PhysicsResult) -> PhysicsRes
     named = shown.substitutions[-1].split(" = ", 1)[0] if shown.substitutions else ""
     rows = tuple(
         conversion_row(
-            after.symbol or named, (before.value, before.unit), (after.value, after.unit)
+            after.symbol or named,
+            (_worked(before, signed=signed), before.unit),
+            (_worked(after, signed=signed), after.unit),
         )
         for before, after in zip(solved.quantities, shown.quantities, strict=True)
         # "meters" asked is the "m" solved: one unit, no step ("18000 m = 18000 m").
@@ -170,6 +175,10 @@ def _with_conversions(solved: PhysicsResult, shown: PhysicsResult) -> PhysicsRes
         != (unit_expression(after.unit) or after.unit)
     )
     return replace(shown, substitutions=(*shown.substitutions, *rows)) if rows else shown
+
+
+def _worked(item: QuantityResult, *, signed: bool) -> float:
+    return item.value if item.signed_value is None or not signed else item.signed_value
 
 
 # The solver's scene is the drawing: the model neither denies it nor draws its own, nor
@@ -217,7 +226,9 @@ def _solved_answer(intent: PhysicsIntent) -> PhysicsResult | None:
         )
         return None
     result = _with_conversions(
-        result, _in_context_units(intent, _in_the_asked_unit(intent, result))
+        result,
+        _in_context_units(intent, _in_the_asked_unit(intent, result)),
+        signed=positive_direction(intent) is not None,
     )
     if not _answers_the_question(intent, result):
         logger.info(
