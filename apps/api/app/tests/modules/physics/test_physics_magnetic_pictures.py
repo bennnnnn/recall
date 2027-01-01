@@ -508,3 +508,19 @@ def test_a_field_placed_by_sides_or_poles_draws_no_picture(field: str) -> None:
     """ "North pole at the top" was the heading north: its force arrow pointed backwards."""
     text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {field}. Find the force."
     assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"),
+    [
+        ("antiparallel to the positive y-axis", None),
+        ("opposite to the positive y-axis", None),
+        ("in the direction of +y", "+y"),
+    ],
+)
+def test_a_reversed_axis_is_never_drawn_as_the_axis_it_names(way: str, axis: str | None) -> None:
+    text = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform 0.3 T"
+        f" magnetic field {way}. Calculate the force and draw a diagram."
+    )
+    assert wire_projection(text) == (axis and ("current_out_of_page", axis))
