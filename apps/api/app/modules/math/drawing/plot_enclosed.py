@@ -9,6 +9,7 @@ Otherwise nothing is shaded.
 
 from __future__ import annotations
 
+import re
 from itertools import combinations, product
 from typing import Any
 
@@ -20,10 +21,11 @@ from app.modules.math.drawing.plot_check import contains_point, edge_function
 from app.modules.math.drawing.plot_items import Shade
 from app.modules.math.drawing.plot_labels import point_text
 from app.modules.math.drawing.plot_scene import DrawnPoint, DrawnRegion, Scene, Shaded
-from app.modules.math.drawing.real_curve import RealFunction
+from app.modules.math.drawing.real_curve import RealFunction, X
 
 _SAMPLES = 120
 _MOST_CORNERS = 3
+_SHADE = re.compile(r"\b(?:shade|shading|fill)\b")
 
 
 def _part(
@@ -52,6 +54,38 @@ def _outside(edge: RealFunction, one: RealFunction, two: RealFunction, a: float,
     low, high = np.minimum(u, v), np.maximum(u, v)
     gap = 1e-9 * (1.0 + np.abs(high))
     return not bool(np.any((found > low + gap) & (found < high - gap)))
+
+
+def complete_enclosure(words: str, scene: Scene) -> None:
+    """Complete an omitted bounded region only when the three lines
+    determine it uniquely. The ordinary corner and domain checks still apply."""
+    if scene.regions or len(scene.curves) + len(scene.lines) != 2:
+        return
+    # Require one positive instruction naming both a bounded region and its axis. An
+    # unrelated axis elsewhere is no third edge, and another instruction's "do not" (label
+    # the intersections) is not about the shading.
+    told = next((c for c in re.split(r"[.;?!]", words) if _SHADE.search(c)), None)
+    if told is None or re.search(
+        r"\b(?:not|without|except|outside|y[ -]axis)\b|n['\u2019]t\b", told
+    ):
+        return
+    region = _SHADE.split(told, maxsplit=1)[1]
+    if not re.search(r"\b(?:enclosed|bounded|triangle)\b", region):
+        return
+    # Infer an edge only from the boundary list. Later tasks can name
+    # another axis, and an explicit equation is not an omitted boundary.
+    if "=" in region or not re.search(
+        r"\b(?:and|with|by|against)\s+(?:the\s+)?x[ -]axis\b(?!\s+intercepts?\b)", region
+    ):
+        return
+    names = [*scene.curves, *scene.lines]
+    if not scene.curves or not all(names):
+        return
+    for name in names:
+        edge = edge_function(name, scene)
+        if edge is None or not edge.expr.is_polynomial(X) or edge.expr.as_poly(X).degree() != 1:
+            return
+    enclosed(Shade(item="shade", between=[*names, "x-axis"]), scene)
 
 
 def enclosed(item: Shade, scene: Scene) -> None:
@@ -98,7 +132,11 @@ def enclosed(item: Shade, scene: Scene) -> None:
             y = y if y is not None else Float(fns[i].at(x), 12)
             scene.add_point(
                 DrawnPoint(
-                    float(exact), float(y), point_text(exact, y), held=(float(exact), float(y))
+                    float(exact),
+                    float(y),
+                    point_text(exact, y),
+                    held=(float(exact), float(y)),
+                    meet=True,
                 )
             )
         low, high = min(c for _, c in placed), max(c for _, c in placed)
