@@ -16,10 +16,16 @@ _VOLTAGE = var("V", "V", "volt")
 STORED_CHARGE_MARKER = "nonzero_initial_charge"
 _STORED = re.compile(
     r"\b(?:pre[- ]?charged|(?:already|previously|initially|partly|partially|fully|half)[ -]charged|"
-    r"(?:initial|residual|stored|existing|non[- ]?zero)\s+(?:charge|voltage)|"
+    # "The stored charge" alone is what a question asks for, not how it starts.
+    r"(?:initial|residual|existing|non[- ]?zero)\s+(?:charge|voltage)|"
+    r"with (?:an? )?stored (?:charge|voltage)|"
     r"(?:starts?|begins?)\s+(?:charged|with (?:a )?(?:charge|voltage)))\b"
 )
-_EMPTY = re.compile(r"\b(?:uncharged|initially empty|zero initial (?:charge|voltage))\b")
+_EMPTY = re.compile(
+    r"\b(?:uncharged|initially empty|zero initial (?:charge|voltage)"
+    r"|initial (?:charge|voltage)(?: across it| on it)?\s*(?:is|was|of|=)\s*(?:zero|0(?:\s*[vc])?)"
+    r"(?!\.?\d))\b"
+)
 
 
 def starts_empty(lower: str) -> bool | None:
