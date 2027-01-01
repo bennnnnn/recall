@@ -160,6 +160,8 @@ class _Env:
     exact: set[str] = field(default_factory=set)
     # The last chain of each name, and the unit each name was last written in.
     chains: dict[str, Chain] = field(default_factory=dict)
+    # The units of the statement being read: its result may end in cm.
+    line_units: set[str] = field(default_factory=set)
 
     def carry(self, written: str, value: float) -> None:
         """``written`` stands for ``value`` from now on, unless it is a given or another
@@ -299,6 +301,7 @@ def _statement(
     going_on = current is not None and follows and current.name == name and not current.shown
     chain = current if going_on and current is not None and not current.broken else None
     units = [unit_after(part.strip()) for part in parts]
+    env.line_units = set(units)
     for index in range(1, len(parts)):
         part = parts[index].strip()
         if chain is not None:
@@ -433,7 +436,7 @@ def _reach(plain: str, env: _Env, placed: set[str]) -> float:
 
 def _start(name: str, part: str, unit: str, at: int, env: _Env, formula: str) -> Chain | None:
     """A new chain from its first form of numbers; None while the part holds a name."""
-    named, misput = _named_inputs(formula, part, env, unit)
+    named, misput = _named_inputs(formula, part, env)
     sides = _resolved(part, env, named)
     if sides is None:
         alias = env.known_name(_name_of(part))
@@ -467,9 +470,7 @@ def _worked(plain: str) -> bool:
     return OPERATOR.search(plain.lstrip("-+").replace("e-", "e")) is not None
 
 
-def _named_inputs(
-    formula: str, method: str, env: _Env, written: str
-) -> tuple[dict[str, float], bool]:
+def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float], bool]:
     """Each number the method puts in for a name of its formula that rounds the name's
     value: that value ("\\frac{2\\pi}{1.087 \\times 10^{-3}}" for "\\frac{2\\pi}{\\omega}"); and
     whether one was put in a power of ten off it ("6.245 \\times 10^7" for sigma = 6.245e6),
@@ -498,7 +499,7 @@ def _named_inputs(
                 and math.isclose(si, abs(value))
                 and ten_fold(si, float(number))
                 and not written_in(
-                    float(number), si, {written, *(c.unit for c in env.chains.values())}
+                    number, si, unit, env.line_units | {c.unit for c in env.chains.values()}
                 )
             ):
                 found[key_of(number)] = si

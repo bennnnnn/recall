@@ -577,6 +577,13 @@ def test_a_converted_given_is_not_a_power_of_ten_slip(
     [
         (r"2.35\,\mathrm{m}", r"80\,\mathrm{cm}", "235 - 80", r"155\,\mathrm{cm}"),
         (r"1.25\,\mathrm{kg}", r"340\,\mathrm{g}", "1250 - 340", r"910\,\mathrm{g}"),
+        # Rounded as it is converted: 2/3 m is 66.67 cm.
+        (
+            r"\frac{2}{3} = 0.6667\,\mathrm{m}",
+            r"10\,\mathrm{cm}",
+            "66.67 - 10",
+            r"56.67\,\mathrm{cm}",
+        ),
     ],
 )
 def test_a_value_converted_inside_the_substitution_is_no_slip(
@@ -587,3 +594,20 @@ def test_a_value_converted_inside_the_substitution_is_no_slip(
     corrected, notes = held_to_chains(reply, "")
     assert corrected == reply
     assert notes.slip is None
+
+
+def test_the_result_s_unit_says_what_the_line_was_converted_to() -> None:
+    working = "$L_0 = 2.35\\,\\mathrm{m}$\n$L = 2L_0 = 2 \\times 235 = 470\\,\\mathrm{cm}$"
+    reply = working + _card(r"L = 470\,\mathrm{cm}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_a_slip_is_no_conversion_into_another_kind_s_unit() -> None:
+    working = (
+        "$F = 1.25\\,\\mathrm{N}$\n$r = 10\\,\\mathrm{cm}$\n$m = 2\\,\\mathrm{kg}$\n"
+        "$a = \\frac{F}{m} = \\frac{125}{2} = 62.5\\,\\mathrm{m/s^2}$"
+    )
+    corrected, _ = held_to_chains(working + _card(r"a = 62.5\,\mathrm{m/s^2}"), "")
+    assert "0.625" in corrected or "0.63" in corrected

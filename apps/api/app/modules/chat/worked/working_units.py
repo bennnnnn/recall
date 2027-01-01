@@ -30,6 +30,8 @@ from pint import Unit
 from pint.errors import PintError
 
 from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.tex_spread import half_place
+from app.modules.chat.worked.working_numbers import ROUNDING_EDGE
 from app.services.units import get_unit_registry
 
 # A unit written but not read for certain: its text follows, so two such units still differ.
@@ -221,15 +223,19 @@ def _operated(op: ast.operator, left: Any, right: Any) -> Any:
     return None
 
 
-def written_in(number: float, value: float, units: set[str]) -> bool:
-    """``number`` is the SI ``value`` in one of ``units``, those the working writes: 235 for
-    2.35 m where the other length is "80 cm" and the line ends in cm."""
-    return any(
-        unit
-        and (base := in_base_units(number, unit)) is not None
-        and math.isclose(base, value, rel_tol=1e-9)
-        for unit in units
-    )
+def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
+    """``number`` is the SI ``value``, kept in ``unit``, in another unit of that kind among
+    those ``written`` in the working, its own line or an earlier one: 235 for 2.35 m where the other length is
+    "80 cm" or the line ends in cm, 66.67 for 2/3 m. 125 for 1.25 N is none beside a "10 cm"."""
+    kind = quantity_unit(unit)
+    for other in written:
+        read = quantity_unit(other)
+        if kind is None or read is None or read.dimensionality != kind.dimensionality:
+            continue
+        size = in_base_units(1.0, other)
+        if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
+            return True
+    return False
 
 
 # How near a whole power of ten two values must be (log10): 0.5% either way.
