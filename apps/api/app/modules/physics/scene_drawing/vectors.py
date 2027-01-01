@@ -288,7 +288,8 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
     ):
         # A model's outgoing sum would answer the opposite question.
         scene = stated_displacements(question)
-        return [scene] if scene else []
+        if scene or to_origin(question):
+            return [scene] if scene else []
     arrows = _checked(described, question)
     if arrows is None:
         return []
@@ -312,7 +313,9 @@ def described_vectors(body: str, texts: Sequence[str]) -> list[SimulationBlockSp
     resultant = described.resultant and not _asks_a_difference(question, arrows)
     if described.quantity == "displacement" and arrows:
         first = min(a.given.start for a in arrows)
-        resultant = resultant and asks_about_trip(question[:first])
+        resultant = (
+            resultant and requested_leg(question) is None and asks_about_trip(question[:first])
+        )
     try:
         return laid_out(arrows, described.layout, described.quantity, resultant, question, after)
     except ValueError as exc:  # a layout the scene schema refuses is no picture

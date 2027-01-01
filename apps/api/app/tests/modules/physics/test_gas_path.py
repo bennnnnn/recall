@@ -46,6 +46,20 @@ def test_attached_output_units(text: str, expected: str | None) -> None:
             450,
         ),
         (
+            "A gas expands from 2 L to 5 L at constant pressure 150 kPa. Find the work, then draw a P-V graph.",
+            2,
+            5,
+            150,
+            450,
+        ),
+        (
+            "A gas expands from 2 L to 5 L at a constant pressure of 150 kPa. No heat is lost. Plot the PV graph.",
+            2,
+            5,
+            150,
+            450,
+        ),
+        (
             "A gas is compressed from 6 L to 2 L at constant pressure 100 kPa. Draw its PV graph.",
             6,
             2,
@@ -80,6 +94,17 @@ def test_area_and_playback_follow_the_order_of_states(
 @pytest.mark.parametrize(
     "setup",
     [
+        "from 2 L to 5 L at pressure 150 kPa that isn't held constant",
+        "from 2 L to 5 L at constant pressure of 150 kPa (gauge)",
+        "from 2 L to 5 L at constant pressure 150 kPa above atmospheric pressure",
+        "from 2 L to 5 L at constant pressure 150 kPa, followed by cooling at constant volume",
+        "from 2 L to 5 L at constant pressure 150 kPa and is compressed back to its initial state",
+        "from 2 L to 5 L at non-constant pressure, initially 150 kPa",
+        "from 2 L to 5 L at nonconstant pressure, initially 150 kPa",
+        "from 2 L to 5 L at 150 kPa but not at constant pressure",
+        "from 2 L to 5 L at 150 kPa in a non-isobaric process",
+        "from 2 L to 5 L at constant pressure 150 kPa then returns to the start",
+        "from 2 L to 5 L at constant pressure 150 kPa, then cools. Then graph it",
         "at constant temperature from 2 L to 5 L with initial pressure 150 kPa",
         "at constant pressure 200 kPa with volumes 2 L and 5 L",
         "at constant pressure 200 kPa from 2 L to 5 L then back to 2 L",
@@ -89,3 +114,52 @@ def test_area_and_playback_follow_the_order_of_states(
 )
 def test_ambiguous_or_incomplete_isobar_has_no_area(setup: str) -> None:
     assert not problem_fences([], f"A gas expands {setup}. Draw a P-V graph.", [], True)
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        "non-constant pressure, initially 150 kPa",
+        "constant pressure of 150 kPa (gauge)",
+        "constant pressure 150 kPa followed by cooling at constant volume",
+        "150 kPa in a non-isobaric expansion",
+    ],
+)
+def test_no_checked_work_for_an_unsupported_process(constraint: str) -> None:
+    q = f"A gas expands from 2 L to 5 L at {constraint}. Draw a P-V graph. Can I find the exact work?"
+    intent = extract_physics_intent(q)
+    assert intent is None or intent.physics_op != "isobaric_work"
+    assert not problem_fences([], q, [], True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reference", ["(gauge)", "above atmospheric pressure", "relative to ambient"]
+)
+async def test_reference_pressure_reaches_the_unverified_reply(reference: str) -> None:
+    from app.modules.physics.prompt import build_physics_augmentation
+
+    q = f"A gas expands from 2 L to 5 L at constant pressure 150 kPa {reference}. Find the work."
+    note, block, _, _ = await build_physics_augmentation(q, Settings(), needs_subject=True)
+    assert block is None
+    assert note and "absolute pressure" in note and "reference pressure" in note
+
+
+@pytest.mark.parametrize(
+    "asked", ["the change in temperature in °C with all steps", "the temperature rise in °C"]
+)
+def test_a_temperature_change_in_celsius_moves_no_zero(asked: str) -> None:
+    intent = extract_physics_intent(
+        f"A 1 kg object absorbs 42000 J. Its specific heat capacity is 4200 J/kg/K. Find {asked}."
+    )
+    assert intent
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block and block.canonical_answer == "10 °C"
+
+
+def test_heated_and_expands_is_one_isobar() -> None:
+    setup = "A gas is heated and expands from 2 L to 5 L at constant pressure 150 kPa. "
+    intent = extract_physics_intent(setup + "Find the work.")
+    assert intent and intent.physics_op == "isobaric_work"
+    assert problem_fences([], setup + "Find the work. Draw a P-V graph.", [], True)
+    assert not problem_fences([], setup + "Using PV=nRT, draw a V-T graph.", [], True)

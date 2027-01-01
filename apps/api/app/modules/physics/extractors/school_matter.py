@@ -18,6 +18,7 @@ from app.modules.physics.extractors.unit_patterns import (
     MASS_UNITS,
     NUMBER,
 )
+from app.modules.physics.isobar import single_isobar
 from app.modules.physics.schemas import PhysicsIntent
 
 
@@ -106,7 +107,7 @@ def extract_thermal(text: str, lower: str) -> PhysicsIntent | None:
             {"moles": moles[0], "temp": temp[0]},
             {"moles": "mol", "temp": "K"},
         )
-    if "isobaric" in lower:
+    if "isobaric" in lower and single_isobar(text):
         pressure = _one(text, _PRESSURE)
         volumes = ordered_values(text, _VOLUME)
         if pressure is None or len(volumes) != 2:

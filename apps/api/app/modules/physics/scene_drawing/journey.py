@@ -32,6 +32,11 @@ def to_origin(question: str) -> bool:
     return _TO_ORIGIN.search(question) is not None
 
 
+_WHOLE = re.compile(r"\b(?:resultant|net|total|overall)\b", re.I)
+# "… of a walker who goes": the body whose trip it is, and the trip's own words after it.
+_WALKER = re.compile(
+    r"\s+(?:of|for)\s+(?:a|an|the)\s+(?:\w+\s+){1,2}(?:who|that|which)\b.*", re.I | re.S
+)
 _ORDER = ("first", "second", "third", "fourth", "fifth")
 _LEG = re.compile(
     rf"\b({'|'.join(_ORDER)}|last|[1-5](?:st|nd|rd|th))\s+(?:displacement|leg|vector)\b",
@@ -42,7 +47,8 @@ _LEG = re.compile(
 def requested_leg(question: str) -> int | None:
     """Index of a single requested segment, in travel order. Last is -1."""
     mentions = list(_LEG.finditer(question))
-    if len(mentions) != 1 or to_origin(question):
+    # "The last leg and the resultant": the whole journey is asked too.
+    if len(mentions) != 1 or to_origin(question) or _WHOLE.search(question):
         return None
     mention = mentions[0]
     clause = re.split(r"[.?!:;]", question[: mention.start()])[-1]
@@ -58,7 +64,10 @@ def asks_about_trip(prefix: str) -> bool:
     """Every leading ask must describe the trip, even if a later one just asks to draw."""
     for clause in re.split(r"[.?!:;]", prefix):
         verb = ASK_VERBS.search(clause)
-        if verb and not _RESULT_REQUEST.fullmatch(_TO_ORIGIN.sub(" ", clause[verb.end() :])):
+        if verb is None:
+            continue
+        asked = _WALKER.sub("", clause[verb.end() :])
+        if not _RESULT_REQUEST.fullmatch(_TO_ORIGIN.sub(" ", asked)):
             return False
     return True
 

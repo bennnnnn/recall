@@ -207,3 +207,47 @@ async def test_bearing_of_a_leg(which: str, expected: str, before: bool) -> None
     q = (f"{ask}: {setup}" if before else f"{setup}. {ask}") + ". Draw the vectors."
     note, _, _, _ = await build_physics_augmentation(q, Settings())
     assert note and expected in note and "333.43°" not in note
+
+
+def _labels(question: str, *sizes: str, resultant: bool) -> list[str]:
+    headings = {"6 m": "west", "8 m": "north", "2 m": "east"}
+    description = json.dumps(
+        {
+            "kind": "vectors",
+            "layout": "chain",
+            "quantity": "displacement",
+            "arrows": [{"size": size, "direction": headings[size]} for size in sizes],
+            "resultant": resultant,
+        }
+    )
+    (fence,) = problem_fences([description], question, [], True)
+    return [v["label"] for v in json.loads(fence.splitlines()[1])["vectors"]]
+
+
+def test_a_leg_and_the_resultant_asked_together_keep_the_resultant() -> None:
+    q = (
+        "A walker goes 6 m west then 8 m north then 2 m east. Find the displacement of the last "
+        "leg and the resultant displacement. Draw the vectors and resultant."
+    )
+    assert _labels(q, "6 m", "8 m", "2 m", resultant=True)[-1] == "R = 8.94 m"
+
+
+def test_an_unread_connecting_verb_keeps_the_described_legs() -> None:
+    q = (
+        "A walker goes 6 m west then walks 8 m north. Find the bearing of the last "
+        "displacement. Draw the vectors."
+    )
+    for resultant in (False, True):
+        assert _labels(q, "6 m", "8 m", resultant=resultant) == ["6 m", "8 m"]
+
+
+def test_a_leading_ask_may_name_the_walker() -> None:
+    q = "Find the {} displacement of a walker who goes 6 m west then 8 m north. Draw the vectors."
+    assert _labels(q.format("resultant"), "6 m", "8 m", resultant=True)[-1] == "R = 10 m"
+    assert _labels(q.format("last"), "6 m", "8 m", resultant=True) == ["6 m", "8 m"]
+
+
+async def test_the_journey_picture_is_no_checked_answer() -> None:
+    q = "A displacement is 6 m west then 8 m north. Find its magnitude and bearing. Draw the vectors."
+    _, block, _, _ = await build_physics_augmentation(q, Settings())
+    assert block and block.picture_only and block.canonical_fence

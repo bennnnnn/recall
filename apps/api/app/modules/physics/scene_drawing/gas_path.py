@@ -7,28 +7,23 @@ import re
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number
+from app.modules.physics.isobar import single_isobar
 from app.modules.physics.scene_drawing.describe import conditional_setup
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 
+# The graph's name, never the law: "Using PV = nRT, draw a V-T graph".
 _PV = re.compile(
-    r"\b(?:p\s*[-\u2013\u2212]?\s*v|pressure\s*(?:[-\u2013]|vs\.?|versus|against)\s*volume)\b", re.I
-)
-_ISOBAR = re.compile(
-    r"\b(?:isobaric(?:ally)?|(?:constant|fixed|uniform) pressure"
-    r"|pressure (?:is |remains |held )?constant)\b",
+    r"\b(?:p\s*[-\u2013\u2212]?\s*v(?!\s*=)|pressure\s*(?:[-\u2013]|vs\.?|versus|against)\s*volume)\b",
     re.I,
-)
-_OTHER_PATH = re.compile(
-    r"\b(?:cycle|isothermal\w*|adiabatic\w*|isochoric\w*|stages?|then)\b", re.I
 )
 
 
 def pressure_volume_path(question: str) -> GraphBlockSpec | None:
     """An ordered pair of volumes at one pressure. A heat transfer does
     not affect the P-V path. No inference from two unordered states."""
-    if not _PV.search(question) or not _ISOBAR.search(question):
+    if not _PV.search(question) or not single_isobar(question):
         return None
-    if conditional_setup(question) or _OTHER_PATH.search(question):
+    if conditional_setup(question):
         return None
     stated = Stated.of(question)
     volumes = [v for v in stated.left if v.dimension == dimension_of("m^3")]
