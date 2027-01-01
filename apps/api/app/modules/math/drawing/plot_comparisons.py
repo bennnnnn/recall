@@ -8,8 +8,16 @@ from typing import Any
 
 from sympy import Symbol
 
+from app.modules.math.drawing.plot_formula_text import as_written
 from app.modules.math.drawing.plot_items import MAX_PLOT_CURVES
-from app.modules.math.drawing.plot_question import Clause, Domain, PlotQuestion, Written
+from app.modules.math.drawing.plot_question import (
+    TASK_CLAUSES,
+    Clause,
+    Domain,
+    PlotQuestion,
+    Written,
+    read_plot_question,
+)
 from app.modules.math.drawing.plot_reading import Condition, number, plain
 from app.modules.math.drawing.plot_x import intervals
 from app.modules.math.solve.school_ops import taylor_terms
@@ -62,11 +70,7 @@ def _substitute_raw(expr: Any, parameter: Any, value: Any) -> Any:
     return expr.func(*args, evaluate=False)
 
 
-def _family(text: str, question: PlotQuestion) -> list[Written]:
-    definitions = {w.expr: w for w in reversed(question.formulas) if w.defines}
-    if len(definitions) != 1:
-        return []
-    (formula,) = definitions.values()
+def _family(text: str, formula: Written) -> list[Written]:
     # One letter beside x, or alone: "y = a for a = 1, 2, 3" is three horizontal lines.
     parameters = formula.expr.free_symbols - {_X}
     if len(parameters) != 1:
@@ -99,7 +103,9 @@ def _series(text: str) -> list[Written]:
         nonzero_terms=request.combo_n,
     )
     polynomial = terms.subs(x, x - centre)
-    return [Written("y", source, True), Written("y", polynomial, True)]
+    # The function keeps the holes it is written with; its polynomial has none.
+    raw = as_written(request.expr, source)
+    return [Written("y", source, True, raw), Written("y", polynomial, True)]
 
 
 # An instruction about a part of the picture: its interval is that part's, and the curves go
@@ -108,7 +114,8 @@ _PART_TASK = re.compile(r"\b(?:shad\w*|areas?|regions?|integra\w*|average|rectan
 
 
 def _without_tasks(text: str) -> str:
-    return " ".join(s for s in re.split(r"(?<=[.;?!])\s+", text) if not _PART_TASK.search(s))
+    clauses = (c for s in re.split(r"(?<=[.;?!])\s+", text) for c in TASK_CLAUSES.split(s))
+    return " ".join(c for c in clauses if not _PART_TASK.search(c))
 
 
 def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, list[Written]]:
@@ -116,10 +123,13 @@ def comparison_curves(text: str, question: PlotQuestion) -> tuple[PlotQuestion, 
     endpoints, labels, deduplication, sampling, and the plot size limit."""
     try:
         source = plain(text)
-        members = _family(source, question)
+        # The family is its own message's one formula: an older graph's is none of it.
+        own_formulas = read_plot_question((text,)).formulas
+        written = {w.expr: w for w in reversed(own_formulas) if w.defines}
+        original = next(iter(written.values())) if len(written) == 1 else None
+        members = _family(source, original) if original is not None else []
         own = None
-        if members:
-            original = next(w for w in question.formulas if w.defines)
+        if members and original is not None:
             own = question.domain_of(original.expr)
         else:
             members = _series(source)

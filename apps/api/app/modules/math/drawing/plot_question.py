@@ -91,7 +91,7 @@ _SENTENCE_END = re.compile(r"[.;!?]")
 # Where one task ends and another begins within a sentence ("..., and the area enclosed by",
 # "... for -3 ≤ x ≤ 3 and shade the region ...", "... for -3 ≤ x ≤ 3, shading the region"):
 # a curve's domain is the region's interval only when the area wording shares its clause.
-_TASK_CLAUSES = re.compile(
+TASK_CLAUSES = re.compile(
     # A comma before "and/then" or a task's verb, a semicolon, "and/then" before a task,
     # "and" before another area, and a participle that starts one ("..., shading the
     # region", "... -3 ≤ x ≤ 3 shading ..."); never a comma in a list of edges ("y = x², the
@@ -370,7 +370,7 @@ def _ties(text: str, letters: frozenset[str]) -> list[tuple[Interval, tuple[Any,
     (a curve's own domain stated in one is the region's interval too)."""
     found: list[tuple[Interval, tuple[Any, ...], bool]] = []
     for sentence in _SENTENCES.split(text):
-        for clause in _TASK_CLAUSES.split(sentence):
+        for clause in TASK_CLAUSES.split(sentence):
             stated = intervals(clause, letters)
             if stated:
                 said = tuple(

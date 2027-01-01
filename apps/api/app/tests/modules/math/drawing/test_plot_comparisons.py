@@ -141,6 +141,17 @@ def test_a_shaded_interval_does_not_cut_the_curves() -> None:
     assert len(plot.curves) == 2 and all(c.segments[0][0][0] < 0 for c in plot.curves)
 
 
+def test_bounds_beside_a_shading_clause_are_the_curves() -> None:
+    plot = _plot("Graph y=a*x for a=1,2 on [0,3] and shade between the curves from x=0 to x=2.")
+    assert [(c.segments[0][0][0], c.segments[-1][-1][0]) for c in plot.curves] == [(0, 3), (0, 3)]
+
+
+def test_a_taylor_source_keeps_its_hole() -> None:
+    plot = _plot("Plot the Taylor polynomial of degree 2 for x^2/x+x^3 at 1 on [-1,2].")
+    assert sorted(len(c.segments) for c in plot.curves) == [1, 2]
+    assert any(p.open and (p.x, p.y) == (0, 0) for p in plot.points)
+
+
 def test_members_meeting_far_away_are_marked_there() -> None:
     plot = _plot("Graph y=a*x+a^2 for a=10,20. Label their intersection.")
     assert {(p.x, p.y) for p in plot.points if p.label} == {(-30, -200)}
@@ -152,5 +163,7 @@ def test_a_follow_up_is_held_to_the_family_it_points_at() -> None:
     for another graph ("graph its derivative"), and draws none of them."""
     family = ("Graph y=a*x for a=1,2,3.",)
     assert len(_plot("Now graph it.", "x", "2*x", "3*x", before=family).curves) == 3
+    older = (*family, "Graph y=x^2.")
+    assert len(_plot("Now graph it.", "x", "2*x", "3*x", before=older).curves) == 3
     assert not drawn_fences([], ["Graph its derivative.", *family], "")
     assert len(_plot("Graph y=x^2+1.", "x^2+1", before=family).curves) == 1
