@@ -68,7 +68,7 @@ MATH_INTENT_HINT = (
     "`$4! = 4 \\times 3 \\times 2 \\times 1 = 24$`, then stop: no banter, headers or "
     "fun facts, and no general $n! = n(n-1)\\cdots 1$ lecture unless they asked what the "
     "operator means.\n"
-    "  - Carry each calculation through to the result before its single answer card. "
+    "  - Use the worked layout. Finish the calculation before its single answer card. "
     "Keep the number out of headings and unrelated callouts. Show the steps in "
     "`$...$`.\n"
     "  - Name a standard law or identity once where it justifies a move (the zero-exponent "
