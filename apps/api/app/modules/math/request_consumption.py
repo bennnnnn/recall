@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from app.modules.math.function_calls import functions_dropped
 from app.modules.math.match.asked_operations import unasked_reading
+from app.modules.math.match.equation_check import checked_complex_polynomial
 from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.turn_reading.readable import RESTRICTING_WORDS
@@ -296,7 +297,12 @@ def audit_math_request(text: str, intent: MathIntent) -> ConsumptionAudit:
         ) + " ".join(part for part in (intent.lhs, intent.rhs) if part)
         if not _POINT_LITERAL.search(sides):
             leftovers.append("a point beside the equation, not its solutions")
-    has_unrepresented_domain = bool(_NONDEFAULT_DOMAIN.search(text))
+    # Only a bound equation carries its domain into the verified solver.
+    has_unrepresented_domain = bool(_NONDEFAULT_DOMAIN.search(text)) and not (
+        intent.kind == "equation"
+        and intent._request_text == text.strip()
+        and checked_complex_polynomial(text, intent.lhs or "", intent.rhs or "", intent.variable)
+    )
     if _linked_equality_would_be_dropped(text, intent):
         has_unrepresented_domain = True
     if _SIGNED_OUTPUT_RESTRICTION.search(text):

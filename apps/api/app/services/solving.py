@@ -168,6 +168,7 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # problem line is the question itself (a derivative or an integral to evaluate).
     given_label: str = GIVEN
     check_latex: str | None = None
+    check_rule: str | None = None
     alternate_method_note: str | None = None
     # The worked layout for a closed result (formula, then substitution). Unlike
     # ``direct_reply`` it is shown only after every direct-reply guard passes,

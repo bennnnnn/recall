@@ -433,13 +433,13 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
 
     def tried(candidate: str) -> MathIntent | None:
         intent = _extract_math_intent(candidate)
-        if (
-            intent is None
-            or not request_consumption_complete(candidate, intent)
-            or (aggregates is not None and not request_consumption_complete(normalized, intent))
-        ):
+        if intent is None:
             return None
         intent._request_text = text.strip()
+        if not request_consumption_complete(candidate, intent) or (
+            aggregates is not None and not request_consumption_complete(normalized, intent)
+        ):
+            return None
         if is_declined(intent):
             declined.append(intent)
             return None

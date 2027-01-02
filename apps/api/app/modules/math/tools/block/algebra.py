@@ -22,20 +22,20 @@ from app.modules.math.solve.equation_conditions import (
     where_defined,
     zero_power_bases,
 )
+from app.modules.math.solve.equations import solve_equation_with_roots
 from app.modules.math.solve.key_steps import (
     KeyStep,
-    equation_check_latex,
     equation_key_steps,
     rewrite_label,
     stringify_key_steps,
     used_factor_trace,
     written_side,
 )
-from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import parse_equation as parse_eq
 from app.modules.math.solve.real_domain import with_rejected_roots
 from app.modules.math.solve.step_rules import (
     evaluate_powers,
+    negative_discriminant_check,
     substitution_check,
     with_powers_evaluated,
 )
@@ -205,16 +205,22 @@ def _written_given(
     return written, [KeyStep(label=label, formula=evaluated), *key_steps]
 
 
-def _typed_check(intent: MathIntent, lhs: Any, rhs: Any) -> str | None:
+def _typed_check(intent: MathIntent, lhs: Any, rhs: Any, roots: tuple[Any, ...]) -> str | None:
     """The check substitutes into the equation as typed, else the solver's sides."""
+    from sympy import latex
+
     variable = intent.variable or "x"
     left = written_side(intent.lhs or "", [variable])
     right = written_side(intent.rhs or "", [variable])
-    if left is not None and right is not None:
-        typed = substitution_check(left[1], right[1], lhs, rhs, variable)
-        if typed is not None:
-            return typed
-    return equation_check_latex(lhs, rhs, variable)
+
+    return substitution_check(
+        left[1] if left else latex(lhs),
+        right[1] if right else latex(rhs),
+        lhs,
+        rhs,
+        variable,
+        roots,
+    )
 
 
 def equation_answer(result: Any, variable: str) -> str:
@@ -292,38 +298,18 @@ def _left_out_step(result: MathSolveResult, left_out: list[str]) -> list[KeyStep
     return [KeyStep(label="Reject excluded values", formula=kept, conditions=conditions)]
 
 
-def _decimals(
-    intent: MathIntent, eq: EquationInput, lhs: Any, rhs: Any, result: MathSolveResult
-) -> list[str]:
-    """Each root of the answer to six figures, or none where they can't be worked out."""
-    approximations: list[str] = []
-    with sympy_decline():
-        from sympy import Eq, Symbol, latex, simplify, solve
+def _decimals(roots: tuple[Any, ...] | None, lhs: Any, rhs: Any, variable: str) -> list[str]:
+    """Approximate the answer roots. Periodic sets use representative values."""
+    from sympy import Eq, latex, solve
 
-        variable = next(
-            (
-                symbol
-                for symbol in getattr(lhs, "free_symbols", set())
-                | getattr(rhs, "free_symbols", set())
-                if str(symbol) == (intent.variable or "x")
-            ),
-            Symbol(intent.variable or "x"),
-        )
-        # An odd root of a negative is real here, as the solver has it: ``x^(2/3) = 2`` has two.
-        values = real_odd_root_solutions(lhs, rhs, variable) or solve(Eq(lhs, rhs), variable)
-        if not eq.complex_roots and any(value.is_real for value in values):
-            # The answer to ``x^4 = 16`` is 2 and -2: 2i and -2i are not in it.
-            values = [value for value in values if value.is_real is not False]
-        # One rejected, or that the written equation leaves out, is no approximation.
-        rejected = {root.root for root in result.rejected_roots}
-        excluded = original_domain_conditions(eq, variable)[0]
-        approximations = [
-            str(latex(value.evalf(6)))
-            for value in values
-            if f"{latex(variable)} = {latex(value)}" not in rejected
-            and not any(simplify(value - out).is_zero for out in excluded)
-        ]
-    return approximations
+    with sympy_decline() as declined:
+        if roots is None:
+            var = next((v for v in lhs.free_symbols | rhs.free_symbols if str(v) == variable), None)
+            if var is None:
+                return []
+            roots = tuple(solve(Eq(lhs, rhs), var))
+        values = [str(latex(value.evalf(6))) for value in roots]
+    return [] if declined else values
 
 
 def _verified_block_equation(
@@ -342,9 +328,15 @@ def _verified_block_equation(
         root_aggregates=aggregates.operations if aggregates else (),
         both_roots=bool(aggregates and aggregates.both),
     )
-    result = math_solve.solve_equation(eq)
+    result, roots = solve_equation_with_roots(eq)
     lines.extend(result.steps)
     answer = equation_answer(result, intent.variable)
+    if (
+        eq.complex_roots
+        and result.solution_kind == "infinite"
+        and not result.domain_conditions_latex
+    ):
+        answer = r"\text{all complex numbers}"
     if aggregates is not None:
         if not result.root_aggregates_latex:
             return None
@@ -357,6 +349,7 @@ def _verified_block_equation(
         lhs,
         rhs,
         intent.variable or "x",
+        roots=roots or (),
         force_quadratic_formula=intent.school_op == "quadratic_formula",
     )
     zero_step = _zero_exponent_step(intent)
@@ -370,8 +363,6 @@ def _verified_block_equation(
         where_defined(key_steps, result.domain_conditions_latex), result
     )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
-    # The check puts in every root of the simplified sides, one the equation leaves out too.
-    checkable = not result.rejected_roots and not left_out
     alt = None
     if used_factor_trace(key_steps):
         alt = "You can also use the quadratic formula and check the roots in the original equation."
@@ -380,9 +371,14 @@ def _verified_block_equation(
         answer,
         key_steps=key_steps,
         given_latex=given_latex,
-        check_latex=_typed_check(intent, lhs, rhs) if checkable else None,
+        check_latex=_typed_check(intent, lhs, rhs, roots) if roots else None,
         alternate_method_note=alt,
     )
+    if eq.real_only and not roots and result.solution_kind == "none":
+        if proof := negative_discriminant_check(lhs, rhs, intent.variable):
+            block = replace(
+                block, check_latex=proof, check_rule="A negative discriminant rules out real roots"
+            )
     block = replace(
         block,
         domain_conditions=tuple(result.domain_conditions_latex),
@@ -392,7 +388,7 @@ def _verified_block_equation(
     )
     if intent.school_op != "exact_and_decimal":
         return block
-    approximations = _decimals(intent, eq, lhs, rhs, result)
+    approximations = _decimals(roots, lhs, rhs, intent.variable)
     if not approximations:
         return block
     approx_answer = r" \text{ or } ".join(

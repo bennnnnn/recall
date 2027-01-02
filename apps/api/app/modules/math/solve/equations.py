@@ -45,7 +45,7 @@ from app.modules.math.solve.root_latex import (
 
 
 def _worked_isolation_steps(
-    lhs: Any, rhs: Any, variable: str, domain_conditions: list[str]
+    lhs: Any, rhs: Any, variable: str, domain_conditions: list[str], roots: tuple[Any, ...]
 ) -> list[str]:
     """String form of the structured equation trace for the verified-math hint."""
     from app.modules.math.solve.key_steps import (
@@ -53,7 +53,7 @@ def _worked_isolation_steps(
         stringify_key_steps,
     )
 
-    key_steps = equation_key_steps(lhs, rhs, variable)
+    key_steps = equation_key_steps(lhs, rhs, variable, roots=roots)
     return stringify_key_steps(where_defined(key_steps, domain_conditions))
 
 
@@ -151,6 +151,13 @@ def _one_of_two(value: Any) -> bool:
 
 
 def solve_equation(data: EquationInput) -> MathSolveResult:
+    return solve_equation_with_roots(data)[0]
+
+
+def solve_equation_with_roots(
+    data: EquationInput,
+) -> tuple[MathSolveResult, tuple[Any, ...] | None]:
+    """Keep exact roots inside the solver. None denotes a periodic solution set."""
     equation, lhs, rhs = parse_equation(data)
     _require_unknown(data, lhs, rhs)
     _reject_high_degree(lhs, rhs, data.variables)
@@ -168,7 +175,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
         trig_result = solve_real_trig_equation(lhs, rhs, syms[0])
         if trig_result is not None:
             _refuse_undefined(data, lhs - rhs, syms[0], original_excluded, trig_result)
-            return trig_result
+            return trig_result, None
     try:
         fractional = real_odd_root_solutions(lhs, rhs, syms[0]) if len(syms) == 1 else None
         raw_solutions = (
@@ -213,6 +220,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     if not solutions_latex and raw_solutions:
         solutions_latex = [latex(s) for s in raw_solutions]
 
+    roots = tuple(values_by_var.get(data.variables[0], ())) if len(syms) == 1 else ()
     canonical_solutions_latex: list[str] = []
     if len(data.variables) == 1 and data.variables[0] in values_by_var:
         canonical_solutions_latex = compact_root_answer_lines(
@@ -226,10 +234,10 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     # Include verified intermediate isolation steps for the common single-
     # variable forms so the model copies them instead of inventing wrong ones.
     if len(data.variables) == 1:
-        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0], domain_conditions))
+        steps.extend(_worked_isolation_steps(lhs, rhs, data.variables[0], domain_conditions, roots))
 
     solution_kind = _concluded(steps, solutions_latex, rejected, lhs, rhs, data, domain_conditions)
-    return MathSolveResult(
+    result = MathSolveResult(
         solutions_latex=solutions_latex,
         canonical_solutions_latex=canonical_solutions_latex,
         root_aggregates_latex=_root_aggregates(
@@ -243,6 +251,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
         alternate_cases_latex=alternate_cases,
         rejected_roots=[RejectedRootLatex(root=item.root, why=item.why) for item in rejected],
     )
+    return result, roots
 
 
 def _root_aggregates(data: EquationInput, lhs: Any, rhs: Any, values: list[Any]) -> list[str]:

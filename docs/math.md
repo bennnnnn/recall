@@ -170,7 +170,7 @@ The stored user text preserves what the composer submitted. OCR and solver conte
 | Whole-request integrity | `apps/api/app/modules/math/request_consumption.py` |
 | Post-stream fences | `apps/api/app/modules/math/fence.py` |
 | Camera OCR | `apps/api/app/modules/math/ocr.py`, `apps/api/app/modules/math/image_extract.py` |
-| Step traces | `apps/api/app/modules/math/solve/key_steps.py` (equations), `traces.py` (inequalities, 2×2 systems), `derivative_steps.py`, `integral_steps.py` |
+| Step traces | `apps/api/app/modules/math/solve/key_steps.py` (equations), `power_steps.py` (taking roots), `traces.py` (inequalities, 2×2 systems), `derivative_steps.py`, `integral_steps.py` |
 | Written arithmetic | `apps/api/app/modules/math/solve/written_arithmetic.py`, `written_division.py`, `modules/math/schemas/arithmetic.py`; mobile `components/rich/ArithmeticWorkBlock.tsx` |
 | Fraction procedures | `apps/api/app/modules/math/tools/extractors/fractions.py`, `solve/fractions.py`, `modules/math/schemas/fraction.py` |
 | Check my work | `apps/api/app/modules/math/tools/work_request.py` (reading the lines), `solve/work_check.py` + `work_lines.py` + `work_slips.py` (grading and slips), `tools/block/work.py` (reply) |
@@ -337,7 +337,12 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   named variable and the check. The ordinary solver must still supply the working and the
   substitution. `tools/lesson.py` places one unnumbered **Check** after the answer card
   and before any alternative method, including for prebuilt word problems. Each root gets
-  its own substitution. Independent calculations keep separate answer cards even when
+  its own substitution. For finite one-variable equations the lesson, substitutions and
+  decimal approximations share the roots accepted by `solve_equation_with_roots`.
+  An explicit complex domain on a checked numeric polynomial keeps complex branches.
+  A real quadratic with a negative discriminant gets a discriminant check instead of
+  substituting a rejected root. Periodic trig solutions keep the full solution set and
+  use representative values for decimal examples. Independent calculations keep separate answer cards even when
   their numbers overlap. A request to check all the equations applies to each independent
   solve. Numbered, lettered and Roman-numeral lists retain the student's labels,
   including when an instruction touches its label. Unlabelled equations can stand alone

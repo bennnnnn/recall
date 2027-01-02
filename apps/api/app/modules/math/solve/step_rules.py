@@ -15,7 +15,7 @@ import re
 from functools import partial
 from typing import Any
 
-from sympy import Eq, Pow, Symbol, latex, preorder_traversal, simplify, solve
+from sympy import Pow, Symbol, latex, preorder_traversal, simplify
 
 from app.modules.math.solve.declines import sympy_decline
 
@@ -168,6 +168,32 @@ def with_powers_evaluated(written_tex: str, side: Any) -> str:
     return out
 
 
+def negative_discriminant_check(lhs: Any, rhs: Any, variable: str) -> str | None:
+    """No real root can be substituted. Verify a real quadratic by its discriminant."""
+    from sympy import Poly
+
+    with sympy_decline() as declined:
+        expr = lhs - rhs
+        if len(expr.free_symbols) != 1 or str(next(iter(expr.free_symbols))) != variable:
+            return None
+        poly = Poly(expr, *expr.free_symbols)
+        if poly.degree() != 2:
+            return None
+        a, b, c = poly.all_coeffs()
+        if not all(n.is_real is True for n in (a, b, c)):
+            return None
+        value = simplify(b**2 - 4 * a * c)
+        if value.is_negative is not True:
+            return None
+    if declined:
+        return None
+    return (
+        rf"\Delta = ({latex(b)})^2 - 4({latex(a)})({latex(c)})"
+        + "\n"
+        + rf"\Delta = {latex(value)} < 0"
+    )
+
+
 _MAX_CHECKED_ROOTS = 4
 
 
@@ -177,6 +203,7 @@ def substitution_check(
     lhs: Any,
     rhs: Any,
     variable: str,
+    roots: tuple[Any, ...],
 ) -> str | None:
     """Each answer put back into the equation as typed, worked to a true line.
 
@@ -190,11 +217,11 @@ def substitution_check(
         (s for s in getattr(lhs - rhs, "free_symbols", set()) if str(s) == variable),
         Symbol(variable),
     )
-    with sympy_decline() as declined:
-        roots = solve(Eq(lhs, rhs), var)
-    if declined or not roots or len(roots) > _MAX_CHECKED_ROOTS:
+    if not roots or len(roots) > _MAX_CHECKED_ROOTS:
         return None
-    letter = re.compile(rf"(?<![A-Za-z\\]){re.escape(variable)}(?![A-Za-z])")
+    letter = re.compile(rf"(?<![A-Za-z\\]){re.escape(str(latex(var)))}(?![A-Za-z])")
+    if not letter.search(written_left_tex) and not letter.search(written_right_tex):
+        return None
     lines: list[str] = []
     for root in roots:
         if not getattr(root, "is_number", False):
