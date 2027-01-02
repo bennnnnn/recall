@@ -257,7 +257,11 @@ def answer_lines(answers: Sequence[Answer], layout: WorkedLayout) -> str:
         if sentence is None
     )
     cards = [_sentence_card(sentence) for sentence in sentences if sentence is not None]
-    return "\n\n".join(block for block in (values, *cards) if block)
+    body = "\n\n".join(block for block in (values, *cards) if block)
+    checks = dict.fromkeys(line for answer in answers for line in answer.checks)
+    if not body or not checks:
+        return body
+    return body + "\n\n**Check**" + _HARD_BREAK + _HARD_BREAK.join(map(math_line, checks))
 
 
 def _sentence_card(sentence: str) -> str:

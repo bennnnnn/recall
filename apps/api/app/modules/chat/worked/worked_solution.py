@@ -14,6 +14,7 @@ its fields split by ``|`` (``prompt_constants.worked``):
     substitution: s = 20 \\times 120
     say: The lamp uses $60\\,\\mathrm{W}$ when it runs on $220\\,\\mathrm{V}$.
     answer: s | 2400 | m | east
+    check: 2400 / 120 = 20
     part: a | Distance in centimetres
 
 Lines, not JSON: LaTeX in a JSON string loses its backslashes silently (the ``\\t`` of
@@ -35,6 +36,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    TypeAdapter,
     ValidationError,
 )
 
@@ -150,6 +152,25 @@ class Answer(_Record):
     value: Tex
     unit: Unit = ""
     note: Words = ""
+    checks: tuple[Tex, ...] = ()
+
+
+_CHECK_TEX = TypeAdapter(Tex)
+
+
+def with_check(answer: Answer, line: str) -> Answer | None:
+    """A check continues the preceding answer, so it follows that answer
+    even when the question's labels reorder the working."""
+    match = _RECORD.match(line)
+    if not match or match["key"].strip().lower() != "check" or match["part"]:
+        return None
+    try:
+        tex = _CHECK_TEX.validate_python(_unwrapped(match["rest"]))
+    except ValidationError:
+        return answer
+    if "=" not in tex or "$" in tex or "```" in tex or tex in answer.checks:
+        return answer
+    return answer.model_copy(update={"checks": (*answer.checks, tex)})
 
 
 class PartLabel(_Record):

@@ -77,8 +77,8 @@ MATH_INTENT_HINT = (
     "on the bullet's line (` - $x - 3 = 0 \\rightarrow x = 3$`), never a lone `-` before "
     "```math or `\\[`, which hides the root.\n"
     "  - Only when asked, put the substitution check under an unnumbered **Check** "
-    "after **Answer** and its value. With several parts, put checks after the answers "
-    "and label which part each checks. Never end with a markdown checkbox.\n"
+    "immediately after that part's **Answer** and value, before the next part starts. "
+    "Never group checks at the end or use a markdown checkbox.\n"
 )
 
 MATH_SOLVER_HINT = (

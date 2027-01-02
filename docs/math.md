@@ -337,9 +337,15 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   named variable and the check. The ordinary solver must still supply the working and the
   substitution. `tools/lesson.py` places one unnumbered **Check** after the answer card
   and before any alternative method, including for prebuilt word problems. Each root gets
-  its own substitution. In a model-written lesson the check follows the closed worked
-  block. The recap filter keeps that section even when all its numbers already appear
-  above the card. Grading a student's proposed answer has its own flow.
+  its own substitution. Independent calculations keep separate answer cards even when
+  their numbers overlap. A request to check all the equations applies to each independent
+  solve. Numbered, lettered and Roman-numeral lists retain the student's labels,
+  including when an instruction touches its label. Unlabelled equations can stand alone
+  without a shared verb. A system still has one joint answer. For model-written lessons each `check` record
+  follows the `answer` it checks inside the worked block. Streaming and saved replies put
+  the substitutions below that part's card before starting the next part. Both recap
+  filters also preserve headed substitutions outside the block. Grading a student's
+  proposed answer has its own flow.
 - **Self-check:** `SELF_CHECK_PROMPT_RULE` tells it to check the result before **Answer**: put it
   back into the formula, redo each multiplication, and check the units and size. It may add a
   one-line **Check** after the answer card, never a ✓. The ```worked

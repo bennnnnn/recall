@@ -34,6 +34,7 @@ from enum import IntEnum
 from app.modules.turn_reading.coding import has_code_syntax
 from app.modules.turn_reading.question_kinds import VALUE_ORDERS
 from app.services.law_binding.ask import ASK_VERBS
+from app.services.subjects.registry import equation_check_request
 from app.services.text.text_normalize import collapse_ws
 
 
@@ -204,7 +205,11 @@ def _is_math(span: str) -> bool:
 
 def points_back(text: str) -> bool:
     """True when the clause leans on the one before it ("graph it", "which is faster")."""
-    return _POINTS_BACK.search(_EMPTY_IT.sub(" ", text)) is not None
+    # A substitution refers to the equation in this very clause. It
+    # does not bind an independent question to the preceding chat.
+    return _POINTS_BACK.search(_EMPTY_IT.sub(" ", text)) is not None and not (
+        "=" in text and equation_check_request(text)
+    )
 
 
 def leans_on_before(text: str) -> bool:
@@ -302,7 +307,11 @@ def is_request(text: str, cut: Cut) -> bool:
     body = request_body(text)
     if not body:
         return False
-    if _QUESTION.match(body) or _TASK_START.match(body):
+    if (
+        _QUESTION.match(body)
+        or _TASK_START.match(body)
+        or ("=" in body and equation_check_request(body))
+    ):
         return True
     if _AUX_QUESTION.match(body):
         return body.endswith("?")
@@ -313,7 +322,7 @@ def _segments(line: str, first_cut: Cut) -> list[tuple[str, Cut]]:
     """One line cut at every candidate boundary, each with the cut before it."""
     # A quote keeps its length, so cuts found in the mask fall in the same place.
     masked = _QUOTED.sub(lambda match: "\u2063" * len(match.group(0)), line)
-    pieces: list[tuple[str, Cut]] = []
+    pieces: list[tuple[int, int, Cut]] = []
     start, cut = 0, first_cut
     for match in _CUTS.finditer(masked):
         # A comma before a task cuts only after a task: "When teaching me, explain …" is one.
@@ -321,18 +330,25 @@ def _segments(line: str, first_cut: Cut) -> list[tuple[str, Cut]]:
             request_body(line[start : match.start()])
         ):
             continue
-        pieces.append((line[start : match.start()], cut))
+        pieces.append((start, match.start(), cut))
         start = match.end()
         cut = _CUT_KIND[match.lastgroup or "and"]
-    pieces.append((line[start:], cut))
+    pieces.append((start, len(line), cut))
     out: list[tuple[str, Cut]] = []
-    for text, how in pieces:
-        text = text.strip(" ,;")
+    previous = 0
+    for start, end, how in pieces:
+        # Keep a check in its equation's own words, including the
+        # connector. Otherwise the section title loses its "and".
+        if out and "=" in out[-1][0] and equation_check_request(line[previous:end]):
+            out[-1] = (line[previous:end].strip(" ,;"), out[-1][1])
+            continue
+        text = line[start:end].strip(" ,;")
         if not text:
             continue
         # "… Also, how do I …": a sentence that opens with "also" is a strong cut.
         if how == Cut.SENTENCE and _STRONG_START.match(text):
             how = Cut.STRONG
+        previous = start
         out.append((text, how))
     return out
 

@@ -31,6 +31,7 @@ from app.modules.chat.worked.worked_solution import (
     assemble,
     read_language,
     read_record,
+    with_check,
 )
 from app.modules.chat.worked.worked_text import units_in_working
 from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
@@ -63,8 +64,10 @@ class WorkedFilter:
         self._records: list[RecordModel] = []
         self._raw: list[str] = []
         self._raw_chars = 0
-        # The open block as last laid out, by how many records it had.
-        self._shown: tuple[int, str] = (0, "")
+        # A check updates a record without changing the count. Invalidate
+        # the layout on either kind of change.
+        self._shown: str | None = ""
+        self._check_target: Answer | None = None
         # A block closed at the length cap: its own closer line is dropped when it comes.
         self._cut_off: FenceMarker | None = None
         # A fence opened with no label: the block when its first line is one of its records.
@@ -84,9 +87,9 @@ class WorkedFilter:
     @property
     def text(self) -> str:
         if self._fence is not None:
-            if self._shown[0] != len(self._records):
-                self._shown = (len(self._records), self._render(streaming=True))
-            return self._done + self._shown[1]
+            if self._shown is None:
+                self._shown = self._render(streaming=True)
+            return self._done + self._shown
         held = self._unnamed is not None or _may_open(self._line)
         return self._done if held else self._done + self._line
 
@@ -159,6 +162,15 @@ class WorkedFilter:
         record = read_record(line)
         if record is not None:
             self._records.append(record)
+            self._check_target = record if isinstance(record, Answer) else None
+            self._shown = None
+        elif self._check_target is not None and line.strip():
+            # An unreadable intervening record (including a malformed
+            # answer) ends the association with the last valid answer.
+            self._check_target = with_check(self._check_target, line)
+            if self._check_target is not None:
+                self._records[-1] = self._check_target
+                self._shown = None
 
     def _open(self, fence: FenceMarker) -> None:
         self._fence = fence
@@ -198,7 +210,8 @@ class WorkedFilter:
         self._records = []
         self._raw = []
         self._raw_chars = 0
-        self._shown = (0, "")
+        self._shown = ""
+        self._check_target = None
 
 
 class ReplyFilter:

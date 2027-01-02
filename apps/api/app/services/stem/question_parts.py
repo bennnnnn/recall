@@ -179,6 +179,30 @@ _EQUATION_WITHOUT_PROSE = re.compile(r"[0-9A-Za-z\s.^*/+\-\u2212²³()=]+")
 _WORD = re.compile(r"[A-Za-z]{2,}")
 
 
+# Only for a whole ordered run of equations. A closing mark may touch the
+# instruction, but not a coefficient ("(2)x" is a product) or decimal digits.
+_EQUATION_LABEL = re.compile(
+    rf"(?:^|(?<=[\s,:;?!]))\(?({PART_NAMES}|[1-8])[.)](?=\s|[a-z]{{2,}}[\s:])", re.I
+)
+_LABEL_RUNS = (tuple("abcdefgh"), tuple("12345678"), tuple("i ii iii iv v vi vii viii".split()))
+
+
+def ordered_equations(text: str) -> tuple[tuple[str, str], ...]:
+    """Label and body for each equation in a flat worksheet, in the user's order."""
+    # In "1. Solve 2x = 6. 2. Solve ...", 6 ends the equation. A label
+    # cannot immediately follow an operator, even with spaces in between.
+    labels = [
+        _label(text, match)
+        for match in _EQUATION_LABEL.finditer(text)
+        if not text[: match.start()].rstrip().endswith(tuple("=+-*/^\u2212("))
+    ]
+    names = tuple(label.name for label in labels)
+    if len(names) < 2 or not any(names == run[: len(names)] for run in _LABEL_RUNS):
+        return ()
+    parts = _equation_bodies(text, labels)
+    return tuple(zip(names, parts, strict=True)) if parts else ()
+
+
 def labelled_equations(text: str, *, plain_only: bool = False) -> tuple[str, ...]:
     """An ordered list of equations under a shared solve instruction.
 
@@ -186,24 +210,25 @@ def labelled_equations(text: str, *, plain_only: bool = False) -> tuple[str, ...
     can govern every part, so leave it on the original request.
     """
     labels = part_labels(text)
-    if (
-        len(labels) < 2
-        or [label.name for label in labels] != list("abcdefgh"[: len(labels)])
-        or _SOLVE_INTRO.fullmatch(text[: labels[0].start].strip()) is None
+    if len(labels) < 2 or [label.name for label in labels] != list("abcdefgh"[: len(labels)]):
+        return ()
+    parts = _equation_bodies(text, labels)
+    if plain_only and any(
+        _EQUATION_WITHOUT_PROSE.fullmatch(part) is None or _WORD.search(part) for part in parts
     ):
+        return ()
+    return parts
+
+
+def _equation_bodies(text: str, labels: list[PartLabel]) -> tuple[str, ...]:
+    if _SOLVE_INTRO.fullmatch(text[: labels[0].start].strip()) is None:
         return ()
     ends = [label.start for label in labels[1:]] + [len(text)]
     parts = tuple(
         _JOINING_AND.sub("", text[label.end : end]).lstrip().rstrip(" \t\n,;.")
         for label, end in zip(labels, ends, strict=True)
     )
-    if any("=" not in part for part in parts):
-        return ()
-    if plain_only and any(
-        _EQUATION_WITHOUT_PROSE.fullmatch(part) is None or _WORD.search(part) for part in parts
-    ):
-        return ()
-    return parts
+    return parts if all("=" in part for part in parts) else ()
 
 
 def part_named(text: str, label: str) -> str | None:

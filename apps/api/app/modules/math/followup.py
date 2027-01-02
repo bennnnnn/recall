@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from app.modules.math.followup_what_if import changed_amount, changed_part_equation
+from app.modules.math.match.stated import already_solved
 from app.modules.math.response_intent import (
     MathResponseMode,
     classify_math_response_intent,
@@ -288,7 +289,6 @@ def _one_equation_in(text: str, variable: str) -> tuple[str, str] | None:
     """The single equation in one unknown that ``text`` states, or None."""
     from app.modules.math.solve import guess_variables
     from app.modules.math.solve.extract_eq import try_extract_equations_from_text
-    from app.modules.math.tools.extractors.stated import already_solved
 
     pairs = {
         (lhs.strip(" *:"), rhs.strip(" *:."))
