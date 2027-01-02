@@ -82,7 +82,9 @@ def share_reading(lower: str) -> Reading | None:
 
 
 # The share itself said gone; "the decay" only names the process.
-_GONE_SAID = re.compile(r"\b(?:decayed|disintegrated|lost|gone)\b")
+_GONE_SAID = re.compile(
+    r"\b(?:decayed|decomposed|disintegrated|reacted|used\s+up|consumed|lost|gone|broken\s+down)\b"
+)
 
 
 def asked_share(text: str) -> Reading | None:
