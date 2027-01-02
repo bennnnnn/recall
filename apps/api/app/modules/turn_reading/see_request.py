@@ -138,7 +138,9 @@ _NAMES_A_PICTURE = re.compile(
 # "animate it" after "graph y = sin(x)" got the same still graph, with no reply). The verb
 # ("animate it") or the picture it names ("show me an animation of it").
 _MOVING_VERBS = ("animate", "simulate")
-_MOVING_PICTURE = re.compile(r"\b(?:animat\w*|simulat\w*)\b")
+_MOVING_PICTURE = re.compile(
+    r"\b(?:animat\w*|simulat\w*|(?:it|this|that|them)\s+(?:mov(?:e|ing)|in\s+motion))\b"
+)
 
 
 def asks_to_see_moving(line: str) -> bool:

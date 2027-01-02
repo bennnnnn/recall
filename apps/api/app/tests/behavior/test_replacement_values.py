@@ -14,6 +14,7 @@ _DROP = "A ball is dropped from a height of 20 m. How long does it take to reach
 _CIRCUIT = "A 12 V battery is connected across a 4 Ω resistor. What is the current?"
 _PULLED = "A 2 kg block is pulled with a force of 10 N. Find its acceleration."
 _GAS = "A gas at 300 K has a volume of 2 L. What is its volume at 600 K at constant pressure?"
+_CAST = "A stone moving at 20 m/s stops in 4 s. What is its acceleration?"
 _THROWN = "A ball is thrown straight up at 10 m/s. How high does it go?"
 
 
@@ -29,6 +30,7 @@ _THROWN = "A ball is thrown straight up at 10 m/s. How high does it go?"
         (_TROLLEY, "What if it loses a mass of 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "And with a mass of 2 kg on top?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it only loses 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "And the mass 2 kg lighter?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it sheds a package with a mass of 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it gains a load equal to 2 kg?", "6 kg", "2 kg"),
         (_SAMPLE, "What if it absorbs a total of 9 g?", "36 g", "9 g"),
@@ -144,6 +146,7 @@ def test_a_long_run_of_leads_is_read_at_once() -> None:
         (_TROLLEY, "And with a mass of 10 kg?", "6 kg", "10 kg"),
         (_TROLLEY, "What about for a mass of 10 kg?", "6 kg", "10 kg"),
         (_SAMPLE, "what if i only had 18 g", "36 g", "18 g"),
+        (_CAST, "what if it was doing 30 m/s", "20 m/s", "30 m/s"),
         (_TROLLEY, "what if the trolley only has a mass of 3 kg", "6 kg", "3 kg"),
     ],
 )
@@ -192,3 +195,11 @@ def test_a_new_distance_and_time_both_replace_theirs() -> None:
     follow = resolve_posed_followup(line, _CAR, "12 m/s", both)
     asked = follow.physics or follow.asked or ""
     assert "200 m" in asked and "20 s" in asked
+
+
+def test_a_second_value_may_leave_its_verb_out() -> None:
+    line = "What if the mass is 5 kg and the acceleration 2 m/s²?"
+    both = [("6 kg", "5 kg"), ("7 m/s²", "2 m/s²")]
+    follow = resolve_posed_followup(line, _TROLLEY, "42 N", both)
+    asked = follow.physics or follow.asked or ""
+    assert "5 kg" in asked and "2 m/s²" in asked
