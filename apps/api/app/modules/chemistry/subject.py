@@ -8,6 +8,7 @@ reply through ``direct``, each imported when it runs; and its prompt copy from
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
@@ -132,7 +133,7 @@ class ChemistryFollowups:
             # "Twice the acid volume", "with 0.300 M HCl" is another problem than the one shown.
             if (
                 extract_chemistry_intent(line) is not None
-                or changes_relatively(line)
+                or changes_relatively(_ONCE_MORE.sub("", line))
                 or names_a_scale(line)
                 or any(given.unit for given in scan_givens(line, CHEMISTRY_UNITS))
             ):
@@ -145,6 +146,10 @@ class ChemistryFollowups:
                 return None
             return referent if extract_chemistry_intent(referent) is not None else None
         return shape_followup_problem(line, recent)
+
+
+# "Animate it once more" changes nothing; "with more acid" does.
+_ONCE_MORE = re.compile(r"\bonce\s+more\b|\bone\s+more\s+time\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
