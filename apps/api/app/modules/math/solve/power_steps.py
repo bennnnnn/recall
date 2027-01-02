@@ -66,10 +66,13 @@ def _real_or_complex_roots(
             ),
             KeyStep(label="Use each angle to write the roots", formula=reduced),
         ]
-    signs = r"\pm " if len(roots) == 2 else ""
+    # Both roots of an even power are taken, though the equation rejects one of them.
+    signs = r"\pm " if degree % 2 == 0 and value.is_positive else ""
     formula = rf"{name} = {signs}\sqrt[{degree}]{{{latex(value)}}}"
     label = "Take both real roots" if signs else "Take the real root of both sides"
     steps = [KeyStep(label=label, formula=formula)]
     if reduced != formula:
-        steps.append(KeyStep(label="Simplify", formula=reduced))
+        kept = signs and len(roots) == 1
+        label = "Keep the root the original equation allows" if kept else "Simplify"
+        steps.append(KeyStep(label=label, formula=reduced))
     return steps
