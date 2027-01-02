@@ -7,7 +7,7 @@
  * refused.
  */
 import { evalGraphExpr, parseGraphExpr, realPower } from "@/lib/math/graphExpr";
-import { parsePlotGraph, plotHeight } from "@/lib/math/plotGraph";
+import { parsePlotGraph, plotAxes, plotHeight } from "@/lib/math/plotGraph";
 
 declare const __dirname: string;
 const { readFileSync } = jest.requireActual<{
@@ -43,6 +43,20 @@ describe("parsePlotGraph", () => {
     ["no curve to draw", { ...base, curves: [{ segments: [[[0, 0]]] }] }],
   ])("refuses %s", (_name, raw) => {
     expect(parsePlotGraph(JSON.stringify(raw))).toBeNull();
+  });
+
+  it("keeps a shaded region with only dashed boundaries and no solid curve", () => {
+    const lines = [
+      { start: [-1, -1], end: [1, 1], role: "segment", label: "y > x" },
+      { start: [-1, 1], end: [1, -1], role: "segment", label: "y < -x" },
+    ];
+    const regions = [{ points: [[-1, -1], [0, 0], [-1, 1]] }];
+    const plot = { ...base, curves: [], lines, regions };
+    const graph = parsePlotGraph(JSON.stringify(plot));
+    expect(graph?.lines.map((l) => l.role)).toEqual(["segment", "segment"]);
+    expect(plotAxes(graph!).points).toEqual(lines.flatMap((l) => [l.start, l.end]));
+    expect(parsePlotGraph(JSON.stringify({ ...plot, regions: [] }))).toBeNull();
+    expect(parsePlotGraph(JSON.stringify({ ...plot, lines: [] }))).toBeNull();
   });
 
   it("leaves out a malformed part, never the graph", () => {

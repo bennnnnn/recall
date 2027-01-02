@@ -327,6 +327,7 @@ def can_direct_number_line(
     already stripped ("show steps for 2x+3<7" leaves the bare inequality).
     """
     from app.modules.math.match import prepare
+    from app.modules.math.match.inequality_plot import number_line_request
     from app.modules.math.solve.latex_normalize import rewrite_abs_bars
 
     answer = (verified.canonical_answer or "").strip()
@@ -345,15 +346,14 @@ def can_direct_number_line(
         return False
     if request.lower().startswith("please "):
         request = request[7:].lstrip()
+    presentation = number_line_request(user_text)
     if request.lower().startswith("solve "):
         request = request[6:].strip()
-    elif require_solve:
+    elif require_solve and not presentation:
         return False
     if request.lower().startswith("the inequality "):
         request = request[15:].lstrip()
-    from app.modules.math.tools.extractors.algebra import _strip_number_line_presentation
-
-    request = _strip_number_line_presentation(request)
+    request = presentation or request
     # Keep factorials and all remaining prose/domain clauses intact. Only
     # spelling-equivalent operators and whitespace can differ from the exact
     # inequality the solver used; no new symbolic parsing or prose whitelist.

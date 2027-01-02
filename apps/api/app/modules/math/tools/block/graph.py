@@ -213,6 +213,17 @@ def _verified_block_graph(
 ) -> VerifiedMathBlock | None:
     if not intent.expr:
         return None
+    if intent.school_op == "intersection_region":
+        from app.modules.math.solve.half_planes import intersection_plot
+
+        plot = intersection_plot(intent.expr.split("; "))
+        if not plot:
+            return None
+        lines.append(
+            "The graph shades the intersection of all the written inequalities. "
+            "Solid boundaries are included and dashed boundaries are excluded."
+        )
+        return _diagram_block(lines, plot)
     shaded = _shaded_block(intent, lines)
     if shaded is not None:
         return shaded

@@ -69,6 +69,7 @@ from app.modules.math.subject import MATH_SUBJECT
 from app.modules.math.subject import checked_equations as checked_equations
 from app.modules.math.subject import equation_check_request as equation_check_request
 from app.modules.math.subject import independent_calculation as independent_calculation
+from app.modules.math.subject import number_line_request as number_line_request
 from app.modules.money.subject import MONEY_PEER
 from app.modules.physics.subject import PHYSICS_SUBJECT
 

@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from app.core.readings import reading
 from app.modules.math.function_calls import functions_dropped
 from app.modules.math.function_names import MATH_FUNCTION_NAMES, variable_letters
+from app.modules.math.match.inequality_plot import number_line_request, region_request
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
@@ -414,11 +415,32 @@ def _heard_math_intent(text: str) -> MathIntent | None:
     return heard
 
 
+def _inequality_graph(normalized: str) -> MathIntent | None:
+    """A number line belongs to its solve. A region needs every boundary."""
+    from app.modules.math.tools.extractors.algebra import _extract_inequality_intent
+
+    if constraints := region_request(normalized):
+        return MathIntent(
+            kind="graph",
+            expr="; ".join(constraints),
+            operation="graph",
+            school_op="intersection_region",
+        )
+    core = number_line_request(normalized)
+    if not core:
+        return None
+    intent = _extract_inequality_intent(core)
+    return intent if intent and request_consumption_complete(core, intent) else None
+
+
 def _extract_math_intent_any(text: str) -> MathIntent | None:
     # iOS smart punctuation turns derivative primes into curly apostrophes, and a book's
     # double prime is two. Normalize them before every extractor while retaining the
     # original request text for whole-request direct-reply checks.
     normalized = fold_primes(stacked_in_a_line(text))
+    if graph := _inequality_graph(normalized):
+        graph._request_text = text.strip()
+        return graph
     aggregates = root_aggregate_request(normalized)
     # Read on the raw text: prepare() collapses the newlines that separate
     # a student's lines of work.

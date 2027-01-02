@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from sympy import (
+    Abs,
     Eq,
     Expr,
     Poly,
@@ -289,6 +290,43 @@ def parse_sides(sides: list[str], variables: list[str]) -> list[Any] | None:
     return parsed
 
 
+@declines(())
+def _absolute_steps(left: Any, op: str, right: Any, variable: str) -> tuple[KeyStep, ...]:
+    """Open an absolute value into a bounded interval or two outside rays."""
+    from app.modules.math.solve.inequalities import inequality_solution_latex
+
+    if right.func == Abs:
+        left, right, op = right, left, _FLIPPED[op]
+    if left.func != Abs or not right.is_number or not right.is_positive:
+        return ()
+    inner = left.args[0]
+    var = symbol_named((inner,), variable)
+    if Poly(inner, var).degree() != 1:
+        return ()
+    target = _solution_set([_RELATIONS[op](left, right)], var)
+    low = _RELATIONS[op](-right, inner)
+    high = _RELATIONS[op](inner, right)
+    if op in ("<", "<="):
+        if target != _solution_set([low, high], var):
+            return ()
+        formula = _inequality_tex(-right, op, inner) + f" {_COMPARATOR_TEX[op]} {latex(right)}"
+        return (
+            KeyStep("Write the distance as two bounds", formula),
+            *compound_inequality_key_steps(-right, op, inner, op, right, variable),
+        )
+    if target != solveset(low, var, domain=S.Reals).union(solveset(high, var, domain=S.Reals)):
+        return ()
+    formula = (
+        _inequality_tex(inner, _FLIPPED[op], -right)
+        + r" \text{ or } "
+        + _inequality_tex(inner, op, right)
+    )
+    return (
+        KeyStep("Split into the two outer intervals", formula),
+        KeyStep("Solve both inequalities", inequality_solution_latex(target, var)),
+    )
+
+
 def inequality_trace(
     lhs: str, rhs: str, variable: str, comparator: str
 ) -> tuple[list[KeyStep], str | None]:
@@ -297,7 +335,9 @@ def inequality_trace(
     if parsed is None or comparator not in _RELATIONS:
         return [], None
     left, right = parsed
-    steps = inequality_key_steps(left, right, variable, comparator)
+    steps = list(_absolute_steps(left, comparator, right, variable)) or inequality_key_steps(
+        left, right, variable, comparator
+    )
     if not steps:
         return [], None
     return steps, _inequality_tex(left, comparator, right)

@@ -82,7 +82,6 @@ export function parsePlotGraph(raw: string): PlotGraph | null {
       color: colorIndex(curve.color),
     }))
     .filter((curve) => curve.segments.length > 0);
-  if (!curves.length) return null;
   const lines = jsonRows(row.lines, MAX_LINES).flatMap((line) => {
     const start = pair(line.start);
     const end = pair(line.end);
@@ -101,6 +100,8 @@ export function parsePlotGraph(raw: string): PlotGraph | null {
       ? [{ x, y, open: point.open === true, label: text(point.label), color: colorIndex(point.color) }]
       : [];
   });
+  // A shaded intersection may be bounded entirely by dashed segments.
+  if (!curves.length && !(lines.length && regions.length)) return null;
   return {
     xMin, xMax, yMin, yMax,
     equal: row.equal === true,
@@ -138,8 +139,8 @@ export function plotAxes(graph: PlotGraph): GraphSpec {
   const first = graph.curves[0];
   return {
     type: "function",
-    expr: first.label,
-    points: first.segments.flat(),
+    expr: first?.label ?? "",
+    points: first?.segments.flat() ?? graph.lines.flatMap(({ start, end }) => [start, end]),
     x_label: graph.xLabel,
     y_label: graph.yLabel,
   };

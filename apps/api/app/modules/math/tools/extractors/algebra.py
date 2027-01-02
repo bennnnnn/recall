@@ -525,14 +525,13 @@ def _extract_inequality_intent(cleaned: str) -> MathIntent | None:
     # Inequality — only reached when a math keyword already matched (this
     # function is called solely from needs_symbolic_math-gated paths), so bare
     # < / > here is safe from prose false-positives like "less than 5 minutes".
-    probe = _strip_number_line_presentation(cleaned)
-    compound = math_solve.try_extract_compound_inequality_from_text(probe)
+    compound = math_solve.try_extract_compound_inequality_from_text(cleaned)
     if compound is not None:
         low, low_op, mid, high_op, high = compound
         variables = math_solve.guess_variables(f"{low} {mid} {high}")
         if len(variables) > 1:  # "0 < y < 2x" bounds one unknown by another
             return None
-        requested = _requested_variable(probe, f"{low} {mid} {high}")
+        requested = _requested_variable(cleaned, f"{low} {mid} {high}")
         variable = requested or (variables[0] if variables else "x")
         return MathIntent(
             kind="inequality",
@@ -544,12 +543,12 @@ def _extract_inequality_intent(cleaned: str) -> MathIntent | None:
             operation="solve",
             variable=variable,
         )
-    ineq = math_solve.try_extract_inequality_from_text(probe)
+    ineq = math_solve.try_extract_inequality_from_text(cleaned)
     if not ineq:
         return None
     lhs, rhs, comparator = ineq
     variables = math_solve.guess_variables(lhs + rhs)
-    requested = _requested_variable(probe, lhs + rhs)
+    requested = _requested_variable(cleaned, lhs + rhs)
     variable = requested or (variables[0] if variables else "x")
     return MathIntent(
         kind="inequality",
@@ -559,21 +558,6 @@ def _extract_inequality_intent(cleaned: str) -> MathIntent | None:
         operation="solve",
         variable=variable,
     )
-
-
-def _strip_number_line_presentation(text: str) -> str:
-    """Remove a diagram-only suffix without changing the inequality itself."""
-    lower = text.lower().rstrip(".?!")
-    suffixes = (
-        " and show the answer on a number line",
-        " and show it on a number line",
-        " and graph the answer on a number line",
-        " and graph it on a number line",
-    )
-    for suffix in suffixes:
-        if lower.endswith(suffix):
-            return text[: len(lower) - len(suffix)].rstrip()
-    return text
 
 
 PRE_DISCRETE_ALGEBRA_EXTRACTORS = (_extract_numerical_method_intent,)
