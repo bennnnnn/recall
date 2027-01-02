@@ -206,6 +206,22 @@ export function pastedTextAttachment(text: string): PendingAttachment {
   };
 }
 
+/** A still from the phone camera after the scanner has checked camera permission. */
+export async function takeSystemPhoto(): Promise<PendingAttachment | null> {
+  return withNativePicker(async () => {
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ["images"], quality: 1, allowsEditing: false,
+    });
+    if (result.canceled || !result.assets[0]) return null;
+    const asset = result.assets[0];
+    return assetToPending({
+      uri: asset.uri,
+      contentType: asset.mimeType ?? "",
+      fileName: asset.fileName ?? `photo-${Date.now()}.jpg`,
+    });
+  });
+}
+
 export async function pickFromPhotoLibrary(
   options: { squareCrop?: boolean } = {},
 ): Promise<PendingAttachment | null> {

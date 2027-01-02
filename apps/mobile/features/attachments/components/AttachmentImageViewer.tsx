@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   FlatList,
-  Platform,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -17,6 +16,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { useLightStatusBarFirst } from "@/ui/hooks/useLightStatusBarFirst";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
@@ -98,24 +98,6 @@ export function AttachmentImageViewer(props: Props) {
       </FullScreenModal>
     </>
   );
-}
-
-/**
- * Android's modal copies the status bar look from the screen when it opens,
- * so turn the bar light first and open the modal on the next frame.
- */
-function useLightStatusBarFirst(visible: boolean): boolean {
-  const waitForBar = Platform.OS === "android";
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (!visible || !waitForBar) {
-      setReady(false);
-      return;
-    }
-    const frame = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [visible, waitForBar]);
-  return waitForBar ? visible && ready : visible;
 }
 
 function ViewerContent({

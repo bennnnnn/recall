@@ -8,6 +8,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { StatusBar } from "expo-status-bar";
+import { useLightStatusBarFirst } from "@/ui/hooks/useLightStatusBarFirst";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
@@ -141,6 +143,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   }, []);
   const s = useMemo(() => makeStyles(theme), [theme]);
   const reduceMotion = useReduceMotion();
+  const modalVisible = useLightStatusBarFirst(visible);
   const [permission, requestPermission] = useScannerCameraPermission(visible);
   const granted = Boolean(permission?.granted);
   const [hosted, setHosted] = useState(visible);
@@ -250,7 +253,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [files, onCaptured, resetLive],
   );
 
-  const { capture, openLibrary } = useScannerImageInput({
+  const { capture, openPicker } = useScannerImageInput({
     busy, preview: Boolean(preview), camera, crop, liveFrame, view, subject, files, sessionRef,
     runShot, showShot, resetLive, setBusy, setCapturing, setError, t,
   });
@@ -302,13 +305,12 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
 
 
   const cameraOff = cameraStatus.kind === "unavailable";
-  const choosePhoto = () => void openLibrary("photos");
 
   if (!hosted && !visible) return null;
 
-  return (
+  const modal = (
     <FullScreenModal
-      visible={visible}
+      visible={modalVisible}
       animationType="fade"
       presentationStyle="fullScreen"
       statusBarTranslucent
@@ -347,9 +349,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
             {granted && !preview && cameraStatus.kind === "ready" ? (
               <ScannerFocusArea gesture={focus.tapGesture} inset={inset} viewHeight={view.height} />
             ) : null}
-            {granted && !preview && cameraStatus.kind === "unavailable" ? (
-              <ScannerCameraUnavailable reason={cameraStatus.reason} onChoosePhoto={choosePhoto} />
-            ) : null}
             {preview ? <ScannerPreviewImage uri={preview.localUri} frame={previewFrame} view={view} /> : null}
             {preview || (granted && !cameraOff) ? (
               <MathScannerCropOverlay
@@ -375,6 +374,13 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           busy={busy}
           capturing={capturing || autoCapture.counting}
           camera={cameraStatus.kind}
+          fallback={granted && !preview && cameraStatus.kind === "unavailable" ? (
+            <ScannerCameraUnavailable
+              reason={cameraStatus.reason}
+              busy={busy}
+              onTakePhoto={() => void openPicker("camera")}
+            />
+          ) : null}
           torchOn={torchOn}
           subject={preview?.subject ?? subject}
           error={error}
@@ -384,14 +390,20 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
             selection();
             setTorchOn((on) => !on);
           }}
-          onOpenPhotos={() => void openLibrary("photos")}
-          onOpenFiles={() => void openLibrary("files")}
+          onOpenPhotos={() => void openPicker("photos")}
+          onOpenFiles={() => void openPicker("files")}
           onCapture={autoCapture.shoot}
           onRetake={retake}
           onSend={confirmPreview}
         />
       </GestureHandlerRootView>
     </FullScreenModal>
+  );
+  return (
+    <>
+      {visible ? <StatusBar style="light" /> : null}
+      {modal}
+    </>
   );
 }
 

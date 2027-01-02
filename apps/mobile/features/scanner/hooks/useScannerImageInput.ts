@@ -7,7 +7,7 @@ import { boxIn, shotCrop, shotCutMaxEdge, type ImageBox } from "@/features/scann
 import { cropScanImage, SCAN_MAX_EDGE, type ScanFiles, type ShotSource } from "@/features/scanner/model/scanImage";
 import { regionToImageCrop } from "@/features/scanner/model/scannerRegion";
 import {
-  NativePickerBusyError, NativePickerTimeoutError, pickFromPhotoLibrary, pickImageDocument,
+  NativePickerBusyError, NativePickerTimeoutError, pickFromPhotoLibrary, pickImageDocument, takeSystemPhoto,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
 import { impactMedium } from "@/lib/haptics";
@@ -116,8 +116,8 @@ export function useScannerImageInput({
   }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view, setBusy, setCapturing, setError]);
 
 
-  /** Photos by default (no permission needed, and where a homework photo is); Files second. */
-  const openLibrary = useCallback(async (source: "photos" | "files") => {
+  /** All system pickers return a still for the same manual crop and explicit Send. */
+  const openPicker = useCallback(async (source: "photos" | "files" | "camera") => {
     if (busy) return;
     const shotSubject = subject;
     const session = sessionRef.current;
@@ -126,7 +126,9 @@ export function useScannerImageInput({
     setError(null);
     try {
       await scheduleIdlePromise();
-      const picked = await (source === "files" ? pickImageDocument() : pickFromPhotoLibrary());
+      if (!isCurrent()) return;
+      const pick = source === "camera" ? takeSystemPhoto : source === "files" ? pickImageDocument : pickFromPhotoLibrary;
+      const picked = await pick();
       if (!picked) return;
       // The picker copied the image into the cache for the scanner.
       files.track(picked.localUri);
@@ -136,6 +138,8 @@ export function useScannerImageInput({
       if (!isCurrent()) return;
       if (caught instanceof NativePickerBusyError || caught instanceof NativePickerTimeoutError) {
         setError(t(source === "files" ? "chat.files_picker_busy" : "chat.picker_busy"));
+      } else if (source === "camera") {
+        setError(t("chat.math_scan_camera_unavailable"));
       } else {
         setError(t("chat.math_scan_failed"));
       }
@@ -144,5 +148,5 @@ export function useScannerImageInput({
     }
   }, [busy, files, resetLive, showShot, subject, t, sessionRef, setBusy, setError]);
 
-  return { capture, openLibrary };
+  return { capture, openPicker };
 }

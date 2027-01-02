@@ -15,6 +15,7 @@ import {
   discardDraftAttachment,
   pickDocument,
   pickFromPhotoLibrary,
+  takeSystemPhoto,
   pickImageDocument,
   uploadChatAttachment,
   NativePickerBusyError,
@@ -52,6 +53,7 @@ jest.mock("expo-image-picker", () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   getMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   launchImageLibraryAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
 }));
 // Decoded size of the next image the manipulator renders, and every resize asked of it.
 let mockDecoded = { width: 100, height: 100 };
@@ -530,6 +532,17 @@ it.each([
     jest.mocked(api.cancelAttachment).mockReset();
     jest.useRealTimers();
   }
+});
+
+it("opens the system camera for a still and accepts cancellation", async () => {
+  jest.mocked(ImagePicker.launchCameraAsync)
+    .mockResolvedValueOnce({ canceled: true, assets: null })
+    .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///shot.jpg", width: 800, height: 1200 }] });
+  await expect(takeSystemPhoto()).resolves.toBeNull();
+  await expect(takeSystemPhoto()).resolves.toMatchObject({ contentType: "image/jpeg", kind: "image" });
+  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledWith({
+    mediaTypes: ["images"], quality: 1, allowsEditing: false,
+  });
 });
 
 it("converts a HEIC photo when the picker omits MIME metadata", async () => {
