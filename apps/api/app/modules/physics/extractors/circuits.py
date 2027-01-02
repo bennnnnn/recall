@@ -263,7 +263,17 @@ def names_another_part(text: str) -> bool:
     )
 
 
-_AC_SOURCE = re.compile(r"\b(?:a\.?c|alternating[ -]+(?:current|voltage)|rms)\b", re.I)
+_AC_SOURCE = re.compile(
+    r"\b(?:(?<!across\s)(?<!between\s)(?<!points\s)a\.?c"
+    r"|alternating[ -]+(?:current|voltage)|rms)\b",
+    re.I,
+)
+_DC_SOURCE = re.compile(r"\b(?:batter(?:y|ies)|cells?|d\.?c)\b", re.I)
+
+
+def _alternates(text: str) -> bool:
+    """An AC supply: never the points A and C of a battery's circuit ("connected across AC")."""
+    return _AC_SOURCE.search(text) is not None and _DC_SOURCE.search(text) is None
 
 
 def stated_network(cleaned: str) -> PhysicsIntent | None:
@@ -294,7 +304,7 @@ def stated_network(cleaned: str) -> PhysicsIntent | None:
         params["V"], units["V"] = volts[0][0], "volt"
     return PhysicsIntent(
         kind="circuit",
-        scene_setup="ac_source" if _AC_SOURCE.search(cleaned) else None,
+        scene_setup="ac_source" if _alternates(cleaned) else None,
         physics_op=op,
         physics_params=params,
         physics_units=units,
@@ -315,7 +325,7 @@ def _readable_circuit_text(cleaned: str) -> str | None:
 
 def _extract_circuit_intent(cleaned: str) -> PhysicsIntent | None:
     card = _circuit_law(cleaned)
-    if card and _AC_SOURCE.search(cleaned):
+    if card and _alternates(cleaned):
         card.scene_setup = "ac_source"
     return card
 

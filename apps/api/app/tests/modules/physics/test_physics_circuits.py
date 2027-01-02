@@ -437,3 +437,28 @@ ROUND_THREE_DECOYS = [
 def test_the_new_circuit_cues_do_not_steal_ordinary_english(text: str) -> None:
     intent = extract_physics_intent(text)
     assert intent is None or intent.kind not in PHYSICS_KINDS
+
+
+@pytest.mark.parametrize(
+    ("text", "setup"),
+    [
+        (
+            "A 2 Ω resistor and a 4 Ω resistor are in series between points A and C. A 12 V"
+            " battery is connected across AC. Find the current.",
+            None,
+        ),
+        (
+            "A 2 Ω resistor and a 4 Ω resistor are in series. The voltage across AC is 12 V."
+            " Find the current.",
+            None,
+        ),
+        (
+            "A 2 Ω resistor and a 4 Ω resistor are in series across a 12 V AC supply."
+            " Find the current.",
+            "ac_source",
+        ),
+    ],
+)
+def test_two_points_named_a_and_c_are_no_ac_supply(text: str, setup: str | None) -> None:
+    intent = extract_physics_intent(text)
+    assert intent and intent.scene_setup == setup
