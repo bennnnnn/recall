@@ -28,6 +28,8 @@ type Props = {
   disabled?: boolean;
   /** Greyed but still takes the tap (offline: the tap says why). */
   dimmed?: boolean;
+  /** Set on a button that opens and closes something: a screen reader says which it is now. */
+  expanded?: boolean;
   /** In place of the well's own slop: a row that gives none toward a neighbour. */
   hitSlop?: Insets;
   style?: StyleProp<ViewStyle>;
@@ -48,6 +50,7 @@ export function IconButton({
   wellColor,
   disabled = false,
   dimmed = false,
+  expanded,
   hitSlop,
   style,
   testID,
@@ -78,7 +81,7 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       testID={testID}
       style={({ pressed }) => [s.hit, wellStyle, pressed && !disabled && s.pressed, (disabled || dimmed) && s.disabled, style]}
     >

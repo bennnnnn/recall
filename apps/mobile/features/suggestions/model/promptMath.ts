@@ -16,7 +16,9 @@ const MATH_ISLAND =
 
 const GLUED_RADICAL = /\^\s*\d+\s*\\sqrt/;
 const GLUED_VARIABLE = /(?<![A-Za-z\\^_{])[A-Za-z]\d+/;
-const MIN_QUESTION_WORDS = 4;
+const MIN_WORDS = 4;
+/** A power or a maths sign: the line holds a problem ("Solve x² = x + 1"). */
+const HOLDS_MATHS = /[²³⁴⁵⁶⁷⁸⁹=+−×÷√∫^]/;
 
 function prevSignificant(text: string): string {
   const stripped = text.trimEnd();
@@ -95,17 +97,18 @@ function mathStaysApart(text: string): boolean {
 }
 
 /**
- * The line to send when a follow-up is tapped.
- * A fragment, or a number glued to a letter or a radical, is not a question.
+ * The line to send when a similar question is tapped: a question, a problem to solve ("Solve
+ * x² = x + 1") or a topic ("Effective ways of reading"), so it need not end in a question mark.
+ * A fragment, or a number glued to a letter or a radical, is none of them.
  * A tight `$x=5$` is spaced so the letter and the number stay apart.
  */
 export function suggestionToSend(text: string): string | null {
   const cleaned = text.replace(/\s+/g, " ").trim();
   // Letters in any script, with the marks written on them: Hindi's vowel signs cut its words up.
   const words = cleaned.match(/\p{L}[\p{L}\p{M}]+/gu)?.length ?? 0;
-  // A sum names its problem in few words ("What is 3 + 5?"), as the server allows.
-  const longEnough = words >= MIN_QUESTION_WORDS || (/\d/.test(cleaned) && words >= 2);
-  if (!cleaned.endsWith("?") || !longEnough) return null;
+  // A problem is named in few words ("Solve x² = x + 1", "Is 91 prime?"), "Why 3?" in too few.
+  const needed = HOLDS_MATHS.test(cleaned) ? 1 : /\d/.test(cleaned) ? 2 : MIN_WORDS;
+  if (words < needed) return null;
   if (!mathStaysApart(cleaned)) return null;
   return mapDelimitedMath(mapDelimitedMath(cleaned, repairLeakedMath), spaceMathSpan);
 }

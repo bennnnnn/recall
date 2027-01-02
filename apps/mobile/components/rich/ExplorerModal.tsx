@@ -28,25 +28,7 @@ import { useSheetPanDismiss } from "@/ui/overlay/useSheetPanDismiss";
 
 export const MODAL_PLOT_MIN = 200;
 
-export function ExplorerModal({
-  open,
-  onClose,
-  theme,
-  insets,
-  spec,
-  clipId,
-  plot,
-  onPlotLayout,
-  bounds,
-  gesture,
-  drawn,
-  points,
-  verticalX,
-  editor,
-  skia,
-  initialView,
-  onCommitBounds,
-}: {
+type ExplorerProps = {
   open: boolean;
   onClose: () => void;
   theme: Theme;
@@ -61,10 +43,15 @@ export function ExplorerModal({
   points: GraphPoints;
   verticalX?: number;
   editor: ReactNode;
+  description?: string;
+  canvas?: ReactNode;
   skia: boolean;
   initialView: ReturnType<typeof defaultInteractiveBounds>;
   onCommitBounds: (next: ReturnType<typeof defaultInteractiveBounds>) => void;
-}) {
+};
+
+export function ExplorerModal(props: ExplorerProps) {
+  const { open, onClose, theme, insets, plot, onPlotLayout, gesture, editor, skia, initialView, onCommitBounds } = props;
   const { t } = useTranslation();
   const styles = useMemo(() => makeExplorerModalStyles(theme), [theme]);
   const reduceMotion = useReduceMotion();
@@ -113,73 +100,53 @@ export function ExplorerModal({
                   />
                 </View>
               </GestureDetector>
-              {skia ? (
-                // Own the native touch surface here, just like the SVG
-                // fallback below. Keeping the detector inside a box-only
-                // parent made the parent swallow every pinch and pan.
-                <GestureDetector gesture={skiaViewport.gesture}>
-                  <View
-                    collapsable={false}
-                    pointerEvents="box-only"
-                    accessible
-                    accessibilityLabel={t("rich.graph_plot_a11y")}
-                    testID="graph-interaction-surface"
-                    onLayout={onPlotLayout}
-                    style={styles.modalPlot}
-                  >
-                    <Suspense
-                      fallback={
-                        <View style={styles.skiaLoading}>
-                          <ActivityIndicator color={theme.textSecondary} />
-                        </View>
-                      }
-                    >
-                      <SkiaGraphCanvasLazy
-                        drawn={drawn}
-                        points={points}
-                        verticalX={verticalX}
-                        xName={graphAxisNames(spec).x}
-                        yName={graphAxisNames(spec).y}
-                        xInPi={xAxisInPi(spec)}
-                        width={plot.width}
-                        height={plot.height}
-                        pad={GRAPH_AXIS_PAD}
-                        theme={theme}
-                        viewport={skiaViewport}
-                      />
-                    </Suspense>
-                  </View>
-                </GestureDetector>
-              ) : (
-                <GestureDetector gesture={gesture}>
-                  <View
-                    collapsable={false}
-                    pointerEvents="box-only"
-                    accessible
-                    accessibilityLabel={t("rich.graph_plot_a11y")}
-                    onLayout={onPlotLayout}
-                    style={styles.modalPlot}
-                  >
-                    <GraphCanvas
-                      spec={spec}
-                      theme={theme}
-                      clipId={clipId}
-                      width={plot.width}
-                      height={plot.height}
-                      bounds={bounds}
-                      drawn={drawn}
-                      points={points}
-                      verticalX={verticalX}
-                    />
-                  </View>
-                </GestureDetector>
-              )}
+              {/* The detector must own the touch surface. A box-only parent would swallow pans. */}
+              <GestureDetector gesture={skia ? skiaViewport.gesture : gesture}>
+                <View
+                  collapsable={false}
+                  pointerEvents="box-only"
+                  accessible
+                  accessibilityLabel={[props.description, t("rich.graph_plot_a11y")].filter(Boolean).join(" ")}
+                  testID={skia ? "graph-interaction-surface" : undefined}
+                  onLayout={onPlotLayout}
+                  style={styles.modalPlot}
+                >
+                  <ExplorerCanvas {...props} styles={styles} viewport={skiaViewport} />
+                </View>
+              </GestureDetector>
               {editor}
             </Animated.View>
           </View>
         </GestureHandlerRootView>
       ) : null}
     </FullScreenModal>
+  );
+}
+
+function ExplorerCanvas({
+  skia, spec, theme, plot, drawn, points, verticalX, canvas, clipId, bounds, viewport, styles,
+}: ExplorerProps & {
+  viewport: ReturnType<typeof useSkiaGraphViewport>;
+  styles: ReturnType<typeof makeExplorerModalStyles>;
+}) {
+  if (canvas) return canvas;
+  const shared = { ...plot, theme, drawn, points, verticalX };
+  if (!skia) return <GraphCanvas {...shared} spec={spec} clipId={clipId} bounds={bounds} />;
+  return (
+    <Suspense fallback={
+      <View style={styles.skiaLoading}>
+        <ActivityIndicator color={theme.textSecondary} />
+      </View>
+    }>
+      <SkiaGraphCanvasLazy
+        {...shared}
+        xName={graphAxisNames(spec).x}
+        yName={graphAxisNames(spec).y}
+        xInPi={xAxisInPi(spec)}
+        pad={GRAPH_AXIS_PAD}
+        viewport={viewport}
+      />
+    </Suspense>
   );
 }
 

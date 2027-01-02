@@ -1,3 +1,5 @@
+import similarLines from "../../../../../docs/fixtures/similar_question_lines.json";
+
 import { suggestionToSend, wrapSuggestionMath } from "@/features/suggestions/model/promptMath";
 
 describe("wrapSuggestionMath", () => {
@@ -89,4 +91,25 @@ describe("suggestionToSend", () => {
       "Is $5 a lot for $x = 2$ apples?",
     );
   });
+});
+
+describe("suggestionToSend takes similar questions of every kind", () => {
+  it.each([
+    "Solve x² = x + 1",
+    "Solve $x^2 = 9$",
+    "Find the derivative of sin x",
+    "Effective ways of reading",
+    "What is 3 + 5?",
+  ])("offers %s", (line) => {
+    expect(suggestionToSend(line)).not.toBeNull();
+  });
+
+  it.each(["How", "Education level", "3 + 5", ""])("offers no fragment: %p", (line) => {
+    expect(suggestionToSend(line)).toBeNull();
+  });
+});
+
+// The server keeps a line by the same file, so none it sends is dropped here.
+it.each(similarLines)("agrees with the server on $line", ({ line, kept }) => {
+  expect(suggestionToSend(line) !== null).toBe(kept);
 });

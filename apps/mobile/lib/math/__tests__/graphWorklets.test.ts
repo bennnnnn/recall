@@ -12,6 +12,7 @@ import {
   nearestTraceSampleW,
   tickCountW,
   unmapPointW,
+  zoomGraphViewW,
 } from "@/lib/math/graphWorklets";
 
 // The Skia explorer's ticks come from axisTicksW, the SVG chart's from
@@ -21,6 +22,18 @@ describe("graphWorklets parity", () => {
     expect(clampGraphViewW({ xMin: 2, xMax: 2, yMin: 0, yMax: 1 })).toEqual(
       defaultInteractiveBounds(1.7),
     );
+  });
+
+  it.each([
+    { xMin: -10, xMax: 10, yMin: -100000, yMax: 100000 },
+    { xMin: -0.0001, xMax: 0.0001, yMin: -1, yMax: 1 },
+  ])("preserves a supplied window through pinch and reset: %j", (home) => {
+    expect(clampGraphViewW(home)).not.toEqual(home);
+    expect(clampGraphViewW(home, home)).toEqual(home);
+    const factor = home.xMax > 1 ? 2 : 0.5;
+    const changed = zoomGraphViewW(home, factor, 0, 0, home);
+    expect(changed.xMax).toBe(home.xMax / factor);
+    expect(zoomGraphViewW(changed, 1 / factor, 0, 0, home)).toEqual(home);
   });
 
   it("ticks match graphAxisTicks on an integer window", () => {

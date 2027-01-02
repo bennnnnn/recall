@@ -63,7 +63,7 @@ export function useSkiaGraphViewport({
     .onUpdate((e) => {
       "worklet";
       const focal = unmapPointW(e.focalX, e.focalY, gestureStart.value, width, height, pad);
-      bounds.value = zoomGraphViewW(gestureStart.value, e.scale, focal.x, focal.y);
+      bounds.value = zoomGraphViewW(gestureStart.value, e.scale, focal.x, focal.y, initialView);
     })
     .onEnd(() => {
       "worklet";
@@ -114,7 +114,7 @@ export function useSkiaGraphViewport({
     .numberOfTaps(2)
     .onEnd(() => {
       "worklet";
-      bounds.value = clampGraphViewW(initialView);
+      bounds.value = clampGraphViewW(initialView, initialView);
       commit(bounds.value);
     });
 

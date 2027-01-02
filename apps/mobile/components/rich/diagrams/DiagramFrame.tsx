@@ -3,7 +3,7 @@
  * the figure style, the canvas as one image for a screen reader, the label
  * font, and the fallback line a malformed fence shows instead.
  */
-import { useMemo, type ReactNode, type RefObject } from "react";
+import { useMemo, useState, type ReactNode, type RefObject } from "react";
 import { StyleSheet, Text, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
@@ -76,6 +76,12 @@ export function FigureFrame({
 }: FrameProps & { testMarkers: ReactNode }) {
   const theme = useTheme();
   const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
+  // A static picture can be recorded before iOS attaches the native canvas
+  // in a chat row. Give Skia fresh children once after layout so it submits
+  // the scene again. A redraw alone replays an empty recording. Every figure
+  // does it: one with a place for playback can still be still (a free-body
+  // picture, a wave under Reduce Motion) and then publishes no frame.
+  const [laidOut, setLaidOut] = useState(false);
   return (
     <View ref={placeRef} collapsable={false} style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
@@ -83,10 +89,11 @@ export function FigureFrame({
         accessible
         accessibilityRole="image"
         accessibilityLabel={description}
+        onLayout={laidOut ? undefined : () => setLaidOut(true)}
         style={{ width, height }}
       >
         <Canvas testID={testID} style={{ width, height }}>
-          {children}
+          {laidOut ? <>{children}</> : children}
         </Canvas>
         {RENDER_TEST_MARKERS ? testMarkers : null}
       </View>

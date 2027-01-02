@@ -25,7 +25,7 @@ export function dockAxisW(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
 }
 
-export function clampGraphViewW(view: GraphViewW): GraphViewW {
+export function clampGraphViewW(view: GraphViewW, home?: GraphViewW): GraphViewW {
   "worklet";
   let { xMin, xMax, yMin, yMax } = view;
   if (
@@ -44,8 +44,14 @@ export function clampGraphViewW(view: GraphViewW): GraphViewW {
   let scale = 1;
   const minSpan = Math.min(xSpan, ySpan);
   const maxSpan = Math.max(xSpan, ySpan);
-  if (minSpan < MIN_SPAN_W) scale = MIN_SPAN_W / minSpan;
-  if (maxSpan * scale > MAX_SPAN_W) scale = MAX_SPAN_W / maxSpan;
+  // The supplied data window must be reachable at every gesture commit.
+  // Extend only the limit its spans exceed. Free graphing keeps both defaults.
+  const homeX = home ? home.xMax - home.xMin : xSpan;
+  const homeY = home ? home.yMax - home.yMin : ySpan;
+  const floor = home ? Math.min(MIN_SPAN_W, homeX, homeY) : MIN_SPAN_W;
+  const ceiling = home ? Math.max(MAX_SPAN_W, homeX, homeY) : MAX_SPAN_W;
+  if (minSpan < floor) scale = floor / minSpan;
+  if (maxSpan * scale > ceiling) scale = ceiling / maxSpan;
   if (scale === 1) return view;
   return {
     xMin: cx - (xSpan * scale) / 2,
@@ -61,6 +67,7 @@ export function zoomGraphViewW(
   scale: number,
   focalX: number,
   focalY: number,
+  home?: GraphViewW,
 ): GraphViewW {
   "worklet";
   const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
@@ -69,7 +76,7 @@ export function zoomGraphViewW(
     xMax: focalX + (start.xMax - focalX) / s,
     yMin: focalY - (focalY - start.yMin) / s,
     yMax: focalY + (start.yMax - focalY) / s,
-  });
+  }, home);
 }
 
 /** Drag right moves the plane with the finger (x window shifts left). */

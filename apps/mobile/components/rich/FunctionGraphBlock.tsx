@@ -7,6 +7,7 @@ import { CoordinatePlaneChart } from "@/components/rich/CoordinatePlaneChart";
 import { NumberLineChart } from "@/components/rich/NumberLineChart";
 import { InequalityGraphChart } from "@/components/rich/InequalityGraphChart";
 import { InteractiveFunctionPlot } from "@/components/rich/InteractiveFunctionPlot";
+import { StaticGraph } from "@/components/rich/StaticGraph";
 import { PlotGraphCard } from "@/components/rich/PlotGraphCard";
 import { TrajectoryChart } from "@/components/rich/TrajectoryChart";
 import { figureTitleStyle, figureWidth } from "@/components/rich/figure";
@@ -36,11 +37,11 @@ export function FunctionGraphBlock({ content }: Props) {
   useFenceRefused("graph", content, spec === null && plane === null && plot === null, GRAPH_BODY);
 
   if (plot) {
-    return <PlotGraphCard graph={plot} width={chartWidth} theme={theme} />;
+    return <PlotGraphCard key={content} graph={plot} width={chartWidth} theme={theme} />;
   }
 
   if (plane) {
-    return <CoordinatePlaneChart graph={plane} width={chartWidth} theme={theme} styles={styles} />;
+    return <CoordinatePlaneChart key={content} graph={plane} width={chartWidth} theme={theme} styles={styles} />;
   }
 
   if (!spec) {
@@ -51,25 +52,27 @@ export function FunctionGraphBlock({ content }: Props) {
 
   if (spec.type === "number_line") {
     return (
-      <View style={styles.wrap}>
-        <Text style={styles.title}>
-          {formatInequalityExpr(formatGraphExpr(spec.title ?? spec.expr))}
-        </Text>
-        <NumberLineChart
-          spec={spec}
-          width={chartWidth}
-          height={NUMBER_LINE_HEIGHT}
-          color={theme.primary}
-          axisColor={theme.border}
-          labelColor={theme.textSecondary}
-          surfaceColor={theme.bg}
-        />
-      </View>
+      <StaticGraph>
+        <View style={styles.wrap}>
+          <Text style={styles.title}>
+            {formatInequalityExpr(formatGraphExpr(spec.title ?? spec.expr))}
+          </Text>
+          <NumberLineChart
+            spec={spec}
+            width={chartWidth}
+            height={NUMBER_LINE_HEIGHT}
+            color={theme.primary}
+            axisColor={theme.border}
+            labelColor={theme.textSecondary}
+            surfaceColor={theme.bg}
+          />
+        </View>
+      </StaticGraph>
     );
   }
 
   if (spec.type === "inequality") {
-    return <InequalityGraphChart spec={spec} width={chartWidth} />;
+    return <InequalityGraphChart key={content} spec={spec} width={chartWidth} />;
   }
 
   if (spec.type === "trajectory") {

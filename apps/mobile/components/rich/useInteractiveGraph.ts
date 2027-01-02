@@ -116,7 +116,10 @@ export function useGraphSeries(
   seedExprs: string[],
   seedFallbacks: (SampledCurve | undefined)[] = [],
 ) {
-  const [series, setSeries] = useState(() => seedGraphSeries(seedExprs, seedFallbacks));
+  // A supplied drawing already owns the axes. Only added functions need an editor row.
+  const [series, setSeries] = useState(() =>
+    seedExprs.length ? seedGraphSeries(seedExprs, seedFallbacks) : [],
+  );
   const nextId = useRef(series.length);
 
   const setExpr = useCallback((id: string, expr: string) => {
@@ -161,15 +164,24 @@ type ViewportArgs = {
   height: number;
   pad: number;
   initialView?: GraphView;
+  equal?: boolean;
 };
 
-export function useGraphViewport({ width, height, pad, initialView: requestedInitialView }: ViewportArgs) {
+export function useGraphViewport({ width, height, pad, equal, initialView: requestedInitialView }: ViewportArgs) {
   const plotAspect = (width - pad * 2) / (height - pad * 2 || 1);
   const initialView = useMemo(
-    () => clampGraphViewW(requestedInitialView ?? defaultInteractiveBounds(plotAspect)),
+    () => clampGraphViewW(requestedInitialView ?? defaultInteractiveBounds(plotAspect), requestedInitialView),
     [plotAspect, requestedInitialView],
   );
-  const [bounds, setBounds] = useState<GraphView>(initialView);
+  const [view, setBounds] = useState<GraphView>(initialView);
+  // Keep zoom and centre while a keyboard or an editor changes the available
+  // height. Both gestures and sampling must see the same visible coordinates.
+  const bounds = useMemo(() => {
+    if (!equal || width <= 2 * pad || height <= 2 * pad) return view;
+    const middle = (view.yMin + view.yMax) / 2;
+    const half = (view.xMax - view.xMin) / (2 * plotAspect);
+    return { ...view, yMin: middle - half, yMax: middle + half };
+  }, [equal, height, pad, plotAspect, view, width]);
   // A new window (the explorer's plot laid out, the finished fence) is the view, as on the
   // Skia viewport: kept from the first render, the SVG explorer opened on a stale shape.
   // Compared by value: the plot's size re-makes the object while the keyboard comes and goes.
@@ -189,9 +201,9 @@ export function useGraphViewport({ width, height, pad, initialView: requestedIni
     (scale: number, focalX: number, focalY: number) => {
       const start = startRef.current;
       const focal = unmapPointW(focalX, focalY, start, width, height, pad);
-      setBounds(zoomGraphViewW(start, scale, focal.x, focal.y));
+      setBounds(zoomGraphViewW(start, scale, focal.x, focal.y, initialView));
     },
-    [height, pad, width],
+    [height, initialView, pad, width],
   );
 
   const applyPan = useCallback(
@@ -205,8 +217,8 @@ export function useGraphViewport({ width, height, pad, initialView: requestedIni
 
   /** Skia explorer commit: one JS resample per gesture end, not per frame. */
   const commitBounds = useCallback((next: GraphView) => {
-    setBounds(clampGraphViewW(next));
-  }, []);
+    setBounds(clampGraphViewW(next, initialView));
+  }, [initialView]);
 
   /* eslint-disable react-hooks/refs -- the gesture callbacks read refs on touch, not in render */
   const gesture = useMemo(() => {
