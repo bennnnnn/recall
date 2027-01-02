@@ -42,6 +42,7 @@ _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
 _SHARED = re.compile(r"[ \t]+(?:point[ \t]+)?charges\b", re.IGNORECASE)
+_EACH_SIGN = re.compile(r"[ \t]*(?:,|and|or|&)[ \t]*(?:an?[ \t]+|one[ \t]+)?", re.IGNORECASE)
 _TEST_CHARGE = re.compile(r"\b(?:test|probe)[ \t]+charge\b", re.IGNORECASE)
 _TEST_CHARGE_BEFORE = re.compile(r"\btest[ \t]+charge[ \t,]*$", re.IGNORECASE)
 
@@ -140,6 +141,10 @@ def _phrase_sign(text: str, start: int, end: int, floor: int) -> _Named:
     words = list(_SIGN_IN_PHRASE.finditer(text, clause, start))
     after = _SIGN_AFTER.match(text, end)
     found = words[-1] if words else after
+    # "Positive and negative charges of 2 μC and 3 μC": a sign each, in no stated order.
+    if len(words) > 1 and _EACH_SIGN.fullmatch(text, words[-2].end(), words[-1].start()):
+        if words[-2].group(1).lower() != words[-1].group(1).lower():
+            return _Named(None)
     if found is None:
         return _Named(None)
     shared = _SHARED.match(text, found.end()) is not None

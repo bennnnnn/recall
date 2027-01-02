@@ -40,7 +40,7 @@ _MATERIAL = re.compile(
 
 # A redistribution requires a separate solve before its final charges can be used as givens.
 _REDISTRIBUTION = re.compile(
-    r"\b(?:touch(?:es|ed|ing)?|contact|ground(?:ed|ing)?|earthed|redistribut\w*|"
+    r"\b(?:touch(?:es|ed|ing)?|contact|ground(?:ed|ing)?|earthed|redistribut\w*|discharg\w*|"
     r"transfer(?:s|red|ring)?|connect\w*\s+(?:by|with|via)\s+(?:a\s+)?(?:conducting\s+)?wire)\b",
     re.I,
 )

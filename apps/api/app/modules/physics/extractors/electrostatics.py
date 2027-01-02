@@ -56,8 +56,10 @@ _OPPOSITE = re.compile(
 def _signed_measurements(text: str) -> list[tuple[float, str]]:
     """Match measurements to the same signed sources the diagram will label."""
     values = charge_values(text)
-    sources = [c for c in stated_charges([text]) if c.kind == "unit"]
-    if len(sources) != len(values) or charge_moved(text):
+    sources = stated_charges([text])
+    # A charge written only as q acts on the pair too, and its size is not known.
+    symbolic = any(c.kind == "q" for c in sources)
+    if symbolic or len(sources) != len(values) or charge_moved(text):
         return []
     # "A carries +2 μC; B and C both carry +3 μC" measures two charges of three.
     if len(values) == 2 and _MORE_SOURCES.search(text):

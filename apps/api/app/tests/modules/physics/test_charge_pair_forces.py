@@ -239,3 +239,22 @@ def test_an_answer_s_unit_is_no_medium(place: str, answered: bool) -> None:
         f"A point charge of 2 μC is 0.30 m from P in {place}. Find the field strength in N/C."
     )
     assert (intent is not None) is answered
+
+
+_BODIES = "A sphere carrying +2 μC and a sphere carrying +3 μC are separated by 0.30 m in vacuum."
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        f"{_BODIES} Both spheres are then completely discharged. Find the force between them.",
+        f"{_BODIES} A charge +q is placed midway between them. Find the net force on the first"
+        " sphere.",
+        "Positive and negative charges of 2 μC and 3 μC, respectively, are 0.30 m apart in"
+        " vacuum. Find the electric potential energy.",
+    ],
+)
+def test_a_pair_that_is_not_the_two_stated_charges_declines(question: str) -> None:
+    """The last one is -0.18 J, never 0.18 J."""
+    assert extract_physics_intent(_BODIES + " Find the electric force between them.")
+    assert extract_physics_intent(question) is None
