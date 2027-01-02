@@ -114,6 +114,10 @@ def test_a_cylinder_volume_is_geometry_not_a_region() -> None:
     [
         ("Shade the region enclosed by y=x² and y=2x. Find its area.", r"\frac{4}{3}"),
         ("Sketch the region bounded by y=x^2 and y=4. Compute the area.", r"\frac{32}{3}"),
+        ("Shade the region R enclosed by y=x^2 and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("Shade the region that is enclosed by y=x^2 and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("In the figure below, find the area between y=x^2 and y=2x.", r"\frac{4}{3}"),
+        ("For 0 <= x <= 1, find the area between y=x^2 and y=2x.", r"\frac{2}{3}"),
         ("Draw the region between y=x^2 and y=x, then calculate its area.", r"\frac{1}{6}"),
         ("Shade the region between y=x^2 and y=2x from 0 to 1 and find its area.", r"\frac{2}{3}"),
         # Words after the interval that cut nothing off the region.
@@ -143,6 +147,10 @@ def test_the_area_can_follow_the_region(question: str, expected: str) -> None:
         "Find the area between y=x^3 and y=x from x=-1 to x=1 in the first quadrant.",
         "In the first quadrant, find the area between y=x^3 and y=x.",
         "Find the area under y=x^2 from x=0 to x=2 and above y=1.",
+        # … and before it.
+        "Above y=1, shade the region enclosed by y=x^2 and y=2x. Find its area.",
+        "For x > 1, find the area between y=x^2 and y=2x.",
+        "To the right of the line x=1, find the area enclosed by y=x^2 and y=2x.",
     ],
 )
 def test_a_declined_measure_after_the_region_never_verifies_just_the_roots(question: str) -> None:
