@@ -38,11 +38,11 @@ describe("math keyboard tab row", () => {
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
     await fireEvent(tabs, "layout", { nativeEvent: { layout: { width: 220, height: 36 } } });
     await fireEvent(tabs, "contentSizeChange", 480, 36);
-    expect(view.getByTestId("scroll-fade-end")).toBeTruthy();
+    expect(view.getByTestId("scroll-fade-end")).toHaveStyle({ width: 12 });
     // Scrolled to the end, nothing is cut on the right: the left edge fades instead.
     await fireEvent.scroll(tabs, { nativeEvent: { contentOffset: { x: 260, y: 0 } } });
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
-    expect(view.getByTestId("scroll-fade-start")).toBeTruthy();
+    expect(view.getByTestId("scroll-fade-start")).toHaveStyle({ width: 12 });
   });
 
   it("draws no fade when every tab fits", async () => {

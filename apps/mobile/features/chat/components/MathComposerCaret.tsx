@@ -4,8 +4,10 @@ import { Animated, Easing, StyleSheet, type ViewInstance } from "react-native";
 import { CaretPlaced, MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { Theme, useTheme } from "@/lib/theme/colors";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
 
-const CARET_BLINK_MS = 450;
+// Even the dimmest frame needs to show the insertion point against the page.
+const CARET_MIN_OPACITY = 0.35;
 /** The caret of a draft at the message size; it grows and shrinks with the text beside it. */
 const CARET_HEIGHT = 18;
 const CARET_MIN_HEIGHT = 14;
@@ -22,30 +24,30 @@ export function MathComposerCaret({ testID, between = false }: Props) {
   const { size } = useContext(MathDraftSize);
   const s = useMemo(() => makeStyles(theme, size), [theme, size]);
   const placed = useContext(CaretPlaced);
+  const reduceMotion = useReduceMotion();
   const ref = useRef<ViewInstance>(null);
-  const [opacity] = useState(() => new Animated.Value(1));
+  const [phase] = useState(() => new Animated.Value(0));
+  // Hold full brightness for half the beat, then dip briefly without disappearing.
+  const opacity = useMemo(() => phase.interpolate({
+    inputRange: [0, 0.5, 0.62, 0.88, 1],
+    outputRange: [1, 1, CARET_MIN_OPACITY, CARET_MIN_OPACITY, 1],
+  }), [phase]);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "test") return;
+    phase.setValue(0);
+    if (reduceMotion || process.env.NODE_ENV === "test") return;
     const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 0.15,
-          duration: CARET_BLINK_MS,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: CARET_BLINK_MS,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.timing(phase, {
+        toValue: 1,
+        duration: Motion.duration.pulse * 2,
+        easing: Easing.linear,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [phase, reduceMotion]);
 
   return (
     <Animated.View

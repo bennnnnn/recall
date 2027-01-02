@@ -121,7 +121,7 @@ const makeStyles = (theme: Theme) =>
       paddingHorizontal: Space.sm,
       borderRadius: Radius.full,
       overflow: "hidden",
-      backgroundColor: theme.surfaceAlt,
+      backgroundColor: theme.control,
     },
     unitLabel: { ...Type.callout, color: theme.text },
     divider: { flexDirection: "row", alignItems: "center", gap: Space.xs },

@@ -195,7 +195,7 @@ type Props = {
   span?: number;
   /** The key that sends to the chat: the accent, as the composer's Send. */
   accent?: boolean;
-  /** An operation or a key that edits: on the light theme a darker grey. */
+  /** Operations and editing keys use a contrasting grey in either theme. */
   tinted?: boolean;
   /** Greyed as the composer's held Send. */
   disabled?: boolean;
@@ -307,8 +307,8 @@ const makeStyles = (theme: Theme) =>
       borderColor: theme.border,
     },
     pressed: { backgroundColor: theme.control },
-    tinted: theme.isDark ? {} : { backgroundColor: theme.border },
-    tintedPressed: { backgroundColor: theme.isDark ? theme.control : theme.borderStrong },
+    tinted: { backgroundColor: theme.isDark ? theme.control : theme.border },
+    tintedPressed: { backgroundColor: theme.borderStrong },
     accent: { backgroundColor: theme.primary, borderColor: theme.primary },
     more: {
       position: "absolute",
