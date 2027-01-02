@@ -11,9 +11,14 @@ export const TOP_CHROME = 58;
 export const FOOTER_CHROME = 57;
 export const FADE_EXTRA = 40;
 
+export function drawerBackground(theme: Theme) {
+  return theme.isDark ? theme.elevated : theme.bg;
+}
+
 export function makeConversationListStyles(theme: Theme) {
+  const backgroundColor = drawerBackground(theme);
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: theme.bg, overflow: "visible" },
+    root: { flex: 1, backgroundColor, overflow: "visible" },
     topFade: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 50 },
     bottomFade: {
       position: "absolute",
@@ -64,9 +69,9 @@ export function makeConversationListStyles(theme: Theme) {
       color: theme.primary,
     },
     navRow: {
-      marginHorizontal: Space.md,
+      marginHorizontal: Space.xs,
       marginBottom: Space.xxs,
-      paddingHorizontal: Space.md,
+      paddingHorizontal: Space.xs,
     },
     // One icon box for each nav row (To-do, Library), lined up with the chat rows below.
     navIconWrap: {
@@ -92,7 +97,7 @@ export function makeConversationListStyles(theme: Theme) {
       borderTopColor: theme.border,
     },
     // The bottom bar is solid: titles scroll under it, never show through.
-    chromeBar: { backgroundColor: theme.bg },
+    chromeBar: { backgroundColor },
     accountRow: {
       flex: 1,
       flexDirection: "row",
@@ -135,7 +140,7 @@ export function makeConversationListStyles(theme: Theme) {
       justifyContent: "space-evenly",
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      backgroundColor: theme.bg,
+      backgroundColor,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },

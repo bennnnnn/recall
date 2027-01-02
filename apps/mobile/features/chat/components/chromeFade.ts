@@ -18,12 +18,12 @@ export function topChromeFadeColors(theme: Theme): readonly string[] {
   ];
 }
 
-export function bottomChromeFadeColors(theme: Theme): readonly string[] {
+export function bottomChromeFadeColors(bg: string): readonly string[] {
   return [
-    withAlpha(theme.bg, 0),
-    withAlpha(theme.bg, 0.45),
-    withAlpha(theme.bg, 0.82),
-    theme.bg,
+    withAlpha(bg, 0),
+    withAlpha(bg, 0.45),
+    withAlpha(bg, 0.82),
+    bg,
   ];
 }
 
@@ -44,7 +44,7 @@ const DRAWER_FADE_TAIL = 12;
  * resting right under it, reads fainter than Library (the owner, 2026-12-27).
  */
 export function drawerHeaderFade(
-  theme: Theme,
+  bg: string,
   solidUntil: number,
   headerBottom: number,
 ): {
@@ -54,10 +54,10 @@ export function drawerHeaderFade(
   return {
     locations: [0, solidUntil / headerBottom, 1 - DRAWER_FADE_TAIL / headerBottom, 1],
     colors: [
-      theme.bg,
-      theme.bg,
-      withAlpha(theme.bg, 0.5),
-      withAlpha(theme.bg, 0),
+      bg,
+      bg,
+      withAlpha(bg, 0.5),
+      withAlpha(bg, 0),
     ],
   };
 }

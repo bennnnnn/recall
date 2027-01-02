@@ -195,8 +195,8 @@ export function ConversationList() {
     ],
   );
 
-  const topFade = drawerHeaderFade(theme, insets.top + 8, topInset);
-  const bottomFadeColors = bottomChromeFadeColors(theme);
+  const topFade = drawerHeaderFade(s.root.backgroundColor, insets.top + 8, topInset);
+  const bottomFadeColors = bottomChromeFadeColors(s.root.backgroundColor);
 
   return (
     <View style={s.root}>

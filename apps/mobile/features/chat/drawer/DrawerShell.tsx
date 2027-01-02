@@ -30,6 +30,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { drawerBackground } from "@/features/chat/drawer/conversationListStyles";
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import { DrawerProvider } from "@/contexts/DrawerContext";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
@@ -314,7 +315,6 @@ export function DrawerShell({ children }: { children: ReactNode }) {
                 s.drawer,
                 {
                   width: drawerWidth,
-                  backgroundColor: theme.bg,
                   // Always receive hits while on-screen. Gating on React
                   // `drawerOpen` left a visible panel with pointerEvents none
                   // after a bad edge claim — New chat then focused the composer.
@@ -347,6 +347,7 @@ function makeStyles(theme: Theme) {
       zIndex: 160,
     },
     drawer: {
+      backgroundColor: drawerBackground(theme),
       position: "absolute",
       top: 0,
       bottom: 0,
