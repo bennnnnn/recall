@@ -76,9 +76,9 @@ PLAY_AT = 0.7
 # for the read): on a card's turn its answers are what the read is for, and dropped 0.6 s
 # past the read, a call a second late left "b" ungraded (review, 2026-11-14).
 _WORK_GRACE_SECONDS = 0.25
-# The arithmetic cards' question, asked of any line after a small sum ("thanks" too): a late
+# The arithmetic cards' questions, asked of any line after a small sum ("thanks" too): a late
 # answer holds up no reply.
-ARITHMETIC_QUESTIONS = frozenset({"counting"})
+ARITHMETIC_QUESTIONS = frozenset({"counting", "fraction_view"})
 
 
 def _only_arithmetic(lesson: Mapping[str, Any] | None) -> bool:
@@ -480,6 +480,10 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
     counting = get_choice(answers, "counting")
     if counting not in ("show", "hint"):
         counting = None
+    fraction_view = get_choice(answers, "fraction_view")
+    if fraction_view not in ("compare", "multiply"):
+        fraction_view = None
+    native = counting or fraction_view
     work = get("work", "noul")
     effort: str
     if subject in _STEM:
@@ -491,14 +495,15 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
             else ("low" if think >= _THINK_AT else "none")
         )
     return {
-        "subject": "maths" if counting else subject,
+        "subject": "maths" if native else subject,
+        "fraction_view": fraction_view,
         "counting": counting,
         "think": effort != "none",
         "hard": effort == "high",
         "hard_odds": hard,
-        "picture": "none" if counting else get("picture", "choice"),
+        "picture": "none" if native else get("picture", "choice"),
         "no_picture_odds": (get("picture", "probabilities") or {}).get("none"),
-        "follow": get("follow", "choice") if has_earlier and not counting else "none",
+        "follow": get("follow", "choice") if has_earlier and not native else "none",
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,

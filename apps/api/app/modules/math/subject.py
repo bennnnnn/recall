@@ -37,6 +37,7 @@ from app.modules.math.tools.direct_counting import (
     counting_token,
 )
 from app.modules.math.tools.direct_counting import counting_problem as counting_problem
+from app.modules.math.tools.fraction_picture import fraction_pair as fraction_pair
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
 
 # What the subject order (services/subjects/order) asks maths of a line: its cue, and the

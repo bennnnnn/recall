@@ -199,13 +199,27 @@ function FractionPicture({ spec, styles }: { spec: TeachingSpec; styles: Styles 
     );
   }
   return (
-    <View>
+    <View style={styles.fractionRows}>
       {records(spec.rows).map((row, index) => (
-        <View key={index} style={styles.row}>
-          <Text style={styles.muted}>{text(row.label)}</Text>
-          {Array.from({ length: Number(row.slots) }, (_, slot) => (
-            <View key={slot} style={[styles.frameCell, slot < Number(row.filled) && styles.filled]} />
-          ))}
+        <View key={index}>
+          {/* A sum's own bar is labelled with its answer, which is LaTeX. */}
+          {text(row.label).includes("\\") ? (
+            <MathText latex={text(row.label)} />
+          ) : (
+            <Text style={styles.strong}>{text(row.label)}</Text>
+          )}
+          <View style={styles.fractionBar} testID="fraction-bar">
+            {Array.from({ length: Number(row.slots) }, (_, slot) => {
+              const filled = slot < Number(row.filled);
+              return (
+                <View
+                  key={slot}
+                  testID={filled ? "fraction-filled" : "fraction-empty"}
+                  style={[styles.part, filled && styles.filled]}
+                />
+              );
+            })}
+          </View>
         </View>
       ))}
     </View>
@@ -317,6 +331,18 @@ function makeStyles(theme: Theme) {
       borderColor: theme.border,
       borderRadius: Radius.row,
     },
+    // Each row is one whole. The label never takes space from the bar.
+    fractionRows: { gap: Space.sm },
+    fractionBar: {
+      flexDirection: "row",
+      height: Space.xl,
+      backgroundColor: theme.surfaceAlt,
+      borderRadius: Radius.xs,
+      overflow: "hidden",
+      borderColor: theme.border,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    part: { flex: 1, borderEndWidth: StyleSheet.hairlineWidth, borderColor: theme.surface },
     filled: { backgroundColor: theme.accent },
     added: { backgroundColor: theme.textSecondary },
     circle: {

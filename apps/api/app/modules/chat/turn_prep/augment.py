@@ -43,7 +43,7 @@ from app.modules.chat.reply_language import allows_english_lesson
 from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,
-    counting_followup,
+    arithmetic_lesson,
     posed_request,
     resolve_posed_followup,
     resolve_subject_followup,
@@ -413,12 +413,12 @@ async def augment_after_prompt(
         )
         and not (request.holds_attachment or request.has_image_attachment)
     ):
-        counting = await counting_followup(request.content, reads_window(request), settings)
-        if counting is not None:
+        lesson = await arithmetic_lesson(request.content, reads_window(request), settings)
+        if lesson is not None:
             if request.timing is not None:
                 request.timing.mark_phase("augment_done")
                 request.timing.mark_prompt_ready()
-            problem, verified, reply = counting
+            problem, verified, reply = lesson
             return Augmentation(
                 prompt_messages, verified_subject=verified, subject="math", followup_problem=problem
             ), reply

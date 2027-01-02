@@ -467,6 +467,38 @@ describe("ArithmeticWorkBlock", () => {
     expect(queryByText("=")).toBeNull();
   });
 
+  it("never prints a sum's label as LaTeX source", async () => {
+    const board = await render(
+      <ArithmeticWorkBlock
+        content={JSON.stringify({
+          type: "fraction_bar", answer: "\\frac{5}{6}", speech: "The whole is 5/6.",
+          rows: [
+            { label: "3/6", filled: 3, slots: 6 },
+            { label: "\\frac{5}{6}", filled: 5, slots: 6 },
+          ],
+        })}
+      />,
+    );
+    expect(board.getByText("3/6")).toBeOnTheScreen();
+    expect(board.queryByText(/frac/)).toBeNull();
+  });
+
+  it("draws unequal partitions within the same width and rejects overflowing bars", async () => {
+    const makeBars = (filled: number, slots: number) => JSON.stringify({
+      type: "fraction_bar", answer: "1/3 > 1/4", speech: "Same whole.",
+      rows: [{ label: "1/3", filled: 1, slots: 3 }, { label: "1/4", filled, slots }],
+    });
+    const board = await render(<ArithmeticWorkBlock content={makeBars(1, 4)} />);
+    const bars = board.getAllByTestId("fraction-bar");
+    for (const [index, bar] of bars.entries()) {
+      expect(bar).toHaveStyle({ flexDirection: "row" });
+      expect(within(bar).getByTestId("fraction-filled")).toHaveStyle({ flex: 1 });
+      expect(within(bar).getAllByTestId("fraction-empty")).toHaveLength(2 + index);
+    }
+    expect(parseTeaching(makeBars(5, 4))).toBeNull();
+    expect(parseTeaching(makeBars(1, 1e8))).toBeNull();
+  });
+
   const counting = (operation: string, first: number, second: number, result: number) =>
     JSON.stringify({
       type: "counting",

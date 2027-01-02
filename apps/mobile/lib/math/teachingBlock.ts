@@ -37,6 +37,17 @@ export function parseTeaching(raw: string): TeachingSpec | null {
   if (typeof data.answer !== "string" || typeof data.speech !== "string" || !data.speech.trim()) {
     return null;
   }
+  if (data.type === "fraction_bar") {
+    const rows = data.rows;
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 3) return null;
+    for (const row of rows) {
+      if (
+        !row || typeof row.label !== "string" ||
+        !Number.isInteger(row.slots) || row.slots < 1 || row.slots > 144 ||
+        !Number.isInteger(row.filled) || row.filled < 0 || row.filled > row.slots
+      ) return null;
+    }
+  }
   if (data.type === "counting") {
     const { operation, first, second, result, object } = data;
     if (

@@ -35,6 +35,7 @@ from app.services.subjects.registry import (
     SubjectName,
     counting_lesson,
     counting_problem,
+    fraction_pair,
     subject_adapter,
 )
 
@@ -306,20 +307,26 @@ def read_prompt_inputs(
     return followup_subject(query_text, exchange)
 
 
-async def counting_followup(
+async def arithmetic_lesson(
     line: str, recent: list[Any], settings: Settings
 ) -> tuple[str, VerifiedMathBlock, str] | None:
-    """Only a request about the same fact takes over the normal subject flow."""
+    """Use a native picture only for the specific mathematical task the read selected."""
     task = kept_for_turn(LIVE_READ)
     if not settings.math_tools_enabled or not isinstance(task, asyncio.Task):
         return None
     chat = chat_before(recent, line)
     problem = counting_problem(chat, line)
-    if not problem:
+    pair = fraction_pair(line)
+    if not (problem or pair):
         return None
     await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
     decision = settled_result(task)
-    if decision is None or not decision.counting:
+    if decision is None:
+        return None
+    if pair and decision.fraction_view:
+        picture = pair.lesson(decision.fraction_view)
+        return (line, *picture) if picture else None
+    if not problem or not decision.counting:
         return None
     lesson = await counting_lesson(problem, settings, mode=decision.counting, line=line, chat=chat)
     return (problem, *lesson) if lesson else None

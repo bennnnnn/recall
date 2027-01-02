@@ -258,7 +258,7 @@ def fraction_bar_spec(operation: str, operands: list[str], answer: str) -> Fract
         result = left_filled + right_filled
     else:
         result = left_filled - right_filled
-    if result < 0 or result > slots:
+    if max(left_filled, right_filled) > slots or not 0 <= result <= slots:
         return None
     rows = [
         FractionBarRow(label=operands[0], filled=left_filled, slots=slots),

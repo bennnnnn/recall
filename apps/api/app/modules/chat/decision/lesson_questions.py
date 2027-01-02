@@ -10,7 +10,7 @@ from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING, shows_working_question
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.turn_reading.lesson_flow import active_lesson_step
-from app.services.subjects.registry import counting_problem
+from app.services.subjects.registry import counting_problem, fraction_pair
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,20 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
                 "reject external pictures in favour of a native demonstration, help a learner "
                 "who is still confused or needs a simpler explanation, or let them count the "
                 "objects themselves",
+            },
+        }
+    if not questions and fraction_pair(line):
+        questions["fraction_view"] = {
+            "type": "choice",
+            "instructions": (
+                "Is the entire request for a visual explanation of two fractions of one whole? "
+                "Use a bar only if it answers the complete question."
+            ),
+            "criteria": {
+                "other": "a different task, plain calculation, hint, learner answer, addition, "
+                "subtraction, division, different wholes, a specific method, or multiple tasks",
+                "compare": "show which fraction is bigger or smaller, or illustrate equivalence",
+                "multiply": "show a fraction of another fraction, or illustrate their product",
             },
         }
     return questions or None
