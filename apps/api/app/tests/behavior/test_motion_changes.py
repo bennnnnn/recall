@@ -148,3 +148,11 @@ def test_a_start_from_rest_told_to_start_moving_is_another_motion() -> None:
     rest = "A car starts from rest and reaches 20 m/s in 5 s. How far does it travel?"
     assert _changes_motion(rest, "what if it starts at 10 m/s instead?")
     assert not _changes_motion(rest, "what if it reaches 30 m/s instead?")
+
+
+def test_a_stop_told_to_end_moving_and_a_varying_acceleration_are_other_motions() -> None:
+    stop = "A train moving at 25 m/s comes to a stop in 10 s. How far does it travel?"
+    assert _changes_motion(stop, "what if it ends at 5 m/s instead?")
+    steady = "A car starts from rest and accelerates at 2 m/s^2 for 5 s. How far does it travel?"
+    assert _changes_motion(steady, "and if it takes 10 s with varying acceleration instead?")
+    assert not _changes_motion(steady, "and if it takes 10 s instead?")

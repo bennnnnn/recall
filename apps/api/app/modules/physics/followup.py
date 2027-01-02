@@ -145,6 +145,17 @@ _LOSES_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}[-\u2212\u2013]\s*\.?\
 _STARTS_MOVING = re.compile(
     r"\bstart(?:s|ed|ing)?\b[^.?!\d]{0,24}\d[\d.]*\s*(?:m|km|ft|mi)\s*/", re.IGNORECASE
 )
+# "What if it ends at 5 m/s instead?" takes "comes to a stop" away.
+_ENDS_MOVING = re.compile(
+    r"\b(?:end|finish|slow)(?:s|ed|es|ing)?\b[^.?!\d]{0,24}\d[\d.]*\s*(?:m|km|ft|mi)\s*/",
+    re.IGNORECASE,
+)
+# "with varying acceleration instead" takes the steady acceleration away.
+_VARYING = re.compile(
+    r"\b(?:varying|variable|changing|increasing|decreasing|non-?\s?(?:uniform|constant))"
+    r"\s+(?:acceleration|deceleration)\b",
+    re.IGNORECASE,
+)
 # "And if it travels at a constant speed for 3 s instead?" takes the acceleration away.
 _ONE_SPEED = re.compile(r"\b(?:constant|steady|uniform)\s+(?:speed|velocity)\b", re.IGNORECASE)
 
@@ -171,6 +182,8 @@ def _changes_motion(problem: str, line: str) -> bool:
         # it would from "accelerates at 3 instead of braking".
         or (braking and not before.speeds_up and after.speeds_up)
         or (before.starts_at_rest and _STARTS_MOVING.search(line) is not None)
+        or (before.ends_at_rest and _ENDS_MOVING.search(line) is not None)
+        or _VARYING.search(line) is not None
         or (before.changes_speed and _ONE_SPEED.search(line) is not None)
         or (braking and _GAINS_SPEED.search(line) is not None)
     )
