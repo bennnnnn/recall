@@ -107,3 +107,63 @@ def test_neighbouring_kinds_still_answer(text: str, answer: str) -> None:
 def test_a_cylinder_volume_is_geometry_not_a_region() -> None:
     """ "volume" alone must not trip the guard — it needs a region word."""
     assert _verified_answer("what is the volume of a cylinder radius 2 height 5") is not None
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Shade the region enclosed by y=x² and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("Sketch the region bounded by y=x^2 and y=4. Compute the area.", r"\frac{32}{3}"),
+        ("Shade the region R enclosed by y=x^2 and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("Shade the region that is enclosed by y=x^2 and y=2x. Find its area.", r"\frac{4}{3}"),
+        ("In the figure below, find the area between y=x^2 and y=2x.", r"\frac{4}{3}"),
+        ("For 0 <= x <= 1, find the area between y=x^2 and y=2x.", r"\frac{2}{3}"),
+        ("Draw the region between y=x^2 and y=x, then calculate its area.", r"\frac{1}{6}"),
+        ("Shade the region between y=x^2 and y=2x from 0 to 1 and find its area.", r"\frac{2}{3}"),
+        # Words after the interval that cut nothing off the region.
+        ("Find the area between y=x^2 and y=2x from x=0 to x=2, step by step.", r"\frac{4}{3}"),
+        ("Find the area under y=x^2 from x=0 to x=2 and above the x-axis.", r"\frac{8}{3}"),
+        (
+            "Find the area between y=x^2 and y=2x from x=0 to x=2 without a calculator.",
+            r"\frac{4}{3}",
+        ),
+    ],
+)
+def test_the_area_can_follow_the_region(question: str, expected: str) -> None:
+    assert _verified_answer(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Shade the region enclosed by y=sin(x) and y=0. Find its area.",
+        "Shade the region enclosed by y=x² and y=2x. Find its area from 0 to 1.",
+        "Shade the region enclosed by y=x² and y=2x. Find the volume of revolution.",
+        "Shade the region enclosed by y=x² and y=2x. Restrict to x > 1. Find its area.",
+        "Shade the region enclosed by y=x² and y=2x. Calculate its area and arc length.",
+        # A boundary after the interval makes another region: 11/12 and 1/2, not 4/3.
+        "Shade the region between y=x^2 and y=2x for 0 <= x <= 2 and above y=1. Find its area.",
+        "Find the area between y=x^2 and y=2x from x=0 to x=2 and below the line y=1.",
+        "Find the area between y=x^3 and y=x from x=-1 to x=1 in the first quadrant.",
+        "In the first quadrant, find the area between y=x^3 and y=x.",
+        "Find the area under y=x^2 from x=0 to x=2 and above y=1.",
+        # … and before it.
+        "Above y=1, shade the region enclosed by y=x^2 and y=2x. Find its area.",
+        "For x > 1, find the area between y=x^2 and y=2x.",
+        "To the right of the line x=1, find the area enclosed by y=x^2 and y=2x.",
+    ],
+)
+def test_a_declined_measure_after_the_region_never_verifies_just_the_roots(question: str) -> None:
+    assert _verified_answer(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the area under y=x from x=-1 to x=1 and above the x-axis.",
+        "Find the area under y=x and above the x-axis from x=-1 to x=1.",
+    ],
+)
+def test_a_part_under_the_axis_is_no_area_above_it(question: str) -> None:
+    # The whole area is 1, and 1/2 of it is above the axis.
+    assert _verified_answer(question) is None

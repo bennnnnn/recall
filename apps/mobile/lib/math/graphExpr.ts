@@ -427,21 +427,23 @@ export function evalGraphExpr(node: GraphExprNode, x: number): number {
   }
 }
 
-function splitDiscontinuities(points: [number, number][]): [number, number][][] {
+/** Each run of defined samples, split again at its poles. */
+function splitDiscontinuities(runs: [number, number][][]): [number, number][][] {
+  const points = runs.flat();
   if (points.length < 2) return points.length ? [points] : [];
   const absYs = points.map((p) => Math.abs(p[1])).sort((a, b) => a - b);
   const large = absYs[Math.min(absYs.length - 1, Math.floor(absYs.length * 0.85))];
-  const segs: [number, number][][] = [[points[0]]];
-  for (let i = 1; i < points.length; i += 1) {
-    const y0 = points[i - 1][1];
-    const y1 = points[i][1];
-    const signFlip = y0 > 0 !== y1 > 0;
-    if (signFlip && large > 0 && Math.abs(y0) > large && Math.abs(y1) > large) {
-      segs.push([]);
-    }
-    segs[segs.length - 1].push(points[i]);
+  const segs: [number, number][][] = [];
+  for (const run of runs) {
+    run.forEach((point, i) => {
+      const y0 = run[i - 1]?.[1] ?? 0;
+      const y1 = point[1];
+      const pole = y0 > 0 !== y1 > 0 && large > 0 && Math.abs(y0) > large && Math.abs(y1) > large;
+      if (i === 0 || pole) segs.push([]);
+      segs[segs.length - 1].push(point);
+    });
   }
-  return segs.filter((s) => s.length > 0);
+  return segs;
 }
 
 export function sampleGraphExpr(
@@ -452,15 +454,18 @@ export function sampleGraphExpr(
 ): { points: [number, number][]; segments?: [number, number][][] } {
   const count = Math.max(2, Math.min(500, Math.floor(n)));
   const span = xMax - xMin;
-  const raw: [number, number][] = [];
+  // A sample with no value ends its run: √(x² − 1) has nothing to join across (−1, 1).
+  const runs: [number, number][][] = [[]];
   for (let i = 0; i <= count; i += 1) {
     const x = xMin + (span * i) / count;
     const y = evalGraphExpr(node, x);
     if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) < 1e8) {
-      raw.push([x, y]);
+      runs[runs.length - 1].push([x, y]);
+    } else if (runs[runs.length - 1].length > 0) {
+      runs.push([]);
     }
   }
-  const segs = splitDiscontinuities(raw);
+  const segs = splitDiscontinuities(runs);
   const points = segs.flat();
   return { points, segments: segs.length > 1 ? segs : undefined };
 }

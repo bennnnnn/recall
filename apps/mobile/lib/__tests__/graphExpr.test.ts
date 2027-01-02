@@ -57,6 +57,15 @@ describe("graphExpr", () => {
     expect(sampled.segments?.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("joins nothing across an interval where the curve has no value", () => {
+    const sampled = sampleGraphExpr(parseGraphExpr("sqrt(x^2 - 1)")!, -5, 5);
+    expect(sampled.segments).toHaveLength(2);
+    const [left, right] = sampled.segments!;
+    expect(left.at(-1)![0]).toBeLessThanOrEqual(-1);
+    expect(right[0][0]).toBeGreaterThanOrEqual(1);
+    expect(sampleGraphExpr(parseGraphExpr("sqrt(x)")!, -5, 5).segments).toBeUndefined();
+  });
+
   it("rejects unknown identifiers and empty input", () => {
     expect(parseGraphExpr("hello")).toBeNull();
     expect(parseGraphExpr("")).toBeNull();

@@ -93,6 +93,27 @@ describe("graph explorer path builders", () => {
     expect(lines.join("\n")).toMatchSnapshot();
   });
 
+  it("shades every branch of an inequality, and nothing in the gap between them", () => {
+    const view = VIEWS[0]!;
+    const moves = (row: DrawnSeries, build: typeof buildFillPath) =>
+      JSON.stringify(ops(build(row, view, 320, 240, 28)));
+    const branches: [number, number][][] = [
+      [[-3, 1], [-2, 2]],
+      [[2, 2], [3, 1]],
+    ];
+    const both = series({ cmp: ">", points: branches.flat(), segments: branches });
+    for (const build of [buildFillPath, buildSeriesPath]) {
+      const drawn = moves(both, build);
+      for (const branch of branches) {
+        const alone = moves(series({ cmp: ">", points: branch }), build);
+        expect(drawn).toContain(alone.slice(1, -1));
+      }
+    }
+    // One point of a branch in view: the other is still drawn apart from it.
+    const lone = series({ cmp: ">", points: [[-3, 1], ...branches[1]!], segments: [[[-3, 1]], branches[1]!] });
+    expect(moves(lone, buildFillPath)).toBe(moves(series({ cmp: ">", points: branches[1]! }), buildFillPath));
+  });
+
   it("dots no sample of a series that marks its own points (a server plot)", () => {
     const view = VIEWS[0]!;
     const plotted = { ...SERIES[0]!, marked: false };

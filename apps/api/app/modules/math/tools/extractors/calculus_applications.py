@@ -91,6 +91,23 @@ _VERTICAL_VALUE = re.compile(
 # Blanks from where their run opens (quadratic from each of a long run, the regex scan of
 # 2026-12-14).
 _TRAILING_CONNECTOR = re.compile(r"(?<!\s)\s+(?:for|when|where|with)\s*$", re.IGNORECASE)
+# What bounds a region further, written after its interval: a relation, or a word that says
+# on which side of something it lies. The readers hold two curves and one interval.
+_ANOTHER_EDGE = re.compile(
+    r"[=<>≤≥]|\b(?:above|below|under|beneath|over|outside|inside|within|left|right|"
+    r"quadrant|axis|line|except|excluding|without(?!\s+(?:using\s+)?an?\s+calculator))\b",
+    re.IGNORECASE,
+)
+# The same said before the region: "Above y = 1, shade the region …". Not "the figure below".
+_EDGE_BEFORE = re.compile(
+    r"[<>≤≥]|\b(?:above|below|under|beneath|outside|inside|within|(?:left|right)\s+of)\s+"
+    r"(?:the\s+)?(?:(?:horizontal|vertical)\s+)?(?:lines?|curves?|circles?|parabolas?|[xy])\b",
+    re.IGNORECASE,
+)
+_QUADRANT = re.compile(r"\bquadrant\b", re.IGNORECASE)
+# "… from x = 0 to x = 2 and above the x-axis": the area under a curve ends there anyway,
+# while the curve is above it (``_dips_below``).
+_ON_THE_AXIS = re.compile(r"\b(?:above\s+)?the\s+x[- ]axis\b", re.IGNORECASE)
 # Where one edge of a region ends and the next starts: a comma, "and", or both.
 # Blanks read from where their run opens (quadratic from each blank of a long run, the regex
 # scan of 2026-12-14).
@@ -106,9 +123,8 @@ def _clean(raw: str) -> str | None:
     return math_expr_or_none(_normalize_latex_expr(text))
 
 
-def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[str, str, int] | None:
-    """The first interval stated at or after ``after`` (and ending by ``before``): its bounds
-    and where it starts.
+def _interval(cleaned: str, after: int = 0, before: int | None = None) -> re.Match[str] | None:
+    """The first interval stated at or after ``after`` (and ending by ``before``).
 
     A minus typed as the minus sign (U+2212) or a dash is a minus: "from x = -4 to x = 3"
     is [-4, 3] in any of them (2026-11-16: the sign's form left the question unread, and
@@ -128,9 +144,14 @@ def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[st
         if (match := pattern.search(folded, after, len(folded) if before is None else before))
         is not None
     ]
-    if not found:
+    return min(found, key=lambda match: match.start(), default=None)
+
+
+def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[str, str, int] | None:
+    """That interval's bounds, and where it starts."""
+    match = _interval(cleaned, after, before)
+    if match is None:
         return None
-    match = min(found, key=lambda match: match.start())
     return (
         match.group(1).replace("π", "pi"),
         match.group(2).replace("π", "pi"),
@@ -140,8 +161,45 @@ def _bounds(cleaned: str, after: int = 0, before: int | None = None) -> tuple[st
 
 # "the area of the region bounded by", "the area enclosed between": the region is the area's.
 _OF_REGION = r"(?:of\s+the\s+region\s+)?"
+_BOUNDARY = r"(?:between|enclosed\s+(?:by|between)|bounded\s+by)"
+# "region R enclosed by", "region that is bounded by".
+_REGION_LEAD = re.compile(
+    rf"\bregion\s+(?:\(?[a-z]\)?,?\s+)?(?:(?:that|which)\s+)?(?:is\s+)?(?P<relation>{_BOUNDARY})\s+",
+    re.I,
+)
+_MEASURE = re.compile(r"\b(?:area|volume|arc\s+length)\b", re.I)
+_AREA_REQUEST = re.compile(
+    r"(?:[.;?!,]\s*|(?<!\s)\s+)(?:(?:and|then|and then)\s+)?"
+    r"(?:find|calculate|compute|determine|what\s+is|give|work\s+out)\s+"
+    r"(?:(?:its|the|this|that|the\s+shaded)\s+)?area"
+    r"(?:\s+of\s+(?:the\s+)?(?:shaded\s+)?region)?[.?!]*\s*$",
+    re.I,
+)
+
+
+def region_measure_follows(text: str) -> bool:
+    """A requested measure after the boundary still rules out a system-only answer."""
+    lead = _REGION_LEAD.search(text)
+    return lead is not None and _MEASURE.search(text, lead.end()) is not None
+
+
+def bind_region_area(text: str) -> str:
+    """Bind a trailing area request to a single description of the region.
+
+    Reuse the ordinary reader with all boundary conditions intact. Never drop
+    an extra condition, a second setup, or a new sentence between the two.
+    """
+    lead = _REGION_LEAD.search(text)
+    if not lead or not (ask := _AREA_REQUEST.search(text, lead.end())):
+        return text
+    edges = text[lead.end() : ask.start()].rstrip(" ,")
+    if _SENTENCE_END.search(edges) or _REGION_LEAD.search(edges) or ";" in edges:
+        return text
+    return f"{text[: lead.start()]}area {lead['relation']} {edges}"
+
+
 _AREA_BETWEEN_RE = re.compile(
-    rf"\barea\s+{_OF_REGION}(?:between|enclosed\s+(?:by|between)|bounded\s+by)\s+",
+    rf"\barea\s+{_OF_REGION}{_BOUNDARY}\s+",
     re.IGNORECASE,
 )
 # What names a curve before its formula: "the graph of", "the curves", "the line".
@@ -199,6 +257,30 @@ class _Region:
     unread_line: bool = False
 
 
+def _bounded_further(
+    text: str, sentence: tuple[int, int], lead: re.Match[str], axis: bool = False
+) -> bool:
+    """The sentence cuts the region down after its interval ("… for 0 <= x <= 2 and above
+    y = 1"), before it is named ("Above y = 1, …"), or to a quadrant: a smaller region than
+    its curves and interval say. ``axis``: the region stands on the x-axis, so naming that
+    again cuts nothing."""
+    start, stop = sentence
+    lead_end = lead.end()
+    if _QUADRANT.search(text, start, stop) is not None:
+        return True
+    stated = _interval(text, start, lead.start())
+    opening = text[start : lead.start()]
+    if stated is not None:
+        opening = f"{text[start : stated.start()]} {text[stated.end() : lead.start()]}"
+    if _EDGE_BEFORE.search(_ON_THE_AXIS.sub("", opening) if axis else opening) is not None:
+        return True
+    interval = _interval(text, lead_end, stop)
+    if interval is None:
+        return False
+    rest = text[interval.end() : stop]
+    return _ANOTHER_EDGE.search(_ON_THE_AXIS.sub("", rest) if axis else rest) is not None
+
+
 def _states_interval(text: str, start: int, stop: int, lead: re.Match[str]) -> bool:
     """The sentence states an interval outside the area's own "area between"."""
     folded = fold_operator_glyphs(text)
@@ -212,11 +294,14 @@ def _states_interval(text: str, start: int, stop: int, lead: re.Match[str]) -> b
 
 
 def _area_between(cleaned: str) -> _Region | None:
+    cleaned = bind_region_area(cleaned)
     lead = _AREA_BETWEEN_RE.search(cleaned)
     if lead is None:
         return None
     start, stop = _lead_sentence(cleaned, lead)
     after = _bounds(cleaned, lead.end(), stop)
+    if _bounded_further(cleaned, (start, stop), lead):
+        return None
     # An interval the sentence states before the area ("From 0 to 1, find the area …") is
     # the area's too (Gemini on #2481: 32/3 from the meeting points for 11/3).
     interval = after or _bounds(cleaned, start, lead.start())
@@ -386,6 +471,25 @@ _AREA_UNDER_RE = re.compile(
 _X_AXIS_RE = re.compile(r",?\s*(?:and\s+)?the\s+x[- ]axis\b,?", re.IGNORECASE)
 
 
+_ABOVE_THE_AXIS = re.compile(r"\babove\s+the\s+x[- ]axis\b", re.IGNORECASE)
+
+
+def _dips_below(curve: str, low: str, high: str) -> bool:
+    """The curve goes under the x-axis between the bounds, or can't be read there: "above the
+    x-axis" then leaves a part of the area out."""
+    from app.modules.math import solve as math_solve
+
+    ends = _values((low, high))
+    if ends is None:
+        return True
+    with sympy_decline() as declined:
+        expr = math_solve.parse_expression(curve, ["x"], real=True)
+        (x,) = expr.free_symbols or (None,)
+        steps = [ends[0] + (ends[1] - ends[0]) * k / 64 for k in range(65)] if x else [0.0]
+        heights = [float(expr.subs(x, at) if x else expr) for at in steps]
+    return bool(declined) or min(heights) < -1e-9
+
+
 def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
     """``area under y = x^2 between x = 1 and x = 2``: the area between the curve and y = 0.
 
@@ -399,6 +503,8 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
     after = _bounds(cleaned, lead.end(), stop)
     if lead.group("first") and (after is not None or _bounds(cleaned, start, lead.start())):
         return None  # two intervals ("From 0 to 1, … between x=2 and x=3 under"): no one region
+    if _bounded_further(cleaned, (start, stop), lead, axis=True):
+        return None
     # An interval before the area ("From 0 to 1, find the area under …") or inside its
     # lead ("the area between x = 1 and x = 4 under …").
     interval = after or _bounds(cleaned, start, lead.end())
@@ -413,6 +519,8 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
         return None  # two curves ("bounded by y = x^2 and y = 4"): the area between them
     curve = _clean(body)
     if curve is None or "=" in curve:
+        return None
+    if _ABOVE_THE_AXIS.search(cleaned, start, stop) and _dips_below(curve, low, high):
         return None
     return MathIntent(
         kind="calculus",
