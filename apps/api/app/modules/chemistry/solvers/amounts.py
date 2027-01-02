@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from fractions import Fraction
 
+from app.modules.chemistry import sig_figs
 from app.modules.chemistry.catalog import stated
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import parse_formula
@@ -14,6 +16,7 @@ from app.modules.chemistry.solvers.display import (
     atomic_mass,
     carried,
     const,
+    converted,
     inp,
     mean,
     molar_mass_text,
@@ -31,8 +34,9 @@ from app.modules.chemistry.stoichiometry import (
 )
 from app.services.solving import SolveServiceError
 
-# A mass in grams, in the unit a question asks it in.
-_GRAMS_IN = {"mg": 1000.0, "kg": 0.001}
+# A spoken or written prefix changes the input and output in opposite directions.
+_MASS_SCALES = (("mg", 0.001), ("kg", 1000.0))
+_AMOUNT_SCALES = (("mmol", 0.001),)
 
 
 def _molar_mass(formula: str) -> float:
@@ -91,40 +95,63 @@ def _per_unit(formula: str, per_formula: int) -> tuple[str, ...]:
     return () if per_formula == 1 else (f"atoms per {formula} = {per_formula}",)
 
 
-def _mass_to_moles(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
-    """``n = m / M``."""
-    mass = require(intent, "mass", non_negative=True)
-    moles = mass / molar
-    value = f"{num(moles)} mol"
-    return verified(
-        "Verified amount of substance",
-        (f"m = {inp(mass)} g", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-        "Amount, n",
-        *stated("mass_to_moles"),
-        (f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol",),
-        f"n({formula}) = {value}",
-        value,
-    )
+def _conversion_input(
+    intent: ChemistryIntent, key: str, symbol: str, value: float, unit: str
+) -> tuple[str, str]:
+    """The given row and the matching operand, from this measurement alone."""
+    if key in intent.converted:
+        literal = intent.converted[key]
+        shown = converted(value, literal)
+        source = intent.units.get(f"source_{key}")
+        if not source:
+            return f"{symbol} = {shown} {unit}", shown
+        return f"{symbol} = {sig_figs.as_written(literal)} {source} = {shown} {unit}", shown
+    shown = sig_figs.as_written(intent.written[key]) if key in intent.written else inp(value)
+    return f"{symbol} = {shown} {unit}", shown
 
 
-def _moles_to_mass(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
-    """``m = n M``, then in the unit asked when that is not grams."""
-    moles = require(intent, "moles", non_negative=True)
-    mass = moles * molar
-    value = f"{num(mass)} g"
-    rows = [f"m = ({qty(moles, 'mol')})({molar_mass_working(molar)} g/mol)"]
+def _convert_amount(intent: ChemistryIntent, formula: str) -> ChemistryResult:
+    """One molar mass for the givens, working and answer in either direction."""
+    label = f"M({formula})"
+    if "molar_mass" in intent.params:
+        molar = require(intent, "molar_mass", positive=True)
+        given, shown = _conversion_input(intent, "molar_mass", label, molar, "g/mol")
+    else:
+        molar = _molar_mass(formula)
+        shown = molar_mass_working(molar)
+        given = f"{label} = {shown} g/mol"
+
+    scales: tuple[tuple[str, float], ...]
+    if intent.chemistry_op == "mass_to_moles":
+        mass = require(intent, "mass", non_negative=True)
+        sample, operand = _conversion_input(intent, "mass", "m", mass, "g")
+        result, symbol, unit, scales = mass / molar, "n", "mol", _AMOUNT_SCALES
+        title, find = "Verified amount of substance", "Amount, n"
+        rows = [f"n = {operand} g / {shown} g/mol"]
+    else:
+        moles = require(intent, "moles", non_negative=True)
+        sample, operand = _conversion_input(intent, "moles", "n", moles, "mol")
+        result, symbol, unit, scales = moles * molar, "m", "g", _MASS_SCALES
+        title, find = "Verified mass", "Mass, m"
+        rows = [f"m = ({operand} mol)({shown} g/mol)"]
+
+    # Prefixes shift the decimal point exactly. Carry the same precision
+    # across the equality and round only the requested result for the card.
     asked = intent.units.get("answer")
-    if asked in _GRAMS_IN:
-        # "How many mg is 0.0150 mol of NaOH?": the grams, then the unit asked.
-        rows.append(f"m = {value} = {num(mass * _GRAMS_IN[asked])} {asked}")
-        value = f"{num(mass * _GRAMS_IN[asked])} {asked}"
+    for target, size in scales:
+        if target == asked:
+            scaled = float(Decimal(str(result)) / Decimal(str(size)))
+            rows.append(f"{symbol} = {carried(result)} {unit} = {carried(scaled)} {target}")
+            result, unit = scaled, target
+            break
+    value = f"{num(result)} {unit}"
     return verified(
-        "Verified mass",
-        (f"n = {inp(moles)} mol", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-        "Mass, m",
-        *stated("moles_to_mass"),
+        title,
+        (sample, given),
+        find,
+        *stated(intent.chemistry_op),
         rows,
-        f"m({formula}) = {value}",
+        f"{symbol}({formula}) = {value}",
         value,
     )
 
@@ -218,11 +245,9 @@ def _particles_to_moles(
 def solve_amount(intent: ChemistryIntent) -> ChemistryResult:
     op = intent.chemistry_op
     formula = _formula(intent)
+    if op in {"mass_to_moles", "moles_to_mass"}:
+        return _convert_amount(intent, formula)
     molar = _molar_mass(formula)
-    if op == "mass_to_moles":
-        return _mass_to_moles(intent, formula, molar)
-    if op == "moles_to_mass":
-        return _moles_to_mass(intent, formula, molar)
     per_formula, noun = _particles_per_formula(intent, formula)
     if op == "moles_to_particles":
         return _moles_to_particles(intent, formula, per_formula, noun)

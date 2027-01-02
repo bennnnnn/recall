@@ -66,6 +66,7 @@ from app.modules.chat.written_numbers import (
     first_number,
     power_of,
     reply_writes_decimal_comma,
+    value_writes_decimal_comma,
 )
 from app.services.solving import SubjectName, VerifiedSolveBlock
 from app.services.stem.answer_check import (
@@ -108,23 +109,6 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
-# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
-_ZERO_COMMA = re.compile(r"(?<![\d.,])0,\d")
-# The last separator between digits: "1.234,5678" ends on its decimal comma, "1,234.5" on its
-# decimal point.
-_LAST_SEPARATOR = re.compile(r"\d([.,])\d(?!.*\d[.,]\d)")
-
-
-def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
-    """The card writes its value with a decimal comma, which no rule here reads: "M =
-    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17). In a reply
-    that writes decimal commas, a value whose last separator is a comma ("2,250 g",
-    "1.234,5678 J") is one too."""
-    _headers, value = answer_header_and_value(body)
-    if _ZERO_COMMA.search(value):
-        return True
-    last = _LAST_SEPARATOR.search(value)
-    return comma_language and last is not None and last.group(1) == ","
 
 
 def _subject_precision(
@@ -228,7 +212,13 @@ def _format_cards(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
     shown = card_numbers(
-        text, precision, keep_checked=True, solver_numbers=unchecked, own=own, comma=comma
+        text,
+        precision,
+        keep_checked=True,
+        solver_numbers=unchecked,
+        own=own,
+        comma=comma,
+        solver=verified,
     )
     return shown if comma else working_zeros(shown, question, plain_numbers)
 
@@ -238,6 +228,7 @@ def card_numbers(
     precision: Precision,
     *,
     keep_checked: bool = False,
+    solver: VerifiedSolveBlock | None = None,
     solver_numbers: frozenset[str] = frozenset(),
     model_cards: bool = True,
     own: OwnPrecision | None = None,
@@ -257,12 +248,13 @@ def card_numbers(
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
-        if writes_a_decimal_comma(body, comma):
+        _, value = answer_header_and_value(body)
+        if value_writes_decimal_comma(value, comma):
             continue
         if asked.unit and (each := _each_by_its_unit(body, above, asked)) is not None:
             changes.append((fence.body_start, fence.body_end, each))
             continue
-        precision = for_card(asked, answer_header_and_value(body)[1])
+        precision = for_card(asked, value)
         unasked = without_form(precision) in UNASKED
         mine = own if unasked else None
         if not unasked and (chemistry := asked_of_chemistry_card(body, precision)) is not None:
@@ -281,6 +273,10 @@ def card_numbers(
             changes.append((fence.body_start, fence.body_end, cents))
             continue
         if keep_checked and _solver_card(body, solver_numbers):
+            # An answer-only reply hides the calculation. It can still supply
+            # digits for an explicit precision, without adding prose to the reply.
+            if not ruled and solver is not None and above.strip() == _heading_above(above):
+                above = solver.working_for_card(value) or above
             # A form asked (scientific notation) is no precision: a checked card keeps its
             # data's figures, shown in the form (146 g is 1.46 x 10^2 g; review of #2716).
             if (ruled and not precision.power) or (

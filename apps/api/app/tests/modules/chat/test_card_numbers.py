@@ -134,6 +134,70 @@ def _chemistry(question: str) -> VerifiedChemistry:
     return verified
 
 
+@pytest.mark.parametrize(
+    ("tail", "shown"),
+    [
+        ("to 3 significant figures.", "36.0"),
+        ("to the nearest gram.", "36"),
+        ("(to 3 significant figures).", "36.0"),
+        ("(rounded to 2 decimal places)", "36.03"),
+        ("(in scientific notation).", r"3.60 \times 10^{1}"),
+        ("(to 3 significant figures in scientific notation).", r"3.60 \times 10^{1}"),
+        ("(to 3 significant figures) and show the steps.", "36.0"),
+        ("in scientific notation.", r"3.60 \times 10^{1}"),
+        ("to 3 significant figures in scientific notation.", r"3.60 \times 10^{1}"),
+        ("in scientific notation to 3 significant figures.", r"3.60 \times 10^{1}"),
+        ("and write the answer in standard index form.", r"3.60 \times 10^{1}"),
+        (". Show the working. Give the answer in scientific notation.", r"3.60 \times 10^{1}"),
+        ("in scientific notation. Show the steps.", r"3.60 \times 10^{1}"),
+        ("to two decimal places.", "36.03"),
+        (". Round your answer to 2 decimal places.", "36.03"),
+        (", rounded to three significant figures.", "36.0"),
+    ],
+)
+def test_conversion_precision_reaches_the_checked_card(tail: str, shown: str) -> None:
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.chemistry.direct import maybe_direct_chemistry_reply
+    from app.services.stem.answer_fence import mark_server_answer_fences
+
+    question = f"Find the mass of 2.00 mol of H2O {tail}"
+    verified = _chemistry(question)
+    reply = maybe_direct_chemistry_reply(verified, has_image_attachment=False, user_text=question)
+    assert reply
+    state = _state(mark_server_answer_fences(reply), question, verified)
+    rendered = format_card_numbers(state)  # type: ignore[arg-type]
+    card = rendered.partition("```answer")[2]
+    assert "verified: true" in card and rf"{shown}\,\mathrm{{g}}" in card
+
+
+@pytest.mark.parametrize(
+    ("question", "shown"),
+    [
+        ("Find the mass of 2.00 mol of H2O to 2 decimal places, just the answer.", "36.03"),
+        ("Find the mass of 2.00 mol of H2O to 4 significant figures, just the answer.", "36.03"),
+        ("Find the mass of 2.00 mol of H2O, just the answer.", "36.0"),
+        ("Find the mass of 2.00 mol of H2O to 6 decimal places, just the answer.", "36.0"),
+    ],
+)
+def test_answer_only_precision_uses_the_solvers_own_working(question: str, shown: str) -> None:
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.chemistry.direct import maybe_direct_chemistry_reply
+    from app.services.stem.answer_fence import mark_server_answer_fences
+
+    verified = _chemistry(question)
+    reply = maybe_direct_chemistry_reply(verified, has_image_attachment=False, user_text=question)
+    assert reply and "**Given**" not in reply
+    text = mark_server_answer_fences(reply)
+    state = _state(text, question, verified)
+    rendered = format_card_numbers(state)  # type: ignore[arg-type]
+    assert "verified: true" in rendered and rf"{shown}\,\mathrm{{g}}" in rendered
+    assert "**Substitution**" not in rendered
+    # An unrelated card rounding to the same value cannot borrow this calculation.
+    other = text.replace("H₂O", "CO₂")
+    assert other != text
+    assert format_card_numbers(_state(other, question, verified)) == other  # type: ignore[arg-type]
+
+
 _TITRATION = (
     "25.00 mL of HCl is titrated with 0.1000 M NaOH and it takes 32.45 mL to reach the "
     "endpoint. What is the concentration of HCl?"

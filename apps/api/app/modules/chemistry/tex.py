@@ -87,11 +87,25 @@ def law_symbols(formula: str) -> frozenset[str]:
     )
 
 
+# A measured number in scientific notation is one operand, including its unit.
+# Keep the solver's original spelling in the model prompt and group it before
+# typesetting too. A subsequent multiplication stays outside the divisor.
+_SCIENTIFIC_DIVISOR = re.compile(
+    rf"(/ *)([+−-]?{_NUMBER.pattern} *× *10(?:\^[+−-]?\d+|[{_RAISED}]+)"
+    rf"(?:%| {_UNIT.pattern})?)"
+)
+
+
+def group_scientific_divisors(row: str) -> str:
+    """Group the complete scientific quantity after division, once."""
+    return _SCIENTIFIC_DIVISOR.sub(r"\1(\2)", row)
+
+
 def chemistry_tex(row: str, symbols: frozenset[str] = frozenset()) -> str | None:
     """``row`` (a solver's ASCII text) as LaTeX, or None when it is not one formula: a
     relation (``n = m / M``) or a calculation (``√(32 / 7)``), never a bare token (``2H``).
     ``symbols``: the law's own (``law_symbols``)."""
-    text = typeset(row.strip())
+    text = group_scientific_divisors(typeset(row.strip()))
     if "=" not in text and _OPERATION.search(text) is None:
         return None
     share = _ELEMENT_SHARE.fullmatch(text)

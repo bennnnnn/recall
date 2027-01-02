@@ -820,3 +820,45 @@ def test_a_keyed_none_of_these_explained_as_such_stays(
         "explanation": explanation,
     }
     assert judged(card, None) == card
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+@pytest.mark.parametrize(
+    ("choices", "expected"),
+    [
+        (["54.1 g", "27.1 g", "9.0 g"], Verdict(None)),
+        (["54.1 g", "53.6 g", "9.0 g"], Verdict(1)),
+        (["54 g", "27 g", "9 g"], Verdict(0)),
+        (["54 g", "53.6 g", "9 g"], None),
+    ],
+)
+async def test_quiz_compares_options_before_display_rounding(
+    confirm: bool, choices: list[str], expected: Verdict | None
+) -> None:
+    # Working reaches 53.62 g. Its rounded 54 g cannot confirm the more specific 54.1 g.
+    card = {**_WATER, "options": choices}
+    assert await server_verdicts([card], _settings(), confirm_keys=confirm) == [expected]
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+@pytest.mark.parametrize(
+    ("question", "choices", "expected"),
+    [
+        (
+            "What is the mass of 3.0 mol of CO2?",
+            ["1.3 × 10^2 g", "2.6 × 10^2 g", "65 g", "44 g"],
+            Verdict(0),
+        ),
+        ("What is the mass of 4.0 mol of O2?", ["64 g", "130 g", "32 g"], Verdict(1)),
+        ("What is the mass of 2.5 mol of NaCl?", ["150 g", "117 g", "29 g", "73 g"], Verdict(0)),
+        # The unrounded value's own option comes first, whatever the card rounds to.
+        ("What is the mass of 4.0 mol of O2?", ["128 g", "130 g", "32 g"], Verdict(0)),
+    ],
+)
+async def test_an_option_rounded_as_the_card_rounds_is_right(
+    confirm: bool, question: str, choices: list[str], expected: Verdict
+) -> None:
+    """Review of #3384: 132 g is no "130 g", so the card went and its right pick was
+    graded wrong."""
+    card = {**_WATER, "question": question, "options": choices, "answer": expected.right}
+    assert await server_verdicts([card], _settings(), confirm_keys=confirm) == [expected]

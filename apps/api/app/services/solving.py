@@ -141,6 +141,15 @@ class VerifiedSolveBlock:
     card_precision_own: ClassVar[bool] = False
 
     @property
+    def answer_for_options(self) -> str | None:
+        """Value for judging quiz options when the displayed answer loses precision."""
+        return self.canonical_answer
+
+    def working_for_card(self, value: str) -> str | None:
+        """A solver's last calculation for this exact card when the reply omits the working."""
+        return None
+
+    @property
     def cards_keep_precision(self) -> bool:
         """Every card of the turn (each part's) keeps the solver's own precision."""
         return all(block.card_precision_own for block in (self, *self.question_parts))

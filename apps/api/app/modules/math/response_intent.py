@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.services.stem.question_form import asks_for_hint
+from app.services.stem.question_form import REQUEST_OPENER, asks_for_hint
 from app.services.text.text_normalize import trim_marks
 
 _MAX_REQUEST = 1000
@@ -379,14 +379,10 @@ _PRESENTATION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
 # a precision to choose (a probability, a coordinate line), so readers opt in by calling
 # ``strip_ask_frame``; the presentation patterns above apply to every reader. An answer
 # asked in terms of π is never frame: the card would be worked with π itself.
-_OPENER = (
-    r"(?:hey|hi|hello|ok|okay|so|please|(?:can|could|would|will)\s+(?:you|u)|can\s+i\s+(?:get|have)"
-    r"|i\s+(?:need|want)(?:\s+to\s+(?:know|find|get))?|help\s+me(?:\s+to)?|tell\s+me|quick\s+question)"
-)
 _ASK_FRAME_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        rf"(?:^|(?<=[.?!]\s)){_OPENER}\b[,:!]?(?:\s+{_OPENER}\b[,:!]?)*\s*",
+        rf"(?:^|(?<=[.?!]\s)){REQUEST_OPENER}\b[,:!]?(?:\s+{REQUEST_OPENER}\b[,:!]?)*\s*",
         # The format words only: "as a fraction, assuming the first die is even" keeps its
         # condition, so the reader sees it and declines rather than answer without it.
         r"\b(?:express|give|write|leave|state|present)\s+(?:your|the)\s+answers?\s+"

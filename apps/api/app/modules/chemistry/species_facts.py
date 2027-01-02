@@ -16,6 +16,12 @@ from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
 
 # Common names a school question uses for a compound.
 NAMED_COMPOUNDS: dict[str, str] = {
+    # A lab's short names, which spell other elements' symbols (Ac is actinium).
+    "khp": "KHC8H4O4",
+    "naoac": "CH3COONa",
+    "koac": "CH3COOK",
+    "hoac": "CH3COOH",
+    "acoh": "CH3COOH",
     "water": "H2O",
     "table salt": "NaCl",
     "sodium chloride": "NaCl",
@@ -171,11 +177,16 @@ def _name_pattern() -> re.Pattern[str]:
     return re.compile(r"\b(" + longest_first(NAMED_COMPOUNDS) + r")\b", re.IGNORECASE)
 
 
+_SHORT_NAMES = frozenset({"KHP", "NaOAc", "KOAc", "HOAc", "AcOH"})
+
+
 def is_formula(token: str) -> bool:
     """A formula of real elements: a compound ("HCl", "NH3") or a molecule of one ("O2").
 
     Never "Find" or "Kf", and never a bare symbol ("C", "K"): that is an element or a unit.
     """
+    if token in _SHORT_NAMES:
+        return False
     atoms = parse_formula(token)
     if not atoms or not all(symbol in BY_SYMBOL for symbol in atoms):
         return False

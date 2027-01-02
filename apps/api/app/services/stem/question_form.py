@@ -13,6 +13,13 @@ from __future__ import annotations
 
 import re
 
+# A greeting or request before the actual task. The subject decides where a lead
+# is allowed and whether the original spelling could be a symbol instead.
+REQUEST_OPENER = (
+    r"(?:hey|hi|hello|ok|okay|so|please|(?:can|could|would|will)\s+(?:you|u)|can\s+i\s+(?:get|have)"
+    r"|i\s+(?:need|want)(?:\s+to\s+(?:know|find|get))?|help\s+me(?:\s+to)?|tell\s+me|quick\s+question)"
+)
+
 # "in scientific notation", "as standard index form", "into scientific form", "using
 # exponential notation": the form the answer is to be in. "From scientific notation" names the
 # form it starts in, and "what is scientific notation?" asks about the form; "standard form"
@@ -25,18 +32,27 @@ _POWER_FORM = re.compile(
 )
 _INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)
 _ANSWER_ONLY = re.compile(
-    r"(?:^|[.!?,;:\n])\s*(?:please\s+)?(?:"
+    r"(?:^|(?<=[.!?,;:\n]))\s*(?:please\s+)?(?:"
     r"(?:(?:give\s+(?:me\s+)?)?(?:just|only)|(?:just|only)\s+give(?:\s+me)?)"
     r"\s+the\s+(?:final\s+)?answers?(?:\s+(?:and|with)\s+(?:(?:its|the)\s+)?units?)?"
     r"|(?:the\s+)?(?:final\s+)?answers?\s+only|no\s+(?:steps|working))"
-    r"(?:\s+please)?\s*(?:$|[.!?,;:\n])",
+    r"(?:\s+please)?\s*(?=$|[.!?,;:\n])",
     re.IGNORECASE,
 )
 
 
+_SEPARATORS = " .!?,;:\n"
+
+
+def power_form_span(text: str) -> tuple[int, int] | None:
+    """The instruction to use scientific notation, without any surrounding conditions."""
+    match = _POWER_FORM.search(text)
+    return match.span() if match else None
+
+
 def asks_power_form(text: str) -> bool:
     """The question asks its answer in scientific notation."""
-    return _POWER_FORM.search(text) is not None
+    return power_form_span(text) is not None
 
 
 def asks_interval(text: str) -> bool:
@@ -47,6 +63,23 @@ def asks_interval(text: str) -> bool:
 def asks_answer_only(text: str) -> bool:
     """The question uses a separate instruction to display only its results."""
     return _ANSWER_ONLY.search(text) is not None
+
+
+def without_answer_only(text: str) -> str:
+    """Remove a separate presentation instruction at either end of a problem.
+
+    Keep the original text for display decisions. Never join fragments of a
+    measurement across an instruction inside the calculation.
+    """
+
+    text = text.strip()
+    for match in reversed(list(_ANSWER_ONLY.finditer(text))):
+        before, after = text[: match.start()], text[match.end() :]
+        if not after.strip(_SEPARATORS):
+            text = before.rstrip(" ,;:\n")
+        elif not before.strip(_SEPARATORS):
+            text = after.lstrip(_SEPARATORS)
+    return text
 
 
 _HINT_NEGATIONS = frozenset({"no", "not", "without", "don't", "dont", "never"})

@@ -10,7 +10,7 @@ _HYDRATE_DOTS = frozenset({".", "\u00b7"})
 # A formula may open with a bracketed group and its count: (NH4)3PO4, (NH4)2SO4, (CH3)3N. The
 # formula patterns put this before the capital every other formula opens with.
 LEADING_GROUP = r"(?:\((?:[A-Z][a-z]?[0-9]*)+\)[0-9]+)?"
-_PHASES = frozenset({"aq", "s", "l", "g"})
+PHASES = frozenset({"aq", "s", "l", "g"})
 _MAX_NESTING = 12
 # A count a formula writes, at most: titin, the largest protein, writes H270464, six digits.
 # Past it the text is no formula: a 5000-digit count raised in ``int`` and a long one gave a
@@ -88,7 +88,7 @@ def _parse_formula_body(s: str, multiplier: int, atoms: dict[str, int], nesting:
                 return False
             # ``(aq)`` / ``(s)`` / ``(l)`` / ``(g)`` — skip, not atoms. ``H(2)`` is not a formula.
             if not any(ch.isupper() for ch in inner):
-                if inner not in _PHASES:
+                if inner not in PHASES:
                     return False
                 i = k
                 continue

@@ -89,7 +89,7 @@ class _Rows:
         if closing is not None and self.tex(closing) is not None:
             rows.append(closing)
         if rows and not _works_with_rounded(rows[:-1], self.result.unrounded):
-            rows[-1] = _unrounded_value(rows[-1], self.result.unrounded)
+            rows[-1] = self.result.unrounded_value(rows[-1])
         return tuple(self.line(row) for row in rows)
 
 
@@ -132,19 +132,6 @@ def _works_with_rounded(rows: list[str], unrounded: tuple[tuple[str, str], ...])
     did not add up, so such a working ends rounded too."""
     rounded = {text for text, _ in unrounded}
     return any(number in rounded for row in rows for number in _NUMBER_TEXT.findall(row))
-
-
-def _unrounded_value(row: str, unrounded: tuple[tuple[str, str], ...]) -> str:
-    """``m = 29 g`` → ``m = 29.22 g``: a row ending on a value the solve rounded ends on it
-    unrounded, as worked; a row whose value nothing rounded stays."""
-    head, equals, value = row.rpartition(" = ")
-    if not equals:
-        return row
-    value = value.strip()
-    for text, worked in sorted(unrounded, key=lambda pair: -len(pair[0])):
-        if value == text or value.startswith(f"{text} "):
-            return f"{head} = {worked}{value[len(text) :]}"
-    return row
 
 
 def format_direct_chemistry_reply(verified: VerifiedChemistry) -> str:

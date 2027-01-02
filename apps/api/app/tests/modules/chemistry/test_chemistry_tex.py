@@ -112,3 +112,79 @@ def test_the_moles_of_water_reply_is_laid_out_as_physics() -> None:
         "$n = 1.998\\,\\mathrm{mol}$\n\n**Answer**"
     ) in reply
     assert reply.rstrip().endswith("```answer\nn(\\mathrm{H₂O}) = 2.0\\,\\mathrm{mol}\n```")
+
+
+@pytest.mark.parametrize(
+    ("row", "shown"),
+    [
+        (
+            "n = 36.0 g / 1.80 × 10^1 g/mol",
+            r"n = 36.0\,\mathrm{g} / (1.80 \times 10^{1}\,\mathrm{g/mol})",
+        ),
+        ("c = 2 mol / 4.0 × 10^-3 L", r"c = 2\,\mathrm{mol} / (4.0 \times 10^{-3}\,\mathrm{L})"),
+        ("K = 1 / 2.5 × 10^-5 × 3", r"K = 1 / (2.5 \times 10^{-5}) \times 3"),
+        ("K = 1 / 2.5 × 10^{-5}", r"K = 1 / (2.5 \times 10^{-5})"),
+        ("K = 1 / (2.5 × 10^-5)", r"K = 1 / (2.5 \times 10^{-5})"),
+        ("K = 2.5 × 10^-5 / 3", r"K = 2.5 \times 10^{-5} / 3"),
+        ("K = 1 / 2.5 × 100", r"K = 1 / 2.5 \times 100"),
+    ],
+)
+def test_scientific_division_preserves_the_operand(row: str, shown: str) -> None:
+    assert chemistry_tex(row) == shown
+
+
+@pytest.mark.asyncio
+async def test_power_of_ten_is_in_the_divisor_for_prompt_and_saved_reply(
+    thread_sympy_executor: None,
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    prompt = "How many moles are in 36.0 g of water? M = 1.80e1 g/mol."
+    intent = extract_chemistry_intent(prompt)
+    assert intent is not None
+    verified = build_verified_chemistry(intent)
+    assert verified is not None
+    assert "n = 36.0 g / (1.80 × 10^1 g/mol)" in verified.prompt_text
+    route = await route_case(Case("scientific-rate", "chemistry", prompt, Expect(), ""))
+    assert route.solved and route.instant_text
+    reply = await saved_reply(route)
+    assert r"36.0\,\mathrm{g} / (1.80 \times 10^{1}\,\mathrm{g/mol})" in reply
+    assert r"2.00\,\mathrm{mol}" in reply.partition("```answer")[2]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prompt", "given", "operand", "answer"),
+    [
+        (
+            "Find the mass of .50 mol of H2O and give your answer in grams.",
+            r"n = 0.50\,\mathrm{mol}",
+            r"(0.50\,\mathrm{mol})",
+            r"9.0\,\mathrm{g}",
+        ),
+        (
+            "Find the mass of .50 mol of H2O.",
+            r"n = 0.50\,\mathrm{mol}",
+            r"(0.50\,\mathrm{mol})",
+            r"9.0\,\mathrm{g}",
+        ),
+        (
+            "Find the amount in .36 g of water. Give the answer in mmol.",
+            r"m = 0.36\,\mathrm{g}",
+            r"n = 0.36\,\mathrm{g}",
+            r"20\,\mathrm{mmol}",
+        ),
+    ],
+)
+async def test_decimal_operands_render_as_maths(
+    prompt: str, given: str, operand: str, answer: str, thread_sympy_executor: None
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    route = await route_case(Case("decimal-unit", "chemistry", prompt, Expect(), ""))
+    assert route.solved and route.instant_text
+    working, marker, card = (await saved_reply(route)).partition("```answer")
+    assert f"${given}$" in working and operand in working.split("**Substitution**")[1]
+    assert marker and "verified: true" in card and answer in card.split("```")[0]

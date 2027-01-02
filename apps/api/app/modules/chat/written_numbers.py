@@ -98,6 +98,24 @@ def any_numbers(text: str, *, decimal_comma: bool = False) -> set[str]:
     return {number_key(match) for match in grammar.finditer(text)}
 
 
+# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
+_ZERO_COMMA = re.compile(r"(?<![\d.,])0,\d")
+# The last separator between digits: "1.234,5678" ends on its decimal comma, "1,234.5" on its
+# decimal point.
+_LAST_SEPARATOR = re.compile(r"\d([.,])\d(?!.*\d[.,]\d)")
+
+
+def value_writes_decimal_comma(value: str, comma_language: bool) -> bool:
+    """The card writes its value with a decimal comma, which no rule here reads: "M =
+    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17). In a reply
+    that writes decimal commas, a value whose last separator is a comma ("2,250 g",
+    "1.234,5678 J") is one too."""
+    if _ZERO_COMMA.search(value):
+        return True
+    last = _LAST_SEPARATOR.search(value)
+    return comma_language and last is not None and last.group(1) == ","
+
+
 def writes_decimal_comma(question: str, locale: str | None) -> bool:
     """Whether the reply to ``question`` writes a decimal comma: its language's, the
     message's own when it is plainly one of the app's languages, else the app's."""

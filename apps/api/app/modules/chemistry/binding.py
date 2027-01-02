@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache, partial
 
+from app.modules.chemistry.conversion import read_conversion, unit_symbol
 from app.modules.chemistry.dilution import fit_dilution
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
@@ -33,9 +34,11 @@ from app.modules.chemistry.formula_laws import FORMULA_LAWS
 from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import HYDRATE_DOT, read_chemistry_text
-from app.modules.chemistry.laws import LAWS, ChemistryLaw
+from app.modules.chemistry.laws import LAWS, MASS_CONVERSIONS, ChemistryLaw
 from app.modules.chemistry.schemas import ChemistryIntent
+from app.modules.chemistry.schemas.intent import MAX_WRITTEN
 from app.modules.chemistry.solvers.constants import STANDARD_REDUCTION, STANDARD_TEMPERATURE_K
+from app.modules.chemistry.species import split_phase
 from app.modules.chemistry.species_facts import (
     CONJUGATE_SALTS,
     ELEMENT_NAMES,
@@ -59,16 +62,19 @@ from app.modules.chemistry.temperature import (
 from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.fit import (
     Fit,
+    Question,
     Subject,
     named_strength,
     only_strongest_fit,
     read_question,
 )
 from app.services.law_binding.spec import VariableSpec
+from app.services.law_binding.units import dimension_of
 from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 logger = logging.getLogger(__name__)
 
+_OTHER_LAWS = tuple(law for law in LAWS if law not in MASS_CONVERSIONS)
 _ACID_BASE_LAWS = tuple(law for law in LAWS if law.kind == "acid_base")
 _VERBS = re.compile(
     r"\b(?:find|calculate|compute|determine|work\s+out|estimate|evaluate|whats?|convert|"
@@ -376,9 +382,13 @@ def bind_chemistry_intent(text: str) -> ChemistryIntent | None:
 
 @lru_cache(maxsize=128)
 def _bind(text: str) -> ChemistryIntent | None:
-    if _SECOND_REQUEST.search(text):
-        return None
-    intent = _bind_laws(text, LAWS)
+    # The conversion reader checks every remaining phrase, so it can distinguish
+    # a second task from a request to write the same result in a specific form.
+    intent = _bind_conversion(text)
+    if intent is None:
+        if _SECOND_REQUEST.search(text):
+            return None
+        intent = _bind_laws(text, _OTHER_LAWS)
     if intent is None:
         standard = without_standard_acid_base_temperature(text)
         intent = None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)
@@ -397,8 +407,13 @@ def _misses_asked_element(text: str, intent: ChemistryIntent) -> bool:
         atoms = parse_formula(intent.formula)
     except ValueError:
         return False
+    compound, _ = split_phase(intent.formula, case_sensitive=True)
     for match in _ELEMENT_ASKED.finditer(text):
         word = match.group("word")
+        # The word before a group in the complete formula (Ca in Ca(OH)2)
+        # does not name a separate requested element.
+        if len(word) < len(compound) and text.startswith(compound, match.start("word")):
+            continue
         symbol = element_symbol(word)
         if symbol is None or _names_compound(word, match.group("rest").split()):
             continue
@@ -459,18 +474,77 @@ def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | N
     if strongest is None:
         return None
     (law, formula), filled = strongest
+    return _intent(law, filled, formula if isinstance(formula, str) else None)
+
+
+def _bind_conversion(text: str) -> ChemistryIntent | None:
+    conversion = read_conversion(text)
+    if conversion is None:
+        return None
+    prepared = Prepared(text, (conversion.formula,), text)
+    subject = Subject(
+        units=CHEMISTRY_UNITS, fallback=partial(_fallback, prepared), unit_of=_declared
+    )
+    match = only_strongest_fit(
+        [(law, law.spec, 1) for law in MASS_CONVERSIONS], conversion.question, subject
+    )
+    if not match:
+        return None
+    law, filled = match
+    return _intent(law, filled, conversion.formula, conversion.answer_unit, conversion.question)
+
+
+def _conversion_literals(
+    law: ChemistryLaw, question: Question, units: dict[str, str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Each input to n = m/M has a distinct dimension, even when their values coincide."""
+    written: dict[str, str] = {}
+    converted: dict[str, str] = {}
+    givens = {given.dimension: given for given in question.givens}
+    for variable in law.spec.variables:
+        given = givens.get(dimension_of(_declared(variable)))
+        if given is None:
+            continue
+        literal = question.text[given.start : given.end].removeprefix("+")
+        if len(literal) > MAX_WRITTEN:
+            continue
+        if CHEMISTRY_UNITS.expression(given.unit) == variable.dimension:
+            written[variable.name] = literal
+        else:
+            converted[variable.name] = literal
+            units[f"source_{variable.name}"] = unit_symbol(given.unit)
+    return written, converted
+
+
+def _intent(
+    law: ChemistryLaw,
+    filled: Fit,
+    formula: str | None,
+    answer_unit: str | None = None,
+    question: Question | None = None,
+) -> ChemistryIntent | None:
     converted = _converted(law, filled)
     if converted is None:
         return None
     params, units = converted
+    if answer_unit and answer_unit not in {"g", "mol"}:
+        units["answer"] = answer_unit
+    if law in MASS_CONVERSIONS and "molar_mass" in params:
+        units["molar_mass"] = "g/mol"
+    written: dict[str, str] = {}
+    scaled: dict[str, str] = {}
+    if question is not None:
+        written, scaled = _conversion_literals(law, question, units)
     try:
         return ChemistryIntent(
+            written=written,
+            converted=scaled,
             # The catalog's kind is a str; the model validates it against its Literal.
             kind=law.kind,  # type: ignore[arg-type]
             chemistry_op=law.op,
             params=params,
             units=units,
-            formula=formula if isinstance(formula, str) else None,
+            formula=formula,
         )
     except ValueError:
         return None

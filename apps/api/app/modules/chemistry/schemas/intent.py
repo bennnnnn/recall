@@ -78,11 +78,11 @@ class ChemistryIntent(BaseModel):
     )
     # How the question wrote its numbers (chemistry.sig_figs): the answer's significant
     # figures, the decimal places of a logarithm or of a sum of the givens, and each given's
-    # text as typed, keyed by repr.
+    # text as typed, keyed by parameter when bound by dimension or by repr otherwise.
     figures: int | None = Field(default=None, ge=1, le=6)
     decimals: int | None = Field(default=None, ge=0, le=MAX_DECIMALS)
     written: dict[str, str] = Field(default_factory=dict)
-    # A given an extractor converted (500 mL stored as 0.5 L), keyed by the stored value's repr:
+    # A given an extractor converted (500 mL stored as 0.5 L), keyed the same way, holding
     # the literal as typed, so the answer can echo it and keep its figures.
     converted: dict[str, str] = Field(default_factory=dict)
 
