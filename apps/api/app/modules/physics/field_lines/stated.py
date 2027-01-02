@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.modules.physics.extractors.electrostatics import shared_charge_pair
+from app.modules.physics.extractors.charge_pairs import shared_charge_pair
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.stem.question_parts import PART_LETTER
@@ -28,16 +28,21 @@ _MINUS = frozenset({"-", "\u2212", "\u2013"})
 # is at most one character apart, so the scan stays linear.
 _IN_Q = re.compile(r"(?<![\w.])([+\-\u2212\u2013])?(?:[ \t]?(\d+(?:\.\d+)?))?[ \t]?q(?!\w)")
 
+_LABELS_IT = re.compile(r"(?<![\w.])q[ \t]?(?:=|\(|,?[ \t]of[ \t])[ \t]?[+\-\u2212\u2013]?\d")
+
 # A sign word in a charge's own phrase ("a negative charge of 2 nC", "a 2 nC negative
 # charge"), never a test charge's ("the force on a positive test charge") nor a direction's
 # ("moves in the negative x direction").
 _NO_CHARGE = r"(?![ \t]+(?:test|[xyz]|direction)\b)"
 _SIGN_IN_PHRASE = re.compile(rf"\b(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.IGNORECASE)
-_SIGN_AFTER = re.compile(rf"[ \t]*(?:point[ \t]+)?(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.I)
+_SIGN_AFTER = re.compile(
+    rf"[ \t]*(?:\([ \t]*)?(?:point[ \t]+)?(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.I
+)
 _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
 _SHARED = re.compile(r"[ \t]+(?:point[ \t]+)?charges\b", re.IGNORECASE)
+_EACH_SIGN = re.compile(r"[ \t]*(?:,|and|or|&)[ \t]*(?:an?[ \t]+|one[ \t]+)?", re.IGNORECASE)
 _TEST_CHARGE = re.compile(r"\b(?:test|probe)[ \t]+charge\b", re.IGNORECASE)
 _TEST_CHARGE_BEFORE = re.compile(r"\btest[ \t]+charge[ \t,]*$", re.IGNORECASE)
 
@@ -69,7 +74,11 @@ def stated_charges(texts: Sequence[str], part: str | None = None) -> list[Charge
     if span is not None:
         stem, start, end = span
         text = f"{text[:stem]} {text[start:end]}"
-    charges = _in_units(text) + _in_q(text)
+    units, symbols = _in_units(text), _in_q(text)
+    # "Charge q (2 μC)" and "q = 2 μC" name the measured charge, no second one.
+    if len(units) == len(symbols) == 1 and _LABELS_IT.search(text):
+        symbols = []
+    charges = units + symbols
     # A probe's own size ("a test charge of +2 nC probes their field") is no source's.
     probed = _TEST_CHARGE.search(text) is not None
     if len(charges) == 1 and charges[0].kind == "unit" and not probed and shared_charge_pair(text):
@@ -125,9 +134,17 @@ def _phrase_sign(text: str, start: int, end: int, floor: int) -> _Named:
     """The sign the words of a charge's own phrase name: the last sign word between the
     charge before it (or its clause's start) and its number, or one straight after it."""
     clause = max((m.end() for m in _CLAUSE_END.finditer(text, floor, start)), default=floor)
+    # A sign immediately following the previous measurement belongs to it,
+    # including an annotation in parentheses. Never carry it over the separator.
+    if floor and (previous := _SIGN_AFTER.match(text, floor, start)):
+        clause = max(clause, previous.end())
     words = list(_SIGN_IN_PHRASE.finditer(text, clause, start))
     after = _SIGN_AFTER.match(text, end)
     found = words[-1] if words else after
+    # "Positive and negative charges of 2 μC and 3 μC": a sign each, in no stated order.
+    if len(words) > 1 and _EACH_SIGN.fullmatch(text, words[-2].end(), words[-1].start()):
+        if words[-2].group(1).lower() != words[-1].group(1).lower():
+            return _Named(None)
     if found is None:
         return _Named(None)
     shared = _SHARED.match(text, found.end()) is not None
@@ -154,6 +171,8 @@ def _in_units(text: str) -> list[Charge]:
         end = unit_at + len(given.unit) if 0 <= unit_at <= given.end + 2 else given.end
         mark = plain[: given.start].rstrip()[-1:] + plain[given.start : given.start + 1]
         named, carried = _sign_of(plain, given.start, end, floor, carried)
+        if "+" in mark:
+            named = 1
         written = f"{abs(given.value):g} {given.unit}"
         minus = any(c in _MINUS for c in mark) or given.si < 0
         signed = minus or "+" in mark or named is not None
@@ -178,7 +197,7 @@ def _in_q(text: str) -> list[Charge]:
             Charge(
                 "q",
                 size,
-                _signed(match.group(1) in _MINUS, named),
+                _signed(match.group(1) in _MINUS, 1 if match.group(1) == "+" else named),
                 written,
                 signed or named is not None,
             )

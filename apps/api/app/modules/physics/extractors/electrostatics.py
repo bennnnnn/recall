@@ -5,20 +5,21 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.extractors.assignments import strip_param_assignments
-from app.modules.physics.extractors.circuit_patterns import _COULOMB_PATTERN
+from app.modules.physics.extractors.charge_pairs import CHARGE_PAIR_CUES, charge_values
 from app.modules.physics.extractors.cues import (
     _has_cue_either_case,
 )
+from app.modules.physics.extractors.field_medium import charge_moved, material_field
 from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
-    ordered_values,
 )
-from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, NUMBER
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
+from app.modules.physics.field_lines.stated import named_signs, stated_charges
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
+from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.units import dimension_of
-from app.services.text.number_text import fold_scientific
 from app.services.text.text_match import has_equation
 
 _ELECTROSTATICS_CUES = (
@@ -33,47 +34,106 @@ _ELECTROSTATICS_CUES = (
     "electric potential energy",
 )
 
-_PAIR = r"\b(?:two|2)\s+(?:(?:positive|negative)\s+)?(?:point\s+)?charges\b"
-_TWO_CHARGES_RE = re.compile(_PAIR, re.I)
-_AMOUNT = rf"\+?{NUMBER}\s*(?:{_COULOMB_PATTERN})\b"
-# A shared amount must belong to the pair. "Each" in a later question
-# about the force on each charge does not supply a missing second charge.
-_EACH_AMOUNT = (
-    r"each\s+(?:(?:of|with|carry|carries|carrying|have|has|having|are|is)\s+)?"
-    rf"(?:(?:an?\s+)?(?:charge|magnitude)\s+(?:of\s+)?)?{_AMOUNT}"
-)
-_TWO_EQUAL_CHARGES_RE = re.compile(
-    rf"{_PAIR}(?:\s+of\s+(?:magnitude\s+)?{_AMOUNT}\s+each\b|[^?]{{0,80}}?\b{_EACH_AMOUNT})"
-    rf"|\b(?:two|2)\s+(?:(?:identical|equal|like|similar|positive|negative)\s+){{0,2}}"
-    rf"{_AMOUNT}\s+(?:point\s+)?charges\b"
-    r"|\b(?:two|2)\s+(?:identical|equal)\s+(?:point\s+)?charges\b",
-    re.I,
-)
-
-
-def shared_charge_pair(text: str) -> bool:
-    """Whether one stated amount describes both charges in the solve and the field."""
-    return _TWO_EQUAL_CHARGES_RE.search(fold_scientific(text)) is not None
-
-
-_ELECTROSTATICS_CUE_RES: tuple[re.Pattern[str], ...] = (_TWO_CHARGES_RE, _TWO_EQUAL_CHARGES_RE)
+_ELECTROSTATICS_CUE_RES = CHARGE_PAIR_CUES
 _COULOMB_CONSTANT = dimension_of("newton * meter ** 2 / coulomb ** 2")
 
 
+# A third source beside the two measured charges: counted, or one amount said of two bodies.
+_MORE_SOURCES = re.compile(
+    r"\b(?:(?:three|four|five|six|[3-9])\s+"
+    r"(?:(?:small|point|identical|equal|charged|conducting|metal|other)\s+){0,4}"
+    r"(?:charges|spheres|balls|particles|ions|bodies|objects)|(?:a|the)\s+third)\b"
+    # "Both have positive charge" only describes the pair.
+    r"|\bboth\s+(?:carry|have|hold|bear)\s+(?:(?:an?|charges?|of|positive|negative)\s+){0,4}"
+    r"[-+\u2212]?\d",
+    re.I,
+)
+_OPPOSITE = re.compile(
+    r"\b(?:opposite(?:ly)?|unlike)\s+(?:in\s+)?(?:signs?|charg\w*|polarities)\b", re.I
+)
+
+
+def _signed_measurements(text: str) -> list[tuple[float, str]]:
+    """Match measurements to the same signed sources the diagram will label."""
+    values = charge_values(text)
+    sources = stated_charges([text])
+    # A charge written only as q acts on the pair too, and its size is not known.
+    symbolic = any(c.kind == "q" for c in sources)
+    if symbolic or len(sources) != len(values) or charge_moved(text):
+        return []
+    # "A carries +2 μC; B and C both carry +3 μC" measures two charges of three.
+    if len(values) == 2 and _MORE_SOURCES.search(text):
+        return []
+    # A set of signs need not identify which measurement has which sign.
+    # Avoid silently assigning positive labels to an unresolved pair.
+    if any(not c.named for c in sources):
+        words = named_signs([_CONVENTION.sub("", text)], None)
+        # "Both have positive charge" says what an unsigned amount already means.
+        unplaced = words and -1 in words[0] and len(words[0]) > sum(c.named for c in sources)
+        if _OPPOSITE.search(text) or unplaced:
+            return []
+    return [(c.sign * abs(q), unit) for (q, unit), c in zip(values, sources, strict=True)]
+
+
+# A sign convention signs no charge: "take attraction as negative", "a negative sign means …".
+_CONVENTION = re.compile(
+    r"\b(?:take|taking|treat|consider|count|use|let)\b[^.;?!]{0,60}\b(?:as|be)\s+(?:positive|negative)\b"
+    r"|\b(?:positive|negative)\s+(?:sign|value|answer|force|result)\s+"
+    r"(?:means?|indicates?|shows?|is|represents?)\b"
+    r"|\bpositive\s+or\s+negative\b",
+    re.I,
+)
+# The point-charge law never holds for these, however their charges are written.
+_EXTENDED = re.compile(r"\b(?:capacitors?|plates?|rods?|rings?|wires?|dis[ck]s?|sheets?)\b", re.I)
+_OTHER_FORCE = (
+    r"(?:gravit\w*|weight|friction\w*|normal|magnetic|lorentz|spring|tension|buoyan\w*|drag|lift"
+    r"|centripetal|applied|external|nuclear|contact|resistive|reaction|thrust|table|floor|string"
+    r"|rope|thread|wall|ground|surface|air|earth)"
+)
+_OTHER_BEFORE = re.compile(rf"\b{_OTHER_FORCE}(?:\s+\w+)?$", re.I)
+_OTHER_AFTER = re.compile(
+    rf"^\s*(?:(?:of|due\s+to|from|exerted\s+by|by|that)\s+)?(?:(?:the|a|an)\s+)?{_OTHER_FORCE}\b",
+    re.I,
+)
+_ELECTRIC_BEFORE = re.compile(
+    r"\b(?:electric(?:al)?|electrostatic|coulomb(?:'s)?|the|a|is|are|of|net|mutual|attractive"
+    r"|repulsive|resultant|resulting|total|overall|interaction)$"
+)
+
+
+def _electric_interaction(text: str, *, named: bool) -> bool:
+    """Read the interaction modifying force independently of the requested properties.
+    ``named``: the message says the charges are electric's, so only another interaction's
+    name refuses; else the words before "force" must be among those an electric one takes."""
+    ask = ask_clause(text) or text
+    # Only the requested force owns the interaction. A later request to
+    # illustrate force vectors does not change the quantity to solve for.
+    force = re.search(r"\bforces?\b", ask)
+    if force is None:
+        return named
+    prefix = ask[: force.start()].rstrip()
+    if _OTHER_BEFORE.search(prefix) or _OTHER_AFTER.match(ask[force.end() :]):
+        return False
+    return named or not prefix or _ELECTRIC_BEFORE.search(prefix) is not None
+
+
 def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
-    if not _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES):
+    # Two measured charges with a force request are sufficient evidence,
+    # independently of how the pair is introduced.
+    named = _has_cue_either_case(cleaned, _ELECTROSTATICS_CUES, _ELECTROSTATICS_CUE_RES)
+    if not named and "force" not in cleaned.lower():
         return None
-    if blocks_field(cleaned):
+    if blocks_field(cleaned) or material_field(cleaned):
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None
     lower = cleaned.lower()
     # The axial dipole field is not the field of one of its charges.
-    if "dipole" in lower:
+    if "dipole" in lower or ("point" not in lower and _EXTENDED.search(cleaned)):
         return None
-    charges = ordered_values(cleaned, _COULOMB_PATTERN)
-    if len(charges) == 1 and shared_charge_pair(cleaned):
-        charges = [charges[0], charges[0]]
+    charges = _signed_measurements(cleaned)
+    if not named and len(charges) != 2:
+        return None
     separation = find_value_with_specific_unit(
         cleaned,
         LENGTH_UNIT_PATTERN,
@@ -121,6 +181,10 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
         )
 
     if ("force" not in lower and "coulomb" not in lower) or len(charges) != 2:
+        return None
+    # Measured charges only disambiguate an unqualified force. A named
+    # interaction owns its own question even if the same bodies carry charge.
+    if not _electric_interaction(lower, named=named):
         return None
     params = {"q1": charges[0][0], "q2": charges[1][0], "r": separation[0]}
     units = {"q1": charges[0][1] or "C", "q2": charges[1][1] or "C", "r": separation[1] or "m"}

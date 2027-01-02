@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.modules.physics.extractors.field_medium import MATERIAL_MARKER, MOVED_CHARGE_MARKER
 from app.services.law_binding.spec import Binding, FormulaSpec, formula, var
 
 SPECS: tuple[FormulaSpec, ...] = (
@@ -74,7 +75,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("joule / meter ** 3",),
             inputs=(frozenset({"e_field"}),),
             cues=("electric",),
-            excludes=("magnetic",),
+            excludes=("magnetic", MATERIAL_MARKER),
             nonnegative=True,
         ),
     ),
@@ -95,7 +96,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("volt / meter",),
             inputs=(frozenset({"Q", "r"}),),
             cues=("point charge", "charge"),
-            excludes=("plate", "dipole"),
+            excludes=("plate", "dipole", MATERIAL_MARKER, MOVED_CHARGE_MARKER),
             nonnegative=True,
         ),
     ),
