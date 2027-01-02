@@ -145,6 +145,7 @@ def _reflection_intent(cleaned: str) -> PhysicsIntent | None:
 _NUMBERED_INDEX = re.compile(r"\bn[12]\s*=\s*" + NUMBER, re.IGNORECASE)
 _NO_BARE_INDEX = re.compile(
     r"\b(?:fringes?|slits?|gratings?|maxim\w+|minim\w+|interference|orders?|polari[sz]ers?"
+    r"|filters?|polaroids?|malus"
     r"|lens(?:es)?|mirrors?)\b"
 )
 

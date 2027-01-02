@@ -253,11 +253,12 @@ def test_a_stated_air_index_leaves_the_speed_reading_alone(air: str) -> None:
     assert solve_physics(intent).quantities[0].value == pytest.approx(1.5, abs=0.002)
 
 
-def test_a_count_of_polarizers_is_no_index() -> None:
+@pytest.mark.parametrize("item", ["polarizers", "polarizing filters"])
+def test_a_count_of_polarizers_is_no_index(item: str) -> None:
     """Three polarizers 30° apart pass 56.25 W/m², never one's 75 W/m²."""
     text = (
         "Using Malus's law, linearly polarized light of intensity 100 W/m² passes through n = 3 "
-        "ideal polarizers. The first axis is aligned with the incident polarization, and "
+        f"ideal {item}. The first axis is aligned with the incident polarization, and "
         "successive axes differ by 30 degrees. Find the transmitted intensity."
     )
     assert extract_physics_intent(text) is None
