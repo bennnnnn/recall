@@ -16,6 +16,9 @@ from app.modules.turn_reading.chart import chart_names_no_curve
 from app.services.subjects.dispatch import detect_subject
 
 DATA_CHARTS = (
+    "Draw a box plot of x=1, .5, .25",
+    "Draw a box plot of x=1, x=2, x=3",
+    "Draw a box plot of x=1, x=1, x=1",
     "Plot this experiment as a scatter plot with a best-fit line: "
     "x = 1,2,3,4,5 and y = 2.1,3.9,6.2,7.8,10.1",
     "draw a scatter plot of height vs weight: (150,50), (160,55), (170,65)",
@@ -34,6 +37,9 @@ NOT_CHARTS = (
     "my box plot homework is due tomorrow",
 )
 CURVES = (
+    "Plot the vertical line at x = 3.",
+    "Draw the line where x = -2.5",
+    "Show the line at x=0",
     "Graph y = sin(x) and y = cos(x) from 0 to 2π",
     "draw the line graph of y = 2x+1",
     "make a bar chart of y = x^2",

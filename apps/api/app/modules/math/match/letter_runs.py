@@ -118,7 +118,7 @@ def _text_has_command(
     return False
 
 
-def has_viz_command(text: str) -> bool:
+def has_viz_command(text: str, *, include_show: bool = True) -> bool:
     """True when the user asked to graph/plot/draw — whole word or glued.
 
     Substring ``graph`` must not match ``paragraph``. Glued ``X=6graph``
@@ -129,7 +129,8 @@ def has_viz_command(text: str) -> bool:
     lower = text.lower()
     if "visuali" in lower:
         return True
-    return _text_has_command(text, VIZ_COMMANDS, _GLUEABLE_VIZ)
+    commands = VIZ_COMMANDS if include_show else VIZ_COMMANDS - {"show"}
+    return _text_has_command(text, commands, _GLUEABLE_VIZ)
 
 
 def mask_unknown_letter_runs(text: str) -> str:

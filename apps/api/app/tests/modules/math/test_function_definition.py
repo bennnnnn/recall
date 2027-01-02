@@ -54,17 +54,23 @@ def test_a_call_that_reads_an_applied_function_as_a_product_is_never_checked() -
     )
 
 
+def test_graph_points_do_not_depend_on_a_function_definition() -> None:
+    # The reader handles unnamed expressions too. Keep the prohibition
+    # on private copies even though it no longer needs the shared pattern.
+    source = (_MATH / "match/graph.py").read_text(encoding="utf-8")
+    assert r"\)\s*=" not in source
+
+
 @pytest.mark.parametrize(
     ("path", "shared"),
     [
         ("tools/extractors/functions.py", "FUNCTION_DEFINITION"),
         ("tools/school/function_value.py", "FUNCTION_DEFINITION"),
-        ("match/graph.py", "FUNCTION_DEFINITION"),
         ("tool_check.py", "FUNCTION_APPLIED"),
     ],
 )
 def test_every_function_reader_takes_the_shared_pattern(path: str, shared: str) -> None:
-    """Each of the four readers imports its pattern from ``function_names`` and writes no
+    """Each reader imports its pattern from ``function_names`` and writes no
     "f(x) =" pattern of its own (review, #2591: a literal search passed a restored copy)."""
     source = (_MATH / path).read_text(encoding="utf-8")
     assert "from app.modules.math.function_names import" in source and shared in source

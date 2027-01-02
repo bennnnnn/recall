@@ -5,12 +5,12 @@ from __future__ import annotations
 import math
 import re
 
-from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.match.letter_runs import (
     VIZ_COMMANDS,
     _alpha_run_end,
     has_viz_command,
     looks_like_math_expr,
+    mask_unknown_letter_runs,
     split_glued_viz_runs,
 )
 from app.modules.math.match.scan import _BARE_COORD
@@ -330,7 +330,9 @@ def _collapse_keyboard_graph_rhs(expr: str) -> str:
     lhs, rhs = lhs.strip(), rhs.strip()
     if not rhs:
         return s
-    rhs_c = rhs.replace(" ", "").lower()
+    # A word's letters are no variable: the x of "explain" made "x=4 and explain why" the
+    # curve 4, a horizontal line.
+    rhs_c = mask_unknown_letter_runs(rhs).replace(" ", "").lower()
     # ``x=2y`` / ``x=4`` — real equations for the graph solver.
     if "y" in rhs_c and "x" not in rhs_c:
         return s
@@ -578,7 +580,24 @@ def graph_expr_pair(text: str) -> tuple[str, str] | None:
 
 
 # The words that put "x = 2" on a curve: "at x = 2", "when x = 2", "where x = 2".
-_AT_A_POINT = re.compile(r"\b(?:at|when|where)\s+x\s*$")
+_AT_A_POINT = re.compile(r"\b(?:at|when|where|for)\s+x\s*$")
+_COMMAND = rf"\b(?:{'|'.join(sorted(VIZ_COMMANDS))})\s+(?:me\s+)?"
+# Line style and shape describe a literal graph. A construction
+# relative to a curve needs its own reader, even if it names a point.
+_LINE = r"(?:(?:the|a)\s+)?(?:(?:straight|solid|dashed|dotted|vertical)\s+)*line\s+"
+# The noun must be the direct object of the command. In "draw the tangent
+# line at x=2" the noun is qualified and the coordinate is a point.
+_LINE_TARGET = re.compile(
+    rf"(?:\bvertical(?:\s+line)?\s+|{_COMMAND}{_LINE})(?:at|where|for)\s+x\s*$"
+)
+_SHOW_TARGET = re.compile(rf"\bshow\s+(?:me\s+)?(?:{_LINE}(?:(?:at|where)\s+)?)?x\s*$")
+_NEXT_COORDINATE = rf"[,;]\s*(?:x\s*=\s*)?[+\u2212-]?\s*{DECIMAL}"
+# "x = 1, .5, .25", and the same letter given value after value ("x=1, x=2, x=3").
+COORDINATE_LIST = re.compile(
+    rf"(?P<of>[xy])\s*=\s*[+\u2212-]?\s*{DECIMAL}\s*"
+    rf"[,;]\s*(?:(?P=of)\s*=\s*)?[+\u2212-]?\s*{DECIMAL}",
+    re.I,
+)
 
 
 def vertical_line_x(text: str) -> float | None:
@@ -594,39 +613,45 @@ def vertical_line_x(text: str) -> float | None:
     lower = split_glued_viz_runs(strip_inline_math_delimiters(text).lower())
     if _standalone_equals(lower, "y") is not None:
         return None
-    # With f(x) = … defined, an "x = 2" tied to it is a point on its curve ("the tangent to
-    # f(x) = √(9 - x²) at x = 2 … Draw the curve"); "the vertical line x = 2" stays a line.
-    defines = any(match["var"] == "x" for match in FUNCTION_DEFINITION.finditer(lower))
+    # A point of evaluation belongs to the surrounding expression whether
+    # or not the student explicitly named a function. A generic presentation
+    # verb must take the relation itself as its object.
+    explicit = has_viz_command(lower, include_show=False)
     idx = 0
+    line: float | None = None
+    written: set[float] = set()
     while True:
         hit = _standalone_equals(lower, "x", start=idx)
         if hit is None:
-            return None
+            # Several values of x are data ("x=1, x=2, x=3") or several lines: one of them
+            # drawn alone would be another picture.
+            return line if len(written) == 1 else None
         eq_at, after_eq = hit
-        if defines and _AT_A_POINT.search(lower, 0, eq_at):
+        if (not explicit and not _SHOW_TARGET.search(lower, 0, eq_at)) or (
+            _AT_A_POINT.search(lower, 0, eq_at) and not _LINE_TARGET.search(lower, 0, eq_at)
+        ):
             idx = eq_at + 1
             continue
         m = DECIMAL_LITERAL.match(lower, after_eq)
         if m is None:
             idx = eq_at + 1
             continue
-        end = m.end()
+        idx = end = m.end()
         rest = lower[end:].lstrip()
-        if rest:
-            if rest[0] in "*/^(":
-                idx = end
+        if rest[:1] and rest[0] in "*/^(":
+            continue
+        written.add(float(m.group(0)))
+        if re.match(_NEXT_COORDINATE, rest):
+            return None
+        if rest and rest[0].isalnum():
+            token_end = _alpha_run_end(rest, 0)
+            token = rest[:token_end]
+            if token not in VIZ_COMMANDS:
                 continue
-            if rest[0].isalnum():
-                token_end = _alpha_run_end(rest, 0)
-                token = rest[:token_end]
-                if token not in VIZ_COMMANDS:
-                    idx = end
-                    continue
-                leftover = rest[token_end:].lstrip(".,!? ")
-                if leftover and (leftover[0].isalnum() or leftover[0] in "*/^("):
-                    idx = end
-                    continue
-        return float(m.group(0))
+            leftover = rest[token_end:].lstrip(".,!? ")
+            if leftover and (leftover[0].isalnum() or leftover[0] in "*/^("):
+                continue
+        line = float(m.group(0))
 
 
 def _standalone_equals(lower: str, letter: str, start: int = 0) -> tuple[int, int] | None:

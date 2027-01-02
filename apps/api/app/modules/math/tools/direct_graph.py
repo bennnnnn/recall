@@ -166,9 +166,16 @@ def _literal_vertical(
     request = plot_command_object(user_text)
     if request is None or verified.canonical_answer:
         return False
-    for prefix in ("vertical line ", "line "):
+    if request.lower().startswith("a "):
+        request = request[2:]
+    for prefix in ("vertical line ", "straight line ", "line "):
         if request.lower().startswith(prefix):
             request = request[len(prefix) :]
+            # A locator belongs to the line noun, never to a bare evaluation.
+            for locator in ("at ", "where "):
+                if request.lower().startswith(locator):
+                    request = request[len(locator) :]
+                    break
             break
     lhs, separator, rhs = request.partition("=")
     x = literal_number(graph.get("x"))
