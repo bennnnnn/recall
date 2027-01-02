@@ -162,3 +162,13 @@ def test_a_changed_problem_is_still_solved_without_a_model(problem: str, line: s
     """The typed path reads the new value too, so the whole problem is solved at once."""
     history = [{"role": "user", "content": problem}, {"role": "assistant", "content": "Done"}]
     assert resolve_subject_followup(line, history).found
+
+
+def test_two_bodies_may_end_with_the_same_mass() -> None:
+    stuck = (
+        "A 2 kg trolley moving at 4 m/s collides with a 3 kg cart at rest and they stick"
+        " together. Find their final velocity."
+    )
+    line = "What if the trolley has a mass of 3 kg?"
+    follow = resolve_posed_followup(line, stuck, "1.6 m/s", [("2 kg", "3 kg")])
+    assert "A 3 kg trolley" in (follow.physics or follow.asked or "")
