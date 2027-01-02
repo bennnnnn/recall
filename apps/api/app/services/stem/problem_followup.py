@@ -21,7 +21,13 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
-from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, named_body, replacement_value
+from app.services.stem.replacement import (
+    CHANGE_BEFORE,
+    MEASURE_LINK,
+    named_body,
+    replacement_value,
+    restates,
+)
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,
@@ -542,7 +548,7 @@ class GivenRewriter:
         if any(
             given.dimension not in kinds
             or not (
-                (_KEPT.search(line[: given.start]) and any(_same_value(given, o) for o in original))
+                (restates(line, given.start) and any(_same_value(given, o) for o in original))
                 or replacement_value(line, given.start, given.end, given.unit, prior=prior)
             )
             for given in stated_all
@@ -687,12 +693,6 @@ def fully_read(prior: str) -> bool:
 _KELVIN = frozenset({"k", "kelvin", "kelvins"})
 # What every body has, so "the mass" of a two-body problem may be either's.
 _EVERY_BODYS = ("mass", "speed", "charge")
-# Words that point back at a value already given ("the 6 kg trolley", "its 4 m/s"): "gains
-# 6 kg" after a 6 kg trolley adds as much again and repeats nothing.
-_KEPT = re.compile(
-    r"\b(?:the|its|his|her|their|this|that|same|still|original)(?:\s+[a-z]+\s+(?:of|at))?\s+\Z",
-    re.IGNORECASE,
-)
 
 
 def _scales(prior: str, given: Given) -> bool:

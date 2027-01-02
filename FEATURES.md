@@ -816,7 +816,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   them. mM, µM, nM, and kcal are read through Pint. Answers keep the precision the question
   was written in: the fewest significant figures among the measured givens (2–4), typed
   values echoed as typed. Balance, stoichiometry, VSEPR, titration, ICE, and galvanic
-  answers also append a server-owned `chem_scene` the phone only draws. Complete typed
+  answers also append a server-owned `chem_scene` the phone only draws. A balanced equation's
+  atoms stand still in their reactants until the student taps Play, which regroups them into
+  the products once. Complete typed
   questions return a textbook worked solution: Given / Required / named Formula / Substitution
   (with units, each conversion its own row) / Answer; a procedure (balancing, a table
   lookup, a configuration) shows its rule under Method and checks it under Working. The

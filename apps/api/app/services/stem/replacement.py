@@ -164,3 +164,20 @@ def named_body(line: str, start: int) -> str | None:
 def _names(prior: str, noun: str | None) -> bool:
     """The problem itself names ``noun``, or there is none to check."""
     return not noun or re.search(rf"\b{re.escape(noun)}\b", prior, re.IGNORECASE) is not None
+
+
+# Words that point back at a value already given: "the 6 kg trolley", "instead of 25 m/s",
+# "keep 60 degrees and g = 9.81 m/s²". "Gains 6 kg" after a 6 kg trolley adds as much again.
+_KEPT = re.compile(
+    r"\b(?:the|its|his|her|their|this|that|same|original)(?:\s+[a-z]+\s+(?:of|at))?\s+\Z"
+    r"|\b(?:instead\s+of|rather\s+than|not|from)\s+\Z"
+    r"|\b(?:keep(?:s|ing)?|still|stays?|remains?)"
+    r"(?:\s+(?:the|its|a|an|same|has|is|at|of|mass|speed|angle|height|length)){0,4}\s+\Z"
+    r"|(?<!\w)[^\W\d]\w?\s*=\s*\Z",
+    re.IGNORECASE,
+)
+
+
+def restates(text: str, at: int) -> bool:
+    """Whether the words before the value at ``at`` point back at one already given."""
+    return _KEPT.search(text, max(0, at - 80), at) is not None
