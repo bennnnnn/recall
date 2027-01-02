@@ -2,9 +2,10 @@ import React from "react";
 import { AppState, type AppStateStatus, Dimensions, StyleSheet } from "react-native";
 import { deleteAsync } from "expo-file-system/legacy";
 
-import { NativePickerBusyError, pickFromPhotoLibrary, pickImageDocument } from "@/features/attachments/model/attachments";
+import { NativePickerBusyError, pickFromPhotoLibrary, pickImageDocument, takeSystemPhoto } from "@/features/attachments/model/attachments";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 
+import * as overlay from "@/ui/overlay/FullScreenModal";
 import { MathEquationScanner } from "@/features/scanner/components/MathEquationScanner";
 import { CAMERA_ERROR_GRACE_MS, CAMERA_START_TIMEOUT_MS } from "@/features/scanner/model/cameraStatus";
 import { AUTO_CAPTURE_HOLD_MS } from "@/features/scanner/model/autoCapture";
@@ -12,6 +13,7 @@ import * as contentFit from "@/features/scanner/model/contentFit";
 import { shotCutMaxEdge } from "@/features/scanner/model/contentFit";
 import { readTextLines } from "@/features/scanner/model/readTextLines";
 import { cropScanImage, measureScanImage, SCAN_MAX_EDGE } from "@/features/scanner/model/scanImage";
+import { darkTheme } from "@/lib/theme/colors";
 import { selection } from "@/lib/haptics";
 import { playScannerSwitchCue, useScannerSwitchCue } from "@/features/scanner/model/switchCue";
 import { AA, compositeOver, contrastRatio } from "@/lib/__tests__/support/contrast";
@@ -35,6 +37,16 @@ const mockReadPermission = jest.fn(async () => mockPermission);
 
 let mockActive = true;
 jest.mock("@/hooks/useAppActive", () => ({ useAppActive: () => mockActive }));
+
+const mockRuntime = { expoGo: false, physical: true };
+jest.mock("@/lib/expoRuntime", () => ({
+  isExpoGo: () => mockRuntime.expoGo,
+  isPhysicalDevice: () => mockRuntime.physical,
+}));
+jest.mock("expo-status-bar", () => {
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { StatusBar: ({ style }: { style: string }) => <Text testID="scanner-status-bar">{style}</Text> };
+});
 
 jest.mock("expo-image-picker", () => ({
   useCameraPermissions: () => [mockPermission, jest.fn(), mockReadPermission],
@@ -114,6 +126,7 @@ function deletedFiles(): string[] {
 
 jest.mock("@/features/attachments/model/attachments", () => ({
   pickFromPhotoLibrary: jest.fn(async () => null),
+  takeSystemPhoto: jest.fn(async () => null),
   pickImageDocument: jest.fn(async () => null),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
@@ -146,6 +159,8 @@ jest.mock("@/lib/theme/reduceMotion", () => ({
 
 describe("MathEquationScanner", () => {
   beforeEach(() => {
+    mockRuntime.expoGo = false;
+    mockRuntime.physical = true;
     mockTakePictureAsync.mockClear();
     jest.mocked(cropScanImage).mockClear();
     jest.mocked(deleteAsync).mockClear();
@@ -155,17 +170,24 @@ describe("MathEquationScanner", () => {
     mockCamera.startsReady = true;
   });
 
-  it("keeps the Modal mounted when visible goes false", async () => {
-    const view = await render(
-      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
-    );
-    expect(view.getByTestId("math-scanner-modal")).toBeTruthy();
-    view.rerender(
-      <MathEquationScanner visible={false} onClose={jest.fn()} onCaptured={jest.fn()} />,
-    );
-    expect(
-      view.getByTestId("math-scanner-modal", { includeHiddenElements: true }),
-    ).toBeTruthy();
+  it("dismisses through the mounted Modal and releases the light status bar on close", async () => {
+    // The native Modal test double hides its children immediately when visible becomes false.
+    const modal = jest.spyOn(overlay, "FullScreenModal");
+    try {
+      const view = await render(
+        <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+      );
+      expect(view.getByTestId("math-scanner-modal")).toBeTruthy();
+      expect(view.getByTestId("scanner-status-bar")).toHaveTextContent("light");
+      modal.mockClear();
+      await view.rerender(
+        <MathEquationScanner visible={false} onClose={jest.fn()} onCaptured={jest.fn()} />,
+      );
+      expect(view.queryByTestId("scanner-status-bar")).toBeNull();
+      expect(modal.mock.calls.at(-1)?.[0].visible).toBe(false);
+    } finally {
+      modal.mockRestore();
+    }
   });
 
   it("keeps the shutter disc while the photo library is opening", async () => {
@@ -294,9 +316,10 @@ describe("MathEquationScanner", () => {
     ["missing", "onUnavailable", "chat.math_scan_camera_off"],
     ["failed", "onError", "chat.math_scan_camera_unavailable"],
   ] as const)(
-    "shows a %s camera in the viewfinder and offers a photo instead",
+    "keeps Photos and Files on the single library control for a %s camera",
     async (reason, signal, words) => {
       jest.mocked(pickFromPhotoLibrary).mockClear();
+      jest.mocked(pickImageDocument).mockClear();
       mockCamera.startsReady = false;
       const view = await render(
         <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
@@ -314,6 +337,10 @@ describe("MathEquationScanner", () => {
       }
       const panel = within(view.getByTestId(`math-scanner-camera-unavailable-${reason}`));
       expect(panel.getByText(words)).toBeTruthy();
+      expect(panel.getByText("chat.math_scan_camera_title")).toBeTruthy();
+      expect(view.getByTestId("math-scanner-fallback")).toHaveStyle({ backgroundColor: darkTheme.elevated });
+      expect(view.getByTestId("math-scanner-torch").props.accessibilityState.disabled).toBe(true);
+      expect(view.queryByTestId("math-scanner-take-photo")).toBeNull();
       // The black frame's aiming aids go; the shutter is visibly off, never a silent tap.
       expect(view.queryByLabelText("chat.math_scan_frame_a11y")).toBeNull();
       expect(view.getByTestId("math-scanner-shutter-unavailable")).toBeTruthy();
@@ -322,10 +349,13 @@ describe("MathEquationScanner", () => {
         fireEvent.press(view.getByTestId("math-scanner-shutter"));
       });
       expect(mockTakePictureAsync).not.toHaveBeenCalled();
-      await act(async () => {
-        fireEvent.press(panel.getByTestId("math-scanner-unavailable-photos"));
-      });
+      expect(panel.queryByRole("button")).toBeNull();
+      const library = view.getByLabelText("chat.math_scan_photos_a11y");
+      expect(library).toBe(view.getByTestId("math-scanner-photos"));
+      await fireEvent.press(library);
       expect(pickFromPhotoLibrary).toHaveBeenCalledTimes(1);
+      await fireEvent(library, "longPress");
+      expect(pickImageDocument).toHaveBeenCalledTimes(1);
       expect(view.queryByTestId("math-scanner-error")).toBeNull();
     },
   );
@@ -409,6 +439,55 @@ describe("MathEquationScanner", () => {
     expect(mockTakePictureAsync).toHaveBeenCalledTimes(1);
   });
 
+  it("lets Expo Go on a phone take a still, cancel, then crop and send with the chosen subject", async () => {
+    mockRuntime.expoGo = true;
+    mockCamera.startsReady = false;
+    const onCaptured = jest.fn();
+    const view = await render(<MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />);
+    await act(async () => view.getByTestId("mock-live-scanner-camera").props.onUnavailable());
+    await fireEvent.press(view.getByTestId("scanner-subject-other"));
+    expect(shutterState(view).disabled).toBe(true);
+    expect(view.getByTestId("math-scanner-torch").props.accessibilityState.disabled).toBe(true);
+    jest.mocked(takeSystemPhoto).mockResolvedValueOnce(null).mockResolvedValueOnce({
+      localUri: "file:///shot.jpg", contentType: "image/jpeg", fileName: "photo.jpg", kind: "image",
+    });
+    await fireEvent.press(view.getByTestId("math-scanner-take-photo"));
+    expect(view.queryByTestId("math-scanner-error")).toBeNull();
+    expect(view.queryByTestId("math-scanner-preview")).toBeNull();
+    await fireEvent.press(view.getByTestId("math-scanner-take-photo"));
+    expect(view.getByTestId("math-scanner-preview").props.source).toEqual({ uri: "file:///shot.jpg" });
+    expect(view.queryByTestId("math-scanner-fallback")).toBeNull();
+    expect(onCaptured).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText("chat.math_scan_ask"));
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "other");
+  });
+
+  it("keeps Photos usable after the system camera fails to open", async () => {
+    mockRuntime.expoGo = true;
+    mockCamera.startsReady = false;
+    const view = await render(<MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />);
+    await act(async () => view.getByTestId("mock-live-scanner-camera").props.onUnavailable());
+    jest.mocked(takeSystemPhoto).mockRejectedValueOnce(new Error("Camera unavailable"));
+    await fireEvent.press(view.getByTestId("math-scanner-take-photo"));
+    expect(view.getByTestId("math-scanner-error")).toHaveTextContent("chat.math_scan_camera_unavailable");
+    jest.mocked(pickFromPhotoLibrary).mockResolvedValueOnce({
+      localUri: "file:///landscape.png", contentType: "image/png", fileName: "page.png", kind: "image",
+    });
+    await fireEvent.press(view.getByTestId("math-scanner-photos"));
+    expect(view.queryByTestId("math-scanner-error")).toBeNull();
+    expect(view.getByTestId("math-scanner-preview").props.source).toEqual({ uri: "file:///landscape.png" });
+  });
+
+  it("keeps Photos available without offering hardware capture in the simulator", async () => {
+    mockRuntime.expoGo = true;
+    mockRuntime.physical = false;
+    mockCamera.startsReady = false;
+    const view = await render(<MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />);
+    await act(async () => view.getByTestId("mock-live-scanner-camera").props.onUnavailable());
+    expect(view.getByTestId("math-scanner-photos")).toBeTruthy();
+    expect(view.queryByTestId("math-scanner-take-photo")).toBeNull();
+  });
+
   it("treats a camera that never starts as unavailable, and a late start as ready", async () => {
     jest.useFakeTimers();
     mockCamera.startsReady = false;
@@ -425,7 +504,7 @@ describe("MathEquationScanner", () => {
       });
       const panel = within(view.getByTestId("math-scanner-camera-unavailable-timeout"));
       expect(panel.getByText("chat.math_scan_camera_off")).toBeTruthy();
-      expect(panel.getByText("chat.math_scan_choose_photo")).toBeTruthy();
+      expect(panel.queryByRole("button")).toBeNull();
       expect(shutterState(view)).toMatchObject({ disabled: true });
       await act(async () => {
         view.getByTestId("mock-live-scanner-camera").props.onReady?.();

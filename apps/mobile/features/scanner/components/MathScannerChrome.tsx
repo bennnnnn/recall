@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/immutability -- Reanimated shared values are mutated on the UI thread by design */
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   type LayoutChangeEvent,
@@ -32,7 +32,7 @@ import { Radius } from "@/lib/theme/radius";
 import type { ScannerCameraStatus } from "@/features/scanner/model/cameraStatus";
 import { isSolveSubject, type ScannerSubject } from "@/lib/scanner/subjects";
 import { Space } from "@/lib/theme/space";
-import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { darkTheme, Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
@@ -52,6 +52,7 @@ type Props = {
    * is dimmed with a spinner; `unavailable` dims it, and the viewfinder says why.
    */
   camera?: ScannerCameraStatus["kind"];
+  fallback?: ReactNode;
   torchOn: boolean;
   subject: ScannerSubject;
   error: string | null;
@@ -74,6 +75,7 @@ export function MathScannerChrome({
   busy,
   capturing = false,
   camera = "ready",
+  fallback,
   torchOn,
   subject,
   error,
@@ -121,6 +123,17 @@ export function MathScannerChrome({
 
   return (
     <View style={s.root} pointerEvents="box-none">
+      {fallback ? (
+        <View
+          testID="math-scanner-fallback"
+          style={[s.fallback, {
+            paddingTop: insets.top + SCANNER_TOP_CONTROL_PX + Space.md,
+            paddingBottom: errorBanner.bottom,
+          }]}
+        >
+          {fallback}
+        </View>
+      ) : null}
       {!preview ? (
         <View style={[s.topBar, { paddingTop: insets.top + Space.xs }]}>{closeButton}</View>
       ) : null}
@@ -143,7 +156,7 @@ export function MathScannerChrome({
         <PreviewActions subject={subject} busy={busy} bottomPad={bottomPad} onRetake={onRetake} onSend={onSend} />
       ) : granted ? (
         <View style={[s.bottom, { paddingBottom: bottomPad }]} onLayout={errorBanner.onControlsLayout} testID="math-scanner-controls">
-          <View style={s.bottomScrim} pointerEvents="none" />
+          {fallback ? null : <View style={s.bottomScrim} pointerEvents="none" />}
           <ScannerSubjectSwitcher value={subject} onChange={onSubjectChange} />
           <View style={s.controls}>
             <GHPressable
@@ -289,6 +302,7 @@ function makeStyles(theme: Theme) {
       ...StyleSheet.absoluteFill,
       zIndex: 40,
     },
+    fallback: { ...StyleSheet.absoluteFill, backgroundColor: darkTheme.elevated },
     topBar: {
       position: "absolute",
       top: 0,
