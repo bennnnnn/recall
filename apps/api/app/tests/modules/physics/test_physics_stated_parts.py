@@ -296,6 +296,7 @@ def test_set_aside_answers_with_what_is_left(text: str, answer: str) -> None:
         "Ignoring friction, find the acceleration. Then include it and repeat.",
         "Ignoring friction, find the acceleration. Then do not ignore friction and repeat.",
         "Find its acceleration. Then, ignoring friction, find its acceleration again.",
+        "Find its acceleration, then, ignoring friction, find its acceleration again.",
         "Ignore friction and find its acceleration. What is its acceleration if μ = 0.3?",
         "Ignore friction and find its acceleration. Now the coefficient acts; find the new one.",
         "Ignore friction. What is its acceleration? What is it if friction acts?",

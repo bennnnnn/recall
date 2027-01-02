@@ -114,7 +114,8 @@ _TAKEN_BACK = re.compile(
 
 
 _ASKS = re.compile(r"\b(?:find|calculate|determine|compute|work\s+out|what|how)\b", re.IGNORECASE)
-_SENTENCE_END = re.compile(r"[?!;]|\.(?!\d)")
+# Where one ask ends: at a sentence's end, or at "then" inside it.
+_SENTENCE_END = re.compile(r"[?!;]|\.(?!\d)|\bthen\b", re.IGNORECASE)
 
 
 def takes_back_part(text: str) -> bool:
