@@ -524,3 +524,14 @@ def test_a_reversed_axis_is_never_drawn_as_the_axis_it_names(way: str, axis: str
         f" magnetic field {way}. Calculate the force and draw a diagram."
     )
     assert wire_projection(text) == (axis and ("current_out_of_page", axis))
+
+
+@pytest.mark.parametrize(
+    ("way", "sense"), [("entering", "current_into_page"), ("leaving", "current_out_of_page")]
+)
+def test_a_current_entering_the_page_runs_into_it(way: str, sense: str) -> None:
+    text = (
+        f"A straight 0.4 m wire carries a current of 5 A {way} the page perpendicular to a"
+        " uniform 0.3 T magnetic field. Calculate the force and draw a labelled diagram."
+    )
+    assert wire_projection(text) == (sense, "+x")
