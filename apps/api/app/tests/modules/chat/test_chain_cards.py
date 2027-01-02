@@ -656,3 +656,14 @@ def test_another_part_s_unit_excuses_no_slip() -> None:
     second = "\n\n## (b)\n\n$L = 2 \\times 235 = 470\\,\\mathrm{cm}$"
     corrected, _ = held_to_chains(first + _card(r"L = 470\,\mathrm{m}") + second, "")
     assert "4.7" in corrected
+
+
+def test_a_speed_put_in_for_an_acceleration_in_centimetres_is_in_them() -> None:
+    working = (
+        "$v_0 = 2.35\\,\\mathrm{m/s}$\n$t = 2\\,\\mathrm{s}$\n"
+        "$a = \\frac{v_0}{t} = \\frac{235}{2} = 117.5\\,\\mathrm{cm/s^2}$"
+    )
+    reply = working + _card(r"a = 117.5\,\mathrm{cm/s^2}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None

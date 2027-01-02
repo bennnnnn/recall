@@ -242,6 +242,21 @@ def units_put_in(names: Mapping[str, str], stated: Mapping[str, Stated]) -> set[
     }
 
 
+def _size_in_its_parts(kind: Unit, read: Unit) -> float | None:
+    """One ``kind`` built from the parts ``read`` is written in, in SI: a length put in for an
+    area in cm² or a speed in cm/s is in cm, and a speed put in for cm/s² in cm/s."""
+    registry = get_unit_registry()
+    parts = {registry.Unit(name).dimensionality: registry.Unit(name) for name in read._units}
+    built = registry.Quantity(1.0, "")
+    for name, power in kind._units.items():
+        part = registry.Unit(name)
+        built = built * registry.Quantity(1.0, parts.get(part.dimensionality, part)) ** power
+    try:
+        return float(built.to_base_units().magnitude)
+    except (PintError, ValueError, TypeError):
+        return None
+
+
 def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
     """``number`` is the SI ``value``, kept in ``unit``, in another unit of that kind among
     those ``written`` on its line: 235 for 2.35 m where the other length is
@@ -251,12 +266,10 @@ def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
         read = quantity_unit(other)
         if kind is None or read is None:
             continue
-        # A length put in for an area in cm², or for a speed in cm/s, is in cm.
-        for one in (other, *(str(name) for name in read._units)):
-            unit_of = quantity_unit(one)
-            if unit_of is None or unit_of.dimensionality != kind.dimensionality:
-                continue
-            size = in_base_units(1.0, one)
+        sizes = [_size_in_its_parts(kind, read)]
+        if read.dimensionality == kind.dimensionality:
+            sizes.append(in_base_units(1.0, other))
+        for size in sizes:
             if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
                 return True
     return False
