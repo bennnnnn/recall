@@ -13,6 +13,7 @@ _CAR = "A car travels 120 m in 10 s. What is its speed?"
 _DROP = "A ball is dropped from a height of 20 m. How long does it take to reach the ground?"
 _CIRCUIT = "A 12 V battery is connected across a 4 Ω resistor. What is the current?"
 _PULLED = "A 2 kg block is pulled with a force of 10 N. Find its acceleration."
+_GAS = "A gas at 300 K has a volume of 2 L. What is its volume at 600 K at constant pressure?"
 _THROWN = "A ball is thrown straight up at 10 m/s. How high does it go?"
 
 
@@ -26,6 +27,8 @@ _THROWN = "A ball is thrown straight up at 10 m/s. How high does it go?"
             "500 g",
         ),
         (_TROLLEY, "What if it loses a mass of 2 kg?", "6 kg", "2 kg"),
+        (_TROLLEY, "And with a mass of 2 kg on top?", "6 kg", "2 kg"),
+        (_TROLLEY, "What if it only loses 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it sheds a package with a mass of 2 kg?", "6 kg", "2 kg"),
         (_TROLLEY, "What if it gains a load equal to 2 kg?", "6 kg", "2 kg"),
         (_SAMPLE, "What if it absorbs a total of 9 g?", "36 g", "9 g"),
@@ -133,6 +136,15 @@ def test_a_long_run_of_leads_is_read_at_once() -> None:
         (_PULLED, "What if it's pulled with 20 N?", "10 N", "20 N"),
         (_PULLED, "What if it's pulled with a force of 20 N?", "10 N", "20 N"),
         (_SAMPLE, "What if we had 18 g?", "36 g", "18 g"),
+        # Review of #3387: a longer time beside the distance, a change that ends in "to", a
+        # mass the line opens on, and "only".
+        (_GAS, "What if it's heated to 900 K?", "600 K", "900 K"),
+        (_GAS, "What if it is cooled to 150 K?", "600 K", "150 K"),
+        (_CIRCUIT, "What if we connect it to a 24 V battery?", "12 V", "24 V"),
+        (_TROLLEY, "And with a mass of 10 kg?", "6 kg", "10 kg"),
+        (_TROLLEY, "What about for a mass of 10 kg?", "6 kg", "10 kg"),
+        (_SAMPLE, "what if i only had 18 g", "36 g", "18 g"),
+        (_TROLLEY, "what if the trolley only has a mass of 3 kg", "6 kg", "3 kg"),
     ],
 )
 def test_new_absolute_values_still_replace_the_given(
@@ -162,3 +174,21 @@ def test_a_changed_problem_is_still_solved_without_a_model(problem: str, line: s
     """The typed path reads the new value too, so the whole problem is solved at once."""
     history = [{"role": "user", "content": problem}, {"role": "assistant", "content": "Done"}]
     assert resolve_subject_followup(line, history).found
+
+
+def test_two_bodies_may_end_with_the_same_mass() -> None:
+    stuck = (
+        "A 2 kg trolley moving at 4 m/s collides with a 3 kg cart at rest and they stick"
+        " together. Find their final velocity."
+    )
+    line = "What if the trolley has a mass of 3 kg?"
+    follow = resolve_posed_followup(line, stuck, "1.6 m/s", [("2 kg", "3 kg")])
+    assert "A 3 kg trolley" in (follow.physics or follow.asked or "")
+
+
+def test_a_new_distance_and_time_both_replace_theirs() -> None:
+    line = "What if it travels 200 m in 20 s?"
+    both = [("120 m", "200 m"), ("10 s", "20 s")]
+    follow = resolve_posed_followup(line, _CAR, "12 m/s", both)
+    asked = follow.physics or follow.asked or ""
+    assert "200 m" in asked and "20 s" in asked

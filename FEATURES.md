@@ -606,6 +606,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   reflection, rotation, or dilation. The picture is server-owned and the answer chip
   stays the verified value. “Just the answer” hides the picture. Multi-digit sums keep
   the column trace.
+- ✅ **Tap to count** — asked to see or explain a small whole-number fact (2 + 3, 12 ÷ 3), the
+  reply carries the objects themselves: each tap counts one, crosses one out, fills a row or
+  shares one out, and the last tap shows the answer. The card never plays by itself.
 - ✅ **Check my work** — “check my work”, “where did I go wrong” or a bare column of
   worked lines: each line is checked against line 1 with SymPy (one unknown,
   polynomial sides up to degree 2). The reply marks every line, names the first
@@ -816,7 +819,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   them. mM, µM, nM, and kcal are read through Pint. Answers keep the precision the question
   was written in: the fewest significant figures among the measured givens (2–4), typed
   values echoed as typed. Balance, stoichiometry, VSEPR, titration, ICE, and galvanic
-  answers also append a server-owned `chem_scene` the phone only draws. Complete typed
+  answers also append a server-owned `chem_scene` the phone only draws. A balanced equation's
+  atoms stand still in their reactants until the student taps Play, which regroups them into
+  the products once. Complete typed
   questions return a textbook worked solution: Given / Required / named Formula / Substitution
   (with units, each conversion its own row) / Answer; a procedure (balancing, a table
   lookup, a configuration) shows its rule under Method and checks it under Working. The

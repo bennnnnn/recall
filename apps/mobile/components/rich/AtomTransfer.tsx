@@ -41,7 +41,8 @@ export function AtomTransfer({ atoms }: { atoms: Transfer[] }) {
   const { progress, isPlaying, play, pause, placeRef } = usePlayback({
     duration: 4800,
     animated: layout !== null,
-    autoplay: true,
+    // Still until the student taps Play (owner, 2027-01-01): every atom in its reactant.
+    autoplay: false,
     loop: false,
     resetKey: JSON.stringify(atoms),
   });

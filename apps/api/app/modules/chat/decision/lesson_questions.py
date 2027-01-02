@@ -39,9 +39,8 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
                 "second. For multiplication it is rows then items per row. Choose other "
                 "on any mismatch. What should happen to the counting "
                 "demonstration for that calculation? A correction about the medium or source "
-                "of its visual means show it here using the app's own moving objects. "
-                "If the learner wants to control each step, choose try even when they "
-                "also ask for an explanation. Choose other if any quantities describe a "
+                "of its visual means show it here using the app's own objects to count. "
+                "Choose other if any quantities describe a "
                 "different task instead of illustrating this same calculation."
             ),
             "criteria": {
@@ -51,9 +50,9 @@ def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict
                 "hint": "a clue or a starting step for this calculation, withholding the answer",
                 "show": "explain how the result follows, demonstrate, replay, draw or animate "
                 "that calculation, accept a demonstration, correct its presentation or "
-                "reject external pictures in favour of a native demonstration",
-                "try": "the learner is still confused, needs a simpler explanation, or wants "
-                "to try counting the objects interactively",
+                "reject external pictures in favour of a native demonstration, help a learner "
+                "who is still confused or needs a simpler explanation, or let them count the "
+                "objects themselves",
             },
         }
     if not questions and fraction_pair(line):

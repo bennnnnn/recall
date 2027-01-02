@@ -21,7 +21,13 @@ from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
 from app.services.stem.latex_markup import without_markup
-from app.services.stem.replacement import CHANGE_BEFORE, MEASURE_LINK, named_body, replacement_value
+from app.services.stem.replacement import (
+    CHANGE_BEFORE,
+    MEASURE_LINK,
+    named_body,
+    replacement_value,
+    restates,
+)
 from app.services.stem.scaled_followup import (
     Scaling,
     counted,
@@ -527,9 +533,8 @@ class GivenRewriter:
     def takes_every(self, prior: str, rewritten: str, line: str, new: Sequence[str]) -> bool:
         """Whether a rewrite made of ``new`` values stands for all of ``line``: every value
         is accounted for by a named change, a checked quote of the original, or a unique
-        unchanged given. The line asks nothing of its own or what the rewrite asks.
-        "What is the momentum of a 5 kg ball?" is a new
-        question, not a change to a kinetic energy problem."""
+        unchanged given. The line asks nothing of its own or what the rewrite asks: "What is the
+        momentum of a 5 kg ball?" is a new question, no change to a kinetic energy problem."""
         taken = [given for value in new for given in self._values(_plain_values(value))]
         # Every value the line states must be the problem's kind: a quantity the problem
         # lacks ("thrown downward at 10 m/s" after a drop) is another problem, which no
@@ -542,7 +547,7 @@ class GivenRewriter:
         if any(
             given.dimension not in kinds
             or not (
-                any(_same_value(given, old) for old in original)
+                (restates(line, given.start) and any(_same_value(given, o) for o in original))
                 or replacement_value(line, given.start, given.end, given.unit, prior=prior)
             )
             for given in stated_all
@@ -551,8 +556,7 @@ class GivenRewriter:
         if self.gives_to_another(rewritten, line):
             return False
         # One to one: "3.0 pC and 3.0 pC" are two values, which one named change never takes.
-        # A repeated given needs no model edit. Only a dimension with one
-        # unambiguous owner that stays unchanged can account for itself.
+        # A repeated given needs no edit: one value of its kind, left unchanged, is itself.
         left = list(taken)
         remaining = self._values(_plain_values(rewritten))
         for given in original:
@@ -580,8 +584,7 @@ class GivenRewriter:
         asked = set(self.asked(line))
         if asked and asked != set(self.asked(rewritten)):
             return False
-        # A new ask of the same dimension: "find the maximum height" after "find its
-        # range" is no rewrite that still asks for the range.
+        # "Find the maximum height" after "find its range" is a new ask of the same dimension.
         return self._asks_the_same(line, rewritten)
 
     def gives_to_another(self, rewritten: str, line: str) -> bool:
@@ -590,9 +593,12 @@ class GivenRewriter:
         new = self._values(rewritten)
         for given in self._values(_plain_values(line)):
             body = named_body(_plain_values(line), given.start)
-            if body and any(
-                _same_value(value, given) and is_anothers(rewritten, value, body, self._is_quantity)
-                for value in new
+            # Two bodies may now share a value: one of them being the body's own is enough.
+            placed = [value for value in new if _same_value(value, given)]
+            if (
+                body
+                and placed
+                and all(is_anothers(rewritten, value, body, self._is_quantity) for value in placed)
             ):
                 return True
         return False

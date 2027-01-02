@@ -1,53 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
-import { useReduceMotionSetting } from "@/lib/theme/reduceMotion";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
 
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
-const STEP_MS = 600;
-
 export function CountingPicture({ spec }: { spec: TeachingSpec }) {
   return <Board key={JSON.stringify(spec)} spec={spec} />;
 }
 
-function useCountingProgress(steps: number, startManual: boolean) {
-  const reduced = useReduceMotionSetting();
-  const { ref, onScreen } = useRichBlockPlace();
-  const [step, setStep] = useState(0);
-  const [mode, setMode] = useState<"auto" | "manual" | "replay">(
-    startManual ? "manual" : "auto",
-  );
-  const progress = mode === "auto" && reduced ? steps : step;
-  const done = progress === steps;
-  const playing = onScreen && !done && (mode === "replay" || (mode === "auto" && reduced === false));
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setTimeout(() => setStep(step + 1), STEP_MS);
-    return () => clearTimeout(timer);
-  }, [playing, step]);
-
-  const advance = () => {
-    setMode("manual");
-    setStep(done ? 1 : Math.min(step + 1, steps));
-  };
-  const replay = () => {
-    setStep(0);
-    setMode("replay");
-  };
-
-  return { ref, progress, done, advance, replay, manual: mode === "manual" };
-}
-
-/** One set of objects throughout. A step counts one, crosses one out, or deals
- * one to the next group. Only the server supplies the final answer. */
+/** One set of objects throughout, moved only by the learner's taps. A tap counts one,
+ * crosses one out, or deals one to the next group. Only the server supplies the final
+ * answer. */
 function Board({ spec }: { spec: TeachingSpec }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -60,13 +29,13 @@ function Board({ spec }: { spec: TeachingSpec }) {
   const rows = operation === "multiply";
   const symbol = subtract ? "−" : share ? "÷" : rows ? "×" : "+";
   const steps = subtract ? second : share ? first : result;
-  const { ref, progress, done, advance, replay, manual } = useCountingProgress(
-    steps,
-    spec.manual === true,
-  );
+  const [progress, setProgress] = useState(0);
+  const done = progress === steps;
+  // A tap on the finished board starts the count again.
+  const advance = () => setProgress(done ? 1 : progress + 1);
   const currentCount = subtract ? first - progress : progress;
   const spoken = done ? String(spec.speech) : share ? progress + " / " + first : String(currentCount);
-  useLiveAnnouncement(manual && progress > 0 ? spoken : null);
+  useLiveAnnouncement(progress > 0 ? spoken : null);
 
   const group = (size: number, groupIndex: number) => (
     <View
@@ -106,7 +75,7 @@ function Board({ spec }: { spec: TeachingSpec }) {
   );
 
   return (
-    <View ref={ref} collapsable={false} style={s.board}>
+    <View style={s.board}>
       <View style={s.header}>
         <Text style={s.label}>
           {first} {symbol} {second} = {done ? result : "?"}
@@ -128,40 +97,22 @@ function Board({ spec }: { spec: TeachingSpec }) {
           </>
         )}
       </View>
-      {steps > 0 ? <CountingControls s={s} advance={advance} replay={replay} /> : null}
+      {steps > 0 ? <CountButton s={s} advance={advance} /> : null}
     </View>
   );
 }
 
-function CountingControls({
-  s,
-  advance,
-  replay,
-}: {
-  s: ReturnType<typeof makeStyles>;
-  advance: () => void;
-  replay: () => void;
-}) {
+function CountButton({ s, advance }: { s: ReturnType<typeof makeStyles>; advance: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={s.controls}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={advance}
-        style={s.button}
-        testID="counting-step"
-      >
-        <Text style={s.action}>{t("chat.count_tap")}</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={replay}
-        style={s.button}
-        testID="counting-replay"
-      >
-        <Text style={s.action}>{t("chat.count_replay")}</Text>
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      onPress={advance}
+      style={s.button}
+      testID="counting-step"
+    >
+      <Text style={s.action}>{t("chat.count_tap")}</Text>
+    </Pressable>
   );
 }
 
@@ -193,9 +144,7 @@ function makeStyles(t: Theme) {
     object: { ...Type.title, color: t.textSecondary },
     faded: { opacity: 0.35 },
     cross: { position: "absolute", ...Type.title, color: t.danger, ...Weight.bold },
-    controls: { flexDirection: "row", flexWrap: "wrap", gap: Space.xs },
     button: {
-      flexGrow: 1,
       minHeight: Space.minTouch,
       justifyContent: "center",
       alignItems: "center",

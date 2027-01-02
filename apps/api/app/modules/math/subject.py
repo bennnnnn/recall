@@ -62,7 +62,7 @@ async def counting_lesson(
     problem: str,
     settings: Settings,
     *,
-    mode: Literal["show", "try", "hint"],
+    mode: Literal["show", "hint"],
     line: str,
     chat: Sequence[tuple[str, str]] = (),
 ) -> tuple[VerifiedMathBlock, str] | None:
@@ -79,9 +79,7 @@ async def counting_lesson(
         hint = MathResponseIntent(mode=MathResponseMode.HINT, reveal_answer=False, referential=True)
         return replace(verified, response_intent=hint), counting_hint(picture)
     intent = MathResponseIntent(mode=MathResponseMode.EXPLAIN, referential=True)
-    return replace(verified, response_intent=intent, counting_token=token), counting_reply(
-        picture, manual=mode == "try"
-    )
+    return replace(verified, response_intent=intent, counting_token=token), counting_reply(picture)
 
 
 # A line that added to the open problem ("3", "the area"): the problem it completes.

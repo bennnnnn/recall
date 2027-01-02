@@ -579,11 +579,11 @@ def test_a_reaction_to_a_practice_card_keeps_the_problem_open() -> None:
 
 
 @pytest.mark.asyncio
-async def test_manual_board_leaves_one_offer_after_the_answer() -> None:
+async def test_a_board_to_tap_offers_no_demonstration() -> None:
     line = "I want to try counting 2+3"
-    lesson = await counting_lesson("2+3", Settings(math_tools_enabled=True), mode="try", line=line)
+    lesson = await counting_lesson("2+3", Settings(math_tools_enabled=True), mode="show", line=line)
     assert lesson
     verified, reply = lesson
     saved = offer_practice(_state(reply, instant=reply, verified=verified, line=line))
-    assert saved.rstrip().endswith("Want to watch me do it?")
-    assert saved.count("?") == 1
+    assert "watch me" not in saved
+    assert saved.count("?") <= 1

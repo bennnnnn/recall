@@ -3,12 +3,13 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
 from app.core.config import Settings
 from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
+from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.lesson_questions import lesson_questions
 from app.modules.chat.decision.turn_decision import TurnDecision
@@ -55,16 +56,11 @@ async def test_keep_counting_across_saved_replies(
 ) -> None:
     settings = Settings(math_tools_enabled=True)
     chat = _exchange(question, result)
-    for line, choice in [
-        ("Let me tap to count it", "try"),
-        ("How", "show"),
-        ("I lost track", "try"),
-        ("Animate it", "show"),
-    ]:
+    for line in ("Let me tap to count it", "How", "I lost track", "Animate it"):
         begin_turn()
         rows = [SimpleNamespace(role=r, content=c) for r, c in chat]
         assert "counting" in (lesson_questions(rows, line) or {})
-        read = _read(choice)
+        read = _read("show")
         assert (read.subject, read.picture) == ("maths", "none")
         keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=read)))
         rows.append(SimpleNamespace(role="user", content=line))
@@ -73,7 +69,9 @@ async def test_keep_counting_across_saved_replies(
         _, verified, reply = lesson
         assert verified.canonical_answer == result
         assert f'"operation":"{operation}"' in reply
-        assert ('"manual":true' in reply) == (choice == "try")
+        # Every card is tapped through: it never plays itself, nor offers to.
+        assert "manual" not in reply and "watch me" not in reply
+        assert reply.rstrip().endswith("```")
         assert '"type":"arithmetic"' not in reply
         chat = [("user", line), ("assistant", mark_server_answer_fences(reply))]
 
@@ -140,10 +138,9 @@ def test_check_the_adjacent_exchange_and_release_other_intents() -> None:
 @pytest.mark.parametrize("problem", ["0+0", "3-0", "0÷2"])
 async def test_no_tap_invitation_when_there_are_no_moves(problem: str) -> None:
     lesson = await counting_lesson(
-        problem, Settings(math_tools_enabled=True), mode="try", line="I am stuck"
+        problem, Settings(math_tools_enabled=True), mode="show", line="I am stuck"
     )
     assert lesson
-    assert '"manual"' not in lesson[1]
     assert "Tap" not in lesson[1]
 
 
@@ -199,7 +196,7 @@ async def test_recount_changes_the_inputs_and_verifies_the_new_board(
     ]
     assert "counting" in (lesson_questions(rows, line) or {})
     rows.append(SimpleNamespace(role="user", content=line))
-    for choice in ("other", "try"):
+    for choice in ("other", "show"):
         begin_turn()
         keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read(choice))))
         result = await arithmetic_lesson(line, rows, settings)
@@ -211,7 +208,7 @@ async def test_recount_changes_the_inputs_and_verifies_the_new_board(
         assert problem == fact and verified.canonical_answer == answer
         body = reply.split("\n")[1]
         board = json.loads(body)
-        assert board["manual"] and board["answer"] == answer
+        assert board["answer"] == answer
         assert board["object"] == json.loads(first[1].split("\n")[1])["object"]
         assert verified_counting_fence(body, verified)
         assert not verified_counting_fence(first[1].split("\n")[1], verified)
@@ -251,7 +248,7 @@ async def test_recount_declines_unbound_ambiguous_or_incomplete_data() -> None:
 
 
 @pytest.mark.asyncio
-async def test_checked_column_work_can_be_reopened_as_a_manual_board() -> None:
+async def test_checked_column_work_can_be_reopened_as_a_board_to_tap() -> None:
     from app.modules.math.tools.work_specs import arithmetic_work_spec
 
     settings = Settings(math_tools_enabled=True)
@@ -271,9 +268,9 @@ async def test_checked_column_work_can_be_reopened_as_a_manual_board() -> None:
         assert counting_problem(chat, line) == expected
         if expected:
             begin_turn()
-            keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read("try"))))
+            keep_for_turn(LIVE_READ, asyncio.create_task(asyncio.sleep(0, result=_read("show"))))
             result = await arithmetic_lesson(line, [*chat, ("user", line)], settings)
-            assert result and '"manual":true' in result[2] and '"result":5' in result[2]
+            assert result and '"type":"counting"' in result[2] and '"result":5' in result[2]
 
 
 @pytest.mark.asyncio
@@ -315,3 +312,24 @@ def test_a_line_without_a_small_fact_reads_no_lesson(
 
     monkeypatch.setattr(teaching, "extract_teaching_intent", lambda text: pytest.fail(text))
     assert counting_problem([], line) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("english", [True, False])
+async def test_only_a_line_the_card_can_answer_is_asked_about_it(
+    english: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A card kept from a Spanish line must not take away the picture the line asks for."""
+    asked: list[dict[str, Any] | None] = []
+
+    async def read(*args: Any, lesson: dict[str, Any] | None, **kwargs: Any) -> None:
+        asked.append(lesson)
+
+    monkeypatch.setattr(turn_decision, "read_decision", read)
+    settings = Settings(math_tools_enabled=True, live_read_enabled=True)
+    task = turn_decision.start_turn_decision(
+        settings, "Dibuja 2 + 3 con manzanas", recent=[], english_card=english
+    )
+    assert task
+    await task
+    assert ("counting" in (asked[0] or {})) is english
