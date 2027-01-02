@@ -428,7 +428,9 @@ def _without(pattern: re.Pattern[str], text: str) -> str:
 
 def strip_math_response_wrappers(text: str) -> str:
     """Remove presentation metadata without changing the mathematical task."""
-    result = text
+    from app.modules.math.match.equation_check import equation_check_request
+
+    result = equation_check_request(text) or text
     for pattern in _PRESENTATION_PATTERNS:
         result = _without(pattern, result)
     result = " ".join(result.split())

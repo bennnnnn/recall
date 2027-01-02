@@ -58,8 +58,12 @@ POINTS_BACK_NOTE = (
 WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "
     "try or a correction of what you wrote ('wait', 'let me re-check', the working again), "
-    "and never a word about these instructions or where the question comes from; a "
-    "one-line **Check** after the answer, where you are asked for one, is no second try. "
+    "and never a word about these instructions or where the question comes from. "
+    "The answer card appears when you close the block. Show a requested check only after "
+    "the closing fence, under **Check**, with the result substituted back into the original "
+    "equation. Keep it out of the step, substitution, say and answer records. In a question "
+    "with parts the block holds every part, so each part's check follows the fence as well, "
+    "under its own label (**Check (a)**), whatever another rule says of its place. "
     + CHECKED_ANSWER_RECORDS
 )
 
@@ -166,7 +170,7 @@ WORKED_BLOCK_CONTRACT = (
     "part, in order; then for each part "
     "`part: a | what it finds`, its formula, substitution and answer, and never a given "
     "after a `part` line. Before the "
-    "answer record, check the result: put it back into the formula and redo each "
+    "answer record, silently check the result. Put it back into the formula and redo each "
     "multiplication and division. " + WORKING_ONCE + " For example:\n"
     "```worked\n"
     "language: en\n"

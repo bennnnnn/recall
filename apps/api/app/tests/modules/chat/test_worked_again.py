@@ -16,6 +16,7 @@ import pytest
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_again import drop_working_again_pass, relations_in
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter
 
@@ -268,3 +269,87 @@ def test_words_before_the_working_starts_again_stay() -> None:
     text = _finalized(f"{BLOCK}\n\n{described}\n\n**Part (b): Again**\n\n{RECAP}")
     assert described in text
     assert "Part (b)" not in text and "step-by-step" not in text and "$$" not in text
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing", "labelled", "explain"),
+    [
+        ("$", "$", False, False),
+        ("$", "$", True, False),
+        ("$", "$", True, True),
+        ("\\[\n", "\n\\]", False, False),
+        (r"\(", r"\)", False, True),
+        ("$$", "$$", False, True),
+        ("", "", False, False),
+    ],
+)
+async def test_three_substitutions_survive_every_save_pass(
+    opening: str, closing: str, labelled: bool, explain: bool
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    prompt = "Assume x is positive. Solve x^3 - 6x^2 + 11x - 6 = 0 and check each root."
+    block = (
+        "```worked\ngiven: x^3 - 6x^2 + 11x - 6 | 0\nrequired: x | positive roots\n"
+        "step: (x-1)(x-2)(x-3)=0\nanswer: x | 1, 2, 3\n```"
+    )
+    checks = [f"{opening}{x}^3 - 6({x})^2 + 11({x}) - 6 = 0{closing}" for x in range(1, 4)]
+    if labelled:
+        checks = [f"For $x={x}$:\n{line}" for x, line in enumerate(checks, 1)]
+    if explain:
+        checks.insert(1, "This satisfies the original equation.")
+    text, accum = _streamed(block + "\n\n**Check**\n\n" + "\n\n".join(checks))
+    assert len(accum.worked_layouts) == 1
+    route = await route_case(Case("root-checks", "math", prompt, Expect(), ""))
+    route.context.instant_reply = None
+    route.context.worked = PHYSICS
+    route.context.worked_layouts = accum.worked_layouts
+    route.instant_text = text
+    saved = await saved_reply(route)
+    assert saved.index("```answer") < saved.index("**Check**")
+    # Finalization normalizes inline parentheses to dollar delimiters.
+    tail = saved.split("**Check**", 1)[1]
+    for line in checks:
+        expected = line.replace(r"\(", "$").replace(r"\)", "$")
+        assert expected in tail
+        tail = tail.split(expected, 1)[1]
+
+
+@pytest.mark.parametrize("words", WORKED_WORDS.values(), ids=WORKED_WORDS)
+@pytest.mark.parametrize("heading", ["**{}**", "### {}", "**{} (a)**"])
+def test_a_check_is_kept_whole_in_any_app_language(words: dict[str, str], heading: str) -> None:
+    from app.modules.chat.worked.worked_lead import drop_recap_tail, drop_restated_tail
+
+    card = "```answer\nverified: false\nx = 3\n```"
+    check = heading.format(words["check"]) + "\n\n$2(3) = 6$\n\n$6 = 6$"
+    reply = f"$2x = 6$\n\n{card}\n\n{check}"
+    assert drop_recap_tail(drop_restated_tail(reply, "2x = 6"), "2x = 6") == reply
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        "```math\n2(3) = 6\n```\n\nFor $x = 3$:\n$2(3) = 6$\n\n$6 = 6$",
+        "$2(3) = 6$\n\n```math\n2(3) = 6\n```\n\n$6 = 6$",
+        "\\[2(3) \\approx 6\\]\n\n$6 \\approx 6$",
+    ],
+)
+def test_a_check_crosses_a_maths_fence_and_may_be_rounded(check: str) -> None:
+    from app.modules.chat.worked.worked_lead import drop_recap_tail, drop_restated_tail
+
+    card = "```answer\nverified: false\nx = 3\n```"
+    reply = f"$2x = 6$\n\n{card}\n\n**Check**\n\n{check}"
+    assert drop_recap_tail(drop_restated_tail(reply, "2x = 6"), "2x = 6") == reply
+
+
+def test_a_new_heading_ends_the_substitutions() -> None:
+    from app.modules.chat.worked.worked_lead import recap_pieces
+
+    check = "**Check**\n\nFor $x=3$:\n$2(3)=6$"
+    recap = "**Solution**\n$2x=6$"
+    assert recap_pieces(check + "\n\n" + recap) == [
+        ("**Check**", False),
+        ("For $x=3$:\n$2(3)=6$", False),
+        (recap, True),
+    ]

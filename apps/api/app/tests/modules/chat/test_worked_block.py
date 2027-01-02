@@ -252,6 +252,16 @@ def _stream(
     return "".join(accum.shown), seen, accum
 
 
+@pytest.mark.parametrize("size", [1, 7, 10_000])
+def test_a_requested_check_streams_after_the_closed_worked_answer(size: int) -> None:
+    block = "```worked\nrequired: x\nstep: 2x = 6\nstep: x = 3\nanswer: x | 3\n```"
+    sent, seen, _ = _stream(block + "\n\n**Check**  \n$2(3) = 6$", size, OTHER)
+    assert sent.count("**Check**") == 1
+    assert sent.index("**Answer**") < sent.rindex("$x = 3$") < sent.index("**Check**")
+    assert sent.rstrip().endswith("$2(3) = 6$")
+    assert all("**Answer**" in frame for frame in seen if "**Check**" in frame)
+
+
 @pytest.mark.parametrize("size", [1, 2, 3, 7, 40, 10_000])
 def test_a_block_streams_as_its_layout_at_any_chunk_size(size: int) -> None:
     sent, seen, accum = _stream(DISPLACEMENT, size)

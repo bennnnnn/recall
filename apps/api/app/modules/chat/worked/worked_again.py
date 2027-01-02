@@ -21,7 +21,7 @@ Only what says the blocks again goes, never working they do not hold (review of 
   goes, with the words after it up to a sum of their own. A number of its own makes it new
   working, a part the blocks left out, and it stays; so does a part under a label the
   blocks do not letter ("**(c) Time to stop**").
-- The words before the first repeat stay (a graph described in words), every fence stays,
+- The words before the first repeat stay (a graph described in words), every fence and headed substitution check stays,
   and after the last block so does a closing one-line summary (owner, 2026-11-12), never a
   generic closer in its place. A heading stays only with what it heads. A question that
   asks for a proof or an explanation (``asks_reasoning``) keeps it all.
@@ -33,12 +33,12 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.generic_closer import drop_generic_closer
+from app.modules.chat.worked.worked_lead import recap_pieces
 from app.modules.chat.worked.working_numbers import half_last_place
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.stem.closing_summary import is_one_line_summary
 from app.services.stem.question_parts import PART_LETTER
 from app.services.stem.workout import ANSWER
-from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import straighten_apostrophes
 
 if TYPE_CHECKING:
@@ -67,7 +67,6 @@ _UNIT_GROUP = re.compile(
 )
 # Three sums set as maths are a working; one or two are a sentence's.
 _WORKING_RELATIONS = 3
-_PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
 # A number as written; never a script's ("v_1", "x^2").
 _NUMBER = re.compile(r"(?<![\w.^_{])-?\d+(?:\.\d+)?")
 # Numbers any working writes: a half, a square, a power of ten.
@@ -95,24 +94,6 @@ def relations_in(prose: str) -> int:
         body = _UNIT_GROUP.sub(" ", found["display"] or found["inline"] or "")
         count += bool(_RELATION.search(body) and _DIGIT.search(body) and _OPERATION.search(body))
     return count
-
-
-def _pieces(text: str) -> list[tuple[str, bool]]:
-    """``text`` in pieces, each with whether it is prose: a fence is one piece, and the
-    prose between fences a piece per paragraph."""
-    pieces: list[tuple[str, bool]] = []
-    cursor = 0
-    for fence in [*iter_fences(text), None]:
-        stop = len(text) if fence is None else fence.start
-        pieces += [
-            (paragraph.strip("\n"), True)
-            for paragraph in _PARAGRAPH_BREAK.split(text[cursor:stop])
-            if paragraph.strip()
-        ]
-        if fence is not None:
-            pieces.append((text[fence.start : fence.end].strip("\n"), False))
-            cursor = fence.end
-    return pieces
 
 
 def _written(text: str) -> list[str]:
@@ -202,7 +183,7 @@ def _kept(
 def _without_repeats(text: str, held: _Held, letters: set[str], *, closing: bool) -> str | None:
     """``text`` without the working it says again; None when it holds no working (fewer
     than three sums) or repeats none of it."""
-    pieces = _pieces(text)
+    pieces = recap_pieces(text)
     if sum(relations_in(piece) for piece, prose in pieces if prose) < _WORKING_RELATIONS:
         return None
     keep = _kept(pieces, held, letters, closing=closing)

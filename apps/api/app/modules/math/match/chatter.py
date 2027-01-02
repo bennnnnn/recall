@@ -18,7 +18,7 @@ from app.services.text.text_normalize import SENTENCE_BREAK
 _CHAT_LEAD = re.compile(
     r"^(?:(?:lol|lmao|haha|ha|ok(?:ay)?|cool|nice|so|and|also|anyway|btw|by\s+the\s+way|hey|"
     r"hmm|oh|wait|alright|random(?:\s+question)?|quick\s+question|unrelated|"
-    r"different\s+question|one\s+more|another\s+one)\s*[,:!.]?\s*(?:but\s+)?)+",
+    r"different\s+question|one\s+more|another\s+one)\b\s*[,:!.]?\s*(?:but\s+)?)+",
     re.IGNORECASE,
 )
 
@@ -33,6 +33,20 @@ _CHANCE_SETUP = re.compile(
 )
 
 
+# A change of subject may open an otherwise complete exercise. Only a
+# self-contained transition counts, never arbitrary setup or an earlier task.
+_TRANSITION = re.compile(
+    r"^(?:(?:let['\u2019]s|please)\s+)?(?:switch|change|switching|changing)\s+"
+    r"(?:the\s+)?(?:subjects?|topics?)\s*[.:,!?]\s+",
+    re.I,
+)
+
+
+def without_chat_opener(text: str) -> str:
+    """Remove only conversational framing. Never drop a whole unknown sentence."""
+    return _TRANSITION.sub("", _CHAT_LEAD.sub("", text)).strip()
+
+
 def question_after_chat(text: str) -> str | None:
     """The question after the chat before it, or None when nothing was chat."""
     cleaned = " ".join(text.split())
@@ -44,7 +58,7 @@ def question_after_chat(text: str) -> str | None:
         return None
     if any(_CHANCE_SETUP.search(sentence) for sentence in before):
         return None
-    question = _CHAT_LEAD.sub("", last).strip()
+    question = without_chat_opener(last)
     if not question or question == cleaned:
         return None
     return question

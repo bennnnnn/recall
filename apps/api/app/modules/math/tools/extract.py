@@ -489,7 +489,9 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
     question = question_after_chat(normalized)
     if question is not None:
         intent = _extract_math_intent_any(question)
-        if intent is not None:
+        # A sentence before the question may restrict the unknown or its
+        # domain. A retry must still account for the whole original request.
+        if intent is not None and request_consumption_complete(normalized, intent):
             intent._request_text = text.strip()
             return intent
     if declined:

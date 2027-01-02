@@ -24,6 +24,7 @@ from app.services.stem.workout import (
     split_equality_chain,
     text_line,
 )
+from app.services.text.md_fence_scan import iter_closed_fences
 from app.services.times_sign import with_times
 
 
@@ -104,7 +105,6 @@ def should_render_equation_lesson(verified: VerifiedMathBlock, user_text: str) -
 def format_equation_lesson_reply(
     verified: VerifiedMathBlock,
     *,
-    include_check: bool = False,
     include_reasons: bool = False,
 ) -> str:
     """Numbered working for a verified equation.
@@ -116,9 +116,7 @@ def format_equation_lesson_reply(
     answer = (verified.display_answer or verified.canonical_answer or "").strip()
     if not verified.key_steps:
         return f"```answer\n{answer}\n```\n"
-    workout, numbered = lesson_workout(
-        verified, include_check=include_check, include_reasons=include_reasons
-    )
+    workout, numbered = lesson_workout(verified, include_reasons=include_reasons)
     reply = render_workout(workout, answer, before_answer=numbered)
     fence = verified.canonical_fence
     if isinstance(fence, dict) and fence.get("type") == "number_line":
@@ -146,7 +144,6 @@ _MOVE_LABEL = re.compile(r"^(?:add|subtract|multiply|divide)\b", re.IGNORECASE)
 def lesson_workout(
     verified: VerifiedMathBlock,
     *,
-    include_check: bool = False,
     include_reasons: bool = False,
 ) -> tuple[Workout, str]:
     given, find, variable = _given_and_find(verified)
@@ -158,9 +155,6 @@ def lesson_workout(
         variable=variable,
         include_reasons=include_reasons,
     )
-    if include_check and verified.check_latex:
-        lines = tuple(line for line in verified.check_latex.split("\n") if line.strip())
-        blocks.append(_NumberedStep("Check", lines))
     workout = Workout(given=given, find=find, formula=tuple(formulas))
     return workout, _render_numbered(blocks, formulas)
 
@@ -180,17 +174,22 @@ def numbered_steps(
 
 
 def with_requested_check(reply: str, verified: VerifiedMathBlock, user_text: str) -> str:
-    """A prebuilt reply gets its check only when the student asked for one."""
+    """Place the substitution under the answer card, before any follow-up note."""
     check = (verified.check_latex or "").strip()
-    parts = reply.split("\n\n")
-    moves = [i for i, part in enumerate(parts) if re.match(r"\*\*\d+\. ", part)]
-    if not check or not moves or not wants_answer_check(user_text):
+    if not check or not wants_answer_check(user_text):
         return reply
+    card = next(iter_closed_fences(reply, "answer"), None)
+    if not card:
+        return reply
+    _, end, _ = card
     lines = "  \n".join(
-        f"${with_times(line.strip())}$" for line in check.split("\n") if line.strip()
+        f"${with_times(line.strip())}$" for line in check.splitlines() if line.strip()
     )
-    parts.insert(moves[-1] + 1, f"**{len(moves) + 1}. Check**  \n{lines}")
-    return "\n\n".join(parts)
+    rule = step_rule("Check", check)
+    heading = "**Check**" + (f" — {rule}" if rule else "")
+    tail = reply[end:].lstrip("\n")
+    note = f"\n{tail}" if tail else ""
+    return f"{reply[:end].rstrip()}\n\n{heading}  \n{lines}\n{note}"
 
 
 def _given_and_find(verified: VerifiedMathBlock) -> tuple[tuple[str, ...], tuple[str, ...], str]:

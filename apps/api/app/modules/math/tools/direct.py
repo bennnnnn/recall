@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass
 
 from app.modules.math.followup_what_if import is_part_change
+from app.modules.math.match.equation_check import equation_check_request
 from app.modules.math.match.leftover_words import leftover_non_math_request
 from app.modules.math.match.scan import closed_request_text
 from app.modules.math.response_intent import strip_math_response_wrappers
@@ -255,6 +256,11 @@ def can_direct_verified_math_reply(
         return False
     if not verified.allow_direct:
         return False
+    check = equation_check_request(user_text)
+    if check is False and wants_answer_check(user_text):
+        return False
+    if check and not (lesson and verified.check_latex and wants_answer_check(user_text)):
+        return False
     shaped = _shaped_direct_reply(verified, user_text, lesson)
     if shaped is not None:
         return shaped
@@ -278,7 +284,7 @@ def can_direct_verified_math_reply(
     if factorization_request and not _plain_prime_factorization_request(user_text):
         return False
     if not (
-        factorization_request or coordinate_vector_request or reads.any_whole()
+        check or factorization_request or coordinate_vector_request or reads.any_whole()
     ) and leftover_non_math_request(strip_math_response_wrappers(without_form_clause(user_text))):
         if not (verified_request_text and is_part_change(user_text)):
             return False
@@ -481,7 +487,7 @@ def maybe_direct_math_reply(
     if should_render_equation_lesson(verified, user_text):
         reply = format_equation_lesson_reply(
             verified,
-            include_check=wants_answer_check(user_text),
             include_reasons=wants_detailed_math_explanation(user_text),
         )
+        reply = with_requested_check(reply, verified, user_text)
     return working_above_card(reply, user_text)

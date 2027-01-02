@@ -341,9 +341,17 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   then the formula under its own name and "formula" (**Average speed formula**; a name that
   already ends in law, theorem, rule, principle or equation stays: **Ohm's law**), never the
   name as a note beside the formula (`services/stem/workout.py`, `formula_heading`).
+- **Requested substitution checks.** For a single equation, solving it and substituting its
+  solution back form one lesson. `match/equation_check.py` accounts for the equation, the
+  named variable and the check. The ordinary solver must still supply the working and the
+  substitution. `tools/lesson.py` places one unnumbered **Check** after the answer card
+  and before any alternative method, including for prebuilt word problems. Each root gets
+  its own substitution. In a model-written lesson the check follows the closed worked
+  block. The recap filter keeps that section even when all its numbers already appear
+  above the card. Grading a student's proposed answer has its own flow.
 - **Self-check:** `SELF_CHECK_PROMPT_RULE` tells it to check the result before **Answer**: put it
   back into the formula, redo each multiplication, and check the units and size. It may add a
-  one-line **Check**, never a ✓. That line is the only check a reply shows: the ```worked
+  one-line **Check** after the answer card, never a ✓. The ```worked
   contract asks for the working once, with no reasoning on the way, second try or correction
   ("wait", "let me re-check"), and `chat/worked/worked_again.py` cuts a working written again outside
   the block (three sums or more; a one-line Check has one).

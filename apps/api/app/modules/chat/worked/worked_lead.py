@@ -40,6 +40,7 @@ import re
 from app.modules.chat.prompt_photos import sends_a_photo
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
 from app.modules.chat.worked.question_values import worked_results
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.law_binding.units import dimension_of
@@ -63,7 +64,7 @@ _DATA_LABELS = frozenset({"given", *(label.lower() for label in REQUIRED_PATTERN
 # A heading: "## Stage 1", "**Atomic structure of Mg**"; a bold sentence ("**The ratio is
 # 1 : 5.**") is a statement, and so is a bold value ("**x = 3**", "**25 m**": ``_a_heading``).
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]*[^*.!?\s]\*\*\s*$)")
-_VALUE_SIGN = re.compile(r"[=≈]")
+_VALUE_SIGN = re.compile(r"[=≈]|\\approx\b")
 # A line ending on a number and a word ("25 m", "Chapter 4 Kinematics"): a value only when
 # the word is a unit. "Q7", "Ex 4" and "Step 1 of 3" end on no word at all.
 _ENDS_ON_A_WORD = re.compile(r"\d\s*([^\W\d_][\w/²³·^°-]*)\s*$")
@@ -347,7 +348,7 @@ _TAIL_MOST_WORDS = 50
 _TAIL_MOST_SENTENCES = 3
 _SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
 # Not a sentence: a heading, a list, a table, a quote or a picture (a fence is a piece of
-# its own, ``_tail_pieces``).
+# its own, ``recap_pieces``).
 _NOT_PROSE = re.compile(r"^\s*(?:#|[-*+]\s|\d+[.)]\s|\||>|!\[|\[Image:)")
 _LETTERS = re.compile(r"[^\W\d_]{2,}")
 _TEX_COMMAND = re.compile(r"\\[A-Za-z]+")
@@ -385,17 +386,54 @@ def _restates(paragraph: str, shown: set[str], known: set[str], comma: bool) -> 
     return bool(numbers) and numbers <= shown and _words(text) - _GLUE <= known
 
 
-def _tail_pieces(tail: str) -> list[tuple[str, bool]]:
-    """The text after the last card in pieces, each with whether it is prose: a fence is
-    one piece, and the prose between fences is a piece per paragraph."""
+# The worked contract puts the substitution under its own heading after
+# the card. Its numbers normally all occur in the question or the answer. The model may
+# write the heading in the reply's language before the server does (``worked_language``).
+_CHECK_WORDS = "|".join(re.escape(words["check"]) for words in WORKED_WORDS.values())
+_CHECK_SECTION = re.compile(
+    rf"^(?:\*\*|#{{1,6}}[ \t]+)(?:{_CHECK_WORDS})(?: \([a-h]\))?:?(?:\*\*:?|[ \t]*$)", re.I
+)
+
+
+def _tail_paragraphs(pieces: list[tuple[str, bool]], prose: str, pending: int | None) -> int | None:
+    """Add ``prose`` to ``pieces``, keeping a headed check and its maths together, even across
+    a blank line. ``pending``: where the open check section's unkept pieces start, or None
+    outside one; returned for what follows a fence."""
+    for begin, end in _paragraphs(prose):
+        paragraph = prose[begin:end].strip("\n")
+        first = paragraph.strip().splitlines()[0]
+        if _CHECK_SECTION.match(first):
+            pending = len(pieces)
+        elif _a_heading(first):
+            pending = None
+        pieces.append((paragraph, True))
+        pending = _kept_through(pieces, pending, paragraph)
+    return pending
+
+
+def _kept_through(pieces: list[tuple[str, bool]], pending: int | None, last: str) -> int | None:
+    """The heading already gives this equality its role. The stream can carry it as plain
+    text, inline maths, display maths or a fence. A section can explain the previous equality
+    before checking the next root: everything through its last substitution is kept, leaving
+    trailing prose and empty headings to the recap filters."""
+    if pending is None or not _VALUE_SIGN.search(last):
+        return pending
+    for at in range(pending, len(pieces)):
+        pieces[at] = (pieces[at][0], False)
+    return len(pieces)
+
+
+def recap_pieces(tail: str) -> list[tuple[str, bool]]:
+    """Each piece and whether it can be recap prose. Fences and checks stay intact."""
     pieces: list[tuple[str, bool]] = []
+    pending: int | None = None
     cursor = 0
     for fence in [*iter_fences(tail), None]:
         stop = len(tail) if fence is None else fence.start
-        prose = tail[cursor:stop]
-        pieces += [(prose[begin:end].strip("\n"), True) for begin, end in _paragraphs(prose)]
+        pending = _tail_paragraphs(pieces, tail[cursor:stop], pending)
         if fence is not None:
             pieces.append((tail[fence.start : fence.end].strip("\n"), False))
+            pending = _kept_through(pieces, pending, tail[fence.body_start : fence.body_end])
             cursor = fence.end
     return pieces
 
@@ -410,7 +448,7 @@ def drop_restated_tail(text: str, question: str = "", *, decimal_comma: bool = F
     head, tail = text[: cards[-1].fence.end].rstrip(), text[cards[-1].fence.end :]
     shown = _card_numbers(head, decimal_comma)
     known = _words(head) | _words(question)
-    pieces = _tail_pieces(tail)
+    pieces = recap_pieces(tail)
     # A one-line summary closing the reply stays, whatever it repeats (owner, 2026-11-22).
     last_prose = next((at for at in range(len(pieces) - 1, -1, -1) if pieces[at][1]), None)
     keep = [
@@ -485,7 +523,7 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     if not cards or asks_reasoning(question):
         return text
     head, tail = text[: cards[-1].fence.end].rstrip(), text[cards[-1].fence.end :]
-    pieces = _tail_pieces(tail)
+    pieces = recap_pieces(tail)
     prose = [piece for piece, is_prose in pieces if is_prose]
     if not prose or (len(prose) == 1 and is_one_line_summary(prose[0])):
         return text
