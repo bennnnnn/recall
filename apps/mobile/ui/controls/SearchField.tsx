@@ -18,7 +18,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** One search pill: white surface, soft shadow, search icon. */
+/** A shadow separates the field in light mode. Dark mode uses a raised fill and outline. */
 export function SearchField({
   value,
   onChangeText,
@@ -71,8 +71,9 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
       borderRadius: Radius.full,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
-      backgroundColor: theme.bg,
-      ...shadowRaised(theme),
+      ...(theme.isDark
+        ? { backgroundColor: theme.control, borderColor: theme.borderStrong, borderWidth: 1 }
+        : { backgroundColor: theme.bg, ...shadowRaised(theme) }),
     },
     input: {
       flex: 1,
