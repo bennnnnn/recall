@@ -315,3 +315,19 @@ def test_courtesy_and_view_words_are_no_second_target(line: str, name: str | Non
     from app.modules.chemistry.request import extract_compound_name
 
     assert extract_compound_name(line, whole_target=True) == name
+
+
+@pytest.mark.asyncio
+async def test_a_molecule_with_no_single_centre_gets_its_structure() -> None:
+    """ "Draw the Lewis structure for ethanol": no shape is drawn round two carbons, and with
+    the name in the question itself nothing was drawn at all."""
+    read = figure.CompoundRead(scene="vsepr", name="ethanol")
+    with (
+        patch.object(figure, "read_compound", AsyncMock(return_value=read)),
+        patch.object(figure, "pubchem_structure", AsyncMock(return_value="CCO")),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        fence = await figure.draw_structure(
+            "Can you draw the Lewis structure for ethanol?", [], _settings(), asked=True
+        )
+    assert fence and "```smiles" in fence
