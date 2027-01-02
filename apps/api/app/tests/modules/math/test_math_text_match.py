@@ -423,6 +423,7 @@ class TestVerticalLine:
             ("Show a line at x=3", 3.0),
             ("Draw a box plot of x=1, .5, .25", None),
             ("Draw a box plot of x=1, x=2, x=3", None),
+            ("Draw a box plot of x=1, x=1, x=1", None),
             ("Graph the lines x=1 and x=4", None),
             ("Graph x=3, please", 3.0),
             ("Plot this data: x=1, 2, 3", None),
