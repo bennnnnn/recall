@@ -90,7 +90,7 @@ _FRAME = frozenset(
     }
 )
 _MIN_TOPIC_WORDS = 2
-_WHAT_IF = re.compile(r"^\s*(?:what|and)\s+(?:if|happens\s+if|would\s+happen\s+if)\b", re.I)
+WHAT_IF = re.compile(r"^\s*(?:what|and)\s+(?:if|happens\s+if|would\s+happen\s+if)\b", re.I)
 # A symbol written bare: "t", "x", "v_f", "v_{0}"; not the article "a" or the pronoun "I".
 _BARE_SYMBOL = re.compile(r"(?<![\w$\\])(?![aAI]\b)[A-Za-z](?:_(?:\{[^{}]*\}|[A-Za-z0-9]+))?(?!\w)")
 
@@ -137,7 +137,7 @@ def _asked_if(text: str) -> str | None:
     """A what-if's case, its words in order after the opener: "What if no oxygen?" and "What
     happens if no oxygen?" ask one thing (live chat, 2026-12-09, two chips under one reply);
     "What if more oxygen?" asks another. None for another question."""
-    opened = _WHAT_IF.match(text)
+    opened = WHAT_IF.match(text)
     if opened is None:
         return None
     case = _folded(text[opened.end() :])
@@ -148,7 +148,7 @@ def _change(text: str) -> tuple[str, frozenset[str], frozenset[str]] | None:
     """A what-if's new values (each with its unit) and its names for what changes: its
     words, and its symbols. None for another question, or a value without a unit ("What if
     x was 4?" says which x by its letter alone)."""
-    if not _WHAT_IF.match(text):
+    if not WHAT_IF.match(text):
         return None
     plain = MATH_SPAN.sub(" ", text)
     values = quantities(plain)

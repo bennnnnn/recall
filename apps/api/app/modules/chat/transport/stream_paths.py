@@ -586,7 +586,9 @@ async def _stream_round(
     try:
         async for token in guarded:
             if should_cancel and should_cancel():
-                accum.mark_user_stop()
+                # A Stop on the hidden questions after it leaves the answer whole.
+                if not questions.answer_ended:
+                    accum.mark_user_stop()
                 break
             if not token:
                 continue

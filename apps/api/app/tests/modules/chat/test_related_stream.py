@@ -219,6 +219,54 @@ async def test_provider_disconnect_preserves_only_a_finished_worked_answer(
         assert ctx.worked_layouts and "0.78" in text
 
 
+async def test_a_stop_on_the_hidden_questions_keeps_the_worked_answer(fake_redis: Any) -> None:
+    from app.tests.modules.chat.test_worked_again import BLOCK, PHYSICS, QUESTION
+
+    stopped = False
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        nonlocal stopped
+        yield BLOCK
+        yield "\n<raylem-questions>"
+        stopped = True
+        yield '{"questions":["What is'
+        yield ' next?"]}'
+
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[{"role": "user", "content": QUESTION}],
+        run_title=False,
+        user_message_content=QUESTION,
+        reserved_tokens=200,
+        max_output_tokens=200,
+        skip_memory_jobs=True,
+        worked=PHYSICS,
+    )
+    outcome = TurnOutcome()
+    deps = turn_deps(llm=SimpleNamespace(stream_chat_completion=stream_chat_completion))
+    with (
+        patch.object(stream_pipeline, "finalize_stream_turn_db", new_callable=AsyncMock) as save,
+        patch.object(stream_pipeline, "enqueue_post_turn_jobs", new_callable=AsyncMock),
+        patch.object(stream_pipeline, "detect_quality_issues"),
+    ):
+        async for _ in stream_pipeline.stream_and_finalize(
+            deps,
+            fake_redis,
+            isolated_settings(),
+            ctx,
+            should_cancel=lambda: stopped,
+            outcome=outcome,
+        ):
+            pass
+        assert outcome.finalize_task
+        await outcome.finalize_task
+        assert save.await_args
+        text = save.await_args.kwargs["assistant_text"]
+    assert "0.78" in text and "<raylem-" not in text
+
+
 @pytest.mark.parametrize(
     ("solved", "enabled", "spoken", "asked"),
     [

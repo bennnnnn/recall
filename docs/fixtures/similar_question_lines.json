@@ -1,0 +1,46 @@
+[
+  {
+    "line": "Solve for x: x² = 9",
+    "kept": true
+  },
+  {
+    "line": "Find x: 2x + 3 = 7",
+    "kept": true
+  },
+  {
+    "line": "Evaluate 6! / 4! + 1",
+    "kept": true
+  },
+  {
+    "line": "Solve x² = x + 1",
+    "kept": true
+  },
+  {
+    "line": "Is 91 prime?",
+    "kept": true
+  },
+  {
+    "line": "Effective ways of reading",
+    "kept": true
+  },
+  {
+    "line": "How do vaccines work?",
+    "kept": true
+  },
+  {
+    "line": "What is a mole?",
+    "kept": false
+  },
+  {
+    "line": "Why 3?",
+    "kept": false
+  },
+  {
+    "line": "Is π irrational?",
+    "kept": false
+  },
+  {
+    "line": "Reading",
+    "kept": false
+  }
+]

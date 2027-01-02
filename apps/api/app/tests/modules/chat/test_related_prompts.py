@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
@@ -125,6 +126,26 @@ async def test_the_owners_similar_questions_are_kept(question: str, similar: str
 )
 def test_four_words_or_one_beside_maths_make_a_question(candidate: str, kept: bool) -> None:
     assert bool(accepted_questions("x^2 = 4", [candidate], practice=True)) is kept
+
+
+_LINES = json.loads(
+    (Path(__file__).resolve().parents[6] / "docs/fixtures/similar_question_lines.json").read_text()
+)
+
+
+@pytest.mark.parametrize("case", _LINES, ids=lambda case: case["line"])
+def test_the_server_and_the_phone_keep_the_same_lines(case: dict[str, Any]) -> None:
+    """``suggestionToSend`` on the phone reads the same file: a line it would drop must not
+    take one of the three places."""
+    assert bool(accepted_questions("how do plants grow", [case["line"]])) is case["kept"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["What happens if it is thrown at 30 m/s?", "What would happen if the ball were on the Moon?"],
+)
+def test_a_what_if_in_any_wording_is_no_similar_question(line: str) -> None:
+    assert accepted_questions("A ball is thrown up at 20 m/s. How high?", [line]) == []
 
 
 async def _solved_reply(answered: Any, fake_redis: Any, **kwargs: Any) -> tuple[Any, Any]:

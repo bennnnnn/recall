@@ -19,7 +19,7 @@ from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
 from app.modules.chat.follow_up_units import SYMBOLS
 from app.modules.chat.related.latex import MATH_SPAN, chip_text
-from app.modules.chat.related.repeats import repeats_earlier
+from app.modules.chat.related.repeats import WHAT_IF, repeats_earlier
 from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
@@ -45,7 +45,8 @@ _MIN_QUESTION_WORDS = 4
 _MAX_QUESTION_CHARS = 160
 _MAX_QUESTION_WORDS = 28
 # A digit or a maths sign: "Solve x² = x + 1" is a whole question in one word.
-_MATHS_SIGN = re.compile(r"[\d=+*/^√∛∫∑π²³⁰¹⁴-⁹<>≤≥±÷\u00d7\u2212]")
+# The phone's own signs (``promptMath.ts``): a line it would drop must not fill a row's place.
+_MATHS_SIGN = re.compile(r"[²³⁴-⁹=+÷√∫^\u00d7\u2212]")
 # "x²" is a symbol with its power, no word.
 _POWERS = re.compile(r"[²³¹⁰-₟]")
 # A general answer this short is a quick reply or a question back to the user.
@@ -114,21 +115,27 @@ def _symbols_stay_apart(text: str) -> bool:
     return True
 
 
+_LEAD_IN = re.compile(r"^[^.!?:;]{3,40}:\s+")
+
+
 def _fits_question(visible: str) -> bool:
     """One line to tap: an exercise may hold a setup sentence before what it asks."""
     if len(visible) > _MAX_QUESTION_CHARS or len(visible.split()) > _MAX_QUESTION_WORDS:
         return False
-    body = visible.rstrip("?")
-    return not re.search(r"[!?:;]\s+\S", body) and len(re.findall(r"\.\s+\S", body)) <= 1
+    # "Solve for x: x² = 9" leads in with one colon, and the "!" of "6! / 4!" is a factorial.
+    body = _LEAD_IN.sub("", visible.rstrip("?"), count=1)
+    return (
+        not re.search(r"(?<!\d)!\s+\S|[?:;]\s+\S", body) and len(re.findall(r"\.\s+\S", body)) <= 1
+    )
 
 
 def _says_enough(visible: str) -> bool:
-    """Four words, or one beside a digit or a maths sign ("What is 3 + 5?"): the phone's rule
-    too. "How" and "x + 1" name nothing."""
-    if not _WORD.search(_POWERS.sub(" ", visible)):
-        return False
-    words = [word for word in visible.split() if any(char.isalpha() for char in word)]
-    return len(words) >= _MIN_QUESTION_WORDS or _MATHS_SIGN.search(visible) is not None
+    """Four words of two letters or more, two beside a digit ("Is 91 prime?"), one beside a
+    maths sign ("Solve x² = 9"): the phone's rule (``suggestionToSend``), held by one fixture."""
+    words = len(_WORD.findall(_POWERS.sub(" ", visible)))
+    if _MATHS_SIGN.search(visible):
+        return words >= 1
+    return words >= (2 if re.search(r"\d", visible) else _MIN_QUESTION_WORDS)
 
 
 # A symbol with a subscript written bare: "v_f", "v_0", "x_{1}", read as maths so the chip
@@ -212,13 +219,12 @@ def _prepare_question(candidate: str) -> _Prepared | None:
 # A question about the answer just given is no similar one (owner, 2027-01-01). Only the
 # opener says so: "Why is the sky blue?" is a topic of its own, so a why goes only under a
 # problem, where it asks about the working.
-_WHAT_IF = re.compile(r"^(?:what|and) if\b", re.IGNORECASE)
 _WHY = re.compile(r"^why\b", re.IGNORECASE)
 
 
 def _keep_question(question: str, candidate: str, problem: str | None, practice: bool) -> bool:
     cleaned = collapse_ws(candidate)
-    if _WHAT_IF.match(cleaned) or (practice and _WHY.match(cleaned)):
+    if WHAT_IF.match(cleaned) or (practice and _WHY.match(cleaned)):
         return False
     if "suggestion" in cleaned.casefold():
         return False
