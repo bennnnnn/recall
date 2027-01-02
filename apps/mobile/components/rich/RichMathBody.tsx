@@ -73,6 +73,7 @@ export function RichMathBody({
   textColor,
   codeStyle,
   selectable = true,
+  onOneLineWidth,
 }: {
   content: string;
   style?: StyleProp<TextStyle>;
@@ -81,6 +82,10 @@ export function RichMathBody({
   codeStyle?: StyleProp<TextStyle>;
   /** Off where the text sits inside a control (a quiz option) that takes the tap. */
   selectable?: boolean;
+  /** Keeps words and maths on one line that may run past its parent, and reports the width the
+   *  line needs: the caller clips it and knows whether it was cut. Maths only; plain words have
+   *  `numberOfLines`. */
+  onOneLineWidth?: (width: number) => void;
 }) {
   const theme = useTheme();
   const parts = useMemo(() => parseRichMathText(content), [content]);
@@ -99,7 +104,7 @@ export function RichMathBody({
   const mathSize = typeof text.fontSize === "number" ? text.fontSize : undefined;
   return (
     <View
-      style={[styles.row, row]}
+      style={[styles.row, row, onOneLineWidth && styles.oneLine]}
       testID="rich-math-body"
       accessible={!inside}
       accessibilityRole={inside ? undefined : "text"}
@@ -132,6 +137,13 @@ export function RichMathBody({
             ),
           );
         })}
+        {/* Where the last word ends: the row itself is never wider than its parent. */}
+        {onOneLineWidth ? (
+          <View
+            testID="rich-math-line-end"
+            onLayout={(event) => onOneLineWidth(event.nativeEvent.layout.x)}
+          />
+        ) : null}
       </AccessibleElementChildren>
     </View>
   );
@@ -139,6 +151,7 @@ export function RichMathBody({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", flexShrink: 1 },
+  oneLine: { flexWrap: "nowrap" },
   break: { width: "100%", height: 0 },
   bold: { ...Weight.bold },
   italic: { ...Italic.regular },

@@ -44,14 +44,13 @@ describe("RelatedPromptLines", () => {
 
   it("sends the full question when the line is pressed", async () => {
     const onSelect = jest.fn();
-    const { getByLabelText, getAllByRole, getAllByTestId, queryByTestId, queryByText } =
+    const { getByLabelText, getAllByRole, getAllByTestId, queryByText } =
       await render(<RelatedPromptLines prompts={[MATH, PHYSICS]} onSelect={onSelect} />);
 
     expect(queryByText("X^2 = 9")).toBeNull();
     expect(getAllByRole("button")).toHaveLength(2);
-    // A dotted underline under each question's words; no rules between rows.
-    expect(getAllByTestId("related-prompt-underline")).toHaveLength(2);
-    expect(queryByTestId("related-prompt-divider")).toBeNull();
+    // A rule between the two rows, none above the first or below the last.
+    expect(getAllByTestId("related-prompt-divider")).toHaveLength(1);
 
     await act(async () => {
       fireEvent.press(getByLabelText(spokenPrompt(MATH)));
@@ -149,17 +148,65 @@ describe("RelatedPromptLines in other scripts", () => {
   });
 });
 
-describe("RelatedPromptLines underline", () => {
-  it("draws dots across the words' width once it is measured", async () => {
-    const { getByTestId } = await render(
-      <RelatedPromptLines prompts={[PHYSICS]} onSelect={jest.fn()} />,
-    );
-    const underline = getByTestId("related-prompt-underline");
-    await act(async () => {
-      fireEvent(underline, "layout", { nativeEvent: { layout: { width: 50, height: 2 } } });
+const hidden = { includeHiddenElements: true };
+
+describe("RelatedPromptLines on one line", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const layOut = (view: Awaited<ReturnType<typeof render>>, lines: number) =>
+    fireEvent(view.getByTestId("related-prompt-measure", hidden), "textLayout", {
+      nativeEvent: { lines: Array.from({ length: lines }, () => ({})) },
     });
-    // 2pt dots, 3pt apart: 10 across 50pt.
-    expect(underline.children).toHaveLength(10);
+
+  it("cuts a long question to one line and opens it in full from its chevron", async () => {
+    const onSelect = jest.fn();
+    const view = await render(<RelatedPromptLines prompts={[PHYSICS]} onSelect={onSelect} />);
+    await layOut(view, 2);
+    expect(view.getByTestId("related-prompt-words").props.numberOfLines).toBe(1);
+
+    const expand = view.getByLabelText("rich.expand");
+    expect(expand.props.accessibilityState.expanded).toBe(false);
+    await fireEvent.press(expand);
+    expect(view.getByTestId("related-prompt-words").props.numberOfLines).toBeUndefined();
+    // Opening a question only shows it; its words still ask it.
+    expect(onSelect).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByLabelText(PHYSICS));
+    expect(onSelect).toHaveBeenCalledWith(PHYSICS);
+
+    await fireEvent.press(view.getByLabelText("rich.collapse"));
+    expect(view.getByTestId("related-prompt-words").props.numberOfLines).toBe(1);
+  });
+
+  it("gives a question that fits no chevron", async () => {
+    const view = await render(<RelatedPromptLines prompts={[PHYSICS]} onSelect={jest.fn()} />);
+    await layOut(view, 1);
+    expect(view.queryByLabelText("rich.expand")).toBeNull();
+    expect(view.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it.each([
+    [320, true],
+    [180, false],
+  ])("cuts a question with drawn maths by its width: %i of 200", async (needed, cut) => {
+    const view = await render(<RelatedPromptLines prompts={[MATH]} onSelect={jest.fn()} />);
+    // One layout pass reports both, the inner line first, with no render between them.
+    await act(async () => {
+      void fireEvent(view.getByTestId("rich-math-line-end"), "layout", {
+        nativeEvent: { layout: { x: needed, y: 0, width: 0, height: 0 } },
+      });
+      void fireEvent(view.getByTestId("related-prompt-math"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 21 } },
+      });
+    });
+    expect(view.queryByLabelText("rich.expand") !== null).toBe(cut);
+    expect(view.queryByText("…") !== null).toBe(cut);
+    if (!cut) return;
+    await fireEvent.press(view.getByLabelText("rich.expand"));
+    // Open, it wraps as any line does, whole.
+    expect(view.queryByTestId("rich-math-line-end")).toBeNull();
+    expect(view.queryByText("…")).toBeNull();
   });
 });
 
