@@ -216,7 +216,8 @@ def test_system_trace_checks_the_answer_in_both_equations():
     assert steps
     assert given == r"2 x + 3 y = 12, \quad x - y = 1"
     assert check == (
-        r"2 \left(3\right) + 3 \left(2\right) = 12 \text{ and } "
+        r"2 \left(3\right) + 3 \left(2\right) = 12"
+        "\n"
         r"\left(3\right) - \left(2\right) = 1"
     )
 

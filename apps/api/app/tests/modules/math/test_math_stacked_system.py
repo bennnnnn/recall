@@ -319,12 +319,14 @@ def test_the_working_ends_on_the_cards_numbers(rows, answer, last):
         (
             ("{0.2x+0.3y=1.3}", "{x-y=0.5}"),
             r"0.2 \left(2.9\right) + 0.3 \left(2.4\right) = 1.3"
-            r" \text{ and } \left(2.9\right) - \left(2.4\right) = 0.5",
+            "\n"
+            r"\left(2.9\right) - \left(2.4\right) = 0.5",
         ),
         (
             ("{1.5x+2y=8}", "{x-y=0}"),
             r"1.5 \left(\frac{16}{7}\right) + 2 \left(\frac{16}{7}\right) = 8"
-            r" \text{ and } \left(\frac{16}{7}\right) - \left(\frac{16}{7}\right) = 0",
+            "\n"
+            r"\left(\frac{16}{7}\right) - \left(\frac{16}{7}\right) = 0",
         ),
     ],
 )

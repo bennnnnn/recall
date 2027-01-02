@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.modules.math.match.equation_check import METHOD_WRAPPER, equation_check_request
 from app.services.stem.question_form import asks_for_hint
 from app.services.text.text_normalize import trim_marks
 
@@ -355,7 +356,7 @@ _PRESENTATION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\b(?:teach)(?:\s+me)?(?:\s+how\s+to)?\s+(?:solve)?\b",
         r"\b(?:give|show)(?:\s+me)?\s+(?:one|a|the)?\s*(?:hint|nudge|clue)(?:\s+for)?\b",
         r"\b(?:do\s+not|don't|dont)\s+(?:use\s+)?(?:the\s+)?(?:quadratic\s+formula|factor(?:ing)?|factorisation|substitution|elimination)(?:\s+(?:it|this))?\b",
-        r"\b(?:using|use|with|by)\s+(?:the\s+)?(?:quadratic\s+formula|factoring|factorisation|substitution|elimination)\b",
+        METHOD_WRAPPER.pattern,
         # "Use the distance formula to find ...": the method a coordinate answer is worked by.
         r"\b(?:using|use|with|by|apply|applying)\s+(?:the\s+)?(?:distance|slope|gradient|midpoint)\s+formula(?:\s+to)?\b",
         r"\b(?:keep)\s+(?:the\s+)?(?:variable|x)\s+lowercase(?:\s+in\s+the\s+final\s+answer)?\b",
@@ -428,8 +429,6 @@ def _without(pattern: re.Pattern[str], text: str) -> str:
 
 def strip_math_response_wrappers(text: str) -> str:
     """Remove presentation metadata without changing the mathematical task."""
-    from app.modules.math.match.equation_check import equation_check_request
-
     result = equation_check_request(text) or text
     for pattern in _PRESENTATION_PATTERNS:
         result = _without(pattern, result)

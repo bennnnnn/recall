@@ -24,6 +24,7 @@ from sympy import (
     solve,
 )
 
+from app.modules.math.response_intent import MathMethod
 from app.modules.math.solve.declines import declines, sympy_decline
 from app.modules.math.solve.display import in_decimals
 from app.modules.math.solve.key_step import label_tex
@@ -91,7 +92,9 @@ def _finish_single_variable(lhs: Any, rhs: Any, var: Any, value: Any, steps: lis
         steps.append(KeyStep(label="Simplify", formula=final))
 
 
-def system_key_steps(pairs: list[tuple[Any, Any]], variables: list[str]) -> list[KeyStep]:
+def system_key_steps(
+    pairs: list[tuple[Any, Any]], variables: list[str], *, method: MathMethod | None = None
+) -> list[KeyStep]:
     """Two linear equations in two unknowns: substitution or elimination.
 
     Substitution when one equation is already solved for an unknown or an
@@ -115,8 +118,12 @@ def system_key_steps(pairs: list[tuple[Any, Any]], variables: list[str]) -> list
     if len(solutions) != 1 or x not in solutions[0] or y not in solutions[0]:
         return []
     solution = solutions[0]
-    steps = _substitution_steps(pairs, rows, x, y, solution)
-    if steps is None:
+    steps = None
+    if method != MathMethod.ELIMINATION:
+        steps = _substitution_steps(
+            pairs, rows, x, y, solution, requested=method == MathMethod.SUBSTITUTION
+        )
+    if steps is None and method != MathMethod.SUBSTITUTION:
         steps = _elimination_steps(pairs, rows, x, y, solution)
     return steps or []
 
@@ -132,6 +139,8 @@ def _substitution_steps(
     x: Any,
     y: Any,
     solution: dict[Any, Any],
+    *,
+    requested: bool,
 ) -> list[KeyStep] | None:
     isolated: tuple[int, Any, Any] | None = None
     steps: list[KeyStep] = []
@@ -158,6 +167,10 @@ def _substitution_steps(
                     break
             if isolated is not None:
                 break
+    if isolated is None and requested:
+        # Both equations have nonzero coefficients here. Fractions are fine
+        # when substitution is specifically requested.
+        isolated = _isolate(pairs, 0, x, steps)
     if isolated is None:
         return None
     index, var, expression = isolated
@@ -324,11 +337,11 @@ def system_check_latex(
         if not _holds(lhs, rhs, solution):
             return None
         shown.append(f"{_placeholder_tex(left, values)} = {_placeholder_tex(right, values)}")
-    return r" \text{ and } ".join(shown)
+    return "\n".join(shown)
 
 
 def system_trace(
-    equations: list[tuple[str, str]], variables: list[str]
+    equations: list[tuple[str, str]], variables: list[str], *, method: MathMethod | None = None
 ) -> tuple[list[KeyStep], str | None, str | None]:
     """Parse, then trace a 2x2 linear system: (steps, given LaTeX, check LaTeX)."""
     if len(equations) != 2 or len(variables) != 2:
@@ -337,7 +350,7 @@ def system_trace(
     if parsed is None:
         return [], None, None
     pairs = [(parsed[0], parsed[1]), (parsed[2], parsed[3])]
-    traced = _system_trace(pairs, variables)
+    traced = _system_trace(pairs, variables, method=method)
     decimals = any("." in side for pair in equations for side in pair)
     if decimals and (not traced[0] or any(map(_ENDLESS_DECIMAL.search, _texts(traced)))):
         # 2.28571428571429 is 16/7, as the answer's card says; and a decimal's rounding made a
@@ -345,7 +358,7 @@ def system_trace(
         exact = [
             (nsimplify(lhs, rational=True), nsimplify(rhs, rational=True)) for lhs, rhs in pairs
         ]
-        steps, given, check = _system_trace(exact, variables, typed=pairs)
+        steps, given, check = _system_trace(exact, variables, method=method, typed=pairs)
         traced = [_to_the_cards_form(step) for step in steps], given, check
     return _without_point_zero(traced)
 
@@ -395,9 +408,11 @@ def _without_point_zero(traced: _SystemTrace) -> _SystemTrace:
 def _system_trace(
     pairs: list[tuple[Any, Any]],
     variables: list[str],
+    *,
+    method: MathMethod | None,
     typed: list[tuple[Any, Any]] | None = None,
 ) -> _SystemTrace:
-    steps = system_key_steps(pairs, variables)
+    steps = system_key_steps(pairs, variables, method=method)
     if not steps:
         return [], None, None
     everything = tuple(side for pair in pairs for side in pair)

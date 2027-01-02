@@ -1,4 +1,4 @@
-"""Bind a requested substitution check to the one equation it checks.
+"""Bind requested checks to a single equation, a system or independent solves.
 
 Only the presentation request is removed. The ordinary extractor and solver
 still have to read the equation and supply its checked substitution.
@@ -17,6 +17,10 @@ from app.modules.math.solve.discrete import guess_variables
 from app.modules.math.solve.extract_eq import free_standing_equation
 from app.services.stem.question_parts import ordered_equations
 
+METHOD_WRAPPER = re.compile(
+    r"\b(?:using|use|with|by)\s+(?:the\s+)?(?:quadratic\s+formula|factoring|factorisation|substitution|elimination)\b",
+    re.I,
+)
 _ACTION = r"(?:double[- ]check|check|verify|confirm|prove)"
 _CHECK = re.compile(rf"\b{_ACTION}\b", re.I)
 # A check can be coordinated with the solve verb or follow the equation.
@@ -53,13 +57,18 @@ _AFTER = re.compile(
     re.I,
 )
 
+_SYSTEM_CHECK = re.compile(_AFTER.pattern + "$", re.I)
+
 
 @reading()
 def equation_check_request(text: str) -> str | Literal[False] | None:
     """The original solve request without its check, False for an unconsumed check,
     None when this grammar cannot account for the request."""
-    if len(text) > 1000 or text.count("=") != 1 or not _CHECK.search(text):
+    if len(text) > 1000 or not _CHECK.search(text):
         return None
+    if text.count("=") != 1:
+        result = _group(text, limit=4)
+        return result if isinstance(result, str) else None
     return _equation_request(text, require_check=True)
 
 
@@ -146,17 +155,30 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     complete single-variable problem. Return (label, question) pairs. A
     system or a student's proposed answers stay together.
     """
+    result = _group(text, limit=limit)
+    return (("", text),) if isinstance(result, str) else result
+
+
+def _group(text: str, *, limit: int) -> str | tuple[tuple[str, str], ...]:
+    """A fully consumed joint solve returns its original body without the check.
+    An independent list returns its labelled questions for the turn planner."""
     count = text.count("=")
     if not 2 <= count <= limit or len(text) > 1000 or not _CHECK.search(text):
         return ()
     body, coordinated = _BEFORE.subn("", text.strip(), count=1)
     separate_answers = False
+    singular = False
     if not coordinated:
         ending = _GROUP_END.search(body)
-        if not ending:
-            return ()
-        separate_answers = bool(ending["separate"])
+        if ending:
+            separate_answers = bool(ending["separate"])
+        else:
+            ending = _SYSTEM_CHECK.search(body, body.rfind("=") + 1)
+            if not ending or ending["letter"]:
+                return ()
+            singular = True
         body = body[: ending.start()].rstrip(" \t\n,;.")
+    method = METHOD_WRAPPER.search(body)
     labelled = ordered_equations(body)
     parts = labelled or tuple(("", part) for part in _SEPARATOR.split(body))
     if len(parts) != count:
@@ -165,8 +187,12 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     questions: list[tuple[str, str]] = []
     linked = False
     for label, part in parts:
+        if method:
+            part = METHOD_WRAPPER.sub(" ", part)
         original = _SOLVE.sub("", part.strip()).rstrip(".?")
-        found = free_standing_equation(original)
+        found = free_standing_equation(part.strip().rstrip(".?")) or free_standing_equation(
+            original
+        )
         if not found or found[0].strip() or (found[2] and not _DOMAIN.fullmatch(found[2])):
             return ()
         left, _, right = found[1].partition("=")
@@ -180,6 +206,8 @@ def checked_equations(text: str, *, limit: int) -> tuple[tuple[str, str], ...]:
     # Distinct answers, instructions or labels can reuse the same unknown.
     # A request to check both equations may describe a single system.
     separate = labelled or separate_answers or all(_SOLVE.match(part.strip()) for _, part in parts)
+    if linked and len(variables) >= 2 and not labelled:
+        return body
     if linked or (not separate and len(variables) != count):
         return (("", text),)
-    return tuple(questions)
+    return () if singular or method else tuple(questions)

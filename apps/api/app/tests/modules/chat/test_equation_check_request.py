@@ -20,6 +20,11 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 @pytest.mark.parametrize(
     ("line", "answer", "substitution"),
     [
+        (
+            "Solve the system x+y=5 and 2x+2y=12. Check your answer.",
+            r"\text{no solution}",
+            r"0 \ne 2",
+        ),
         ("Switch topics. Solve 5x + 3 = 28 and check x.", "x = 5", r"5 \left(5\right) + 3 = 28"),
         ("Solve 5x + 3 = 28 and check the solution.", "x = 5", "28 = 28"),
         ("Solve -2x=-14 and check it in the original equation.", "x = 7", "-14 = -14"),
