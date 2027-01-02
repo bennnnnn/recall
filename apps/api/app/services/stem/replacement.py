@@ -29,10 +29,12 @@ _ASSIGNS = re.compile(
 # and only people use a part in place of another ("if we use an 8 ohm resistor").
 _OPENS = re.compile(
     r"(?:\A|,|\b(?:if|about|try|instead|and|now|then|but|so|takes?|took|becomes?|became)\b"
-    r"|\b(?:chang|increas|decreas|ris|rais|reduc|lower|dropp?|fall|go|switch)(?:e[sdn]?|s|es|ing)?"
+    r"|\b(?:chang|increas|decreas|ris|rais|reduc|lower|dropp?|fall|go|switch|heat|cool|warm"
+    r"|compress|expand|connect)(?:e[sdn]?|s|es|ing)?"
     r"(?:\s+(?:it|(?:the|its)\s+(?:\w+\s+)?\w+))?\s+to\b|\b(?:rose|fell|went|set)\s+to\b"
     r"|\bma(?:k|d)e\s+(?:it|(?:the|its)\s+(?:\w+\s+)?\w+)"
-    rf"|\b(?:we|you|i|they)\s+(?:used?|have|had)\b|\A(?:{_LEADS})*use\b){_ARTICLE_THERE}",
+    r"|\b(?:we|you|i|they)\s+(?:(?:only|just|now)\s+)?(?:used?|have|had)\b"
+    rf"|\A(?:{_LEADS})*use\b){_ARTICLE_THERE}",
     re.IGNORECASE,
 )
 # "And with 2 kg?" opens on the new value; "loaded with 2 kg" adds it. A speed, a force, a time
@@ -41,6 +43,9 @@ _WITH = re.compile(
     r"\b(?:with|needs?|needed|lasts?|lasted|(?:connected|attached|hooked(?:\s+up)?)\s+to)"
     rf"{_ARTICLE_THERE}",
     re.IGNORECASE,
+)
+_OPENING = re.compile(
+    r"(?:\A|[,;]|\b(?:and|but|so|now|then|about|try|ok|okay|instead))\s*\Z", re.IGNORECASE
 )
 _OPENING_WITH = re.compile(
     r"(?:\A|[,;]|\b(?:and|but|so|now|then|about|try|if|ok|okay|instead|replaced?(?:\s+it)?"
@@ -86,7 +91,7 @@ _AWAY = re.compile(
 # Anything else is what happens to it.
 _CLAUSE_END = (
     r"\s*(?:\Z|[.,;:!?)]|(?:instead|and|or|but|then|so|now|please|as|when|while|how|what|which"
-    r"|where|with|at|for|from|to|over|after|within|in\s+\d)\b)"
+    r"|where|with|at|for|from|to|over|after|within|in\s+\d+)\b)"
 )
 _STANDS_ALONE = re.compile(rf"(?:\s+of\s+(?P<of>[^\W\d]+)\b)?{_CLAUSE_END}", re.IGNORECASE)
 _DESCRIBES = re.compile(rf"(?:\s+[^\W\d]+\b)?{_CLAUSE_END}", re.IGNORECASE)
@@ -95,7 +100,8 @@ _ARTICLE = re.compile(r"\ban?\s*\Z", re.IGNORECASE)
 # "it weighs 10 kg", "the car travels 200 m", "it had a mass of 10 kg": the value is the whole
 # of what the verb measures, never an amount acted on. A fall is one only in a length.
 _MEASURES = re.compile(
-    r"\b(?:it|he|she|they|you|we|(?:the|my|your|his|her|their)\s+(?:\w+\s+)?(?P<who>\w+))\s+"
+    r"\b(?:it|he|she|they|you|we|(?:the|my|your|his|her|their)\s+(?:\w+\s+)?(?P<who>(?!only\b|just\b|now\b)\w+))\s+"
+    r"(?:(?:only|just|now)\s+)?"
     r"(?:weigh(?:s|ed)?|travel(?:s|l?ed)?|cover(?:s|ed)?|reach(?:es|ed)?|goes|go|went|moves?|moved"
     r"|(?P<falls>falls?|fell)|(?:has|had)\s+an?\s+"
     r"(?:mass|weight|speed|velocity|height|length|radius|volume|charge)\s+of)\s+\Z",
@@ -135,7 +141,10 @@ def replacement_value(line: str, start: int, end: int, unit: str = "", *, prior:
         if not _names(prior, measures["who"]):
             return False
     elif named := _NAMED_OF.search(prefix):
-        if named["body"] and named["opens"].lower() not in {"about", "try", "use"}:
+        opens = named["opens"].lower()
+        # "And with a mass of 10 kg?" opens on the new mass, as "and with 10 kg?" does.
+        opening = opens in {"with", "for"} and _OPENING.search(prefix, 0, named.start())
+        if named["body"] and opens not in {"about", "try", "use"} and not opening:
             return False
     elif _WITH.search(prefix):
         if not _OPENING_WITH.search(prefix) and _AMOUNT_UNIT.match(written):
