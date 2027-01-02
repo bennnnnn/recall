@@ -222,6 +222,7 @@ WireNormal = Running | Literal["field_into_page", "field_out_of_page"]
 
 def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
     """Require both directions and a known charge sign. No conventional axes."""
+    text = _QUALIFIED.sub("", text)
     sign = charge_sign(text)
     if (
         sign is None

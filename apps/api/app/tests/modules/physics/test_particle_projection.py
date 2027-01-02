@@ -190,3 +190,24 @@ def test_a_signed_velocity_gives_a_positive_force() -> None:
     result = solve_physics(intent)
     assert result.quantities[0].value == pytest.approx(3.2e-17)
     assert "-500" not in result.answer and not result.simulation_specs
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "A charge of 2 C moves at 10 m/s in a 0.4 T magnetic field parallel to its velocity.",
+        "A charge of 2 C moves at 10 m/s in a 0.4 T magnetic field. The field is parallel to its"
+        " direction of motion.",
+        "A 2 m wire carries 5 A in a 0.4 T magnetic field parallel to the wire.",
+        "A 2 m wire carries 5 A in a 0.4 T magnetic field directed along the wire.",
+    ],
+)
+def test_a_field_along_the_carrier_is_never_answered_at_a_right_angle(setup: str) -> None:
+    """The force is zero there, never qvB or BIL."""
+    assert extract_physics_intent(f"{setup} Find the magnetic force.") is None
+
+
+def test_due_east_is_east() -> None:
+    text = "A proton moves {} at 500 m/s in a 0.4 T magnetic field pointing into the page."
+    assert particle_projection(text.format("due east")) == particle_projection(text.format("east"))
+    assert particle_projection(text.format("due east"))
