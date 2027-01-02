@@ -102,6 +102,18 @@ async def test_a_check_does_not_override_unknown_constraints(message: str) -> No
     assert not route.instant_text
 
 
+def test_a_sole_negative_root_is_reached_with_its_sign() -> None:
+    # 2 is a fourth root of 16 too, and makes the original denominator zero.
+    intent = MathIntent(kind="equation", lhs="(x-2)*x^4/(x-2)", rhs="16", variable="x")
+    intent._request_text = "Solve (x-2)*x^4/(x-2)=16 and check"
+    block = _verified_block_equation(intent, Settings.model_validate({}), [])
+    assert block and block.canonical_answer
+    assert "-2" in block.canonical_answer and r"\pm" not in block.canonical_answer
+    formulas = [step.formula for step in block.key_steps]
+    assert r"x = \pm \sqrt[4]{16}" in formulas
+    assert r"x = \sqrt[4]{16}" not in formulas
+
+
 def test_rejected_roots_are_not_substituted_or_approximated() -> None:
     # x=0 solves the simplified equation but makes the original denominator zero.
     intent = MathIntent(

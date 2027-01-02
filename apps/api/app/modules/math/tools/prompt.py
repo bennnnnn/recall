@@ -157,8 +157,9 @@ def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> boo
     if needs_symbolic(math_text, has_image_attachment=has_image_attachment):
         return True
     # The math keyboard's LaTeX (``$\int_{0}^{1}…$``, ``$\binom{5}{2}$``) reads
-    # as math once it is in the notation the extractors know.
-    plain = keyboard_math_to_plain(math_text)
+    # as math once it is in the notation the extractors know, and so does a worksheet's
+    # ``\\(…\\)``.
+    plain = keyboard_math_to_plain(math_text.replace("\\(", "$").replace("\\)", "$"))
     if plain != math_text and needs_symbolic(plain, has_image_attachment=has_image_attachment):
         return True
     # Maths said in words ("what is 3 squared"), in its symbols (match/spoken.py).

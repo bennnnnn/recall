@@ -37,6 +37,12 @@ from app.tests.behavior.harness import route_case, saved_reply
             2,
         ),
         ("Solve x+y+z=6, x-y=0, y-z=0. Check the solution.", "equation", "x = 2, y = 2, z = 2", 3),
+        (
+            "Solve x+y+z=6, x-y=0, y-z=0. Check the solution by substitution.",
+            "equation",
+            "x = 2, y = 2, z = 2",
+            3,
+        ),
     ],
 )
 async def test_checked_system_lesson(question: str, move: str, answer: str, rows: int) -> None:
@@ -70,3 +76,14 @@ def test_elimination_skips_a_zero_pivot_and_checks_all_original_rows() -> None:
     assert r"\left(2\right) + \left(3\right) = 5" in trace[2]
     assert not elimination_trace(rows, ["x", "y", "z"], "infinite")
     assert not elimination_trace([("x*y", "6"), ("x+y", "5")], ["x", "y"], "finite")
+
+
+async def test_every_row_of_an_elimination_is_shown_reduced() -> None:
+    """Rows 2 and 3 both come to y + 2z = 8; "(2) from (3)" is 0 = 0 only once row 3 is."""
+    question = "Solve x+y+z=6, x+2y+3z=14, 2x+3y+4z=20 and check."
+    route = await route_case(Case("systems", "math", question, Expect(), ""))
+    assert route.instant_text
+    reply = route.instant_text
+    rows = [line for line in reply.splitlines() if "equation (3)**" in line]
+    assert len(rows) == 2 and reply.index(rows[0]) < reply.index(rows[1])
+    assert reply.count("y + 2 z = 8") == 2
