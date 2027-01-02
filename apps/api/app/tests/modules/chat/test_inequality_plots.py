@@ -25,6 +25,8 @@ from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
         (r"Solve $2x+3\geq 7$ and graph it", r"x \ge 2", 1),
         (r"Solve $|2x-1|\leq 5$ and graph it.", r"-2 \le x \le 3", 1),
         ("2x+3<7 and show it on a number line", "x < 2", 1),
+        ("Solve 2×x+3<7 and show it on a number line", "x < 2", 1),
+        (r"Solve \(2x+3\leq 7\) and show it on a number line", r"x \le 2", 1),
         ("Can you solve 2x+3<7 and show it on a number line?", "x < 2", 1),
         ("Could you please solve 2x+3<7 and graph the solution", "x < 2", 1),
         (r"Solve $2\theta +3<7$ and show it on a number line", r"\theta < 2", 1),
@@ -57,6 +59,14 @@ async def test_single_inequality(question: str, answer: str, intervals: int) -> 
         assert len(spec["intervals"]) == intervals
         if reply == saved:
             assert "verified: true" in card
+
+
+async def test_a_pasted_power_is_drawn() -> None:
+    question = "Solve x⁴<16 and show it on a number line"
+    reply = (await route_case(Case("inequality", "math", question, Expect(), ""))).instant_text
+    assert reply and "-2 < x < 2" in reply
+    [(_, _, body)] = iter_closed_fences(reply, "graph")
+    assert json.loads(body)["type"] == "number_line"
 
 
 def test_the_sign_for_pi_is_part_of_the_inequality() -> None:

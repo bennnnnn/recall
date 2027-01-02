@@ -7,6 +7,8 @@ import re
 from app.core.readings import reading
 from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.services.stem.symbolic_text import strip_inline_math_delimiters
+from app.services.text.glyphs import OPERATORS
+from app.services.text.script_runs import fold_superscript_runs
 
 _GRAPH = r"(?:graph|plot|sketch|draw)"
 _LINE = r"on\s+(?:a|the)\s+number\s+line"
@@ -41,7 +43,10 @@ def _notation(text: str) -> str:
     if "\\" in text or "{" in text:  # the keypad's power is "x^{2}", with no command
         from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
 
-        text = keyboard_math_to_plain(text)
+        # A worksheet's "\\( … \\)" is the keypad's "$ … $".
+        text = keyboard_math_to_plain(text.replace("\\(", "$").replace("\\)", "$"))
+    text = fold_superscript_runs(text)
+    text = text.translate(OPERATORS)
     return strip_inline_math_delimiters(text).strip()
 
 
