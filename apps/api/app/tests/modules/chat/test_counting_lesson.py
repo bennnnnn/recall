@@ -284,3 +284,8 @@ def test_a_line_without_a_small_fact_reads_no_lesson(
 
     monkeypatch.setattr(teaching, "extract_teaching_intent", lambda text: pytest.fail(text))
     assert counting_problem([], line) is None
+
+
+def test_a_line_in_another_language_keeps_the_picture_it_asks_for() -> None:
+    assert "counting" in (lesson_questions([], "Show me how 2 + 3 works with apples") or {})
+    assert lesson_questions([], "Muéstrame cómo funciona 2 + 3 con manzanas") is None

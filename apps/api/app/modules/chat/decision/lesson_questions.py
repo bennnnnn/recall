@@ -9,6 +9,7 @@ from app.modules.chat.decision import decider_read, picture_read
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING, shows_working_question
 from app.modules.chat.quiz_cards import last_reply_cards
+from app.modules.chat.reply_language import plain_language
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.services.subjects.registry import counting_problem
 
@@ -18,6 +19,10 @@ logger = logging.getLogger(__name__)
 def lesson_questions(recent: list[Any] | None, line: str = "") -> dict[str, dict[str, Any]] | None:
     """The questions about the last replies: their cards and lesson, the open practice problem
     (``practice_open``), and whether the message goes on with a reply cut off before its end."""
+    # The counting and fraction cards are written in English: a line in another language gets
+    # the picture it asks for instead.
+    if plain_language(line) not in (None, "en"):
+        line = ""
     try:
         cards = last_reply_cards(recent)
         lesson = active_lesson_step(list(recent or [])) is not None
