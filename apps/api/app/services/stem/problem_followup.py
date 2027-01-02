@@ -590,9 +590,12 @@ class GivenRewriter:
         new = self._values(rewritten)
         for given in self._values(_plain_values(line)):
             body = named_body(_plain_values(line), given.start)
-            if body and any(
-                _same_value(value, given) and is_anothers(rewritten, value, body, self._is_quantity)
-                for value in new
+            # Two bodies may now share a value: one of them being the body's own is enough.
+            placed = [value for value in new if _same_value(value, given)]
+            if (
+                body
+                and placed
+                and all(is_anothers(rewritten, value, body, self._is_quantity) for value in placed)
             ):
                 return True
         return False
