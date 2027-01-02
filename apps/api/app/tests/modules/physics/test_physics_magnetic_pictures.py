@@ -501,13 +501,18 @@ def test_a_qualified_current_direction_still_signs_its_axis(way: str, axis: str)
         "that goes from top to bottom",
         "that runs from left to right",
         "between the poles of a magnet, north pole at the top",
-        "from north to south",
     ],
 )
 def test_a_field_placed_by_sides_or_poles_draws_no_picture(field: str) -> None:
     """ "North pole at the top" was the heading north: its force arrow pointed backwards."""
     text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {field}. Find the force."
     assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(("way", "axis"), [("north to south", "-y"), ("west to east", "+x")])
+def test_a_field_from_one_heading_to_its_opposite_points_at_the_second(way: str, axis: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field from {way}. Find the force."
+    assert wire_projection(text) == ("current_out_of_page", axis)
 
 
 @pytest.mark.parametrize(

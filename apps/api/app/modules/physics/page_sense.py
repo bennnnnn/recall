@@ -44,6 +44,7 @@ _IN_PAGE_WAY = (
 )
 _IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
 # Unsigned orientation fixes an axis, without specifying the sign along it.
+_PAGE_ALTERNATIVES = re.compile(r"\b(?:into|out\s+of)\s+(?:and|or)\s+(?:out\s+of|into)\b", re.I)
 _PAGE_NORMAL = re.compile(rf"\b(?:normal|perpendicular|orthogonal)\s+to\s+{_PAGE}\b", re.I)
 # Another direction a field may be said to have: no page direction, so no picture.
 _OTHER_WAY = re.compile(
@@ -106,11 +107,12 @@ _CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    # A moving charge's own direction, or its force's: never the field's.
+    ("force", re.compile(r"\bforces?\b", re.I)),
+    # Distinguish a velocity from the force whose direction the student asks about.
     (
         "motion",
         re.compile(
-            r"\bmov(?:e|es|ed|ing)\b|\btravel\w*|\bvelocit(?:y|ies)\b|\bspeeds?\b|\bforces?\b"
+            r"\bmov(?:e|es|ed|ing)\b|\btravel\w*|\bvelocit(?:y|ies)\b|\bspeeds?\b"
             r"|\bfired\b|\bshot\b|\bprojected\b|\benter(?:s|ed|ing)?\b|\bheads?\b|\bheading\b"
             r"|\bm/s\b",
             re.IGNORECASE,
@@ -172,6 +174,10 @@ def turning(text: str) -> Turning | None:
 def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     """The field's page direction, when every page direction the words give is the field's;
     "unread" when one is the charge's own or its force's, or another direction is said."""
+    # Coordinated alternatives can share the final noun ("into and out
+    # of the page"). The final direction alone does not settle the sign.
+    if _PAGE_ALTERNATIVES.search(text):
+        return "unread"
     ways = set()
     for sentence, match, way in _page_directions(text):
         if _said_of(sentence[: match.start()]) != "field":
@@ -205,17 +211,54 @@ def _plane_axis(match: re.Match[str]) -> Axis | None:
         if axis["axis"] == "x":
             return "-x" if negative else "+x"
         return "-y" if negative else "+y"
-    heading = read_heading(words)
+    # The point a motion comes from is opposite to its heading.
+    origin = re.search(r"\bfrom\s+(?:the\s+)?(?:due\s+)?$", match.string[: match.start()], re.I)
+    heading = read_heading((origin[0] if origin else "") + words)
     return _CARDINAL.get(heading.angle % 360) if isinstance(heading, Mention) else None
 
 
 WireNormal = Running | Literal["field_into_page", "field_out_of_page"]
 
 
+def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
+    """Require both directions and a known charge sign. No conventional axes."""
+    text = _QUALIFIED.sub("", text)
+    sign = charge_sign(text)
+    if (
+        sign is None
+        or _PAGE_NORMAL.search(text)
+        or re.search(r"\b(?:parallel|antiparallel|oblique)\b", text, re.I)
+        or any(True for _ in _unread_ways(text))
+    ):
+        return None
+    way = _field_way(text)
+    if way not in ("into", "out"):
+        return None
+    axis = _plane_direction(text, "motion")
+    if not axis or re.search(r"\b(?:never|not|except|instead|revers\w*|then)\b", text, re.I):
+        return None
+    return ("field_into_page" if way == "into" else "field_out_of_page", axis, sign)
+
+
+def _plane_direction(text: str, owner: str) -> Axis | None:
+    """The sole directed in-plane vector, attached to its own subject."""
+    axes: set[Axis] = set()
+    for sentence in _sentences(text):
+        for match in _IN_PAGE.finditer(sentence):
+            before = sentence[: match.start()]
+            if _said_of(before) != owner or re.search(r"\b(?:not|never|except)\b", before, re.I):
+                return None
+            axis = _plane_axis(match)
+            if axis is None:
+                return None
+            axes.add(axis)
+    return axes.pop() if len(axes) == 1 else None
+
+
 def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
     """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
     text = _QUALIFIED.sub("", text)
-    if _PAGE_NORMAL.search(text):
+    if _PAGE_NORMAL.search(text) or _PAGE_ALTERNATIVES.search(text):
         return None
     # The plane is free to rotate only when no direction is said, and a diagonal one
     # ("to the right, towards the top of the page") is not the axis it names first.
@@ -239,19 +282,10 @@ def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
         return None
     normal = normals.pop()
     in_plane = "current" if normal.startswith("field_") else "field"
-    axes: set[Axis] = set()
-    for sentence in _sentences(text):
-        for match in _IN_PAGE.finditer(sentence):
-            before = sentence[: match.start()]
-            if _said_of(before) != in_plane or re.search(r"\b(?:not|never|except)\b", before, re.I):
-                return None
-            axis = _plane_axis(match)
-            if axis is None:
-                return None
-            axes.add(axis)
-    if not axes and in_plane == "field":
+    if in_plane == "field" and not _IN_PAGE.search(text):
         return normal, "+x"
-    return (normal, axes.pop()) if len(axes) == 1 else None
+    axis = _plane_direction(text, in_plane)
+    return (normal, axis) if axis else None
 
 
 def running(text: str) -> Running | None:
@@ -260,6 +294,8 @@ def running(text: str) -> Running | None:
     sets it; one tied to the field, said in a clause about the field, or tied to nothing, or
     two that disagree, gives no picture, nor does a current said to run in the page ("along
     the page from left to right"). With none stated, the picture shows it out of the page."""
+    if _PAGE_ALTERNATIVES.search(text):
+        return None
     senses: set[Running] = set()
     for sentence, match, way in _page_directions(text):
         before = sentence[: match.start()]
@@ -321,6 +357,31 @@ _ORIENTATION = re.compile(
     r"(?:(?:is\s+)?(?:directed|pointing|oriented)\s+)?$",
     re.IGNORECASE,
 )
+
+
+# The carrier itself just before its direction ("the wire is parallel to …"), never the one a
+# force acts on ("is the force on the wire parallel to …").
+_CARRIER_NAMED = re.compile(
+    r"(?<!\bon )(?<!\bon the )(?<!\bon a )\b(?:wire|conductor|rod|particle|charge|proton|electron)"
+    r"\s+(?:(?:is|was|were|lies|runs|moves|lying|placed|held|laid|kept)\s+)*$",
+    re.IGNORECASE,
+)
+
+
+def describes_carrier(before: str, *, wire: bool) -> Literal["stated", "supposed"] | None:
+    """How the words before a direction give it to the carrier: "stated" by the setup ("If a
+    charge of 2 C moves at 10 m/s parallel to …" included, its own values beside it),
+    "supposed" or asked ("what if the wire is parallel to …?"), None when it is not the
+    carrier's ("is the force parallel to …?")."""
+    clause = _SENTENCE.split(before)[-1]
+    if _said_of(clause) != ("current" if wire else "motion") and not _CARRIER_NAMED.search(clause):
+        return None
+    # "Is its velocity parallel to the field?" asks; only a setup states.
+    if re.search(r"\b(?:whether|does|would|could)\b|^\s*(?:is|are|was|were)\b", clause, re.I):
+        return "supposed"
+    if re.search(r"\bif\b(?!.*\d)", clause, re.I):
+        return "supposed"
+    return "stated"
 
 
 def _said_of(before: str) -> str | None:

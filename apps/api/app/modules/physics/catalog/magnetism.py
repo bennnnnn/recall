@@ -31,12 +31,12 @@ SPECS: tuple[FormulaSpec, ...] = (
         "magnetism",
         "Lorentz magnetic-force law",
         "F",
-        base_latex="F = qvB",
+        base_latex=r"F = \lvert q\rvert vB",
         assumptions=("velocity is perpendicular to the field",),
         variants=(
             FormulaVariant(
                 present=frozenset({"angle"}),
-                latex=r"F = qvB\sin\theta",
+                latex=r"F = \lvert q\rvert vB\sin\theta",
                 assumptions=(),
             ),
         ),

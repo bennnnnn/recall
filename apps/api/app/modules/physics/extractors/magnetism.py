@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -20,6 +21,8 @@ from app.modules.physics.extractors.school_extensions import blocks_field
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.unit_patterns import (
     AMP_PATTERN,
+    DECIMAL,
+    DEGREE_WORD,
     LENGTH_UNIT_PATTERN,
     MASS_UNITS,
     NUMBER,
@@ -27,6 +30,7 @@ from app.modules.physics.extractors.unit_patterns import (
     VELOCITY_UNIT_PATTERN,
     with_prefixes,
 )
+from app.modules.physics.page_sense import describes_carrier
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.text.text_match import has_equation
 
@@ -213,13 +217,7 @@ def _stated_field_intent(
             "v": speed[1] or "m/s",
             "b_field": field[1] or "T",
         }
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_force_charge",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_force_charge", params, units)
 
     if current is not None and length is not None:
         params = {"I": current[0], "wire_L": length[0], "b_field": field[0]}
@@ -228,36 +226,80 @@ def _stated_field_intent(
             "wire_L": length[1] or "m",
             "b_field": field[1] or "T",
         }
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_force_wire",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_force_wire", params, units)
 
     if area is not None:
         params = {"area": area[0], "b_field": field[0]}
         units = {"area": area[1] or "m^2", "b_field": field[1] or "T"}
-        return PhysicsIntent(
-            kind="magnetism",
-            physics_op="magnetic_flux",
-            physics_params=_with_stated_angle(cleaned, params),
-            physics_units=_with_stated_angle_unit(cleaned, units),
-            operation="solve",
-        )
+        return _field_law(cleaned, "magnetic_flux", params, units)
     return None
 
 
-def _with_stated_angle(text: str, params: dict[str, float]) -> dict[str, float]:
-    angle = _stated_angle(text)
-    if angle is None:
-        return params
-    return {**params, "angle": angle[0]}
+_PARALLEL_FIELD = re.compile(
+    rf"\b(?:(?P<anti>anti[- ]?)?parallel (?:to|with)|along|(?P<opposite>opposite to))\s+"
+    rf"(?:(?:a|an|the|uniform)\s+)*(?:{NUMBER}\s*(?:{_TESLA})\s+)?"
+    r"(?:(?:uniform|magnetic)\s+)*field\b",
+    re.I,
+)
 
 
-def _with_stated_angle_unit(text: str, units: dict[str, str]) -> dict[str, str]:
+# "A field parallel to its velocity" says the same of the two the other way round. It is no
+# right angle, so the law at 90 degrees never answers it.
+_FIELD_ALONG_CARRIER = re.compile(
+    r"\bfields?\b[^.;?!]{0,40}\b(?:(?:anti[- ]?)?parallel\s+(?:to|with)|along|opposite\s+to"
+    r"|in\s+the\s+(?:same\s+)?direction\s+(?:as|of))\s+(?:the\s+|its\s+|their\s+|this\s+)?"
+    r"(?:\w+(?:['\u2019]s)?\s+){0,3}?(?:velocity|speed|motion|travel|path|wires?|conductor|rod"
+    r"|currents?|charges?|particles?|protons?|electrons?|field\s+lines?)\b",
+    re.I,
+)
+
+
+# "30 degrees north of east", "30° above the horizontal", "30° from the x-axis": a heading or
+# a slope, never the angle between the carrier and the field.
+_HEADING_ANGLE = re.compile(
+    rf"{DECIMAL}\s*{DEGREE_WORD}\s*(?:(?:due\s+)?(?:north|south|east|west)\b|(?:above|below|from"
+    r"|to|with|off)\s+(?:the\s+)?(?:horizontal|vertical|(?:[+-]|positive\s+|negative\s+)?[xyz]\b"
+    r"|(?:due\s+)?(?:north|south|east|west)\b))",
+    re.I,
+)
+
+
+def _field_law(
+    text: str, op: str, params: dict[str, float], units: dict[str, str]
+) -> PhysicsIntent | None:
+    """Both magnetic forces use the angle between the carrier and the field."""
     angle = _stated_angle(text)
-    if angle is None:
-        return units
-    return {**units, "angle": angle[1]}
+    if op != "magnetic_flux":
+        # Use the unsigned included angle in both the working and the magnitude.
+        if angle:
+            value, unit = angle
+            period = math.tau if unit == "rad" else 360.0
+            angle = (abs(math.remainder(value, period)), unit)
+        if _HEADING_ANGLE.search(text) or (not angle and _FIELD_ALONG_CARRIER.search(text)):
+            return None
+        said = [
+            (match, describes_carrier(text[: match.start()], wire=op == "magnetic_force_wire"))
+            for match in _PARALLEL_FIELD.finditer(text)
+        ]
+        # "What is the force if the wire is parallel to the field?" asks about a setup the
+        # givens do not state.
+        if any(way == "supposed" for _match, way in said):
+            return None
+        parallel = next((match for match, way in said if way == "stated"), None)
+        if parallel:
+            if angle or re.search(
+                r"\b(?:not|never|perpendicular|orthogonal|oblique\w*)\b", text, re.I
+            ):
+                return None
+            angle = (180.0 if parallel["anti"] or parallel["opposite"] else 0.0, "deg")
+        elif not angle and re.search(r"\boblique\w*\b", text, re.I):
+            return None
+    if angle is not None:
+        params["angle"], units["angle"] = angle
+    return PhysicsIntent(
+        kind="magnetism",
+        physics_op=op,
+        physics_params=params,
+        physics_units=units,
+        operation="solve",
+    )

@@ -83,8 +83,10 @@ class PhysicsIntent(BaseModel):
         ]
         | None
     ) = None
-    # The other vector in a wire force drawing. scene_setup identifies the normal.
-    wire_plane_axis: Literal["+x", "-x", "+y", "-y"] | None = None
+    # The in-plane vector in a magnetic force drawing. scene_setup identifies the normal.
+    magnetic_plane_axis: Literal["+x", "-x", "+y", "-y"] | None = None
+    # Named particle charges are magnitudes in the scalar solver.
+    particle_sign: Literal[-1, 1] | None = None
     # Initial conditions / knowns: {"h0": 20.0, "v0": 0.0, "g": 9.81, ...}.
     # Keys are the canonical variable names the solver expects.
     physics_params: dict[str, float] | None = None
