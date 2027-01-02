@@ -22,7 +22,6 @@ import pytest
 
 from app.gateways import text_tool_calls
 from app.modules.chat import reply_labels, reply_meta
-from app.modules.chat.related import repeats as follow_up_repeats
 from app.modules.chemistry import formula_patterns as chemistry_formula_patterns
 from app.modules.chemistry import temperature as chemistry_temperature
 from app.modules.chemistry.extractors import (
@@ -71,8 +70,6 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
     ),
     ("tool call key", lambda: text_tool_calls._ARGUMENT.findall("<arg_key>" + _SPACES)),
     ("answer heading", lambda: reply_labels._HEADING.match("answer" + _SPACES + "0")),
-    ("value set", lambda: follow_up_repeats._SETS_A_VALUE.match(_SPACES)),
-    ("value set, a unit", lambda: follow_up_repeats._SETS_A_VALUE.match("v = 5" + _SPACES + "+")),
     ("respectively", lambda: isotope_average._RESPECTIVELY.match(_SPACES)),
     ("root index", lambda: reading._SQRT_INDEX.sub("", "\\sqrt[" + _SPACES)),
     ("asks about", lambda: answer_subject.asked_about_subject("who's a" + _SPACES + '"')),
@@ -176,9 +173,6 @@ def test_the_rewritten_patterns_still_read_what_they_read() -> None:
         "time taken",
     ]
     assert reply_labels._HEADING.match("## Answer")
-    setting = follow_up_repeats._SETS_A_VALUE.match("v_0 = 30\\text{ m/s}")
-    assert setting is not None and setting.group(1) == "v_0"
-    assert follow_up_repeats._SETS_A_VALUE.match("y = 3x + 1") is None
     assert reading._SQRT_INDEX.sub(lambda m: f"[{m.group(1)}|{m.group(2)}]", "\\sqrt[ 3 ]{x}") == (
         "[3|x]"
     )

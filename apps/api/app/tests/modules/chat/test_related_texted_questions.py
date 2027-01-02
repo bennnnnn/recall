@@ -1,22 +1,12 @@
-"""A texted question gets follow-ups; news gets none, by a light gate and the model's read.
-
-From the 590-turn live test (2026-12-03): 64 of one student's 90 everyday turns got no
-follow-ups, because a question had to end in "?" or open with a question word ("hows the suns
-doing this season", "visiting asu campus saturday, wheres a cheap good taco spot near there";
-leo). A light gate now also takes a question word after an opener, and the chip model first
-says whether the message asks anything at all (``RelatedQuestions.asks``): on 60 news, update
-and correction turns it left 3 with chips, on 40 real questions 27 (main: 5 reached it).
-"""
+"""A texted question can keep related questions while personal updates get none."""
 
 from __future__ import annotations
-
-from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.related import related_prompts
-from app.modules.chat.related.related_prompts import RelatedQuestions, generate_related_questions
+from app.modules.chat.related.model_prompts import RelatedQuestions
+from app.modules.chat.related.related_prompts import validated_questions
 from app.modules.chat.related.related_questions import general_question
 
 _REPLY = "A full answer with the details. " * 12
@@ -35,7 +25,7 @@ _REPLY = "A full answer with the details. " * 12
         "go over the main stages of cellular respiration",
     ],
 )
-def test_a_texted_question_reaches_the_model(line: str) -> None:
+def test_a_texted_question_is_eligible(line: str) -> None:
     assert general_question(line, _REPLY)
 
 
@@ -62,14 +52,13 @@ def test_a_texted_question_reaches_the_model(line: str) -> None:
         "doctors recommend eight hours of sleep",
     ],
 )
-def test_news_with_no_question_in_it_makes_no_call(line: str) -> None:
+def test_news_with_no_question_in_it_is_ineligible(line: str) -> None:
     assert not general_question(line, _REPLY)
 
 
 async def _chips(line: str, chips: list[str], *, asks: bool) -> list[str]:
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(asks=asks, questions=chips)
-        return await generate_related_questions(Settings(), line, _REPLY)
+    result = RelatedQuestions(asks=asks, questions=chips)
+    return await validated_questions(Settings(), line, _REPLY, result=result)
 
 
 # Each line with chips on its own topic, so the topic check keeps them and only ``asks``
@@ -98,7 +87,7 @@ _ON_TOPIC = {
     "my landlord said, can you pay early this month, and I said yes": [
         "Can my landlord ask me to pay early?",
         "Should I pay my landlord early every month?",
-        "What if my landlord asks again next month?",
+        "How much notice does a landlord have to give?",
     ],
 }
 

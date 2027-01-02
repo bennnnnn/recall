@@ -1,3 +1,5 @@
+import similarLines from "../../../../../docs/fixtures/similar_question_lines.json";
+
 import { suggestionToSend, wrapSuggestionMath } from "@/features/suggestions/model/promptMath";
 
 describe("wrapSuggestionMath", () => {
@@ -105,4 +107,9 @@ describe("suggestionToSend takes similar questions of every kind", () => {
   it.each(["How", "Education level", "3 + 5", ""])("offers no fragment: %p", (line) => {
     expect(suggestionToSend(line)).toBeNull();
   });
+});
+
+// The server keeps a line by the same file, so none it sends is dropped here.
+it.each(similarLines)("agrees with the server on $line", ({ line, kept }) => {
+  expect(suggestionToSend(line) !== null).toBe(kept);
 });

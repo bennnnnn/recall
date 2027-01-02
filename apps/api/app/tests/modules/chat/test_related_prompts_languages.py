@@ -2,12 +2,10 @@
 
 import pytest
 
-from app.modules.chat.related.model_prompts import GENERAL_SYSTEM, SHAPE, SUBJECT_SYSTEM
+from app.modules.chat.related.model_prompts import QUESTION_NOTE
 from app.modules.chat.related.related_questions import (
     accepted_questions,
-    answer_excerpt,
     follow_up_topic,
-    topic_anchors,
 )
 
 # A Russian and an Amharic everyday question (both app locales), each with a full reply.
@@ -51,9 +49,7 @@ PAIN_FOLLOWUPS = [
 def _kept(question: str, answer: str, candidates: list[str]) -> list[str]:
     """What the server keeps of the model's candidates for an everyday question."""
     assert follow_up_topic(question, answer, None, allow_general=True) == ("general", None)
-    return accepted_questions(
-        question, candidates, None, topic_anchors(question, answer_excerpt(answer))
-    )
+    return accepted_questions(question, candidates)
 
 
 @pytest.mark.parametrize(
@@ -68,7 +64,6 @@ def _kept(question: str, answer: str, candidates: list[str]) -> list[str]:
 def test_follow_ups_in_the_users_language_are_kept(
     question: str, answer: str, followups: list[str]
 ) -> None:
-    # All three on the first ask: three or none, and no second model call.
     assert _kept(question, answer, followups) == followups
 
 
@@ -82,19 +77,12 @@ def test_follow_ups_in_the_users_language_are_kept(
     ],
 )
 def test_a_word_counts_once_with_its_vowel_signs(question: str, followup: str) -> None:
-    assert accepted_questions(question, [followup], None, set()) == [followup]
+    assert accepted_questions(question, [followup]) == [followup]
 
 
 def test_a_hindi_fragment_is_still_too_short() -> None:
-    assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", ["यह क्या है?"], None, set()) == []
-
-
-def test_an_off_topic_accented_follow_up_still_leaves() -> None:
-    off_topic = "Quelle est la capitale de la Belgique ?"
-    assert _kept(PAIN, PAIN_REPLY, [off_topic, *PAIN_FOLLOWUPS]) == PAIN_FOLLOWUPS
+    assert accepted_questions("प्रकाश संश्लेषण क्या होता है?", ["यह क्या है?"]) == []
 
 
 def test_every_follow_up_prompt_names_the_users_language() -> None:
-    assert "language" in SHAPE
-    assert SHAPE in SUBJECT_SYSTEM
-    assert SHAPE in GENERAL_SYSTEM
+    assert "language" in QUESTION_NOTE

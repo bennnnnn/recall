@@ -10,27 +10,20 @@ temperature doubles?". A chat the next day showed "What if perimeter was 48 cm?"
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 
 from app.core.config import Settings
 from app.modules.account.lifecycle import purge_user_redis_keys
-from app.modules.chat.related import related_prompts
+from app.modules.chat.related.model_prompts import RelatedQuestions
 from app.modules.chat.related.related_prompts import (
-    RelatedQuestions,
-    generate_related_questions,
     schedule_related_prompts,
     shown_in_chat,
+    validated_questions,
 )
 from app.modules.chat.related.related_questions import accepted_questions, follow_up_topic
-from app.modules.chat.related.repeats import (
-    changed_symbol,
-    changes_a_kept_symbol,
-    changes_a_kept_unit,
-    repeats_earlier,
-)
+from app.modules.chat.related.repeats import repeats_earlier
 
 _ASKED = "Why is temperature in Kelvin for Charles's law?"
 _BLOCK = (
@@ -146,17 +139,16 @@ def test_a_set_keeps_one_of_two_alike_and_none_asked_before() -> None:
     kept = accepted_questions(
         "wait the answer is negative, is that allowed?",
         [
-            "What if it was $-2x + 5 = 0$?",
-            "How does it change for $-2x + 5 = 0$?",
+            "Solve $-2x + 5 = 0$ for x",
+            "What is x when $-2x + 5 = 0$?",
             "Why use Kelvin not Celsius?",
             "Can a negative answer check out in the equation?",
         ],
         problem="solve 2x + 5 = 0",
-        anchors=set(),
         earlier=["Why use Kelvin not Celsius?"],
     )
     assert kept == [
-        "What if it was -2x + 5 = 0?",
+        "Solve -2x + 5 = 0 for x",
         "Can a negative answer check out in the equation?",
     ]
 
@@ -184,18 +176,19 @@ def test_a_question_with_nothing_to_change_gets_the_topics_next_questions(
     assert got == topic
 
 
-def test_a_tapped_why_keeps_its_what_ifs() -> None:
+def test_a_tapped_why_gets_problems_like_the_one_it_asks_about() -> None:
+    similar = [
+        "A 3 kg block slides down a 45 degree incline. Find its acceleration.",
+        "What is the normal force on a 5 kg box on a 20 degree ramp?",
+    ]
     kept = accepted_questions(
         "Why does the normal force get smaller?",
-        [
-            "What if the angle is 45 degrees?",
-            "What is the acceleration at 60 degrees?",
-            "How does the normal force change with angle?",
-        ],
+        ["What if the angle is 45 degrees?", _BLOCK, *similar],
         problem=_BLOCK,
         earlier=["Why does the normal force get smaller?"],
+        practice=True,
     )
-    assert len(kept) == 3
+    assert kept == similar
 
 
 def test_a_line_after_a_numberless_question_is_judged_as_any_question() -> None:
@@ -209,32 +202,27 @@ def test_a_line_after_a_numberless_question_is_judged_as_any_question() -> None:
     )
 
 
-async def test_the_model_reads_what_the_chat_asked_and_was_shown() -> None:
+async def test_filter_checks_what_the_chat_asked_and_was_shown() -> None:
     prior = [
         {"role": "user", "content": _ASKED},
         {"role": "assistant", "content": "Because volume tracks absolute temperature."},
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(
-            questions=[
-                "Why use Kelvin for Charles's Law?",
-                "Who was Jacques Charles?",
-                "What did Gay-Lussac add to Charles's work?",
-                "How was absolute zero first estimated?",
-            ]
-        )
-        prompts = await generate_related_questions(
-            Settings(),
-            "who was charles from charles's law anyway?",
-            _REPLY,
-            prior,
-            shown=["Why use Kelvin not Celsius?"],
-        )
-    call = complete.await_args
-    assert call is not None
-    sent = call.kwargs["messages"][1]["content"]
-    assert "Already asked or suggested in this chat" in sent
-    assert f"- {_ASKED}" in sent and "- Why use Kelvin not Celsius?" in sent
+    result = RelatedQuestions(
+        questions=[
+            "Why use Kelvin for Charles's Law?",
+            "Who was Jacques Charles?",
+            "What did Gay-Lussac add to Charles's work?",
+            "How was absolute zero first estimated?",
+        ],
+    )
+    prompts = await validated_questions(
+        Settings(),
+        "who was charles from charles's law anyway?",
+        _REPLY,
+        prior,
+        shown=["Why use Kelvin not Celsius?"],
+        result=result,
+    )
     assert prompts == [
         "Who was Jacques Charles?",
         "What did Gay-Lussac add to Charles's work?",
@@ -248,18 +236,18 @@ async def test_shown_questions_are_kept_per_chat_for_the_next_set(fake_redis) ->
         "What did Gay-Lussac add to Charles's work?",
         "How was absolute zero first estimated?",
     ]
-    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
-        complete.return_value = RelatedQuestions(questions=first)
-        task = schedule_related_prompts(
-            fake_redis,
-            Settings(),
-            message_id="m1",
-            question="who was charles from charles's law anyway?",
-            answer=_REPLY,
-            chat=("u1", "c1"),
-        )
-        assert task is not None
-        await task
+    result = RelatedQuestions(questions=first)
+    task = schedule_related_prompts(
+        fake_redis,
+        Settings(),
+        message_id="m1",
+        question="who was charles from charles's law anyway?",
+        answer=_REPLY,
+        chat=("u1", "c1"),
+        result=result,
+    )
+    assert task is not None
+    await task
     assert await shown_in_chat(fake_redis, "u1", "c1") == first
     assert await shown_in_chat(fake_redis, "u1", "c2") == []
     stored = await fake_redis.get("related_prompts:shown:u1:c1")
@@ -286,161 +274,3 @@ def test_numbers_are_read_one_way(text: str, numbers: list[str]) -> None:
     from app.modules.chat.follow_up_units import quantities
 
     assert [str(quantity) for quantity in quantities(text)] == numbers
-
-
-@pytest.mark.parametrize(
-    "text, symbol",
-    [
-        ("What if $v_0$ was 30 m/s?", "v0"),
-        ("What if $v_0 = 10\\text{ m/s}$?", "v0"),
-        ("What if v0 was 40 m/s?", "v0"),
-        ("What if v_{0} was 5 m/s?", "v0"),
-        ("What if $\\theta$ was 45°?", "\\theta"),
-        ("What if x was 4?", "x"),
-        ("How high with $v_0 = 30\\text{ m/s}$?", "v0"),
-        ("How long to rise with $g = 10$?", "g"),
-        # Words, an equation, another kind of question: nothing to compare by symbol.
-        ("What if air resistance mattered?", None),
-        ("What if a ball was heavier?", None),
-        ("What if it took 2 s?", None),
-        ("What if $3x + 3 = 5$?", None),
-        ("Why use $v_0^2$ in the formula?", None),
-        ("Why does $v^2 = v_0^2 - 2gh$ hold?", None),
-        # An explanation names a value; an equation or a parity is no new number.
-        ("Why is $g = 9.8$ m/s² here?", None),
-        ("What if $y = 3x + 1$?", None),
-        ("What if $x \\geq 3$?", None),
-        ("What if n is even?", None),
-        ("How high with $v_0 = 15\\text{ m/s}$?", "v0"),
-        # An evaluation at a value asks about the variable; it changes nothing (#2345 review).
-        ("What is the speed at $t = 2$ s?", None),
-        ("What is the sum for $n = 5$?", None),
-    ],
-)
-def test_changed_symbol_reads_one_name_however_written(text: str, symbol: str | None) -> None:
-    assert changed_symbol(text) == symbol
-
-
-def test_one_set_varies_each_quantity_once() -> None:
-    """Live (2026-11-07): three chips were v_0 at 30, 40 and 50 m/s under a thrown ball."""
-    question = "A ball is thrown straight up at 20 m/s. How high does it go?"
-    kept = accepted_questions(
-        question,
-        [
-            "What if $v_0$ was 30 m/s?",
-            "What if $v_0$ was 40 m/s?",
-            "What if v0 was 50 m/s?",
-            "What if $g$ was $1.6\\text{ m/s}^2$?",
-            "How long does it take to rise?",
-        ],
-    )
-    assert kept == [
-        "What if v₀ was 30 m/s?",
-        "What if g was 1.6 m/s²?",
-        "How long does it take to rise?",
-    ]
-
-
-def test_one_set_sets_each_unit_once() -> None:
-    """Round 2 (2026-12-06, jordan #86): "What if mass was 23 g?" and "What if mass was 20 g?"
-    were one set: a quantity named in words is no symbol. A what-if naming it another way
-    ("propane") may be another quantity, so it stays."""
-    question = "how many grams of co2 if i burn 22 g of propane"
-    kept = accepted_questions(
-        question,
-        [
-            "What if mass was 23 g?",
-            "What if propane was 11 g?",
-            "What if mass was 20 g?",
-            "Why multiply moles of propane by 3?",
-            "What if oxygen ran out first?",
-        ],
-    )
-    assert kept == [
-        "What if mass was 23 g?",
-        "What if propane was 11 g?",
-        "Why multiply moles of propane by 3?",
-    ]
-
-
-@pytest.mark.parametrize(
-    ("first", "second"),
-    [
-        (  # under "A car speeds up from 5 m/s to 25 m/s in 4 s"
-            "What if the initial speed was 10 m/s?",
-            "What if the final speed was 30 m/s?",
-        ),
-        (  # under "A $15,000 car loan at 6% for 5 years with 20% down"
-            "What if the rate was 5%?",
-            "What if I put 25% down?",
-        ),
-        (  # under "Two blocks: m_1 = 2 kg and m_2 = 4 kg" (review round 2)
-            "What if m₁ = 4 kg?",
-            "What if m₂ = 8 kg?",
-        ),
-        ("What if v₀ = 30 m/s?", "What if v = 20 m/s?"),
-        # Review round 3: a symbol and words name two quantities.
-        ("What if $v_0$ was 30 m/s?", "What if the final speed was 5 m/s?"),
-        ("What if propane was 11 g?", "What if O₂ was 50 g?"),
-        (
-            "What if the car cost $12,000?",
-            "What if I put $4,000 down?",
-        ),
-    ],
-)
-def test_two_what_ifs_in_one_unit_on_two_named_quantities_both_stay(
-    first: str, second: str
-) -> None:
-    """Review (2026-12-06): one unit is not one quantity; the names in words tell them apart."""
-    assert not changes_a_kept_unit(second, [first])
-
-
-def test_an_explanation_or_an_equation_never_blocks_a_what_if() -> None:
-    """Review (2026-11-07): "Why is $g = 9.8$ m/s² here?" dropped "What if $g$ was 1.6 m/s²
-    on the Moon?", and "What if $y = 3x + 1$?" dropped "What if $y = 2x - 4$?"."""
-    assert not changes_a_kept_symbol(
-        "What if $g$ was 1.6 m/s² on the Moon?", ["Why is $g = 9.8$ m/s² here?"]
-    )
-    assert not changes_a_kept_symbol("What if $y = 2x - 4$?", ["What if $y = 3x + 1$?"])
-    assert not changes_a_kept_symbol("What if n is odd?", ["What if n is even?"])
-    assert changes_a_kept_symbol("How high with $v_0 = 30$ m/s?", ["What if $v_0$ was 40 m/s?"])
-
-
-def test_two_evaluations_of_one_variable_are_two_chips() -> None:
-    """Review (#2345): "the speed at $t = 2$ s" dropped "the height at $t = 4$ s"."""
-    assert not changes_a_kept_symbol(
-        "What is the height at $t = 4$ s?", ["What is the speed at $t = 2$ s?"]
-    )
-    assert not changes_a_kept_symbol(
-        "What is the sum for $n = 10$?", ["What is the sum for $n = 5$?"]
-    )
-
-
-@pytest.mark.parametrize(
-    ("candidate", "kept"),
-    [
-        ("What if a₁ = 7?", "What if a₁ = 5?"),
-        ("What if a₁ = 7?", "What if $a_1 = 5$?"),
-        ("What if λ = 600 nm?", "What if λ = 500 nm?"),
-    ],
-)
-def test_a_symbol_written_as_characters_is_changed_once(candidate: str, kept: str) -> None:
-    """Review round 2 (2026-12-06): the chips write a₁ now, and "What if a₁ = 5?" beside
-    "What if a₁ = 7?" (a sequence with a_1 = 2) is the 2026-11-07 repeat again."""
-    assert changes_a_kept_symbol(candidate, [kept])
-
-
-def test_two_equation_what_ifs_in_plain_text_both_stay() -> None:
-    """Review round 3: written bare, "y = 2x - 4" sets no value, so it changes no symbol."""
-    assert accepted_questions(
-        "Find the slope and intercept of y = 3x + 1",
-        [
-            "What if $y = 2x - 4$?",
-            "What if $y = -x + 1$?",
-            "Why is the slope 3 here?",
-        ],
-    ) == ["What if y = 2x - 4?", "What if y = -x + 1?", "Why is the slope 3 here?"]
-
-
-def test_a_what_if_naming_nothing_repeats_the_one_before() -> None:
-    assert changes_a_kept_unit("What if it was 10 m/s?", ["What if v₀ = 30 m/s?"])

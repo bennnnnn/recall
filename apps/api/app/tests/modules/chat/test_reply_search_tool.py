@@ -334,7 +334,8 @@ async def test_reply_answers_without_a_search_that_breaks(
 
     assert text == "From what I know, PSG."
     # The unanswered call never reaches the provider, which would reject the list.
-    assert seen[1]["messages"] == prompt
+    assert seen[1]["messages"] == seen[0]["messages"]
+    assert ctx.prompt_messages == prompt
     assert ctx.search_sources == []
 
 

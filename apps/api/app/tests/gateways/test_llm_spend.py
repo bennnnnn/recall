@@ -637,7 +637,7 @@ async def test_a_turn_resumed_in_another_task_keeps_its_spend(model_spend_redis)
 
 
 async def test_work_outside_the_turn_is_never_its_cost(model_spend_redis) -> None:
-    """#3146 review: a call the turn does not wait for (follow-up questions, an answer
+    """#3146 review: a call the turn does not wait for (an answer
     photo, a picture beside the reply) counted or not by when it ended. Started with
     ``outside_turn``, it counts on the Redis spend counter only; voice never counts."""
     import asyncio
@@ -667,7 +667,7 @@ async def test_a_side_call_keeps_its_share_of_the_turns_cost_apart(model_spend_r
 
 
 async def test_calls_beside_the_reply_run_outside_its_spend(monkeypatch) -> None:
-    """#3146 review: an answer photo, a picture beside the reply and the follow-up
+    """#3146 review: an answer photo, a picture beside the reply and caching follow-up
     questions finish after finalize may read the turn's spend: each runs outside it, so the
     turn's cost never depends on when it ended."""
     import asyncio
@@ -675,6 +675,7 @@ async def test_calls_beside_the_reply_run_outside_its_spend(monkeypatch) -> None
     from uuid import uuid4
 
     from app.modules.chat.related import related_prompts
+    from app.modules.chat.related.model_prompts import RelatedQuestions
     from app.modules.images import answer_photo, reply_picture
     from app.modules.images import search as image_search
     from app.tests.fakes import isolated_settings
@@ -715,6 +716,7 @@ async def test_calls_beside_the_reply_run_outside_its_spend(monkeypatch) -> None
         message_id="m",
         question="What is a cat?",
         answer="A small animal.",
+        result=RelatedQuestions(practice=False, questions=["What do cats eat?"]),
     )
     assert task is not None
     await task

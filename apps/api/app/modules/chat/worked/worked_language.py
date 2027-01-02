@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.reply_language import message_reply_language
-from app.services.text.md_fence_scan import line_fences, without_fences
+from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -164,20 +164,6 @@ def localized_working(text: str, language: str) -> str:
     for index in prose:
         lines[index] = _line(lines[index], words)
     return "\n".join(lines)
-
-
-def headings_language(text: str) -> str | None:
-    """The language a worked reply's own headings are in ("**Datos**" alone on its line is
-    Spanish), or None for a reply with none: the server's words, read back. Only a heading
-    line outside the fences counts: "- **Найти** — to find" in a word list is no layout."""
-    lines = {line.strip() for line in without_fences(text, " ").splitlines()}
-    for code, words in WORKED_WORDS.items():
-        if f"**{words['given']}**" in lines:
-            return code
-    # A layout with no givens names its language by what it finds, when only one language
-    # writes that word: Spanish and Portuguese both write "Incógnita" (review of #2873).
-    found = [code for code, words in WORKED_WORDS.items() if f"**{words['required']}**" in lines]
-    return found[0] if len(found) == 1 else None
 
 
 def layout_language(ctx: StreamContext) -> str:

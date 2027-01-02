@@ -98,6 +98,24 @@ async def _reply(
 
 
 @pytest.mark.asyncio
+async def test_only_the_answer_after_search_can_supply_questions(
+    web_search_tool: dict[str, Any],
+) -> None:
+    ctx = _context("Purecart")
+    ctx.reply_tools = [web_search_tool]
+    first = '<raylem-questions>{"practice":false,"questions":["What was the first question?"]}'
+    last = '<raylem-questions>{"practice":false,"questions":["Where is Purecart based?"]}'
+    llm, seen = _model(([_BEFORE, first], [_SEARCH_CALL]), ([_ANSWER, last], []))
+    accum = StreamAccum()
+    drawn = await _reply(ctx, llm, accum)
+    assert len(seen) == 2
+    assert drawn == f"{_BEFORE}\n\n{_ANSWER}"
+    assert seen[1]["messages"][-2]["content"] == _BEFORE
+    assert accum.reply_text() == _ANSWER
+    assert ctx.related_questions and ctx.related_questions.questions == ["Where is Purecart based?"]
+
+
+@pytest.mark.asyncio
 async def test_the_text_before_a_search_is_not_saved(web_search_tool: dict[str, Any]) -> None:
     ctx = _context("Purecart")
     ctx.reply_tools = [web_search_tool]

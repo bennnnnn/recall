@@ -14,6 +14,7 @@ import pytest
 
 from app.gateways.mcp import registry
 from app.gateways.mcp.base import ToolContext
+from app.models.orm import User
 from app.modules.chat.tool_loop.reply_calls import ReplyTurn, offers_search, reply_tools
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_paths import run_llm_token_stream
@@ -174,9 +175,7 @@ def _stream_ctx(content: str, tools: list[dict[str, Any]]) -> StreamContext:
         reserved_tokens=100,
         max_output_tokens=100,
     )
-    ctx.user = SimpleNamespace(
-        id=ctx.user_id, name=None, memory_enabled=True, locale=None, timezone=None
-    )  # type: ignore[assignment]
+    ctx.user = User(id=ctx.user_id, memory_enabled=True, follow_up_suggestions_enabled=True)
     ctx.reply_tools = tools
     return ctx
 
