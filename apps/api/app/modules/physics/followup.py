@@ -135,6 +135,60 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
     return None if chain is None else _followed(query, chain[0])
 
 
+# "What if the acceleration is +3 m/s^2?": a plus written out points it along the motion.
+_GAINS_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}\+\s*\.?\d", re.IGNORECASE)
+
+
+# "has acceleration -2 m/s^2": braking written as a sign.
+_LOSES_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}[-\u2212\u2013]\s*\.?\d", re.IGNORECASE)
+# "What if it starts at 10 m/s instead?" takes "starts from rest" away.
+_STARTS_MOVING = re.compile(
+    r"\bstart(?:s|ed|ing)?\b[^.?!\d]{0,24}\d[\d.]*\s*(?:m|km|ft|mi)\s*/", re.IGNORECASE
+)
+# "What if it ends at 5 m/s instead?" takes "comes to a stop" away.
+_ENDS_MOVING = re.compile(
+    r"\b(?:end|finish|slow)(?:s|ed|es|ing)?\b[^.?!\d]{0,24}\d[\d.]*\s*(?:m|km|ft|mi)\s*/",
+    re.IGNORECASE,
+)
+# "with varying acceleration instead" takes the steady acceleration away.
+_VARYING = re.compile(
+    r"\b(?:varying|variable|changing|increasing|decreasing|non-?\s?(?:uniform|constant))"
+    r"\s+(?:acceleration|deceleration)\b",
+    re.IGNORECASE,
+)
+# "And if it travels at a constant speed for 3 s instead?" takes the acceleration away.
+_ONE_SPEED = re.compile(r"\b(?:constant|steady|uniform)\s+(?:speed|velocity)\b", re.IGNORECASE)
+
+
+def _changes_motion(problem: str, line: str) -> bool:
+    """A substitution can change a number but cannot add a condition on the motion.
+    Apply the same test to a typed change and to values selected by the model.
+    """
+    before, after = read_motion(problem), read_motion(line)
+    if after.turns_round and not before.turns_round:
+        # The echo law already measures a round trip, even when the original
+        # question never explicitly describes the return path.
+        intent = extract_physics_intent(problem)
+        if intent is None or intent.physics_op != "echo_distance":
+            return True
+    braking = before.brakes or before.ends_at_rest or _LOSES_SPEED.search(problem) is not None
+    return (
+        (after.changes_speed and not (before.changes_speed or braking))
+        or (after.starts_at_rest and not before.starts_at_rest)
+        or (after.ends_at_rest and not before.ends_at_rest)
+        # A body brought to rest is braking already: "what about the deceleration?" adds nothing.
+        or (after.brakes and not braking)
+        # A braking body now speeding up: "decelerates at 2" would take the new number, and so
+        # it would from "accelerates at 3 instead of braking".
+        or (braking and not before.speeds_up and after.speeds_up)
+        or (before.starts_at_rest and _STARTS_MOVING.search(line) is not None)
+        or (before.ends_at_rest and _ENDS_MOVING.search(line) is not None)
+        or _VARYING.search(line) is not None
+        or (before.changes_speed and _ONE_SPEED.search(line) is not None)
+        or (braking and _GAINS_SPEED.search(line) is not None)
+    )
+
+
 def _followed(query: str | None, prior: str) -> str | None:
     """``prior`` as the line ``query`` continues it, or None when the line is no follow-up."""
     written = followup_line(query)
@@ -145,7 +199,7 @@ def _followed(query: str | None, prior: str) -> str | None:
         return None
     if EXPLAIN_RE.fullmatch(line):
         return prior
-    if read_motion(line).changes_speed and not read_motion(prior).changes_speed:
+    if _changes_motion(prior, line):
         # "What if it takes 10 s to stop instead?" after a steady 20 m/s for 5 s changes the
         # motion, not a number: swapped in, it covered 200 m for 100 m (audit 2026-11-07).
         return None
@@ -516,7 +570,7 @@ def physics_states_new(problem: str, line: str) -> bool:
 
 def physics_change_whole(problem: str, rewritten: str, line: str, new: Sequence[str]) -> bool:
     """The rewrite takes every value the line states, and asks what the line asks."""
-    return _GIVENS.takes_every(problem, rewritten, line, new)
+    return not _changes_motion(problem, line) and _GIVENS.takes_every(problem, rewritten, line, new)
 
 
 def changed_physics_problem(problem: str, changes: Sequence[tuple[str | None, str]]) -> str | None:

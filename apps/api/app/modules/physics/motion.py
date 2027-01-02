@@ -53,6 +53,14 @@ _CHANGES_SPEED = re.compile(
     re.IGNORECASE,
 )
 
+# It is said to speed up. The noun only names a quantity ("what about the acceleration?",
+# "what if the acceleration doubled?"), which a braking body has too.
+_SPEEDS_UP = re.compile(
+    r"\baccelerat(?:e|es|ed|ing)\b|\bspeed(?:s|ing)?\s+up\b|\bsped\s+up\b"
+    r"|\bpick(?:s|ed|ing)?\s+up\s+speed\b",
+    re.IGNORECASE,
+)
+
 # Brought to rest by its brakes or a stated deceleration, never turned back: a car does
 # not reverse when its brakes have stopped it. A throw against gravity does.
 _BRAKES = re.compile(
@@ -110,6 +118,7 @@ class Motion:
     starts_at_rest: bool
     ends_at_rest: bool
     changes_speed: bool
+    speeds_up: bool
     brakes: bool
     # Brought to rest and kept there: brakes or friction, never gravity.
     halts: bool
@@ -138,10 +147,12 @@ def read_motion(text: str) -> Motion:
     speed is changing speed, whatever verb carries it ("stops after 5 s")."""
     starts = _STARTS_AT_REST.search(text) is not None
     ends = _stops(text) or _ENDS_AT_REST.search(text) is not None
+    speeds_up = _SPEEDS_UP.search(text) is not None
     return Motion(
         starts_at_rest=starts,
         ends_at_rest=ends,
-        changes_speed=starts or ends or _CHANGES_SPEED.search(text) is not None,
+        changes_speed=starts or ends or speeds_up or _CHANGES_SPEED.search(text) is not None,
+        speeds_up=speeds_up,
         brakes=(brakes := _BRAKES.search(text) is not None),
         halts=brakes and _TURNS_BACK.search(text) is None and _G_SIZED.search(text) is None,
         turns_round=_TURNS_ROUND.search(text) is not None,
