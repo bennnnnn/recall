@@ -409,8 +409,9 @@ records how each given was typed, and the solve formats every number from that r
 ## Teaching scenes
 
 For neutral balanced equations with up to 24 atoms, the solver also assigns each
-atom to a reactant and product formula unit in `transfers`. The phone animates the
-regrouping with the shared playback controls and keeps the tally visible. The
+atom to a reactant and product formula unit in `transfers`. The phone shows the
+atoms still, in their reactants, above the tally; tapping Play regroups them once into the
+products, with the shared playback controls. The
 assignment illustrates conservation. It makes no claim about bonds, the reaction
 mechanism or the path of any particular atom. Larger equations, ions, old replies
 and invalid transfers keep the table alone. Neutralization from concentrations

@@ -223,7 +223,10 @@ def _with_the_ask(problem: str, line: str) -> str:
     deceleration"), which is answered with the problem or not at all, never by the
     problem's own answer alone."""
     new_ask = {ask.dimension for ask in asks(line)} - _asked_dimensions(problem)
-    if not asks_to_see(line) and not new_ask:
+    # The range is no maximum height, though both are lengths.
+    named = {name.lower() for name in asked_phrases(line)}
+    new_name = bool(named) and not named <= {name.lower() for name in asked_phrases(problem)}
+    if not asks_to_see(line) and not new_ask and not new_name:
         return problem
     ending = "" if problem.rstrip().endswith((".", "?", "!")) else "."
     return f"{problem.rstrip()}{ending} {line.strip()}"
