@@ -179,7 +179,7 @@ def _same_picture(source: str, prior: str, request: str, reply: str) -> bool:
         return False
     # First playback can add motion to a numerical solve, keeping every other view.
     return (
-        asks_to_see(request)
+        (asks_to_see(request) or asks_to_see_moving(request))
         and not any(f.lang in {"simulation", "chem_scene"} for f in previous)
         and sorted(before)
         == sorted(

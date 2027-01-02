@@ -143,6 +143,9 @@ async def test_chemistry_replays_only_the_selected_unchanged_scene(problem: str,
     assert resolve_subject_followup(line, history, problem, replay=True).chemistry == problem
     assert resolve_subject_followup(line, history, problem, asked=True).chemistry == problem
     assert resolve_subject_followup("Show ethanol", history, problem, asked=True).chemistry is None
+    for change in ("with twice the acid volume", "with double the HCl", "with 0.300 M HCl"):
+        again = f"Show it again {change}"
+        assert resolve_subject_followup(again, history, problem, asked=True).chemistry != problem
     assert resolve_subject_followup(line, history, problem).chemistry is None
     assert (
         resolve_subject_followup(
@@ -312,7 +315,10 @@ async def test_narrated_motion_reaches_the_solver_without_suppressing_the_explan
 
 
 @pytest.mark.asyncio
-async def test_first_playback_preserves_the_verified_setup_for_changes() -> None:
+@pytest.mark.parametrize(
+    "ask", ["Animate it", "Show it moving", "Can you animate that motion using your working?"]
+)
+async def test_first_playback_preserves_the_verified_setup_for_changes(ask: str) -> None:
     from app.modules.chat.decision.referent_read import problem_end
 
     settings = Settings()
@@ -325,7 +331,7 @@ async def test_first_playback_preserves_the_verified_setup_for_changes() -> None
     rows = [
         ("user", _CAR),
         ("assistant", _finalized(original, "Working")),
-        ("user", "Animate it"),
+        ("user", ask),
         ("assistant", replay),
     ]
     assert problem_end(rows) == 2

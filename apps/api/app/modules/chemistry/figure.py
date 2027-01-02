@@ -230,8 +230,10 @@ async def draw_structure(
         scene = await read_off_loop(
             _scene_fence, question, name, timeout=settings.stem_solve_timeout_seconds
         )
-        # "Draw its Lewis structure" after ammonia: the name is the chat's, so its structure.
-        if scene is not None or not name.name or not written_by_user(name.name, earlier):
+        # "Draw its Lewis structure" after ammonia, or ethanol's, which has no single centre to
+        # draw a shape round: its structure.
+        said = [question, *earlier]
+        if scene is not None or not name.name or not written_by_user(name.name, said):
             return scene
         return await _structure(name.name, settings, asked)
     if isinstance(name, tuple):

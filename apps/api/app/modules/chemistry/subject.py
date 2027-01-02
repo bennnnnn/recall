@@ -8,6 +8,7 @@ reply through ``direct``, each imported when it runs; and its prompt copy from
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
@@ -115,8 +116,11 @@ class ChemistryFollowups:
             # Re-solve the selected user's problem, never replay the assistant's JSON.
             # An intervening turn or a new quantity could make the original scene stale.
             from app.modules.chemistry.extract import extract_chemistry_intent
+            from app.modules.chemistry.given_units import CHEMISTRY_UNITS
             from app.modules.chemistry.species_words import substance_mentions
-            from app.services.stem.problem_followup import message_role_content
+            from app.services.law_binding.givens import scan_givens
+            from app.services.stem.problem_followup import changes_relatively, message_role_content
+            from app.services.stem.scaled_followup import names_a_scale
             from app.services.text.md_fence_scan import iter_fences
 
             if len(recent) < 2 or message_role_content(recent[-2]) != ("user", referent):
@@ -126,7 +130,13 @@ class ChemistryFollowups:
                 return None
             if not any(f.closed and f.lang == "chem_scene" for f in iter_fences(reply)):
                 return None
-            if extract_chemistry_intent(line) is not None:
+            # "Twice the acid volume", "with 0.300 M HCl" is another problem than the one shown.
+            if (
+                extract_chemistry_intent(line) is not None
+                or changes_relatively(_ONCE_MORE.sub("", line))
+                or names_a_scale(line)
+                or any(given.unit for given in scan_givens(line, CHEMISTRY_UNITS))
+            ):
                 return None
             prior, current = substance_mentions(referent), substance_mentions(line)
             if prior is None or current is None:
@@ -136,6 +146,10 @@ class ChemistryFollowups:
                 return None
             return referent if extract_chemistry_intent(referent) is not None else None
         return shape_followup_problem(line, recent)
+
+
+# "Animate it once more" changes nothing; "with more acid" does.
+_ONCE_MORE = re.compile(r"\bonce\s+more\b|\bone\s+more\s+time\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
