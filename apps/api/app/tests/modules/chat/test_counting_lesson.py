@@ -3,12 +3,13 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
 from app.core.config import Settings
 from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
+from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.lesson_questions import lesson_questions
 from app.modules.chat.decision.turn_decision import TurnDecision
@@ -286,6 +287,22 @@ def test_a_line_without_a_small_fact_reads_no_lesson(
     assert counting_problem([], line) is None
 
 
-def test_a_line_in_another_language_keeps_the_picture_it_asks_for() -> None:
-    assert "counting" in (lesson_questions([], "Show me how 2 + 3 works with apples") or {})
-    assert lesson_questions([], "Muéstrame cómo funciona 2 + 3 con manzanas") is None
+@pytest.mark.asyncio
+@pytest.mark.parametrize("english", [True, False])
+async def test_only_a_line_the_card_can_answer_is_asked_about_it(
+    english: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A card kept from a Spanish line must not take away the picture the line asks for."""
+    asked: list[dict[str, Any] | None] = []
+
+    async def read(*args: Any, lesson: dict[str, Any] | None, **kwargs: Any) -> None:
+        asked.append(lesson)
+
+    monkeypatch.setattr(turn_decision, "read_decision", read)
+    settings = Settings(math_tools_enabled=True, live_read_enabled=True)
+    task = turn_decision.start_turn_decision(
+        settings, "Dibuja 2 + 3 con manzanas", recent=[], english_card=english
+    )
+    assert task
+    await task
+    assert ("counting" in (asked[0] or {})) is english

@@ -587,6 +587,7 @@ def start_turn_decision(
     problem_unseen: bool = False,
     attached: bool = False,
     timezone: str | None = None,
+    english_card: bool = True,
 ) -> asyncio.Task[TurnDecision | None] | None:
     """The read, started now so it runs beside the turn's prep; None when it is off.
     ``recent``: the chat's window before this message, oldest first; ``pictures``: the
@@ -594,10 +595,12 @@ def start_turn_decision(
     off still reads: the lane and the thinking come from it too. ``steps``: False for a
     read that only says whether a picture is asked for (``picture_ask``). ``problem_unseen``:
     a bare scan; ``attached``: a photo or a file sent with the line (``unseen.as_sent``).
-    ``timezone``: the user's, whose day a query about today is dated with."""
+    ``timezone``: the user's, whose day a query about today is dated with. ``english_card``:
+    whether an arithmetic card, written in English, may answer (``allows_english_lesson``)."""
     if not settings.live_read_enabled:
         return None
-    lesson = lesson_questions(recent, text if settings.math_tools_enabled and not attached else "")
+    card = settings.math_tools_enabled and not attached and english_card
+    lesson = lesson_questions(recent, text if card else "")
     asked = StepsAsked(steps and no_lesson_asked(lesson))
 
     async def read() -> TurnDecision | None:

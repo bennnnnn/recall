@@ -30,11 +30,13 @@ from app.modules.chat.client_message import regenerating_missing_reply
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.forget_read import start_forget_read
 from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
+from app.modules.chat.decision.referent_read import chat_before
 from app.modules.chat.decision.self_read import start_self_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
+from app.modules.chat.reply_language import allows_english_lesson
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
@@ -256,6 +258,9 @@ def _turn_settings(
         problem_unseen=scan_problem_unseen(content),
         attached=attached or content_has_attachment_marker(content),
         timezone=time_context_service.effective_timezone(user.timezone, client_timezone),
+        english_card=allows_english_lesson(
+            content, chat_before(recent, content), user.custom_instructions, user.locale
+        ),
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
