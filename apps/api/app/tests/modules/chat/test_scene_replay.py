@@ -585,3 +585,23 @@ async def test_motion_asked_with_another_quantity_answers_that_quantity_too() ->
     assert len(solved.verified.physics_parts) == 2
     shown = solved.verified.display_answer or ""
     assert "5" in shown and "40" in shown
+
+
+def test_as_much_again_is_no_restated_given() -> None:
+    """12 kg at 8 m/s² needs 96 N: "gains 6 kg" was read as the trolley's own 6 kg, 48 N."""
+    trolley = "A 6 kg trolley accelerates at 7 m/s². What is the net force?"
+    change = [("7 m/s²", "8 m/s²")]
+    gained = "What if it gains 6 kg and acceleration is 8 m/s²?"
+    assert not resolve_posed_followup(gained, trolley, "42 N", change).found
+    restated = "What if the 6 kg trolley accelerates at 8 m/s²?"
+    assert resolve_posed_followup(restated, trolley, "42 N", change).found
+
+
+def test_another_length_asked_beside_a_replay_is_asked() -> None:
+    problem = (
+        "A ball is launched at 20 m/s at 30 degrees above the horizontal. Find its maximum height."
+    )
+    follow = resolve_subject_followup("Animate it and find the range.", [], problem, asked=True)
+    assert follow.physics and "find the range" in follow.physics
+    same = resolve_subject_followup("Animate it and find the height.", [], problem, asked=True)
+    assert same.physics == problem
