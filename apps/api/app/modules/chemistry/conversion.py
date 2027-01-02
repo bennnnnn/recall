@@ -25,6 +25,7 @@ from app.modules.chemistry.species_facts import (
     longest_first,
 )
 from app.modules.chemistry.species_words import substance_mentions
+from app.modules.chemistry.stoichiometry import molar_mass
 from app.services.law_binding.ask import FIND_VERBS
 from app.services.law_binding.fit import Question, value_end
 from app.services.law_binding.givens import Given, scan_givens
@@ -95,12 +96,19 @@ _CLOSING = re.compile(
     r"(?:please\s+)?(?:(?:show|give|include|write)(?:\s+(?:me|all|your|the|full|of)){0,3}"
     r"\s+(?:work(?:ings?)?|steps?|calculations?)(?:\s+(?:out|please|too)){0,2}"
     r"|explain(?:\s+(?:why|how|(?:your|the)\s+(?:answer|reasoning|steps?|method)))?"
-    r"|(?:many\s+)?(?:thanks|thank\s+you|thx|cheers)(?:\s+(?:in\s+advance|so\s+much|a\s+lot))?)",
+    r"|(?:many\s+)?(?:thanks|thank\s+you|thx|cheers)(?:\s+(?:in\s+advance|so\s+much|a\s+lot))?"
+    r"|(?:can\s+(?:you|someone)\s+)?(?:please\s+)?help(?:\s+me)?(?:\s+please)?"
+    r"|i['\u2019]?m\s+(?:so\s+|really\s+)?(?:stuck|lost|confused))",
     re.I,
 )
-# ", showing all working": the same request, said at the end of the question.
+# ", showing all working", "step by step", "to the correct number of sig figs" (the card's own
+# figures are the data's): the same requests, said at the end of the question.
 _SHOWING = re.compile(
-    r"(?:,|(?<!\s))\s+showing\s+(?:(?:me|all|your|the|full|of)\s+){0,3}(?:work(?:ings?)?|steps?)\s*[.!?]*$",
+    r"(?:,|(?<!\s))\s+(?:showing\s+(?:(?:me|all|your|the|full|of)\s+){0,3}(?:work(?:ings?)?|steps?)"
+    r"|(?:show(?:ing)?\s+(?:it\s+)?)?step[\s-]+by[\s-]+step"
+    rf"|(?:{_FORMAT_REQUEST}\s+)?(?:(?:to|with|using|in)\s+)?(?:the\s+)?"
+    r"(?:correct|proper|appropriate|right)\s+(?:number\s+of\s+)?"
+    r"sig(?:nificant)?\.?\s*(?:fig(?:ure)?s?|digits?))\s*[.!?]*$",
     re.I,
 )
 # Who has the sample, before its measurement: "A chemist weighs out 10.0 g of NaCl." The
@@ -140,7 +148,10 @@ _ATOM_FACT = re.compile(
     r"(?P<element>[a-z]+) atoms? (?:in (?:each|every)|per) molecule\.?\)",
     re.I,
 )
-_ASSIGNED_VALUE = re.compile(rf"\s*(?:{LABEL_LINK}|,)\s*[-+]?(?:\d|\.\d)", re.I)
+# ", 3 sig figs" is the answer's precision.
+_ASSIGNED_VALUE = re.compile(
+    rf"\s*(?:{LABEL_LINK}|,(?!\s*\d+\s*(?:s\.?\s?f|sig|d\.?\s?p|decimal)))\s*[-+]?(?:\d|\.\d)", re.I
+)
 _LINK = re.compile(
     rf"\b(?:(?P<quantity>{_QUANTITY})|{FIND_VERBS}|how many|how much|what(?:['\u2019]?s)?|convert|"
     r"(?:would|will|should|could|can|might|must) be|"
@@ -437,6 +448,15 @@ def _confirmed_fact(fact: re.Match[str], formula: str) -> bool:
     return bool(element and number and parse_formula(formula).get(element) == number)
 
 
+def _another_s_mass(given: Given, formula: str) -> bool:
+    """An atom's molar mass beside its gas: "moles of oxygen in 32 g, M = 16 g/mol" counts
+    atoms, never the O₂ the name also says."""
+    atoms = parse_formula(split_phase(formula, case_sensitive=True)[0])
+    if given.dimension != dimension_of(_RATE) or not given.si or list(atoms.values()) != [2]:
+        return False
+    return abs(given.si * 1000 / molar_mass(next(iter(atoms))) - 1) < 0.1
+
+
 def _without_request_lead(text: str) -> str:
     """Consume only the question's opening phrases. HI and SO are formulas."""
     start = 0
@@ -496,11 +516,11 @@ def _without_presentation(text: str, units: list[str]) -> str:
     _, _, precision = asked_rounding(text)
     spans = [power_form_span(text), precision]
     for start, end in sorted((span for span in spans if span), reverse=True):
-        text = _without_working_request(text)
+        text = _without_closing(_without_working_request(text))
         if end > len(text) or text[end:].strip(" .!?,;:"):
             break
         text = _JOIN.sub("", _FORMAT_LEAD.sub("", text[:start])).rstrip()
-    return _without_output_unit(_without_working_request(text), units)
+    return _without_output_unit(_without_closing(_without_working_request(text)), units)
 
 
 def _without_label(text: str) -> str:
@@ -548,7 +568,7 @@ def read_conversion(text: str) -> Conversion | None:
     if annotation and not _confirmed_fact(annotation, formula):
         return None
     dimension = dimension_of(target)
-    if not dimension:
+    if not dimension or any(_another_s_mass(given, formula) for given in quantities):
         return None
     # Keep the scanner's offsets and dimensions. The words describing the target
     # and substance have already been accounted for and must not label a given.

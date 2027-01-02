@@ -18,8 +18,8 @@ from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
 NAMED_COMPOUNDS: dict[str, str] = {
     # A lab's short names, which spell other elements' symbols (Ac is actinium).
     "khp": "KHC8H4O4",
-    "naoac": "NaC2H3O2",
-    "koac": "KC2H3O2",
+    "naoac": "CH3COONa",
+    "koac": "CH3COOK",
     "hoac": "CH3COOH",
     "acoh": "CH3COOH",
     "water": "H2O",

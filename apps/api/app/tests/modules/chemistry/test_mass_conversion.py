@@ -812,6 +812,21 @@ def test_an_unclear_molar_mass_declines(extra: str) -> None:
         # A lab's short names spell other symbols: read as K-H-P, KHP weighed 71 g/mol.
         ("How many moles are in 0.5105 g of KHP?", "0.002500 mol"),
         ("What is the molar mass of NaOAc?", "82.03 g/mol"),
+        # Review of #3384: closings and precisions that were answered before.
+        ("How many moles are in 10 g of NaCl step by step", "0.17 mol"),
+        ("How many moles are in 10 g of NaCl? Show step-by-step.", "0.17 mol"),
+        ("How many moles are in 10 g of NaCl? Please help", "0.17 mol"),
+        ("How many moles are in 10 g of NaCl? I'm stuck.", "0.17 mol"),
+        ("How many moles are in 10 g of NaCl, showing your working.", "0.17 mol"),
+        ("How many moles are in 10 g of ethanol (C2H6O)?", "0.22 mol"),
+        ("How many moles are in 10.0 g of NaCl? Give the correct number of sig figs.", "0.171 mol"),
+        (
+            "Find the mass of 2.00 mol of H2O to the correct number of significant figures.",
+            "36.0 g",
+        ),
+        ("Find the mass of 2.00 mol of H2O, final answer only please, to 3 sig figs.", "36.0 g"),
+        ("Calculate the molar mass of CaCO3, 3 sig figs.", "100.09 g/mol"),
+        ("How many moles of oxygen are in 32 g? M = 32 g/mol", "1.0 mol"),
     ],
 )
 def test_everyday_words_around_a_conversion_keep_its_answer(question: str, answer: str) -> None:
@@ -850,3 +865,21 @@ def test_a_spelled_out_unit_is_written_as_its_symbol(question: str, given: str) 
     intent = extract_chemistry_intent(question)
     assert intent is not None
     assert given in solve_chemistry(intent).given
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How many moles of oxygen are in 32 g? M = 16 g/mol",
+        "Find the mass of 2 mol of chlorine. M = 35.5 g/mol",
+    ],
+)
+def test_an_atom_s_molar_mass_never_counts_its_gas(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+def test_sodium_acetate_by_its_short_name_is_the_salt() -> None:
+    """Its solution is basic, pH 8.87: read as no salt, the acid's 2.88 was carded."""
+    question = "What is the pH of 0.10 M {}? Ka of acetic acid = 1.8 × 10^-5"
+    short = extract_chemistry_intent(question.format("NaOAc"))
+    assert short == extract_chemistry_intent(question.format("sodium acetate"))
