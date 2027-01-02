@@ -42,3 +42,13 @@ def test_algebra_and_conflicting_assignments_still_decline(term: str) -> None:
 def test_a_label_that_is_not_the_carrier_s_charge_declines(q: str) -> None:
     """An alpha particle carries 2e: its force is 1.92e-13 N, never 9.6e-14 N."""
     assert extract_physics_intent(q) is None
+
+
+@pytest.mark.parametrize("times", ["\u00d7", "\u00b7", "\u22c5", "x", "X"])
+def test_a_multiple_of_q_is_no_labelled_charge(times: str) -> None:
+    """2q = 4 C is a charge of 2 C: reading 4 C doubles the force."""
+    text = (
+        f"A particle has 2 {times} q = 4 C and moves right at 3 m/s in a 0.2 T magnetic field out"
+        " of the page. Find the magnetic force."
+    )
+    assert extract_physics_intent(text) is None

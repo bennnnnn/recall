@@ -112,7 +112,7 @@ def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
 # Anchor the full quantity so algebra, an expression on the right and a
 # second assigned charge cannot enter the single-carrier force reader.
 _CHARGE_LABEL = re.compile(
-    rf"(?<![\w+*/^=-])(?<![\d+*/^=-]\s)[eqQ]\s*=\s*(?={NUMBER}\s*(?:{_COULOMB_PATTERN})\b(?!\s*[+*/^=-]))"
+    rf"(?<![\w+*/^=\u00d7\u00b7\u22c5-])(?<![\dxX+*/^=\u00d7\u00b7\u22c5-]\s)[eqQ]\s*=\s*(?={NUMBER}\s*(?:{_COULOMB_PATTERN})\b(?!\s*[+*/^=-]))"
 )
 
 
