@@ -72,3 +72,18 @@ def test_a_stated_radius_is_no_circumference() -> None:
     block = json.dumps({"kind": "shape", "items": [{"item": "circle", "radius": "r"}]})
     fence = drawn_fence(block, [question], "r = 0.8 cm")
     assert not fence or ("0.8" not in fence and "0.79" not in fence)
+
+
+def test_a_curved_surface_is_not_the_whole_one() -> None:
+    question = (
+        "A cone has curved surface area 300 cm² and radius 5 cm. Find its height h and draw it."
+    )
+    cone = {"item": "cone", "radius": "5 cm", "height": "h"}
+    block = json.dumps({"kind": "shape", "items": [cone]})
+    assert "13.18" not in (drawn_fence(block, [question], "h = 13.18 cm") or "")
+
+
+def test_a_hyphenated_perimeter_is_given() -> None:
+    question = "A square has a 28-cm perimeter. Find its side s and draw it."
+    block = json.dumps({"kind": "shape", "items": [{"item": "square", "side": "s"}]})
+    assert "7 cm" in (drawn_fence(block, [question], "s = 7 cm") or "")
