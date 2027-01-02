@@ -2,11 +2,11 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { GalleryLibraryHeader } from "@/features/attachments/components/GalleryLibraryHeader";
 import { selection, tap } from "@/lib/haptics";
-import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { darkTheme, lightTheme, useTheme } from "@/lib/theme/colors";
 
 jest.mock("@/lib/theme/colors", () => ({
   ...jest.requireActual("@/lib/theme/colors"),
-  useTheme: () => mockLightTheme,
+  useTheme: jest.fn(),
 }));
 
 jest.mock("@/lib/haptics", () => ({
@@ -15,7 +15,31 @@ jest.mock("@/lib/haptics", () => ({
 }));
 
 describe("GalleryLibraryHeader", () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(useTheme).mockReturnValue(lightTheme);
+  });
+
+  it("gives dark Library search a visible fill and edge, including when empty", async () => {
+    jest.mocked(useTheme).mockReturnValue(darkTheme);
+    const { getByPlaceholderText } = await render(
+      <GalleryLibraryHeader
+        filter="all"
+        searchQuery=""
+        layout="grid"
+        onSearchChange={jest.fn()}
+        onFilterChange={jest.fn()}
+        onToggleLayout={jest.fn()}
+      />,
+    );
+    const input = getByPlaceholderText("gallery.search_placeholder");
+    expect(input.parent).toHaveStyle({
+      backgroundColor: darkTheme.control,
+      borderColor: darkTheme.borderStrong,
+      borderWidth: 1,
+    });
+    expect(input.props.placeholderTextColor).toBe(darkTheme.placeholder);
+  });
 
   it("puts the layout toggle next to the Files tab", async () => {
     const onToggleLayout = jest.fn();
