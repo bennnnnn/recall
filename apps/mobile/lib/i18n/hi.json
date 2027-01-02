@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "मेरे सवाल का जवाब नहीं दिया",
   "chat.feedback_note_placeholder": "हमें और बताएं (वैकल्पिक)",
   "chat.feedback_reason_title": "क्या गलत हुआ?",
+  "chat.feedback_reasons.other": "अन्य",
   "chat.feedback_reasons.too_long": "बहुत लंबा",
   "chat.feedback_reasons.unclear": "समझना मुश्किल",
   "chat.feedback_reasons.unsafe": "असुरक्षित या आपत्तिजनक",

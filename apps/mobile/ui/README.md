@@ -19,7 +19,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | Pick one of several from a row | `overlay/SelectMenu` (checked popover) | expanding options inline |
 | Pick one of two to four in place | `controls/SegmentedControl` | a row of hand-made chips |
 | Pick a number in a range (an amount, a rate, a term) | `controls/Slider` (label and value above the track; an optional marker for a reference value, tap to jump; screen-reader steps; math in `sliderValue.ts`) | a hand-built track and thumb |
-| A form the user fills in and saves | `overlay/FormSheet`: the fields, then Cancel, the title and Save in one row under them | a `Sheet` with its own title or buttons |
+| A form the user fills in and saves | `overlay/FormSheet`: the default bottom bar or `layout="stacked"` for a top title, close and full-width action | a `Sheet` with its own title or buttons |
 | The attach sources, a list to pick from | `overlay/Sheet` | a raw `Modal` |
 | Something the user opened in the screen, not in a Modal (an `embedded` Sheet does it itself, the drawer, the math pad, the full-height editor) | `overlay/useAndroidBack(open, close)`: Android Back closes the last one opened before it leaves the screen; a screen that stays mounted under others wraps itself in `AndroidBackScreen` | a `BackHandler` listener of its own |
 | A sheet drawn in the screen (`Sheet embedded`, so a real Modal can open over it) | wrap the screen's content beside it in `overlay/SheetCover covered={open}`: a screen reader skips that content while the sheet is up (iOS also skips the sheet's siblings on its own; Android has no modal flag) | leaving the page behind it in reach |

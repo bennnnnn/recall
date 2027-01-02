@@ -350,12 +350,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Like / dislike** — thumbs up/down persist per message (saved to the backend and restored on
   load); tapping the active rating clears it, with no toast. A thumbs up says "Thanks for the
   feedback!". A thumbs down is saved at once and a sheet opens under the title "What went
-  wrong?": five reasons as chips that wrap, any number picked (Wrong or inaccurate, Didn't
-  answer my question, Too long, Hard to understand, Unsafe or offensive; a picked one is
-  highlighted, a second tap unpicks it), a note "Tell us more (optional)" of up to 500
-  characters (five lines tall at most, then it scrolls inside), and Submit, enabled once a
+  wrong?" with a drag handle and close button. Each reason has its own row (Wrong or
+  inaccurate, Didn't answer my question, Hard to understand, Too long, Unsafe or offensive,
+  Other). Tap any number to check them, tap again to uncheck. Below them are an optional note
+  of up to 500 characters (five lines at most, then it scrolls) and a full-width Submit button, enabled once a
   reason is picked or the note has words; the note and Submit stay above the keyboard. Submit saves the reasons as codes and the note trimmed
-  (`messages.feedback_reasons`, `messages.feedback_note`, migration 0148; `PATCH
+  (`messages.feedback_reasons`, `messages.feedback_note`, migrations 0148 and 0159; `PATCH
   /chats/{id}/messages/{id}/feedback` takes `reasons` and `note` only with `down`) and thanks
   the user. Closing the sheet keeps the dislike with neither (with a note typed, it asks
   Discard or Keep editing first); any other rating clears both, and a plain down keeps them.

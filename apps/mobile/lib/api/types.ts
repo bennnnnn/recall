@@ -14,7 +14,7 @@ export type {
 export type Page<T> = { items: T[]; next_cursor: string | null };
 
 /** Why a reply got a thumbs down, from the reasons sheet: the API's `MessageFeedbackReason`. */
-export type FeedbackReason = "wrong" | "no_answer" | "too_long" | "unclear" | "unsafe";
+export type FeedbackReason = "wrong" | "no_answer" | "too_long" | "unclear" | "unsafe" | "other";
 
 /** A thumbs down's answer on the reasons sheet: the reasons picked, and the note's words. */
 export type FeedbackDetail = { reasons?: readonly FeedbackReason[]; note?: string };

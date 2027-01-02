@@ -121,14 +121,14 @@ class Message(Base):
         CheckConstraint(
             "feedback IS NULL OR feedback IN ('up', 'down')", name="ck_messages_feedback"
         ),
-        # At least one reason, each a code of ``MessageFeedbackReason`` (migration 0148).
+        # At least one reason, each a code of ``MessageFeedbackReason`` (migration 0159).
         # Only with a thumbs down is the API's rule (``messages_repository.set_feedback``).
         # Postgres only (array operators and casts): the tests that build this table in
         # SQLite could not create it.
         CheckConstraint(
             "feedback_reasons IS NULL OR (cardinality(feedback_reasons) > 0 "
             "AND feedback_reasons <@ "
-            "ARRAY['wrong', 'no_answer', 'too_long', 'unclear', 'unsafe']"
+            "ARRAY['wrong', 'no_answer', 'too_long', 'unclear', 'unsafe', 'other']"
             "::varchar(16)[])",
             name="ck_messages_feedback_reasons",
         ).ddl_if(dialect="postgresql"),

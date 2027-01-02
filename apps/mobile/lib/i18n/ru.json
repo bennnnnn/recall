@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "Не ответил на мой вопрос",
   "chat.feedback_note_placeholder": "Расскажите подробнее (необязательно)",
   "chat.feedback_reason_title": "Что пошло не так?",
+  "chat.feedback_reasons.other": "Другое",
   "chat.feedback_reasons.too_long": "Слишком длинно",
   "chat.feedback_reasons.unclear": "Трудно понять",
   "chat.feedback_reasons.unsafe": "Опасно или оскорбительно",

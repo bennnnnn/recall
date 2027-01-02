@@ -21,6 +21,7 @@ _MIGRATION = (
 )
 
 
+_REASONS_MIGRATION = _MIGRATION.with_name("0159_feedback_other.py")
 _PHONE = MOBILE_ROOT / "features" / "chat" / "model" / "replyFeedback.ts"
 
 
@@ -46,7 +47,7 @@ def test_the_reason_check_holds_the_api_codes() -> None:
     ]
     codes = set(get_args(MessageFeedbackReason))
     assert _codes(str(check.sqltext)) == codes
-    assert _codes(_MIGRATION.read_text().split("_REASONS = ")[1].splitlines()[0]) == codes
+    assert _codes(_REASONS_MIGRATION.read_text().split("_REASONS = ")[1].splitlines()[0]) == codes
     assert _phone_codes() == codes
 
 
