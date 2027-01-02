@@ -294,6 +294,7 @@ async def test_the_cards_questions_are_a_call_of_their_own(
     assert fields["goes_on"] is (True if read else None)
 
 
+@pytest.mark.wall_clock
 @pytest.mark.asyncio
 async def test_a_late_arithmetic_card_holds_up_no_reply(
     monkeypatch: pytest.MonkeyPatch, metered: list[float]
