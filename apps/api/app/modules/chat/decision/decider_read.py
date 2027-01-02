@@ -76,6 +76,15 @@ PLAY_AT = 0.7
 # for the read): on a card's turn its answers are what the read is for, and dropped 0.6 s
 # past the read, a call a second late left "b" ungraded (review, 2026-11-14).
 _WORK_GRACE_SECONDS = 0.25
+# The arithmetic cards' question, asked of any line after a small sum ("thanks" too): a late
+# answer holds up no reply.
+ARITHMETIC_QUESTIONS = frozenset({"counting"})
+
+
+def _only_arithmetic(lesson: Mapping[str, Any] | None) -> bool:
+    return lesson is not None and set(lesson) <= ARITHMETIC_QUESTIONS
+
+
 # The read's name for each registered subject (``SubjectName``; its choices call maths
 # "maths"). The read's own words for them are the subject question's criteria below, part
 # of its measured prompt; ``tests/services/test_subject_completeness.py`` holds the two and
@@ -559,7 +568,7 @@ async def decide_turn(
             (PHOTO_QUESTION if ask_photo else None, _WORK_GRACE_SECONDS),
             (layout, _WORK_GRACE_SECONDS),
             (PLAY_QUESTION if ask_steps else None, _WORK_GRACE_SECONDS),
-            (lesson or None, None),
+            (lesson or None, _WORK_GRACE_SECONDS if _only_arithmetic(lesson) else None),
         )
         for questions, grace in calls:
             if questions is not None:

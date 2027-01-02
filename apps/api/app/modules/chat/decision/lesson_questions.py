@@ -63,7 +63,7 @@ def no_lesson_asked(lesson: dict[str, dict[str, Any]] | None) -> bool:
     cut-off reply or asks to see a practice problem worked. "how do I change a flat tire" after
     a reply that ran out of room is still asked the steps question (review of #2610)."""
     return lesson is None or set(lesson) <= {
-        "counting",
+        *decider_read.ARITHMETIC_QUESTIONS,
         *decider_read.RESUME_QUESTION,
         SHOWS_WORKING,
         PLAIN_WORKING,
