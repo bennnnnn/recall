@@ -24,12 +24,12 @@ from app.modules.physics.scene_drawing.headings import Mention, read_heading
 _PAGE = r"(?:the\s+)?(?:page|paper|screen|plane|board|diagram)"
 _LOOKER = r"(?:the\s+)?(?:viewer|reader|observer|you|us)"
 _INTO = re.compile(
-    rf"\binto\s+{_PAGE}\b|\baway\s+from\s+{_LOOKER}\b|(?<![\w+])-\s?z\b"
+    rf"\b(?:into|enter(?:s|ing)?)\s+{_PAGE}\b|\baway\s+from\s+{_LOOKER}\b|(?<![\w+])-\s?z\b"
     r"|\bnegative\s+z\b",
     re.IGNORECASE,
 )
 _OUT_OF = re.compile(
-    rf"\bout\s+of\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
+    rf"\b(?:out\s+of|leav(?:es|ing))\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
     re.IGNORECASE,
 )
 # In-plane directions. A side modifying a rule or an angle is not a
@@ -222,6 +222,7 @@ WireNormal = Running | Literal["field_into_page", "field_out_of_page"]
 
 def particle_projection(text: str) -> tuple[WireNormal, Axis, int] | None:
     """Require both directions and a known charge sign. No conventional axes."""
+    text = _QUALIFIED.sub("", text)
     sign = charge_sign(text)
     if (
         sign is None

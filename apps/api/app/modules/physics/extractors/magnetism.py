@@ -267,6 +267,17 @@ _PARALLEL_FIELD = re.compile(
 )
 
 
+# "A field parallel to its velocity" says the same of the two the other way round. It is no
+# right angle, so the law at 90 degrees never answers it.
+_FIELD_ALONG_CARRIER = re.compile(
+    r"\bfields?\b[^.;?!]{0,40}\b(?:(?:anti[- ]?)?parallel\s+(?:to|with)|along|opposite\s+to"
+    r"|in\s+the\s+(?:same\s+)?direction\s+(?:as|of))\s+(?:the\s+|its\s+|their\s+|this\s+)?"
+    r"(?:\w+(?:['\u2019]s)?\s+){0,3}?(?:velocity|speed|motion|travel|path|wires?|conductor|rod"
+    r"|currents?|charges?|particles?|protons?|electrons?)\b",
+    re.I,
+)
+
+
 # "30 degrees north of east", "30° above the horizontal", "30° from the x-axis": a heading or
 # a slope, never the angle between the carrier and the field.
 _HEADING_ANGLE = re.compile(
@@ -288,7 +299,7 @@ def _field_law(
             value, unit = angle
             period = math.tau if unit == "rad" else 360.0
             angle = (abs(math.remainder(value, period)), unit)
-        if _HEADING_ANGLE.search(text):
+        if _HEADING_ANGLE.search(text) or (not angle and _FIELD_ALONG_CARRIER.search(text)):
             return None
         said = [
             (match, describes_carrier(text[: match.start()], wire=op == "magnetic_force_wire"))
