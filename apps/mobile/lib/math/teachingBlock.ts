@@ -38,14 +38,13 @@ export function parseTeaching(raw: string): TeachingSpec | null {
     return null;
   }
   if (data.type === "counting") {
-    const { operation, first, second, result, object, manual } = data;
+    const { operation, first, second, result, object } = data;
     if (
       typeof operation !== "string" ||
       !["add", "subtract", "multiply", "divide"].includes(operation) ||
       typeof object !== "string" ||
       !object.trim() ||
       object.length > 8 ||
-      (manual !== undefined && typeof manual !== "boolean") ||
       ![first, second, result].every(
         (n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 30,
       ) ||

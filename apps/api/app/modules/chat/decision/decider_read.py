@@ -469,7 +469,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
     if subject is None or None in (think, hard, live, asked):
         return None
     counting = get_choice(answers, "counting")
-    if counting not in ("show", "try", "hint"):
+    if counting not in ("show", "hint"):
         counting = None
     work = get("work", "noul")
     effort: str

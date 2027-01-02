@@ -1,13 +1,10 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 
-import { AccessibilityInfo, View } from "react-native";
+import { AccessibilityInfo } from "react-native";
 
 import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { ArithmeticWorkBlock } from "@/components/rich/ArithmeticWorkBlock";
-import { createListenerSet } from "@/lib/listenerSet";
-import { RichViewportContext } from "@/lib/richViewport";
 import { parseTeaching } from "@/lib/math/teachingBlock";
-import * as motion from "@/lib/theme/reduceMotion";
 import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/theme/type";
 
 const BASE = {
@@ -489,14 +486,10 @@ describe("ArithmeticWorkBlock", () => {
       jest.useRealTimers();
     });
 
-    it("shows the completed fact with Reduce Motion and allows a manual restart", async () => {
-      jest.spyOn(motion, "useReduceMotionSetting").mockReturnValue(true);
-      const board = await render(<ArithmeticWorkBlock content={counting("add", 2, 3, 5)} />);
-      expect(board.getAllByTestId("counting-object")).toHaveLength(5);
-      await fireEvent.press(board.getByTestId("counting-step"));
-      await tick();
-      expect(board.getAllByTestId("counting-object")).toHaveLength(1);
-    });
+    type Board = Awaited<ReturnType<typeof render>>;
+    async function tap(board: Board, times = 1) {
+      for (let i = 0; i < times; i++) await fireEvent.press(board.getByTestId("counting-step"));
+    }
 
     it("rejects unsafe counts and unknown board layouts before allocating cells", () => {
       expect(parseTeaching(counting("divide", 8, 0, 0))).toBeNull();
@@ -505,97 +498,60 @@ describe("ArithmeticWorkBlock", () => {
       expect(parseTeaching(counting("unknown", 2, 3, 5))).toBeNull();
     });
 
-    async function tick() {
-      await act(async () => { jest.advanceTimersByTime(600); });
-    }
-
-    it("holds the count off screen and resumes at the next object", async () => {
-      jest.spyOn(motion, "useReduceMotionSetting").mockReturnValue(false);
-      let top = 100;
-      const moves = createListenerSet();
-      const viewport = {
-        subscribe: moves.subscribe,
-        seen: () => ({ top: 70, bottom: 700 }),
-        active: true,
-        shown: true,
-      };
-      jest.spyOn(View.prototype as unknown as {
-        measureInWindow: (done: (...values: number[]) => void) => void;
-      }, "measureInWindow").mockImplementation((done) => done(0, top, 300, 180));
-      const board = await render(
-        <RichViewportContext.Provider value={viewport}>
-          <ArithmeticWorkBlock content={counting("divide", 6, 2, 3)} />
-        </RichViewportContext.Provider>,
-      );
-      const move = async (y: number) => act(async () => { top = y; moves.emit(); });
-      await move(100);
-      await tick();
-      expect(board.getAllByTestId("counting-object")).toHaveLength(1);
-      await move(701);
-      await tick();
-      await tick();
-      expect(board.getAllByTestId("counting-object")).toHaveLength(1);
-      await move(100);
-      await tick();
-      expect(board.getAllByTestId("counting-object")).toHaveLength(2);
+    it("never counts by itself, and has only the tap", async () => {
+      const board = await render(<ArithmeticWorkBlock content={counting("add", 2, 3, 5)} />);
+      await act(async () => { jest.advanceTimersByTime(60_000); });
+      expect(board.queryAllByTestId("counting-object")).toHaveLength(0);
+      expect(board.getByText("2 + 3 = ?")).toBeOnTheScreen();
+      expect(board.getAllByRole("button")).toHaveLength(1);
     });
 
-    it("counts one set of objects, stops on the answer and can replay", async () => {
+    it("counts one object a tap, stops on the answer and starts again", async () => {
       const board = await render(<ArithmeticWorkBlock content={counting("add", 1, 5, 6)} />);
       expect(board.getAllByTestId("counting-slot")).toHaveLength(6);
       for (let n = 1; n <= 6; n++) {
-        await tick();
+        await tap(board);
         expect(board.getAllByTestId("counting-object")).toHaveLength(n);
         expect(board.getByTestId("counting-progress")).toHaveTextContent(String(n));
       }
-      await tick();
       expect(board.getByText("1 + 5 = 6")).toBeOnTheScreen();
-      await fireEvent.press(board.getByTestId("counting-replay"));
-      expect(board.queryAllByTestId("counting-object")).toHaveLength(0);
-      await tick();
+      await tap(board);
       expect(board.getAllByTestId("counting-object")).toHaveLength(1);
-      await fireEvent.press(board.getByTestId("counting-step"));
-      await tick();
-      expect(board.getAllByTestId("counting-object")).toHaveLength(2);
     });
 
-    it("waits for each tap in practice and crosses out only the objects taken away", async () => {
+    it("crosses out only the objects taken away, and says each count", async () => {
       const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-      const content = JSON.stringify({ ...JSON.parse(counting("subtract", 3, 3, 0)), manual: true });
+      const content = counting("subtract", 3, 3, 0);
       const board = await render(<ArithmeticWorkBlock content={content} />);
-      await tick();
       expect(board.getAllByTestId("counting-object")).toHaveLength(3);
       for (let n = 1; n <= 3; n++) {
-        await fireEvent.press(board.getByTestId("counting-step"));
+        await tap(board);
         expect(board.getAllByTestId("counting-crossed")).toHaveLength(n);
         expect(board.queryAllByTestId("counting-object")).toHaveLength(3 - n);
       }
       expect(announce).toHaveBeenCalledWith("2");
       expect(announce).toHaveBeenLastCalledWith(JSON.parse(content).speech);
-      announce.mockRestore();
       expect(board.getByText("3 − 3 = 0")).toBeOnTheScreen();
-      await fireEvent.press(board.getByTestId("counting-step"));
-      expect(board.getAllByTestId("counting-crossed")).toHaveLength(1);
     });
 
     it("fills multiplication by row and deals division in rounds", async () => {
       const board = await render(<ArithmeticWorkBlock content={counting("multiply", 3, 4, 12)} />);
-      for (let i = 0; i < 4; i++) await tick();
+      await tap(board, 4);
       const rows = board.getAllByTestId("counting-row");
       expect(rows).toHaveLength(3);
       expect(within(rows[0]).getAllByTestId("counting-object")).toHaveLength(4);
       await board.rerender(<ArithmeticWorkBlock content={counting("divide", 12, 3, 4)} />);
       expect(board.getAllByTestId("counting-slot")).toHaveLength(12);
-      for (let i = 0; i < 3; i++) await tick();
+      await tap(board, 3);
       for (const group of board.getAllByTestId("counting-group")) {
         expect(within(group).getAllByTestId("counting-object")).toHaveLength(1);
       }
-      for (let i = 0; i < 9; i++) await tick();
+      await tap(board, 9);
       expect(board.getAllByTestId("counting-object")).toHaveLength(12);
       expect(board.getByText("12 ÷ 3 = 4")).toBeOnTheScreen();
     });
 
-    it("needs no timer or button to count zero", async () => {
+    it("needs no button to count zero", async () => {
       const board = await render(<ArithmeticWorkBlock content={counting("add", 0, 0, 0)} />);
       expect(board.getByText("0 + 0 = 0")).toBeOnTheScreen();
       expect(board.queryByTestId("counting-step")).toBeNull();

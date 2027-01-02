@@ -129,11 +129,7 @@ def verified_counting_fence(body: str, verified: VerifiedMathBlock | None) -> st
         return None
     spec = arithmetic_work_spec(verified)
     picture = counting_picture(spec, token=verified.counting_token) if spec is not None else None
-    # Playback is a presentation choice. Every mathematical field must still match.
-    expected = picture.model_dump() if picture else {}
-    if data.get("manual") is True:
-        expected["manual"] = True
-    if picture is None or expected != data:
+    if picture is None or picture.model_dump() != data:
         return None
     return f"```arithmetic\n{json.dumps(data, separators=(',', ':'), ensure_ascii=False)}\n```"
 
@@ -343,23 +339,17 @@ def counting_hint(picture: CountingSpec) -> str:
     }[picture.operation]
 
 
-def counting_reply(picture: CountingSpec, *, manual: bool = False) -> str:
+def counting_reply(picture: CountingSpec) -> str:
+    """The card the learner taps through, and its answer."""
     # A completed zero-step board has no controls to invite the learner to tap.
-    if (picture.operation == "subtract" and picture.second == 0) or (
-        picture.operation != "subtract" and picture.first == picture.result == 0
-    ):
-        manual = False
-    data = picture.model_dump()
-    if manual:
-        data["manual"] = True
-    body = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    done = picture.second == 0 if picture.operation == "subtract" else picture.result == 0
+    body = json.dumps(picture.model_dump(), separators=(",", ":"), ensure_ascii=False)
     lead = picture.speech
-    if manual:
+    if not done:
         lead = {
             "add": "Let's count together. Tap once for each object. Watch the number grow.",
             "subtract": f"Tap to take away {picture.second}. Watch how many are left.",
             "multiply": f"Count one row at a time. Each row has {picture.second}.",
             "divide": "Give one to each group in turn. Look at how many each gets.",
         }[picture.operation]
-    offer = "\nWant to watch me do it?\n" if manual else ""
-    return f"```arithmetic\n{body}\n```\n\n{lead}\n\n```answer\n{picture.answer}\n```\n{offer}"
+    return f"```arithmetic\n{body}\n```\n\n{lead}\n\n```answer\n{picture.answer}\n```\n"

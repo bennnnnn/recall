@@ -62,11 +62,11 @@ Camera math is a specialization of step 1: an image with the scanner prompt or a
 ### Counting small whole numbers
 
 A plain calculation gets a short checked answer. For a request to see or understand
-the same fact, the turn reader chooses between a demonstration and counting by hand.
+the same fact, the turn reader chooses between the picture to count and a hint.
 The math adapter verifies the problem again before sending a counting card. The
-mobile card reveals objects, crosses them out, fills rows or shares objects in
-rounds. A student can replay it or advance one step per tap. Reduce Motion starts
-with the completed demonstration. No painted image supplies quantities.
+card never plays itself: each tap reveals an object, crosses one out, fills a row or
+shares one in rounds, and a tap on the finished board starts the count again. No
+painted image supplies quantities.
 
 Addition and subtraction use operands up to ten and a nonnegative result. Positive
 multiplication and exact division draw at most thirty objects. A named written
