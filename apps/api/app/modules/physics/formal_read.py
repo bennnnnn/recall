@@ -20,10 +20,16 @@ from pint.errors import PintError
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
+from app.modules.physics.ask import (
+    ask_clause,
+    asked_dimensions,
+    asked_unit,
+    result_reading,
+)
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import names_a_gravity, stated_gravity
+from app.modules.physics.set_aside import excluded_inputs, states_excluded_part
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
 from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
@@ -207,13 +213,47 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
     return setup.model_copy(update={"givens": givens})
 
 
+def _uses_excluded_input(setup: FormalProblem, question: str) -> bool:
+    """A nonzero given is a part the question sets aside, so the setup is no check. A formal
+    symbol has no catalog identity and its unit does not tell (every resistor is in ohms, as an
+    internal resistance is; ignored friction may be 2 N), so the question's own words around
+    the number it quotes do.
+    """
+    from app.modules.physics.net_force import friction_coefficients
+
+    excluded = excluded_inputs(question)
+    if not excluded:
+        return False
+    coefficients = (
+        {value for _start, value in friction_coefficients(question)} if "mu" in excluded else set()
+    )
+    for given in setup.givens:
+        if given.constant:
+            continue
+        try:
+            value = float(given.value)
+        except ValueError:
+            value = None
+        if value == 0:
+            continue
+        if states_excluded_part(question, given.quote or given.value) or (
+            value in coefficients and not given.unit
+        ):
+            return True
+    return False
+
+
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
     question = without_device_ratings(question)
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
-    if setup is None or not _keeps_stated_gravity(setup, question):
+    if (
+        setup is None
+        or not _keeps_stated_gravity(setup, question)
+        or _uses_excluded_input(setup, question)
+    ):
         return None
     return await solved_reading(
         _school_gravity(setup, question), question, settings, label="physics"

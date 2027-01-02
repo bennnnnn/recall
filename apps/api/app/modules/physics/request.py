@@ -593,7 +593,7 @@ def complete_physics_intent(
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
     from app.modules.physics.request_context import with_request_context
-    from app.modules.physics.set_aside import uses_set_aside_part
+    from app.modules.physics.set_aside import excluded_inputs, takes_back_part
     from app.modules.physics.unread import unread_in_reading
 
     intent = with_request_context(intent, request.text)
@@ -604,8 +604,20 @@ def complete_physics_intent(
     uses_g = spec is not None and _selection_uses_gravity(spec, params)
     if uses_g and gravity_unit_unread(request.text):  # "g = 10 ms^-2" is no m/s²
         return None
-    # "μ = 0.3 ... Ignore friction."; "the mass of each half", "1 200 kg": not this body's.
-    if uses_set_aside_part(params, request.text) or unclear_part_or_count(request.text):
+    # Only a direct exclusion can zero a named effect in the selected law.
+    # Keep every other given and every downstream accounting and domain check.
+    omitted = {key for key in excluded_inputs(request.text) if params.get(key)}
+    if omitted:
+        if (
+            spec is None
+            or spec.binding is None
+            or not omitted <= excluded_inputs(request.text, direct=True)
+            or takes_back_part(request.text)
+        ):
+            return None
+        params = {**params, **dict.fromkeys(omitted, 0.0)}
+        intent = intent.model_copy(update={"physics_params": params})
+    if unclear_part_or_count(request.text):
         return None
     # "On Jupiter" or "on a planet" with no g written: Earth's school g would answer another
     # planet (``bodies``). Horizontal Bernoulli declares g for its height variant only.

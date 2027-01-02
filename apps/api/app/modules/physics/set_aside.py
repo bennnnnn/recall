@@ -95,13 +95,94 @@ _SET_ASIDE_LIST = re.compile(
 )
 
 
+# The question also asks for the case with the part: "Ignoring friction, find the acceleration.
+# Then find the acceleration with friction included." One answer without it is not the whole.
+_PART_SAID = rf"(?:{_PART}|frictional)"
+_TAKEN_BACK = re.compile(
+    r"\b(?:with|includ(?:e|ing)|consider(?:ing)?|account(?:ing)?\s+for|(?:if|when)(?:\s+there\s+is)?"
+    rf")\s+(?:the\s+)?{_PART_SAID}\b(?!\s+(?:ignored|neglected|disregarded))"
+    rf"|\btak(?:e|ing)\s+(?:the\s+)?(?:{_PART_SAID}|it|them)\s+into\s+account\b"
+    rf"|\b{_PART_SAID}\s+(?:(?:is|are)\s+)?(?:now\s+)?"
+    r"(?:included|considered|acts?|present|added|taken\s+into\s+account)\b"
+    # "Then do not ignore friction and repeat."
+    r"|(?:\bnot|\bnever|n't)\s+(?:ignor|neglect|disregard)(?:e|ing)?\b"
+    r"|\bfrictional\s+(?:case|version|answer|result)\b"
+    # "Ignoring friction, find the acceleration. Then include it and repeat."
+    r"|\b(?:includ(?:e|ing)|add(?:ing)?|account(?:ing)?\s+for)\s+(?:it|them)\b",
+    re.IGNORECASE,
+)
+
+
+_ASKS = re.compile(r"\b(?:find|calculate|determine|compute|work\s+out|what|how)\b", re.IGNORECASE)
+# Where one ask ends: at a sentence's end, or at "then" inside it.
+_SENTENCE_END = re.compile(r"[?!;]|\.(?!\d)|\bthen\b", re.IGNORECASE)
+
+
+def takes_back_part(text: str) -> bool:
+    """A part set aside in one place of the question and counted in another, or a question
+    with two asks: the second may want the part back in any words ("Now the floor has μ = 0.3;
+    find the new acceleration", "Then, ignoring friction, find it again")."""
+    asks = sum(_ASKS.search(part) is not None for part in _SENTENCE_END.split(text))
+    return asks > 1 or _TAKEN_BACK.search(text) is not None
+
+
 def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
     """A law would take a value for a part the question says to ignore. A part taken as none
     (μ = 0 for "neglect friction") is the setting aside itself: "a block slides down a 25
     degree incline, neglect friction" was refused for its μ of 0 (live chat, 2026-12-09)."""
-    named = [found.group("parts") for found in _SET_ASIDE_LIST.finditer(text)]
-    return any(
-        any(params.get(key, 0.0) != 0.0 for key in keys)
-        and any(re.search(pattern, parts, re.IGNORECASE) for parts in named)
+    return any(params.get(key, 0.0) != 0.0 for key in excluded_inputs(text))
+
+
+def excluded_inputs(text: str, *, direct: bool = False) -> set[str]:
+    """Catalog input names ruled out by the question, independent of the chosen law.
+    Only a direct instruction opening a clause permits setting an input to zero.
+    A less certain exclusion can still prevent verification.
+    """
+    named = [
+        found.group("parts")
+        for found in _SET_ASIDE_LIST.finditer(text)
+        if not direct or _OPENS.search(text, max(0, found.start() - 100), found.start("parts"))
+    ]
+    return {
+        key
         for pattern, keys in _SET_ASIDE_PARTS
-    )
+        if any(re.search(pattern, parts, re.IGNORECASE) for parts in named)
+        for key in keys
+    }
+
+
+# What else names a part's number: "a floor with μ = 0.2. Ignore friction."
+_PART_SYMBOLS = {"mu": r"(?<![^\W\d_])(?:μ|µ|mu)(?:_?[sk])?(?![^\W\d_])"}
+# Between a part and its number, in one clause and with no other thing named: "friction is 2 N",
+# "the coefficient of friction between them = 0.3", "its 0.5 Ω internal resistance". A comma, a
+# full stop or "a" starts something else ("Ignoring friction, a 20 N force"), but "of a cell"
+# names its owner; a colon only
+# labels the number ("internal resistance: 2 ohm").
+_TO_ITS_NUMBER = r"(?:(?!(?<!\bof\s)\ban?\b|\b(?:and|find)\b)[^\d.,;!?]){0,40}?"
+# The unit is whole or absent: two blanks side by side read a long run of them over and over.
+_TO_ITS_NAME = (
+    r"(?:\s*[^\s\d.,;:!?]{1,8})?\s+(?:of\s+)?(?:(?:static|kinetic|constant|force\s+of)\s+)*"
+)
+
+
+def states_excluded_part(text: str, quote: str) -> bool:
+    """``quote``, a given's own words in ``text``, is the number of a part the question
+    excludes, whether a coefficient, a resistance or the force itself."""
+    excluded = excluded_inputs(text)
+    # A quote is held to the question whatever its spacing and capitals (``solve.grounded``).
+    words = r"\s+".join(re.escape(word) for word in quote.split())
+    quoted = [found.span() for found in re.finditer(words, text, re.IGNORECASE)] if words else []
+    for pattern, keys in _SET_ASIDE_PARTS:
+        if not excluded.intersection(keys):
+            continue
+        name = "|".join([pattern, *(_PART_SYMBOLS[key] for key in keys if key in _PART_SYMBOLS)])
+        named = re.compile(
+            rf"(?:{name}){_TO_ITS_NUMBER}(?P<after>{TEXT_NUMBER})"
+            rf"|(?P<before>{TEXT_NUMBER}){_TO_ITS_NAME}(?:{name})",
+            re.IGNORECASE,
+        )
+        for found in named.finditer(text):
+            at = found.start("after") if found.group("after") else found.start("before")
+            if any(start <= at < end for start, end in quoted):
+                return True
+    return False
