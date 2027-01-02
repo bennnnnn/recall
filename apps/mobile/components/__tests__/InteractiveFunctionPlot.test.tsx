@@ -84,12 +84,12 @@ describe("InteractiveFunctionPlot", () => {
     expect(plain.getByLabelText("rich.graph_expr_a11y, y = x^2")).toBeOnTheScreen();
   });
 
-  it("titles a vertical line and offers no editor for it", async () => {
+  it("keeps the supplied vertical line fixed while allowing new functions", async () => {
     const { getByText, queryByTestId } = await plot(spec({ type: "vertical", expr: "x = 3", x: 3 }));
     expect(getByText("x = 3")).toBeOnTheScreen();
     expect(queryByTestId("graph-expr-input")).toBeNull();
     expect(queryByTestId("graph-expr-input-math")).toBeNull();
-    expect(queryByTestId("graph-add-function")).toBeNull();
+    expect(queryByTestId("graph-add-function")).toBeOnTheScreen();
   });
 
   it("draws the legend as maths, and the field in its place while it is edited", async () => {
@@ -187,6 +187,30 @@ describe("InteractiveFunctionPlot", () => {
     expect(queryByTestId("graph-mark-4")).toBeNull();
     await fireEvent.changeText(await edit(view), "x + 1");
     expect(queryByTestId("graph-mark-0")).toBeNull();
+  });
+
+  it("keeps a panned plane square as the keyboard opens and closes", async () => {
+    const base = {
+      equal: true, pad: 16, heightAt: (w: number) => w,
+      bounds: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 },
+    };
+    const { result } = await renderHook(() => useFunctionPlotState(PARABOLA, 300, lightTheme, base));
+    const layout = (height: number) => act(async () => {
+      result.current.explorer.onPlotLayout({
+        nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+      } as LayoutChangeEvent);
+    });
+    await layout(600);
+    await act(async () => {
+      result.current.explorer.viewport.commitBounds({ xMin: 2, xMax: 6, yMin: 2, yMax: 10 });
+    });
+    for (const height of [600, 260, 600]) {
+      await layout(height);
+      const { xMin, xMax, yMin, yMax } = result.current.explorer.viewport.bounds;
+      expect([xMin, xMax]).toEqual([2, 6]);
+      expect((yMin + yMax) / 2).toBeCloseTo(6);
+      expect((height - 32) / (yMax - yMin)).toBeCloseTo(328 / (xMax - xMin));
+    }
   });
 
   it("keeps the explorer's view when the keyboard shrinks its plot", async () => {

@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
 
@@ -47,11 +47,16 @@ describe("InequalityGraphChart", () => {
   });
 
   it("retains the mathematical relation in accessibility text even with a custom title", async () => {
-    const { getByText, getByLabelText } = await render(
+    const { getByText, getByTestId, getByLabelText } = await render(
       <FunctionGraphBlock content={JSON.stringify({ ...base, title: "Solutions" })} />,
     );
     expect(getByText("Solutions")).toBeOnTheScreen();
-    expect(getByLabelText(/y < 2x/)).toBeOnTheScreen();
+    const card = getByTestId("graph-expand");
+    const description = "y < 2x. rich.graph_solution_region. rich.graph_boundary_excluded.";
+    expect(card.props.accessibilityLabel).toContain(description);
+    await fireEvent.press(card);
+    const modal = getByLabelText(/rich.graph_plot_a11y/);
+    expect(modal.props.accessibilityLabel).toContain(description);
   });
 
   it("marks an included corner when the half-plane only touches the viewport there", async () => {

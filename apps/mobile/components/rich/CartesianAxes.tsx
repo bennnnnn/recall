@@ -26,15 +26,23 @@ type Props = {
   gridColor: string;
   xName: string;
   yName: string;
-  /** Viewports that exclude zero still need visible axis labels at the edge. */
-  keepAxesInView?: boolean;
-  /** Explicit viewports may require noninteger tick labels. */
-  fractionalTicks?: boolean;
   /** Label x in multiples of π (an x-range given as 0…2π). */
   piTicks?: boolean;
 };
 
 const TICK_FONT = 11;
+
+// Leave the entire signed tick on the canvas as either axis approaches an edge.
+function tickWidth(label: string) {
+  return label.length * TICK_FONT * 0.72;
+}
+
+/** Where the y labels stand from their axis: one side for all of them, the widest's. */
+function yLabelSide(ticks: number[], axisX: number): { dx: number; anchor: "start" | "end" } {
+  const labels = ticks.filter((n) => Math.abs(n) >= 1e-9).map((n) => formatAxisNumber(n, true));
+  const fits = axisX >= Math.max(0, ...labels.map(tickWidth)) + 6;
+  return fits ? { dx: -6, anchor: "end" } : { dx: 6, anchor: "start" };
+}
 
 /** Grid, axes, and even tick labels for a function/trajectory plot. */
 export function CartesianAxes({
@@ -48,25 +56,24 @@ export function CartesianAxes({
   gridColor,
   xName,
   yName,
-  keepAxesInView = false,
-  fractionalTicks = false,
   piTicks = false,
 }: Props) {
   const innerW = width - pad * 2;
   const innerH = height - pad * 2;
   const origin = mapGraphPoint(0, 0, bounds, width, height, pad);
-  const yAxisX = keepAxesInView ? Math.max(pad, Math.min(width - pad, origin.px)) : origin.px;
-  const xAxisY = keepAxesInView ? Math.max(pad, Math.min(height - pad, origin.py)) : origin.py;
+  const yAxisX = Math.max(pad, Math.min(width - pad, origin.px));
+  const xAxisY = Math.max(pad, Math.min(height - pad, origin.py));
   const xTicks = piTicks
     ? piTicksW(bounds.xMin, bounds.xMax)
-    : graphAxisTicks(bounds.xMin, bounds.xMax, tickCountW(bounds.xMin, bounds.xMax), fractionalTicks);
-  const xLabel = (n: number) => (piTicks ? formatPiTickW(n) : formatAxisNumber(n, fractionalTicks));
+    : graphAxisTicks(bounds.xMin, bounds.xMax, tickCountW(bounds.xMin, bounds.xMax), true);
+  const xLabel = (n: number) => (piTicks ? formatPiTickW(n) : formatAxisNumber(n, true));
   const yTicks = graphAxisTicks(
     bounds.yMin,
     bounds.yMax,
     tickCountW(bounds.yMin, bounds.yMax),
-    fractionalTicks,
+    true,
   );
+  const side = yLabelSide(yTicks, yAxisX);
 
   return (
     <>
@@ -124,17 +131,19 @@ export function CartesianAxes({
       {xTicks.map((n) => {
         if (Math.abs(n) < 1e-9) return null;
         const { px } = mapGraphPoint(n, 0, bounds, width, height, pad);
+        const label = xLabel(n);
+        const half = tickWidth(label) / 2;
         return (
           <SvgText
             key={`lx-${n}`}
-            x={px}
+            x={Math.min(width - half, Math.max(half, px))}
             y={xAxisY + 16}
             fill={labelColor}
             fontSize={TICK_FONT}
             {...Weight.regular}
             textAnchor="middle"
           >
-            {xLabel(n)}
+            {label}
           </SvgText>
         );
       })}
@@ -145,14 +154,14 @@ export function CartesianAxes({
         return (
           <SvgText
             key={`ly-${n}`}
-            x={Math.max(4, yAxisX - 6)}
+            x={yAxisX + side.dx}
             y={py + 4}
             fill={labelColor}
             fontSize={TICK_FONT}
             {...Weight.regular}
-            textAnchor="end"
+            textAnchor={side.anchor}
           >
-            {formatAxisNumber(n, fractionalTicks)}
+            {formatAxisNumber(n, true)}
           </SvgText>
         );
       })}
@@ -178,18 +187,13 @@ export function CartesianAxes({
       >
         {xName}
       </SvgText>
-      {/* Anchored at its start, not its middle. A centred label puts half its
-          width to the left of the axis, and the axis sits at `pad` — so
-          anything longer than ~2·pad ran off the canvas and was clipped:
-          "Velocity (m/s)" rendered as "elocity (m/s)". Growing rightward from
-          the axis cannot clip, and the top-left of a plot is empty anyway. */}
       <SvgText
-        x={Math.max(yAxisX - TICK_FONT, 2)}
+        x={yAxisX > width / 2 ? yAxisX : Math.max(yAxisX - TICK_FONT, 2)}
         y={pad - 2}
         fill={labelColor}
         fontSize={TICK_FONT}
         {...Weight.regular}
-        textAnchor="start"
+        textAnchor={yAxisX > width / 2 ? "end" : "start"}
       >
         {yName}
       </SvgText>
