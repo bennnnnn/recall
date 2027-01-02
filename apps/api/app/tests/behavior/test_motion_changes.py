@@ -136,3 +136,15 @@ def test_a_stopping_body_told_to_speed_up_is_another_motion() -> None:
     stop = "A train moving at 25 m/s comes to a stop in 10 s. How far does it travel?"
     assert _changes_motion(stop, "what if it speeds up for 5 s instead?")
     assert not _changes_motion(stop, "what if it takes 5 s instead?")
+
+
+def test_a_signed_deceleration_is_braking() -> None:
+    signed = "A car moving at 20 m/s has acceleration -2 m/s^2 for 5 s. How far does it travel?"
+    assert _changes_motion(signed, "what if it speeds up for 3 s instead?")
+    assert not _changes_motion(signed, "what if it decelerates for 3 s instead?")
+
+
+def test_a_start_from_rest_told_to_start_moving_is_another_motion() -> None:
+    rest = "A car starts from rest and reaches 20 m/s in 5 s. How far does it travel?"
+    assert _changes_motion(rest, "what if it starts at 10 m/s instead?")
+    assert not _changes_motion(rest, "what if it reaches 30 m/s instead?")

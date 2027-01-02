@@ -139,6 +139,12 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
 _GAINS_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}\+\s*\.?\d", re.IGNORECASE)
 
 
+# "has acceleration -2 m/s^2": braking written as a sign.
+_LOSES_SPEED = re.compile(r"\bacceleration\b[^.?!\d]{0,20}[-\u2212\u2013]\s*\.?\d", re.IGNORECASE)
+# "What if it starts at 10 m/s instead?" takes "starts from rest" away.
+_STARTS_MOVING = re.compile(
+    r"\bstart(?:s|ed|ing)?\b[^.?!\d]{0,24}\d[\d.]*\s*(?:m|km|ft|mi)\s*/", re.IGNORECASE
+)
 # "And if it travels at a constant speed for 3 s instead?" takes the acceleration away.
 _ONE_SPEED = re.compile(r"\b(?:constant|steady|uniform)\s+(?:speed|velocity)\b", re.IGNORECASE)
 
@@ -154,17 +160,19 @@ def _changes_motion(problem: str, line: str) -> bool:
         intent = extract_physics_intent(problem)
         if intent is None or intent.physics_op != "echo_distance":
             return True
+    braking = before.brakes or before.ends_at_rest or _LOSES_SPEED.search(problem) is not None
     return (
-        (after.changes_speed and not before.changes_speed)
+        (after.changes_speed and not (before.changes_speed or braking))
         or (after.starts_at_rest and not before.starts_at_rest)
         or (after.ends_at_rest and not before.ends_at_rest)
         # A body brought to rest is braking already: "what about the deceleration?" adds nothing.
-        or (after.brakes and not (before.brakes or before.ends_at_rest))
+        or (after.brakes and not braking)
         # A braking body now speeding up: "decelerates at 2" would take the new number, and so
         # it would from "accelerates at 3 instead of braking".
-        or ((before.brakes or before.ends_at_rest) and not before.speeds_up and after.speeds_up)
+        or (braking and not before.speeds_up and after.speeds_up)
+        or (before.starts_at_rest and _STARTS_MOVING.search(line) is not None)
         or (before.changes_speed and _ONE_SPEED.search(line) is not None)
-        or (before.brakes and _GAINS_SPEED.search(line) is not None)
+        or (braking and _GAINS_SPEED.search(line) is not None)
     )
 
 
