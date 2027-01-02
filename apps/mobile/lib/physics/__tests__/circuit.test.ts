@@ -10,6 +10,7 @@ import {
   layoutCircuit,
   MAX_CIRCUIT_PARTS,
   parseCircuitSpec,
+  showsCurrentFlow,
   PART_HALF_SPAN,
   type CircuitLayout,
   type CircuitSpec,
@@ -179,8 +180,13 @@ describe("layoutCircuit", () => {
     // The branches share a column between the rails.
     expect(new Set(layout.parts.map((part) => part.cx)).size).toBe(1);
     // Two vertical rails span from the first branch to the last.
-    const rails = layout.wires.filter((w) => w.x1 === w.x2 && w.y1 === ys[0] && w.y2 === ys[2]);
+    const rails = layout.wires.filter((w) => w.x1 === w.x2 && Math.max(w.y1, w.y2) === ys[2]);
     expect(rails).toHaveLength(2);
+    rails.sort((a, b) => a.x1 - b.x1);
+    expect(rails.map((w) => [w.y1, w.y2])).toEqual([[ys[0], ys[2]], [ys[2], ys[0]]]);
+    const leads = layout.wires.filter((w) => w.x1 === layout.source.cx && w.x2 === layout.source.cx);
+    expect(leads).toHaveLength(2);
+    expect(leads.every((w) => w.y1 > w.y2)).toBe(true);
     // Tees at every branch but the last, on both rails.
     expect(layout.junctions).toHaveLength(4);
     // The first branch is on the top wire of the loop, so the loop stays straight.
@@ -316,5 +322,49 @@ describe("describeCircuit", () => {
     expect(text).toContain("rich.diagram_a11y_parallel(list=");
     expect(text).toContain("rich.diagram_a11y_current(value=2 A)");
     expect(text.endsWith(".")).toBe(true);
+  });
+});
+
+
+describe("the distance along the current", () => {
+  const wiresOf = (load: unknown) =>
+    layoutCircuit(parse({ source: { label: "12 V" }, load, current: "I = 2 A" }), 390, measure).wires;
+
+  it("goes on from one wire to the next round a loop, across its parts", () => {
+    const wires = wiresOf({ series: [R("6 Ω"), R("3 Ω")] });
+    let at = 0;
+    for (const [index, wire] of wires.entries()) {
+      const before = wires[index - 1];
+      // A part stands between two wires: the current crosses it too.
+      if (before) at += Math.abs(wire.x1 - before.x2) + Math.abs(wire.y1 - before.y2);
+      expect(wire.from).toBeCloseTo(at, 6);
+      at += Math.abs(wire.x2 - wire.x1) + Math.abs(wire.y2 - wire.y1);
+    }
+  });
+
+  it("enters each branch where the rail has brought it", () => {
+    const wires = wiresOf({ parallel: [R("6 Ω"), R("3 Ω"), R("2 Ω")] });
+    const rail = wires.find((w) => w.x1 === w.x2 && w.y2 > w.y1)!;
+    const leads = wires.filter((w) => w.x1 === rail.x1 && w.y1 === w.y2);
+    expect(leads).toHaveLength(3);
+    for (const lead of leads) expect(lead.from).toBeCloseTo(rail.from + lead.y1 - rail.y1, 6);
+  });
+});
+
+describe("showsCurrentFlow", () => {
+  it.each(["0 A", "I = 0.00 A", "-1 A", "?", "I", "2 V", "1e999 A", undefined])(
+    "does not infer current from %s",
+    (current) => expect(showsCurrentFlow(parse({ source: {}, load: R("a"), current }))).toBe(false),
+  );
+
+  it.each(["I = 2 A", "3 mA", "1.5 μA", "I = 1.00 × 10⁻⁴ A"])("supports nested DC networks at %s", (current) => {
+    const load = { series: [R("a"), { parallel: [R("b"), R("c")] }] };
+    expect(showsCurrentFlow(parse({ source: {}, load, current }))).toBe(true);
+    expect(showsCurrentFlow(parse({ source: { kind: "ac" }, load, current }))).toBe(false);
+  });
+
+  it.each(["switch", "capacitor", "inductor", "voltmeter"])("excludes a %s anywhere", (part) => {
+    const load = { parallel: [R("a"), { part }] };
+    expect(showsCurrentFlow(parse({ source: {}, load, current: "2 A" }))).toBe(false);
   });
 });

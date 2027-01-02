@@ -13,6 +13,10 @@ _ONE_LOAD = ("terminal", "lost volts", "parallel", "series")
 # resistors in series" and a count word's repeats.
 _NETWORK = tuple(var(f"R{n}", f"R_{n}", "ohm") for n in range(1, 7))
 
+# The same supplied voltage can accompany either the total current
+# or the equivalent resistance in a worked network and its schematic.
+_POWERED_NETWORK = (*_NETWORK, var("V", "V", "volt"))
+
 SPECS: tuple[FormulaSpec, ...] = (
     formula(
         "voltage",
@@ -167,14 +171,14 @@ SPECS: tuple[FormulaSpec, ...] = (
         "circuit",
         "Series-resistance law",
         "R_s",
-        variables=(*_NETWORK,),
+        variables=_POWERED_NETWORK,
     ),
     formula(
         "parallel_resistance",
         "circuit",
         "Parallel-resistance law",
         "R_p",
-        variables=(*_NETWORK,),
+        variables=_POWERED_NETWORK,
     ),
     # Ohm's law across a whole network: its equivalent resistance first, then
     # I = V/R. Two 3 Ω in parallel across 9 V draw 6 A, and the schematic keeps
@@ -187,7 +191,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             "circuit",
             "Ohm's law",
             "I",
-            variables=(*_NETWORK, var("V", "V", "volt")),
+            variables=_POWERED_NETWORK,
             formula_laws=(network, "Ohm's law"),
         )
         for operation, network in (
@@ -209,7 +213,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         "circuit",
         "Series-parallel network",
         "I",
-        variables=(*_NETWORK, var("V", "V", "volt")),
+        variables=_POWERED_NETWORK,
         formula_laws=("Parallel-resistance law", "Series-resistance law", "Ohm's law"),
     ),
     formula(

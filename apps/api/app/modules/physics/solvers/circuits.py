@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from app.modules.physics.constants import EPSILON_0, stated
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
@@ -15,7 +17,11 @@ from app.services.solving import SolveServiceError
 
 def solve_circuit(intent: PhysicsIntent) -> PhysicsResult:
     return solve_by_operation(
-        intent, _OPERATIONS, "circuit", default_op="current", scene=circuit_scene
+        intent,
+        _OPERATIONS,
+        "circuit",
+        default_op="current",
+        scene=partial(circuit_scene, ac=intent.scene_setup == "ac_source"),
     )
 
 

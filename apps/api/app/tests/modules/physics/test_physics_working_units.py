@@ -115,3 +115,17 @@ def test_a_worked_value_states_the_unit_its_quantity_is_in() -> None:
     )
     assert r"$\frac{1}{R_p} = 0.5\,\mathrm{Ω⁻¹}$" in working
     assert r"$R_p = \frac{1}{0.5\,\mathrm{Ω⁻¹}}$" in working
+
+
+@pytest.mark.parametrize("wiring", ["series", "parallel"])
+def test_resistance_working_can_keep_the_supply_for_the_drawing(wiring: str) -> None:
+    text = (
+        f"A 12 V battery powers a 2 Ω and a 4 Ω resistor in {wiring}. Find their total resistance."
+    )
+    intent = extract_physics_intent(text)
+    assert intent and intent.physics_op == f"{wiring}_resistance"
+    assert intent.physics_params and intent.physics_params["V"] == 12
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = format_direct_physics_working(block)
+    assert reply and "12" in reply and r"\Omega" in reply

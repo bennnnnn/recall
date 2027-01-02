@@ -249,3 +249,78 @@ def test_a_total_resistance_reading_draws_the_stated_supply_s_circuit() -> None:
              "resistors": ["2 Ω", "4 Ω"]}  # fmt: skip
     (spec,) = _drawn(question, [], block)
     assert spec["type"] == "circuit"
+    circuit = spec["circuit"]
+    assert circuit["source"]["label"] == "12 V"
+    assert circuit["current"] == "I = 9 A"
+    assert [part["detail"] for part in circuit["load"]["parallel"]] == ["6 A", "3 A"]
+
+
+def test_series_resistor_details_are_individual_drops() -> None:
+    text = "A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Find the current. Draw the circuit."
+    (spec,) = _drawn(text, [], _SERIES)
+    circuit = spec["circuit"]
+    assert circuit["current"] == "I = 1 A"
+    assert [part["detail"] for part in circuit["load"]["series"]] == ["2 V", "4 V"]
+    assert "R₁ = 2 Ω" in spec["alt"] and "2 V" in spec["alt"] and "4 V" in spec["alt"]
+
+
+@pytest.mark.parametrize(
+    ("question", "current"),
+    [
+        (
+            "A 12 V battery powers a 6 Ω and a 3 Ω resistor in parallel. Find equivalent resistance, branch currents and total current.",
+            "I = 6 A",
+        ),
+        (
+            "A 12 V battery powers a 2 Ω and a 4 Ω resistor in series. Find their total resistance.",
+            "I = 2 A",
+        ),
+        (
+            "A 2 Ω and a 4 Ω resistor in series. There is 8 V across the second resistor. Find total resistance.",
+            None,
+        ),
+        ("Find electrical power for 12 V across a 6 Ω resistor.", "I = 2 A"),
+    ],
+)
+def test_current_survives_a_different_primary_quantity(question: str, current: str | None) -> None:
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    result = solve_physics(intent)
+    circuit = result.simulation_specs[0].circuit
+    assert circuit and circuit.current == current
+
+
+def test_a_voltage_drop_cannot_power_the_whole_network() -> None:
+    question = (
+        "A 2 Ω and a 4 Ω resistor in series. There is 8 V across the second resistor. "
+        "Find total resistance. Draw the circuit."
+    )
+    pictures = _drawn(question, [], {**_SERIES, "supply": "8 V"})
+    assert all(not spec["circuit"].get("current") for spec in pictures)
+
+
+@pytest.mark.parametrize("source", ["AC", "alternating current"])
+def test_ac_network_keeps_its_source_in_solver_and_description(source: str) -> None:
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    question = (
+        f"A 12 V {source} supply powers a 6 Ω and a 3 Ω resistor in parallel. "
+        "Find equivalent resistance."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    (scene,) = solve_physics(intent).simulation_specs
+    assert scene.circuit and scene.circuit.source.kind == "ac"
+    assert scene.alt and "battery" not in scene.alt and "2 A" in scene.alt and "4 A" in scene.alt
+    block = {
+        "kind": "circuit",
+        "arrangement": "parallel",
+        "supply": "12 V",
+        "resistors": ["6 Ω", "3 Ω"],
+    }
+    (drawn,) = _drawn(question + " Draw the circuit.", [], block)
+    assert drawn["circuit"]["source"]["kind"] == "ac"

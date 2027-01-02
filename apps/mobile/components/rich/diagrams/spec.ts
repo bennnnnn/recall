@@ -7,7 +7,7 @@
  * renderers load.
  */
 import { type DiagramKind } from "@/lib/physics/diagramKind";
-import { layoutCircuit, parseCircuitSpec, type CircuitSpec } from "@/lib/physics/circuit";
+import { layoutCircuit, parseCircuitSpec, showsCurrentFlow, type CircuitSpec } from "@/lib/physics/circuit";
 import {
   parseDiagramAngles,
   parseMeasureVectors,
@@ -138,7 +138,7 @@ export function physicsDiagramCanvasHeight(spec: PhysicsDiagramSpec, width: numb
   return worldViewportHeight(spec.bounds, width);
 }
 
-/** Only the wave moves, so only it has a play button under its canvas. */
+/** The same playback decision reserves the control before the renderer loads. */
 export function physicsDiagramIsAnimated(spec: PhysicsDiagramSpec): boolean {
-  return spec.kind === "wave";
+  return spec.kind === "wave" || (spec.kind === "circuit" && showsCurrentFlow(spec.circuit));
 }

@@ -102,13 +102,18 @@ def test_refused_pictures_a_stop_nobody_states_stays_undrawn() -> None:
     ("question", "earlier", "block", "alt"),
     [
         # n63: a list of values sharing one unit, and a question that asks two things.
-        (_SERIES, [], _SERIES_BLOCK, "A 20 V battery across resistors of 2 Ω, 3 Ω, 5 Ω"),
+        (
+            _SERIES,
+            [],
+            _SERIES_BLOCK,
+            "A 20 V battery across R₁ = 2 Ω (4 V), R₂ = 3 Ω (6 V), R₃ = 5 Ω (10 V)",
+        ),
         # n64: the follow-up, drawn from the problem it points back to.
         (
             "please draw the circuit diagram, battery and the three resistors",
             [_SERIES],
             _SERIES_BLOCK,
-            "in series: 10 Ω in total, driving 2 A",
+            "in series, 10 Ω total, driving 2 A",
         ),
         # n116: three things asked, which no one solve answers.
         (
@@ -120,7 +125,7 @@ def test_refused_pictures_a_stop_nobody_states_stays_undrawn() -> None:
                 "supply": "12 V",
                 "resistors": ["6 ohm", "3 ohm"],
             },
-            "in parallel: 2 Ω in total, driving 6 A",
+            "R₁ = 6 Ω (2 A), R₂ = 3 Ω (4 A) in parallel, 2 Ω total, driving 6 A",
         ),
     ],
 )

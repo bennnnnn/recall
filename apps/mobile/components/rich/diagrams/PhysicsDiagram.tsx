@@ -24,7 +24,7 @@ export function PhysicsDiagram({ content, kind }: { content: string; kind: Diagr
   if (!spec) return <DiagramFallback />;
   switch (spec.kind) {
     case "circuit":
-      return <CircuitDiagram spec={spec} />;
+      return <CircuitDiagram spec={spec} content={content} />;
     case "rays":
       return <RayDiagram spec={spec} />;
     case "wave":
