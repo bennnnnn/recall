@@ -24,6 +24,8 @@ _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
 # one on another word ("the non-spherical ball is negligible") does not.
 _NON = re.compile(r"\bnon[-\s]?$")
 _WORDS_AFTER = 6
+# What is said past here is said of another force: "friction acts but damping is negligible".
+_OTHER_CLAUSE = re.compile(r"[.,;:?!]|\b(?:but|while|whereas|although|though|yet)\b")
 # "drag-free motion", "air resistance free": set aside by its own word (review of #3114).
 # Never the "free" of "free fall": "subject to air resistance free falls" brings drag in.
 _FREE = re.compile(r"[-\s]free\b(?![\s-]*fall)")
@@ -61,6 +63,11 @@ def air_resistance_set_aside(lower: str) -> bool:
     resistance") or after it ("air resistance is assumed negligible"); a negation turns
     either ("do not neglect air resistance", "don't ignore drag")."""
     return any(force_set_aside(lower, found) for found in _AIR.finditer(lower))
+
+
+def unexcluded_air_resistance(lower: str) -> bool:
+    """A launch with multiple outputs needs every mention of drag explicitly set aside."""
+    return any(not force_set_aside(lower, mention) for mention in _AIR.finditer(lower))
 
 
 def air_resistance_stated(lower: str) -> bool:
@@ -122,7 +129,7 @@ def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
 def _said_after(lower: str, end: int) -> str | None:
     """What the words right after a mention say of it: "acts", "aside", or nothing. A
     negation before the word turns it: "cannot be ignored" acts, "not included" is aside."""
-    clause = re.split(r"[.,;:?!]", lower[end : end + 60], maxsplit=1)[0]
+    clause = _OTHER_CLAUSE.split(lower[end : end + 60], maxsplit=1)[0]
     words = " ".join(clause.split()[:_WORDS_AFTER])
     found = [m for m in (_SET_ASIDE_WORD.search(words), _ACTS_WORD.search(words)) if m]
     if not found:

@@ -28,12 +28,13 @@ from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
-from app.modules.physics.scene_drawing.guards import GUARDS
+from app.modules.physics.scene_drawing.guards import GUARDS, released_compressed
 from app.modules.physics.scene_drawing.kinds import SCENES, Part, Quantities, SceneKind
 from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
+from app.modules.physics.solvers.oscillations import from_compression
 from app.modules.physics.solvers.si import to_si
 from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
 from app.services.law_binding.givens import Given
@@ -132,6 +133,8 @@ def described_scene(
         logger.info("described scene %s not drawn: no reading agrees", described.scene)
         return []
     specs = kind.draw(drawn)
+    if described.scene == "horizontal_spring" and released_compressed(stated.text):
+        specs = [from_compression(spec) for spec in specs]
     if not described.components:
         return specs
     # The weight resolved along and into the slope, of the reader's mass and g.

@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.force_mentions import force_set_aside, unexcluded_air_resistance
 from app.modules.physics.motion import read_motion
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -31,7 +32,9 @@ Guard = Callable[[Stated, Mapping[str, Given]], bool]
 _SLOPE = r"(?:incline|slope|ramp|plane|hill)"
 _UP_SLOPE = re.compile(rf"\bup\b[^.;]{{0,30}}?\b{_SLOPE}\b", re.IGNORECASE)
 _STATIC = re.compile(r"\bstatic\b|μ_?s\b|\bmu_?s\b", re.IGNORECASE)
-_CONNECTED = re.compile(r"\b(?:pulley|string|rope|cord|hanging|connected)\b", re.IGNORECASE)
+_LINKAGE = re.compile(r"\b(?:pulley|string|rope|cord)\b", re.I)
+_CONNECTED = re.compile(r"\b(?:hanging|connected)\b", re.I)
+_DAMPED = re.compile(r"\bdamp(?:ed|ing|er)\b", re.I)
 # An angle not measured up from the horizontal: below it, or from the vertical.
 _NOT_ABOVE = re.compile(
     r"\bbelow\b|\bdownwards?\b|\b(?:to|from|with)\s+the\s+vertical\b|\bvertically\b",
@@ -99,6 +102,8 @@ _RUBS = re.compile(
 def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Launched above the horizontal: an angle below it, or from the vertical, anywhere in
     its sentence ("at an angle to the vertical of 60°") is another launch."""
+    if unexcluded_air_resistance(stated.text.lower()):
+        return True
     angle = held.get("angle")
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
@@ -113,7 +118,7 @@ def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One block sliding down, from kinetic friction: never up, never held by static
     friction, never tied over a pulley to another."""
     text = stated.text
-    return any(p.search(text) is not None for p in (_UP_SLOPE, _STATIC, _CONNECTED))
+    return any(p.search(text) is not None for p in (_UP_SLOPE, _STATIC, _LINKAGE, _CONNECTED))
 
 
 def _collision(stated: Stated, held: Mapping[str, Given]) -> bool:
@@ -263,6 +268,46 @@ def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     return not hangs_from_a_spring(text) or _SPRINGS.search(text) is not None
 
 
+_SQUEEZED = re.compile(r"\b(?:compress\w*|squash\w*|squeez\w*)\b", re.I)
+_PULLED_OUT = re.compile(r"\b(?:stretch\w*|pull\w*|extend\w*)\b", re.I)
+
+
+def released_compressed(text: str) -> bool:
+    """The mass is let go with its spring squeezed, so it starts at its nearest to the wall."""
+    return _SQUEEZED.search(text) is not None and _PULLED_OUT.search(text) is None
+
+
+# The picture's wall stands on the left.
+_WALL_ON_THE_RIGHT = re.compile(
+    r"\b(?:wall|support|post|block|end)\s+(?:is\s+)?(?:on|at|to)\s+(?:the|its)\s+(?:far\s+)?right\b"
+    r"|\bright[\s-]+hand\s+(?:wall|support|end)\b|\bright\s+(?:wall|support)\b",
+    re.I,
+)
+
+
+def _horizontal_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """Only a single mass and ideal spring moving along a level surface."""
+    text = stated.text
+    if _NOT_HUNG.search(text) is None or any(
+        pattern.search(text)
+        for pattern in (
+            _SPRINGS,
+            _HUNG,
+            _VERTICAL_SPRING,
+            _SLOPED,
+            _LINKAGE,
+            _WALL_ON_THE_RIGHT,
+        )
+    ):
+        return True
+    lower = text.lower()
+    return unexcluded_air_resistance(lower) or any(
+        not force_set_aside(lower, mention)
+        for pattern in (_RUBS, _DAMPED)
+        for mention in pattern.finditer(lower)
+    )
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -280,6 +325,7 @@ GUARDS: dict[str, Guard] = {
     "orbit": _none,
     "meeting": _meeting,
     "hanging_spring": _hanging_spring,
+    "horizontal_spring": _horizontal_spring,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

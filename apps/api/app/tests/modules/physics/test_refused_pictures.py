@@ -13,7 +13,7 @@ import pytest
 from app.modules.physics.force_drawn import force_picture_block
 from app.modules.physics.scene_drawing.contract import RELATION_VOCABULARY
 from app.modules.physics.scene_drawing.figure_read import _prompt, problem_fences
-from app.modules.physics.scene_drawing.setup import without_picture_requests
+from app.modules.turn_reading.see_request import without_picture_requests
 
 _CAR = (
     "A car moving at 10 m/s accelerates uniformly to 30 m/s in 5 s, keeps that speed for 10 s, "
@@ -739,3 +739,19 @@ def test_refused_pictures_boyle_s_asked_state_is_on_the_axis() -> None:
     }
     (graph,) = _drawn(question, [], block)
     assert graph["x_min"] <= 0.5 and graph["x_max"] >= 2.0
+
+
+@pytest.mark.parametrize(
+    "request_text", ["Animate it against air resistance.", "Simulate it subject to drag."]
+)
+def test_the_visual_request_can_supply_a_force(request_text: str) -> None:
+    base = "A ball is launched from level ground at 20 m/s at 30 degrees above horizontal. Find its range."
+    block = {
+        "kind": "scene",
+        "scene": "projectile",
+        "values": {"speed": "20 m/s", "angle": "30 degrees"},
+    }
+    assert _drawn(base, [], block)
+    question = base + " " + request_text
+    assert without_picture_requests(question) == question
+    assert not _drawn(question, [], block)

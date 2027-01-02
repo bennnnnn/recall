@@ -5,6 +5,7 @@ T = 2 pi sqrt(L/g), which is the same oscillation and so lives here.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
@@ -83,6 +84,30 @@ def _spring_scene(
         anchor=[wall, round(radius, 4)],
         alt=f"A mass on a spring sliding{swing} back and forth every {shown} s.",
     )
+
+
+def from_compression(scene: SimulationBlockSpec) -> SimulationBlockSpec:
+    """The same oscillation let go with the spring squeezed: half a period on, so the mass
+    starts at its nearest to the wall and is pushed out."""
+    bodies = [
+        body.model_copy(update={"path": [[-x, y] for x, y in body.path]}) for body in scene.bodies
+    ]
+    return scene.model_copy(update={"bodies": bodies})
+
+
+def _let_go_compressed(result: PhysicsResult) -> PhysicsResult:
+    """The scene and its graph both start at -A, a squeezed spring's displacement."""
+    graphs = [
+        graph.model_copy(
+            update={
+                "expr": graph.expr.replace("= ", "= -", 1),
+                "points": [[t, -x] for t, x in graph.points or []],
+            }
+        )
+        for graph in result.graph_specs
+    ]
+    scenes = [from_compression(scene) for scene in result.simulation_specs]
+    return replace(result, graph_specs=graphs, simulation_specs=scenes)
 
 
 def _hanging_scene(
@@ -235,6 +260,11 @@ def _shm_max_speed(p: dict[str, float], *, hanging: bool = False) -> PhysicsResu
 
 
 def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
+    result = _solve_spring(intent)
+    return _let_go_compressed(result) if intent.scene_setup == "compressed_spring" else result
+
+
+def _solve_spring(intent: PhysicsIntent) -> PhysicsResult:
     p = params_in_si(intent)
     op = intent.physics_op or "spring_force"
 

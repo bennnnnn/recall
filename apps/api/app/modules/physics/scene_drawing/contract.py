@@ -40,6 +40,8 @@ SCENE_VOCABULARY = (
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
     "- meeting (two bodies a stated distance apart moving toward each other on one line, "
     "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
+    "- horizontal_spring (one mass sliding on a level surface, one ideal spring): mass*, "
+    "spring_constant*, amplitude (displacement from equilibrium at release), g;\n"
     "- hanging_spring (a mass hanging from one spring, bobbing up and down): mass*, stretch "
     "(how far its weight stretches the spring), spring_constant, amplitude (how far it is "
     "pulled down or swings), g;\n"
@@ -59,8 +61,8 @@ SCENE_VOCABULARY = (
     "or a motion with a Mermaid flowchart or boxes and arrows.\n"
     "Any other situation (two lenses, a projectile landing on a slope or launched "
     "downward, a block pushed or sliding up, a block at rest, a pulley on a slope or with "
-    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring lying "
-    "flat or two springs, a wave, a loop, a conical pendulum, a charge in a magnetic field) "
+    "its own mass, two moving bodies colliding head-on, a 2-D collision, two springs, a wave, "
+    "a loop, a conical pendulum, a charge in a magnetic field) "
     "gets no scene block."
 )
 

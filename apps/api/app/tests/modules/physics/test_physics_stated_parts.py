@@ -417,3 +417,51 @@ def test_opening_the_circuit_uses_the_operating_current(fuse: str) -> None:
     intent = extract_physics_intent(question)
     assert intent is not None
     assert solve_physics(intent).quantities[0].value == pytest.approx(40)
+
+
+@pytest.mark.parametrize(
+    "presentation", [", then graph the decay.", " and sketch the decay curve.", ". Plot it."]
+)
+@pytest.mark.parametrize(("target", "expected"), [("mass", "15 g"), ("mass lost", "105 g")])
+def test_the_drawing_cannot_change_which_quantity_the_student_asked_for(
+    presentation: str, target: str, expected: str
+) -> None:
+    q = f"A 120 g sample has a half-life of 6 hours. Find the {target} after 18 hours"
+    assert _answer(q + presentation) == expected
+
+
+@pytest.mark.parametrize(
+    ("condition", "ideal"),
+    [
+        ("ignore drag", True),
+        ("disregard the effect of air resistance", True),
+        ("air resistance is negligible", True),
+        ("do not ignore air resistance", False),
+        ("drag is significant", False),
+        ("ignore air resistance. A drag force acts on the ball", False),
+    ],
+)
+def test_every_part_of_a_launch_uses_the_same_force_assumptions(
+    condition: str, ideal: bool
+) -> None:
+    q = f"A ball leaves level ground at 20 m/s at 30 degrees above horizontal. Use g = 10 m/s² and {condition}. Find its peak height and range. Show the calculation and animate the flight."
+    assert _answer(q) == ("H_max = 5 m; R = 34.64 m" if ideal else None)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "find and graph the mass decayed",
+        "calculate and chart the mass lost",
+        "find and graph the mass decomposed",
+    ],
+)
+def test_a_drawing_that_shares_the_ask_s_object_keeps_it(ask: str) -> None:
+    """105 g of 120 g is gone after three half-lives; 15 g is what is left."""
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    text = f"A 120 g sample has a half-life of 6 hours. After 18 hours, {ask}."
+    intent = extract_physics_intent(text)
+    assert intent is not None
+    assert solve_physics(intent).quantities[0].value == pytest.approx(105)

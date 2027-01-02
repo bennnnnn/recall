@@ -325,9 +325,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-28: the email, copy-card and clarify prompts said in three quarters of the words.
 # then a question from their own life laid out to scan (OWN_LIFE_LAYOUT; owner, 2026-12-29).
 # then banter's register alone, its words said beside the message (PLAY_HINT; owner, 2026-12-29).
-_RULES = 315
-_RULE_GRAMS = 22_510
-_RULE_GRAMS_SHA = "9f3fd09f978ccda2"
+# 2026-12-30: constrain animation requests and account for spring gravity.
+_RULES = 316
+_RULE_GRAMS = 22_555
+_RULE_GRAMS_SHA = "f9e2e5159f887dc7"
 
 
 def _rules() -> list[str]:

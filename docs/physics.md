@@ -1000,7 +1000,10 @@ length as its swing, and a stretch the reply does not describe is not drawn. A h
 own solve draws it hanging too (`scene_setup` "hanging_spring", set by `request_context` from
 the one hang rule, `guards.hangs_from_a_spring`, for its period, frequency and maximum speed); a
 mass on a table, a floor or a slope, or a rig with a pulley, slides on the floor, and a period
-said of no spring (a pendulum's, a wave's) draws no spring. A standing wave is not a scene: no reader tells a string from a pipe (a standing wave
+said of no spring (a pendulum's, a wave's) draws no spring. A horizontal spring (`horizontal_spring`) can also be drawn for a
+multipart question. The scene uses the same period solver with the stated mass, stiffness
+and labelled displacement. It declines other rigs, slopes, rubbing and damping.
+A standing wave is not a scene: no reader tells a string from a pipe (a standing wave
 asked to be seen is the read's own block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
 a level table pulled over a pulley by a hanging mass
 (`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws. Two bodies a

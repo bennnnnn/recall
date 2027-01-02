@@ -28,6 +28,7 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
+from app.modules.physics.force_mentions import unexcluded_air_resistance
 from app.modules.physics.numbers import (
     normalize_physics_numbers,
     normalize_physics_units,
@@ -445,13 +446,7 @@ def _projectile_parts(text: str) -> tuple[ProjectileQuantity, ...] | None:
             ops.append(op)
     if len(ops) < 2:
         return ()
-    context = re.sub(
-        r"\b(?:ignor(?:e|ing)|neglect(?:ing)?|no|without)\s+(?:the\s+)?air resistance\b",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if re.search(r"\b(?:air resistance|drag|wind|spin)\b", context, re.IGNORECASE):
+    if unexcluded_air_resistance(text.lower()) or re.search(r"\b(?:wind|spin)\b", text, re.I):
         return None
     # All parts describe one launch; do not choose the first of two speeds or
     # angles, or turn an unrelated length (a wall) into the launch height.

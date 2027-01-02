@@ -293,3 +293,105 @@ def test_a_period_on_a_spring_draws_its_spring(question: str, ground: bool) -> N
     """A period said of a spring draws it, as on main, hanging when the words hang it."""
     (scene,) = solve_physics(extract_physics_intent(question)).simulation_specs
     assert scene.type == "spring" and scene.ground is ground
+
+
+_HORIZONTAL = "A 0.5 kg mass on a horizontal spring of stiffness 50 N/m is pulled 0.1 m from equilibrium and released. Find its period and maximum speed. Show the oscillation."
+_HORIZONTAL_BLOCK = {
+    "kind": "scene",
+    "scene": "horizontal_spring",
+    "values": {"mass": "500 g", "spring_constant": "50 N/m", "amplitude": "10 cm"},
+}
+
+
+def test_a_level_spring_uses_the_same_checked_motion_for_a_multipart_question() -> None:
+    scene = _scene(_HORIZONTAL, [], _HORIZONTAL_BLOCK)
+    connected = _HORIZONTAL.replace("mass on", "mass connected to")
+    assert _scene(connected, [], _HORIZONTAL_BLOCK) == scene
+    assert scene and scene["type"] == "spring" and scene["ground"]
+    path = scene["bodies"][0]["path"]
+    assert {y for _, y in path} == {path[0][1]}
+    assert [path[i][0] for i in (0, len(path) // 2, -1)] == pytest.approx(
+        [0.1, -0.1, 0.1], abs=0.001
+    )
+    assert "0.63" in scene["alt"]
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "vertical spring",
+        "pair of springs in parallel",
+        "spring on a ramp",
+        "damped horizontal spring",
+        "spring on a rough table",
+        "horizontal spring connected to a pulley",
+    ],
+)
+def test_the_illustration_cannot_flatten_a_different_system(setup: str) -> None:
+    assert _scene(_HORIZONTAL.replace("horizontal spring", setup), [], _HORIZONTAL_BLOCK) is None
+
+
+def test_a_wall_said_to_be_on_the_right_is_never_drawn_on_the_left() -> None:
+    right = f"{_HORIZONTAL} The spring is attached to a wall on the right."
+    assert _scene(right, [], _HORIZONTAL_BLOCK) is None
+
+
+def test_the_illustration_cannot_change_a_stated_displacement() -> None:
+    assert _scene(_HORIZONTAL.replace("0.1 m", "0.2 m"), [], _HORIZONTAL_BLOCK) is None
+
+
+@pytest.mark.parametrize("release", ["pulled", "compressed", "stretched"])
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "Neglect friction.",
+        "There is no damping.",
+        "The spring is fixed to a vertical wall.",
+        "Take g = 9.8 m/s².",
+    ],
+)
+def test_equivalent_level_spring_releases(release: str, condition: str) -> None:
+    question = _HORIZONTAL.replace("pulled", release) + " " + condition
+    scene = _scene(question, [], _HORIZONTAL_BLOCK)
+    assert scene and scene["ground"]
+    wall = scene["anchor"][0]
+    lengths = [x - wall for x, _ in scene["bodies"][0]["path"]]
+    # A squeezed spring lets go at its shortest, a stretched or pulled one at its longest.
+    assert lengths[0] == pytest.approx((min if release == "compressed" else max)(lengths))
+
+
+@pytest.mark.parametrize("release", ["compressed", "stretched"])
+def test_a_solved_spring_starts_where_it_is_released(release: str) -> None:
+    question = (
+        f"A 0.5 kg mass on a horizontal spring of stiffness 50 N/m is {release} 0.1 m and "
+        "released. Find its period."
+    )
+    result = solve_physics(extract_physics_intent(question))
+    sign = -1 if release == "compressed" else 1
+    (scene,), (graph,) = result.simulation_specs, result.graph_specs
+    assert scene.bodies[0].path[0][0] == pytest.approx(sign * 0.1)
+    assert graph.points and graph.points[0][1] == pytest.approx(sign * 0.1)
+    assert ("= -" in graph.expr) is (release == "compressed")
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "Do not neglect friction.",
+        "No damping. Friction acts.",
+        "Air resistance acts.",
+        "Friction acts but damping is negligible.",
+        "Friction acts while air resistance is negligible.",
+    ],
+)
+def test_an_active_force_is_not_excluded(condition: str) -> None:
+    assert _scene(_HORIZONTAL + " " + condition, [], _HORIZONTAL_BLOCK) is None
+
+
+def test_a_squeezed_spring_s_own_graph_starts_where_the_solved_one_does() -> None:
+    """The requested displacement graph began at +0.1 m under a solve that began at -0.1 m."""
+    from app.modules.physics.scene_drawing.relation_laws import start_phase
+
+    squeezed = "The spring is compressed 0.1 m and released. Draw its displacement-time graph."
+    assert start_phase(squeezed) == pytest.approx(-math.pi / 2)
+    assert start_phase(squeezed.replace("compressed", "stretched")) == pytest.approx(math.pi / 2)

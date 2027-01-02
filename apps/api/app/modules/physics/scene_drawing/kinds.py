@@ -6,9 +6,9 @@ in, the readings of the physics readers that read its setup (``reads``: the oper
 ``extract_physics_intent`` reads such a question as), and the reader's values it is drawn
 from (``setup``). A scene is drawn from the reader's own reading of the question: its launch
 height and direction, its collision's type, its media's order, its planet. The reply's
-description only has to agree with it. A kind no reader confirms is not listed: a spring
-lying flat is drawn only by its own solve, and a standing wave (the reader does not tell a
-string from a pipe) is the asked read's own block, held to the words (``standing``).
+description only has to agree with it. A kind no reader confirms is not listed: a standing
+wave (the reader does not tell a string from a pipe) is the asked read's own block, held
+to the words (``standing``).
 """
 
 from __future__ import annotations
@@ -357,6 +357,25 @@ SCENES: dict[str, SceneKind] = {
         # By its stretch, or by the stiffness stated (review of #3127).
         ask="What is the spring constant?\nWhat is the period?",
         setup=("m", "x", "k", "amplitude", "g"),
+    ),
+    "horizontal_spring": SceneKind(
+        {
+            "mass": Part("m", _MASS),
+            "spring_constant": Part("k", "N/m"),
+            "amplitude": Part(
+                "amplitude",
+                _LENGTH,
+                required=False,
+                words_only=True,
+                labels=(*_SWING_WORDS, *_STRETCH_WORDS, "compress"),
+            ),
+            "g": _G,
+        },
+        _solved("spring", "shm_period"),
+        reads=frozenset({"shm_period", "shm_frequency"}),
+        ask="What is the period?",
+        setup=("m", "k", "amplitude", "g"),
+        values_alone=True,
     ),
     "banked_curve": SceneKind(
         {"angle": Part("angle", _ANGLE), "g": _G},
