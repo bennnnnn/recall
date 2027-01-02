@@ -20,7 +20,7 @@ _LEADS = r"(?:and|but|so|now|then|please|ok|okay|instead)[,\s]+"
 _ARTICLE_THERE = r"\s*(?:an?\s+)?\Z"
 # A value after one of these states a quantity outright.
 _ASSIGNS = re.compile(
-    r"(?:[=:]|\b(?:is|was|were|are|be|as|in|after|for|within|over|at|from|going|equals?)\b"
+    r"(?:[=:]|\b(?:is|was|were|are|be|as|in|after|for|within|over|at|from|going|doing|equals?)\b"
     rf"|(?:it|she|he)'s|they're){_ARTICLE_THERE}",
     re.IGNORECASE,
 )
@@ -65,6 +65,13 @@ _NAMED_OF = re.compile(
     r"(?:speed|velocity|acceleration|angle|temperature|voltage|frequency|wavelength|pressure|force"
     r"|height|distance|length|radius|resistance|current|power|time"
     r"|(?P<body>mass|weight|charge|volume))\s+of\s+\Z",
+    re.IGNORECASE,
+)
+# "…and the acceleration 2 m/s²", "and height 80 m": the quantity's name, its verb left out.
+_NAMED_BARE = re.compile(
+    r"(?:\A|,|\b(?:and|if))\s*(?:(?:the|its)\s+)?(?:speed|velocity|acceleration|angle|temperature"
+    r"|voltage|frequency|wavelength|pressure|force|height|distance|length|radius|resistance"
+    r"|current|power|time|mass|weight|charge|volume)\s+\Z",
     re.IGNORECASE,
 )
 # "The loss is 2 kg", "the amount removed is 2 kg": what is assigned is itself a change.
@@ -152,7 +159,7 @@ def replacement_value(line: str, start: int, end: int, unit: str = "", *, prior:
     elif _ASSIGNS.search(prefix):
         if not _THERE_IS.search(prefix):
             return True
-    elif not _OPENS.search(prefix):
+    elif not _OPENS.search(prefix) and not _NAMED_BARE.search(prefix):
         return False
     if _ARTICLE.search(prefix):
         return _DESCRIBES.match(rest) is not None
