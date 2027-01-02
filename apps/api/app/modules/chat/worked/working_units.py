@@ -22,14 +22,17 @@ from __future__ import annotations
 import ast
 import math
 import re
+from collections.abc import Mapping
 from functools import lru_cache
 from tokenize import TokenError
-from typing import Any
+from typing import Any, Protocol
 
 from pint import Unit
 from pint.errors import PintError
 
-from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import evaluate, is_unit_word, plain_arithmetic
+from app.modules.chat.worked.tex_spread import half_place
+from app.modules.chat.worked.working_numbers import ROUNDING_EDGE
 from app.services.units import get_unit_registry
 
 # A unit written but not read for certain: its text follows, so two such units still differ.
@@ -219,3 +222,78 @@ def _operated(op: ast.operator, left: Any, right: Any) -> Any:
     except (PintError, TypeError, ValueError, ArithmeticError):
         return None
     return None
+
+
+class Stated(Protocol):
+    """A name's value as the working states it (``working_chain.Chain``)."""
+
+    value: float
+    unit: str
+
+
+def units_put_in(names: Mapping[str, str], stated: Mapping[str, Stated]) -> set[str]:
+    """The units a line works in, by the numbers it puts in as their names state them: cm for
+    "235 - 80" with c = 80 cm, none for "235 + 0.8" with that same c."""
+    return {
+        stated[name].unit
+        for name, number in names.items()
+        if name in stated
+        and abs(abs(stated[name].value) - float(number)) <= half_place(number) * ROUNDING_EDGE
+    }
+
+
+def _size_in_its_parts(kind: Unit, read: Unit) -> float | None:
+    """One ``kind`` built from the parts ``read`` is written in, in SI: a length put in for an
+    area in cm² or a speed in cm/s is in cm, and a speed put in for cm/s² in cm/s."""
+    registry = get_unit_registry()
+    parts = {registry.Unit(name).dimensionality: registry.Unit(name) for name in read._units}
+    built = registry.Quantity(1.0, "")
+    for name, power in kind._units.items():
+        part = registry.Unit(name)
+        built = built * registry.Quantity(1.0, parts.get(part.dimensionality, part)) ** power
+    try:
+        return float(built.to_base_units().magnitude)
+    except (PintError, ValueError, TypeError):
+        return None
+
+
+def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
+    """``number`` is the SI ``value``, kept in ``unit``, in another unit of that kind among
+    those ``written`` on its line: 235 for 2.35 m where the other length is
+    "80 cm" or the line ends in cm, 66.67 for 2/3 m. 125 for 1.25 N is none beside a "10 cm"."""
+    kind = quantity_unit(unit)
+    for other in written:
+        read = quantity_unit(other)
+        if kind is None or read is None:
+            continue
+        sizes = [_size_in_its_parts(kind, read)]
+        if read.dimensionality == kind.dimensionality:
+            sizes.append(in_base_units(1.0, other))
+        for size in sizes:
+            if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
+                return True
+    return False
+
+
+# How near a whole power of ten two values must be (log10): 0.5% either way.
+_TEN_FOLD_SLACK = 0.002
+
+
+def ten_fold(first: float, second: float) -> bool:
+    """The two are ten, a hundred, … times apart, within a rounding's slack."""
+    if first == 0 or second == 0:
+        return False
+    power = math.log10(abs(first / second))
+    return round(power) != 0 and abs(power - round(power)) < _TEN_FOLD_SLACK
+
+
+_WORD_AFTER = re.compile(r"\$?\s*([A-Za-zΩµ]{1,4})\b")
+
+
+def unit_word(after: str) -> str:
+    """The unit written in words right after the maths ("$ J,"), as Pint text, or ""; a word
+    that is no unit's symbol ("so", "the", "in") is no unit."""
+    word = _WORD_AFTER.match(after)
+    if word is None or not is_unit_word(word[1]) or word[1] == "in":
+        return ""
+    return word[1] if quantity_unit(word[1]) is not None else ""

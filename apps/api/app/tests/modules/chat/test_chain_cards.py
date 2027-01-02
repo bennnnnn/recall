@@ -540,3 +540,130 @@ def test_held_to_chains_a_real_slip_beside_a_cosine_is_still_named() -> None:
     )
     _, notes = held_to_chains(reply, "A 50 N pull at 60° moves a box 6 m. What work does it do?")
     assert notes.slip is not None and "300(0.6)" in notes.slip
+
+
+@pytest.mark.parametrize(
+    ("source", "converted", "cut", "left", "unit"),
+    [
+        (r"2.35\,\mathrm{m}", "235", "80", "155", "cm"),
+        (r"1.25\,\mathrm{kg}", "1250", "340", "910", "g"),
+        (r"4.75\,\mathrm{m}", "4750", "120", "4630", "mm"),
+    ],
+)
+def test_a_converted_given_is_not_a_power_of_ten_slip(
+    source: str, converted: str, cut: str, left: str, unit: str
+) -> None:
+    suffix = rf"\,\mathrm{{{unit}}}"
+    working = (
+        rf"$L_0 = {source} = {converted}{suffix}$"
+        "\n"
+        rf"$c = {cut}{suffix}$"
+        "\n"
+        r"$L = L_0 - c$"
+        "\n"
+        rf"$L = {converted} - {cut}$"
+        "\n"
+        rf"$L = {left}{suffix}$"
+    )
+    reply = working + _card(f"L = {left}{suffix}")
+    corrected, notes = held_to_chains(reply, f"Start with {source} and remove {cut} {unit}.")
+    assert corrected == reply
+    assert not notes.changed
+    assert notes.slip is None
+
+
+@pytest.mark.parametrize(
+    ("source", "cut", "line", "left"),
+    [
+        (r"2.35\,\mathrm{m}", r"80\,\mathrm{cm}", "235 - 80", r"155\,\mathrm{cm}"),
+        (r"1.25\,\mathrm{kg}", r"340\,\mathrm{g}", "1250 - 340", r"910\,\mathrm{g}"),
+        # Rounded as it is converted: 2/3 m is 66.67 cm.
+        (
+            r"\frac{2}{3} = 0.6667\,\mathrm{m}",
+            r"10\,\mathrm{cm}",
+            "66.67 - 10",
+            r"56.67\,\mathrm{cm}",
+        ),
+    ],
+)
+def test_a_value_converted_inside_the_substitution_is_no_slip(
+    source: str, cut: str, line: str, left: str
+) -> None:
+    working = f"$L_0 = {source}$\n$c = {cut}$\n$L = L_0 - c = {line} = {left}$"
+    reply = working + _card(f"L = {left}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_the_result_s_unit_says_what_the_line_was_converted_to() -> None:
+    working = "$L_0 = 2.35\\,\\mathrm{m}$\n$L = 2L_0 = 2 \\times 235 = 470\\,\\mathrm{cm}$"
+    reply = working + _card(r"L = 470\,\mathrm{cm}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_a_slip_is_no_conversion_into_another_kind_s_unit() -> None:
+    working = (
+        "$F = 1.25\\,\\mathrm{N}$\n$r = 10\\,\\mathrm{cm}$\n$m = 2\\,\\mathrm{kg}$\n"
+        "$a = \\frac{F}{m} = \\frac{125}{2} = 62.5\\,\\mathrm{m/s^2}$"
+    )
+    corrected, _ = held_to_chains(working + _card(r"a = 62.5\,\mathrm{m/s^2}"), "")
+    assert "0.625" in corrected or "0.63" in corrected
+
+
+def test_a_length_put_in_for_an_area_in_square_centimetres_is_in_them() -> None:
+    working = (
+        "$r = 2.35\\,\\mathrm{m}$\n$A = \\pi r^2 = \\pi \\times 235^2 = 173494.45\\,\\mathrm{cm^2}$"
+    )
+    reply = working + _card(r"A = 173494.45\,\mathrm{cm^2}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_the_unit_may_wait_for_the_name_s_next_line() -> None:
+    working = "$m = 1.25\\,\\mathrm{kg}$\n$M = 3m$\n$M = 3 \\times 1250$\n$M = 3750\\,\\mathrm{g}$"
+    reply = working + _card(r"M = 3750\,\mathrm{g}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_a_slip_on_a_line_in_metres_is_no_conversion() -> None:
+    working = (
+        "$L = 2.35\\,\\mathrm{m}$\n$c = 80\\,\\mathrm{cm} = 0.8\\,\\mathrm{m}$\n$P = 2L + 2c$\n"
+        "$P = 2 \\times 235 + 2 \\times 0.8 = 471.6\\,\\mathrm{m}$"
+    )
+    corrected, _ = held_to_chains(working + _card(r"P = 471.6\,\mathrm{m}"), "")
+    assert "6.3" in corrected
+
+
+def test_a_length_put_in_for_a_speed_in_centimetres_a_second_is_in_them() -> None:
+    working = (
+        "$d = 2.35\\,\\mathrm{m}$\n$t = 2\\,\\mathrm{s}$\n"
+        "$v = \\frac{d}{t} = \\frac{235}{2} = 117.5\\,\\mathrm{cm/s}$"
+    )
+    reply = working + _card(r"v = 117.5\,\mathrm{cm/s}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_another_part_s_unit_excuses_no_slip() -> None:
+    first = "$L_0 = 2.35\\,\\mathrm{m}$\n$L = 2L_0 = 2 \\times 235 = 470\\,\\mathrm{m}$"
+    second = "\n\n## (b)\n\n$L = 2 \\times 235 = 470\\,\\mathrm{cm}$"
+    corrected, _ = held_to_chains(first + _card(r"L = 470\,\mathrm{m}") + second, "")
+    assert "4.7" in corrected
+
+
+def test_a_speed_put_in_for_an_acceleration_in_centimetres_is_in_them() -> None:
+    working = (
+        "$v_0 = 2.35\\,\\mathrm{m/s}$\n$t = 2\\,\\mathrm{s}$\n"
+        "$a = \\frac{v_0}{t} = \\frac{235}{2} = 117.5\\,\\mathrm{cm/s^2}$"
+    )
+    reply = working + _card(r"a = 117.5\,\mathrm{cm/s^2}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None

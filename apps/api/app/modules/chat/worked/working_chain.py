@@ -1,10 +1,8 @@
 # ruff: noqa: RUF001, RUF002, RUF003 -- the module reads × and − as replies write them.
 """Each value the working works out, worked again from its own method at full precision.
 
-A working names a value and works it out over one line or several ("$e = \\frac{4.905
-\\times 1.5}{(1.0 \\times 10^{11}) \\times (2.25\\pi \\times 10^{-8})}$", then "$e =
-\\frac{7.3575}{2250\\pi \\times 10^{-3}}$", then "$e \\approx 1.041\\,\\mathrm{m}$"): a
-chain. Its first form of numbers is its method, the formula with the values put in; every
+A chain follows one named quantity over one or more lines. Its first numeric form
+is the method, the formula with the values put in. Each
 form after it only does arithmetic, so each must keep the method's value. The value is
 worked at full precision: a number an earlier chain showed rounded ("ω = 50.56"), or a card
 stated, is that chain's whole value; a number put in for a name of the formula ("T =
@@ -30,6 +28,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+from itertools import zip_longest
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
@@ -40,7 +39,6 @@ from app.modules.chat.worked.statement_sides import plain_name
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
     evaluate,
-    is_unit_word,
     magnitude,
     math_statement_spans,
     plain_arithmetic,
@@ -60,7 +58,11 @@ from app.modules.chat.worked.working_units import (
     in_base_units,
     quantity_unit,
     read_for_certain,
+    ten_fold,
     unit_after,
+    unit_word,
+    units_put_in,
+    written_in,
 )
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 
@@ -160,6 +162,8 @@ class _Env:
     exact: set[str] = field(default_factory=set)
     # The last chain of each name, and the unit each name was last written in.
     chains: dict[str, Chain] = field(default_factory=dict)
+    # The units of the statement being read, and of its name's next line: a result may end in cm.
+    line_units: set[str] = field(default_factory=set)
 
     def carry(self, written: str, value: float) -> None:
         """``written`` stands for ``value`` from now on, unless it is a given or another
@@ -185,7 +189,9 @@ class _Env:
         return self.standard.get(written)
 
     def known_name(self, name: str) -> float | None:
-        """The one value ``name`` has had, or None when it has had none or several."""
+        """Only an unambiguous name whose last chain still represents the same quantity."""
+        if (source := self.chains.get(name)) is not None and source.broken:
+            return None
         values = self.names.get(name, [])
         if not values or any(not math.isclose(v, values[0], rel_tol=1e-6) for v in values):
             return None
@@ -234,7 +240,8 @@ def _read_chains(reply: str, question: str) -> Reading:
     reading = Reading([], [], [])
     cards = _cards(reply)
     walk = _Walk()
-    for segment, follows, at in math_statement_spans(reply):
+    spans = list(math_statement_spans(reply))
+    for (segment, follows, at), after_it in zip_longest(spans, spans[1:]):
         while cards and cards[0][0] < at:
             reading.cards.append(_card_chain(cards.pop(0), reading.chains, walk, env))
         parts, starts = statement_parts(segment, at)
@@ -252,12 +259,21 @@ def _read_chains(reply: str, question: str) -> Reading:
                 reading.chains.append(walk.current)
                 env.names.setdefault(walk.current.name, []).append(walk.current.value)
             else:
-                after = _unit_word(reply[at + len(segment) : at + len(segment) + _AFTER])
+                after = unit_word(reply[at + len(segment) : at + len(segment) + _AFTER])
                 reading.claims += claims_in(parts, lambda n: _known(env, n, unknowns), after)
         else:
+            goes_on = after_it[0] if after_it and after_it[1] else None
+            env.line_units = _units_of(name, segment) | _units_of(name, goes_on)
             _statement(name, parts, starts, follows, env, reading, walk)
     reading.cards += [_card_chain(card, reading.chains, walk, env) for card in cards]
     return reading
+
+
+def _units_of(name: str, segment: str | None) -> set[str]:
+    """The units a statement that works ``name`` out is written in."""
+    parts = statement_parts(segment, 0)[0] if segment else [""]
+    its_own = _name_of(parts[0].strip()) == name
+    return {unit_after(part.strip()) for part in parts} if its_own else set()
 
 
 def _known(env: _Env, name: str, unknowns: set[str]) -> tuple[float, str] | None:
@@ -269,18 +285,7 @@ def _known(env: _Env, name: str, unknowns: set[str]) -> tuple[float, str] | None
     return value, source.unit
 
 
-# How far past the maths a claim's unit may be written: "= 405.5$ J".
-_AFTER = 16
-_WORD_AFTER = re.compile(r"\$?\s*([A-Za-zΩµ]{1,4})\b")
-
-
-def _unit_word(after: str) -> str:
-    """The unit written in words right after the maths ("$ J,"), as Pint text, or ""; a word
-    that is no unit's symbol ("so", "the", "in") is no unit."""
-    word = _WORD_AFTER.match(after)
-    if word is None or not is_unit_word(word[1]) or word[1] == "in":
-        return ""
-    return word[1] if quantity_unit(word[1]) is not None else ""
+_AFTER = 16  # How far past the maths a claim's unit may be written: "= 405.5$ J".
 
 
 def _statement(
@@ -300,6 +305,8 @@ def _statement(
     for index in range(1, len(parts)):
         part = parts[index].strip()
         if chain is not None:
+            if chain.broken:
+                break
             _hold(chain, part, units[index], env, starts[index])
             chain.end = starts[index] + len(part)
             continue
@@ -358,17 +365,15 @@ def _void_stated(chain: Chain, chains: list[Chain], env: _Env) -> None:
     another t, and "m = 100 g" then 0.1 kg, are no slips."""
     for earlier in chains:
         written = plain_arithmetic(earlier.method)
-        if earlier.name != chain.name or not earlier.given or written is None:
+        if earlier.broken or earlier.name != chain.name or not earlier.given or written is None:
             continue
         key = key_of(written)
         certain = read_for_certain(earlier.unit) and earlier.unit != ""
         if key in env.question or not _carried(written) or not certain:
             continue
         if chain.unit not in ("", earlier.unit):
-            # A given of the question, a small count, or the value in another unit.
             continue
-        if not _ten_fold(earlier.value, chain.value):
-            # Another value of a name used twice ("t = 205 s", then t of another event).
+        if not ten_fold(earlier.value, chain.value):
             continue
         env.numbers[key] = (chain.value, figures(written))
         env.clashed.discard(key)
@@ -377,18 +382,6 @@ def _void_stated(chain: Chain, chains: list[Chain], env: _Env) -> None:
         values = env.names.get(chain.name, [])
         env.names[chain.name] = [v for v in values if not math.isclose(v, earlier.value)]
         earlier.value = chain.value
-
-
-def _ten_fold(first: float, second: float) -> bool:
-    """The two are ten, a hundred, … times apart, within a rounding's slack."""
-    if first == 0 or second == 0:
-        return False
-    power = math.log10(abs(first / second))
-    return round(power) != 0 and abs(power - round(power)) < _TEN_FOLD_SLACK
-
-
-# How near a whole power of ten two values must be (log10): 0.5% either way.
-_TEN_FOLD_SLACK = 0.002
 
 
 def _name_of(head: str) -> str:
@@ -483,8 +476,9 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
     whether one was put in a power of ten off it ("6.245 \\times 10^7" for sigma = 6.245e6),
     a slip the method's value is worked without."""
     found: dict[str, float] = {}
-    misput = False
-    for name, number in (aligned_names(formula, method) or {}).items():
+    misput, names = False, aligned_names(formula, method) or {}
+    beside = units_put_in(names, env.chains)
+    for name, number in names.items():
         value = env.known_name(name)
         if value is None or not _carried(number) or key_of(number) in env.question:
             continue
@@ -501,7 +495,12 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
         else:
             # 632.8 nm put in as 632.8 × 10⁻⁹ is the value in metres; a power of ten off is a
             # slip only where the value's own unit is its SI one (6.245e7 for 6.245e6 Pa).
-            if si is not None and math.isclose(si, abs(value)) and _ten_fold(si, float(number)):
+            if (
+                si is not None
+                and math.isclose(si, abs(value))
+                and ten_fold(si, float(number))
+                and not written_in(number, si, unit, env.line_units | beside)
+            ):
                 found[key_of(number)] = si
                 misput = True
     return found, misput
