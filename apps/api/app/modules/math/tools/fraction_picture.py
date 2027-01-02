@@ -50,8 +50,11 @@ class FractionPair:
             if a * d == c * b:
                 why = "Both shaded parts reach the same point. The fractions are equal."
             else:
-                larger = left if a * d > c * b else right
-                why = f"The shaded part of {larger} reaches farther, so {larger} is larger."
+                larger, smaller = (left, right) if a * d > c * b else (right, left)
+                why = (
+                    f"The shaded part of {larger} reaches farther, so {larger} is larger"
+                    f" and {smaller} is smaller."
+                )
             speech = f"Both bars show the same whole. {why}"
         else:
             total, shaded, kept = b * d, b * c, a * c

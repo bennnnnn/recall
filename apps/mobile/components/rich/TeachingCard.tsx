@@ -202,7 +202,12 @@ function FractionPicture({ spec, styles }: { spec: TeachingSpec; styles: Styles 
     <View style={styles.fractionRows}>
       {records(spec.rows).map((row, index) => (
         <View key={index}>
-          <Text style={styles.strong}>{text(row.label)}</Text>
+          {/* A sum's own bar is labelled with its answer, which is LaTeX. */}
+          {text(row.label).includes("\\") ? (
+            <MathText latex={text(row.label)} />
+          ) : (
+            <Text style={styles.strong}>{text(row.label)}</Text>
+          )}
           <View style={styles.fractionBar} testID="fraction-bar">
             {Array.from({ length: Number(row.slots) }, (_, slot) => {
               const filled = slot < Number(row.filled);
