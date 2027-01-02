@@ -20,6 +20,43 @@ from __future__ import annotations
 
 import re
 
+_ASSIGNMENT = r"(?:of|(?:is\s+)?equal\s+to|equals|is|[=:])"
+_INDEX_VALUE = (
+    rf"(?:(?:refractive\s+index|index\s+of\s+refraction)\s*{_ASSIGNMENT}?"
+    rf"|n(?:_?[12])?\b\s*{_ASSIGNMENT})\s*"
+    r"(-?\d+(?:\.\d+)?)(?!\w|\.\d|\s*[-+*/^])"
+)
+REFRACTIVE_INDEX = re.compile(r"\b" + _INDEX_VALUE, re.IGNORECASE)
+# The index the words give the air itself: written beside it ("from air (n = 1.0003)", "from
+# air, whose refractive index is 1"), never one further on.
+_INCIDENT_AIR = re.compile(r"\bfrom\s+(?:the\s+)?(?:air|(?:a\s+)?vacuum)\b")
+_BESIDE_AIR = re.compile(
+    r"[\s,(]*(?:(?:of|with|has|having|which|that|whose|where|is|an?|the|absolute|its)\s+){0,4}"
+    + _INDEX_VALUE,
+    re.IGNORECASE,
+)
+MEDIUM_TRANSITION = re.compile(
+    # A comparison with a value ("index equal to 1") stays in its medium.
+    r"\b(?:(?<!equal )to|into|through|enters?|entering|strikes?|hits?|(?:up)?on(?:to)?)\b",
+    re.IGNORECASE,
+)
+
+
+def incident_air_index(lower: str) -> float | None:
+    """The index the question states for the air or vacuum the light comes from."""
+    source = _INCIDENT_AIR.search(lower)
+    stated = _BESIDE_AIR.match(lower, source.end()) if source else None
+    return float(stated[1]) if stated else None
+
+
+def implied_incident_index(lower: str) -> float | None:
+    """Air's own index, unless the words beside it state one: the destination's ("from air at
+    40°. The refractive index of glass is 1.5") never takes its place."""
+    if not _INCIDENT_AIR.search(lower) or incident_air_index(lower) is not None:
+        return None
+    return 1.0
+
+
 # "biconcave" and "double-concave" too; a plane mirror beside a convex lens is no convex mirror.
 _CONVEX = re.compile(r"convex\b")
 _CONCAVE = re.compile(r"concave\b")

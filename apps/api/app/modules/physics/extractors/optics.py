@@ -22,7 +22,7 @@ from app.modules.physics.extractors.optics_laws import (
     image_distance,
 )
 from app.modules.physics.extractors.unit_patterns import NUMBER
-from app.modules.physics.optic_elements import diverging_element
+from app.modules.physics.optic_elements import REFRACTIVE_INDEX, diverging_element
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.text.text_match import has_equation
@@ -142,11 +142,23 @@ def _reflection_intent(cleaned: str) -> PhysicsIntent | None:
     )
 
 
+_NUMBERED_INDEX = re.compile(r"\bn[12]\s*=\s*" + NUMBER, re.IGNORECASE)
+_NO_BARE_INDEX = re.compile(
+    r"\b(?:fringes?|slits?|gratings?|maxim\w+|minim\w+|interference|orders?|polari[sz]ers?"
+    r"|filters?|polaroids?|malus"
+    r"|lens(?:es)?|mirrors?)\b"
+)
+
+
 def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _OPTICS_CUES):
         return None
-    without_index_assignments = re.sub(r"\bn[12]\s*=\s*" + NUMBER, "", cleaned, flags=re.I)
+    # Beside fringes a bare n is the order ("the bright fringe n = 3"), and beside polarizers
+    # how many there are ("n = 3 ideal polarizers"), never an index. A lens whose medium's
+    # index is given ("immersed in water (n = 1.33)") has no focal length of its own there.
+    indices = _NUMBERED_INDEX if _NO_BARE_INDEX.search(lower) else REFRACTIVE_INDEX
+    without_index_assignments = indices.sub("", cleaned)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None
     # The image's place and size asked together, any element: signs said in words.

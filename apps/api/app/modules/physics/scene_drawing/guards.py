@@ -20,6 +20,7 @@ from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.motion import read_motion
+from app.modules.physics.optic_elements import MEDIUM_TRANSITION
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
@@ -44,8 +45,12 @@ _FROM_SURFACE = re.compile(
     re.IGNORECASE,
 )
 # Light coming from a medium the description gives no index for: "from water into glass".
+# Not what an angle is measured from ("30° from the normal as it hits a glass block"), and
+# within its own sentence.
 _FROM_MEDIUM = re.compile(
-    r"\bfrom\s+(?:the\s+)?(?!air\b|vacuum\b)[a-z]+\b[^;?!]{0,40}?\b(?:into|enters?|to)\b",
+    r"\bfrom\s+(?!(?:(?:the|an?|its)\s+)?(?:air|vacuum|normal|vertical|horizontal|surface"
+    r"|perpendicular)\b)[a-z]+\b"
+    r"(?:[^.;?!]|\.(?=\d)){0,40}?" + MEDIUM_TRANSITION.pattern,
     re.IGNORECASE,
 )
 # Two moving bodies the words put on one line, the same way.
@@ -61,7 +66,6 @@ _SIDES = re.compile(r"\b(east|west|north|south|left|right)\b", re.IGNORECASE)
 _DIVERGING = re.compile(r"\b(?:diverging|concave)\b", re.IGNORECASE)
 _CONVERGING = re.compile(r"\b(?:converging|convex)\b", re.IGNORECASE)
 _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
-_INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
 _HUNG = re.compile(r"\b(?:hang|hangs|hanging|hung|suspended)\b", re.I)
 _VERTICAL_SPRING = re.compile(
@@ -161,9 +165,9 @@ def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
         return _FROM_MEDIUM.search(stated.text) is not None
     if came.start > into.start:
         return True
-    before = stated.text[max(0, came.start - 40) : came.start]
+    before = stated.text[stated.sentence_start(came) : came.start]
     between = stated.text[came.end : into.start]
-    return _FROM.search(before) is None or _INTO.search(between) is None
+    return _FROM.search(before) is None or MEDIUM_TRANSITION.search(between) is None
 
 
 def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:

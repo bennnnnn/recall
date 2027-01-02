@@ -20,8 +20,10 @@ from app.modules.physics.extractors.unit_patterns import (
     VELOCITY_UNIT_PATTERN,
 )
 from app.modules.physics.optic_elements import (
+    REFRACTIVE_INDEX,
     converging_element,
     diverging_lens,
+    incident_air_index,
     inverted_image,
     places_named,
     signed_distances,
@@ -122,15 +124,7 @@ def _lens_power(cleaned: str) -> PhysicsIntent | None:
 
 def _index_values(cleaned: str) -> list[float]:
     """Every refractive index the question writes."""
-    return [
-        float(m.group(1))
-        for m in re.finditer(
-            r"(?:refractive\s+index|index\s+of\s+refraction)\s*(?:of|is|=)?\s*"
-            r"(-?\d+(?:\.\d+)?)",
-            cleaned,
-            re.IGNORECASE,
-        )
-    ]
+    return [float(m[1]) for m in REFRACTIVE_INDEX.finditer(cleaned)]
 
 
 def _critical_angle(cleaned: str) -> PhysicsIntent | None:
@@ -230,8 +224,11 @@ def _refractive_index(cleaned: str) -> PhysicsIntent | None:
     angles = _refraction_angles(cleaned)
     if angles is None or (len(angles) == 2 and light_starts_inside(cleaned.lower())):
         return None
-    # n = sin(t1) / sin(t2) when both angles are given and the index is not.
-    if len(angles) == 2 and not index_values:
+    # The inverse law assumes unit incident index. A stated unit value
+    # belongs to that assumption only inside the incident air clause.
+    if len(angles) == 2 and (
+        not index_values or (index_values == [1.0] and incident_air_index(cleaned.lower()) == 1.0)
+    ):
         return PhysicsIntent(
             kind="optics",
             physics_op="refractive_index",
@@ -244,7 +241,9 @@ def _refractive_index(cleaned: str) -> PhysicsIntent | None:
         VELOCITY_UNIT_PATTERN,
         ("travels", "speed", "in glass", "in water", "in the medium"),
     )
-    if medium_speed is not None and not index_values:
+    # Air's own index is no answer to what the light's speed in the medium asks.
+    of_air = incident_air_index(cleaned.lower())
+    if medium_speed is not None and all(value == of_air for value in index_values):
         return PhysicsIntent(
             kind="optics",
             physics_op="refractive_index",

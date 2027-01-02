@@ -6,7 +6,8 @@ used once. Every other quantity the question states must be one the scene can le
 (a slope's length beside the block on it), or the question is another situation than the
 scene draws: a pushing force, a pulley's moment of inertia, a time the scene would contradict.
 A quantity is a number with a unit, or a decimal a pure number may be (a coefficient, an
-index); a bare whole number is no quantity ("Question 3", "2 significant figures").
+index), or a whole number assigned to g, an index or a starting speed. Any other bare whole
+number is no quantity ("Question 3", "2 significant figures", "at t = 1").
 """
 
 from __future__ import annotations
@@ -14,18 +15,24 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.core.readings import reading
 from app.modules.physics.extractors.cues import FROM_REST_RE
+from app.modules.physics.extractors.stated_constant import GRAVITY, statements
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.givens import PHYSICS_UNITS
+from app.modules.physics.optic_elements import REFRACTIVE_INDEX
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.stem.latex_markup import without_markup
 from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
+
+# Unitless zero is dimension-independent. It represents a speed only
+# when it is the assigned initial velocity of a body starting at rest.
+_INITIAL_VELOCITY = re.compile(r"\b(?:u|v_?(?:0|i)|initial (?:speed|velocity))\s*=\s*$", re.I)
 
 # A clause that sets a condition ("if the second starts 2 s later"), and a delay after a time.
 # The clause must still be open at the time: "If it is dropped, how fast is it after 3 s?" asks.
@@ -134,10 +141,22 @@ class Stated:
     @classmethod
     def of(cls, text: str) -> Stated:
         plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
+        # Index labelled numbers once. Scanning the entire worksheet for
+        # each dimensionless value made scene validation quadratic.
+        gravity = {m.start(1) for m, _ in statements(plain, GRAVITY)}
+        indices = {m.start(1) for m in REFRACTIVE_INDEX.finditer(plain)}
         quantities = [
-            given
+            # Apply the solver's implicit SI unit only to a labelled g.
+            # An index or another dimensionless assignment remains distinct.
+            replace(given, dimension=dimension_of("m/s^2"), unit="m/s^2", si=given.value)
+            if given.dimension is None and given.start in gravity
+            else given
             for given in read_givens(plain, PHYSICS_UNITS)
-            if given.dimension is not None or "." in plain[given.start : given.end]
+            if given.dimension is not None
+            or given.start in indices
+            or given.start in gravity
+            or "." in plain[given.start : given.end]
+            or _INITIAL_VELOCITY.search(plain, max(0, given.start - 32), given.start)
         ]
         return cls(plain, quantities)
 
@@ -220,11 +239,13 @@ class Stated:
     def _at_rest(self, given: Given) -> bool:
         """A starting speed of 0 beside words that start the body from rest ("released from
         rest ... u = 0 m/s"): the scenes that start from rest draw it."""
-        return (
-            given.dimension == dimension_of("m/s")
-            and given.value == 0
-            and starts_from_rest(self.text)
-        )
+        if given.value != 0:
+            return False
+        speed = given.dimension == dimension_of("m/s")
+        if given.dimension is None:
+            prefix = self.text[max(0, given.start - 32) : given.start]
+            speed = _INITIAL_VELOCITY.search(prefix) is not None
+        return speed and released_from_rest(self.text)
 
     def restated(self, given: Given) -> bool:
         """``given`` names again a value one of the scene's parts took ("the 8 N force")."""
@@ -263,7 +284,7 @@ class Stated:
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the
         question asks about, never one it states ("it lands 4 s later")."""
-        start = max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
+        start = self.sentence_start(given)
         end_match = _SENTENCE_END.search(self.text, given.end)
         asked = end_match is not None and end_match.group() == "?"
         return asked or ASK_VERBS.search(self.text[start : given.start]) is not None
@@ -283,11 +304,24 @@ class Stated:
         # A time before another's follows the unit: "2 s before" (review of #3124).
         return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
 
+    def sentence_start(self, given: Given) -> int:
+        return max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
+
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""
         start = max((m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0)
         end_match = _SENTENCE_END.search(self.text, given.end)
         return self.text[start : end_match.start() if end_match else len(self.text)]
+
+
+# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
+_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
+
+
+def released_from_rest(text: str) -> bool:
+    """The body starts from rest ("released from rest", "falls from rest", the scenes'
+    ``starts_from_rest``) or is let go ("dropped")."""
+    return starts_from_rest(text) or _LET_GO.search(plain_text(text)) is not None
 
 
 def starts_from_rest(text: str) -> bool:

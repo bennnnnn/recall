@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.modules.physics.optic_elements import LIGHT_INSIDE_MARKER
+from app.modules.physics.optic_elements import LIGHT_INSIDE_MARKER, implied_incident_index
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 from app.services.law_binding.words import angle_to
 
@@ -157,9 +157,9 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "n_1",
                 dimensionless=True,
                 words=("from", "leaves", "travelling in", "traveling in"),
-                # Not "in air": "the angle of refraction in air" puts the asked angle there, and
-                # read as n₁ = 1 light from glass went 19.5° for 48.6°.
-                implied=(("from air", 1.0), ("from a vacuum", 1.0)),
+                # Reserve the incident index before binding the destination
+                # unless the incident material carries its own stated index.
+                implied_by=implied_incident_index,
                 fallback="incident_from_air",
             ),
             var(

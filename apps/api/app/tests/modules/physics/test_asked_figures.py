@@ -358,6 +358,15 @@ def test_an_overtone_draws_nothing() -> None:
     assert _drawn(question, [], block) == []
 
 
+@pytest.mark.parametrize("extra", [{}, {"g": "10 m/s²"}])
+def test_implicit_gravity_unit_is_shared_with_fall_scenes(extra: dict[str, str]) -> None:
+    question = "A ball is dropped from a height of 20 m. Find the time to ground. Use g=10."
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m", **extra}}
+    (scene,) = _drawn(question, [], block)
+    assert scene["type"] == "projectile_motion"
+    assert not _drawn(question.replace("g=10", "n=10"), [], block)
+
+
 def test_animation_uses_the_stated_fall_and_does_not_answer_a_different_question() -> None:
     from app.modules.physics.extract import extract_physics_intent
 
@@ -425,3 +434,21 @@ def test_flat_and_nested_descriptions_reach_illustrations(
 ) -> None:
     (scene,) = _drawn(question, [], block)
     assert scene["title_key"] == "illustration"
+
+
+@pytest.mark.parametrize("name", ["u", "v0", "initial velocity"])
+def test_labelled_zero_at_rest(name: str) -> None:
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m"}}
+    text = (
+        f"A ball is dropped from rest ({name} = 0) from a height of 20 m. Find the time to ground."
+    )
+    assert _drawn(text, [], block)
+    assert not _drawn(text.replace(name + " =", "n ="), [], block)
+    assert not _drawn(text.replace("= 0", "= 2"), [], block)
+
+
+def test_release_uses_the_same_initial_speed_as_a_rest_statement() -> None:
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m"}}
+    text = "A ball is dropped. Given v0 = 0 and h0 = 20 m, how long until it hits?"
+    assert _drawn(text, [], block)
+    assert not _drawn(text.replace("v0 = 0", "v0 = 6"), [], block)

@@ -18,10 +18,8 @@ from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.force_mentions import air_resistance_set_aside, air_resistance_stated
 from app.modules.physics.givens import scan_givens
-from app.modules.physics.scene_drawing.values import plain_text, starts_from_rest
+from app.modules.physics.scene_drawing.values import plain_text, released_from_rest
 
-# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
-_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
 _VEHICLE = (
     r"(?:plane|aircraft|aeroplane|airplane|jet|helicopter|train|car|truck|lorry|bus|ship|boat"
     r"|vehicle|platform|balloon|lift|elevator)"
@@ -55,12 +53,6 @@ _ALONG_A_SLOPE = re.compile(
     re.IGNORECASE,
 )
 _ACCELERATION = "[length]^1 * [time]^-2"
-
-
-def released_from_rest(text: str) -> bool:
-    """The body starts from rest ("released from rest", "falls from rest", the scenes'
-    ``starts_from_rest``) or is let go ("dropped")."""
-    return starts_from_rest(text) or _LET_GO.search(plain_text(text)) is not None
 
 
 def falls_at_g(acceleration: float, text: str, g: float | None = None) -> bool:
