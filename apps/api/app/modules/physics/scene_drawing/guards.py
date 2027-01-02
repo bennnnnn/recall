@@ -277,11 +277,27 @@ def released_compressed(text: str) -> bool:
     return _SQUEEZED.search(text) is not None and _PULLED_OUT.search(text) is None
 
 
+# The picture's wall stands on the left.
+_WALL_ON_THE_RIGHT = re.compile(
+    r"\b(?:wall|support|post|block|end)\s+(?:is\s+)?(?:on|at|to)\s+(?:the|its)\s+(?:far\s+)?right\b"
+    r"|\bright[\s-]+hand\s+(?:wall|support|end)\b|\bright\s+(?:wall|support)\b",
+    re.I,
+)
+
+
 def _horizontal_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Only a single mass and ideal spring moving along a level surface."""
     text = stated.text
     if _NOT_HUNG.search(text) is None or any(
-        pattern.search(text) for pattern in (_SPRINGS, _HUNG, _VERTICAL_SPRING, _SLOPED, _LINKAGE)
+        pattern.search(text)
+        for pattern in (
+            _SPRINGS,
+            _HUNG,
+            _VERTICAL_SPRING,
+            _SLOPED,
+            _LINKAGE,
+            _WALL_ON_THE_RIGHT,
+        )
     ):
         return True
     lower = text.lower()

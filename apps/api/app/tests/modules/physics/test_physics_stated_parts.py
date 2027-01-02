@@ -453,6 +453,7 @@ def test_every_part_of_a_launch_uses_the_same_force_assumptions(
     [
         "find and graph the mass decayed",
         "calculate and chart the mass lost",
+        "find and graph the mass decomposed",
     ],
 )
 def test_a_drawing_that_shares_the_ask_s_object_keeps_it(ask: str) -> None:

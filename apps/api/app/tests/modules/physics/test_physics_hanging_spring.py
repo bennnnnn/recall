@@ -331,6 +331,11 @@ def test_the_illustration_cannot_flatten_a_different_system(setup: str) -> None:
     assert _scene(_HORIZONTAL.replace("horizontal spring", setup), [], _HORIZONTAL_BLOCK) is None
 
 
+def test_a_wall_said_to_be_on_the_right_is_never_drawn_on_the_left() -> None:
+    right = f"{_HORIZONTAL} The spring is attached to a wall on the right."
+    assert _scene(right, [], _HORIZONTAL_BLOCK) is None
+
+
 def test_the_illustration_cannot_change_a_stated_displacement() -> None:
     assert _scene(_HORIZONTAL.replace("0.1 m", "0.2 m"), [], _HORIZONTAL_BLOCK) is None
 
