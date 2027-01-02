@@ -8,7 +8,7 @@ describe("chromeFade", () => {
     // 6-digit hex today. Assert the output is always a real color, not a
     // format-specific special case.
     for (const theme of [lightTheme, darkTheme]) {
-      for (const stop of [...topChromeFadeColors(theme), ...bottomChromeFadeColors(theme)]) {
+      for (const stop of [...topChromeFadeColors(theme), ...bottomChromeFadeColors(theme.bg)]) {
         expect(stop === theme.bg || /^rgba\(\d+, \d+, \d+, [\d.]+\)$/.test(stop)).toBe(true);
       }
     }
@@ -21,13 +21,13 @@ describe("chromeFade", () => {
   });
 
   it("bottom fade starts fully transparent and ends solid", () => {
-    const stops = bottomChromeFadeColors(darkTheme);
-    expect(stops[0]).toBe(withAlpha(darkTheme.bg, 0));
-    expect(stops[stops.length - 1]).toBe(darkTheme.bg);
+    const stops = bottomChromeFadeColors(darkTheme.elevated);
+    expect(stops[0]).toBe(withAlpha(darkTheme.elevated, 0));
+    expect(stops[stops.length - 1]).toBe(darkTheme.elevated);
   });
 
   it("drawer header stays solid in the status bar and fades across the title row", () => {
-    const fade = drawerHeaderFade(lightTheme, 67, 125);
+    const fade = drawerHeaderFade(lightTheme.bg, 67, 125);
     expect(fade.colors[0]).toBe(lightTheme.bg);
     expect(fade.colors[1]).toBe(lightTheme.bg);
     expect(fade.colors[3]).toBe(withAlpha(lightTheme.bg, 0));

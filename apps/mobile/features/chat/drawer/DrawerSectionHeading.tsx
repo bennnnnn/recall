@@ -9,12 +9,7 @@ import { Type, Weight } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 
-/**
- * A date group's heading in the drawer ("Today", "Yesterday"): sentence case, smaller and
- * lighter than the chat titles under it, with room above; every group after the first opens
- * on a hairline (the nav's own line sets off the first), so a heading reads as a heading,
- * not one more chat (owner, 2026-12-07).
- */
+/** Smaller headings and extra space separate date groups in the drawer. */
 export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: {
   title: string;
   first: boolean;
@@ -72,10 +67,5 @@ const makeStyles = (theme: Theme) =>
     first: { marginTop: Space.md },
     // Its room is its own to tap: a list's cell takes no touch from outside it.
     firstMonth: { paddingTop: Space.md * 2 },
-    later: {
-      marginTop: Space.md,
-      paddingTop: Space.md,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.border,
-    },
+    later: { marginTop: Space.md, paddingTop: Space.md },
   });

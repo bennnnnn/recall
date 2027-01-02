@@ -160,7 +160,7 @@ export function makeConversationRowStyles(theme: Theme): ConversationRowStyles {
     // Wash already signals active — keep ink on theme.text, just bolder.
     titleActive: { ...Weight.bold },
     rowActive: {
-      backgroundColor: theme.surfaceAlt,
+      backgroundColor: theme.control,
       borderRadius: Radius.sm,
       marginHorizontal: Space.xs,
       paddingHorizontal: Space.xs,

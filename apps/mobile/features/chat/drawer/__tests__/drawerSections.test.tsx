@@ -155,7 +155,7 @@ it("gives a month at the top of the list room to be tapped inside its own cell",
   expect(box.paddingTop + title.lineHeight + box.marginBottom).toBeGreaterThanOrEqual(44);
 });
 
-it("sets each heading off from the chats: smaller, semibold, and a line before every group but the first", async () => {
+it("separates groups with space and smaller headings without divider lines", async () => {
   const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
   const view = await drawer();
   const headings = view.getAllByRole("header").map((heading) => StyleSheet.flatten(heading.props.style));
@@ -165,9 +165,8 @@ it("sets each heading off from the chats: smaller, semibold, and a line before e
     expect(style.fontSize).toBeLessThan(row.fontSize);
     expect(style.textTransform).toBeUndefined();
   }
-  // The nav's own line sets off the first group; each later one opens on a hairline.
-  expect(headings[0].borderTopWidth).toBeUndefined();
-  for (const style of headings.slice(1)) expect(style.borderTopWidth).toBeGreaterThan(0);
+  for (const style of headings) expect(style.borderTopWidth).toBeUndefined();
+  for (const style of headings.slice(1)) expect(style.paddingTop).toBeGreaterThan(0);
 });
 
 // Review of #3168: a re-read's cut spares the rows on screen, so the list says where it is.
