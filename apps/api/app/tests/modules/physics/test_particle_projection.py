@@ -198,6 +198,8 @@ def test_a_signed_velocity_gives_a_positive_force() -> None:
         "A charge of 2 C moves at 10 m/s in a 0.4 T magnetic field parallel to its velocity.",
         "A charge of 2 C moves at 10 m/s in a 0.4 T magnetic field. The field is parallel to its"
         " direction of motion.",
+        "A charge of 2 C moving at 10 m/s enters a 0.4 T magnetic field parallel to the field"
+        " lines.",
         "A 2 m wire carries 5 A in a 0.4 T magnetic field parallel to the wire.",
         "A 2 m wire carries 5 A in a 0.4 T magnetic field directed along the wire.",
     ],

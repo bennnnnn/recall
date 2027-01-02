@@ -273,7 +273,7 @@ _FIELD_ALONG_CARRIER = re.compile(
     r"\bfields?\b[^.;?!]{0,40}\b(?:(?:anti[- ]?)?parallel\s+(?:to|with)|along|opposite\s+to"
     r"|in\s+the\s+(?:same\s+)?direction\s+(?:as|of))\s+(?:the\s+|its\s+|their\s+|this\s+)?"
     r"(?:\w+(?:['\u2019]s)?\s+){0,3}?(?:velocity|speed|motion|travel|path|wires?|conductor|rod"
-    r"|currents?|charges?|particles?|protons?|electrons?)\b",
+    r"|currents?|charges?|particles?|protons?|electrons?|field\s+lines?)\b",
     re.I,
 )
 
