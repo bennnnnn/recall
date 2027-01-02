@@ -67,7 +67,7 @@ def _signed_measurements(text: str) -> list[tuple[float, str]]:
     # A set of signs need not identify which measurement has which sign.
     # Avoid silently assigning positive labels to an unresolved pair.
     if any(not c.named for c in sources):
-        words = named_signs([text], None)
+        words = named_signs([_CONVENTION.sub("", text)], None)
         # "Both have positive charge" says what an unsigned amount already means.
         unplaced = words and -1 in words[0] and len(words[0]) > sum(c.named for c in sources)
         if _OPPOSITE.search(text) or unplaced:
@@ -75,21 +75,46 @@ def _signed_measurements(text: str) -> list[tuple[float, str]]:
     return [(c.sign * abs(q), unit) for (q, unit), c in zip(values, sources, strict=True)]
 
 
-def _electric_interaction(text: str) -> bool:
-    """Read the interaction modifying force independently of the requested properties."""
+# A sign convention signs no charge: "take attraction as negative", "a negative sign means …".
+_CONVENTION = re.compile(
+    r"\b(?:take|taking|treat|consider|count|use|let)\b[^.;?!]{0,60}\b(?:as|be)\s+(?:positive|negative)\b"
+    r"|\b(?:positive|negative)\s+(?:sign|value|answer|force|result)\s+"
+    r"(?:means?|indicates?|shows?|is|represents?)\b"
+    r"|\bpositive\s+or\s+negative\b",
+    re.I,
+)
+# The point-charge law never holds for these, however their charges are written.
+_EXTENDED = re.compile(r"\b(?:capacitors?|plates?|rods?|rings?|wires?|dis[ck]s?|sheets?)\b", re.I)
+_OTHER_FORCE = (
+    r"(?:gravit\w*|weight|friction\w*|normal|magnetic|lorentz|spring|tension|buoyan\w*|drag|lift"
+    r"|centripetal|applied|external|nuclear|contact|resistive|reaction|thrust|table|floor|string"
+    r"|rope|thread|wall|ground|surface|air|earth)"
+)
+_OTHER_BEFORE = re.compile(rf"\b{_OTHER_FORCE}(?:\s+\w+)?$", re.I)
+_OTHER_AFTER = re.compile(
+    rf"^\s*(?:(?:of|due\s+to|from|exerted\s+by|by|that)\s+)?(?:(?:the|a|an)\s+)?{_OTHER_FORCE}\b",
+    re.I,
+)
+_ELECTRIC_BEFORE = re.compile(
+    r"\b(?:electric(?:al)?|electrostatic|coulomb(?:'s)?|the|a|is|are|of|net|mutual|attractive"
+    r"|repulsive|resultant|resulting|total|overall|interaction)$"
+)
+
+
+def _electric_interaction(text: str, *, named: bool) -> bool:
+    """Read the interaction modifying force independently of the requested properties.
+    ``named``: the message says the charges are electric's, so only another interaction's
+    name refuses; else the words before "force" must be among those an electric one takes."""
     ask = ask_clause(text) or text
     # Only the requested force owns the interaction. A later request to
     # illustrate force vectors does not change the quantity to solve for.
     force = re.search(r"\bforces?\b", ask)
     if force is None:
-        return True
+        return named
     prefix = ask[: force.start()].rstrip()
-    return not prefix or bool(
-        re.search(
-            r"\b(?:electric|electrostatic|coulomb(?:'s)?|the|a|is|are|of|net|mutual|attractive|repulsive)$",
-            prefix,
-        )
-    )
+    if _OTHER_BEFORE.search(prefix) or _OTHER_AFTER.match(ask[force.end() :]):
+        return False
+    return named or not prefix or _ELECTRIC_BEFORE.search(prefix) is not None
 
 
 def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
@@ -104,7 +129,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     lower = cleaned.lower()
     # The axial dipole field is not the field of one of its charges.
-    if "dipole" in lower:
+    if "dipole" in lower or ("point" not in lower and _EXTENDED.search(cleaned)):
         return None
     charges = _signed_measurements(cleaned)
     if not named and len(charges) != 2:
@@ -159,7 +184,7 @@ def _extract_electrostatics_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     # Measured charges only disambiguate an unqualified force. A named
     # interaction owns its own question even if the same bodies carry charge.
-    if not _electric_interaction(lower):
+    if not _electric_interaction(lower, named=named):
         return None
     params = {"q1": charges[0][0], "q2": charges[1][0], "r": separation[0]}
     units = {"q1": charges[0][1] or "C", "q2": charges[1][1] or "C", "r": separation[1] or "m"}

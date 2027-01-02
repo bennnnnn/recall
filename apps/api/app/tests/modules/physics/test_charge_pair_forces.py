@@ -258,3 +258,63 @@ def test_a_pair_that_is_not_the_two_stated_charges_declines(question: str) -> No
     """The last one is -0.18 J, never 0.18 J."""
     assert extract_physics_intent(_BODIES + " Find the electric force between them.")
     assert extract_physics_intent(question) is None
+
+
+_PAIR = "Two point charges of +2 μC and +3 μC are separated by 0.30 m. Find the electric force. "
+_SPHERES = "Two 1 kg spheres carrying 2 μC and 3 μC are 0.3 m apart. "
+
+
+# Instructions, a sign convention and the constant itself say nothing about the medium, the
+# charges or the interaction (review of #3439).
+@pytest.mark.parametrize(
+    "question",
+    [
+        _PAIR + "Give your answer in standard form.",
+        _PAIR + "Explain it in detail.",
+        _PAIR + "Explain in simple terms.",
+        _PAIR + "I am in grade 11.",
+        _PAIR + "Use permittivity ε0 = 8.85e-12 F/m.",
+        _PAIR + "The spheres are not in contact.",
+        _PAIR + "What energy is transferred when they are released?",
+        "Two point charges of 2 μC and 3 μC are 0.30 m apart in empty space. Find the electric force.",
+        "Two medium-sized spheres of 2 μC and 3 μC are 0.3 m apart. Find the electric force.",
+        "Two point charges of 2 μC and -3 μC are 0.30 m apart. Find the resultant force.",
+        "Two point charges of 2 μC and -3 μC are 0.30 m apart. Find the total force on each.",
+        "Two point charges of 2 μC and 3 μC are 0.3 m apart. Find the force between them. "
+        "Take attraction as negative.",
+        "Two point charges of 2 μC and 3 μC are 0.3 m apart on a rod. Find the electric force.",
+    ],
+)
+def test_words_beside_the_pair_keep_its_force(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.physics_op == "electric_force", question
+    (force,) = solve_physics(intent).quantities
+    assert force.value == pytest.approx(0.599, abs=0.001)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        _SPHERES + "Find the force of gravitational attraction between them.",
+        _SPHERES + "Find the force due to gravity between them.",
+        _SPHERES + "Find the force the table exerts on one.",
+        _SPHERES + "The force is balanced. Find the tension in the string.",
+        "A parallel-plate capacitor has plates 2 mm apart. One plate holds 3 μC and the other "
+        "-3 μC. Find the force between the plates.",
+        "Two charged rods carry 2 μC and 3 μC and are 0.3 m apart. Find the force between them.",
+        "Two point charges of 2 μC and 3 μC are 0.3 m apart in benzene. Find the electric force.",
+        "Two point charges of 2 μC and 3 μC, 0.3 m apart, are placed in octadecane. "
+        "Find the electric force.",
+        _PAIR + "Use permittivity ε = 2e-11 F/m.",
+    ],
+)
+def test_another_force_body_or_medium_is_no_point_pair(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is None or intent.physics_op != "electric_force", question
+
+
+def test_a_region_of_space_is_no_medium() -> None:
+    intent = extract_physics_intent(
+        "The electric field in a region of space is 5000 N/C. Find the energy density."
+    )
+    assert intent is not None and intent.physics_op == "electric_energy_density"
