@@ -262,7 +262,8 @@ def _read_chains(reply: str, question: str) -> Reading:
                 after = unit_word(reply[at + len(segment) : at + len(segment) + _AFTER])
                 reading.claims += claims_in(parts, lambda n: _known(env, n, unknowns), after)
         else:
-            env.line_units = _units_of(name, segment) | _units_of(name, after_it and after_it[0])
+            goes_on = after_it[0] if after_it and after_it[1] else None
+            env.line_units = _units_of(name, segment) | _units_of(name, goes_on)
             _statement(name, parts, starts, follows, env, reading, walk)
     reading.cards += [_card_chain(card, reading.chains, walk, env) for card in cards]
     return reading

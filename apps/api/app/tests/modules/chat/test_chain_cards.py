@@ -638,3 +638,21 @@ def test_a_slip_on_a_line_in_metres_is_no_conversion() -> None:
     )
     corrected, _ = held_to_chains(working + _card(r"P = 471.6\,\mathrm{m}"), "")
     assert "6.3" in corrected
+
+
+def test_a_length_put_in_for_a_speed_in_centimetres_a_second_is_in_them() -> None:
+    working = (
+        "$d = 2.35\\,\\mathrm{m}$\n$t = 2\\,\\mathrm{s}$\n"
+        "$v = \\frac{d}{t} = \\frac{235}{2} = 117.5\\,\\mathrm{cm/s}$"
+    )
+    reply = working + _card(r"v = 117.5\,\mathrm{cm/s}")
+    corrected, notes = held_to_chains(reply, "")
+    assert corrected == reply
+    assert notes.slip is None
+
+
+def test_another_part_s_unit_excuses_no_slip() -> None:
+    first = "$L_0 = 2.35\\,\\mathrm{m}$\n$L = 2L_0 = 2 \\times 235 = 470\\,\\mathrm{m}$"
+    second = "\n\n## (b)\n\n$L = 2 \\times 235 = 470\\,\\mathrm{cm}$"
+    corrected, _ = held_to_chains(first + _card(r"L = 470\,\mathrm{m}") + second, "")
+    assert "4.7" in corrected

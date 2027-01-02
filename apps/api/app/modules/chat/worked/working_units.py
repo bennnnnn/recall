@@ -251,11 +251,14 @@ def written_in(number: str, value: float, unit: str, written: set[str]) -> bool:
         read = quantity_unit(other)
         if kind is None or read is None:
             continue
-        # A length put in for an area in cm² is in cm.
-        power = next((n for n in (1, 2, 3) if (kind**n).dimensionality == read.dimensionality), 0)
-        size = (in_base_units(1.0, other) or 0.0) ** (1 / power) if power else 0.0
-        if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
-            return True
+        # A length put in for an area in cm², or for a speed in cm/s, is in cm.
+        for one in (other, *(str(name) for name in read._units)):
+            unit_of = quantity_unit(one)
+            if unit_of is None or unit_of.dimensionality != kind.dimensionality:
+                continue
+            size = in_base_units(1.0, one)
+            if size and abs(float(number) - value / size) <= half_place(number) * ROUNDING_EDGE:
+                return True
     return False
 
 
