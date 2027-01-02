@@ -321,9 +321,9 @@ def _numbered_blocks(
             _extend_new(lines, split_equality_chain(answer))
         # A state shown already says nothing new, unless the step keeps or rejects roots:
         # "Reject values outside the domain" ends on a root its factor's move reached.
-        if not any(_state_key(line) not in shown for line in lines) and not _SETTLES.match(
-            step.label
-        ):
+        # A row of a system keeps its number: two rows that come to one equation are two moves.
+        said = any(_state_key(line) not in shown for line in lines)
+        if not said and not _SETTLES.match(step.label) and not _ROW_MOVE.search(step.label):
             continue
         shown.update(_state_key(line) for line in lines)
         reason = step.reason if include_reasons else None
@@ -334,6 +334,7 @@ def _numbered_blocks(
 
 
 _OR = re.compile(r"\s*\\text\{\s*or\s*\}\s*")
+_ROW_MOVE = re.compile(r"\b(?:from|to) equation \(\d+\)$|^Divide equation \(\d+\)")
 _SETTLES = re.compile(r"^(?:Check and reject|Reject)\b")
 
 

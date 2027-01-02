@@ -480,13 +480,22 @@ def _verified_block_inequality(
     return finish_with_answer(lines, answer, key_steps=key_steps, given_latex=given)
 
 
+_CHECKS_BY = re.compile(
+    r"\b(?:check|verify)\b(?:\s+(?:it|them|(?:the|your|each|both)?\s*(?:answers?|solutions?|values?)))?"
+    r"\s+by\s+substitut\w+",
+    re.IGNORECASE,
+)
+
+
 def _verified_block_system(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
     if not intent.system_equations:
         return None
     request = intent._request_text or ""
-    method = classify_math_response_intent(request).requested_method
+    # "Check the solution by substitution" names how to check, not how to solve.
+    asked = _CHECKS_BY.sub("", request)
+    method = classify_math_response_intent(asked).requested_method
     sys_input = SystemOfEquationsInput(
         equations=intent.system_equations,
         variables=intent.system_variables or ["x", "y"],
