@@ -98,6 +98,11 @@ _CLOSING = re.compile(
     r"|(?:many\s+)?(?:thanks|thank\s+you|thx|cheers)(?:\s+(?:in\s+advance|so\s+much|a\s+lot))?)",
     re.I,
 )
+# ", showing all working": the same request, said at the end of the question.
+_SHOWING = re.compile(
+    r"(?:,|(?<!\s))\s+showing\s+(?:(?:me|all|your|the|full|of)\s+){0,3}(?:work(?:ings?)?|steps?)\s*[.!?]*$",
+    re.I,
+)
 # Who has the sample, before its measurement: "A chemist weighs out 10.0 g of NaCl." The
 # sample is what follows; a word about what it is ("an impure sample weighs") is a condition
 # and stays.
@@ -213,7 +218,9 @@ def _substance(name: str) -> tuple[str, str | None] | None:
     for label in _aliases(bare):
         identity, state = split_phase(label, case_sensitive=True)
         found = _formula(identity)
-        if not found or (formula and formula != found) or (phase and state and phase != state):
+        # NaOAc is the CH3COONa its name writes: one substance, two spellings.
+        other = formula and parse_formula(formula) != parse_formula(found or "")
+        if not found or other or (phase and state and phase != state):
             return None
         formula, phase = found, phase or state
     return (formula, phase) if formula else None
@@ -454,7 +461,7 @@ def _without_closing(text: str) -> str:
     """Take off the thanks and the requests about the answer's form, in any order: none
     of them changes what is asked."""
     while True:
-        bare = without_answer_only(text)
+        bare = _SHOWING.sub("", without_answer_only(text))
         sentence = max((m.end() for m in _CLAUSE_BREAK.finditer(bare)), default=0)
         if sentence and _CLOSING.fullmatch(bare[sentence:].strip(" .!,")):
             bare = _JOIN.sub("", bare[:sentence]).rstrip()

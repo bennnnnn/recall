@@ -775,6 +775,8 @@ def test_an_unclear_molar_mass_declines(extra: str) -> None:
     [
         ("How many moles are in 9.8 g of H2SO4? Show your work.", "0.10 mol"),
         ("Find the mass of 2.00 mol of H2O. Show your work.", "36.0 g"),
+        ("Find the mass of 2.00 mol of H2O, showing all working.", "36.0 g"),
+        ("Find the mass of 2.00 mol of sodium acetate (NaOAc).", "164 g"),
         ("How many moles are in 25 g of CaCO3? Thanks!", "0.25 mol"),
         ("How many moles are in 36 g of water? Explain why.", "2.0 mol"),
         ("How do I find the number of moles in 36 g of water?", "2.0 mol"),
