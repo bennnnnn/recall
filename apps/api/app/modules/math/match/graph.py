@@ -591,7 +591,7 @@ _LINE_TARGET = re.compile(
     rf"(?:\bvertical(?:\s+line)?\s+|{_COMMAND}{_LINE})(?:at|where|for)\s+x\s*$"
 )
 _SHOW_TARGET = re.compile(rf"\bshow\s+(?:me\s+)?(?:{_LINE}(?:(?:at|where)\s+)?)?x\s*$")
-_NEXT_COORDINATE = rf"[,;]\s*[+\u2212-]?\s*{DECIMAL}"
+_NEXT_COORDINATE = rf"[,;]\s*(?:x\s*=\s*)?[+\u2212-]?\s*{DECIMAL}"
 # "x = 1, .5, .25", and the same letter given value after value ("x=1, x=2, x=3").
 COORDINATE_LIST = re.compile(
     rf"(?P<of>[xy])\s*=\s*[+\u2212-]?\s*{DECIMAL}\s*"
