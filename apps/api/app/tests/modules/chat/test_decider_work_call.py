@@ -9,6 +9,7 @@ answer, a failure, the reply's wait, a Stop) ends it, metered when it finished.
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -256,7 +257,7 @@ class _LessonDecider(_Decider):
     async def __call__(
         self, _settings: Any, *, questions: dict[str, Any], **kwargs: Any
     ) -> DeciderReply:
-        if "goes_on" not in questions:
+        if not {"goes_on", "counting"} & set(questions):
             return await super().__call__(_settings, questions=questions, **kwargs)
         self.asked.append(set(questions))
         await asyncio.sleep(self.lesson_delay)
@@ -291,3 +292,19 @@ async def test_the_cards_questions_are_a_call_of_their_own(
     # Late, the cards go unread and the turn goes on as it would without them.
     assert fields["card_picks"] == (["none", "b"] if read else None)
     assert fields["goes_on"] is (True if read else None)
+
+
+@pytest.mark.wall_clock
+@pytest.mark.asyncio
+async def test_a_late_arithmetic_card_holds_up_no_reply(
+    monkeypatch: pytest.MonkeyPatch, metered: list[float]
+) -> None:
+    """Asked of every line after a small sum, "thanks" too, it waits the short grace."""
+    monkeypatch.setattr(decider_gateway, "decide", _LessonDecider(lesson_delay=3.0))
+    question = {"counting": {"type": "choice", "instructions": "?", "criteria": {"show": "x"}}}
+    started = time.monotonic()
+    fields = await decider_read.decide_turn(
+        isolated_settings(), "thanks", has_earlier=True, seconds=2.0, lesson=question
+    )
+    assert fields is not None and fields["counting"] is None
+    assert time.monotonic() - started < 1.0

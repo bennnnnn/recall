@@ -1,4 +1,5 @@
 {
+  "chat.count_tap": "Tap to count",
   "app.name": "Raylem",
   "chat.archive": "Archive",
   "chat.archive_failed": "Couldn't archive this chat. Try again.",

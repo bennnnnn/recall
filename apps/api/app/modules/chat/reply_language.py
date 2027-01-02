@@ -29,6 +29,7 @@ from typing import Any
 from app.core.validation import LOCALE_NAMES, normalize_locale_code, unify_devanagari
 from app.modules.chat.prompt_constants.reply_missed import says_it_missed_in_english
 from app.modules.todos import language_evidence
+from app.modules.turn_reading.readable import unreadable
 from app.services.text.md_fence_scan import without_fences
 from app.services.text.text_normalize import straighten_apostrophes
 
@@ -254,6 +255,22 @@ def reply_language_hint(
         f"Write this reply in {name}, the language of the user's message, whatever a saved "
         "memory or an earlier reply says."
     )
+
+
+def allows_english_lesson(
+    query: str, prior: Sequence[tuple[str, str]], instructions: Any, locale: str | None
+) -> bool:
+    """Defer to the model when an English-only card would override the reply language."""
+    if unreadable(query, locale):
+        return False
+    earlier = [line for role, line in prior if role == "user"]
+    if _instructions_name_a_language(instructions) or _TRANSLATE.search(unify_devanagari(query)):
+        return False
+    named = _newest_named(query, earlier)
+    if named:
+        return named == {"en"}
+    before = next((line for line in reversed(earlier) if _words_in(line)), "")
+    return line_language(query, locale, before) == "en"
 
 
 def plain_language(text: str) -> str | None:

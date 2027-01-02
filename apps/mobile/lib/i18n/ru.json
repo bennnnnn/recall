@@ -1,4 +1,5 @@
 {
+  "chat.count_tap": "Нажми, чтобы считать",
   "app.name": "Raylem",
   "chat.archive": "Архивировать",
   "chat.archive_failed": "Не удалось архивировать этот чат. Попробуйте ещё раз.",

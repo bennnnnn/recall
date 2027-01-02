@@ -161,6 +161,8 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     """Math-only verified state and deterministic teaching traces."""
 
     subject: Literal["math"] = "math"
+    # A continued lesson reuses the checked board's counter when verifying its new fence.
+    counting_token: str | None = None
     # Ordered inverse-operation (or factor / formula) trace for equation lessons.
     key_steps: tuple[KeyStep, ...] = ()
     given_latex: str | None = None

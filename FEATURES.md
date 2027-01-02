@@ -606,6 +606,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   reflection, rotation, or dilation. The picture is server-owned and the answer chip
   stays the verified value. “Just the answer” hides the picture. Multi-digit sums keep
   the column trace.
+- ✅ **Tap to count** — asked to see or explain a small whole-number fact (2 + 3, 12 ÷ 3), the
+  reply carries the objects themselves: each tap counts one, crosses one out, fills a row or
+  shares one out, and the last tap shows the answer. The card never plays by itself.
 - ✅ **Check my work** — “check my work”, “where did I go wrong” or a bare column of
   worked lines: each line is checked against line 1 with SymPy (one unknown,
   polynomial sides up to degree 2). The reply marks every line, names the first

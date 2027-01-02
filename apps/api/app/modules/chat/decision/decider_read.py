@@ -76,6 +76,15 @@ PLAY_AT = 0.7
 # for the read): on a card's turn its answers are what the read is for, and dropped 0.6 s
 # past the read, a call a second late left "b" ungraded (review, 2026-11-14).
 _WORK_GRACE_SECONDS = 0.25
+# The arithmetic cards' question, asked of any line after a small sum ("thanks" too): a late
+# answer holds up no reply.
+ARITHMETIC_QUESTIONS = frozenset({"counting"})
+
+
+def _only_arithmetic(lesson: Mapping[str, Any] | None) -> bool:
+    return lesson is not None and set(lesson) <= ARITHMETIC_QUESTIONS
+
+
 # The read's name for each registered subject (``SubjectName``; its choices call maths
 # "maths"). The read's own words for them are the subject question's criteria below, part
 # of its measured prompt; ``tests/services/test_subject_completeness.py`` holds the two and
@@ -468,6 +477,9 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
     live, asked = get("live", "noul"), get("asked", "noul")
     if subject is None or None in (think, hard, live, asked):
         return None
+    counting = get_choice(answers, "counting")
+    if counting not in ("show", "hint"):
+        counting = None
     work = get("work", "noul")
     effort: str
     if subject in _STEM:
@@ -479,13 +491,14 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
             else ("low" if think >= _THINK_AT else "none")
         )
     return {
-        "subject": subject,
+        "subject": "maths" if counting else subject,
+        "counting": counting,
         "think": effort != "none",
         "hard": effort == "high",
         "hard_odds": hard,
-        "picture": get("picture", "choice"),
+        "picture": "none" if counting else get("picture", "choice"),
         "no_picture_odds": (get("picture", "probabilities") or {}).get("none"),
-        "follow": get("follow", "choice") if has_earlier else "none",
+        "follow": get("follow", "choice") if has_earlier and not counting else "none",
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,
@@ -555,7 +568,7 @@ async def decide_turn(
             (PHOTO_QUESTION if ask_photo else None, _WORK_GRACE_SECONDS),
             (layout, _WORK_GRACE_SECONDS),
             (PLAY_QUESTION if ask_steps else None, _WORK_GRACE_SECONDS),
-            (lesson or None, None),
+            (lesson or None, _WORK_GRACE_SECONDS if _only_arithmetic(lesson) else None),
         )
         for questions, grace in calls:
             if questions is not None:

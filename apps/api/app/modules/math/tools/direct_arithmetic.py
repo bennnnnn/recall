@@ -6,7 +6,7 @@ import json
 
 from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
 from app.modules.math.schemas import ArithmeticWorkSpec, FractionWorkSpec
-from app.modules.math.tools.direct_counting import counting_picture
+from app.modules.math.tools.direct_counting import counting_picture, counting_reply
 from app.modules.math.tools.lesson import lesson_math_text
 from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.services.solving import VerifiedMathBlock
@@ -173,8 +173,7 @@ def format_direct_written_arithmetic(spec: ArithmeticWorkSpec, user_text: str) -
         else None
     )
     if picture is not None:
-        body = json.dumps(picture.model_dump(), separators=(",", ":"), ensure_ascii=False)
-        return f"```arithmetic\n{body}\n```\n\n{picture.speech}\n\n{answer}"
+        return counting_reply(picture)
     # Operation chooses the mathematical procedure; response intent alone
     # chooses whether that procedure is visible.  Division is not implicitly
     # a request for a tutorial.
