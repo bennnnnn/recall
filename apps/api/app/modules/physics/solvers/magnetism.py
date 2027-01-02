@@ -243,23 +243,31 @@ _DIRECTION = {(1, 0): "to the right", (-1, 0): "to the left", (0, 1): "up", (0, 
 def _wire_force_scene(
     intent: PhysicsIntent, p: dict[str, float], force: float
 ) -> list[SimulationBlockSpec]:
-    """End-on view of the wire. For an end-on current, ±z cross (x,y) gives ±(-y,x).
-    An oblique field cannot be shown in full in this projection.
-    """
-    if intent.scene_setup not in {"current_out_of_page", "current_into_page"}:
+    """For a normal current, z cross (x,y) = (-y,x). Swap the order for a normal field."""
+    normal = intent.scene_setup
+    if normal not in {
+        "current_out_of_page",
+        "current_into_page",
+        "field_out_of_page",
+        "field_into_page",
+    }:
+        return []
+    if intent.wire_plane_axis is None:
         return []
     if not math.isclose(p.get("angle", math.pi / 2), math.pi / 2):
         return []
     if min(p["I"], p["b_field"], p["wire_L"], force) <= 0:
         return []
-    out = intent.scene_setup == "current_out_of_page"
-    sign = 1 if out else -1
-    bx, by = _IN_PLANE[intent.wire_field_axis or "+x"]
-    fx, fy = -sign * by, sign * bx
-    current = f"{given_number(p['I'])} A"
+    out = normal.endswith("out_of_page")
+    current_normal = normal.startswith("current_")
+    sign = 1 if out == current_normal else -1
+    x, y = _IN_PLANE[intent.wire_plane_axis]
+    fx, fy = -sign * y, sign * x
+    current = f"I = {given_number(p['I'])} A"
     field = f"B = {given_number(p['b_field'])} T"
+    centre, arrow = (current, field) if current_normal else (field, current)
     result = f"F = {plain_number(force)} N"
-    if max(len(field), len(result)) > 24:
+    if max(len(current), len(field), len(result)) > 24:
         return []
     return [
         SimulationBlockSpec(
@@ -274,11 +282,11 @@ def _wire_force_scene(
                 SimulationBody(
                     path=[[0, 0], [0, 0]],
                     radius=0.13,
-                    label=f"{'⊙' if out else '⊗'} I = {current}",
+                    label=f"{'⊙' if out else '⊗'} {centre}",
                 )
             ],
             vectors=[
-                SimulationVector(anchor=[0.13 * bx, 0.13 * by], dx=bx, dy=by, label=field, stage=0),
+                SimulationVector(anchor=[0.13 * x, 0.13 * y], dx=x, dy=y, label=arrow, stage=0),
                 SimulationVector(
                     anchor=[fx * 0.13, fy * 0.13],
                     dx=fx,
@@ -289,8 +297,8 @@ def _wire_force_scene(
                 ),
             ],
             alt=(
-                f"The wire carries {current} {'out of' if out else 'into'} the page. "
-                f"With {field} {_DIRECTION[bx, by]}, {result} acts {_DIRECTION[fx, fy]}."
+                f"{centre} {'out of' if out else 'into'} the page. "
+                f"With {arrow} {_DIRECTION[x, y]}, {result} acts {_DIRECTION[fx, fy]}."
             ),
         )
     ]

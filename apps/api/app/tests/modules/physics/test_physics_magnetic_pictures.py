@@ -402,6 +402,38 @@ def test_a_stated_field_does_not_supply_an_unknown_current_sign() -> None:
     )
 
 
+@pytest.mark.parametrize(("field", "sign"), [("out of", 1), ("into", -1)])
+@pytest.mark.parametrize(
+    ("direction", "x", "y"),
+    [("up the page", 0, 1), ("down", 0, -1), ("along +x", 1, 0), ("to the left", -1, 0)],
+)
+def test_wire_force_with_normal_field(
+    field: str, sign: int, direction: str, x: int, y: int
+) -> None:
+    q = (
+        f"A 0.5 m wire carries 4 A {direction} in a uniform 0.2 T magnetic field {field} the page. "
+        "Find the force magnitude and direction. Draw and label it."
+    )
+    (scene,) = _pictures(q)
+    assert scene.bodies[0].label == ("⊙" if sign == 1 else "⊗") + " B = 0.2 T"
+    current, force = scene.vectors
+    assert current.label == "I = 4 A"
+    assert (current.dx, current.dy) == (x, y)
+    assert force.label == "F = 0.40 N"
+    assert (force.dx, force.dy) == (sign * y, -sign * x)
+    assert scene.alt and field + " the page" in scene.alt
+
+
+@pytest.mark.parametrize(
+    "direction", ["", "up or down", "vertically", "not up", "along the x-axis"]
+)
+def test_normal_field_requires_one_signed_current(direction: str) -> None:
+    assert not _pictures(
+        f"A 0.5 m wire carries 4 A {direction} in a uniform 0.2 T magnetic field into the page. "
+        "Find the force magnitude and direction. Draw and label it."
+    )
+
+
 @pytest.mark.parametrize(
     "way",
     [
@@ -451,6 +483,16 @@ def test_a_field_along_an_unsigned_z_axis_has_no_picture() -> None:
 def test_a_qualified_direction_is_that_direction(way: str, axis: str) -> None:
     text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
     assert wire_projection(text) == ("current_out_of_page", axis)
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"), [("vertically upwards", "+y"), ("horizontally to the right", "+x")]
+)
+def test_a_qualified_current_direction_still_signs_its_axis(way: str, axis: str) -> None:
+    text = (
+        f"A 0.5 m wire carries 4 A {way} in a 0.2 T magnetic field into the page. Find the force."
+    )
+    assert wire_projection(text) == ("field_into_page", axis)
 
 
 @pytest.mark.parametrize(

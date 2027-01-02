@@ -189,7 +189,7 @@ _CARDINAL: dict[float, Axis] = {0: "+x", 90: "+y", 180: "-x", 270: "-y"}
 _AXIS = re.compile(r"(?:(?P<sign>[+-]|positive|negative)\s*)?(?P<axis>[xy])$", re.I)
 
 
-def _field_axis(match: re.Match[str]) -> Axis | None:
+def _plane_axis(match: re.Match[str]) -> Axis | None:
     """Signed coordinates, a directed basis vector, or a cardinal heading."""
     words = match[0].lower()
     if axis := _AXIS.search(words):
@@ -209,32 +209,49 @@ def _field_axis(match: re.Match[str]) -> Axis | None:
     return _CARDINAL.get(heading.angle % 360) if isinstance(heading, Mention) else None
 
 
-def wire_projection(text: str) -> tuple[Running, Axis] | None:
-    """An end-on wire and a perpendicular field in the page. Choose a
-    convenient rightward field only when the plane is free to rotate."""
+WireNormal = Running | Literal["field_into_page", "field_out_of_page"]
+
+
+def wire_projection(text: str) -> tuple[WireNormal, Axis] | None:
+    """Read the normal and the signed in-plane vector, preserving which is I and which is B."""
     text = _QUALIFIED.sub("", text)
-    current = running(text)
-    if current is None or _PAGE_NORMAL.search(text):
+    if _PAGE_NORMAL.search(text):
         return None
     # The plane is free to rotate only when no direction is said, and a diagonal one
     # ("to the right, towards the top of the page") is not the axis it names first.
     if any(True for _ in _unread_ways(text)):
         return None
-    if not _IN_PAGE.search(text):
-        return current, "+x"
-    if not any(_page_directions(text)):
+    normals: set[WireNormal] = set()
+    for sentence, match, way in _page_directions(text):
+        before = sentence[: match.start()]
+        if re.search(r"\b(?:not|never|except)\b", before, re.I):
+            return None
+        owner = _said_of(before)
+        if owner == "field":
+            normals.add("field_into_page" if way == "into" else "field_out_of_page")
+        elif owner == "current" and not _field_subject(before):
+            normals.add("current_into_page" if way == "into" else "current_out_of_page")
+        else:
+            return None
+    if not normals and not _IN_PAGE.search(text):
+        return "current_out_of_page", "+x"
+    if len(normals) != 1:
         return None
+    normal = normals.pop()
+    in_plane = "current" if normal.startswith("field_") else "field"
     axes: set[Axis] = set()
     for sentence in _sentences(text):
         for match in _IN_PAGE.finditer(sentence):
             before = sentence[: match.start()]
-            if _said_of(before) != "field" or re.search(r"\b(?:not|never|except)\b", before, re.I):
+            if _said_of(before) != in_plane or re.search(r"\b(?:not|never|except)\b", before, re.I):
                 return None
-            axis = _field_axis(match)
+            axis = _plane_axis(match)
             if axis is None:
                 return None
             axes.add(axis)
-    return (current, axes.pop()) if len(axes) == 1 else None
+    if not axes and in_plane == "field":
+        return normal, "+x"
+    return (normal, axes.pop()) if len(axes) == 1 else None
 
 
 def running(text: str) -> Running | None:

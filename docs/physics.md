@@ -695,9 +695,11 @@ the samples and never re-derives motion. Two kinds of picture exist:
     the page", "north") or one of zero or below (`page_sense.running`). The first circle leaves
     the wire's label room under it; a label wider than that is left off.
 
-  A perpendicular applied field and an end-on current give a wire force diagram.
-  A signed field direction in the page needs an explicit current sign. The server
-  rotates the field by a quarter turn according to I × B, using the same components
+  A perpendicular current and field give a wire force diagram when one vector
+  points into or out of the page and the other has a signed direction in the page.
+  A field normal to the page requires an explicit current direction. For an
+  end-on current alone the field points right. The server rotates the in-plane
+  vector by a quarter turn according to I × B, using the same components
   for the arrow anchors, directions and spoken description. With neither direction
   specified the drawing uses the standard view with B to the right. Unsigned axes
   and conflicting directions leave the magnitude answer alone.

@@ -51,8 +51,8 @@ def _with_page_sense(intent: PhysicsIntent, text: str) -> PhysicsIntent:
         projection = wire_projection(text)
         if projection is None:
             return intent
-        setup, axis = projection
-        return intent.model_copy(update={"scene_setup": setup, "wire_field_axis": axis})
+        normal, axis = projection
+        return intent.model_copy(update={"scene_setup": normal, "wire_plane_axis": axis})
     elif intent.physics_op == "magnetic_field_wire":
         setup = running(text)
     else:
