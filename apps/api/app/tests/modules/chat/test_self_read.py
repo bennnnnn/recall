@@ -137,6 +137,8 @@ async def test_a_new_turn_starts_the_self_read_beside_its_own(memory_on: bool) -
 
     begin_turn()
     user = SimpleNamespace(
+        custom_instructions=None,
+        locale=None,
         id=uuid4(),
         memory_enabled=memory_on,
         memory_include_sensitive=False,
