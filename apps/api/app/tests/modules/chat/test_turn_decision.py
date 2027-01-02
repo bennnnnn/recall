@@ -1154,6 +1154,7 @@ def test_the_read_is_told_a_photo_came_with_the_line(
 
     user = SimpleNamespace(
         custom_instructions=None,
+        locale=None,
         id=uuid4(),
         memory_enabled=False,
         memory_include_sensitive=False,
