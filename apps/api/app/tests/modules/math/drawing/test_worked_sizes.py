@@ -65,3 +65,10 @@ def test_a_stated_pi_leaves_a_cones_height_to_the_working() -> None:
     block = json.dumps({"kind": "shape", "items": [cone]})
     fence = drawn_fence(block, [question], "h = 30 cm")
     assert fence and "29.98" not in fence
+
+
+def test_a_stated_radius_is_no_circumference() -> None:
+    question = "A circle has radius 5 cm. Find its circumference and draw it."
+    block = json.dumps({"kind": "shape", "items": [{"item": "circle", "radius": "r"}]})
+    fence = drawn_fence(block, [question], "r = 0.8 cm")
+    assert not fence or ("0.8" not in fence and "0.79" not in fence)

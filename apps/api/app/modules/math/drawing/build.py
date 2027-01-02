@@ -176,6 +176,9 @@ _ASKED = {
     "area": re.compile(r"(?<!surface )\barea"),
     "perimeter": re.compile(r"\b(?:perimeter|circumference)"),
 }
+_PERIMETER_GIVEN = re.compile(
+    r"\b(?:perimeter|circumference)\b[^.?!\d]{0,24}\d|\d\s*[a-z]{1,11}\s+(?:perimeter|circumference)\b"
+)
 Reading = tuple[dict[str, tuple[float, str]], tuple[str, str] | None]
 
 
@@ -212,6 +215,8 @@ def _found_readings(
         and stated_pi(question.words) is None
         and _ASKED[kind].search(question.words)
         and not (kind == "perimeter" and value in lengths)
+        # "A circle has radius 5 cm. Find its circumference": the 5 cm is no circumference.
+        and (kind != "perimeter" or _PERIMETER_GIVEN.search(question.words) is not None)
     ]
     direct: list[Reading] = [(candidates[0], None)] if len(candidates) == 1 else []
     return direct + [
