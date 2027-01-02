@@ -34,6 +34,7 @@ from app.modules.math.figure.request import FigureRequest, Measure
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.schemas.figure import FigureSpec
 from app.services.stem.graph_facts import GraphFactReader
+from app.services.stem.stated_pi import stated_pi
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +132,14 @@ def _sized(
     )
     if not uses and not claims and not worked_letters:
         return plain  # no amounts, no numbers: nothing for the server to find or check
-    readings = _readings(part, of, form, question) if uses else _found_readings(of, form, question)
+    readings = (
+        _readings(part, of, form, question)
+        if uses
+        # A number the description worked out is a claim to check, never one of the givens.
+        else _found_readings(
+            of, form, question, {p: each for p, each in labels.items() if each.claimed is None}
+        )
+    )
     labels = _named_numbers(labels, _lettered(form, labels, question))
     for fixed, goal in readings:
         found = sized(
@@ -166,8 +174,12 @@ _ASKED = {
     "volume": re.compile(r"\bvolume"),
     "surface": re.compile(r"\bsurface"),
     "area": re.compile(r"(?<!surface )\barea"),
-    "perimeter": re.compile(r"\bperimeter"),
+    "perimeter": re.compile(r"\b(?:perimeter|circumference)"),
 }
+_CURVED = re.compile(r"\b(?:curved|lateral|slant)\b")
+_PERIMETER_GIVEN = re.compile(
+    r"\b(?:perimeter|circumference)\b[^.?!\d]{0,24}\d|\d[\s-]*[a-z]{1,11}\s+(?:perimeter|circumference)\b"
+)
 Reading = tuple[dict[str, tuple[float, str]], tuple[str, str] | None]
 
 
@@ -182,16 +194,37 @@ def _readings(part: ShapePart, of: Any, form: Form, question: Question) -> list[
     return [(fixed, next(iter(part.optimise.items()), None))]
 
 
-def _found_readings(of: Any, form: Form, question: Question) -> list[Reading]:
-    """Where the description gives sizes as numbers and no amounts: each amount the question
-    states held fixed, with each other amount made largest or smallest, for the server to
-    find the one the numbers are the best of."""
+def _found_readings(
+    of: Any, form: Form, question: Question, worked: dict[str, Label]
+) -> list[Reading]:
+    """Try a single stated constraint for a worked letter, then try the possible
+    extrema with each amount held fixed. The caller checks against the working."""
     import sympy
 
     kinds = list(of(sympy.symbols(f"s0:{len(form.sizes)}", positive=True), True))
-    return [
+    amounts = stated_amounts(question, kinds)
+    # A stated measure can already determine the remaining letter. The ordinary
+    # solver checks that the size is fixed and the reply agrees before we use it.
+    # Exclude lengths already assigned to parts and ambiguous alternative givens.
+    lengths = {label.value for label in worked.values() if label.value is not None}
+    candidates = [
+        {kind: (value, unit)}
+        for kind, value, unit in amounts
+        # A square's side or a circle's radius is its one size: the measure settles it alone.
+        # With a π of its own ("taking π = 3.14") the card and this reading would differ.
+        if (lengths or len(form.sizes) == 1)
+        and stated_pi(question.words) is None
+        and _ASKED[kind].search(question.words)
+        and not (kind == "perimeter" and value in lengths)
+        # A cone's curved surface leaves its base out: no formula here is for it.
+        and not (kind == "surface" and _CURVED.search(question.words) is not None)
+        # "A circle has radius 5 cm. Find its circumference": the 5 cm is no circumference.
+        and (kind != "perimeter" or _PERIMETER_GIVEN.search(question.words) is not None)
+    ]
+    direct: list[Reading] = [(candidates[0], None)] if len(candidates) == 1 else []
+    return direct + [
         ({kind: (value, unit)}, (other, goal))
-        for kind, value, unit in stated_amounts(question, kinds)
+        for kind, value, unit in amounts
         for other in kinds
         if other != kind
         for goal in _GOALS
