@@ -159,7 +159,10 @@ _PART_SYMBOLS = {"mu": r"(?<![^\W\d_])(?:μ|µ|mu)(?:_?[sk])?(?![^\W\d_])"}
 # names its owner; a colon only
 # labels the number ("internal resistance: 2 ohm").
 _TO_ITS_NUMBER = r"(?:(?!(?<!\bof\s)\ban?\b|\b(?:and|find)\b)[^\d.,;!?]){0,40}?"
-_TO_ITS_NAME = r"\s*[^\s\d.,;:!?]{0,8}\s+(?:(?:static|kinetic|constant|force\s+of)\s+)*"
+# The unit is whole or absent: two blanks side by side read a long run of them over and over.
+_TO_ITS_NAME = (
+    r"(?:\s*[^\s\d.,;:!?]{1,8})?\s+(?:of\s+)?(?:(?:static|kinetic|constant|force\s+of)\s+)*"
+)
 
 
 def states_excluded_part(text: str, quote: str) -> bool:

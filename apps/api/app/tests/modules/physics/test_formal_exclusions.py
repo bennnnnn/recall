@@ -1,5 +1,6 @@
 """An equation can match the model's working and still use an excluded input."""
 
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -76,6 +77,7 @@ async def test_a_symbol_cannot_hide_a_set_aside_input(part: str, unit: str) -> N
         ("A cell, internal resistance: 2 ohm. Ignore internal resistance.", "2 ohm", True),
         ("Its internal resistance is 2 ohm. Ignore internal resistance.", "2  OHM", True),
         ("The internal resistance of a cell is 2 ohm. Ignore internal resistance.", "2 ohm", True),
+        ("A 5 kg block feels 2 N of friction. Ignore friction.", "2 N", True),
         # Of the same kind as the part, and not the part: these readings are still a check.
         (
             "A 4 \u03a9 and a 6 \u03a9 resistor in parallel. Ignore internal resistance.",
@@ -90,3 +92,11 @@ async def test_a_symbol_cannot_hide_a_set_aside_input(part: str, unit: str) -> N
 )
 def test_only_the_excluded_part_refuses_the_reading(question: str, quote: str, named: bool) -> None:
     assert states_excluded_part(question, quote) is named
+
+
+def test_a_long_run_of_blanks_is_read_once() -> None:
+    """8,000 blanks after a number took 7 s on the event loop."""
+    text = "What is its acceleration? Ignore friction. 7" + " " * 30_000 + "end"
+    started = time.perf_counter()
+    assert not states_excluded_part(text, "7")
+    assert time.perf_counter() - started < 1.0
