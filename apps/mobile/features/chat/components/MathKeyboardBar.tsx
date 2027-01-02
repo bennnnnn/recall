@@ -238,6 +238,7 @@ function GroupTabs({
     <FadingHorizontalScroll
       testID="math-keyboard-tabs"
       fadeColor={theme.surfaceAlt}
+      fadeWidth={Space.sm}
       startAt={startAt}
       style={style}
       contentContainerStyle={contentStyle}
@@ -282,9 +283,9 @@ const makeStyles = (theme: Theme) =>
     tabs: {
       height: TAB_ROW_HEIGHT,
     },
-    // The tabs run past the edge: it fades, so the last ones read as more.
-    tabScroll: { flex: 1 },
-    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs },
+    // Fade at the screen edge, keeping the first and last tabs aligned with the keys.
+    tabScroll: { flex: 1, marginHorizontal: -Space.xs },
+    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingHorizontal: Space.xs },
     keys: { flex: 1, gap: PAD_GAP },
     row: { flexDirection: "row", gap: PAD_GAP },
   });

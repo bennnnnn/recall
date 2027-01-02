@@ -812,39 +812,42 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-picker-close")).toHaveStyle({ minWidth: 44, minHeight: 44 });
     expect(getByTestId("math-converter-cat-length")).toHaveStyle({ minHeight: 44 });
   });
-  it("draws the operations and the editing keys grey on the light theme and the rest white, delete in red", async () => {
-    const { getByTestId } = await render(<ChatComposer {...baseProps} />);
-    await openMathKeyboard();
-    const flat = (style: unknown) =>
-      StyleSheet.flatten(typeof style === "function" ? style({ pressed: false }) : style);
-    const ink = [lightTheme.text, darkTheme.text];
-    const white = [lightTheme.surface, darkTheme.surface];
-    const back = getByTestId("math-key-backspace");
-    const grey = [lightTheme.border, darkTheme.surface];
-    // Delete is red (the owner, 2026-12-29).
-    const red = [lightTheme.danger, darkTheme.danger];
-    for (const id of ["digit-7", "frac", "eq", "lt", "pi"]) {
-      expect(white).toContain(flat(getByTestId(`math-key-${id}`).props.style).backgroundColor);
+  it.each([lightTheme, darkTheme])("distinguishes calculator controls from digits in $scheme mode", async (theme) => {
+    mockScheme = theme.scheme;
+    try {
+      const { getByTestId } = await render(<DraftHarness><ChatComposer {...baseProps} /></DraftHarness>);
+      await openMathKeyboard();
+      const tinted = theme.isDark ? theme.control : theme.border;
+      for (const id of ["digit-7", "frac", "eq", "lt", "pi"]) {
+        expect(getByTestId(`math-key-${id}`)).toHaveStyle({ backgroundColor: theme.surface });
+      }
+      for (const id of ["plus", "minus", "times", "div", "enter", "left", "right", "backspace"]) {
+        expect(getByTestId(`math-key-${id}`)).toHaveStyle({ backgroundColor: tinted });
+      }
+      expect(getByTestId("math-key-backspace-icon").props.color).toBe(theme.danger);
+      await fireEvent.press(getByTestId("math-key-digit-7"));
+      expect(getByTestId("composer-math-clear")).toHaveStyle({ backgroundColor: theme.control, width: 44, height: 44 });
+      expect(getByTestId("composer-math-clear-icon").props.name).toBe("close");
+      await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+      for (const side of ["from", "to"]) {
+        expect(getByTestId(`math-converter-${side}-unit`)).toHaveStyle({ backgroundColor: theme.control });
+      }
+      expect(getByTestId("math-converter-5")).toHaveStyle({ backgroundColor: theme.surface });
+      for (const id of ["math-converter-AC", "math-converter-back"]) {
+        expect(getByTestId(id)).toHaveStyle({ backgroundColor: tinted });
+      }
+      const send = getByTestId("math-converter-ask");
+      expect(send).toHaveStyle({ backgroundColor: theme.primary });
+      expect(within(send).getByTestId("math-converter-ask-icon").props.name).toBe("arrow-up");
+      expect(send.props.accessibilityLabel).toBe("chat.math_converter_send_a11y");
+      const clear = within(getByTestId("math-converter-AC")).getByText("chat.math_converter_clear");
+      expect(clear).toHaveStyle({ color: theme.text });
+      const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
+      expect(backIcon.props.name).toBe("backspace");
+      expect(backIcon.props.color).toBe(theme.danger);
+    } finally {
+      mockScheme = null;
     }
-    for (const id of ["math-key-plus", "math-key-div", "math-key-enter", "math-key-left", "math-key-backspace"]) {
-      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
-    }
-    expect(red).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
-    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
-    expect(white).toContain(flat(getByTestId("math-converter-5").props.style).backgroundColor);
-    for (const id of ["math-converter-AC", "math-converter-back"]) {
-      expect(grey).toContain(flat(getByTestId(id).props.style).backgroundColor);
-    }
-    // Send is no key of the calculation: it wears the accent, as the composer's Send does.
-    const send = getByTestId("math-converter-ask");
-    expect([lightTheme.primary, darkTheme.primary]).toContain(flat(send.props.style).backgroundColor);
-    expect(within(send).getByTestId("math-converter-ask-icon").props.name).toBe("arrow-up");
-    expect(send.props.accessibilityLabel).toBe("chat.math_converter_send_a11y");
-    const clear = within(getByTestId("math-converter-AC")).getByText("chat.math_converter_clear");
-    expect(ink).toContain(flat(clear.props.style).color);
-    const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
-    expect(backIcon.props.name).toBe("backspace");
-    expect(red).toContain(backIcon.props.color);
   });
   it("draws the first key where the caret of the empty page stood", async () => {
     const { getByTestId, queryByTestId } = await render(
@@ -863,6 +866,8 @@ describe("ChatComposer math keyboard", () => {
     };
     const field = () => StyleSheet.flatten(getByTestId("chat-composer-field").props.style);
     const empty = { place: place("math-draft-empty"), field: field() };
+    expect(empty.field).toMatchObject({ alignSelf: "stretch", justifyContent: "flex-start" });
+    expect(getByTestId("math-live-answer")).toHaveStyle({ height: MATH_LIVE_ANSWER_HEIGHT });
     await fireEvent.press(getByTestId("math-key-digit-7"));
     expect(queryByTestId("math-draft-empty", HIDDEN_TOO)).toBeNull();
     const row = getByTestId("math-draft-preview", HIDDEN_TOO) as unknown as Node;

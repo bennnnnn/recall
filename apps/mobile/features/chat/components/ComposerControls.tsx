@@ -179,7 +179,6 @@ const topRowStyles = StyleSheet.create({ apart: { justifyContent: "space-between
  */
 export function ComposerMathTopRow({ s, onBack, onClear }: { s: ComposerStyles; onBack: () => void; onClear?: () => void }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   return (
     <View style={[s.expandControlRow, topRowStyles.apart]} testID="composer-math-top-row">
       <HeaderButton
@@ -192,18 +191,17 @@ export function ComposerMathTopRow({ s, onBack, onClear }: { s: ComposerStyles; 
         accessibilityLabel={t("chat.math_keyboard_back")}
         testID="math-keyboard-back"
       />
-      {onClear ? <Pressable
-        style={s.expandControl}
-        onPress={() => {
-          hapticSelection();
-          onClear();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.math_clear_all")}
-        testID="composer-math-clear"
-      >
-        <Icon name="close-circle" size={IconSize.sm} color={theme.textSecondary} />
-      </Pressable> : null}
+      {onClear ? (
+        <HeaderButton
+          icon="close"
+          onPress={() => {
+            hapticSelection();
+            onClear();
+          }}
+          accessibilityLabel={t("chat.math_clear_all")}
+          testID="composer-math-clear"
+        />
+      ) : null}
     </View>
   );
 }

@@ -40,6 +40,8 @@ type Props = {
   viewportWidth?: number;
   /** The surface behind the row, which the fades blend into. */
   fadeColor?: string;
+  /** Shorter on compact rows so an edge tab stays legible. */
+  fadeWidth?: number;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** Where the row opens, known once what stands there is laid out. Used once: the user scrolls from there. */
@@ -54,6 +56,7 @@ export function FadingHorizontalScroll({
   contentWidth: givenContent,
   viewportWidth: givenViewport,
   fadeColor,
+  fadeWidth = SCROLL_FADE_WIDTH,
   style,
   contentContainerStyle,
   startAt,
@@ -127,7 +130,7 @@ export function FadingHorizontalScroll({
           colors={[solid, clear]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
-          style={[s.fade, s.fadeStart]}
+          style={[s.fade, s.fadeStart, { width: fadeWidth }]}
           pointerEvents="none"
         />
       ) : null}
@@ -137,7 +140,7 @@ export function FadingHorizontalScroll({
           colors={[clear, solid]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
-          style={[s.fade, s.fadeEnd]}
+          style={[s.fade, s.fadeEnd, { width: fadeWidth }]}
           pointerEvents="none"
         />
       ) : null}
@@ -153,7 +156,7 @@ const s = StyleSheet.create({
     maxWidth: "100%",
     minWidth: 0,
   },
-  fade: { position: "absolute", top: 0, bottom: 0, width: SCROLL_FADE_WIDTH },
+  fade: { position: "absolute", top: 0, bottom: 0 },
   fadeStart: { left: 0 },
   fadeEnd: { right: 0 },
 });
