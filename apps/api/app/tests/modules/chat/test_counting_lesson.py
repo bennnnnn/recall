@@ -49,6 +49,9 @@ def _read(choice: str, field: str = "counting") -> TurnDecision:
         ("3-3", "subtract", "0"),
         ("3*4", "multiply", "12"),
         ("12 ÷ 3", "divide", "4"),
+        ("12 divided by 3", "divide", "4"),
+        ("12/3", "divide", "4"),
+        ("6 divided by 2?", "divide", "3"),
     ],
 )
 async def test_keep_counting_across_saved_replies(

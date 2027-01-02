@@ -306,7 +306,11 @@ def _last_picture(
     if picture is None:
         if board_only:
             return None
-        parsed = written_arithmetic_request(spoken_math_to_plain(question))
+        plain = spoken_math_to_plain(question)
+        # "12/3" alone may be a fraction; its checked answer, 4, says it was a division.
+        parsed = written_arithmetic_request(plain) or written_arithmetic_request(
+            f"calculate {plain}"
+        )
         if parsed is None or requests_written_method(question):
             return None
         left, right, sign, _ = parsed

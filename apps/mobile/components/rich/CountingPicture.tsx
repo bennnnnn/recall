@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -8,6 +8,7 @@ import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
 
+import { Button } from "@/ui/controls/Button";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 export function CountingPicture({ spec }: { spec: TeachingSpec }) {
@@ -18,6 +19,7 @@ export function CountingPicture({ spec }: { spec: TeachingSpec }) {
  * crosses one out, or deals one to the next group. Only the server supplies the final
  * answer. */
 function Board({ spec }: { spec: TeachingSpec }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { operation, object } = spec;
@@ -97,22 +99,10 @@ function Board({ spec }: { spec: TeachingSpec }) {
           </>
         )}
       </View>
-      {steps > 0 ? <CountButton s={s} advance={advance} /> : null}
+      {steps > 0 ? (
+        <Button title={t("chat.count_tap")} variant="secondary" onPress={advance} testID="counting-step" />
+      ) : null}
     </View>
-  );
-}
-
-function CountButton({ s, advance }: { s: ReturnType<typeof makeStyles>; advance: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={advance}
-      style={s.button}
-      testID="counting-step"
-    >
-      <Text style={s.action}>{t("chat.count_tap")}</Text>
-    </Pressable>
   );
 }
 
@@ -144,14 +134,5 @@ function makeStyles(t: Theme) {
     object: { ...Type.title, color: t.textSecondary },
     faded: { opacity: 0.35 },
     cross: { position: "absolute", ...Type.title, color: t.danger, ...Weight.bold },
-    button: {
-      minHeight: Space.minTouch,
-      justifyContent: "center",
-      alignItems: "center",
-      borderRadius: Radius.md,
-      backgroundColor: t.surfaceAlt,
-      paddingHorizontal: Space.xs,
-    },
-    action: { ...Type.body, ...Weight.semibold, color: t.accent },
   });
 }
