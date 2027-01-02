@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "Didn't answer my question",
   "chat.feedback_note_placeholder": "Tell us more (optional)",
   "chat.feedback_reason_title": "What went wrong?",
+  "chat.feedback_reasons.other": "Other",
   "chat.feedback_reasons.too_long": "Too long",
   "chat.feedback_reasons.unclear": "Hard to understand",
   "chat.feedback_reasons.unsafe": "Unsafe or offensive",

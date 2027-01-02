@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "No respondió a mi pregunta",
   "chat.feedback_note_placeholder": "Cuéntanos más (opcional)",
   "chat.feedback_reason_title": "¿Qué salió mal?",
+  "chat.feedback_reasons.other": "Otro",
   "chat.feedback_reasons.too_long": "Demasiado largo",
   "chat.feedback_reasons.unclear": "Difícil de entender",
   "chat.feedback_reasons.unsafe": "Peligroso u ofensivo",

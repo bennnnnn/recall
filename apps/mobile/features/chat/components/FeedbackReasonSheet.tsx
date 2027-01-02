@@ -1,12 +1,17 @@
 /** After a thumbs down: why, as any of a few reasons and a note in the user's words, then Submit. */
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FEEDBACK_NOTE_MAX_CHARS, FEEDBACK_REASONS } from "@/features/chat/model/replyFeedback";
 import type { FeedbackDetail, FeedbackReason } from "@/lib/api/types";
 import { Space } from "@/lib/theme/space";
-import { Chip } from "@/ui/controls/Chip";
+import { selection } from "@/lib/haptics";
+import { useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Type } from "@/lib/theme/type";
+import { Icon } from "@/ui/icons/Icon";
+import { IconSize } from "@/ui/icons/sizes";
 import { TextField } from "@/ui/controls/TextField";
 import { FormSheet } from "@/ui/overlay/FormSheet";
 import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
@@ -21,14 +26,10 @@ type Props = {
   onSubmit: (detail: FeedbackDetail) => void;
 };
 
-/**
- * The reasons sheet: the reasons as chips that wrap (each a checkbox, any number picked, a
- * picked one indigo), a note, and the title with Submit, enabled once a reason is picked or the
- * note has words. Opening it again starts empty. The note and Submit stay above the keyboard
- * while the chips scroll (`pinned`), the note at most five lines tall.
- */
+/** The reasons scroll together. The optional note and Submit stay above the keyboard. */
 export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const closeAfterDiscard = useCloseAfterDiscard();
   const [picked, setPicked] = useState<ReadonlySet<FeedbackReason>>(() => new Set());
   const [note, setNote] = useState("");
@@ -52,6 +53,7 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   const words = note.trim();
   return (
     <FormSheet
+      layout="stacked"
       visible={visible}
       title={t("chat.feedback_reason_title")}
       onClose={() => closeAfterDiscard(words !== "", onClose)}
@@ -71,23 +73,60 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
         />
       }
     >
-      <View style={s.chips}>
-        {FEEDBACK_REASONS.map((reason) => (
-          <Chip
-            key={reason}
-            accessibilityRole="checkbox"
-            label={t(`chat.feedback_reasons.${reason}`)}
-            selected={picked.has(reason)}
-            onPress={() => toggle(reason)}
-            wrap
-            testID={`feedback-reason-${reason}`}
-          />
-        ))}
+      <View style={s.list}>
+        {FEEDBACK_REASONS.map((reason, index) => {
+          const checked = picked.has(reason);
+          const label = t(`chat.feedback_reasons.${reason}`);
+          return (
+            <Pressable
+              key={reason}
+              accessibilityLabel={label}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              onPress={() => {
+                selection();
+                toggle(reason);
+              }}
+              style={({ pressed }) => [s.row, pressed && { backgroundColor: theme.pressed }]}
+              testID={`feedback-reason-${reason}`}
+            >
+              <View
+                style={[
+                  s.circle,
+                  checked
+                    ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                    : { borderColor: theme.switchOff },
+                ]}
+              >
+                {checked ? <Icon name="check" size={IconSize.xs} color={theme.onPrimary} /> : null}
+              </View>
+              <View style={[s.label, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.separator }]}>
+                <Text style={[Type.body, { color: theme.text }]}>{label}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </FormSheet>
   );
 }
 
 const s = StyleSheet.create({
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: Space.xs },
+  list: { borderRadius: Radius.xl, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", paddingLeft: Space.md, gap: Space.sm },
+  circle: {
+    width: IconSize.sm,
+    height: IconSize.sm,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    flex: 1,
+    minHeight: Space.minTouch,
+    paddingRight: Space.md,
+    paddingVertical: Space.xs,
+    justifyContent: "center",
+  },
 });

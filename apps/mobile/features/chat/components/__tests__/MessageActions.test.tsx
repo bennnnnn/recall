@@ -1,6 +1,6 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { Dimensions } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import * as clipboard from "@/lib/clipboard";
 
 import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
@@ -63,7 +63,7 @@ function reply(feedback: "up" | "down" | null, onFeedback: RateReply) {
   );
 }
 
-const REASONS = ["wrong", "no_answer", "too_long", "unclear", "unsafe"];
+const REASONS = ["wrong", "no_answer", "unclear", "too_long", "unsafe", "other"];
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -147,16 +147,27 @@ describe("rating a reply", () => {
     // The title alone, a header, with no hint line under it.
     expect(view.getByRole("header", { name: "chat.feedback_reason_title" })).toBeTruthy();
 
-    const chips = view.getAllByRole("checkbox");
-    expect(chips.map((chip) => chip.props.accessibilityState.checked)).toEqual([
-      false, false, false, false, false,
+    const rows = view.getAllByRole("checkbox");
+    expect(rows.map((row) => row.props.accessibilityState.checked)).toEqual([
+      false, false, false, false, false, false,
     ]);
     // Each reason wraps on a small phone and at large text rather than being cut.
     for (const reason of REASONS) {
       expect(view.getByText(`chat.feedback_reasons.${reason}`).props.numberOfLines).toBeUndefined();
     }
-    expect(view.queryByTestId("feedback-reason-other")).toBeNull();
-    // The chips scroll; the note and Submit sit under the scroll, above the keyboard, the
+    expect(view.getByTestId("app-sheet-handle")).toBeTruthy();
+    const noteStyle = StyleSheet.flatten(view.getByTestId("feedback-note").props.style);
+    expect(view.getByTestId("app-sheet-dialog")).toHaveStyle({
+      backgroundColor: noteStyle.backgroundColor,
+    });
+    expect(rows.map((row) => row.props.testID)).toEqual(
+      REASONS.map((reason) => `feedback-reason-${reason}`),
+    );
+    const tree = JSON.stringify(view.toJSON());
+    expect(tree.indexOf("chat.feedback_reason_title")).toBeLessThan(tree.indexOf("feedback-reason-wrong"));
+    expect(tree.indexOf("feedback-note")).toBeLessThan(tree.indexOf("sheet-form-save"));
+    expect(view.queryByText("common.cancel")).toBeNull();
+    // The rows scroll; the note and Submit sit under the scroll, above the keyboard, the
     // note five lines at most (a long paste scrolls inside it).
     expect(view.getByTestId("app-sheet-keyboard-host")).toBeTruthy();
     const scroll = view.getByTestId("app-sheet-scroll");
@@ -191,12 +202,21 @@ describe("rating a reply", () => {
     await fireEvent.press(view.getByTestId("feedback-reason-unclear"));
     const checked = view
       .getAllByRole("checkbox")
-      .filter((chip) => chip.props.accessibilityState.checked)
-      .map((chip) => chip.props.testID);
+      .filter((row) => row.props.accessibilityState.checked)
+      .map((row) => row.props.testID);
     expect(checked).toEqual(["feedback-reason-wrong", "feedback-reason-unsafe"]);
     await fireEvent.press(view.getByTestId("sheet-form-save"));
     // In the order shown.
     expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["wrong", "unsafe"], note: "" });
+  });
+
+  it("submits Other without requiring a note", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    await fireEvent.press(view.getByTestId("feedback-reason-other"));
+    await fireEvent.press(view.getByTestId("sheet-form-save"));
+    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["other"], note: "" });
   });
 
   it("sends a note alone once it has words, trimmed and capped at 500", async () => {
@@ -231,7 +251,7 @@ describe("rating a reply", () => {
     const rate = jest.fn(() => true);
     const view = await reply(null, rate);
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
-    // Picked chips alone close at once.
+    // Picked rows alone close at once.
     await fireEvent.press(view.getByTestId("feedback-reason-wrong"));
     await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
     expect(mockConfirm).not.toHaveBeenCalled();
@@ -240,7 +260,7 @@ describe("rating a reply", () => {
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
     await fireEvent.changeText(view.getByTestId("feedback-note"), "It made up a date");
     mockDiscard = false;
-    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    await fireEvent.press(view.getByTestId("sheet-form-cancel"));
     expect(mockConfirm).toHaveBeenCalledWith(
       expect.objectContaining({ title: "common.discard_changes_title", destructive: true }),
     );

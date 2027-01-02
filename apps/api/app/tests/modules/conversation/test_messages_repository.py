@@ -175,6 +175,7 @@ async def test_rating_a_user_message_is_refused(fake_session, fake_redis):
         ({"feedback": "down"}, None, None),
         ({"feedback": "down", "reasons": ["too_long"]}, ["too_long"], None),
         ({"feedback": "down", "reasons": ["wrong", "unclear"]}, ["wrong", "unclear"], None),
+        ({"feedback": "down", "reasons": ["other"]}, ["other"], None),
         # A repeat is dropped, the order given kept.
         (
             {"feedback": "down", "reasons": ["unclear", "wrong", "unclear"]},
@@ -209,8 +210,7 @@ def test_a_feedback_body_keeps_its_reasons_and_note(body, reasons, note):
         {"feedback": None, "note": "Nice"},
         {"feedback": "down", "reasons": []},
         {"feedback": "down", "reasons": ["I hated it"]},
-        # "Something else" gave way to the note.
-        {"feedback": "down", "reasons": ["other"]},
+        {"feedback": "up", "reasons": ["other"]},
         {"feedback": "down", "note": "x" * 501},
     ],
 )

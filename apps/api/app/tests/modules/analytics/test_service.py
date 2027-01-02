@@ -365,6 +365,7 @@ async def test_a_rating_is_recorded_as_metadata_only() -> None:
     ("reasons", "recorded"),
     [
         (["unclear"], ["unclear"]),
+        (["wrong", "other"], ["wrong", "other"]),
         (["wrong", "too_long", "unsafe"], ["wrong", "too_long", "unsafe"]),
     ],
 )
@@ -401,7 +402,7 @@ async def test_each_dislike_reason_is_an_event_of_its_own(
         )
     # Every reason code is on the event's allowlist, and nothing else is.
     optional = product_analytics._OPTIONAL_PROPERTIES["reply_rated"]["reason"]
-    assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe"}
+    assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe", "other"}
 
 
 @pytest.mark.asyncio

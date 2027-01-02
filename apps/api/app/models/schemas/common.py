@@ -40,7 +40,7 @@ ReplyVoice = Annotated[str, AfterValidator(_reply_voice)]
 MessageFeedback = Literal["up", "down"]
 # Why a reply got a thumbs down, picked from the phone's sheet: a code, never text. Anything
 # else the user says goes in the sheet's note (``FeedbackUpdate.note``).
-MessageFeedbackReason = Literal["wrong", "no_answer", "too_long", "unclear", "unsafe"]
+MessageFeedbackReason = Literal["wrong", "no_answer", "too_long", "unclear", "unsafe", "other"]
 
 
 # A model a request picks: a catalog alias, or Auto. A phone that saved a model the catalog

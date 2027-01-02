@@ -1,12 +1,13 @@
 import type { Feedback, FeedbackDetail, FeedbackReason } from "@/lib/api/types";
 
-/** The reasons sheet's chips after a thumbs down, in the order shown (`chat.feedback_reasons.*`). */
+/** The reasons sheet's rows after a thumbs down, in the order shown (`chat.feedback_reasons.*`). */
 export const FEEDBACK_REASONS: readonly FeedbackReason[] = [
   "wrong",
   "no_answer",
-  "too_long",
   "unclear",
+  "too_long",
   "unsafe",
+  "other",
 ];
 
 /** The longest note the sheet takes, as the API's `FEEDBACK_NOTE_MAX_CHARS`. */

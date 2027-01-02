@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "Soruma yanıt vermedi",
   "chat.feedback_note_placeholder": "Biraz daha anlatın (isteğe bağlı)",
   "chat.feedback_reason_title": "Ne yanlış gitti?",
+  "chat.feedback_reasons.other": "Diğer",
   "chat.feedback_reasons.too_long": "Çok uzun",
   "chat.feedback_reasons.unclear": "Anlaşılması zor",
   "chat.feedback_reasons.unsafe": "Güvensiz veya rahatsız edici",

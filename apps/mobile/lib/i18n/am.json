@@ -47,6 +47,7 @@
   "chat.feedback_reasons.no_answer": "ጥያቄዬን አልመለሰም",
   "chat.feedback_note_placeholder": "ተጨማሪ ይንገሩን (አማራጭ)",
   "chat.feedback_reason_title": "ምን ችግር ነበር?",
+  "chat.feedback_reasons.other": "ሌላ",
   "chat.feedback_reasons.too_long": "በጣም ረጅም",
   "chat.feedback_reasons.unclear": "ለመረዳት ከባድ",
   "chat.feedback_reasons.unsafe": "አደገኛ ወይም የሚያስከፋ",
