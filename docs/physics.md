@@ -695,6 +695,13 @@ the samples and never re-derives motion. Two kinds of picture exist:
     the page", "north") or one of zero or below (`page_sense.running`). The first circle leaves
     the wire's label room under it; a label wider than that is left off.
 
+  A perpendicular applied field and an end-on current give a wire force diagram.
+  A signed field direction in the page needs an explicit current sign. The server
+  rotates the field by a quarter turn according to I × B, using the same components
+  for the arrow anchors, directions and spoken description. With neither direction
+  specified the drawing uses the standard view with B to the right. Unsigned axes
+  and conflicting directions leave the magnitude answer alone.
+
   A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
   scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
   positive charge in a field into the page, the other way for a negative one or a field out of

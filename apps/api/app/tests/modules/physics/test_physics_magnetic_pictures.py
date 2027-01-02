@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.physics.extract import extract_physics_intent
-from app.modules.physics.page_sense import running, turning
+from app.modules.physics.page_sense import running, turning, wire_projection
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solver import solve_physics
 
@@ -106,6 +106,22 @@ def test_a_charge_goes_round_its_circle(text: str, anticlockwise: bool) -> None:
             "field into the page. radius of its path?",
             "turns_clockwise",
         ),
+        (
+            "An electron moves at 3e6 m/s in a uniform 0.2 T magnetic field perpendicular to its velocity and directed into the page.",
+            "turns_clockwise",
+        ),
+        (
+            "A proton in a field normal to the motion and pointing out of the page.",
+            "turns_clockwise",
+        ),
+        (
+            "An electron has a velocity perpendicular to the magnetic field and directed into the page.",
+            None,
+        ),
+        (
+            "A proton in a magnetic field perpendicular to its velocity and its velocity is directed into the page.",
+            None,
+        ),
         # A sense the question states is the picture's; one its field contradicts, none.
         (
             "A proton moves in a clockwise circle at 2e5 m/s in a 0.5 T magnetic field. What "
@@ -192,6 +208,9 @@ def test_a_wire_is_circled_by_its_field(text: str, current: int) -> None:
             None,
         ),
         ("A long wire carries 20 A, and the magnetic field there goes into the page.", None),
+        ("At P, the magnetic field 2 cm from a wire carrying 5 A points into the page.", None),
+        ("At 2 cm, the field from a wire carrying 5 A is out of the page.", None),
+        ("At P, a current of 5 A is directed into the page.", "current_into_page"),
         # A current running in the page is never seen end-on.
         (
             "A long straight wire carrying 10 A runs along the page from left to right. Find "
@@ -270,3 +289,207 @@ def test_the_first_circle_leaves_the_label_room() -> None:
     assert spec.field is not None and spec.field.wires[0].label == "I = 20 A"
     first = spec.field.lines[0][0]
     assert first[0] * wire_field._PX_PER_UNIT > wire_field._LABEL_BOTTOM_PX + 15
+
+
+@pytest.mark.parametrize(
+    "sense,sign",
+    [
+        ("", 1),
+        ("out of the page", 1),
+        ("into the page", -1),
+        ("directed into the page", -1),
+        ("pointing out of the page", 1),
+    ],
+)
+def test_wire_force_uses_the_current_cross_field_direction(sense: str, sign: int) -> None:
+    question = (
+        f"A straight 0.4 m wire carries 5 A {sense} perpendicular to a uniform 0.3 T magnetic "
+        "field. Calculate the force and draw a labelled diagram of the wire, field and force."
+    )
+    (scene,) = _pictures(question)
+    field, force = scene.vectors
+    assert field.dx > 0 and field.dy == 0 and field.label == "B = 0.3 T"
+    assert force.dx == 0 and force.dy * sign > 0 and force.label == "F = 0.60 N"
+    assert field.stage == 0 and force.stage == 1
+    assert scene.bodies[0].label == ("⊙ I = 5 A" if sign > 0 else "⊗ I = 5 A")
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "at 30 degrees to",
+        "horizontally through",
+        "in a region with a downward",
+        "out of the page in an upward",
+    ],
+)
+def test_wire_force_never_assumes_a_contradictory_projection(condition: str) -> None:
+    question = f"A 0.4 m wire carries 5 A {condition} 0.3 T magnetic field. Find the force."
+    assert not _pictures(question)
+
+
+@pytest.mark.parametrize(
+    "direction",
+    [
+        "along the x-axis",
+        "parallel to x",
+        "up and down",
+        "to the left or to the right",
+        "not to the left",
+        "vertically",
+        "normal to the page",
+        "perpendicular to the paper",
+    ],
+)
+def test_wire_force_cannot_rotate_a_stated_field(direction: str) -> None:
+    question = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform "
+        f"0.3 T magnetic field pointing {direction}. Calculate the force and draw a diagram."
+    )
+    assert not _pictures(question)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Calculate the magnitude and direction of the force and draw a labelled diagram.",
+        "Use the right-hand rule and calculate the magnetic force.",
+    ],
+)
+def test_direction_request_does_not_set_an_orientation(ask: str) -> None:
+    question = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform "
+        f"0.3 T magnetic field. {ask}"
+    )
+    (scene,) = _pictures(question)
+    assert scene.vectors[0].dx > 0 and scene.vectors[1].dy > 0
+
+
+@pytest.mark.parametrize(("current", "sign"), [("out of", 1), ("into", -1)])
+@pytest.mark.parametrize(
+    ("direction", "x", "y"),
+    [
+        ("up", 0, 1),
+        ("down", 0, -1),
+        ("north", 0, 1),
+        ("to the left", -1, 0),
+        ("along y", 0, 1),
+        ("along the negative y", 0, -1),
+        ("along +x", 1, 0),
+        ("in the -x direction", -1, 0),
+        ("along the positive y-axis", 0, 1),
+    ],
+)
+def test_wire_force_respects_each_field_axis(
+    current: str, sign: int, direction: str, x: int, y: int
+) -> None:
+    q = (
+        f"A straight 0.4 m wire carries 5 A {current} the page perpendicular to a uniform "
+        f"0.3 T magnetic field pointing {direction}. Calculate the force and draw a diagram."
+    )
+    (scene,) = _pictures(q)
+    field, force = scene.vectors
+    assert (field.dx, field.dy) == (x, y)
+    assert (force.dx, force.dy) == (-sign * y, sign * x)
+    assert force.label == "F = 0.60 N"
+    assert force.anchor == pytest.approx([force.dx * 0.13, force.dy * 0.13])
+
+
+def test_a_stated_field_does_not_supply_an_unknown_current_sign() -> None:
+    assert not _pictures(
+        "A straight 0.4 m wire carries 5 A perpendicular to a uniform "
+        "0.3 T magnetic field along y. Calculate the force and draw a diagram."
+    )
+
+
+@pytest.mark.parametrize(
+    "way",
+    [
+        "pointing towards the top of the page",
+        "toward the bottom of the page",
+        "in the +ĵ direction",
+        "in the j-hat direction",
+        "to the right, towards the top of the page",
+    ],
+)
+def test_a_field_direction_no_reader_takes_draws_no_axes(way: str) -> None:
+    """The force is right at 0.60 N, but its picture showed the field to the right, so the
+    force up, for a field towards the top of the page (the force points left)."""
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
+    assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Find the magnitude and direction of the force.",
+        "What is the direction of the magnetic force?",
+        "Find the force. In which direction does it act?",
+        "Find the force and its direction.",
+    ],
+)
+def test_the_direction_a_question_asks_for_states_none(ask: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page, perpendicular to a 0.3 T field. {ask}"
+    assert wire_projection(text) == ("current_out_of_page", "+x")
+
+
+def test_a_current_towards_the_top_of_the_page_is_not_seen_end_on() -> None:
+    assert running("A wire carries 5 A towards the top of the page. Find B 4 cm away.") is None
+
+
+def test_a_field_along_an_unsigned_z_axis_has_no_picture() -> None:
+    """It was drawn to the right, against the axis the question states."""
+    text = "A 0.4 m wire carries 5 A perpendicular to a uniform 0.3 T field {}. Find the force."
+    for way in ("along the z-axis", "along z", "parallel to z"):
+        assert wire_projection(text.format(way)) is None
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"),
+    [("pointing due north", "+y"), ("directed horizontally to the right", "+x")],
+)
+def test_a_qualified_direction_is_that_direction(way: str, axis: str) -> None:
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {way}. Find the force."
+    assert wire_projection(text) == ("current_out_of_page", axis)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "that goes from top to bottom",
+        "that runs from left to right",
+        "between the poles of a magnet, north pole at the top",
+        "from north to south",
+    ],
+)
+def test_a_field_placed_by_sides_or_poles_draws_no_picture(field: str) -> None:
+    """ "North pole at the top" was the heading north: its force arrow pointed backwards."""
+    text = f"A 0.4 m wire carries 5 A out of the page in a 0.3 T field {field}. Find the force."
+    assert wire_projection(text) is None
+
+
+@pytest.mark.parametrize(
+    ("way", "axis"),
+    [
+        ("antiparallel to the positive y-axis", None),
+        ("opposite to the positive y-axis", None),
+        ("in the direction of +y", "+y"),
+    ],
+)
+def test_a_reversed_axis_is_never_drawn_as_the_axis_it_names(way: str, axis: str | None) -> None:
+    text = (
+        "A straight 0.4 m wire carries 5 A out of the page perpendicular to a uniform 0.3 T"
+        f" magnetic field {way}. Calculate the force and draw a diagram."
+    )
+    assert wire_projection(text) == (axis and ("current_out_of_page", axis))
+
+
+@pytest.mark.parametrize(
+    ("way", "sense"), [("entering", "current_into_page"), ("leaving", "current_out_of_page")]
+)
+def test_a_current_entering_the_page_runs_into_it(way: str, sense: str) -> None:
+    text = (
+        f"A straight 0.4 m wire carries a current of 5 A {way} the page perpendicular to a"
+        " uniform 0.3 T magnetic field. Calculate the force and draw a labelled diagram."
+    )
+    assert wire_projection(text) == (sense, "+x")

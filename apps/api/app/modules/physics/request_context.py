@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.motion import read_motion
-from app.modules.physics.page_sense import Running, Turning, running, turning
+from app.modules.physics.page_sense import Running, Turning, running, turning, wire_projection
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.guards import hangs_from_a_spring, names_concave_mirror
 from app.modules.physics.schemas import PhysicsIntent
@@ -47,6 +47,12 @@ def _with_page_sense(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     setup: Turning | Running | None
     if intent.physics_op == "charged_particle_radius":
         setup = turning(text)
+    elif intent.physics_op == "magnetic_force_wire":
+        projection = wire_projection(text)
+        if projection is None:
+            return intent
+        setup, axis = projection
+        return intent.model_copy(update={"scene_setup": setup, "wire_field_axis": axis})
     elif intent.physics_op == "magnetic_field_wire":
         setup = running(text)
     else:

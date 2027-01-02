@@ -18,30 +18,59 @@ from collections.abc import Iterator
 from typing import Literal
 
 from app.modules.physics.field_lines.stated import stated_charges
+from app.modules.physics.scene_drawing.headings import Mention, read_heading
 
 # A page direction: into it, or out of it toward whoever looks at it.
 _PAGE = r"(?:the\s+)?(?:page|paper|screen|plane|board|diagram)"
 _LOOKER = r"(?:the\s+)?(?:viewer|reader|observer|you|us)"
 _INTO = re.compile(
-    rf"\binto\s+{_PAGE}\b|\baway\s+from\s+{_LOOKER}\b|(?<![\w+])-\s?z\b"
+    rf"\b(?:into|enter(?:s|ing)?)\s+{_PAGE}\b|\baway\s+from\s+{_LOOKER}\b|(?<![\w+])-\s?z\b"
     r"|\bnegative\s+z\b",
     re.IGNORECASE,
 )
 _OUT_OF = re.compile(
-    rf"\bout\s+of\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
+    rf"\b(?:out\s+of|leav(?:es|ing))\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
     re.IGNORECASE,
 )
-# A direction in the page: up it, across it, a compass point, an axis in it. "At right
-# angles" is no direction.
+# In-plane directions. A side modifying a rule or an angle is not a
+# direction of a physical quantity. Apply this to all magnetic pictures.
 _IN_PAGE_WAY = (
-    r"\b(?:upwards?|downwards?|north\w*|south\w*|east\w*|west\w*|left|right(?!\s*-?\s*angle)"
+    r"\b(?:positive|negative)\s+[xy]\b|"
+    r"\b(?:(?:up|down|left|right)wards?|(?:up|down)|north\w*|south\w*|east\w*|west\w*"
+    r"|(?:left|right)(?![\s-]*(?:angles?\b|hand[\s-]+rule\b))"
     r"|horizontal\w*|vertical\w*|[xy]\s*-?\s*(?:axis|direction))\b|(?<![\w+-])[+-]\s?[xy]\b"
+    r"|\b(?:along|parallel\s+to|towards?|in\s+the)\s+(?:the\s+)?(?:positive\s+|negative\s+)?[xy]\b"
     rf"|\b(?:along|across|parallel\s+to|in\s+the\s+plane\s+of|(?:up|down)\s+){_PAGE}\b"
 )
 _IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
+# Unsigned orientation fixes an axis, without specifying the sign along it.
+_PAGE_NORMAL = re.compile(rf"\b(?:normal|perpendicular|orthogonal)\s+to\s+{_PAGE}\b", re.I)
 # Another direction a field may be said to have: no page direction, so no picture.
 _OTHER_WAY = re.compile(
     rf"\b(?:directions?|directed|pointing|points?)\b|{_IN_PAGE_WAY}", re.IGNORECASE
+)
+# A direction said in words none of the above read: "towards the top of the page", "pointing
+# in the +ĵ direction". One the question asks for ("and its direction", "in which direction"),
+# or only said to be at right angles, states none.
+_READ = "\0"  # stands where a direction that was read stood
+_UNREAD_WAY = re.compile(
+    r"\b(?:in\s+(?:the|an?|this|that)\s+(?:\S+\s+){0,3}?directions?|directed|pointing|points|towards?)\b"
+    rf"(?!\s+(?:(?:is|in|along|to|of)\s+)?(?:the\s+)?(?:{_READ}|perpendicular|normal|orthogonal|at\s+right\s+angles))"
+    r"|\b(?:anti-?parallel|opposite|opposing|against)\b"
+    r"|\b(?:top|bottom|edge|sides?|corner)\s+of\s+(?:the\s+|this\s+)?(?:page|paper|screen|diagram)\b"
+    # From one side to the other, or between a magnet's poles: no heading of its own.
+    r"|\bfrom\s+(?:the\s+)?(?:top|bottom|left|right|above|below|north|south|east|west)\b"
+    r"|\bto\s+(?:the\s+)?(?:top|bottom)\b|\bpoles?\b"
+    # Along z with no sign is neither into the page nor out of it.
+    r"|\bz\s*-?\s*(?:axis|direction)\b|\b(?:along|parallel\s+to)\s+(?:the\s+)?z\b"
+    r"|[îĵ]|k\u0302|\b[ijk][\s-]?hat\b",
+    re.IGNORECASE,
+)
+# "Due north" and "vertically upwards" are north and upwards.
+_QUALIFIED = re.compile(
+    r"\b(?:due|directly|straight|vertically|horizontally)\s+"
+    r"(?=(?:to(?:wards?)?\s+(?:the\s+)?)?(?:up|down|left|right|north|south|east|west))",
+    re.IGNORECASE,
 )
 # A sentence ends at a stop followed by a space or the end: never a decimal point.
 _SENTENCE = re.compile(r"[.?!;](?=\s|$)")
@@ -68,11 +97,12 @@ _CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    # A field's own verbs count as the field: "the field … carrying 3 A points into the page".
+    # A direction verb alone cannot change its subject. A field around
+    # a wire carrying a current is disambiguated by _field_subject.
     (
         "field",
         re.compile(
-            r"\bfields?\b|\bB\b|\blines?\b|\bflux\b|\bpoints?\b|\bpointing\b|\bdirected\b",
+            r"\bfields?\b|\bB\b|\blines?\b|\bflux\b",
             re.IGNORECASE,
         ),
     ),
@@ -154,6 +184,59 @@ def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
     return "unread" if _OTHER_WAY.search(text) else "unstated"
 
 
+Axis = Literal["+x", "-x", "+y", "-y"]
+_CARDINAL: dict[float, Axis] = {0: "+x", 90: "+y", 180: "-x", 270: "-y"}
+_AXIS = re.compile(r"(?:(?P<sign>[+-]|positive|negative)\s*)?(?P<axis>[xy])$", re.I)
+
+
+def _field_axis(match: re.Match[str]) -> Axis | None:
+    """Signed coordinates, a directed basis vector, or a cardinal heading."""
+    words = match[0].lower()
+    if axis := _AXIS.search(words):
+        sign = axis["sign"]
+        if not sign:
+            # 'along y' names the basis vector. 'parallel to y' and
+            # 'along the y-axis' leave the sign undetermined.
+            if not words.startswith("along ") or re.match(
+                r"[\s-]*axis\b", match.string[match.end() :], re.I
+            ):
+                return None
+        negative = sign in {"-", "negative"}
+        if axis["axis"] == "x":
+            return "-x" if negative else "+x"
+        return "-y" if negative else "+y"
+    heading = read_heading(words)
+    return _CARDINAL.get(heading.angle % 360) if isinstance(heading, Mention) else None
+
+
+def wire_projection(text: str) -> tuple[Running, Axis] | None:
+    """An end-on wire and a perpendicular field in the page. Choose a
+    convenient rightward field only when the plane is free to rotate."""
+    text = _QUALIFIED.sub("", text)
+    current = running(text)
+    if current is None or _PAGE_NORMAL.search(text):
+        return None
+    # The plane is free to rotate only when no direction is said, and a diagonal one
+    # ("to the right, towards the top of the page") is not the axis it names first.
+    if any(True for _ in _unread_ways(text)):
+        return None
+    if not _IN_PAGE.search(text):
+        return current, "+x"
+    if not any(_page_directions(text)):
+        return None
+    axes: set[Axis] = set()
+    for sentence in _sentences(text):
+        for match in _IN_PAGE.finditer(sentence):
+            before = sentence[: match.start()]
+            if _said_of(before) != "field" or re.search(r"\b(?:not|never|except)\b", before, re.I):
+                return None
+            axis = _field_axis(match)
+            if axis is None:
+                return None
+            axes.add(axis)
+    return (current, axes.pop()) if len(axes) == 1 else None
+
+
 def running(text: str) -> Running | None:
     """Which way a wire's current runs as its picture sees it end-on. A page direction the
     nearest cue before it in its sentence ties to the current ("carrying 20 A into the page")
@@ -170,9 +253,20 @@ def running(text: str) -> Running | None:
         for match in _IN_PAGE.finditer(sentence):
             if _said_of(sentence[: match.start()]) == "current":
                 return None
-    if len(senses) > 1:
+    if len(senses) > 1 or any(_said_of(before) == "current" for before in _unread_ways(text)):
         return None
     return senses.pop() if senses else "current_out_of_page"
+
+
+def _unread_ways(text: str) -> Iterator[str]:
+    """The words before each direction said in words no reader here takes."""
+    for sentence in _sentences(text):
+        for pattern in (_INTO, _OUT_OF, _IN_PAGE):
+            sentence = re.sub(
+                rf"(?:{pattern.pattern})(?:[\s-]*directions?\b)?", _READ, sentence, flags=re.I
+            )
+        for match in _UNREAD_WAY.finditer(sentence):
+            yield sentence[: match.start()]
 
 
 def _sentences(text: str) -> Iterator[str]:
@@ -193,12 +287,30 @@ def _page_directions(text: str) -> Iterator[tuple[str, re.Match[str], _Way]]:
 def _field_subject(before: str) -> bool:
     """The clause a direction is said in, up to it, has the field as its subject."""
     opens = [m.end() for m in _CLAUSE.finditer(before)]
-    return _FIELD_SUBJECT.match(before, max(opens, default=0)) is not None
+    start = max(opens, default=0)
+    # A fronted location or other introductory phrase ends at a comma.
+    # Test clause starts only, so the object of "find the field" stays an object.
+    starts = [start, *(m.end() for m in re.compile(",").finditer(before, start))]
+    return any(_FIELD_SUBJECT.match(before, pos) for pos in starts)
+
+
+# A coordinated direction describes the same subject as the orientation
+# before it. The reference object ("perpendicular to its velocity") has
+# no independent direction here. Keep independent subjects as cues.
+_ORIENTATION = re.compile(
+    r"\b(?:perpendicular|parallel|normal|orthogonal|antiparallel)\s+to\s+"
+    r"(?:(?:the|its|their|a|an|initial|\w+['\u2019]s|magnetic)\s+)*"
+    r"(?:velocity|motion|field|current|force|B),?\s+and\s+"
+    r"(?:(?:is\s+)?(?:directed|pointing|oriented)\s+)?$",
+    re.IGNORECASE,
+)
 
 
 def _said_of(before: str) -> str | None:
     """What the words before a page direction say it of: the kind of the nearest cue (the
     current, the field, or a charge's motion), or None with none."""
+    if modifier := _ORIENTATION.search(before):
+        before = before[: modifier.start()]
     nearest = [
         (max((m.end() for m in pattern.finditer(before)), default=-1), kind)
         for kind, pattern in _CUES

@@ -7,9 +7,9 @@ from __future__ import annotations
 import math
 
 from app.modules.physics.constants import COULOMB_K, MU_0, stated
-from app.modules.physics.display import given_number, latex_given
+from app.modules.physics.display import given_number, latex_given, plain_number
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
-from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX
+from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX, SimulationBody, SimulationVector
 from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.circular import orbit_scene
@@ -236,6 +236,66 @@ def _charges(intent: PhysicsIntent, force: float) -> SimulationBlockSpec:
     )
 
 
+_IN_PLANE = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
+_DIRECTION = {(1, 0): "to the right", (-1, 0): "to the left", (0, 1): "up", (0, -1): "down"}
+
+
+def _wire_force_scene(
+    intent: PhysicsIntent, p: dict[str, float], force: float
+) -> list[SimulationBlockSpec]:
+    """End-on view of the wire. For an end-on current, ±z cross (x,y) gives ±(-y,x).
+    An oblique field cannot be shown in full in this projection.
+    """
+    if intent.scene_setup not in {"current_out_of_page", "current_into_page"}:
+        return []
+    if not math.isclose(p.get("angle", math.pi / 2), math.pi / 2):
+        return []
+    if min(p["I"], p["b_field"], p["wire_L"], force) <= 0:
+        return []
+    out = intent.scene_setup == "current_out_of_page"
+    sign = 1 if out else -1
+    bx, by = _IN_PLANE[intent.wire_field_axis or "+x"]
+    fx, fy = -sign * by, sign * bx
+    current = f"{given_number(p['I'])} A"
+    field = f"B = {given_number(p['b_field'])} T"
+    result = f"F = {plain_number(force)} N"
+    if max(len(field), len(result)) > 24:
+        return []
+    return [
+        SimulationBlockSpec(
+            type="free_body",
+            title="Magnetic Field",
+            title_key="magnetic_field",
+            x_min=-2,
+            x_max=2,
+            y_min=-1.6,
+            y_max=1.6,
+            bodies=[
+                SimulationBody(
+                    path=[[0, 0], [0, 0]],
+                    radius=0.13,
+                    label=f"{'⊙' if out else '⊗'} I = {current}",
+                )
+            ],
+            vectors=[
+                SimulationVector(anchor=[0.13 * bx, 0.13 * by], dx=bx, dy=by, label=field, stage=0),
+                SimulationVector(
+                    anchor=[fx * 0.13, fy * 0.13],
+                    dx=fx,
+                    dy=fy,
+                    label=result,
+                    role="result",
+                    stage=1,
+                ),
+            ],
+            alt=(
+                f"The wire carries {current} {'out of' if out else 'into'} the page. "
+                f"With {field} {_DIRECTION[bx, by]}, {result} acts {_DIRECTION[fx, fy]}."
+            ),
+        )
+    ]
+
+
 def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     value = p["b_field"] * p["I"] * p["wire_L"]
     if "angle" in p:
@@ -252,6 +312,7 @@ def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
                 rf"\sin({_angle_label(intent)})",
             ),
             quantities=(QuantityResult("", value, "N"),),
+            simulation_specs=_wire_force_scene(intent, p, value),
         )
     return PhysicsResult(
         answer=(
@@ -261,6 +322,7 @@ def _magnetic_force_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
         formulas=(r"F = BIL",),
         substitutions=(rf"F = {p['b_field']:g} \cdot {p['I']:g} \cdot {p['wire_L']:g}",),
         quantities=(QuantityResult("", value, "N"),),
+        simulation_specs=_wire_force_scene(intent, p, value),
     )
 
 
